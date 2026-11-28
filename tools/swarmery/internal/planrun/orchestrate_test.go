@@ -94,3 +94,60 @@ func TestValidModeOrchestrate(t *testing.T) {
 		t.Errorf("modeDirective(orchestrate) = %q, want empty", d)
 	}
 }
+
+// auto means "the skill picks the route"; for a plan spanning repos the only
+// route is orchestration, so auto is promoted rather than refused.
+func TestStartAuto_PlanSpansRepos_PromotedToOrchestrate(t *testing.T) {
+	for _, mode := range []string{"", "auto"} {
+		t.Run("mode="+mode, func(t *testing.T) {
+			db, taskID, _ := fixture(t)
+			projectRoot, _ := multiRepoFixture(t, db, taskID, "`app`")
+			mkRepo(t, filepath.Join(projectRoot, "infra"))
+			mustExec(t, db, `UPDATE epic_phases SET repo='`+"`infra`"+`' WHERE workspace_task_id=? AND seq=2`, taskID)
+
+			r := &stubRunner{}
+			wt := &stubWt{}
+			s := newTestService(db, r, wt)
+			s.RepoRoot = nil
+
+			if _, err := s.Start(taskID, "", mode); err != nil {
+				t.Fatalf("Start = %v, want admitted as orchestrate", err)
+			}
+			var got string
+			if err := db.QueryRow(`SELECT mode FROM plan_runs WHERE workspace_task_id=?`, taskID).Scan(&got); err != nil {
+				t.Fatal(err)
+			}
+			if got != "orchestrate" {
+				t.Errorf("plan_runs.mode = %q, want orchestrate", got)
+			}
+			spec := r.firstSpec()
+			if !spec.Orchestrate || spec.Cwd != projectRoot {
+				t.Errorf("spec Orchestrate=%v Cwd=%q, want true + project root %q", spec.Orchestrate, spec.Cwd, projectRoot)
+			}
+			if wt.acquiredCount() != 0 {
+				t.Errorf("acquired %d worktrees, want 0", wt.acquiredCount())
+			}
+		})
+	}
+}
+
+// The orchestrator's whole job is `swarmery api`; the executor deny set refused
+// every call and the run exited 0 having started nothing.
+func TestDenyArgsFor_OrchestratorMayCallSwarmeryAPI(t *testing.T) {
+	join := func(a []string) string { return strings.Join(a, " ") }
+	exec := join(denyArgsFor(RunSpec{}))
+	orch := join(denyArgsFor(RunSpec{Orchestrate: true}))
+	if !strings.Contains(exec, "Bash(*/swarmery api*)") {
+		t.Errorf("executor deny set lost the swarmery api rule: %s", exec)
+	}
+	for _, rule := range []string{"Bash(swarmery api*)", "Bash(*/swarmery api*)", "Bash(command swarmery*)"} {
+		if strings.Contains(orch, rule) {
+			t.Errorf("orchestrator deny set still carries %s", rule)
+		}
+	}
+	for _, rule := range []string{"Bash(git push*)", "Bash(gh pr create*)", "Bash(swarmery link*)", "Bash(curl *127.0.0.1:", "Read(~/.swarmery/link-token)"} {
+		if !strings.Contains(orch, rule) {
+			t.Errorf("orchestrator deny set dropped %s", rule)
+		}
+	}
+}
