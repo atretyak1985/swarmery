@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 )
 
@@ -134,6 +135,7 @@ func TestStartAuto_PlanSpansRepos_PromotedToOrchestrate(t *testing.T) {
 // The orchestrator's whole job is `swarmery api`; the executor deny set refused
 // every call and the run exited 0 having started nothing.
 func TestDenyArgsFor_OrchestratorMayCallSwarmeryAPI(t *testing.T) {
+	t.Setenv(claudeflags.AgentDenyEnv, "") // main_test.go opts the package out
 	join := func(a []string) string { return strings.Join(a, " ") }
 	exec := join(denyArgsFor(RunSpec{}))
 	orch := join(denyArgsFor(RunSpec{Orchestrate: true}))
