@@ -533,7 +533,8 @@ func TestRunPlan_PlanSpansRepos_409(t *testing.T) {
 	svc := attachPlanRunWt(t, db, &planrunStubRunner{}, true, &phaseWtStub{})
 	svc.RepoRoot = nil
 
-	resp := postPlanRun(t, planRunURL(srv, taskID), "")
+	// A forced one-worktree mode: auto is promoted to orchestrate instead.
+	resp := postPlanRun(t, planRunURL(srv, taskID), `{"mode":"subagents"}`)
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("status = %d, want 409", resp.StatusCode)
 	}
