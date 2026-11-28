@@ -105,11 +105,13 @@ export function segmentState(p: EpicPhase, resolvedSeqs: Set<number>): SegmentSt
     if (p.guardDecision != null) return 'guard';
     return p.decisionHold != null || p.reviewDecision != null ? 'decision' : 'manual';
   }
-  if (p.runState === 'running' || p.verifyRunning === true) return 'running';
+  // executorState: a whole-plan run never stamps the phase's own run fields, so
+  // the phase it is on is known only from the doc marker the daemon reads for it.
+  if (p.runState === 'running' || p.verifyRunning === true || p.executorState === 'running') return 'running';
   const status = phaseStatus(p, resolvedSeqs);
   if (status === 'done') return 'landed';
   if (p.runState === 'failed' || p.runOutcome === 'failed') return 'failed';
-  if (p.runState === 'blocked') return 'blocked';
+  if (p.runState === 'blocked' || p.executorState === 'blocked') return 'blocked';
   return status === 'pending' || status === 'blocked' ? 'pending' : 'started';
 }
 

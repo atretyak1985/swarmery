@@ -72,6 +72,18 @@ func TestParseDocStatus(t *testing.T) {
 		{"below a section is ignored", "# P\n\n## Template\nStatus: Pending\n", ""},
 		{"beyond header window ignored", "# P\n" + strings.Repeat("filler\n", docStatusHeaderLines) + "Status: In progress\n", ""},
 		{"not a status line", "# P\nRepo: /x · Status quo\n", ""},
+		{"blocked with a note", "# P\nStatus: Blocked — precondition: armed/Start strip not in origin/main\n", "blocked"},
+		{"in progress with a note", "# P\nStatus: In progress — task 2 of 4\n", "in_progress"},
+		{"in progress parenthesised", "# P\nStatus: In progress (task 2)\n", "in_progress"},
+		{"done with a sentence", "# P\nStatus: DONE. Base 82fa7489, worktree x\n", "done"},
+		{"done middot", "# P\nStatus: done · base 25b3eaef\n", "done"},
+		{"done with concerns", "# P\nStatus: DONE_WITH_CONCERNS (one question)\n", "done"},
+		{"bold label", "# P\n**Status:** In progress\n", "in_progress"},
+		{"bold whole line", "# P\n**Status: Done — all 12 criteria ticked.**\n", "done"},
+		{"partial", "# P\nStatus: PARTIAL. 30 of 31 files\n", "in_progress"},
+		{"spaced hyphen note", "# P\nStatus: blocked - waiting on review\n", "blocked"},
+		{"hyphenated word kept", "# P\nStatus: not-started\n", "pending"},
+		{"unrecognized lead with a note", "# P\nStatus: analysis done, decision = no guard\n", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
