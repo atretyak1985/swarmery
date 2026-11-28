@@ -27,18 +27,42 @@ type System struct {
 	Run   Runner              // executes launchctl / ps
 	Out   io.Writer           // human-readable progress output
 	Sleep func(time.Duration) // nil → time.Sleep (tests inject a no-op)
+	// Detach, when set, performs the bootout → bootstrap restart of an
+	// already-registered service in a process that OUTLIVES this one
+	// (production: a `swarmery service-reload` child in its own session, see
+	// detach_unix.go). The installer is often a descendant of the daemon it
+	// restarts — a dock terminal inherits the daemon's env, SWARMERY_ROUTE_*
+	// included, so `make install` there takes the reinstall route — and the
+	// daemon's shutdown (termMgr.CloseAll) kills that whole process group
+	// right after bootout, before bootstrap ever runs, leaving the service
+	// unregistered. nil → restart inline (tests, fresh installs).
+	Detach func() error
 }
 
 // launchd bootout is asynchronous: the service can linger in the domain for a
 // moment after `launchctl bootout` returns, so an immediate bootstrap fails
 // with exit 5 (Input/output error). Reinstall therefore polls until the old
-// registration disappears and retries bootstrap with a short backoff.
+// registration disappears and retries bootstrap with a growing backoff. The
+// retry window (~25s) deliberately exceeds launchd's default 20s ExitTimeOut:
+// a daemon draining HTTP and stopping its tool processes can hold the old job
+// in the domain that long.
 const (
-	unregisterPolls   = 10
-	unregisterDelay   = 200 * time.Millisecond
-	bootstrapAttempts = 5
-	bootstrapBackoff  = 500 * time.Millisecond
+	unregisterPolls     = 25
+	unregisterDelay     = 200 * time.Millisecond
+	bootstrapAttempts   = 15
+	bootstrapBackoff    = 500 * time.Millisecond
+	bootstrapBackoffMax = 2 * time.Second
 )
+
+// bootstrapDelay is the pause before retry attempt n (n ≥ 2): it doubles from
+// bootstrapBackoff and caps at bootstrapBackoffMax.
+func bootstrapDelay(attempt int) time.Duration {
+	d := bootstrapBackoff
+	for i := 2; i < attempt && d < bootstrapBackoffMax; i++ {
+		d *= 2
+	}
+	return min(d, bootstrapBackoffMax)
+}
 
 func (s *System) sleep(d time.Duration) {
 	if s.Sleep != nil {
@@ -134,9 +158,24 @@ func (s *System) Install(sourceBin string, port int, env ...EnvVar) error {
 		fmt.Fprintf(s.Out, "  %s=%s (EnvironmentVariables)\n", e.Key, e.Value)
 	}
 
-	// Idempotent restart: unload an existing registration before loading the
-	// fresh one so a second install updates rather than duplicates. bootout is
-	// async — wait until launchd actually forgets the service.
+	// Restarting a live service kills the daemon — and with it, possibly this
+	// very process (see Detach). Hand that to a helper that survives it.
+	if s.Detach != nil && s.registered() {
+		fmt.Fprintf(s.Out, "restarting existing service %s from a detached helper (log: %s)\n", Label, s.ReloadLogPath())
+		return s.Detach()
+	}
+	return s.Restart()
+}
+
+// ReloadLogPath is where the detached restart helper records its progress, so
+// the outcome survives even when the installing terminal does not.
+func (s *System) ReloadLogPath() string { return filepath.Join(s.LogsDir(), "service-reload.log") }
+
+// Restart (re)loads the already-written plist: an existing registration is
+// booted out first so a second install updates rather than duplicates
+// (bootout is async — wait until launchd actually forgets the service), then
+// the plist is bootstrapped with retries.
+func (s *System) Restart() error {
 	if s.registered() {
 		if out, err := s.Run.Run("launchctl", "bootout", s.serviceTarget()); err != nil {
 			return fmt.Errorf("launchctl bootout: %v\n%s", err, out)
@@ -160,7 +199,7 @@ func (s *System) waitUnregistered() {
 	}
 }
 
-// bootstrapWithRetry runs `launchctl bootstrap`, retrying with a short backoff
+// bootstrapWithRetry runs `launchctl bootstrap`, retrying with a growing backoff
 // — right after a bootout the domain can still hold the dying service and
 // bootstrap fails with exit 5 (Input/output error) until launchd catches up.
 func (s *System) bootstrapWithRetry() error {
@@ -168,7 +207,7 @@ func (s *System) bootstrapWithRetry() error {
 	var err error
 	for attempt := 1; attempt <= bootstrapAttempts; attempt++ {
 		if attempt > 1 {
-			s.sleep(bootstrapBackoff)
+			s.sleep(bootstrapDelay(attempt))
 			fmt.Fprintf(s.Out, "retrying launchctl bootstrap (attempt %d/%d)\n", attempt, bootstrapAttempts)
 		}
 		if out, err = s.Run.Run("launchctl", "bootstrap", s.domain(), s.PlistPath()); err == nil {

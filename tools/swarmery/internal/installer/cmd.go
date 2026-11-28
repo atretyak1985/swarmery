@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"os/user"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/route"
@@ -307,6 +310,56 @@ func CmdStatus(args []string) error {
 	return sys.Status()
 }
 
+// CmdServiceReload implements the internal `swarmery service-reload --log
+// <file>` verb: the detached half of a launchd reinstall (System.Detach). It
+// re-registers the plist Install already wrote. It ignores SIGHUP and SIGPIPE
+// so that losing the installing terminal — usually because the restart it is
+// performing killed that terminal — neither stops it nor fails its writes, and
+// mirrors every line into the log file so the outcome is readable afterwards.
+func CmdServiceReload(args []string) error {
+	fs := flag.NewFlagSet("service-reload", flag.ExitOnError)
+	logPath := fs.String("log", "", "file the restart progress is appended to")
+	fs.Parse(args)
+	signal.Ignore(syscall.SIGHUP, syscall.SIGPIPE)
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("resolve home dir: %w", err)
+	}
+	u, err := user.Current()
+	if err != nil {
+		return fmt.Errorf("resolve current user: %w", err)
+	}
+	out := io.Writer(os.Stdout)
+	if *logPath != "" {
+		f, err := os.OpenFile(*logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		if err != nil {
+			return fmt.Errorf("open reload log: %w", err)
+		}
+		defer f.Close()
+		fmt.Fprintf(f, "--- %s service-reload (pid %d)\n", time.Now().Format(time.RFC3339), os.Getpid())
+		out = bestEffortTee{f, os.Stdout}
+	}
+	s := &System{Home: home, UID: u.Uid, Run: ExecRunner{}, Out: out}
+	if err := s.Restart(); err != nil {
+		fmt.Fprintf(out, "service-reload failed: %v\n", err)
+		return err
+	}
+	return nil
+}
+
+// bestEffortTee writes to every writer and never fails: after the installing
+// terminal dies, the stdout leg errors (EIO/EPIPE) and the log leg must keep
+// receiving lines regardless — io.MultiWriter would stop at the first error.
+type bestEffortTee []io.Writer
+
+func (t bestEffortTee) Write(p []byte) (int, error) {
+	for _, w := range t {
+		_, _ = w.Write(p)
+	}
+	return len(p), nil
+}
+
 // service is what the three verbs need from a backend. Two implementations:
 // *System (launchd, macOS) and *Systemd (systemd --user, Linux).
 type service interface {
@@ -338,7 +391,9 @@ func realService() (service, error) {
 func newService(goos, home, uid string, run Runner, out io.Writer) (service, error) {
 	switch goos {
 	case "darwin":
-		return &System{Home: home, UID: uid, Run: run, Out: out}, nil
+		s := &System{Home: home, UID: uid, Run: run, Out: out}
+		s.Detach = detachedRestart(s.BinPath(), s.ReloadLogPath(), out)
+		return s, nil
 	case "linux":
 		return &Systemd{Home: home, Run: run, Out: out}, nil
 	default:

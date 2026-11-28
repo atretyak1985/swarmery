@@ -185,6 +185,9 @@ func main() {
 		os.Exit(cmdStatus(os.Args[2:]))
 	case "service-status":
 		err = installer.CmdStatus(os.Args[2:])
+	case "service-reload":
+		// Internal: the detached half of `install` on macOS (installer.System.Detach).
+		err = installer.CmdServiceReload(os.Args[2:])
 	case "console":
 		err = cmdConsole(os.Args[2:])
 	case "hook":
