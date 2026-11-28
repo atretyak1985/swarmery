@@ -208,11 +208,11 @@ func TestInstallBootstrapGivesUpAfterMaxAttempts(t *testing.T) {
 	if err == nil {
 		t.Fatal("install succeeded, want bootstrap failure")
 	}
-	if !strings.Contains(err.Error(), "after 5 attempts") {
-		t.Errorf("error = %v, want mention of retry attempts", err)
+	if want := fmt.Sprintf("after %d attempts", bootstrapAttempts); !strings.Contains(err.Error(), want) {
+		t.Errorf("error = %v, want %q", err, want)
 	}
-	if got := fake.count("bootstrap"); got != 5 {
-		t.Errorf("bootstrap calls = %d, want exactly 5 (bounded retries)", got)
+	if got := fake.count("bootstrap"); got != bootstrapAttempts {
+		t.Errorf("bootstrap calls = %d, want exactly %d (bounded retries)", got, bootstrapAttempts)
 	}
 	if fake.registered {
 		t.Error("service must not be registered after a failed install")
