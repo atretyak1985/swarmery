@@ -39,6 +39,12 @@ deviates from the format ships work the operator cannot see.
 - Optional `plan/spec.md` with `- [ ] **SC-n** — <criterion>` lines; then
   every phase doc carries a `**Covers:** SC-…` header line (coverage is
   linted).
+- Completeness: every row of the sequencing table has its doc on disk, and
+  every spec criterion is covered by a doc that exists. The "run plan" button
+  refuses a plan that breaks this. Work that does not fit goes under
+  `## Next waves` in the README, outside the table. A writer checks with
+  `swarmery plan-check <plan-dir>` (exit 0 = complete) before calling the
+  plan done.
 
 Criteria closed by a push, PR or merge start with `[LAND]` and name no branch
 (`- [ ] [LAND] phase PR merged into main`) — the header's `**Branch:**` is
