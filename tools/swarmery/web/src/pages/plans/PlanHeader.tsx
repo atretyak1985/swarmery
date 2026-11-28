@@ -519,7 +519,7 @@ export function PlanHeader({
 
         {run != null && (
           <div className="pb-3">
-            <PlanRunLive run={run} now={now} busy={planRunBusy} onCancel={onCancelPlanRun} />
+            <PlanRunLive run={run} phases={epic.phases} now={now} busy={planRunBusy} onCancel={onCancelPlanRun} />
           </div>
         )}
         {stagedCount > 0 && (

@@ -153,3 +153,22 @@ describe('sessionGlyph', () => {
     expect(sessionGlyph('killed')).toBe('stopped');
   });
 });
+
+// A whole-plan run never stamps the phase's own run fields: the phase it is on is
+// known only from executorState, which the daemon derives from the doc's Status line.
+describe('a phase a whole-plan run is on', () => {
+  it('reads working, in exec, with a note that names the run', () => {
+    const p = phase({ docStatus: 'in_progress', executorState: 'running', checkboxesDone: 1 });
+    const status = phaseStatus(p, new Set());
+    expect(phaseGlyph(p, status)).toBe('working');
+    expect(phaseStage(p, status)).toBe('exec');
+    expect(phaseNote(p, status, [], '', null)).toBe('the plan run is on it · 1 of 3 criteria');
+  });
+
+  it('reads stopped when its doc says blocked', () => {
+    const p = phase({ docStatus: 'blocked', executorState: 'blocked' });
+    const status = phaseStatus(p, new Set());
+    expect(phaseGlyph(p, status)).toBe('stopped');
+    expect(phaseNote(p, status, [], '', null)).toContain('blocked');
+  });
+});

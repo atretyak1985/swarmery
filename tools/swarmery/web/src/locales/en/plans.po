@@ -114,6 +114,14 @@ msgstr "— tracked as <0>{planId}</0>"
 msgid "— waiting on CI and review."
 msgstr "— waiting on CI and review."
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "· on phase {working}"
+msgstr "· on phase {working}"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "· preparing — no phase started yet"
+msgstr "· preparing — no phase started yet"
+
 #: src/pages/plans/PhaseCard.tsx
 msgid "({before} before)"
 msgstr "({before} before)"
@@ -774,6 +782,10 @@ msgstr "as {outcome}"
 msgid "as forecast"
 msgstr "as forecast"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "at phase {blockedAt}"
+msgstr "at phase {blockedAt}"
+
 #. placeholder {0}: String(n)
 #: src/pages/plans/runsModel.ts
 msgid "Attempt {0}"
@@ -824,6 +836,10 @@ msgstr "bands & outcome"
 #: src/pages/plans/planModel.ts
 msgid "blocked"
 msgstr "blocked"
+
+#: src/pages/plans/phaseLedgerModel.ts
+msgid "blocked · the reason is in the phase doc's Status line"
+msgstr "blocked · the reason is in the phase doc's Status line"
 
 #: src/pages/Board.tsx
 #: src/pages/plans/PlansPlace.tsx
@@ -2463,10 +2479,6 @@ msgstr "plan run"
 msgid "Plan run"
 msgstr "Plan run"
 
-#: src/pages/plans/PlanRunControls.tsx
-msgid "plan run failed"
-msgstr "plan run failed"
-
 #: src/pages/PlanningMode.tsx
 msgid "plan saved at <0>{planDir}</0>"
 msgstr "plan saved at <0>{planDir}</0>"
@@ -2657,6 +2669,10 @@ msgstr "ran · no progress"
 #: src/pages/plans/PhaseCard.tsx
 msgid "ran {span}"
 msgstr "ran {span}"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "read from each phase doc's Status line, which the run sets when it starts a phase"
+msgstr "read from each phase doc's Status line, which the run sets when it starts a phase"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "read the change request's status from the code host now"
@@ -2969,6 +2985,10 @@ msgstr "routines…"
 msgid "Run anyway"
 msgstr "Run anyway"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "Run ended with work left"
+msgstr "Run ended with work left"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "run failed"
 msgstr "run failed"
@@ -2996,6 +3016,10 @@ msgstr "Run phase"
 #: src/pages/Routines.tsx
 msgid "run started"
 msgstr "run started"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "Run stopped: blocked"
+msgstr "Run stopped: blocked"
 
 #: src/pages/plans/reviewNextStep.ts
 msgid "Run the phase first; a review needs a finished run."
@@ -3524,6 +3548,10 @@ msgstr "The plan names the branch <0>{headerBranch}</0>, but the daemon will lan
 #: src/pages/plans/DecisionTable.tsx
 msgid "The plan review could not check the code. An id without a cited report reads \"not verified\" — nobody could check it, which is not the same as nobody did it."
 msgstr "The plan review could not check the code. An id without a cited report reads \"not verified\" — nobody could check it, which is not the same as nobody did it."
+
+#: src/pages/plans/phaseLedgerModel.ts
+msgid "the plan run is on it · {done} of {total} criteria"
+msgstr "the plan run is on it · {done} of {total} criteria"
 
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "The plan takes shape here as you answer — each reply rebuilds it."

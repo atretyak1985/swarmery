@@ -4364,7 +4364,13 @@ export interface EpicPhase {
   /** The phase doc's own `Status:` header marker (normalized); null when the
    * doc carries none. Lets an executor flag "working on this now" before the
    * first checkbox tick. */
-  docStatus: 'pending' | 'in_progress' | 'done' | null;
+  docStatus: 'pending' | 'in_progress' | 'blocked' | 'done' | null;
+  /** What the agent driving a WHOLE-PLAN run says about this phase, off the doc's
+   * `Status:` marker — such a run never stamps the phase's own run fields, so
+   * without this the ledger cannot tell which phase it is on. `running`: a plan
+   * run is in flight and the doc says In progress. `blocked`: the doc says
+   * Blocked and the phase is not complete. Go: epicPhaseDTO.ExecutorState. */
+  executorState?: 'running' | 'blocked' | null;
   /** RFC3339 mtime of the phase doc at scan time — liveness signal (executor
    * edits change the doc and re-trigger the scan). */
   docUpdatedAt: string | null;

@@ -10,7 +10,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchSystemItems } from '../../api/system';
-import type { PlanRun, PlanRunMode } from '../../api/types';
+import type { EpicPhase, PlanRun, PlanRunMode } from '../../api/types';
 import { fmtElapsed } from '../../lib/format';
 import { useSessionHref } from '../../lib/sessionHref';
 
@@ -29,24 +29,61 @@ const PLAN_RUN_MODES: { id: PlanRunMode; label: MessageDescriptor; hint: Message
   { id: 'inline', label: msg`inline`, hint: msg`the controller implements the phases itself, no dispatch` },
 ];
 
-/** A run in flight (elapsed, its session, Cancel) or a failed one; nothing otherwise. */
+/** "Phase 2, 4" — the phases a whole-plan run says it is on, from their docs. */
+function phaseList(phases: readonly EpicPhase[], state: 'running' | 'blocked'): string {
+  return phases
+    .filter((p) => p.executorState === state)
+    .map((p) => String(p.seq))
+    .join(', ');
+}
+
+/** A run in flight (elapsed, the phases it is on, its session, Cancel), or how the
+ * last one ended when it ended short of done — with its reason in the text, since a
+ * run that stops on a blocker is the one the operator has to read; nothing otherwise. */
 export function PlanRunLive({
   run,
+  phases,
   now,
   busy,
   onCancel,
 }: {
   run: PlanRun;
+  phases: readonly EpicPhase[];
   now: number;
   busy: boolean;
   onCancel: () => void;
 }): JSX.Element | null {
   const { t } = useLingui();
   const sessionHref = useSessionHref();
-  if (run.runState === 'failed') {
+  const sessionLink =
+    run.runSessionUuid !== null ? (
+      <Link
+        to={sessionHref(run.runSessionUuid)}
+        className="underline-offset-2 transition-colors hover:text-brand hover:underline"
+      >
+        <Trans>session</Trans>
+      </Link>
+    ) : null;
+
+  if (run.runState === 'failed' || run.runState === 'blocked' || run.runState === 'partial') {
+    const lead =
+      run.runState === 'failed'
+        ? t`Run failed`
+        : run.runState === 'blocked'
+          ? t`Run stopped: blocked`
+          : t`Run ended with work left`;
+    const tone = run.runState === 'failed' ? 'text-red' : 'text-amber';
+    const blockedAt = phaseList(phases, 'blocked');
     return (
-      <div className="mt-3 font-mono text-[11px] leading-[normal] text-red" data-tip={run.runError ?? t`plan run failed`}>
-        <Trans>Run failed</Trans>
+      <div role="status" className={`mt-3 font-mono text-[11px] leading-[1.5] ${tone}`}>
+        <div className="flex flex-wrap items-center gap-x-2">
+          <span className="font-semibold">{lead}</span>
+          {blockedAt !== '' && <span>{t`at phase ${blockedAt}`}</span>}
+          {sessionLink}
+        </div>
+        {run.runError !== null && run.runError !== '' && (
+          <p className="mt-0.5 max-w-[100ch] text-ink-dim">{run.runError}</p>
+        )}
       </div>
     );
   }
@@ -54,20 +91,20 @@ export function PlanRunLive({
   const agent = run.agent;
   const mode = run.mode;
   const agentPart = agent !== null ? t` — agent ${agent}` : '';
+  const working = phaseList(phases, 'running');
   return (
-    <div className="mt-3 flex items-center gap-2 font-mono text-[11px] leading-[normal] text-ink-dim">
+    <div role="status" className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] leading-[normal] text-ink-dim">
       <span data-tip={t`the whole plan is running${agentPart} (mode: ${mode})`}>
         <Trans>Running plan</Trans>
         {run.runStartedAt !== null ? ` · ${fmtElapsed(run.runStartedAt, now)}` : ''}
       </span>
-      {run.runSessionUuid !== null && (
-        <Link
-          to={sessionHref(run.runSessionUuid)}
-          className="underline-offset-2 transition-colors hover:text-brand hover:underline"
-        >
-          <Trans>session</Trans>
-        </Link>
-      )}
+      <span
+        className={working === '' ? 'text-ink-faint' : 'text-brand'}
+        data-tip={t`read from each phase doc's Status line, which the run sets when it starts a phase`}
+      >
+        {working === '' ? t`· preparing — no phase started yet` : t`· on phase ${working}`}
+      </span>
+      {sessionLink}
       <button
         type="button"
         disabled={busy}

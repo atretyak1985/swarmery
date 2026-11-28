@@ -25,7 +25,13 @@ export function phaseStage(p: EpicPhase, status: PhaseStatus): PhaseStage {
   if (phaseNeedsYou(p)) return 'manual';
   if (status === 'done') return 'landed';
   if (p.verifyRunning === true || p.landing?.state === 'pushed' || p.landing?.state === 'pr_open') return 'review';
-  if (p.runState === 'running' || status === 'in_progress' || status === 'unverified' || status === 'unreported') {
+  if (
+    p.runState === 'running' ||
+    p.executorState === 'running' ||
+    status === 'in_progress' ||
+    status === 'unverified' ||
+    status === 'unreported'
+  ) {
     return 'exec';
   }
   return 'none';
@@ -50,12 +56,12 @@ export function stageLabel(stage: PhaseStage): string {
 
 export function phaseGlyph(p: EpicPhase, status: PhaseStatus): GlyphState {
   if (phaseNeedsYou(p)) return 'needs';
-  if (p.runState === 'running' || p.verifyRunning === true) return 'working';
+  if (p.runState === 'running' || p.verifyRunning === true || p.executorState === 'running') return 'working';
   if (status === 'done') return 'done';
   // Its stage reads review: the run ended, and the work is still moving through landing.
   if (p.landing?.state === 'pushed' || p.landing?.state === 'pr_open') return 'working';
   if (p.runState === 'failed' || p.runOutcome === 'failed') return 'failed';
-  if (p.runState === 'blocked') return 'stopped';
+  if (p.runState === 'blocked' || p.executorState === 'blocked') return 'stopped';
   return 'pending';
 }
 
@@ -92,6 +98,12 @@ export function phaseNote(
   }
   if (p.runState === 'running') return elapsed === '' ? t`running` : t`running · ${elapsed}`;
   if (p.verifyRunning === true) return t`verifying`;
+  if (p.executorState === 'running') {
+    const done = String(p.checkboxesDone);
+    const total = String(p.checkboxesTotal);
+    return t`the plan run is on it · ${done} of ${total} criteria`;
+  }
+  if (p.executorState === 'blocked') return t`blocked · the reason is in the phase doc's Status line`;
   if (status === 'done') {
     const number = p.landing?.prNumber ?? null;
     const change = changeShort === null ? `#${String(number)}` : `${changeShort} #${String(number)}`;

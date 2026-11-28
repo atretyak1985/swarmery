@@ -254,6 +254,34 @@ describe('PlanHeader', () => {
     mount(epic({ planRun: { ...running, runState: 'failed', runError: 'boom' } }));
     expect(screen.getByRole('button', { name: '▶ retry plan' })).toBeTruthy();
     screen.getByText('Run failed');
+    screen.getByText('boom');
+  });
+
+  // A whole-plan run never stamps phase rows: the line names the phases it is on
+  // from executorState, and a run that stopped says why in the text itself.
+  it('names the phase a running plan is on', () => {
+    const on = { ...idle, seq: 3, docStatus: 'in_progress', executorState: 'running' } as EpicPhase;
+    mount(epic({ planRun: running, phases: [idle, on] }));
+    screen.getByText('· on phase 3');
+  });
+
+  it('says the run is preparing before any phase started', () => {
+    mount(epic({ planRun: running }));
+    screen.getByText('· preparing — no phase started yet');
+  });
+
+  it('shows a blocked run with its reason and the phase it stopped at', () => {
+    const stuck = { ...idle, seq: 1, docStatus: 'blocked', executorState: 'blocked' } as EpicPhase;
+    mount(
+      epic({
+        phases: [stuck],
+        planRun: { ...running, runState: 'blocked', runError: 'the precondition is not on origin/main' },
+      }),
+    );
+    screen.getByText('Run stopped: blocked');
+    screen.getByText('at phase 1');
+    screen.getByText('the precondition is not on origin/main');
+    expect(screen.getByRole('link', { name: 'session' })).toBeTruthy();
   });
 
   it('keeps pause, revise, edit and archive behind ⋯ on an idle plan', () => {

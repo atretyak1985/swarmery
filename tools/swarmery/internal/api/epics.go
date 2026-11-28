@@ -97,6 +97,14 @@ type epicPhaseDTO struct {
 	// (pending|in_progress|done); null when the doc carries none. Lets an
 	// executor flag "working on this now" before the first checkbox tick.
 	DocStatus *string `json:"docStatus"`
+	// ExecutorState is what the agent driving a WHOLE-PLAN run says about this
+	// phase, read off the doc's `Status:` marker — the only per-phase signal such a
+	// run leaves, since it never stamps the phase's own run columns:
+	//   "running" — a plan run is in flight and the doc says In progress;
+	//   "blocked" — the doc says Blocked and the phase is not complete.
+	// Null otherwise. Derived by planRunExecutorState; RunState stays the phase
+	// run's own, so nothing offers to cancel a phase run that does not exist.
+	ExecutorState *string `json:"executorState"`
 	// RFC3339 mtime of the phase doc at scan time — a liveness signal (every
 	// executor edit changes the doc and re-triggers the scan).
 	DocUpdatedAt *string `json:"docUpdatedAt"`
@@ -443,6 +451,31 @@ func (h *Handler) planUpdatedPayload(taskID int64) (*wsPlanPayload, error) {
 	return &p, nil
 }
 
+// applyExecutorState fills each phase's ExecutorState from its doc marker and
+// the plan's whole-plan run (see epicPhaseDTO.ExecutorState). Pure.
+func applyExecutorState(phases []epicPhaseDTO, run *planRunDTO) {
+	planRunning := run != nil && run.RunState == "running"
+	for i := range phases {
+		phases[i].ExecutorState = executorState(phases[i], planRunning)
+	}
+}
+
+func executorState(p epicPhaseDTO, planRunning bool) *string {
+	if p.DocStatus == nil || p.RunState == "running" || p.CompletionState == phasegate.StateComplete {
+		return nil
+	}
+	var v string
+	switch {
+	case *p.DocStatus == "in_progress" && planRunning:
+		v = "running"
+	case *p.DocStatus == "blocked":
+		v = "blocked"
+	default:
+		return nil
+	}
+	return &v
+}
+
 // planStatus derives the plan lifecycle state. Precedence: zone > README >
 // rollup — an archived task is "archived" whatever its README says, a paused
 // README beats a complete rollup, and a full rollup reads "done" even before
@@ -559,6 +592,7 @@ func (h *Handler) listEpics(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, err)
 			return
 		}
+		applyExecutorState(phases, out[i].PlanRun)
 		out[i].Phases = phases
 		out[i].Rollup = rollup
 		out[i].Spec = buildEpicSpec(specCriteria[out[i].TaskID], covers)

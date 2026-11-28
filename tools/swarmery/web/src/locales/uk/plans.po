@@ -114,6 +114,14 @@ msgstr "— відстежується як <0>{planId}</0>"
 msgid "— waiting on CI and review."
 msgstr "— очікування CI і рев'ю."
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "· on phase {working}"
+msgstr "· на фазі {working}"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "· preparing — no phase started yet"
+msgstr "· готується — жодну фазу ще не розпочато"
+
 #: src/pages/plans/PhaseCard.tsx
 msgid "({before} before)"
 msgstr "({before} до запуску)"
@@ -774,6 +782,10 @@ msgstr "зі статусом {outcome}"
 msgid "as forecast"
 msgstr "за прогнозом"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "at phase {blockedAt}"
+msgstr "на фазі {blockedAt}"
+
 #. placeholder {0}: String(n)
 #: src/pages/plans/runsModel.ts
 msgid "Attempt {0}"
@@ -824,6 +836,10 @@ msgstr "діапазони й результат"
 #: src/pages/plans/planModel.ts
 msgid "blocked"
 msgstr "блок"
+
+#: src/pages/plans/phaseLedgerModel.ts
+msgid "blocked · the reason is in the phase doc's Status line"
+msgstr "заблоковано · причина в рядку Status документа фази"
 
 #: src/pages/Board.tsx
 #: src/pages/plans/PlansPlace.tsx
@@ -2463,10 +2479,6 @@ msgstr "запуск плану"
 msgid "Plan run"
 msgstr "Запуск плану"
 
-#: src/pages/plans/PlanRunControls.tsx
-msgid "plan run failed"
-msgstr "запуск плану невдалий"
-
 #: src/pages/PlanningMode.tsx
 msgid "plan saved at <0>{planDir}</0>"
 msgstr "план збережено в <0>{planDir}</0>"
@@ -2657,6 +2669,10 @@ msgstr "виконано · без прогресу"
 #: src/pages/plans/PhaseCard.tsx
 msgid "ran {span}"
 msgstr "виконувалась {span}"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "read from each phase doc's Status line, which the run sets when it starts a phase"
+msgstr "з рядка Status кожного документа фази, який запуск ставить, коли починає фазу"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "read the change request's status from the code host now"
@@ -2969,6 +2985,10 @@ msgstr "рутини…"
 msgid "Run anyway"
 msgstr "Все ж запустити"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "Run ended with work left"
+msgstr "Запуск завершився, але робота лишилась"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "run failed"
 msgstr "запуск невдалий"
@@ -2996,6 +3016,10 @@ msgstr "Запустити фазу"
 #: src/pages/Routines.tsx
 msgid "run started"
 msgstr "запуск почато"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "Run stopped: blocked"
+msgstr "Запуск зупинено: блок"
 
 #: src/pages/plans/reviewNextStep.ts
 msgid "Run the phase first; a review needs a finished run."
@@ -3524,6 +3548,10 @@ msgstr "План називає гілку <0>{headerBranch}</0>, але дем�
 #: src/pages/plans/DecisionTable.tsx
 msgid "The plan review could not check the code. An id without a cited report reads \"not verified\" — nobody could check it, which is not the same as nobody did it."
 msgstr "Рев’ю плану не змогло перевірити код. Ідентифікатор без посилання у звіті позначено «не перевірено» — ніхто не зміг це перевірити, а це не те саме, що ніхто цього не зробив."
+
+#: src/pages/plans/phaseLedgerModel.ts
+msgid "the plan run is on it · {done} of {total} criteria"
+msgstr "над нею працює запуск плану · {done} з {total} критеріїв"
 
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "The plan takes shape here as you answer — each reply rebuilds it."
