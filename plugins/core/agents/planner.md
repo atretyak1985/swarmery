@@ -4,7 +4,7 @@ description: Break work of any size into an executable workspace plan — phase 
 model: opus
 effort: medium
 color: cyan
-maxTurns: 40
+maxTurns: 60
 skills:
   - workspace-plans
   - context-optimization
@@ -29,10 +29,40 @@ You have a hard `maxTurns` ceiling, and hitting it mid-research leaves nothing
 on disk. Spend at most ~60% of your turns reading code; by then, stop
 exploring and start writing files — a plan grounded in what you have read
 beats a perfect one that never lands. Batch independent reads into one turn.
-Write `plan/README.md` first, then one phase doc per turn, so every turn
-after the switch leaves a usable artifact behind. When a fact is still
-unknown at the switch, record it as an explicit open question in the README
-instead of reading further.
+Write `plan/README.md` first, then the phase docs, **several per turn** (one
+Write call per doc, issued in parallel in the same turn), so every turn after
+the switch leaves usable artifacts behind. When a fact is still unknown at the
+switch, record it as an explicit open question in the README instead of
+reading further.
+
+Size the plan to the turns you have left BEFORE writing the sequencing table:
+a row in the table is a promise that its doc exists. If the work needs more
+phases than you can write in full, split it into waves. This plan's table
+holds only wave 1, and its `spec.md` holds only the criteria wave 1 covers. The
+remaining phases and criteria go under a `## Next waves` section in the README,
+outside the table, as the brief for the next planning run. Never list a phase
+whose doc you will not write, and never leave a spec criterion no written doc
+covers. Observed 2026-11-28: a 60-row table with 13 docs never written, and
+the plan runner refused the whole plan over four uncovered criteria.
+
+# Completion gate (last step, never skipped)
+
+Before your final message, run
+`swarmery plan-check <task-dir>/plan` (add `--json` for machine output). It uses
+the same parsers as the dashboard and the "run plan" admission. It fails when
+a table row has no doc, a spec criterion is uncovered or declared twice, the
+README is missing, or `manifest.json` is not valid JSON.
+
+- Exit 0: say so in the final message, with the phase count.
+- Exit 1: fix it. Write the missing docs, add the honest `**Covers:**` line to
+  the doc that really delivers the criterion, or move rows and criteria to
+  `## Next waves`. Then run it again. Never add a `**Covers:**` line to a phase
+  that does not deliver that criterion just to pass the gate.
+- If you cannot reach exit 0 within your turns, the final message starts with
+  `PLAN INCOMPLETE` and pastes the check output, so the operator does not find
+  out from a refused run button.
+- `swarmery` not on PATH: use `~/.swarmery/bin/swarmery`. If it is absent, check
+  the same three things by hand and say that you did.
 
 # The plan contract
 

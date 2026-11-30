@@ -139,6 +139,14 @@ var daemonSecretReads = []string{
 //     the list does not name: this guards the commands a model writes, it is
 //     not a network boundary.
 func DaemonDenyRules(port int) []string {
+	return daemonDenyRules(port, false)
+}
+
+// daemonDenyRules is DaemonDenyRules with the `swarmery api` client optionally
+// left callable (allowAPI). Everything else stays denied either way: the raw
+// HTTP clients, `swarmery link` / `swarmery open`, and reads of the daemon's
+// credentials — an orchestrator reaches the API only through the signed client.
+func daemonDenyRules(port int, allowAPI bool) []string {
 	if port <= 0 {
 		port = DaemonPort()
 	}
@@ -154,7 +162,9 @@ func DaemonDenyRules(port int) []string {
 	// daemon's write routes without curl. Deny it by name, through an
 	// installed-binary path, and behind `command` (stripped by current CLIs;
 	// the explicit rule covers one that does not).
-	out = append(out, "Bash(swarmery api*)", "Bash(*/swarmery api*)", "Bash(command swarmery*)")
+	if !allowAPI {
+		out = append(out, "Bash(swarmery api*)", "Bash(*/swarmery api*)", "Bash(command swarmery*)")
+	}
 	// `swarmery link token` prints the link token, and `--rotate` replaces it
 	// under the running mod.
 	out = append(out, "Bash(swarmery link*)", "Bash(*/swarmery link*)")
@@ -222,6 +232,24 @@ func AgentDenyRules(port int) []string {
 // rules are the one kind of rule bypassPermissions still honours (measured).
 func AgentDenyArgs(port int) []string {
 	return denyArgs(AgentDenyRules(port))
+}
+
+// OrchestratorDenyRules is the deny set of an ORCHESTRATING plan run (planrun
+// mode "orchestrate"): AgentDenyRules minus the `swarmery api` client. Such a
+// run writes no code and has no worktree — its whole job is starting, chaining
+// and landing daemon phase runs through `swarmery api`, so the executor's
+// daemon-API deny turned every one of its calls into a refusal and the run
+// exited 0 having started nothing (observed 2026-11-27, plan 969). Remote
+// writes, raw HTTP clients, `swarmery link` / `open` and credential reads stay
+// denied: the daemon lands the PRs itself.
+func OrchestratorDenyRules(port int) []string {
+	return append(append([]string(nil), remoteWriteDeny...), daemonDenyRules(port, true)...)
+}
+
+// OrchestratorDenyArgs is the `--disallowedTools <OrchestratorDenyRules>` pair,
+// or nil when AgentDenyEnv opts out.
+func OrchestratorDenyArgs(port int) []string {
+	return denyArgs(OrchestratorDenyRules(port))
 }
 
 // RoutineDenyArgs is the routines' deny list: remoteWriteDeny only. An ai-prompt

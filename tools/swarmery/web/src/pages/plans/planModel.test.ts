@@ -98,6 +98,9 @@ describe('segmentState', () => {
     ['failed', phase({ runOutcome: 'failed', checkboxesDone: 1 })],
     ['blocked', phase({ runState: 'blocked' })],
     ['running', phase({ verifyRunning: true })],
+    ['running', phase({ docStatus: 'in_progress', executorState: 'running' })],
+    ['blocked', phase({ docStatus: 'blocked', executorState: 'blocked' })],
+    ['started', phase({ docStatus: 'in_progress' })],
   ])('reads %s', (state, p) => {
     expect(segmentState(p, none)).toBe(state);
   });
@@ -113,6 +116,8 @@ describe('segmentState', () => {
     [phase({ completionState: 'complete', runState: 'failed' }), 'landed'],
     [phase({ runState: 'failed', checkboxesDone: 1 }), 'failed'],
     [phase({ runState: 'blocked', checkboxesDone: 1 }), 'blocked'],
+    [phase({ docStatus: 'in_progress', executorState: 'running', checkboxesDone: 1 }), 'running'],
+    [phase({ docStatus: 'blocked', executorState: 'blocked' }), 'blocked'],
   ])('agrees with the ledger glyph on %#', (p, state) => {
     const glyph = phaseGlyph(p, phaseStatus(p, none));
     const same: Partial<Record<typeof glyph, SegmentState>> = {

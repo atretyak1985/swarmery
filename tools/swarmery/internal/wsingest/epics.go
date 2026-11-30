@@ -144,11 +144,18 @@ func ParseCompletionReport(text string) string {
 // masquerade as the phase's own marker.
 const docStatusHeaderLines = 15
 
-var docStatusRe = regexp.MustCompile(`(?i)^Status:\s*(.+?)\s*$`)
+// The bold prose form (`**Status:** Done`, `**Status: Done — …**`) is the same
+// marker as the bare one; executors write both.
+var docStatusRe = regexp.MustCompile(`(?i)^\*{0,2}Status:\*{0,2}\s*(.+?)\s*$`)
+
+// docStatusLeadCut ends a status's leading phrase: executors annotate the marker
+// (`Blocked — precondition: …`, `DONE. Base 82fa7489`, `done · base …`,
+// `In progress (task 2 of 4)`), and only the phrase before the note is the state.
+var docStatusLeadCut = regexp.MustCompile(`\s+[-—–]\s|[—–.(:·;,]`)
 
 // parseDocStatus extracts the phase doc's own `Status:` marker from its header
 // block (first docStatusHeaderLines lines, stopping at the first `##` section)
-// and normalizes it to pending|in_progress|done. "" when absent or
+// and normalizes it to pending|in_progress|blocked|done. "" when absent or
 // unrecognized. Pure; unit-tested.
 func parseDocStatus(text string) string {
 	lines := strings.Split(text, "\n")
@@ -163,15 +170,20 @@ func parseDocStatus(text string) string {
 		if m == nil {
 			continue
 		}
-		v := strings.ToLower(strings.TrimSpace(m[1]))
-		v = strings.NewReplacer("-", " ", "_", " ").Replace(v)
+		v := strings.ToLower(strings.Trim(m[1], "* \t"))
+		if loc := docStatusLeadCut.FindStringIndex(v); loc != nil {
+			v = v[:loc[0]]
+		}
+		v = strings.TrimSpace(strings.NewReplacer("-", " ", "_", " ", "*", "").Replace(v))
 		switch v {
-		case "in progress", "wip", "active", "running", "started":
+		case "in progress", "wip", "active", "running", "started", "partial":
 			return "in_progress"
-		case "done", "complete", "completed":
+		case "done", "complete", "completed", "done with concerns":
 			return "done"
 		case "pending", "todo", "not started":
 			return "pending"
+		case "blocked":
+			return "blocked"
 		}
 		return "" // an explicit but unrecognized marker — ignore
 	}

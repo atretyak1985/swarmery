@@ -1198,3 +1198,79 @@ func TestStart_ManagerThatCannotStack(t *testing.T) {
 		t.Errorf("acquires = %d, want the refused one never to reach the manager", got)
 	}
 }
+
+// A local base branch that only lags its upstream (never pulled while PRs land on
+// the remote) is not where the work lands: the run starts on the upstream tip.
+// The upstream here is a local branch — `branch -u` accepts one, and it is the
+// same @{upstream} resolution a remote-tracking ref gets.
+func TestResolveBase_LocalBaseBehindUpstreamStartsOnUpstream(t *testing.T) {
+	r := newTempRepo(t)
+	upTip := r.branch("upstream-main", "main", 2)
+	r.run("branch", "-q", "-u", "upstream-main", "main")
+
+	res, err := resolveBase(r.git, r.dir, nil)
+	if err != nil {
+		t.Fatalf("resolveBase: %v", err)
+	}
+	if res.StartRef != upTip {
+		t.Errorf("StartRef = %s, want the upstream tip %s", res.StartRef, upTip)
+	}
+	if res.StackedOn != "" {
+		t.Errorf("StackedOn = %q, want empty: following the upstream is not stacking", res.StackedOn)
+	}
+	if res.BaseTip != upTip || res.BaseBranch != "main" {
+		t.Errorf("base = %s (%q), want the upstream tip on main", res.BaseTip, res.BaseBranch)
+	}
+}
+
+// A local base with commits of its own is not a fast-forward of its upstream:
+// starting on the upstream would drop them, so the local tip stays the base.
+func TestResolveBase_DivergedLocalBaseKeepsLocalTip(t *testing.T) {
+	r := newTempRepo(t)
+	r.branch("upstream-main", "main", 1)
+	r.run("branch", "-q", "-u", "upstream-main", "main")
+	local := r.commit("local only")
+
+	res, err := resolveBase(r.git, r.dir, nil)
+	if err != nil {
+		t.Fatalf("resolveBase: %v", err)
+	}
+	if res.StartRef != "" || res.BaseTip != local {
+		t.Errorf("StartRef=%q BaseTip=%s, want \"\" and the local tip %s", res.StartRef, res.BaseTip, local)
+	}
+}
+
+// A local base level with its upstream changes nothing.
+func TestResolveBase_UpstreamEqualToLocalChangesNothing(t *testing.T) {
+	r := newTempRepo(t)
+	r.run("branch", "-q", "upstream-main", "main")
+	r.run("branch", "-q", "-u", "upstream-main", "main")
+
+	res, err := resolveBase(r.git, r.dir, nil)
+	if err != nil {
+		t.Fatalf("resolveBase: %v", err)
+	}
+	if res.StartRef != "" || res.BaseTip != r.tip("main") {
+		t.Errorf("StartRef=%q BaseTip=%s, want \"\" and main's tip", res.StartRef, res.BaseTip)
+	}
+}
+
+// A dependency merged on the upstream but not yet pulled locally counts as merged:
+// the run starts on the upstream tip, not stacked on the dependency branch.
+func TestResolveBase_DepMergedOnlyUpstreamCountsAsMerged(t *testing.T) {
+	r := newTempRepo(t)
+	r.branch(depA, "main", 1)
+	r.run("checkout", "-q", "-b", "upstream-main", "main")
+	r.run("merge", "-q", "--no-ff", "-m", "merge dep", depA)
+	upTip := r.tip("HEAD")
+	r.run("checkout", "-q", "main")
+	r.run("branch", "-q", "-u", "upstream-main", "main")
+
+	res, err := resolveBase(r.git, r.dir, []string{depA})
+	if err != nil {
+		t.Fatalf("resolveBase: %v", err)
+	}
+	if res.StartRef != upTip || res.StackedOn != "" {
+		t.Errorf("StartRef=%s StackedOn=%q, want the upstream tip %s and no stacking", res.StartRef, res.StackedOn, upTip)
+	}
+}

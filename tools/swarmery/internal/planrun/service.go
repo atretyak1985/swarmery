@@ -112,7 +112,7 @@ func (e *BranchDirtyError) Is(target error) bool { return target == ErrBranchDir
 type PlanSpansReposError struct{ Repos []string }
 
 func (e *PlanSpansReposError) Error() string {
-	return fmt.Sprintf("plan spans %d repositories (%s) — run its phases individually",
+	return fmt.Sprintf("plan spans %d repositories (%s) — run it in orchestrate mode, or run its phases individually",
 		len(e.Repos), strings.Join(e.Repos, ", "))
 }
 
@@ -374,8 +374,18 @@ func (s *Service) Start(taskID int64, agent, mode string) (sessionUUID string, e
 	// An orchestrating controller has no repository: it writes no code and each
 	// phase run it starts resolves its own repo, so a plan spanning repos is
 	// exactly what it is for and the one-worktree refusal does not apply.
+	//
+	// ModeAuto means "the skill picks the route", and for a plan spanning repos the
+	// only route that can run it is orchestration — so auto is promoted rather than
+	// refused. A caller that explicitly forced subagents/inline still gets the
+	// refusal: those modes need the one worktree this plan cannot have.
 	if runMode != ModeOrchestrate {
 		info.RepoRoot, err = s.runRoot(info)
+		var spans *PlanSpansReposError
+		if runMode == ModeAuto && errors.As(err, &spans) {
+			log.Printf("planrun: plan=%d spans %v — auto promoted to orchestrate", taskID, spans.Repos)
+			runMode, info.RepoRoot, err = ModeOrchestrate, "", nil
+		}
 		if err != nil {
 			return "", err
 		}
@@ -504,6 +514,7 @@ func (s *Service) Start(taskID int64, agent, mode string) (sessionUUID string, e
 		Agent:        agent,
 		SettingsFile: settingsFile,
 		ProjectPath:  info.ProjectPath,
+		Orchestrate:  runMode == ModeOrchestrate,
 	}
 	if spec.SettingsFile != "" {
 		log.Printf("planrun: plan=%d inheriting project settings %s (worktree is a checkout of %s)",

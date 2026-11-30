@@ -64,6 +64,13 @@ type RunSpec struct {
 	// unchanged; model and effort are re-resolved identically by this runner.
 	Resume bool
 
+	// Orchestrate marks an orchestrating controller (ModeOrchestrate). It drives
+	// the plan through `swarmery api`, so it carries
+	// claudeflags.OrchestratorDenyArgs instead of the executor deny set that
+	// refuses every daemon API call. A resume copies the spec, so a continuation
+	// keeps it.
+	Orchestrate bool
+
 	// ProjectPath is the plan's project — planInfo.ProjectPath (projects.path),
 	// the SAME value SettingsFile is derived from. Used ONLY to resolve the
 	// Claude account this run must execute under: Cwd is the acquired
@@ -146,6 +153,18 @@ func runTimeout() time.Duration {
 	return d
 }
 
+// denyArgsFor is the --disallowedTools pair for a plan run. bypassPermissions
+// honours deny rules. A worktree run gets the executor's set: no remote writes,
+// no PR/MR, no daemon API (claudeflags.AgentDenyArgs). An orchestrating run
+// gets the same minus the `swarmery api` client it exists to call
+// (claudeflags.OrchestratorDenyArgs).
+func denyArgsFor(spec RunSpec) []string {
+	if spec.Orchestrate {
+		return claudeflags.OrchestratorDenyArgs(0)
+	}
+	return claudeflags.AgentDenyArgs(0)
+}
+
 // ClaudeRunner spawns `claude -p <prompt> --session-id <uuid> [--agent <a>]
 // [--model <m>]` with cwd set to the worktree. The prompt is passed as an
 // argument (not stdin) so --session-id positioning is unambiguous (same as
@@ -197,6 +216,7 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 	}
 
 	res, err := runcore.ClaudeRunner{Engine: "planrun"}.Start(ctx, runcore.Spec{
+		ExtraArgs:   denyArgsFor(spec),
 		Prompt:      spec.Prompt,
 		SessionUUID: spec.SessionUUID,
 		Cwd:         spec.Cwd,
@@ -204,12 +224,8 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		// Without a permission mode the orchestrator cannot write, run or commit —
 		// and it still exits 0. See internal/claudeflags.
 		PermissionMode: claudeflags.Mode(permEnv),
-		// bypassPermissions honours deny rules, and these are the executor's: no
-		// remote writes, no PR/MR, no daemon API (claudeflags.AgentDenyArgs). A
-		// resume copies this Spec, so a continuation carries them too.
-		ExtraArgs: claudeflags.AgentDenyArgs(0),
-		Agent:     spec.Agent,
-		Model:     DefaultModel(),
+		Agent:          spec.Agent,
+		Model:          DefaultModel(),
 		// Without --effort the orchestrator thinks at the CLI's xhigh for every
 		// turn of an 8-hour window. Resolved through internal/claudeflags:
 		// SWARMERY_PLANRUN_EFFORT → SWARMERY_EFFORT → DefaultEffort.

@@ -239,6 +239,17 @@ func resolveBaseWith(git worktree.Git, caps *gitCapability, repoRoot string, dep
 		}
 		return res, fmt.Errorf("resolve run base: %w", err)
 	}
+	// A local base branch that only lags its upstream (never pulled, while PRs
+	// land on the remote) is not where the work lands. Cutting the run there
+	// records a start point the executor's own merge of the upstream then buries
+	// under every other phase's changes, and the verifier's base...HEAD diff
+	// grows past its file bound. Start from the upstream tip instead — only when
+	// it is a fast-forward of the local tip, so local-only commits are never
+	// dropped.
+	upstreamTip := upstreamAhead(git, repoRoot, baseBranch, baseTip)
+	if upstreamTip != "" {
+		baseTip = upstreamTip
+	}
 	res.BaseTip, res.BaseBranch = baseTip, baseBranch
 
 	var merged, unmerged, conflicting []depBranch
@@ -276,6 +287,9 @@ func resolveBaseWith(git worktree.Git, caps *gitCapability, repoRoot string, dep
 		return res, &DepsUnmergedError{Branches: branchNames(conflicting), Base: baseBranch, Cause: DepsConflict}
 	}
 	if len(unmerged) == 0 {
+		// Pin to the upstream tip when the base moved there; "" keeps the old
+		// behaviour (the repo's current branch tip).
+		res.StartRef = upstreamTip
 		return res, nil
 	}
 
@@ -430,6 +444,31 @@ func currentTip(git worktree.Git, repoRoot string) (sha, branch string, err erro
 		return "", "", fmt.Errorf("resolve tip of %s: %w", branch, err)
 	}
 	return strings.TrimSpace(out), branch, nil
+}
+
+// upstreamAhead returns the tip of branch's configured upstream when that tip is
+// a strict fast-forward of localTip, and "" otherwise: no branch (detached HEAD),
+// no upstream, an upstream equal to or behind the local tip, a diverged local
+// branch, or any git failure. It is an optional refinement of the base — every
+// "" answer keeps the repo's current branch tip, the behaviour before it.
+func upstreamAhead(git worktree.Git, repoRoot, branch, localTip string) string {
+	if branch == "" {
+		return ""
+	}
+	// `<branch>@{upstream}`, not refs/heads/<branch>@{upstream}: git resolves the
+	// upstream suffix only on a branch name.
+	out, err := git.Run(repoRoot, "rev-parse", "--quiet", "--verify", branch+"@{upstream}")
+	if err != nil {
+		return ""
+	}
+	up := strings.TrimSpace(out)
+	if up == "" || up == localTip {
+		return ""
+	}
+	if anc, err := isAncestor(git, repoRoot, localTip, up); err != nil || !anc {
+		return ""
+	}
+	return up
 }
 
 // exitStatus is the exit status git itself reported, when the failure WAS git

@@ -185,6 +185,9 @@ func main() {
 		os.Exit(cmdStatus(os.Args[2:]))
 	case "service-status":
 		err = installer.CmdStatus(os.Args[2:])
+	case "service-reload":
+		// Internal: the detached half of `install` on macOS (installer.System.Detach).
+		err = installer.CmdServiceReload(os.Args[2:])
 	case "console":
 		err = cmdConsole(os.Args[2:])
 	case "hook":
@@ -224,6 +227,9 @@ func main() {
 		err = cmdRescrub(os.Args[2:], os.Stdout)
 	case "workaround-backfill":
 		err = cmdWorkaroundBackfill(os.Args[2:], os.Stdout)
+	case "plan-check":
+		// Exit code is the contract: 0 complete, 1 problems, 2 usage.
+		os.Exit(cmdPlanCheck(os.Args[2:], os.Stdout, os.Stderr))
 	case "api":
 		// Exit code is the contract (api_cli.go): scripts tell a refused
 		// request (1) from a usage or transport error (2).
@@ -288,6 +294,9 @@ func usage() {
   swarmery backup   [--db <path>] [--out <path>]   VACUUM-INTO snapshot (safe while serving)
   swarmery rescrub  --count --db <copy.db>          per-class counts of secret-shaped values the
                                    background rescrub would mask (values never printed; read-only)
+  swarmery plan-check <plan-dir> [--json]
+                                   planner completeness gate: every README table row has its
+                                   phase doc and every spec.md criterion is covered (exit 1 if not)
   swarmery workaround-backfill [--db <path>] [--since <Nd>] [--plan <yyyy-mm-dd-slug>]
                                    scan phase-linked sessions since --since (default 30d) for
                                    guards.json workaroundWords; idempotent; prints per-phase counts

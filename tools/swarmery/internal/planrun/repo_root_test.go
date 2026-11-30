@@ -132,7 +132,8 @@ func TestStart_PlanSpansRepos_Refuses(t *testing.T) {
 	s := newTestService(db, &stubRunner{}, &stubWt{})
 	s.RepoRoot = nil
 
-	_, err := s.Start(taskID, "", "")
+	// subagents forces the one-worktree route; auto would be promoted instead.
+	_, err := s.Start(taskID, "", "subagents")
 	var spans *PlanSpansReposError
 	if !errors.As(err, &spans) {
 		t.Fatalf("Start err = %v, want *PlanSpansReposError", err)
