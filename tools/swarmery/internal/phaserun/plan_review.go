@@ -484,7 +484,7 @@ func (s *Service) planReview(taskID, phaseID int64, key string, branches []planB
 		Model:           reviewModel,
 		Resolution:      resolution,
 		SettingsFile:    runsettings.Compose("review", resolution, runsettings.Inputs{}),
-		DisallowedTools: s.reviewDenials(),
+		DisallowedTools: s.reviewDenials(""),    // no single phase doc: planReviewPrompt is outside the grader-blind contract
 		AllowedTools:    verify.ReadOnlyTools(), // see review(): dontAsk, read tools only
 		PermissionEnv:   verify.ReviewPermEnv,
 	}

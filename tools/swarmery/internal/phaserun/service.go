@@ -1232,7 +1232,9 @@ func (s *Service) verifyRun(phaseID int64, info phaseInfo, acq worktree.Acquired
 		return
 	}
 	// The doc as it stands NOW: the executor's ticks are part of what is being
-	// graded, and the criteria list is the contract the verifier judges against.
+	// graded, and the criteria list is the contract the verifier judges against —
+	// handed over through verifierContract, without the executor's report, its
+	// posterior or the review rounds (grader_doc.go).
 	// Unreadable ⇒ nothing to grade against, so skip rather than send an empty
 	// contract the verifier would have to guess at.
 	doc, err := os.ReadFile(info.DocPath)
@@ -1252,8 +1254,9 @@ func (s *Service) verifyRun(phaseID int64, info phaseInfo, acq worktree.Acquired
 		Branch:          acq.Branch,
 		StartPoint:      s.verifyBaseFor(phaseID, acq.Path, acq.StartPoint, acq.Branch),
 		Title:           info.Name,
-		Prompt:          string(doc),
+		Prompt:          verifierContract(string(doc)),
 		ProjectPath:     info.ProjectPath,
+		ExtraDenied:     lentDocDenials(info.DocPath),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d verify: %v", phaseID, err)
 	}
@@ -1294,9 +1297,10 @@ func (s *Service) surpriseVerifyRun(phaseID int64, sessionUUID string, info phas
 		Branch:          acq.Branch,
 		StartPoint:      s.verifyBaseFor(phaseID, acq.Path, acq.StartPoint, acq.Branch),
 		Title:           info.Name,
-		Prompt:          string(doc),
+		Prompt:          verifierContract(string(doc)),
 		ProjectPath:     info.ProjectPath,
 		FocusHint:       hint,
+		ExtraDenied:     lentDocDenials(info.DocPath),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d surprise verify: %v", phaseID, err)
 	}

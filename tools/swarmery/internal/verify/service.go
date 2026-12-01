@@ -362,7 +362,8 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 		// the least-privilege path); the daemon's own API is the one place a check
 		// could write daemon state from. The verdict retry copies this spec, so the
 		// resumed session carries the same denial.
-		DisallowedTools: DaemonDenyPatterns(s.Cfg.DaemonPort),
+		// ExtraDenied (a phase target's lent-doc Read rules) rides the same flag.
+		DisallowedTools: append(DaemonDenyPatterns(s.Cfg.DaemonPort), t.ExtraDenied...),
 	}
 	run, rerr := s.Run.Run(ctx, spec)
 	if rerr != nil {
@@ -446,6 +447,7 @@ func (s *Service) VerifyPhase(ctx context.Context, req runcore.PhaseVerifyReques
 		Prompt:       req.Prompt,
 		FocusHint:    req.FocusHint,
 		ProjectPath:  req.ProjectPath,
+		ExtraDenied:  req.ExtraDenied,
 		Strictness:   StrictnessFromMode(req.Mode),
 		// The row may have been re-keyed (archive, doc rename) while grading ran;
 		// stampPhaseVerdict follows the run branch onto its successor.
