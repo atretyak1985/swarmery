@@ -20,6 +20,15 @@ Two things ship from this repository on separate clocks:
 
 ### Added
 
+- **`/inbox-tidy` clears the Inbox from evidence (core 3.31.0).** A new core
+  command reads the Inbox's sources (lesson candidates, retirements, advisor
+  findings, plan reviews, classifier questions), decides each one from what the
+  daemon and the repos record, and writes the decisions through `swarmery api`.
+  It never confirms a low-confidence lesson, never touches approvals,
+  agent-change proposals or alerts, and leaves a classifier question unanswered
+  when the session's own record does not settle it. `--dry-run` prints the
+  decision table without writing.
+
 - **Fable 5.2 is the current fable.** The planner's and the phase-run picker's
   `fable` now resolve to `claude-fable-5-2`, the dashboard labels say 5.2, and
   `claude-fable-5-2` renders as `fable` (5.1 keeps rendering for history).

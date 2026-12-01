@@ -224,7 +224,7 @@ flowchart LR
 <!-- BEGIN generated:packs -->
 | Плагін | Що всередині |
 |---|---|
-| **`core`** | Фреймворк, незалежний від постачальника, який вмикає кожен споживач: 13 агентів з власним судженням (tech-lead, planner, architect, implementation-agent, code-reviewer, … — див. `plugins/core/AGENTS.md`), 37 скілів із поступовим розкриттям, 8 команд, хуки життєвого циклу й безпеки, statusline і CLI робочого простору `agent-work`, що знає про проєкт. |
+| **`core`** | Фреймворк, незалежний від постачальника, який вмикає кожен споживач: 13 агентів з власним судженням (tech-lead, planner, architect, implementation-agent, code-reviewer, … — див. `plugins/core/AGENTS.md`), 37 скілів із поступовим розкриттям, 9 команд, хуки життєвого циклу й безпеки, statusline і CLI робочого простору `agent-work`, що знає про проєкт. |
 | `uav-pack` | UAV/drone domain pack: MAVLink-style telemetry, mission planning, embedded/edge runtime. |
 | `iot-pack` | IoT domain pack: BLE communication, device telemetry, health-metrics processing. |
 | `web-pack` | Web/marketing domain pack: SEO, i18n, landing-page CRO, Figma-to-code styling. |
