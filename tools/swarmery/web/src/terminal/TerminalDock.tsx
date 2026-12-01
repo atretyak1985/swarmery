@@ -271,7 +271,9 @@ export function TerminalDock({
   const [bgSessions, setBgSessions] = useState<readonly DockTermSession[]>([]);
   // Every live session on the daemon — EVERY project's, since the cap is
   // daemon-wide — fetched only while some tab shows the too-many overlay.
-  const [tooManySessions, setTooManySessions] = useState<readonly DockTermSession[]>([]);
+  // null = not fetched yet for the overlay now shown (renders "loading"), so
+  // a re-opened overlay never flashes the rows of a previous one.
+  const [tooManySessions, setTooManySessions] = useState<readonly DockTermSession[] | null>(null);
   // Bumped after an overlay action (Close, Attach) to refetch that list.
   const [tooManyTick, setTooManyTick] = useState(0);
 
@@ -375,6 +377,13 @@ export function TerminalDock({
     .filter((tab) => statusById[tab.id] === 'closed' && closedById[tab.id] === 'too-many')
     .map((tab) => tab.id)
     .join(',');
+  // A changed set of overlays (one opened, one closed) drops the old list
+  // before anything is drawn from it; an action's refetch (tooManyTick) keeps it.
+  const [shownTooManyKey, setShownTooManyKey] = useState(tooManyKey);
+  if (shownTooManyKey !== tooManyKey) {
+    setShownTooManyKey(tooManyKey);
+    setTooManySessions(null);
+  }
   useEffect(() => {
     if (tooManyKey === '') return undefined;
     let cancelled = false;
@@ -539,7 +548,7 @@ export function TerminalDock({
   };
   /** Close a session (any project's) from the too-many overlay, then refetch the list. */
   const closeTooMany = (s: DockTermSession): void => {
-    setTooManySessions((prev) => prev.filter((x) => x.id !== s.id));
+    setTooManySessions((prev) => prev?.filter((x) => x.id !== s.id) ?? null);
     void deleteDockTermSession(s.id)
       .catch(() => undefined)
       .finally(() => setTooManyTick((n) => n + 1));
@@ -1011,14 +1020,19 @@ export function TerminalDock({
                         className="absolute inset-x-3 bottom-3 flex max-h-56 flex-col gap-2 overflow-y-auto rounded-md border border-line bg-surface2 px-3 py-2 font-mono text-[11px] text-ink"
                       >
                         <span className="min-w-0">{t(TERM_CLOSE_MESSAGE[closed])}</span>
-                        <TermSessionList
-                          sessions={tooManySessions}
-                          projectPath={projectPath}
-                          showProject
-                          onAttach={attachTooMany}
-                          canAttach={(s) => ownProjectSession(s) && !openPtyIds.has(s.id)}
-                          onClose={closeTooMany}
-                        />
+                        {tooManySessions === null ? (
+                          <p className="px-2 py-1.5 text-ink-faint">{t`Loading terminals…`}</p>
+                        ) : (
+                          <TermSessionList
+                            sessions={tooManySessions}
+                            projectPath={projectPath}
+                            showProject
+                            openIds={openPtyIds}
+                            onAttach={attachTooMany}
+                            canAttach={(s) => ownProjectSession(s) && !openPtyIds.has(s.id)}
+                            onClose={closeTooMany}
+                          />
+                        )}
                         <button
                           type="button"
                           onClick={() => restartTab(tab)}

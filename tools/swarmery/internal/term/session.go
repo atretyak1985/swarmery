@@ -87,6 +87,10 @@ const (
 	// ReasonDetachExpired: nobody reattached within DetachGrace of the socket
 	// dropping, so the reaper closed it.
 	ReasonDetachExpired CloseReason = "detach-expired"
+	// ReasonClosedByOperator: the operator closed it from the dashboard
+	// (DELETE /api/term/sessions/{id}) — possibly while another tab or window
+	// was attached to it, which must not be told the shell exited.
+	ReasonClosedByOperator CloseReason = "closed-by-operator"
 )
 
 // ptyFile is the subset of *os.File a live PTY master needs. Abstracted so the
@@ -409,6 +413,11 @@ func (s *Session) Reason() CloseReason {
 	return s.reason
 }
 
+// CloseWith is Close with a reason recorded first (see closeWith) — for a
+// caller outside this package that closes on someone's behalf, e.g. the
+// dashboard's DELETE with ReasonClosedByOperator.
+func (s *Session) CloseWith(r CloseReason) { s.closeWith(r) }
+
 // closeWith records the reason before tearing the session down, so a reader
 // that wakes on the closed master already sees it. The first reason wins.
 func (s *Session) closeWith(r CloseReason) {
@@ -535,11 +544,11 @@ type Manager struct {
 
 	mu   sync.Mutex
 	live map[string]*Session
-	// closed holds a Tombstone for every session the Manager closed with a
-	// reason (idle, detach-expired, shutdown), guarded by mu, pruned to
+	// closed holds a Tombstone for every session closed with a reason (idle,
+	// detach-expired, shutdown, closed-by-operator), guarded by mu, pruned to
 	// tombstoneTTL and capped at maxTombstones. A session that ended with
-	// ReasonNone (the shell exited, or an explicit Close such as the dock's
-	// ×) leaves none: "already closed" is the accurate answer there.
+	// ReasonNone (the shell exited, or a plain Close) leaves none: "already
+	// closed" is the accurate answer there.
 	closed map[string]Tombstone
 }
 

@@ -881,6 +881,27 @@ func TestExplicitCloseLeavesNoTombstone(t *testing.T) {
 	}
 }
 
+// TestCloseWithOperatorReasonLeavesTombstone proves the dashboard's DELETE
+// path (CloseWith(ReasonClosedByOperator)) records that reason on the
+// session and in its tombstone.
+func TestCloseWithOperatorReasonLeavesTombstone(t *testing.T) {
+	st := &stubStarter{exitOnSIGHUP: true}
+	m := NewManager(Config{starter: st, Shell: "/stub"})
+	s, err := m.Start("/tmp", nil, 80, 24)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	s.Attach()
+	s.CloseWith(ReasonClosedByOperator)
+	if got := s.Reason(); got != ReasonClosedByOperator {
+		t.Errorf("Reason() = %q, want %q", got, ReasonClosedByOperator)
+	}
+	waitFor(t, func() bool { _, ok := m.Closed(s.ID); return ok }, "tombstone written for an operator close")
+	if ts, _ := m.Closed(s.ID); ts.Reason != ReasonClosedByOperator || ts.DetachedFor != 0 {
+		t.Errorf("Tombstone = %+v, want Reason=%q and DetachedFor=0 (it was attached)", ts, ReasonClosedByOperator)
+	}
+}
+
 // TestDetachGraceAccessorReportsEffectiveValue proves DetachGrace reports the
 // configured value, or the default when the config left it zero.
 func TestDetachGraceAccessorReportsEffectiveValue(t *testing.T) {

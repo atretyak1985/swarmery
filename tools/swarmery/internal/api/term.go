@@ -239,6 +239,7 @@ const (
 	termCloseDetachExpired     = "detach-expired"
 	termCloseAttachedElsewhere = "attached-elsewhere"
 	termCloseNotFound          = "not-found"
+	termCloseClosedByOperator  = "closed-by-operator"
 )
 
 // termCloseFrame picks the close status and reason for a socket whose PTY ended
@@ -252,6 +253,8 @@ func termCloseFrame(r term.CloseReason) (websocket.StatusCode, string) {
 		return websocket.StatusNormalClosure, termCloseIdle
 	case term.ReasonDetachExpired:
 		return websocket.StatusNormalClosure, termCloseDetachExpired
+	case term.ReasonClosedByOperator:
+		return websocket.StatusNormalClosure, termCloseClosedByOperator
 	default:
 		return websocket.StatusNormalClosure, termCloseShellExited
 	}
@@ -667,7 +670,10 @@ func termResolved(p string) string {
 // deleteTermSession handles DELETE /api/term/sessions/{id} —
 // requireLocalOrigin (routes.go), mirroring POST /api/sessions/{id}/kill.
 // Closes the PTY outright (SIGHUP, then SIGKILL) regardless of whether it is
-// currently attached or detached; an unknown id is a 404.
+// currently attached or detached; an unknown id is a 404. The close carries
+// ReasonClosedByOperator, so a tab still attached elsewhere is told it was
+// closed from the dashboard (not that its shell exited), and a later reattach
+// hears the same from the tombstone.
 func (h *Handler) deleteTermSession(w http.ResponseWriter, r *http.Request) {
 	if termMgr == nil {
 		writeJSONStatus(w, http.StatusServiceUnavailable,
@@ -680,6 +686,6 @@ func (h *Handler) deleteTermSession(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"terminal not found"}`, http.StatusNotFound)
 		return
 	}
-	sess.Close()
+	sess.CloseWith(term.ReasonClosedByOperator)
 	writeJSON(w, map[string]bool{"closed": true}, nil)
 }

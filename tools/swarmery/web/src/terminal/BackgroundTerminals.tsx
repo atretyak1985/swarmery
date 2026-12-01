@@ -7,6 +7,7 @@
 // mirrors termSessionDTO in internal/api/term.go) and the same DELETE action.
 
 import { Trans, useLingui } from '@lingui/react/macro';
+import { useState } from 'react';
 import type { DockTermSession } from '../api/types';
 
 /** `cwd` relative to the project root, or the absolute path when it isn't under it. */
@@ -76,6 +77,13 @@ function rowLabel(s: DockTermSession): string | JSX.Element {
  * and a "Close" button always. `showProject` prefixes each row with the
  * project it belongs to — the too-many overlay lists every project's
  * sessions, since the daemon's cap counts them all.
+ *
+ * Every row says what state its PTY is in: open in one of this dock's tabs
+ * (`openIds`), in use (attached elsewhere — another browser tab or window),
+ * or detached with its reaper countdown. Closing a row someone is using is
+ * two-step — the first click turns the button into "Close? Yes" — because
+ * the DELETE ends that PTY under whoever is typing in it; a detached row
+ * closes in one click.
  */
 export function TermSessionList({
   sessions,
@@ -83,6 +91,7 @@ export function TermSessionList({
   onAttach,
   canAttach,
   onClose,
+  openIds,
   showProject = false,
   now = Date.now(),
 }: {
@@ -91,59 +100,96 @@ export function TermSessionList({
   onAttach?: (s: DockTermSession) => void;
   canAttach?: (s: DockTermSession) => boolean;
   onClose: (s: DockTermSession) => void;
+  /** PTY ids open in this dock's own tabs. */
+  openIds?: ReadonlySet<string>;
   showProject?: boolean;
   now?: number;
 }): JSX.Element {
   const { t } = useLingui();
+  // The row whose Close is armed, waiting for the confirming second click.
+  const [confirming, setConfirming] = useState<string | null>(null);
   if (sessions.length === 0) {
     return <p className="px-2 py-1.5 text-ink-faint">{t`No background terminals.`}</p>;
   }
   return (
     <ul role="list" className="flex flex-col gap-1">
-      {sessions.map((s) => (
-        <li key={s.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-surface2">
-          <span className="min-w-0 flex-1 truncate">
-            {showProject && s.project !== undefined && s.project !== '' && (
-              <span data-testid="term-session-project" className="text-ink-dim">
-                {s.project}
-                {' · '}
-              </span>
-            )}
-            <span className="text-ink">{rowLabel(s)}</span>
-            <span className="text-ink-faint">
-              {' · '}
-              {relativeCwd(s.cwd, s.projectPath !== undefined && s.projectPath !== '' ? s.projectPath : projectPath)}
-            </span>
-            {s.foreground !== undefined && s.foreground !== '' && s.label !== undefined && s.label !== '' && (
-              <span className="text-ink-faint"> · {s.foreground}</span>
-            )}
-            {!s.attached && s.detachedAt !== undefined && s.detachedAt !== '' && (
+      {sessions.map((s) => {
+        const openHere = openIds?.has(s.id) ?? false;
+        const inUse = openHere || s.attached;
+        const armed = confirming === s.id;
+        const close = (): void => {
+          if (inUse && !armed) {
+            setConfirming(s.id);
+            return;
+          }
+          setConfirming(null);
+          onClose(s);
+        };
+        return (
+          <li key={s.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-surface2">
+            <span className="min-w-0 flex-1 truncate">
+              {showProject && s.project !== undefined && s.project !== '' && (
+                <span data-testid="term-session-project" className="text-ink-dim">
+                  {s.project}
+                  {' · '}
+                </span>
+              )}
+              <span className="text-ink">{rowLabel(s)}</span>
               <span className="text-ink-faint">
                 {' · '}
-                <DetachedMeta detachedAt={s.detachedAt} closesAt={s.closesAt} now={now} />
+                {relativeCwd(s.cwd, s.projectPath !== undefined && s.projectPath !== '' ? s.projectPath : projectPath)}
               </span>
+              {s.foreground !== undefined && s.foreground !== '' && s.label !== undefined && s.label !== '' && (
+                <span className="text-ink-faint"> · {s.foreground}</span>
+              )}
+              {openHere ? (
+                <span data-testid="term-session-state" className="text-ink-dim">
+                  {' · '}
+                  <Trans>open in this dock</Trans>
+                </span>
+              ) : s.attached ? (
+                <span data-testid="term-session-state" className="text-ink-dim">
+                  {' · '}
+                  <Trans>in use</Trans>
+                </span>
+              ) : (
+                s.detachedAt !== undefined &&
+                s.detachedAt !== '' && (
+                  <span data-testid="term-session-state" className="text-ink-faint">
+                    {' · '}
+                    <DetachedMeta detachedAt={s.detachedAt} closesAt={s.closesAt} now={now} />
+                  </span>
+                )
+              )}
+            </span>
+            {onAttach !== undefined && (canAttach === undefined || canAttach(s)) && (
+              <button
+                type="button"
+                aria-label={t`attach to ${rowLabelText(s)}`}
+                onClick={() => onAttach(s)}
+                className="shrink-0 rounded border border-line px-1.5 py-0.5 text-ink-dim transition-colors hover:border-line-strong hover:text-ink"
+              >
+                <Trans>Attach</Trans>
+              </button>
             )}
-          </span>
-          {onAttach !== undefined && (canAttach === undefined || canAttach(s)) && (
             <button
               type="button"
-              aria-label={t`attach to ${rowLabelText(s)}`}
-              onClick={() => onAttach(s)}
-              className="shrink-0 rounded border border-line px-1.5 py-0.5 text-ink-dim transition-colors hover:border-line-strong hover:text-ink"
+              aria-label={armed ? t`confirm close ${rowLabelText(s)}` : t`close ${rowLabelText(s)}`}
+              onClick={close}
+              onBlur={() => {
+                if (armed) setConfirming(null);
+              }}
+              className={
+                armed
+                  ? 'shrink-0 rounded border border-brand px-1.5 py-0.5 text-brand transition-colors'
+                  : 'shrink-0 rounded border border-line px-1.5 py-0.5 text-ink-dim transition-colors hover:border-brand hover:text-brand'
+              }
             >
-              <Trans>Attach</Trans>
+              {armed ? <Trans>Close? Yes</Trans> : <Trans>Close</Trans>}
             </button>
-          )}
-          <button
-            type="button"
-            aria-label={t`close ${rowLabelText(s)}`}
-            onClick={() => onClose(s)}
-            className="shrink-0 rounded border border-line px-1.5 py-0.5 text-ink-dim transition-colors hover:border-brand hover:text-brand"
-          >
-            <Trans>Close</Trans>
-          </button>
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -10,6 +10,8 @@
 // A session the daemon itself closed while nobody was connected (the
 // detach-grace or idle reaper) answers a later ?attach= with its own reason
 // ('detach-expired', 'idle') instead — the daemon keeps a tombstone for it.
+// 'closed-by-operator' is a DELETE from the dashboard (a tab's ×, or a
+// Close in the background / too-many lists), told to whoever was attached.
 // Everything else is inferred from the close code and whether the socket ever
 // opened: a socket that drops without a close frame (1006) almost always
 // means the daemon went away mid-session, e.g. a `make install` restart.
@@ -24,6 +26,7 @@ export type TermCloseKind =
   | 'detach-expired'
   | 'attached-elsewhere'
   | 'not-found'
+  | 'closed-by-operator'
   | 'connection-lost'
   | 'refused'
   | 'too-many'
@@ -37,6 +40,7 @@ const DAEMON_REASONS: Readonly<Record<string, TermCloseKind>> = {
   'detach-expired': 'detach-expired',
   'attached-elsewhere': 'attached-elsewhere',
   'not-found': 'not-found',
+  'closed-by-operator': 'closed-by-operator',
 };
 
 /** 1013 Try Again Later: the daemon's terminal cap. */
@@ -62,6 +66,7 @@ export const TERM_CLOSE_MESSAGE: Readonly<Record<TermCloseKind, MessageDescripto
   'detach-expired': msg`Nobody reattached to this terminal in time, so it was closed.`,
   'attached-elsewhere': msg`This terminal was reattached from another tab or window.`,
   'not-found': msg`This terminal is already closed.`,
+  'closed-by-operator': msg`This terminal was closed from the dashboard.`,
   'connection-lost': msg`Lost the connection to the swarmery daemon. It was probably restarted.`,
   refused: msg`Could not connect: the swarmery daemon is not running, or the dashboard is locked.`,
   'too-many': msg`Too many terminals are open (5 at most). Close one, then restart this tab.`,

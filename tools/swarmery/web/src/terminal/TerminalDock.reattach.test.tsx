@@ -190,8 +190,11 @@ describe('too-many overlay', () => {
     expect(list.querySelectorAll('li')).toHaveLength(5);
 
     // None of these fixture sessions carries a label or foreground, so every
-    // row shows the generic "shell" fallback — click the first one.
+    // row shows the generic "shell" fallback — close the first one. They are
+    // all attached (in use), so Close takes a confirming second click.
     fireEvent.click(screen.getAllByRole('button', { name: 'close shell' })[0]);
+    expect(apiMock.deleteDockTermSession).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'confirm close shell' }));
     expect(apiMock.deleteDockTermSession).toHaveBeenCalledWith('pty-0');
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -239,8 +242,9 @@ describe('too-many overlay', () => {
     const projects = Array.from(rows).map((li) => li.querySelector('[data-testid="term-session-project"]')?.textContent);
     expect(projects.map((p) => p?.replace(/\s·\s*$/, ''))).toEqual(['proj', 'alpha', 'alpha', 'beta', 'beta']);
 
-    // Another project's slot can be freed from here.
+    // Another project's slot can be freed from here (it is in use: two clicks).
     fireEvent.click(screen.getByRole('button', { name: 'close beta-3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'confirm close beta-3' }));
     expect(apiMock.deleteDockTermSession).toHaveBeenCalledWith('pty-beta-3');
   });
 
@@ -293,6 +297,7 @@ describe('too-many overlay', () => {
     apiMock.listDockTermSessions.mockImplementation(async (prefix) => (prefix === '' ? fresh : []));
     const callsBefore = apiMock.listDockTermSessions.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'close victim' }));
+    fireEvent.click(screen.getByRole('button', { name: 'confirm close victim' }));
 
     await vi.waitFor(() => expect(apiMock.listDockTermSessions.mock.calls.length).toBeGreaterThan(callsBefore));
     await vi.waitFor(() => {
@@ -300,6 +305,101 @@ describe('too-many overlay', () => {
       expect(list.querySelectorAll('li')).toHaveLength(1);
       expect(list.textContent).not.toContain('detached');
     });
+  });
+});
+
+describe('too-many overlay: row state and a safe Close', () => {
+  const MIXED: DockTermSession[] = [
+    { id: 'pty-here', cwd: PROJECT, label: 'here', startedAt: '2026-01-01T00:00:00Z', attached: true, project: 'proj', projectPath: PROJECT },
+    { id: 'pty-used', cwd: '/tmp/alpha', label: 'used', startedAt: '2026-01-01T00:00:00Z', attached: true, project: 'alpha', projectPath: '/tmp/alpha' },
+    {
+      id: 'pty-idle',
+      cwd: '/tmp/beta',
+      label: 'idle',
+      startedAt: '2026-01-01T00:00:00Z',
+      attached: false,
+      detachedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+      closesAt: new Date(Date.now() + 13 * 60_000).toISOString(),
+      project: 'beta',
+      projectPath: '/tmp/beta',
+    },
+  ];
+
+  /** The overlay's row for a given label, by its visible text. */
+  function rowFor(label: string): HTMLElement {
+    const li = Array.from(screen.getByRole('list').querySelectorAll('li')).find((el) => el.textContent?.includes(label));
+    if (li === undefined) throw new Error(`no row for ${label}`);
+    return li as HTMLElement;
+  }
+
+  async function openOverlay(): Promise<void> {
+    apiMock.listDockTermSessions.mockImplementation(async (prefix) => (prefix === '' ? MIXED : []));
+    // t1 (the shown tab) hit the cap; t2 holds pty-here (open in this dock).
+    render(<StatefulDock initial={dockWith([{}, { ptyId: 'pty-here' }])} />);
+    await vi.waitFor(() => expect(mounts).toHaveLength(2));
+    act(() => mounts[0]?.onStatus('closed', 'too-many'));
+    await vi.waitFor(() => expect(screen.getByRole('list').querySelectorAll('li')).toHaveLength(3));
+  }
+
+  it('labels every row: open in this dock, in use, or detached with its countdown', async () => {
+    await openOverlay();
+    const state = (label: string): string | null | undefined =>
+      rowFor(label).querySelector('[data-testid="term-session-state"]')?.textContent;
+    expect(state('here')).toContain('open in this dock');
+    expect(state('used')).toContain('in use');
+    expect(state('idle')).toContain('detached 2 min ago');
+    expect(state('idle')).toContain('closes in 13 min');
+  });
+
+  it('closing a row someone is using takes two clicks; a detached row closes in one', async () => {
+    await openOverlay();
+
+    fireEvent.click(screen.getByRole('button', { name: 'close used' }));
+    expect(apiMock.deleteDockTermSession).not.toHaveBeenCalled();
+    const confirm = screen.getByRole('button', { name: 'confirm close used' });
+    expect(confirm.textContent).toBe('Close? Yes');
+    fireEvent.click(confirm);
+    expect(apiMock.deleteDockTermSession).toHaveBeenCalledWith('pty-used');
+
+    // A row open in this very dock is in use too.
+    fireEvent.click(screen.getByRole('button', { name: 'close here' }));
+    expect(apiMock.deleteDockTermSession).not.toHaveBeenCalledWith('pty-here');
+    // Leaving the armed button disarms it.
+    fireEvent.blur(screen.getByRole('button', { name: 'confirm close here' }));
+    expect(screen.getByRole('button', { name: 'close here' }).textContent).toBe('Close');
+
+    fireEvent.click(screen.getByRole('button', { name: 'close idle' }));
+    expect(apiMock.deleteDockTermSession).toHaveBeenCalledWith('pty-idle');
+  });
+
+  it('a re-opened overlay shows "loading", never the previous overlay’s rows', async () => {
+    await openOverlay();
+    expect(rowFor('used')).toBeDefined();
+
+    // "Try again" closes the overlay; the next cap hit opens a new one whose
+    // fetch has not landed yet.
+    let release: (list: DockTermSession[]) => void = () => undefined;
+    apiMock.listDockTermSessions.mockImplementation((prefix) =>
+      prefix === '' ? new Promise<DockTermSession[]>((r) => (release = r)) : Promise.resolve([]),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await vi.waitFor(() => expect(mounts).toHaveLength(3));
+    act(() => mounts[2]?.onStatus('closed', 'too-many'));
+
+    expect(screen.getByText('Loading terminals…')).toBeDefined();
+    expect(screen.queryByRole('list')).toBeNull();
+
+    await act(async () => release([MIXED[2]]));
+    await vi.waitFor(() => expect(screen.getByRole('list').querySelectorAll('li')).toHaveLength(1));
+  });
+});
+
+describe('closed-by-operator', () => {
+  it('an attached tab whose PTY was closed from the dashboard says so', async () => {
+    render(<StatefulDock initial={dockWith([{ ptyId: 'pty-1' }])} />);
+    await screen.findByTestId('xterm');
+    act(() => mounts[0]?.onStatus('closed', 'closed-by-operator'));
+    expect(screen.getByRole('status').textContent).toContain('This terminal was closed from the dashboard.');
   });
 });
 

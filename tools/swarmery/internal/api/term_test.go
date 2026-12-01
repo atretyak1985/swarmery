@@ -527,6 +527,7 @@ func TestTermCloseFrame(t *testing.T) {
 		{term.ReasonIdle, websocket.StatusNormalClosure, termCloseIdle},
 		{term.ReasonShutdown, websocket.StatusGoingAway, termCloseDaemonStopping},
 		{term.ReasonDetachExpired, websocket.StatusNormalClosure, termCloseDetachExpired},
+		{term.ReasonClosedByOperator, websocket.StatusNormalClosure, termCloseClosedByOperator},
 	}
 	for _, tc := range cases {
 		code, reason := termCloseFrame(tc.in)
@@ -705,6 +706,70 @@ func TestTermProjectIndexOwner(t *testing.T) {
 			t.Errorf("owner(%q) = (%q, %v), want (%q, %v)", tc.cwd, got.name, ok, tc.want, tc.ok)
 		}
 	}
+}
+
+// TestDeleteTermSessionTellsAttachedTabClosedByOperator: closing a session
+// from the dashboard (the too-many overlay lists every project's PTYs, some
+// attached in another tab) must tell that attached tab the truth —
+// "closed-by-operator", not "shell-exited" — and a later reattach hears the
+// same from the tombstone.
+func TestDeleteTermSessionTellsAttachedTabClosedByOperator(t *testing.T) {
+	srv, projectDir, _ := termTestServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	c, _, err := websocket.Dial(ctx, termWSURL(srv, projectDir), &websocket.DialOptions{
+		HTTPHeader:   localOrigin(srv),
+		Subprotocols: termSessionProtocols(),
+	})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer c.Close(websocket.StatusNormalClosure, "")
+	id := readTermHello(t, ctx, c)
+
+	req, _ := http.NewRequest(http.MethodDelete, srv.URL+"/api/term/sessions/"+id, nil)
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatalf("DELETE: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("DELETE = %d, want 200", resp.StatusCode)
+	}
+
+	wantClose := func(conn *websocket.Conn, who string) {
+		t.Helper()
+		for {
+			_, _, err := conn.Read(ctx)
+			if err == nil {
+				continue // drain any output that raced the close
+			}
+			var ce websocket.CloseError
+			if !errors.As(err, &ce) {
+				t.Fatalf("%s: read err = %v, want a close frame", who, err)
+			}
+			if ce.Code != websocket.StatusNormalClosure || ce.Reason != termCloseClosedByOperator {
+				t.Errorf("%s: close = (%v, %q), want (%v, %q)", who, ce.Code, ce.Reason, websocket.StatusNormalClosure, termCloseClosedByOperator)
+			}
+			return
+		}
+	}
+	wantClose(c, "attached tab")
+
+	deadline := time.Now().Add(5 * time.Second)
+	for termMgr.Count() != 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	c2, _, err := websocket.Dial(ctx, termAttachWSURL(srv, id), &websocket.DialOptions{
+		HTTPHeader:   localOrigin(srv),
+		Subprotocols: termSessionProtocols(),
+	})
+	if err != nil {
+		t.Fatalf("reattach dial: %v", err)
+	}
+	defer c2.Close(websocket.StatusNormalClosure, "")
+	wantClose(c2, "reattach")
 }
 
 // TestTermReattachReplaysSnapshotThenLiveOutput is the end-to-end reattach
