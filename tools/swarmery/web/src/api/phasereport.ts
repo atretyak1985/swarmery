@@ -8,7 +8,8 @@ import type { PhaseFindings, PhaseReopen, ReopenCaughtBy } from './types';
 import { apiFetch } from '../lib/dashboardSession';
 
 export interface PhaseRunsRow {
-  /** Stable key — runs, runs_noop, noop_push_pr, reopens_operator, verifier_class:<c> … */
+  /** Stable key — runs, runs_noop, noop_push_pr, reopens_operator, verifier_class:<c>, review_first_*,
+   *  gates_* (reviewer vs verifier on the same tree), reopens_after_* … */
   key: string;
   label: string;
   n: number;
@@ -43,6 +44,11 @@ export const MOCK_PHASE_RUNS_REPORT: PhaseRunsReport = {
     { key: 'noop_cost', label: 'noop cost', n: 48, costUsd: 34.85, estimated: false },
     { key: 'reopens', label: 'reopened phases', n: 1, estimated: false },
     { key: 'reopens_operator', label: 'reopened · caught by operator', n: 1, estimated: false },
+    { key: 'review_first', label: 'first reviews of a run', n: 12, estimated: false },
+    { key: 'review_first_pass_clean', label: 'first reviews · pass with no findings', n: 7, estimated: false },
+    { key: 'gates_paired', label: 'review + verifier on the same tree', n: 9, estimated: false },
+    { key: 'gates_review_pass_verify_fail', label: 'same tree · review pass, verifier fail', n: 2, estimated: false },
+    { key: 'reopens_after_both_pass', label: 'reopened · after review and verifier both passed', n: 1, estimated: false },
   ],
   fallbackRows: { n: 0, byOutcome: {} },
   notes: [],
