@@ -38,6 +38,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -92,6 +93,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/route"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/routines"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore/cpucap"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runtruth"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settingsoverlay"
@@ -2520,6 +2522,28 @@ func cmdServe(args []string) error {
 	// are what make the budget global, so they must travel with the services they
 	// belong to.
 	runSlots := runcore.NewSlots(0)
+
+	// The per-session budget every spawn carries (runcore.spawnEnv): test workers
+	// max(1, (cpus−2)/max runs), memory 75% of RAM / max runs per session tree,
+	// a 30m limit per test/build command. Each spawn resolves it again from the
+	// same env and machine; this is the one place it is logged, with the warnings
+	// for an unusable setting. The CPU-cap preload is installed before the first
+	// spawn — a spawn adds the NODE_OPTIONS --require only while the file exists.
+	if p, err := cpucap.Install(""); err != nil {
+		log.Printf("warning: cpu cap preload not installed (%v): sessions get %s and GOFLAGS -p, but no NODE_OPTIONS preload", err, runcore.TestBudgetEnv)
+	} else {
+		log.Printf("cpu cap preload: %s", p)
+	}
+	totalRAM, ramErr := runcore.TotalRAMMB()
+	if ramErr != nil {
+		log.Printf("warning: %v", ramErr)
+		totalRAM = 0
+	}
+	sessionBudget := runcore.ResolveSessionBudget(os.Getenv, runtime.NumCPU(), runSlots.Max(), totalRAM)
+	for _, w := range sessionBudget.Warnings() {
+		log.Printf("warning: runcore: %s", w)
+	}
+	log.Print(sessionBudget.LogLine())
 
 	dispatchSvc := dispatch.NewService(
 		db, dispatch.ConfigFromEnv(),

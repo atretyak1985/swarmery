@@ -140,7 +140,9 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	// The env comes from the caller's RESOLUTION, never from cmd.Dir: cmd.Dir is
 	// usually a worktree, and the caller resolved the run's PROJECT once — account
 	// and estate — before building the Spec. A zero Resolution adds nothing, so an
-	// unresolved run's cmd.Env is a byte-identical copy of os.Environ().
+	// unresolved run's cmd.Env is os.Environ() minus the scrubbed tokens plus the
+	// session budget entries — nothing else (spawnEnv, pinned in
+	// spawner_test.go).
 	//
 	// SpawnEnvResolved is the single composition every swarmery spawn uses: the
 	// account's config dir, the account's store (back-compat), then the ESTATE's
@@ -155,14 +157,7 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	// an inherited CLAUDE_CONFIG_DIR for a project EXPLICITLY bound to the default
 	// account, so a config dir baked into the daemon's plist cannot override the
 	// operator's binding. An unbound project gets os.Environ() back untouched.
-	cmd.Env = claudeacct.SpawnEnvResolved(os.Environ(), spec.Resolution)
-	// On by default (ScrubVCSTokensEnv; "0" opts out): strip code-host tokens and
-	// CLI config dirs AFTER the composition, so neither the daemon's env nor an
-	// account/estate store can hand an agent gh/glab credentials. Nothing an agent
-	// does needs them: the daemon lands work itself through internal/repoprovider,
-	// from its own process and env. Opted out, it is the identity — the same slice
-	// back.
-	cmd.Env = scrubVCSTokens(cmd.Env)
+	cmd.Env = spawnEnv(os.Environ(), spec.Resolution, CurrentSessionBudget(), capFilePath())
 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -222,6 +217,30 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	}
 	res.ExitCode = 0
 	return res, nil
+}
+
+// spawnEnv is the one env composition every spawn gets, in this order:
+//
+//  1. claudeacct.SpawnEnvResolved — account config dir and the account/estate
+//     secret stores (see Start).
+//  2. scrubVCSTokens — on by default (ScrubVCSTokensEnv; "0" opts out): strip
+//     code-host tokens and CLI config dirs AFTER the composition, so neither the
+//     daemon's env nor an account/estate store can hand an agent gh/glab
+//     credentials. Nothing an agent does needs them: the daemon lands work
+//     itself through internal/repoprovider, from its own process and env.
+//  3. the session budget — test workers, GOFLAGS -p, the CPU-cap preload, the
+//     memory budget of the session tree and the command time limit. LAST, so a
+//     store cannot widen it. It reaches every seam (verify, planning, extract
+//     too) and every process the session starts — sub-agents and MCP servers
+//     included. That is harmless by construction: each entry only lowers a
+//     parallelism default or names a limit the hook and watchdog enforce, and the
+//     preload is a no-op without SWARMERY_CPU_CAP.
+//
+// capFile is the installed cpu-cap.cjs, "" when it is not on disk.
+func spawnEnv(base []string, res claudeacct.Resolution, budget SessionBudget, capFile string) []string {
+	env := claudeacct.SpawnEnvResolved(base, res)
+	env = scrubVCSTokens(env)
+	return budget.Env(env, capFile)
 }
 
 // AccountFor resolves a run's PROJECT path into the Resolution its Spec

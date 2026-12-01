@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -553,4 +554,142 @@ func TestStart_SpecResolutionReachesChildEnv(t *testing.T) {
 	if want := filepath.Join(home, ".claude-work"); configDir != want {
 		t.Errorf("child saw CLAUDE_CONFIG_DIR=%q, want %q — the ACCOUNT's config dir did not reach the child", configDir, want)
 	}
+}
+
+// budgetKeys are the ONLY entries spawnEnv may add on top of the account
+// composition and the token scrub.
+var budgetKeys = []string{TestBudgetEnv, goFlagsEnv, CPUCapEnv, nodeOptionsEnv, SessionMemEnv, CmdTimeoutEnv}
+
+func envMap(env []string) map[string]string {
+	m := make(map[string]string, len(env))
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		m[k] = v
+	}
+	return m
+}
+
+// TestSpawnEnv_BudgetIsTheOnlyAddition is the env pin: for an unresolved run,
+// cmd.Env is exactly scrubVCSTokens(os.Environ()) plus the six budget entries —
+// nothing removed, nothing else added, every other value byte-identical.
+func TestSpawnEnv_BudgetIsTheOnlyAddition(t *testing.T) {
+	t.Setenv(ScrubVCSTokensEnv, "")
+	b := ResolveSessionBudget(func(string) string { return "" }, 16, 4, 48*1024)
+
+	t.Run("synthetic", func(t *testing.T) {
+		base := []string{"HOME=/h", "PATH=/bin", "GH_TOKEN=x", "LANG=C"}
+		got := spawnEnv(base, claudeacct.Resolution{}, b, "/lib/cpu-cap.cjs")
+		want := []string{"HOME=/h", "PATH=/bin", "LANG=C",
+			"SWARMERY_TEST_WORKERS=3", "GOFLAGS=-p=3", "SWARMERY_CPU_CAP=4",
+			"NODE_OPTIONS=--require=/lib/cpu-cap.cjs", "SWARMERY_SESSION_MEM_MB=9216", "SWARMERY_CMD_TIMEOUT=30m0s"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("spawnEnv =\n %v\nwant\n %v", got, want)
+		}
+	})
+
+	t.Run("real environ", func(t *testing.T) {
+		before := envMap(scrubVCSTokens(claudeacct.SpawnEnvResolved(os.Environ(), claudeacct.Resolution{})))
+		after := envMap(spawnEnv(os.Environ(), claudeacct.Resolution{}, b, "/lib/cpu-cap.cjs"))
+		for k, v := range before {
+			if slices.Contains(budgetKeys, k) {
+				continue
+			}
+			if got, ok := after[k]; !ok || got != v {
+				t.Errorf("%s changed or vanished: %q → %q (present %v)", k, v, got, ok)
+			}
+		}
+		for k := range after {
+			if _, had := before[k]; !had && !slices.Contains(budgetKeys, k) {
+				t.Errorf("unexpected addition %s", k)
+			}
+		}
+		for _, k := range budgetKeys {
+			if _, ok := after[k]; !ok {
+				t.Errorf("budget entry %s missing", k)
+			}
+		}
+	})
+
+	t.Run("workers off adds only the limits", func(t *testing.T) {
+		off := ResolveSessionBudget(func(k string) string {
+			if k == TestBudgetEnv {
+				return "off"
+			}
+			return ""
+		}, 16, 4, 48*1024)
+		got := spawnEnv([]string{"HOME=/h"}, claudeacct.Resolution{}, off, "/lib/cpu-cap.cjs")
+		want := []string{"HOME=/h", "SWARMERY_SESSION_MEM_MB=9216", "SWARMERY_CMD_TIMEOUT=30m0s"}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("off: %v, want %v", got, want)
+		}
+	})
+}
+
+// TestStart_InjectsSessionBudget proves a real spawn carries the budget: the
+// child process sees every entry, resolved from the daemon env and the machine.
+func TestStart_InjectsSessionBudget(t *testing.T) {
+	prevCPU, prevRAM, prevCap := numCPU, totalRAMMB, capFilePath
+	t.Cleanup(func() { numCPU, totalRAMMB, capFilePath = prevCPU, prevRAM, prevCap })
+	numCPU = func() int { return 16 }
+	totalRAMMB = func() (int, error) { return 48 * 1024, nil }
+	capFile := filepath.Join(t.TempDir(), "cpu-cap.cjs")
+	capFilePath = func() string { return capFile }
+
+	for _, k := range []string{MaxRunsEnv, TestBudgetEnv, SessionMemEnv, CmdTimeoutEnv, CPUCapEnv} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("NODE_OPTIONS", "--enable-source-maps")
+	t.Setenv("GOFLAGS", "-mod=mod")
+
+	run := func(t *testing.T) map[string]string {
+		t.Helper()
+		var body strings.Builder
+		for _, k := range budgetKeys {
+			body.WriteString(`printf '%s=%s\n' ` + k + ` "$` + k + `"` + "\n")
+		}
+		res, err := ClaudeRunner{Engine: "test"}.Start(context.Background(), Spec{
+			Prompt: "p", SessionUUID: "u-budget", Cwd: t.TempDir(),
+			Bin: fakeBin(t, body.String()), Timeout: 30 * time.Second, CaptureStdout: true,
+		})
+		if err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		return envMap(strings.Split(strings.TrimSpace(res.Output), "\n"))
+	}
+
+	t.Run("defaults", func(t *testing.T) {
+		got := run(t)
+		want := map[string]string{
+			TestBudgetEnv:  "3",
+			goFlagsEnv:     "-mod=mod -p=3",
+			CPUCapEnv:      "4",
+			nodeOptionsEnv: "--enable-source-maps --require=" + capFile,
+			SessionMemEnv:  "9216",
+			CmdTimeoutEnv:  "30m0s",
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("child env = %v\nwant %v", got, want)
+		}
+		if strings.Contains(got[nodeOptionsEnv], "max-old-space-size") {
+			t.Error("--max-old-space-size must never be injected (D-9)")
+		}
+	})
+
+	t.Run("max runs and overrides", func(t *testing.T) {
+		t.Setenv(MaxRunsEnv, "2")
+		t.Setenv(SessionMemEnv, "off")
+		t.Setenv(CmdTimeoutEnv, "45m")
+		got := run(t)
+		if got[TestBudgetEnv] != "7" || got[SessionMemEnv] != "off" || got[CmdTimeoutEnv] != "45m0s" {
+			t.Errorf("child env = %v", got)
+		}
+	})
+
+	t.Run("no cap file: no preload", func(t *testing.T) {
+		capFilePath = func() string { return "" }
+		got := run(t)
+		if got[nodeOptionsEnv] != "--enable-source-maps" || got[CPUCapEnv] != "" {
+			t.Errorf("without a cap file NODE_OPTIONS/CPU cap must be untouched: %v", got)
+		}
+	})
 }
