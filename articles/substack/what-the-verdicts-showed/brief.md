@@ -4,17 +4,21 @@ Outlet: Substack. Language: English, written first in Ukrainian
 (`article.uk.md`). Length: 1,000 to 2,300 words (STYLE.md).
 Direction: "what Swarmery took from Harness², what it rejected, and what two
 weeks of verdicts showed."
-Status (2026-12-01): research done, interview NOT held yet. No thesis, outline
-or draft is approved. The slug `what-the-verdicts-showed` is a working name;
-rename the directory if the author picks another angle.
+Status (2026-12-01): round 1 held (angle A chosen). The author declined
+round 2 and said "роби" (go ahead) twice, which this brief records as approval
+to draft from the repository and the evidence alone. Draft written:
+`article.uk.md`, `article.md`. The slug stays `what-the-verdicts-showed`.
 
 ## Thesis
 
-Open. Candidates are the three angles below; the author picks one or merges.
+Once every lesson's measured effect had to carry an honest verdict, 38 of 66
+active lessons came back confounded and only 4 got a real answer, because I
+accepted lessons in batches and with broad masks; I kept the strict rule
+anyway, because a narrower one would print verdicts nobody can trust.
 
 ## Reader
 
-Proposed, to confirm in round 1: a developer who runs Claude Code daily, keeps
+Confirmed in round 1: a developer who runs Claude Code daily, keeps
 some kind of lessons or memory file for their agents, and has read this autumn
 that agents can now "improve their own harness" (the Harness² coverage). They
 do not know Swarmery. One paragraph says it is a local program that reads every
@@ -53,7 +57,30 @@ of `evidence/numbers.md`). The article must say so plainly or drop that leg.
 
 ## Outline
 
-Not written. It follows the angle chosen in round 1.
+No section headings (STYLE.md); images break the text.
+
+1. Caption line "Of 66 lessons, four have an answer" under the verdict bar.
+   Link back to the "Done" post that promised results.
+2. What Swarmery is; how a lesson is born (forecast, surprise, one-sentence
+   lesson, operator accepts) and how its effect was measured (median surprise,
+   10 runs each side, min 5, epsilon 0.05). Material: `evidence/mechanism.md`.
+3. Harness² and remio's question; ideas, not code; the two ideas this post is
+   about. Material: landscape links, attribution in prompts.
+4. Confounders, explained with the two-pills comparison; the five verdicts and
+   what each may do. Material: `confound.go`, `CHANGELOG.md`.
+5. The result on 2026-12-01: 66 / 38 / 24 / 2-1-1; pull quote. Material:
+   numbers §2.
+6. Why: all by other lessons, batch activations, broad globs. The pre-written
+   50% rule, the 27.3% simulation, not narrowed and why; pull quote; #792 and
+   the cross-project side finding. Material: numbers §3.
+7. One lesson or none: 1.14 → 0.41, 39% NO_ENTRY; accept rate told in two
+   fortnights (9 of 9, then 61%), all 14 dismissals `low`. Chart. Material:
+   numbers §4.
+8. The honest part: improve and probe never ran (n = 0). Material: numbers
+   §5, §6.
+9. What I'm not claiming; what the reader can do (date each lesson, don't add
+   several to the same area on one day).
+10. Next post line, GitHub line, "Previous post".
 
 ## Landscape
 
@@ -127,8 +154,20 @@ fortnight after the change, not right after it. The first two weeks were still
 
 ## Interview
 
-Not held. This run was headless and the skill requires the author. The rounds
-below are prepared for the interactive session; ask them in Ukrainian.
+Round 1 held on 2026-12-01 in Ukrainian (AskUserQuestion). Answers verbatim:
+
+- Angle: "A: уроки не оцінити"
+- Improve/probe n = 0: "Сказати прямо"
+- Reader: "Як у brief"
+- Previous post: "«Done» (09-29)"
+
+Round 2 (four numbered questions on why `confounded` was added, the reaction
+to 38 of 66, the not-narrowed decision in the author's words, and what the
+article does not claim) was asked. The author answered "роби". Rounds 2 and 3
+below were therefore not held; the draft carries no motive, feeling or
+anecdote that would have come from them.
+
+The prepared rounds, kept for reference:
 
 **Round 1, the frame (choices, AskUserQuestion fits).**
 
@@ -162,11 +201,38 @@ below are prepared for the interactive session; ask them in Ukrainian.
 
 ## Open
 
-- Thesis, outline, reader, slug: wait for round 1.
-- Whether "Previous post" is the tokens article or "Why I Don't Believe an
-  Agent When It Says 'Done'".
-- Images: not chosen. Candidates that need no UI screenshot: a bar of the 66
-  verdicts; per-run lessons before/after (1.14 vs 0.41). Both can be drawn
-  from `evidence/numbers.md` alone.
+For the author's read (criterion 4):
+
+- No first-hand material from rounds 2 and 3. Each place where the author's own
+  voice would add the most is marked here: why `confounded` was built (the
+  draft only says the old rule credited a lesson with every change), the
+  reaction to 38 of 66, and a concrete rejected `low` lesson.
+- "I accepted lessons in batches" is inferred from the measured batch
+  activation (L-46/L-47/L-50 in one second, numbers §3); the draft gives no
+  reason for it.
+- The two pieces of advice to the reader (date each lesson; don't add several
+  to one area on one day) follow from §3 but are not the author's words.
+- The next-post line names the tokens post (`where-the-tokens-went`, still
+  `published: false`). Change it if the next post is something else.
+- Images: `assets/verdicts.png` and `assets/lessons-per-run.png`, drawn by
+  `evidence/charts.py` from numbers §2 and §4. They must be committed and
+  pushed before `publish-substack`.
 - The Harness² descriptions above come from third-party write-ups; read the
   paper or the repository before the article states what Harness² does.
+
+## Draft checks (2026-12-01)
+
+- Every number in `article.md` and `article.uk.md` (55 in each) is in
+  `evidence/numbers.md`, except the mechanism constants (0 to 1, ten runs,
+  five runs, 0.05, high/medium/low), which are in `evidence/mechanism.md` with
+  their code paths.
+- Em dashes in the body: 0 in both versions. Paragraphs: 29 in both.
+- Cold read by a fresh subagent (article text only). Its thesis matched the
+  one above. Acted on: "run" and "candidate" defined, confidence levels named,
+  a noise caveat on ten-run windows, the pull quote that contradicted #792
+  rewritten, the `low` claim restated from numbers §4 (16 `low` from 11-16 to
+  12-01, 0 accepted), the second click named as a confounder of the accept
+  rate. Not acted on, left to the author: cutting the improve/probe paragraph
+  (the author chose "say it plainly"), the retired-lesson numbers, the
+  cross-project side finding, and the opening link to the "Done" post (STYLE.md
+  asks for it).
