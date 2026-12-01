@@ -79,6 +79,10 @@ var skipDirs = map[string]bool{
 	"build":        true,
 	".turbo":       true,
 	"vendor":       true,
+	// Go's fixture convention: configs there are test inputs, not the
+	// project's own settings (this package's own testdata would otherwise
+	// show up when the repo scans itself).
+	"testdata": true,
 }
 
 // Scan walks root and returns every finding, sorted by file and line.
@@ -103,7 +107,11 @@ type dirFiles struct {
 // ScanReport walks root and returns the findings plus scan metadata. It fails
 // only when root itself cannot be read.
 func ScanReport(root string) (Report, error) {
-	resolved, err := filepath.EvalSymlinks(root)
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return Report{}, err
+	}
+	resolved, err := filepath.EvalSymlinks(abs)
 	if err != nil {
 		return Report{}, err
 	}

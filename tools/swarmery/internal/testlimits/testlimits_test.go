@@ -140,7 +140,7 @@ const bareJest = "module.exports = {};\n"
 
 func TestSkipDirs(t *testing.T) {
 	root := t.TempDir()
-	for _, d := range []string{"node_modules/x", ".git", "dist", "build", ".turbo", "vendor/y", ".claude/worktrees/wt", "apps/a/.claude/worktrees/wt"} {
+	for _, d := range []string{"node_modules/x", ".git", "dist", "build", ".turbo", "vendor/y", "pkg/testdata/case", ".claude/worktrees/wt", "apps/a/.claude/worktrees/wt"} {
 		write(t, filepath.Join(root, d, "jest.config.js"), bareJest)
 	}
 	write(t, filepath.Join(root, "apps/a/jest.config.js"), bareJest)
