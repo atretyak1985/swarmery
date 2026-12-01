@@ -269,9 +269,11 @@ export function TerminalDock({
   // a REST poll, not a second WS channel (GET /api/term/sessions).
   const [bgMenuOpen, setBgMenuOpen] = useState(false);
   const [bgSessions, setBgSessions] = useState<readonly DockTermSession[]>([]);
-  // Every live session, fetched only once a tab's Start overlay actually needs
-  // it (closedById has a 'too-many' entry) — the list the limit overlay shows.
+  // Every live session on the daemon — EVERY project's, since the cap is
+  // daemon-wide — fetched only while some tab shows the too-many overlay.
   const [tooManySessions, setTooManySessions] = useState<readonly DockTermSession[]>([]);
+  // Bumped after an overlay action (Close, Attach) to refetch that list.
+  const [tooManyTick, setTooManyTick] = useState(0);
 
   // Track full screen from the browser, so Esc / F11 / the OS exit all sync.
   useEffect(() => {
@@ -363,22 +365,33 @@ export function TerminalDock({
     };
   }, [state.open, projectPath]);
 
-  // The too-many overlay's own session list: fetched once some tab actually
-  // shows that overlay, refreshed whenever the set of such tabs changes (a
-  // Close in the overlay, or a newly full daemon).
-  const anyTooMany = Object.values(closedById).includes('too-many');
+  // The too-many overlay's own session list. The cap counts every project's
+  // PTYs, so this asks for all of them (no cwdPrefix) — filtering to this
+  // project would show "no terminals" while other projects hold every slot.
+  // Fetched when an overlay opens (the set of tabs showing it changes), after
+  // each overlay action, and every 10s while one is shown, so a row never
+  // goes stale (e.g. "detached" for a PTY another browser tab just took).
+  const tooManyKey = state.tabs
+    .filter((tab) => statusById[tab.id] === 'closed' && closedById[tab.id] === 'too-many')
+    .map((tab) => tab.id)
+    .join(',');
   useEffect(() => {
-    if (!anyTooMany) return undefined;
+    if (tooManyKey === '') return undefined;
     let cancelled = false;
-    listDockTermSessions(projectPath)
-      .then((list) => {
-        if (!cancelled) setTooManySessions(list);
-      })
-      .catch(() => undefined);
+    const refresh = (): void => {
+      listDockTermSessions('')
+        .then((list) => {
+          if (!cancelled) setTooManySessions(list);
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    const iv = window.setInterval(refresh, 10_000);
     return () => {
       cancelled = true;
+      window.clearInterval(iv);
     };
-  }, [anyTooMany, projectPath]);
+  }, [tooManyKey, tooManyTick]);
 
   // Hand focus to the tab a menu action just moved (its button may have changed strip).
   useEffect(() => {
@@ -524,11 +537,27 @@ export function TerminalDock({
     void deleteDockTermSession(s.id).catch(() => undefined);
     setBgSessions((prev) => prev.filter((x) => x.id !== s.id));
   };
-  /** Close a session from the too-many overlay's own list. */
+  /** Close a session (any project's) from the too-many overlay, then refetch the list. */
   const closeTooMany = (s: DockTermSession): void => {
-    void deleteDockTermSession(s.id).catch(() => undefined);
     setTooManySessions((prev) => prev.filter((x) => x.id !== s.id));
+    void deleteDockTermSession(s.id)
+      .catch(() => undefined)
+      .finally(() => setTooManyTick((n) => n + 1));
   };
+  /** Attach one of this project's PTYs from the too-many overlay as a tab, then refetch. */
+  const attachTooMany = (s: DockTermSession): void => {
+    attachBackground(s);
+    setTooManyTick((n) => n + 1);
+  };
+  /**
+   * Whether a too-many overlay row may be attached here: only this project's
+   * own PTYs (another project's terminal belongs in that project's dock) that
+   * no tab here already shows.
+   */
+  const ownProjectSession = (s: DockTermSession): boolean =>
+    s.projectPath !== undefined && s.projectPath !== ''
+      ? s.projectPath === projectPath
+      : projectPath !== '' && (s.cwd === projectPath || s.cwd.startsWith(`${projectPath}/`));
 
   const enterFullscreen = (): void => {
     const el = rootRef.current;
@@ -982,7 +1011,14 @@ export function TerminalDock({
                         className="absolute inset-x-3 bottom-3 flex max-h-56 flex-col gap-2 overflow-y-auto rounded-md border border-line bg-surface2 px-3 py-2 font-mono text-[11px] text-ink"
                       >
                         <span className="min-w-0">{t(TERM_CLOSE_MESSAGE[closed])}</span>
-                        <TermSessionList sessions={tooManySessions} projectPath={projectPath} onClose={closeTooMany} />
+                        <TermSessionList
+                          sessions={tooManySessions}
+                          projectPath={projectPath}
+                          showProject
+                          onAttach={attachTooMany}
+                          canAttach={(s) => ownProjectSession(s) && !openPtyIds.has(s.id)}
+                          onClose={closeTooMany}
+                        />
                         <button
                           type="button"
                           onClick={() => restartTab(tab)}

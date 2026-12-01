@@ -559,6 +559,154 @@ func TestTermAttachUnknownIDClosesNotFound(t *testing.T) {
 	}
 }
 
+// TestTermAttachAfterDetachReapClosesWithDetachExpired is the S7 regression:
+// the detach-grace reaper closes a PTY while nobody is connected, so there is
+// no socket to tell. A later ?attach=<id> must still hear "detach-expired"
+// (the manager's tombstone), not the bare 4404 "not-found".
+func TestTermAttachAfterDetachReapClosesWithDetachExpired(t *testing.T) {
+	srv, projectDir, _ := termTestServer(t)
+	// Swap in a manager whose detach grace is effectively zero, so one
+	// ReapOnce after the detach closes the session.
+	shellPath := filepath.Join(t.TempDir(), "fakeshell.sh")
+	if err := os.WriteFile(shellPath, []byte("#!/bin/sh\nexec cat\n"), 0o755); err != nil {
+		t.Fatalf("write fake shell: %v", err)
+	}
+	mgr := term.NewManager(term.Config{Shell: shellPath, MaxSessions: 5, DetachGrace: time.Millisecond})
+	AttachTermManager(mgr)
+	t.Cleanup(mgr.CloseAll)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	c, _, err := websocket.Dial(ctx, termWSURL(srv, projectDir), &websocket.DialOptions{
+		HTTPHeader:   localOrigin(srv),
+		Subprotocols: termSessionProtocols(),
+	})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	id := readTermHello(t, ctx, c)
+	c.Close(websocket.StatusNormalClosure, "")
+	waitForSessionDetached(t, srv, id)
+
+	time.Sleep(5 * time.Millisecond) // past the 1ms grace
+	mgr.ReapOnce()
+	deadline := time.Now().Add(5 * time.Second)
+	for mgr.Count() != 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if mgr.Count() != 0 {
+		t.Fatal("the detach-grace reaper never closed the detached session")
+	}
+
+	c2, _, err := websocket.Dial(ctx, termAttachWSURL(srv, id), &websocket.DialOptions{
+		HTTPHeader:   localOrigin(srv),
+		Subprotocols: termSessionProtocols(),
+	})
+	if err != nil {
+		t.Fatalf("reattach dial (upgrade should still succeed): %v", err)
+	}
+	defer c2.Close(websocket.StatusNormalClosure, "")
+	_, _, err = c2.Read(ctx)
+	if err == nil {
+		t.Fatal("attach to a reaped id should have closed the socket")
+	}
+	var ce websocket.CloseError
+	if !errors.As(err, &ce) {
+		t.Fatalf("read err = %v, want a close frame", err)
+	}
+	if ce.Code != websocket.StatusNormalClosure || ce.Reason != termCloseDetachExpired {
+		t.Errorf("close = (%v, %q), want (%v, %q)", ce.Code, ce.Reason, websocket.StatusNormalClosure, termCloseDetachExpired)
+	}
+}
+
+// TestListTermSessionsLabelsProjectAndClosesAt covers the fields the dock's
+// too-many overlay needs to list EVERY project's sessions: the owning
+// project's name and path (a project-root cwd and a task-worktree cwd alike),
+// and, for a detached session, when the reaper will close it.
+func TestListTermSessionsLabelsProjectAndClosesAt(t *testing.T) {
+	srv, projectDir, worktreeDir := termTestServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	dial := func(cwd string) (*websocket.Conn, string) {
+		c, _, err := websocket.Dial(ctx, termWSURL(srv, cwd), &websocket.DialOptions{
+			HTTPHeader:   localOrigin(srv),
+			Subprotocols: termSessionProtocols(),
+		})
+		if err != nil {
+			t.Fatalf("dial %s: %v", cwd, err)
+		}
+		return c, readTermHello(t, ctx, c)
+	}
+	cRoot, _ := dial(projectDir)
+	t.Cleanup(func() { cRoot.Close(websocket.StatusNormalClosure, "") })
+	cWT, wtID := dial(worktreeDir)
+	cWT.Close(websocket.StatusNormalClosure, "")
+	waitForSessionDetached(t, srv, wtID)
+
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/term/sessions", nil)
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatalf("GET /api/term/sessions: %v", err)
+	}
+	defer resp.Body.Close()
+	var out []termSessionDTO
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(out) != 2 {
+		t.Fatalf("list = %+v, want 2 sessions", out)
+	}
+	for _, s := range out {
+		// The seeded project has no name, so the label falls back to its slug.
+		if s.Project != "proj" || s.ProjectPath != projectDir {
+			t.Errorf("session %s (cwd %s) project = (%q, %q), want (proj, %s)", s.ID, s.Cwd, s.Project, s.ProjectPath, projectDir)
+		}
+		if s.ID == wtID {
+			detached, err1 := time.Parse(time.RFC3339, s.DetachedAt)
+			closes, err2 := time.Parse(time.RFC3339, s.ClosesAt)
+			if err1 != nil || err2 != nil {
+				t.Fatalf("detached session times = (%q, %q), want RFC 3339 both", s.DetachedAt, s.ClosesAt)
+			}
+			if got := closes.Sub(detached); got != term.DefaultDetachGrace {
+				t.Errorf("closesAt - detachedAt = %v, want %v", got, term.DefaultDetachGrace)
+			}
+		} else if s.ClosesAt != "" {
+			t.Errorf("attached session %s has closesAt %q, want none", s.ID, s.ClosesAt)
+		}
+	}
+}
+
+// TestTermProjectIndexOwner covers the cwd → project match on its own: the
+// longest registered ancestor wins, a sibling with a shared name prefix does
+// not match, and a task worktree outside every root still finds its project.
+func TestTermProjectIndexOwner(t *testing.T) {
+	idx := termProjectIndex{
+		projects: []termProject{
+			{path: "/w/app", name: "app", resolved: "/w/app"},
+			{path: "/w/app/nested", name: "nested", resolved: "/w/app/nested"},
+		},
+		worktrees: map[string]termProject{"/tmp/wt-1": {path: "/w/app", name: "app"}},
+	}
+	cases := []struct {
+		cwd, want string
+		ok        bool
+	}{
+		{"/w/app", "app", true},
+		{"/w/app/src", "app", true},
+		{"/w/app/nested/x", "nested", true},
+		{"/w/application", "", false},
+		{"/tmp/wt-1", "app", true},
+		{"/Users/me", "", false},
+	}
+	for _, tc := range cases {
+		got, ok := idx.owner(tc.cwd)
+		if ok != tc.ok || got.name != tc.want {
+			t.Errorf("owner(%q) = (%q, %v), want (%q, %v)", tc.cwd, got.name, ok, tc.want, tc.ok)
+		}
+	}
+}
+
 // TestTermReattachReplaysSnapshotThenLiveOutput is the end-to-end reattach
 // path: drop the socket (which Detaches, not Closes), write more through the
 // PTY while detached, then ?attach=<id> and see both the detach-grace replay

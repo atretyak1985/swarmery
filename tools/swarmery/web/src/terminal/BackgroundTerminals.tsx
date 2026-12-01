@@ -24,13 +24,33 @@ function minutesSince(iso: string, now: number): number {
   return Math.max(0, Math.round((now - then) / 60_000));
 }
 
-/** How long a detached session has left before the reaper closes it (DetachGrace). */
+/**
+ * The daemon's default DetachGrace — only a fallback for a daemon too old to
+ * send `closesAt` (SWARMERY_TERM_DETACH_GRACE can change the real value).
+ */
 const DETACH_GRACE_MINUTES = 15;
 
+/** Whole minutes from `now` until `iso` (never negative). */
+function minutesUntil(iso: string, now: number): number | undefined {
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return undefined;
+  return Math.max(0, Math.round((at - now) / 60_000));
+}
+
 /** One row's status line: detached N min ago, and how long until the reaper closes it. */
-function DetachedMeta({ detachedAt, now }: { detachedAt: string; now: number }): JSX.Element {
+function DetachedMeta({
+  detachedAt,
+  closesAt,
+  now,
+}: {
+  detachedAt: string;
+  closesAt: string | undefined;
+  now: number;
+}): JSX.Element {
   const since = minutesSince(detachedAt, now);
-  const left = Math.max(0, DETACH_GRACE_MINUTES - since);
+  const left =
+    (closesAt !== undefined && closesAt !== '' ? minutesUntil(closesAt, now) : undefined) ??
+    Math.max(0, DETACH_GRACE_MINUTES - since);
   return (
     <Trans>
       detached {since} min ago · closes in {left} min
@@ -52,21 +72,26 @@ function rowLabel(s: DockTermSession): string | JSX.Element {
 
 /**
  * The shared list: `role="list"` with one row per session, an "Attach" button
- * when `onAttach` is given (the background-terminals menu; the too-many
- * overlay omits it — those PTYs are already open elsewhere, in a tab this
- * dock already lost its slot for), and a "Close" button always.
+ * when `onAttach` is given and `canAttach` (default: every row) allows it,
+ * and a "Close" button always. `showProject` prefixes each row with the
+ * project it belongs to — the too-many overlay lists every project's
+ * sessions, since the daemon's cap counts them all.
  */
 export function TermSessionList({
   sessions,
   projectPath,
   onAttach,
+  canAttach,
   onClose,
+  showProject = false,
   now = Date.now(),
 }: {
   sessions: readonly DockTermSession[];
   projectPath: string;
   onAttach?: (s: DockTermSession) => void;
+  canAttach?: (s: DockTermSession) => boolean;
   onClose: (s: DockTermSession) => void;
+  showProject?: boolean;
   now?: number;
 }): JSX.Element {
   const { t } = useLingui();
@@ -78,19 +103,28 @@ export function TermSessionList({
       {sessions.map((s) => (
         <li key={s.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-surface2">
           <span className="min-w-0 flex-1 truncate">
+            {showProject && s.project !== undefined && s.project !== '' && (
+              <span data-testid="term-session-project" className="text-ink-dim">
+                {s.project}
+                {' · '}
+              </span>
+            )}
             <span className="text-ink">{rowLabel(s)}</span>
-            <span className="text-ink-faint"> · {relativeCwd(s.cwd, projectPath)}</span>
+            <span className="text-ink-faint">
+              {' · '}
+              {relativeCwd(s.cwd, s.projectPath !== undefined && s.projectPath !== '' ? s.projectPath : projectPath)}
+            </span>
             {s.foreground !== undefined && s.foreground !== '' && s.label !== undefined && s.label !== '' && (
               <span className="text-ink-faint"> · {s.foreground}</span>
             )}
             {!s.attached && s.detachedAt !== undefined && s.detachedAt !== '' && (
               <span className="text-ink-faint">
                 {' · '}
-                <DetachedMeta detachedAt={s.detachedAt} now={now} />
+                <DetachedMeta detachedAt={s.detachedAt} closesAt={s.closesAt} now={now} />
               </span>
             )}
           </span>
-          {onAttach !== undefined && (
+          {onAttach !== undefined && (canAttach === undefined || canAttach(s)) && (
             <button
               type="button"
               aria-label={t`attach to ${rowLabelText(s)}`}

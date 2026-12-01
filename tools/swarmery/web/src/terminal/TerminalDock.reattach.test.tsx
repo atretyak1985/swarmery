@@ -198,6 +198,109 @@ describe('too-many overlay', () => {
     await screen.findByTestId('xterm');
     expect(mounts).toHaveLength(2);
   });
+
+  // The cap is daemon-wide: when OTHER projects hold the slots, a list
+  // filtered to this project would say "no terminals" and leave nothing to
+  // close (live verification S5, 2026-12-01).
+  const DAEMON_WIDE: DockTermSession[] = [
+    {
+      id: 'pty-own-bg',
+      cwd: PROJECT,
+      label: 'mine',
+      startedAt: '2026-01-01T00:00:00Z',
+      attached: false,
+      detachedAt: new Date(Date.now() - 60_000).toISOString(),
+      project: 'proj',
+      projectPath: PROJECT,
+    },
+    ...['alpha', 'alpha', 'beta', 'beta'].map((name, i) => ({
+      id: `pty-${name}-${i}`,
+      cwd: `/tmp/${name}`,
+      label: `${name}-${i}`,
+      startedAt: '2026-01-01T00:00:00Z',
+      attached: true,
+      project: name,
+      projectPath: `/tmp/${name}`,
+    })),
+  ];
+
+  it('lists every project’s sessions, each labelled with its project', async () => {
+    apiMock.listDockTermSessions.mockImplementation(async (prefix) => (prefix === '' ? DAEMON_WIDE : []));
+    render(<StatefulDock initial={dockWith([{}])} />);
+    await screen.findByTestId('xterm');
+
+    act(() => mounts[0]?.onStatus('closed', 'too-many'));
+    await vi.waitFor(() => expect(apiMock.listDockTermSessions).toHaveBeenCalledWith(''));
+    const rows = await vi.waitFor(() => {
+      const items = screen.getByRole('list').querySelectorAll('li');
+      expect(items).toHaveLength(5);
+      return items;
+    });
+    const projects = Array.from(rows).map((li) => li.querySelector('[data-testid="term-session-project"]')?.textContent);
+    expect(projects.map((p) => p?.replace(/\s·\s*$/, ''))).toEqual(['proj', 'alpha', 'alpha', 'beta', 'beta']);
+
+    // Another project's slot can be freed from here.
+    fireEvent.click(screen.getByRole('button', { name: 'close beta-3' }));
+    expect(apiMock.deleteDockTermSession).toHaveBeenCalledWith('pty-beta-3');
+  });
+
+  it('offers Attach only for this project’s PTYs, never another project’s', async () => {
+    apiMock.listDockTermSessions.mockImplementation(async (prefix) => (prefix === '' ? DAEMON_WIDE : []));
+    render(<StatefulDock initial={dockWith([{}])} />);
+    await screen.findByTestId('xterm');
+
+    act(() => mounts[0]?.onStatus('closed', 'too-many'));
+    await screen.findByRole('button', { name: 'attach to mine' });
+    expect(screen.queryByRole('button', { name: 'attach to alpha-1' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'attach to beta-3' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'attach to mine' }));
+    expect(screen.getByTestId('tab-count').textContent).toBe('2');
+    expect(screen.getByTestId('pty-ids').textContent).toContain('pty-own-bg');
+  });
+
+  it('refetches the list after a Close, so a row never stays stale', async () => {
+    const stale: DockTermSession[] = [
+      {
+        id: 'pty-a',
+        cwd: '/tmp/alpha',
+        label: 'taken',
+        startedAt: '2026-01-01T00:00:00Z',
+        attached: false,
+        detachedAt: new Date(Date.now() - 60_000).toISOString(),
+        project: 'alpha',
+        projectPath: '/tmp/alpha',
+      },
+      {
+        id: 'pty-b',
+        cwd: '/tmp/beta',
+        label: 'victim',
+        startedAt: '2026-01-01T00:00:00Z',
+        attached: true,
+        project: 'beta',
+        projectPath: '/tmp/beta',
+      },
+    ];
+    // After the Close: pty-b is gone, and pty-a was reattached from another tab.
+    const fresh: DockTermSession[] = [{ ...stale[0], attached: true, detachedAt: undefined }];
+    apiMock.listDockTermSessions.mockImplementation(async (prefix) => (prefix === '' ? stale : []));
+    render(<StatefulDock initial={dockWith([{}])} />);
+    await screen.findByTestId('xterm');
+
+    act(() => mounts[0]?.onStatus('closed', 'too-many'));
+    await vi.waitFor(() => expect(screen.getByRole('list').textContent).toContain('detached'));
+
+    apiMock.listDockTermSessions.mockImplementation(async (prefix) => (prefix === '' ? fresh : []));
+    const callsBefore = apiMock.listDockTermSessions.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'close victim' }));
+
+    await vi.waitFor(() => expect(apiMock.listDockTermSessions.mock.calls.length).toBeGreaterThan(callsBefore));
+    await vi.waitFor(() => {
+      const list = screen.getByRole('list');
+      expect(list.querySelectorAll('li')).toHaveLength(1);
+      expect(list.textContent).not.toContain('detached');
+    });
+  });
 });
 
 describe('attached-elsewhere takes over without a fresh PTY', () => {

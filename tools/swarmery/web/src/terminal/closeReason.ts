@@ -7,6 +7,9 @@
 // ATTACH layer itself (phase 4), not the PTY: 'attached-elsewhere' when a
 // newer tab/window reattached to the same session, 'not-found' when the id
 // named by ?attach= is no longer live (closed already, or never existed).
+// A session the daemon itself closed while nobody was connected (the
+// detach-grace or idle reaper) answers a later ?attach= with its own reason
+// ('detach-expired', 'idle') instead — the daemon keeps a tombstone for it.
 // Everything else is inferred from the close code and whether the socket ever
 // opened: a socket that drops without a close frame (1006) almost always
 // means the daemon went away mid-session, e.g. a `make install` restart.

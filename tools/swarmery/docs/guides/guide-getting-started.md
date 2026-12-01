@@ -210,5 +210,6 @@ in detail.
 | `AGENT_WORKSPACE_ROOT` | `$HOME/swarmery-workspace` | Workspace repo root (plugin side) |
 | `SWARMERY_WORKSPACE_ROOT` | `$HOME/swarmery-workspace` | The daemon's twin of the above |
 | `SWARMERY_PORT` | `7777` | Dashboard and API port |
+| `SWARMERY_TERM_DETACH_GRACE` | `15m` | How long a dock terminal nobody is connected to keeps running before the daemon closes it (a Go duration, e.g. `90s`; an invalid or non-positive value falls back to `15m`) |
 | `SWARMERY_PROJECTS_ROOTS` | `~/.claude/projects` | Where transcripts are read from |
 | `SWARMERY_ONBOARD_ROOTS` | unset | Parent dirs the dashboard may write `.claude/` under; unset disables onboarding *and* plugin toggles |

@@ -2,6 +2,7 @@ package term
 
 import (
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -751,5 +752,142 @@ func TestAttachUnknownIDReturnsNotFound(t *testing.T) {
 	m := NewManager(Config{starter: &stubStarter{}, Shell: "/stub"})
 	if _, _, _, _, err := m.Attach("no-such-id"); err != ErrSessionNotFound {
 		t.Errorf("Attach(unknown) err = %v, want ErrSessionNotFound", err)
+	}
+}
+
+// ── tombstones: a reattach after the reaper learns why ──────────────────────
+
+// fakeClock is a goroutine-safe injectable clock: the untrack goroutine reads
+// it when it writes a Tombstone, concurrently with the test advancing it.
+type fakeClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *fakeClock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *fakeClock) advance(d time.Duration) {
+	c.mu.Lock()
+	c.t = c.t.Add(d)
+	c.mu.Unlock()
+}
+
+// TestDetachExpiredLeavesTombstone proves the detach-grace reaper leaves a
+// Tombstone carrying ReasonDetachExpired and how long the session sat
+// detached, so a later reattach hears why it closed instead of "not found".
+func TestDetachExpiredLeavesTombstone(t *testing.T) {
+	st := &stubStarter{exitOnSIGHUP: true}
+	clk := &fakeClock{t: time.Unix(1_000_000, 0)}
+	m := NewManager(Config{starter: st, Shell: "/stub", DetachGrace: 15 * time.Minute, now: clk.now})
+
+	s, err := m.Start("/tmp", nil, 80, 24)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	s.Attach()
+	s.Detach()
+	if _, ok := m.Closed(s.ID); ok {
+		t.Fatal("a live session already has a tombstone")
+	}
+
+	clk.advance(20 * time.Minute)
+	m.reapDetached()
+	waitFor(t, func() bool { _, ok := m.Closed(s.ID); return ok }, "tombstone written after the reaper closed the session")
+
+	if _, _, _, _, err := m.Attach(s.ID); err != ErrSessionNotFound {
+		t.Fatalf("Attach(reaped) err = %v, want ErrSessionNotFound", err)
+	}
+	ts, _ := m.Closed(s.ID)
+	if ts.Reason != ReasonDetachExpired {
+		t.Errorf("Tombstone.Reason = %q, want %q", ts.Reason, ReasonDetachExpired)
+	}
+	if ts.DetachedFor != 20*time.Minute {
+		t.Errorf("Tombstone.DetachedFor = %v, want 20m", ts.DetachedFor)
+	}
+	if !ts.ClosedAt.Equal(clk.now()) {
+		t.Errorf("Tombstone.ClosedAt = %v, want %v", ts.ClosedAt, clk.now())
+	}
+}
+
+// TestTombstoneOutlivesDetachGraceThenAgesOut proves a tombstone is kept for
+// at least DetachGrace (in fact the longer of it and minTombstoneTTL), then
+// pruned.
+func TestTombstoneOutlivesDetachGraceThenAgesOut(t *testing.T) {
+	st := &stubStarter{exitOnSIGHUP: true}
+	clk := &fakeClock{t: time.Unix(1_000_000, 0)}
+	m := NewManager(Config{starter: st, Shell: "/stub", DetachGrace: time.Minute, now: clk.now})
+
+	s, err := m.Start("/tmp", nil, 80, 24)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	s.Attach()
+	s.Detach()
+	clk.advance(2 * time.Minute)
+	m.reapDetached()
+	waitFor(t, func() bool { _, ok := m.Closed(s.ID); return ok }, "tombstone written")
+
+	clk.advance(minTombstoneTTL - time.Minute)
+	if _, ok := m.Closed(s.ID); !ok {
+		t.Fatal("tombstone pruned before minTombstoneTTL elapsed")
+	}
+	clk.advance(2 * time.Minute)
+	if _, ok := m.Closed(s.ID); ok {
+		t.Fatal("tombstone still present after minTombstoneTTL elapsed")
+	}
+}
+
+// TestTombstonesAreCapped proves the tombstone map never grows past
+// maxTombstones, dropping the oldest first.
+func TestTombstonesAreCapped(t *testing.T) {
+	clk := &fakeClock{t: time.Unix(1_000_000, 0)}
+	m := NewManager(Config{starter: &stubStarter{}, Shell: "/stub", now: clk.now})
+	base := clk.now()
+	m.mu.Lock()
+	for i := 0; i < maxTombstones+10; i++ {
+		m.closed["id-"+strconv.Itoa(i)] = Tombstone{Reason: ReasonIdle, ClosedAt: base.Add(time.Duration(i) * time.Second)}
+	}
+	m.pruneTombstonesLocked()
+	n := len(m.closed)
+	_, oldestKept := m.closed["id-0"]
+	_, newestKept := m.closed["id-"+strconv.Itoa(maxTombstones+9)]
+	m.mu.Unlock()
+	if n != maxTombstones {
+		t.Fatalf("len(closed) = %d, want %d", n, maxTombstones)
+	}
+	if oldestKept || !newestKept {
+		t.Errorf("pruning kept oldest=%v newest=%v, want the oldest dropped and the newest kept", oldestKept, newestKept)
+	}
+}
+
+// TestExplicitCloseLeavesNoTombstone proves a session that ended with
+// ReasonNone (the dock's ×, a DELETE, the shell exiting) leaves no tombstone:
+// "already closed" is the accurate answer for those.
+func TestExplicitCloseLeavesNoTombstone(t *testing.T) {
+	st := &stubStarter{exitOnSIGHUP: true}
+	m := NewManager(Config{starter: st, Shell: "/stub"})
+	s, err := m.Start("/tmp", nil, 80, 24)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	s.Close()
+	waitFor(t, func() bool { return m.Count() == 0 }, "session untracked after Close")
+	if ts, ok := m.Closed(s.ID); ok {
+		t.Errorf("explicit Close left a tombstone %+v, want none", ts)
+	}
+}
+
+// TestDetachGraceAccessorReportsEffectiveValue proves DetachGrace reports the
+// configured value, or the default when the config left it zero.
+func TestDetachGraceAccessorReportsEffectiveValue(t *testing.T) {
+	if got := NewManager(Config{starter: &stubStarter{}}).DetachGrace(); got != DefaultDetachGrace {
+		t.Errorf("default DetachGrace() = %v, want %v", got, DefaultDetachGrace)
+	}
+	if got := NewManager(Config{starter: &stubStarter{}, DetachGrace: 90 * time.Second}).DetachGrace(); got != 90*time.Second {
+		t.Errorf("DetachGrace() = %v, want 90s", got)
 	}
 }

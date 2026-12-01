@@ -54,6 +54,14 @@ const (
 	fallbackShell = "/bin/zsh"
 	// maxLabelRunes bounds the client-supplied Label.
 	maxLabelRunes = 64
+	// minTombstoneTTL is the shortest time a closed session's Tombstone is
+	// kept. The effective TTL is the longer of this and DetachGrace: an
+	// operator who comes back the next morning to a browser tab still naming
+	// a reaped PTY should hear why it closed, not "not found".
+	minTombstoneTTL = 24 * time.Hour
+	// maxTombstones caps the tombstone map so a burst of short-lived sessions
+	// can never grow it without bound; the oldest entries go first.
+	maxTombstones = 256
 )
 
 // ErrTooManySessions is returned by Start when the concurrency cap is reached.
@@ -133,6 +141,18 @@ type Info struct {
 	// Foreground is the comm of the process group in the PTY's foreground,
 	// empty when that is the shell itself (nothing distinct is running).
 	Foreground string
+}
+
+// Tombstone records why a Session the Manager closed went away, so a reattach
+// that arrives after the fact (the detach-grace reaper ran while nobody was
+// connected, so there was no socket to tell) still learns the real reason
+// instead of a bare "not found".
+type Tombstone struct {
+	Reason   CloseReason
+	ClosedAt time.Time
+	// DetachedFor is how long the session had been detached when it closed;
+	// zero when it was attached (or never attached at all).
+	DetachedFor time.Duration
 }
 
 // sessionListener is the one live reattach a Session can have at a time.
@@ -515,6 +535,12 @@ type Manager struct {
 
 	mu   sync.Mutex
 	live map[string]*Session
+	// closed holds a Tombstone for every session the Manager closed with a
+	// reason (idle, detach-expired, shutdown), guarded by mu, pruned to
+	// tombstoneTTL and capped at maxTombstones. A session that ended with
+	// ReasonNone (the shell exited, or an explicit Close such as the dock's
+	// ×) leaves none: "already closed" is the accurate answer there.
+	closed map[string]Tombstone
 }
 
 // NewManager builds a Manager and starts its idle reaper. Call Close to stop the
@@ -540,8 +566,75 @@ func NewManager(cfg Config) *Manager {
 	if starter == nil {
 		starter = osPTYStarter{}
 	}
-	m := &Manager{cfg: cfg, starter: starter, now: now, live: map[string]*Session{}}
+	m := &Manager{cfg: cfg, starter: starter, now: now, live: map[string]*Session{}, closed: map[string]Tombstone{}}
 	return m
+}
+
+// DetachGrace reports the effective detach grace (Config.DetachGrace, or the
+// default when that was zero) — the dashboard shows it as "closes in N min".
+func (m *Manager) DetachGrace() time.Duration { return m.cfg.DetachGrace }
+
+// tombstoneTTL is how long a Tombstone is kept: at least DetachGrace, and
+// never less than minTombstoneTTL.
+func (m *Manager) tombstoneTTL() time.Duration {
+	if m.cfg.DetachGrace > minTombstoneTTL {
+		return m.cfg.DetachGrace
+	}
+	return minTombstoneTTL
+}
+
+// Closed returns the Tombstone a closed session left, ok=false when there is
+// none (the id never existed, ended with ReasonNone, or its tombstone aged
+// out). A live session has no tombstone.
+func (m *Manager) Closed(id string) (Tombstone, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.pruneTombstonesLocked()
+	ts, ok := m.closed[id]
+	return ts, ok
+}
+
+// untrack drops a closed session from the live set and, when the Manager
+// closed it for a reason, leaves its Tombstone in the same critical section —
+// so a reattach either still finds the (closing) session or finds its
+// tombstone, never a gap in between.
+func (m *Manager) untrack(s *Session) {
+	reason := s.Reason()
+	attached, detachedAt := s.snapshotAttach()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.live, s.ID)
+	if reason == ReasonNone {
+		return
+	}
+	closedAt := m.now()
+	ts := Tombstone{Reason: reason, ClosedAt: closedAt}
+	if !attached && !detachedAt.IsZero() && closedAt.After(detachedAt) {
+		ts.DetachedFor = closedAt.Sub(detachedAt)
+	}
+	m.closed[s.ID] = ts
+	m.pruneTombstonesLocked()
+}
+
+// pruneTombstonesLocked drops tombstones older than tombstoneTTL, then the
+// oldest ones beyond maxTombstones. Callers hold m.mu.
+func (m *Manager) pruneTombstonesLocked() {
+	cutoff := m.now().Add(-m.tombstoneTTL())
+	for id, ts := range m.closed {
+		if ts.ClosedAt.Before(cutoff) {
+			delete(m.closed, id)
+		}
+	}
+	if over := len(m.closed) - maxTombstones; over > 0 {
+		ids := make([]string, 0, len(m.closed))
+		for id := range m.closed {
+			ids = append(ids, id)
+		}
+		sort.Slice(ids, func(i, j int) bool { return m.closed[ids[i]].ClosedAt.Before(m.closed[ids[j]].ClosedAt) })
+		for _, id := range ids[:over] {
+			delete(m.closed, id)
+		}
+	}
 }
 
 // Count reports the number of live sessions, attached and detached alike (for
@@ -587,7 +680,8 @@ func (m *Manager) List() []Info {
 
 // Attach reattaches the caller to the live session named by id, evicting any
 // previous attachment. Returns ErrSessionNotFound when no such session is
-// live (closed already, or the id never existed).
+// live (closed already, or the id never existed); Closed then says whether
+// the Manager closed it, and why.
 func (m *Manager) Attach(id string) (*Session, []byte, <-chan []byte, <-chan struct{}, error) {
 	s, ok := m.Get(id)
 	if !ok {
@@ -685,12 +779,11 @@ func (m *Manager) StartWithLabel(cwd string, env []string, cols, rows uint16, la
 	// outside a test (or a Close-focused test literal) never loses output.
 	go s.readLoop()
 
-	// Untrack the session when it closes so Count stays honest.
+	// Untrack the session when it closes so Count stays honest, leaving a
+	// Tombstone behind when the Manager closed it for a reason.
 	go func() {
 		<-s.closed
-		m.mu.Lock()
-		delete(m.live, id)
-		m.mu.Unlock()
+		m.untrack(s)
 	}()
 	return s, nil
 }
@@ -765,10 +858,17 @@ func (m *Manager) Reap(stop <-chan struct{}) {
 		case <-stop:
 			return
 		case <-t.C:
-			m.reapIdle()
-			m.reapDetached()
+			m.ReapOnce()
 		}
 	}
+}
+
+// ReapOnce runs one tick of Reap — the idle reaper, then the detach-grace
+// reaper. Exported so a caller outside this package (the HTTP layer's tests)
+// can drive a reap deterministically instead of waiting for the ticker.
+func (m *Manager) ReapOnce() {
+	m.reapIdle()
+	m.reapDetached()
 }
 
 // CloseAll tears down every live session (daemon shutdown).
