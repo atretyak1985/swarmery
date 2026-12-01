@@ -214,7 +214,7 @@ func (s *Service) admitOnRunBranchAbortable(phaseID int64, info phaseInfo, op ru
 	if err != nil {
 		return nil, nil, err
 	}
-	if s.branchTip(info.RepoRoot, info.RunBranch) == "" {
+	if s.branchTip(info.RepoRoot, info.RunBranch) == "" && !s.restoredRunBranch(phaseID, info) {
 		return nil, nil, refuseReverify(http.StatusUnprocessableEntity, ReverifyCodeNoRunBranch,
 			fmt.Sprintf("the run branch %s does not exist in %s", info.RunBranch, info.RepoRoot))
 	}
@@ -309,6 +309,18 @@ func (s *Service) admitOnRunBranchAbortable(phaseID int64, info phaseInfo, op ru
 		}
 	}
 	return func() { finish(true) }, func() { finish(false) }, nil
+}
+
+// restoredRunBranch: landing deletes the local run branch once its PR merges,
+// while the remote copy usually survives and is exactly the work to grade.
+// Recreate it rather than refuse — a new ref, nothing overwritten. A failure is
+// logged and reads as "not restored", so the caller's no-run-branch refusal stands.
+func (s *Service) restoredRunBranch(phaseID int64, info phaseInfo) bool {
+	tip, err := s.restoreRunBranch(info.RepoRoot, info.RunBranch)
+	if err != nil {
+		log.Printf("warning: phaserun: phase=%d run branch restore: %v", phaseID, err)
+	}
+	return tip != ""
 }
 
 // claimReverifyBranch marks branch as being re-verified; false when it already is.
@@ -460,7 +472,9 @@ func (s *Service) reverifyBody(phaseID int64, info phaseInfo, acq worktree.Acqui
 		// reports the branch TIP, and a diff of the branch against its own tip is
 		// empty by construction. "" (a pre-0057 row) makes the verifier skip the
 		// scope gate, as it already does.
-		StartPoint:  info.RunStartPoint,
+		// Moved forward past any base the branch merged in since (verifybase.go):
+		// a stale start point otherwise counts every upstream PR as this phase's diff.
+		StartPoint:  s.verifyBaseFor(phaseID, acq.Path, info.RunStartPoint, acq.Branch),
 		Title:       info.Name,
 		Prompt:      string(doc),
 		ProjectPath: info.ProjectPath,

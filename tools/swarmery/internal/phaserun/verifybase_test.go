@@ -1,0 +1,125 @@
+package phaserun
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
+)
+
+func gitService(r *tempRepo) *Service { return &Service{Git: r.git} }
+
+// The phase 36 shape: run cut from a stale main, upstream main moved on, the
+// executor merged it in. The base moves to the merged-in main commit.
+func TestEffectiveVerifyBase_MovesPastAMergedInBase(t *testing.T) {
+	r := newTempRepo(t)
+	stale := r.tip("main")
+	r.branch("swarm/phase-1", "main", 2)
+	r.commit("upstream pr 1")
+	merged := r.commit("upstream pr 2")
+	r.run("checkout", "-q", "swarm/phase-1")
+	r.run("merge", "-q", "--no-edit", "main")
+	r.run("checkout", "-q", "main")
+
+	got := gitService(r).effectiveVerifyBase(r.dir, stale, "swarm/phase-1")
+	if got != merged {
+		t.Fatalf("base = %s, want the merged-in main %s (stale %s)", got, merged, stale)
+	}
+	files := strings.Fields(r.run("diff", "--name-only", got+"...swarm/phase-1"))
+	if len(files) != 2 {
+		t.Errorf("diff from the moved base = %v, want only the phase's 2 files", files)
+	}
+}
+
+func TestEffectiveVerifyBase_NoMergeKeepsStart(t *testing.T) {
+	r := newTempRepo(t)
+	start := r.tip("main")
+	r.branch("swarm/phase-1", "main", 2)
+	if got := gitService(r).effectiveVerifyBase(r.dir, start, "swarm/phase-1"); got != start {
+		t.Fatalf("base = %s, want start %s", got, start)
+	}
+}
+
+// A merged-in side that already holds the phase's own commits is not a base:
+// moving onto it would hide the phase's work from the verifier.
+func TestEffectiveVerifyBase_IgnoresASideHoldingOwnWork(t *testing.T) {
+	r := newTempRepo(t)
+	start := r.tip("main")
+	r.branch("swarm/phase-1", "main", 1)
+	r.run("checkout", "-q", "-b", "side", "swarm/phase-1")
+	r.commit("side work")
+	r.run("checkout", "-q", "swarm/phase-1")
+	r.run("merge", "-q", "--no-ff", "--no-edit", "side")
+	r.run("checkout", "-q", "main")
+
+	if got := gitService(r).effectiveVerifyBase(r.dir, start, "swarm/phase-1"); got != start {
+		t.Fatalf("base = %s, want start %s", got, start)
+	}
+}
+
+func TestEffectiveVerifyBase_DegradesToStart(t *testing.T) {
+	s := &Service{Git: &stubGit{head: "tip0ffee"}}
+	if got := s.effectiveVerifyBase("/x", "start0ffee", "swarm/phase-1"); got != "start0ffee" {
+		t.Fatalf("base = %s, want start on an unparsable history", got)
+	}
+	if got := s.effectiveVerifyBase("/x", "", "swarm/phase-1"); got != "" {
+		t.Fatalf("base = %q, want empty start kept", got)
+	}
+}
+
+func TestRestoreRunBranch_FromOrigin(t *testing.T) {
+	r := newTempRepo(t)
+	tip := r.branch("swarm/phase-7", "main", 1)
+	r.run("update-ref", "refs/remotes/origin/swarm/phase-7", tip)
+	r.run("branch", "-D", "swarm/phase-7")
+
+	s := gitService(r)
+	got, err := s.restoreRunBranch(r.dir, "swarm/phase-7")
+	if err != nil || got != tip {
+		t.Fatalf("restore = %q, %v; want %s", got, err, tip)
+	}
+	if s.branchTip(r.dir, "swarm/phase-7") != tip {
+		t.Error("local branch not recreated at the remote tip")
+	}
+}
+
+func TestRestoreRunBranch_NoRemoteCopy(t *testing.T) {
+	r := newTempRepo(t)
+	got, err := gitService(r).restoreRunBranch(r.dir, "swarm/phase-7")
+	if err != nil || got != "" {
+		t.Fatalf("restore = %q, %v; want nothing restored", got, err)
+	}
+}
+
+// A landed phase whose local run branch was deleted: "Verify again" restores it
+// from origin and grades it instead of refusing no-run-branch.
+func TestReverifyRestoresALandedRunBranch(t *testing.T) {
+	repo := newTempRepo(t)
+	db, _, p1, _ := fixture(t)
+	mustExec(t, db, `UPDATE projects SET path=? WHERE id=1`, repo.dir)
+	mainTip := repo.tip("main")
+	branch := runcore.PhaseBranch(p1)
+	branchTip := repo.branch(branch, "main", 2)
+	repo.run("update-ref", "refs/remotes/origin/"+branch, branchTip)
+	repo.run("branch", "-D", branch)
+	readyForReverify(t, db, p1, mainTip)
+
+	s := newTestService(db, &stubRunner{}, &stubWt{})
+	s.Wt = &worktree.Manager{Git: repo.git, Root: t.TempDir()}
+	s.Git = repo.git
+	v := &stubVerifier{}
+	s.Verify = v
+
+	start, err := s.AdmitReverify(p1)
+	if err != nil {
+		t.Fatalf("AdmitReverify: %v", err)
+	}
+	start()
+	if calls := v.calls(); len(calls) != 1 || calls[0].Branch != branch {
+		t.Fatalf("calls = %+v, want one grade of %s", calls, branch)
+	}
+	if got := repo.tip("refs/heads/" + branch); got != branchTip {
+		t.Errorf("restored branch tip = %s, want %s", got, branchTip)
+	}
+}
