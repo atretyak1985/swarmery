@@ -1,0 +1,7 @@
+{
+  "tasksRunnerOptions": {
+    "default": {
+      "options": { "parallel": 1 }
+    }
+  }
+}
