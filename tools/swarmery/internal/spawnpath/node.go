@@ -38,7 +38,7 @@ const NodeVersionTimeout = 3 * time.Second
 // Policy: a non-empty nodeDirOverride wins when it holds an executable `node`
 // (source "override"); otherwise the first PATH entry holding an executable
 // `node` wins (source "spawnpath"). Nothing found → dir and bin are "" with
-// source "spawnpath" — a session is spawned unaffected and records node_path ''.
+// source "spawnpath" — a session is spawned unaffected and records an empty node_path.
 // A set override without a node falls through to PATH; the caller notices
 // source != "override" and warns. Pure: existence comes in as isExec.
 func ResolveNode(path, nodeDirOverride string, isExec func(string) bool) (dir, bin, source string) {

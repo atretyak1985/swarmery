@@ -109,6 +109,7 @@ var pendingSessionExempt = map[string]string{
 	"session_cache_cold.session_uuid":      "the cache-cold prediction (internal/cachecold, migration 0127) is upserted only for a session that already has ingested turns — it is computed FROM them — so the sessions row answers for the uuid",
 	"stall_notices.session_uuid":           "a copy of the stalled stage's session (epic_phases.run_session_uuid / review_session_uuid, verification_runs.verify_session_uuid) on a derived stall notice (internal/stall, migration 0128); those rows are the sources and answer for the uuid while the stage is live",
 	"triage_runs.session_uuids":            "uuids of headless judge calls (internal/triage), read from the CLI's JSON envelope only AFTER each `claude -p` exited, so the uuid is never daemon-minted ahead of its transcript; the ingested sessions row answers for it",
+	"session_runtime.session_uuid":         "the toolchain record a runcore spawn writes right after its child started (migration 0138); every runcore spawn is started for a run row that is already stamped with the uuid (tasks.dispatch_session_uuid, epic_phases.run_session_uuid, plan_runs.run_session_uuid, …), so that row is the source while the run is live — this row carries no run context of its own",
 	"workaround_hits.session_uuid":         "a copy of an INGESTED session's uuid (internal/workaround, migration 0120): a hit is written only from a turn the tail already stored, so the sessions row answers for the uuid",
 }
 
