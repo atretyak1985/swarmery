@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/modelid"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
@@ -59,6 +60,22 @@ const (
 	KeyRouterDivergent = "router_divergent"
 	KeyReviewRuns      = "review_runs"
 	KeyReopens         = "reopens"
+
+	// Disagreement signals (review-independence plan, phase 3): how often the
+	// first review of a run finds something, how the reviewer and the verifier
+	// grade the same tree, and how many reopened phases had passed their gates.
+	KeyReviewFirst             = "review_first"
+	KeyReviewFirstFail         = "review_first_fail"
+	KeyReviewFirstPass         = "review_first_pass"
+	KeyReviewFirstPassClean    = "review_first_pass_clean"
+	KeyReviewFirstInconclusive = "review_first_inconclusive"
+	KeyGatesPaired             = "gates_paired"
+	KeyGatesAgreePass          = "gates_agree_pass"
+	KeyGatesAgreeFail          = "gates_agree_fail"
+	KeyGatesReviewPassVerFail  = "gates_review_pass_verify_fail"
+	KeyGatesReviewFailVerPass  = "gates_review_fail_verify_pass"
+	KeyReopensAfterBothPass    = "reopens_after_both_pass"
+	KeyReopensAfterOnePass     = "reopens_after_one_pass"
 )
 
 // Row is one line of the baseline table.
@@ -185,7 +202,8 @@ func Build(db *sql.DB, from, to time.Time) (Report, error) {
 		Notes:        []string{},
 	}
 	b := builder{db: db, w: w, rep: &rep}
-	steps := []func() error{b.runs, b.fallback, b.router, b.verifier, b.reviews, b.reopens}
+	steps := []func() error{b.runs, b.fallback, b.router, b.verifier, b.reviews, b.reopens,
+		b.firstReviews, b.gatePairs, b.reopensAfterGates}
 	for _, step := range steps {
 		if err := step(); err != nil {
 			return Report{}, err
@@ -758,6 +776,334 @@ func (b builder) reopens() error {
 		b.add(Row{Key: KeyReopens + "_" + c, Label: "reopened · caught by " + c, N: by[c]})
 	}
 	return nil
+}
+
+// reviewCols are the phase_reviews columns the disagreement steps read
+// (migration 0106). A table without them — an older or stand-in schema — reads
+// as absent: zeros plus a note, never an error.
+var reviewCols = []string{"scope", "phase_id", "run_session_uuid", "tree_after", "verdict",
+	"findings", "fix_round", "started_at", "finished_at"}
+
+// verificationCols are the verification_runs columns the disagreement steps read
+// (migration 0058).
+var verificationCols = []string{"target_key", "status", "tree_hash", "detail", "started_at", "finished_at"}
+
+// readable reports whether table exists and carries every one of cols.
+func (b builder) readable(table string, cols ...string) (bool, error) {
+	ok, err := b.hasTable(table)
+	if err != nil || !ok {
+		return false, err
+	}
+	return b.hasColumns(table, cols...)
+}
+
+// firstReviews: the first review of each run, by verdict. The first review is
+// the phase_reviews row (scope = 'phase') with the lowest id for its
+// (phase_id, run_session_uuid) pair, taken at fix_round 0, whose started_at is
+// in the window. A manual repeat is a later row of the same pair; the round-2
+// review after a fix re-run belongs to the fix run's own session but carries
+// fix_round > 0 — both drop out.
+//
+// A pass is "clean" when its findings column holds a readable `kind: review`
+// block whose last block reports zero findings and zero drift.
+func (b builder) firstReviews() error {
+	ok, err := b.readable("phase_reviews", reviewCols...)
+	if err != nil {
+		return err
+	}
+	type first struct{ verdict, findings string }
+	var firsts []first
+	if ok {
+		rows, err := b.db.Query(`
+			SELECT r.verdict, r.findings FROM phase_reviews r
+			 WHERE r.scope = 'phase' AND r.fix_round = 0
+			   AND r.started_at >= ? AND r.started_at < ?
+			   AND r.id = (SELECT MIN(x.id) FROM phase_reviews x
+			                WHERE x.scope = 'phase' AND x.phase_id IS r.phase_id
+			                  AND x.run_session_uuid = r.run_session_uuid)
+			 ORDER BY r.id`, b.w.lo, b.w.hi)
+		if err != nil {
+			return fmt.Errorf("phasereport: first reviews: %w", err)
+		}
+		for rows.Next() {
+			var f first
+			if err := rows.Scan(&f.verdict, &f.findings); err != nil {
+				rows.Close()
+				return fmt.Errorf("phasereport: first reviews: %w", err)
+			}
+			firsts = append(firsts, f)
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return fmt.Errorf("phasereport: first reviews: %w", err)
+		}
+	} else {
+		b.note("phase_reviews is absent or predates its review columns: first-review rows read 0")
+	}
+	var fail, pass, clean, inconclusive, unreadable int
+	for _, f := range firsts {
+		switch f.verdict {
+		case "fail":
+			fail++
+		case "pass":
+			pass++
+			isClean, readable := cleanPass(f.findings)
+			switch {
+			case !readable:
+				unreadable++
+			case isClean:
+				clean++
+			}
+		case "inconclusive":
+			inconclusive++
+		}
+	}
+	b.add(Row{Key: KeyReviewFirst, Label: "first reviews of a run", N: len(firsts)})
+	b.add(Row{Key: KeyReviewFirstFail, Label: "first reviews · fail", N: fail})
+	b.add(Row{Key: KeyReviewFirstPass, Label: "first reviews · pass", N: pass})
+	b.add(Row{Key: KeyReviewFirstPassClean, Label: "first reviews · pass with no findings", N: clean})
+	b.add(Row{Key: KeyReviewFirstInconclusive, Label: "first reviews · inconclusive", N: inconclusive})
+	if unreadable > 0 {
+		b.note("%d first-review pass(es) carry no readable review block; not counted as passes with no findings", unreadable)
+	}
+	return nil
+}
+
+// cleanPass reads a review row's findings column: readable when it holds a
+// parsable `kind: review` block that is not the daemon's prose fallback, clean
+// when the last such block lists no findings and no drift.
+func cleanPass(findings string) (clean, readable bool) {
+	rs, _ := mdfence.ParseReviews(findings)
+	if len(rs) == 0 {
+		return false, false
+	}
+	last := rs[len(rs)-1]
+	if last.Unparsable {
+		return false, false
+	}
+	return len(last.Findings) == 0 && len(last.Drift) == 0, true
+}
+
+// gatePairs: the reviewer and the verifier on the same tree. A pair is the
+// last pass/fail phase_reviews row of a (phase, tree_after) and the last
+// pass/fail, non-cache verification_runs row of ('phase:<id>', tree_hash) with
+// the same tree; it falls in the window by the verification's started_at.
+// A review of a dirty tree ("<tree>+dirty:<hash>") has no verifier counterpart
+// — the verifier hashes HEAD^{tree} — and is only counted in a note.
+func (b builder) gatePairs() error {
+	revOK, err := b.readable("phase_reviews", reviewCols...)
+	if err != nil {
+		return err
+	}
+	verOK, err := b.readable("verification_runs", verificationCols...)
+	if err != nil {
+		return err
+	}
+	var paired, agreePass, agreeFail, reviewPassVerFail, reviewFailVerPass, dirty int
+	switch {
+	case !revOK:
+		b.note("phase_reviews is absent or predates its review columns: same-tree pairs read 0")
+	case !verOK:
+		b.note("verification_runs is absent or predates its target columns: same-tree pairs read 0")
+	default:
+		type pair struct{ review, verify string }
+		var pairs []pair
+		rows, err := b.db.Query(`
+			SELECT r.verdict, v.status
+			  FROM verification_runs v
+			  JOIN phase_reviews r
+			    ON r.scope = 'phase' AND 'phase:' || r.phase_id = v.target_key AND r.tree_after = v.tree_hash
+			 WHERE v.started_at >= ? AND v.started_at < ?
+			   AND v.status IN ('pass', 'fail') AND COALESCE(v.detail, '') <> 'cache'
+			   AND COALESCE(v.tree_hash, '') <> ''
+			   AND v.id = (SELECT MAX(x.id) FROM verification_runs x
+			                WHERE x.target_key = v.target_key AND x.tree_hash = v.tree_hash
+			                  AND x.status IN ('pass', 'fail') AND COALESCE(x.detail, '') <> 'cache')
+			   AND r.verdict IN ('pass', 'fail')
+			   AND r.id = (SELECT MAX(y.id) FROM phase_reviews y
+			                WHERE y.scope = 'phase' AND y.phase_id = r.phase_id AND y.tree_after = r.tree_after
+			                  AND y.verdict IN ('pass', 'fail'))
+			 ORDER BY v.id`, b.w.lo, b.w.hi)
+		if err != nil {
+			return fmt.Errorf("phasereport: gate pairs: %w", err)
+		}
+		for rows.Next() {
+			var p pair
+			if err := rows.Scan(&p.review, &p.verify); err != nil {
+				rows.Close()
+				return fmt.Errorf("phasereport: gate pairs: %w", err)
+			}
+			pairs = append(pairs, p)
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return fmt.Errorf("phasereport: gate pairs: %w", err)
+		}
+		for _, p := range pairs {
+			paired++
+			switch {
+			case p.review == "pass" && p.verify == "pass":
+				agreePass++
+			case p.review == "fail" && p.verify == "fail":
+				agreeFail++
+			case p.review == "pass":
+				reviewPassVerFail++
+			default:
+				reviewFailVerPass++
+			}
+		}
+		if err := b.db.QueryRow(`
+			SELECT COUNT(*) FROM phase_reviews
+			 WHERE scope = 'phase' AND verdict IN ('pass', 'fail')
+			   AND started_at >= ? AND started_at < ? AND tree_after LIKE '%+dirty:%'`,
+			b.w.lo, b.w.hi).Scan(&dirty); err != nil {
+			return fmt.Errorf("phasereport: gate pairs: %w", err)
+		}
+	}
+	b.add(Row{Key: KeyGatesPaired, Label: "review + verifier on the same tree", N: paired})
+	b.add(Row{Key: KeyGatesAgreePass, Label: "same tree · both pass", N: agreePass})
+	b.add(Row{Key: KeyGatesAgreeFail, Label: "same tree · both fail", N: agreeFail})
+	b.add(Row{Key: KeyGatesReviewPassVerFail, Label: "same tree · review pass, verifier fail", N: reviewPassVerFail})
+	b.add(Row{Key: KeyGatesReviewFailVerPass, Label: "same tree · review fail, verifier pass", N: reviewFailVerPass})
+	if dirty > 0 {
+		b.note("%d review(s) ran on a dirty tree and cannot be paired", dirty)
+	}
+	return nil
+}
+
+// gateEvent is one gate verdict of a phase, at the instant it was recorded.
+type gateEvent struct {
+	phaseID int64
+	at      time.Time
+	verdict string
+}
+
+// reopensAfterGates: for each phase_reopens row in the window, the phase's
+// last review verdict and last verifier status recorded before the reopen
+// (finished_at, else started_at). Timestamps are compared parsed, not as text:
+// the tables store RFC3339 both with and without milliseconds.
+func (b builder) reopensAfterGates() error {
+	ok, err := b.hasTable("phase_reopens")
+	if err != nil {
+		return err
+	}
+	var bothPass, onePass int
+	if !ok {
+		b.note("phase_reopens is absent: reopens after gates read 0")
+		b.add(Row{Key: KeyReopensAfterBothPass, Label: "reopened · after review and verifier both passed", N: 0})
+		b.add(Row{Key: KeyReopensAfterOnePass, Label: "reopened · after the only gate that ran passed", N: 0})
+		return nil
+	}
+	reopens, err := b.gateEvents(`
+		SELECT phase_id, created_at, '' FROM phase_reopens
+		 WHERE created_at >= ? AND created_at < ? ORDER BY id`, b.w.lo, b.w.hi)
+	if err != nil {
+		return err
+	}
+	var reviews, verifies []gateEvent
+	if len(reopens) > 0 {
+		revOK, err := b.readable("phase_reviews", reviewCols...)
+		if err != nil {
+			return err
+		}
+		if revOK {
+			if reviews, err = b.gateEvents(`
+				SELECT phase_id, COALESCE(finished_at, started_at), verdict FROM phase_reviews
+				 WHERE scope = 'phase' AND phase_id IN
+				       (SELECT phase_id FROM phase_reopens WHERE created_at >= ? AND created_at < ?)
+				 ORDER BY id`, b.w.lo, b.w.hi); err != nil {
+				return err
+			}
+		} else {
+			b.note("phase_reviews is absent or predates its review columns: reopens after gates see the verifier only")
+		}
+		verOK, err := b.readable("verification_runs", verificationCols...)
+		if err != nil {
+			return err
+		}
+		if verOK {
+			if verifies, err = b.gateEvents(`
+				SELECT CAST(substr(target_key, 7) AS INTEGER), COALESCE(finished_at, started_at), status
+				  FROM verification_runs
+				 WHERE status <> 'running' AND target_key IN
+				       (SELECT 'phase:' || phase_id FROM phase_reopens WHERE created_at >= ? AND created_at < ?)
+				 ORDER BY id`, b.w.lo, b.w.hi); err != nil {
+				return err
+			}
+		} else {
+			b.note("verification_runs is absent or predates its target columns: reopens after gates see the review only")
+		}
+	}
+	noHistory := 0
+	for _, r := range reopens {
+		review := lastBefore(reviews, r.phaseID, r.at)
+		verify := lastBefore(verifies, r.phaseID, r.at)
+		switch {
+		case review == "" && verify == "":
+			noHistory++
+		case review == "pass" && verify == "pass":
+			bothPass++
+		case (review == "pass" && verify == "") || (review == "" && verify == "pass"):
+			onePass++
+		}
+	}
+	b.add(Row{Key: KeyReopensAfterBothPass, Label: "reopened · after review and verifier both passed", N: bothPass})
+	b.add(Row{Key: KeyReopensAfterOnePass, Label: "reopened · after the only gate that ran passed", N: onePass})
+	if noHistory > 0 {
+		b.note("%d reopen(s) have no review or verifier record before them (the phase id may have changed after a doc rename)", noHistory)
+	}
+	return nil
+}
+
+// gateEvents runs q — selecting (phase id, timestamp, verdict) — into a slice;
+// a row whose timestamp does not parse is skipped.
+func (b builder) gateEvents(q string, args ...any) ([]gateEvent, error) {
+	rows, err := b.db.Query(q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("phasereport: reopens after gates: %w", err)
+	}
+	defer rows.Close()
+	var out []gateEvent
+	for rows.Next() {
+		var (
+			e  gateEvent
+			ts string
+		)
+		if err := rows.Scan(&e.phaseID, &ts, &e.verdict); err != nil {
+			return nil, fmt.Errorf("phasereport: reopens after gates: %w", err)
+		}
+		at, err := time.Parse(time.RFC3339Nano, ts)
+		if err != nil {
+			continue
+		}
+		e.at = at
+		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("phasereport: reopens after gates: %w", err)
+	}
+	return out, nil
+}
+
+// lastBefore is the verdict of phaseID's latest event strictly before at; on a
+// tie the later row wins. "" when there is none.
+func lastBefore(events []gateEvent, phaseID int64, at time.Time) string {
+	var (
+		best  string
+		bestT time.Time
+		found bool
+	)
+	for _, e := range events {
+		if e.phaseID != phaseID || !e.at.Before(at) {
+			continue
+		}
+		if !found || !e.at.Before(bestT) {
+			best, bestT, found = e.verdict, e.at, true
+		}
+	}
+	return best
 }
 
 // Render writes the report as indented JSON, or as text: one row per line,
