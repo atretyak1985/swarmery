@@ -73,16 +73,27 @@ func SlotKey(engine string, id int64) string {
 // unusable — an operator typo must never mean "unbounded", which is the state
 // phaserun and planrun were actually in before this existed.
 func MaxRunsFromEnv() int {
-	raw := strings.TrimSpace(os.Getenv(MaxRunsEnv))
+	raw := os.Getenv(MaxRunsEnv)
+	n, ok := parseMaxRuns(raw)
+	if !ok {
+		log.Printf("warning: runcore: ignoring invalid %s=%q", MaxRunsEnv, strings.TrimSpace(raw))
+	}
+	return n
+}
+
+// parseMaxRuns is MaxRunsFromEnv without the log line, for callers that resolve
+// it per spawn (the session budget): ok is false only for a set-but-unusable
+// value, which still yields DefaultMaxRuns.
+func parseMaxRuns(raw string) (n int, ok bool) {
+	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return DefaultMaxRuns
+		return DefaultMaxRuns, true
 	}
 	n, err := strconv.Atoi(raw)
 	if err != nil || n <= 0 {
-		log.Printf("warning: runcore: ignoring invalid %s=%q", MaxRunsEnv, raw)
-		return DefaultMaxRuns
+		return DefaultMaxRuns, false
 	}
-	return n
+	return n, true
 }
 
 // slot is one tracked run. Held by POINTER so a release closure can prove it is
