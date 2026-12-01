@@ -1384,6 +1384,10 @@ msgstr "закрити без потреби в змінах"
 msgid "Close: no change needed"
 msgstr "Закрити: змін не потрібно"
 
+#: src/terminal/BackgroundTerminals.tsx
+msgid "Close? Yes"
+msgstr "Закрити? Так"
+
 #: src/terminal/closeReason.ts
 msgid "Closed after 4 hours with no activity."
 msgstr "Закрито після 4 годин без активності."
@@ -1454,6 +1458,11 @@ msgstr "підтвердити підключення"
 #: src/components/PermissionPresets.tsx
 msgid "Confirm broader permissions"
 msgstr "Підтвердьте ширші дозволи"
+
+#. placeholder {0}: rowLabelText(s)
+#: src/terminal/BackgroundTerminals.tsx
+msgid "confirm close {0}"
+msgstr "підтвердити закриття {0}"
 
 #: src/components/DetachModal.tsx
 msgid "confirm detach"
@@ -2487,6 +2496,10 @@ msgstr "У роботі"
 msgid "In Review"
 msgstr "На рев’ю"
 
+#: src/terminal/BackgroundTerminals.tsx
+msgid "in use"
+msgstr "використовується"
+
 #: src/components/CommandPalette.tsx
 #: src/lib/docFigures.tsx
 #: src/lib/nav.ts
@@ -2717,6 +2730,10 @@ msgstr "завантаження доказів…"
 #: src/components/usage/UsageConnect.tsx
 msgid "loading terminal…"
 msgstr "завантаження термінала…"
+
+#: src/terminal/TerminalDock.tsx
+msgid "Loading terminals…"
+msgstr "Завантаження терміналів…"
 
 #: src/components/usage/UsageModal.tsx
 msgid "loading usage"
@@ -3221,6 +3238,10 @@ msgstr "Відкрити {verificationUri}"
 #: src/workspace/TaskCard.tsx
 msgid "open a terminal in this card's worktree"
 msgstr "відкрити термінал у worktree цієї картки"
+
+#: src/terminal/BackgroundTerminals.tsx
+msgid "open in this dock"
+msgstr "відкрито в цьому доці"
 
 #: src/components/usage/UsageConnect.tsx
 msgid "open login terminal"
@@ -5024,6 +5045,10 @@ msgstr "Цей термінал уже закрито."
 #: src/components/usage/UsageConnect.tsx
 msgid "This terminal runs under <0>{account}</0>'s config dir. Run <1>claude</1> and complete the login — when you exit the shell, the account is re-checked automatically."
 msgstr "Цей термінал працює з config-текою акаунта <0>{account}</0>. Запустіть <1>claude</1> і завершіть вхід — коли ви вийдете з оболонки, акаунт перевіриться автоматично."
+
+#: src/terminal/closeReason.ts
+msgid "This terminal was closed from the dashboard."
+msgstr "Термінал закрито з дашборду."
 
 #: src/terminal/closeReason.ts
 msgid "This terminal was reattached from another tab or window."

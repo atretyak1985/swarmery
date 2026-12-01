@@ -1384,6 +1384,10 @@ msgstr "close with no change needed"
 msgid "Close: no change needed"
 msgstr "Close: no change needed"
 
+#: src/terminal/BackgroundTerminals.tsx
+msgid "Close? Yes"
+msgstr "Close? Yes"
+
 #: src/terminal/closeReason.ts
 msgid "Closed after 4 hours with no activity."
 msgstr "Closed after 4 hours with no activity."
@@ -1454,6 +1458,11 @@ msgstr "confirm attach"
 #: src/components/PermissionPresets.tsx
 msgid "Confirm broader permissions"
 msgstr "Confirm broader permissions"
+
+#. placeholder {0}: rowLabelText(s)
+#: src/terminal/BackgroundTerminals.tsx
+msgid "confirm close {0}"
+msgstr "confirm close {0}"
 
 #: src/components/DetachModal.tsx
 msgid "confirm detach"
@@ -2487,6 +2496,10 @@ msgstr "In Progress"
 msgid "In Review"
 msgstr "In Review"
 
+#: src/terminal/BackgroundTerminals.tsx
+msgid "in use"
+msgstr "in use"
+
 #: src/components/CommandPalette.tsx
 #: src/lib/docFigures.tsx
 #: src/lib/nav.ts
@@ -2717,6 +2730,10 @@ msgstr "loading evidence…"
 #: src/components/usage/UsageConnect.tsx
 msgid "loading terminal…"
 msgstr "loading terminal…"
+
+#: src/terminal/TerminalDock.tsx
+msgid "Loading terminals…"
+msgstr "Loading terminals…"
 
 #: src/components/usage/UsageModal.tsx
 msgid "loading usage"
@@ -3221,6 +3238,10 @@ msgstr "Open {verificationUri}"
 #: src/workspace/TaskCard.tsx
 msgid "open a terminal in this card's worktree"
 msgstr "open a terminal in this card's worktree"
+
+#: src/terminal/BackgroundTerminals.tsx
+msgid "open in this dock"
+msgstr "open in this dock"
 
 #: src/components/usage/UsageConnect.tsx
 msgid "open login terminal"
@@ -5024,6 +5045,10 @@ msgstr "This terminal is already closed."
 #: src/components/usage/UsageConnect.tsx
 msgid "This terminal runs under <0>{account}</0>'s config dir. Run <1>claude</1> and complete the login — when you exit the shell, the account is re-checked automatically."
 msgstr "This terminal runs under <0>{account}</0>'s config dir. Run <1>claude</1> and complete the login — when you exit the shell, the account is re-checked automatically."
+
+#: src/terminal/closeReason.ts
+msgid "This terminal was closed from the dashboard."
+msgstr "This terminal was closed from the dashboard."
 
 #: src/terminal/closeReason.ts
 msgid "This terminal was reattached from another tab or window."
