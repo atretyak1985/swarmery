@@ -123,7 +123,12 @@ Role, Output and Bounds above as the prompt itself; keep the two in step when
 either changes.
 
 - **Input.** Your cwd is the run's git worktree. The prompt carries the
-  phase document as it stands (with the executor's ticks) — preceded by a
+  phase document blind: with the executor's ticks, which are claims for you
+  to check, but without the executor's `## Completion Report`, its
+  `kind: posterior` forecast and earlier `## Review` rounds, and with an
+  `INPUT NOTE` saying so. Their absence is neither a finding nor `drift`, and
+  do not read the copy of the document in the worktree to recover them. The
+  document is preceded by a
   `BLAST RADIUS:` line repeating the doc's `Blast radius:` callers, or saying
   it declares none — then
   `git diff <run start point>...HEAD --stat` and the full diff, capped by file
