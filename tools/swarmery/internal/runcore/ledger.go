@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 )
@@ -24,6 +25,9 @@ const (
 	// ReleaseRestartSweep is an open row no engine adopted after a restart: the
 	// session it recorded died while the daemon was down.
 	ReleaseRestartSweep = "restart-sweep"
+	// ReleaseSuperseded is an orphaned open row (its Close or sweep failed) closed
+	// by the next Open for the same key.
+	ReleaseSuperseded = "superseded"
 )
 
 // Ledger is the durable record of pool reservations, over the daemon's store.
@@ -39,8 +43,13 @@ func NewLedger(db *sql.DB) *Ledger { return &Ledger{db: db} }
 // so a rebuilt grant carries the admission instant it was given.
 func ledgerTime(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
 
-// Open records g as an open reservation and sets g.LedgerID. The partial unique
-// index refuses a second open row for one key: a key is held by one run at a time.
+// Open records g as an open reservation and sets g.LedgerID.
+//
+// Callers only Open for a key the pool holds in memory, so an open row already
+// there for that key is an orphan: a Close or a sweep that failed. It is closed
+// with ReleaseSuperseded in the same transaction as the insert. Otherwise the
+// partial unique index (one open row per key) would refuse every later
+// admission of the key until a restart swept the row.
 func (l *Ledger) Open(g *Grant) error {
 	var reqW, reqM any
 	if g.Requested != nil {
@@ -50,7 +59,17 @@ func (l *Ledger) Open(g *Grant) error {
 	if admitted.IsZero() {
 		admitted = time.Now()
 	}
-	res, err := l.db.Exec(`INSERT INTO session_reservations
+	tx, err := l.db.Begin()
+	if err != nil {
+		return fmt.Errorf("ledger: open %s: %w", g.Key, err)
+	}
+	defer tx.Rollback() // a no-op once committed
+	if _, err := tx.Exec(`UPDATE session_reservations SET released_at = ?, release_reason = ?
+		WHERE slot_key = ? AND released_at IS NULL`,
+		ledgerTime(time.Now()), ReleaseSuperseded, g.Key); err != nil {
+		return fmt.Errorf("ledger: open %s: supersede: %w", g.Key, err)
+	}
+	res, err := tx.Exec(`INSERT INTO session_reservations
 		(slot_key, session_uuid, kind, workers, mem_mb, budget_workers, budget_mem_mb,
 		 cmd_timeout_s, requested_workers, requested_mem_mb, share_source, counts_cap, admitted_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -62,6 +81,9 @@ func (l *Ledger) Open(g *Grant) error {
 	id, err := res.LastInsertId()
 	if err != nil {
 		return fmt.Errorf("ledger: open %s: %w", g.Key, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("ledger: open %s: commit: %w", g.Key, err)
 	}
 	g.LedgerID = id
 	return nil
@@ -148,6 +170,8 @@ func (l *Ledger) one(where string, args ...any) (Grant, bool, error) {
 	}
 	if t, perr := time.Parse(time.RFC3339Nano, admitted); perr == nil {
 		g.AdmittedAt = t
+	} else {
+		log.Printf("warning: runcore: ledger: row %d (%s): unreadable admitted_at %q: %v", g.LedgerID, g.Key, admitted, perr)
 	}
 	return g, true, nil
 }

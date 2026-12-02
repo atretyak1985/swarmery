@@ -95,23 +95,53 @@ func TestLedger_OpenSetsIDAndOpenByKeyRoundTrips(t *testing.T) {
 	}
 }
 
-// The partial unique index refuses a second OPEN row for one key; a closed row
-// frees the key.
+// One open row per key: the partial unique index refuses a second raw insert, and
+// Open closes an orphaned open row for its key ('superseded') in the same
+// transaction instead of failing on it.
 func TestLedger_OneOpenRowPerKey(t *testing.T) {
-	l := NewLedger(ledgerDB(t))
+	db := ledgerDB(t)
+	l := NewLedger(db)
 	a := sampleGrant("phaserun:1")
 	if err := l.Open(&a); err != nil {
 		t.Fatal(err)
 	}
-	b := sampleGrant("phaserun:1")
-	if err := l.Open(&b); err == nil {
-		t.Fatal("a second open row for one key was accepted")
+	if _, err := db.Exec(`INSERT INTO session_reservations
+		(slot_key, kind, workers, mem_mb, budget_workers, budget_mem_mb, cmd_timeout_s, share_source, admitted_at)
+		VALUES ('phaserun:1', 'default', 0, 0, 0, 0, 0, 'default', '2026-12-02T00:00:00Z')`); err == nil {
+		t.Fatal("the partial unique index accepted a second open row for one key")
 	}
-	if err := l.Close(a.LedgerID, ReleaseExit); err != nil {
+	b := sampleGrant("phaserun:1")
+	if err := l.Open(&b); err != nil {
+		t.Fatalf("Open over an orphaned open row refused: %v", err)
+	}
+	if at, why := rowState(t, db, a.LedgerID); at == "" || why != ReleaseSuperseded {
+		t.Errorf("orphaned row: released_at=%q reason=%q, want %s", at, why, ReleaseSuperseded)
+	}
+	if got, ok, _ := l.OpenByKey("phaserun:1"); !ok || got.LedgerID != b.LedgerID {
+		t.Errorf("open row = %d (%v), want the new row %d", got.LedgerID, ok, b.LedgerID)
+	}
+	if n := openRows(t, db); n != 1 {
+		t.Errorf("%d open rows, want 1", n)
+	}
+}
+
+// R1-1 regression: an orphaned open row (a Close or sweep that failed) must not
+// refuse every later admission of its key until a restart.
+func TestPoolLedger_OrphanedOpenRowDoesNotBlockAdmission(t *testing.T) {
+	s, db := ledgerPool(t)
+	orphan := sampleGrant("phaserun:1")
+	if err := NewLedger(db).Open(&orphan); err != nil { // no in-memory holder
 		t.Fatal(err)
 	}
-	if err := l.Open(&b); err != nil {
-		t.Errorf("open after close refused: %v", err)
+	if _, err := s.TryAcquire("phaserun:1", "u", nil); err != nil {
+		t.Fatalf("TryAcquire over an orphaned row refused: %v", err)
+	}
+	g, ok := s.GrantOf("phaserun:1")
+	if !ok || g.LedgerID == 0 || g.LedgerID == orphan.LedgerID {
+		t.Fatalf("admitted grant = %+v (held %v), want a new ledger row", g, ok)
+	}
+	if at, why := rowState(t, db, orphan.LedgerID); at == "" || why != ReleaseSuperseded {
+		t.Errorf("orphaned row: released_at=%q reason=%q, want %s", at, why, ReleaseSuperseded)
 	}
 }
 
