@@ -1,0 +1,392 @@
+package runcore
+
+import (
+	"database/sql"
+	"errors"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
+)
+
+// ledgerDB is a migrated store for ledger tests.
+func ledgerDB(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := store.Open(filepath.Join(t.TempDir(), "ledger.db"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+// rowState reads a ledger row's release columns ("" for NULL).
+func rowState(t *testing.T, db *sql.DB, id int64) (releasedAt, reason string) {
+	t.Helper()
+	var at, why sql.NullString
+	if err := db.QueryRow(`SELECT released_at, release_reason FROM session_reservations WHERE id = ?`, id).
+		Scan(&at, &why); err != nil {
+		t.Fatalf("read row %d: %v", id, err)
+	}
+	return at.String, why.String
+}
+
+func openRows(t *testing.T, db *sql.DB) int {
+	t.Helper()
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM session_reservations WHERE released_at IS NULL`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func sampleGrant(key string) Grant {
+	return Grant{
+		Key:           key,
+		UUID:          "uuid-" + key,
+		Kind:          "test-heavy",
+		Share:         Share{Workers: 3, MemMB: 3072},
+		CountsCap:     true,
+		BudgetWorkers: 2,
+		BudgetMemMB:   2048,
+		CmdTimeout:    20 * time.Minute,
+		Requested:     &Share{Workers: 4, MemMB: 4096},
+		Source:        "phase-doc",
+		AdmittedAt:    time.Date(2026, 12, 2, 10, 0, 0, 123456789, time.UTC),
+	}
+}
+
+// Open sets LedgerID and a row read back by key is the grant verbatim.
+func TestLedger_OpenSetsIDAndOpenByKeyRoundTrips(t *testing.T) {
+	l := NewLedger(ledgerDB(t))
+	g := sampleGrant("phaserun:1")
+	if err := l.Open(&g); err != nil {
+		t.Fatal(err)
+	}
+	if g.LedgerID == 0 {
+		t.Fatal("Open did not set LedgerID")
+	}
+	got, ok, err := l.OpenByKey("phaserun:1")
+	if err != nil || !ok {
+		t.Fatalf("OpenByKey = %v, %v", ok, err)
+	}
+	if !got.AdmittedAt.Equal(g.AdmittedAt) {
+		t.Errorf("AdmittedAt = %v, want %v", got.AdmittedAt, g.AdmittedAt)
+	}
+	got.AdmittedAt = g.AdmittedAt
+	if !reflect.DeepEqual(got, g) {
+		t.Errorf("OpenByKey = %+v\nwant        %+v", got, g)
+	}
+
+	// No requested share round-trips as nil; an unknown key is not found.
+	g2 := sampleGrant("planrun:2")
+	g2.Requested = nil
+	if err := l.Open(&g2); err != nil {
+		t.Fatal(err)
+	}
+	got2, ok, err := l.OpenByKey("planrun:2")
+	if err != nil || !ok || got2.Requested != nil {
+		t.Errorf("no-request row: ok=%v err=%v requested=%v, want found and nil", ok, err, got2.Requested)
+	}
+	if _, ok, err := l.OpenByKey("dispatch:404"); ok || err != nil {
+		t.Errorf("unknown key: ok=%v err=%v, want not found", ok, err)
+	}
+}
+
+// The partial unique index refuses a second OPEN row for one key; a closed row
+// frees the key.
+func TestLedger_OneOpenRowPerKey(t *testing.T) {
+	l := NewLedger(ledgerDB(t))
+	a := sampleGrant("phaserun:1")
+	if err := l.Open(&a); err != nil {
+		t.Fatal(err)
+	}
+	b := sampleGrant("phaserun:1")
+	if err := l.Open(&b); err == nil {
+		t.Fatal("a second open row for one key was accepted")
+	}
+	if err := l.Close(a.LedgerID, ReleaseExit); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Open(&b); err != nil {
+		t.Errorf("open after close refused: %v", err)
+	}
+}
+
+// Close is idempotent: the first released_at and reason stick, and a closed row
+// is no longer found by key.
+func TestLedger_CloseIsIdempotent(t *testing.T) {
+	db := ledgerDB(t)
+	l := NewLedger(db)
+	g := sampleGrant("phaserun:1")
+	if err := l.Open(&g); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Close(g.LedgerID, ReleaseExit); err != nil {
+		t.Fatal(err)
+	}
+	at1, why1 := rowState(t, db, g.LedgerID)
+	if at1 == "" || why1 != ReleaseExit {
+		t.Fatalf("after close: released_at=%q reason=%q", at1, why1)
+	}
+	time.Sleep(2 * time.Millisecond)
+	if err := l.Close(g.LedgerID, ReleaseRestartSweep); err != nil {
+		t.Fatal(err)
+	}
+	at2, why2 := rowState(t, db, g.LedgerID)
+	if at2 != at1 || why2 != why1 {
+		t.Errorf("second close rewrote the row: (%q,%q) → (%q,%q)", at1, why1, at2, why2)
+	}
+	if _, ok, _ := l.OpenByKey("phaserun:1"); ok {
+		t.Error("a closed row is still found as open")
+	}
+}
+
+// BindUUID fills a row admitted without a uuid; ByUUID returns the latest row
+// for a uuid, open or closed.
+func TestLedger_BindUUIDAndByUUID(t *testing.T) {
+	l := NewLedger(ledgerDB(t))
+	first := sampleGrant("dispatch:7")
+	first.UUID = ""
+	if err := l.Open(&first); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := l.ByUUID("sess-7"); ok {
+		t.Fatal("found by a uuid never bound")
+	}
+	if err := l.BindUUID(first.LedgerID, "sess-7"); err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := l.ByUUID("sess-7")
+	if err != nil || !ok || got.LedgerID != first.LedgerID || got.Key != "dispatch:7" {
+		t.Fatalf("ByUUID = %+v, %v, %v; want row %d", got, ok, err, first.LedgerID)
+	}
+
+	// Closed rows are still found — and the LATEST row wins.
+	if err := l.Close(first.LedgerID, ReleaseExit); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok, _ := l.ByUUID("sess-7"); !ok || got.LedgerID != first.LedgerID {
+		t.Errorf("closed row not found by uuid: %+v %v", got, ok)
+	}
+	second := sampleGrant("dispatch:7")
+	second.UUID = "sess-7"
+	second.Share = Share{Workers: 1, MemMB: 256}
+	if err := l.Open(&second); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := l.ByUUID("sess-7"); got.LedgerID != second.LedgerID || got.Share != second.Share {
+		t.Errorf("ByUUID = row %d %+v, want the latest row %d", got.LedgerID, got.Share, second.LedgerID)
+	}
+}
+
+// CloseAllExcept closes exactly the open rows whose key is not listed, leaves
+// closed rows alone, and with no keys closes every open row.
+func TestLedger_CloseAllExcept(t *testing.T) {
+	db := ledgerDB(t)
+	l := NewLedger(db)
+	ids := map[string]int64{}
+	for _, k := range []string{"phaserun:1", "planrun:2", "dispatch:3"} {
+		g := sampleGrant(k)
+		if err := l.Open(&g); err != nil {
+			t.Fatal(err)
+		}
+		ids[k] = g.LedgerID
+	}
+	n, err := l.CloseAllExcept([]string{"phaserun:1"}, ReleaseRestartSweep)
+	if err != nil || n != 2 {
+		t.Fatalf("CloseAllExcept = %d, %v; want 2", n, err)
+	}
+	if at, _ := rowState(t, db, ids["phaserun:1"]); at != "" {
+		t.Error("the kept key's row was closed")
+	}
+	for _, k := range []string{"planrun:2", "dispatch:3"} {
+		if at, why := rowState(t, db, ids[k]); at == "" || why != ReleaseRestartSweep {
+			t.Errorf("%s: released_at=%q reason=%q, want closed by the sweep", k, at, why)
+		}
+	}
+	n, err = l.CloseAllExcept(nil, ReleaseRestartSweep)
+	if err != nil || n != 1 {
+		t.Errorf("CloseAllExcept(nil) = %d, %v; want the last open row", n, err)
+	}
+	if got := openRows(t, db); got != 0 {
+		t.Errorf("%d open rows left", got)
+	}
+}
+
+// pool with a ledger: every admission path writes a row, every release closes it.
+func ledgerPool(t *testing.T) (*Slots, *sql.DB) {
+	t.Helper()
+	db := ledgerDB(t)
+	s := NewSlots(4)
+	s.SetLedger(NewLedger(db))
+	return s, db
+}
+
+// A grant is written down at admission with its LedgerID, and the row closes at
+// release — once, however often the release runs.
+func TestPoolLedger_ReserveWritesAndDoubleReleaseClosesOnce(t *testing.T) {
+	s, db := ledgerPool(t)
+	g, release, err := s.Reserve(Request{
+		Key: "phaserun:1", UUID: "u1", Kind: "test-heavy", Share: Share{Workers: 0, MemMB: 0},
+		CountsCap: true, BudgetWorkers: 2, BudgetMemMB: 1024, CmdTimeout: 5 * time.Minute, Source: "phase-doc",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.LedgerID == 0 {
+		t.Fatal("Reserve returned no LedgerID")
+	}
+	if held, _ := s.GrantOf("phaserun:1"); held.LedgerID != g.LedgerID {
+		t.Errorf("held grant LedgerID = %d, want %d", held.LedgerID, g.LedgerID)
+	}
+	rec, ok, err := NewLedger(db).OpenByKey("phaserun:1")
+	if err != nil || !ok || rec.BudgetMemMB != 1024 || rec.CmdTimeout != 5*time.Minute || rec.Source != "phase-doc" {
+		t.Fatalf("recorded row = %+v, %v, %v", rec, ok, err)
+	}
+
+	release()
+	at1, why := rowState(t, db, g.LedgerID)
+	if at1 == "" || why != ReleaseExit {
+		t.Fatalf("after release: released_at=%q reason=%q", at1, why)
+	}
+	// A new generation of the same key, then the OLD release again: it must close
+	// neither its own row twice nor the new one.
+	g2, release2, err := s.Reserve(Request{Key: "phaserun:1", UUID: "u2", CountsCap: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2 * time.Millisecond)
+	release()
+	if at2, _ := rowState(t, db, g.LedgerID); at2 != at1 {
+		t.Errorf("double release rewrote released_at: %q → %q", at1, at2)
+	}
+	if at, _ := rowState(t, db, g2.LedgerID); at != "" {
+		t.Error("the old generation's release closed the new generation's row")
+	}
+	release2()
+	if got := openRows(t, db); got != 0 {
+		t.Errorf("%d open rows after every release", got)
+	}
+}
+
+// TryAcquire is the engines' admission: it writes a row too, and Release(key)
+// closes it.
+func TestPoolLedger_TryAcquireAndReleaseByKey(t *testing.T) {
+	s, db := ledgerPool(t)
+	if _, err := s.TryAcquire("dispatch:9", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	g, _ := s.GrantOf("dispatch:9")
+	if g.LedgerID == 0 {
+		t.Fatal("TryAcquire wrote no ledger row")
+	}
+	// BindUUID reaches the row.
+	if !s.BindUUID("dispatch:9", "sess-9") {
+		t.Fatal("BindUUID found no holder")
+	}
+	if rec, ok, _ := NewLedger(db).ByUUID("sess-9"); !ok || rec.LedgerID != g.LedgerID {
+		t.Errorf("BindUUID did not reach the row: %+v %v", rec, ok)
+	}
+	if !s.Release("dispatch:9") {
+		t.Fatal("Release found no holder")
+	}
+	if at, why := rowState(t, db, g.LedgerID); at == "" || why != ReleaseExit {
+		t.Errorf("Release(key): released_at=%q reason=%q", at, why)
+	}
+}
+
+// An admission that could not be written down is refused and leaves nothing
+// behind — not in memory, not as a refusal of the pool's own making.
+func TestPoolLedger_FailedInsertRefusesAndLeavesPoolEmpty(t *testing.T) {
+	s, db := ledgerPool(t)
+	db.Close()
+	g, release, err := s.Reserve(Request{Key: "phaserun:1", CountsCap: true, Share: Share{Workers: 1}})
+	if err == nil {
+		t.Fatal("Reserve admitted with an unwritable ledger")
+	}
+	if release != nil || g.Key != "" {
+		t.Errorf("refused Reserve returned grant %+v / a release", g)
+	}
+	if errors.Is(err, ErrNoSlot) || errors.Is(err, ErrBusy) {
+		t.Errorf("ledger failure reported as a pool answer: %v", err)
+	}
+	if _, err := s.TryAcquire("planrun:2", "u", nil); err == nil {
+		t.Error("TryAcquire admitted with an unwritable ledger")
+	}
+	u := s.Usage()
+	if len(u.Holders) != 0 || u.Sessions != 0 || u.Workers != 0 || u.MemMB != 0 {
+		t.Errorf("Usage after refused admissions = %+v, want empty", u)
+	}
+	if s.IsActive("phaserun:1") || s.IsActive("planrun:2") {
+		t.Error("a refused admission is still held")
+	}
+}
+
+// A release whose ledger close fails is not an error to anyone: the slot is free.
+func TestPoolLedger_FailedCloseStillReleases(t *testing.T) {
+	s, db := ledgerPool(t)
+	_, release, err := s.Reserve(Request{Key: "phaserun:1", CountsCap: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	release()
+	if s.IsActive("phaserun:1") {
+		t.Error("a failed ledger close kept the slot held")
+	}
+}
+
+// A pool without a ledger is the Phase 4 pool: no LedgerID, nothing to sweep.
+func TestPoolLedger_NoLedgerIsUnchanged(t *testing.T) {
+	s := NewSlots(2)
+	g, release, err := s.Reserve(Request{Key: "phaserun:1", CountsCap: true})
+	if err != nil || g.LedgerID != 0 {
+		t.Fatalf("Reserve without a ledger = %+v, %v", g, err)
+	}
+	release()
+	release()
+	if s.Count() != 0 {
+		t.Error("release without a ledger left the slot held")
+	}
+	if n, err := s.SweepLedger(); n != 0 || err != nil {
+		t.Errorf("SweepLedger without a ledger = %d, %v", n, err)
+	}
+	if _, ok := s.Adopt("phaserun:2", "u", nil); !ok {
+		t.Fatal("Adopt without a ledger refused")
+	}
+	if g, _ := s.GrantOf("phaserun:2"); g.Source != SourceAdoptedDefault || g.LedgerID != 0 {
+		t.Errorf("adopted without a ledger: %+v", g)
+	}
+}
+
+// Sweeping early (before an engine adopted) closes only rows nobody holds — never
+// a held one.
+func TestPoolLedger_SweepNeverClosesAHeldRow(t *testing.T) {
+	s, db := ledgerPool(t)
+	if _, err := s.TryAcquire("phaserun:1", "u1", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.TryAcquire("planrun:2", "u2", nil); err != nil {
+		t.Fatal(err)
+	}
+	stale := sampleGrant("dispatch:3")
+	if err := NewLedger(db).Open(&stale); err != nil {
+		t.Fatal(err)
+	}
+	n, err := s.SweepLedger()
+	if err != nil || n != 1 {
+		t.Fatalf("SweepLedger = %d, %v; want the one unheld row", n, err)
+	}
+	for _, k := range []string{"phaserun:1", "planrun:2"} {
+		g, _ := s.GrantOf(k)
+		if at, _ := rowState(t, db, g.LedgerID); at != "" {
+			t.Errorf("%s: the sweep closed a held row", k)
+		}
+	}
+	if at, why := rowState(t, db, stale.LedgerID); at == "" || why != ReleaseRestartSweep {
+		t.Errorf("stale row: released_at=%q reason=%q", at, why)
+	}
+}
