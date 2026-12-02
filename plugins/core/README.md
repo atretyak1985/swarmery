@@ -7,8 +7,8 @@ switch it off without reading the script.
 
 Every hook here is best-effort and exits 0 unless the table says otherwise.
 Only `pre-model-switch.sh` may block (exit 2) — plus `phase-guard.sh`,
-`protect-sensitive-files.sh` and `architecture-freshness.sh`, whose refusals are
-the point of the gate.
+`protect-sensitive-files.sh`, `architecture-freshness.sh` and
+`test-worker-budget.sh`, whose refusals are the point of the gate.
 
 Agent roster and ownership metadata live in `AGENTS.md`, not here.
 
@@ -20,10 +20,12 @@ Agent roster and ownership metadata live in `AGENTS.md`, not here.
 | PreToolUse(Edit\|Write) | `protect-sensitive-files.sh` | Blocks edits to secrets, keys, and other protected paths | — |
 | PreToolUse(Bash) | `bash-shape-guard.sh` | Refuses malformed Bash command shapes before the permission classifier sees them | — |
 | PreToolUse(Bash) | `prod-deploy-guard.sh` | Answers `ask` for a command matching a production-deploy pattern, so the native dialog shows even when an allow rule, auto mode or `bypassPermissions` would skip it; in a headless `-p` run that resolves to a denial. Never emits `allow`; burn-in in `docs/GATE-HARDENING.md` | `approvals.prodDeployPatterns` in `.claude/project.json`, `PROD_DEPLOY_GUARD_LOG` |
+| PreToolUse(Bash) | `test-worker-budget.sh` | Keeps a test run (jest, vitest, playwright, turbo, nx, `go test`, package scripts) inside the session's worker budget: rewrites the command with the worker flag via `updatedInput` (never `permissionDecision`), or **blocks (exit 2)** with the corrected command when no safe rewrite exists. A command naming no runner exits after one grep. Default budget `max(1, (ncpu − 2) / 4)` | `SWARMERY_TEST_WORKERS` (`<n>` or `off`), `SWARMERY_SESSION_MEM_MB` |
 | PreToolUse(Agent) | `architecture-freshness.sh` | Refuses a research-shaped subagent spawn once per session while the architecture map is stale | `SWARMERY_MAP_FRESHNESS=0`, `SWARMERY_MAP_STALE_DAYS` |
 | PostToolUse(Edit\|Write) | `code-formatter.sh` | Formats the edited file with the stack's formatter | — |
 | PostToolUse(Edit\|Write) | `type-checker.sh` | Type-checks after an edit | — |
 | PostToolUse(Bash) | `post_bash_index_check.sh` | Warns when the Graphify graph has drifted from HEAD | — |
+| PostToolUse(Bash), PostToolUseFailure(Bash) | `test-budget-notice.sh` | When the daemon's watchdog stopped a command of this session, tells the agent which limit was hit, observed vs budget, and how to rerun within it (`additionalContext`), once per event: it renames `<run dir>/<session>/limit-events.jsonl` to `limit-events.<ts>.<pid>.delivered` before reading. With no `SWARMERY_RUN_SESSION` or no pending file it costs one file test — no fork, no jq. No jq or a malformed line → the raw line is the message | `SWARMERY_RUN_SESSION` (set by the daemon), `SWARMERY_RUN_DIR` |
 | PostToolUse(*) | `post-tool-observe.sh` | Records every tool call (commands capped at 500 chars) in the per-day session log `claude-session-YYYYMMDD.jsonl`, kept in the private run dir (`~/.swarmery/run`, 0700; the log 0600), and tracks the session's token budget | `SWARMERY_RUN_DIR`, `SWARMERY_SESSION_FILE`, `SWARMERY_SESSION_BUDGET_TOKENS`, `SWARMERY_PRICING_JSON` |
 | SessionStart | `session-start.sh` | The welcome banner: component counts, active branches, in-flight tasks | — |
 | SessionStart | `session-context-bridge.sh` | Carries last session's state into a cold one — the newest `NEXT.md` slice (≤40 lines / 2048 B) and the newest daemon handoff brief for this project (≤1024 B), whole block ≤3072 B. Silent when there is nothing to inject or no daemon answers | `SWARMERY_CONTEXT_BRIDGE=0`, `SWARMERY_PORT` |
