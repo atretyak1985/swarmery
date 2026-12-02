@@ -1,0 +1,15 @@
+{
+  "name": "delegate",
+  "private": true,
+  "scripts": {
+    "build": "tsc && npm run copy-assets",
+    "copy-assets": "cp -r a b",
+    "bundle": "pnpm copy-assets && yarn copy-assets",
+    "clean": "sh -c 'rm -rf dist'",
+    "loop": "npm run loop",
+    "test": "tsc && npm run test:unit",
+    "test:unit": "jest",
+    "test:sh": "bash -c 'jest --ci'",
+    "check": "npm run test:unit && tsc"
+  }
+}
