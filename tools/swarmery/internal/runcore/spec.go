@@ -86,6 +86,18 @@ type Spec struct {
 	// composed environment each seam actually hands its child.
 	Resolution claudeacct.Resolution
 
+	// Grant is the pool admission this run holds (Slots.GrantOf of its slot key);
+	// nil means the run holds none. A grant that records a budget is the ONLY
+	// source of the session budget: Start injects its worker, memory and time
+	// values into the child's env and registers the same values with the
+	// watchdog, and reads nothing from the daemon's env, the CPU count or the
+	// current settings — so a settings change while the run is up can neither
+	// shift the limits the session was told nor the ones it is held to. Without
+	// one (nil, or a default-share grant that records no budget) Start resolves
+	// the budget per spawn exactly as before the pool existed. Start reads the
+	// grant once, before the spawn; the caller must not mutate it afterwards.
+	Grant *Grant
+
 	// ExtraArgs is appended verbatim after every flag above. No engine needs it
 	// today; it exists so a sixth frontend does not have to reopen Args.
 	ExtraArgs []string

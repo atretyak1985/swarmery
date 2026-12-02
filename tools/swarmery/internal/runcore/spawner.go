@@ -159,9 +159,20 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	// an inherited CLAUDE_CONFIG_DIR for a project EXPLICITLY bound to the default
 	// account, so a config dir baked into the daemon's plist cannot override the
 	// operator's binding. An unbound project gets os.Environ() back untouched.
-	budget := CurrentSessionBudget()
+	//
+	// The session budget is chosen ONCE, here, and that one value feeds both the
+	// env below and the watchdog registration after cmd.Start — so what the
+	// session is told and what it is held to cannot disagree. A run holding a
+	// pool grant takes it from the grant, and the daemon's own budget settings
+	// are dropped from the base env first (they are pool inputs, not session
+	// values); a run without one resolves it per spawn, as the landed code does.
+	budget, granted := spawnBudget(spec.Grant)
+	base := os.Environ()
+	if granted {
+		base = withoutDaemonBudget(base)
+	}
 	pin := CurrentNodePin()
-	cmd.Env = spawnEnv(os.Environ(), spec.Resolution, budget, capFilePath(), pin.Dir)
+	cmd.Env = spawnEnv(base, spec.Resolution, budget, capFilePath(), pin.Dir)
 	// The ownership tag (D-7), composed LAST — after spawnEnv's account, scrub and
 	// session-budget layers — so nothing above can drop or replace it: every
 	// process this run starts inherits SWARMERY_RUN_SESSION=<uuid>, which is how

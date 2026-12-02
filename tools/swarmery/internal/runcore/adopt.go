@@ -200,9 +200,10 @@ func (a Adopter) adopt(c Candidate, pid int) bool {
 	}
 
 	log.Printf("%s: adopted running id=%d uuid=%s pid=%d (survived a daemon restart)", engine, c.ID, c.UUID, pid)
-	// The process-tree watchdog holds an adopted run to the same session budget
-	// as one this daemon spawned — by the pid findRun proved carries the uuid.
-	untrack := trackRun(c.UUID, pid, CurrentSessionBudget())
+	// The process-tree watchdog holds an adopted run to the budget it was
+	// admitted with — read back from the ledger into its grant by Slots.Adopt —
+	// by the pid findRun proved carries the uuid.
+	untrack := trackRun(c.UUID, pid, a.adoptedBudget(key))
 	if hooks.Adopted != nil {
 		hooks.Adopted()
 	}
@@ -231,6 +232,25 @@ func (a Adopter) adopt(c Candidate, pid int) bool {
 		}
 	})
 	return true
+}
+
+// adoptedBudget is the budget an adopted run is registered with: its grant's,
+// when the grant records one. A grant that records none (the run was admitted by
+// TryAcquire, or by a daemon older than the ledger) or no grant at all falls
+// back to the current session budget — the landed behaviour — with a warning,
+// because then the limits it is held to may differ from the ones its env was
+// given at spawn.
+func (a Adopter) adoptedBudget(key string) SessionBudget {
+	g, ok := a.Slots.GrantOf(key)
+	switch {
+	case !ok:
+		log.Printf("warning: adopt: %s: no grant held; holding the run to the current session budget", key)
+		return CurrentSessionBudget()
+	case !grantRecordsBudget(g):
+		log.Printf("warning: adopt: %s: grant (source %s) records no budget; holding the run to the current session budget", key, g.Source)
+		return CurrentSessionBudget()
+	}
+	return GrantBudget(g)
 }
 
 func (a Adopter) findRun(sessionUUID string) (int, bool) {

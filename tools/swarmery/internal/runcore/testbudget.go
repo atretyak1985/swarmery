@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -50,6 +51,7 @@ const (
 	sourceOff     = "off"
 	sourceInvalid = "invalid" // junk in the env: the default applies, with a warning
 	sourceNoRAM   = "no-ram"  // total RAM unreadable: the memory rule is off
+	sourceGrant   = "grant"   // taken verbatim from the run's pool grant
 )
 
 // reservedCPUs stay out of the worker budget: the daemon, the claude processes
@@ -353,6 +355,71 @@ func CurrentSessionBudget() SessionBudget {
 	}
 	maxRuns, _ := parseMaxRuns(os.Getenv(MaxRunsEnv))
 	return ResolveSessionBudget(os.Getenv, numCPU(), maxRuns, ram)
+}
+
+// --- the granted budget ------------------------------------------------------
+
+// GrantBudget is the session budget a pool grant carries, in the shape the
+// landed injection (SessionBudget.Env → WithTestBudget) and the watchdog bridge
+// (SessionBudget.Budgets) take, so a granted run goes through exactly the code a
+// derived budget does. BudgetWorkers, BudgetMemMB and CmdTimeout map one to one;
+// a zero (or negative) value turns that rule off for the session, which Env
+// renders the way the landed code renders "off": no worker entries at all, and
+// the literal "off" for memory and time. Nothing is read from the env, the CPU
+// count or the machine — CPUs, RAMMB and MaxRuns stay zero.
+func GrantBudget(g Grant) SessionBudget {
+	return SessionBudget{
+		Workers:       max(0, g.BudgetWorkers),
+		WorkersSource: sourceGrant,
+		MemMB:         max(0, g.BudgetMemMB),
+		MemSource:     sourceGrant,
+		Timeout:       max(0, g.CmdTimeout),
+		TimeoutSource: sourceGrant,
+	}
+}
+
+// grantRecordsBudget reports whether g records a session budget. Only a
+// default-share admission that carries none — TryAcquire's grant, or Adopt's for
+// a run with no ledger row — does not: its zero budget fields mean "never set",
+// not "every rule off", and reading them as off would switch the watchdog off
+// for that session.
+func grantRecordsBudget(g Grant) bool {
+	if g.Source != SourceDefault && g.Source != SourceAdoptedDefault {
+		return true
+	}
+	return g.BudgetWorkers != 0 || g.BudgetMemMB != 0 || g.CmdTimeout != 0
+}
+
+// spawnBudget is the one choice of a spawn's budget source: the grant's budget
+// when the run holds a grant that records one (granted = true), otherwise the
+// per-spawn resolution of the landed code, untouched.
+func spawnBudget(g *Grant) (b SessionBudget, granted bool) {
+	if g != nil && grantRecordsBudget(*g) {
+		return GrantBudget(*g), true
+	}
+	return CurrentSessionBudget(), false
+}
+
+// daemonBudgetKeys are the session-budget settings a daemon env may carry. For a
+// granted run they are daemon-side INPUTS to the pool's settings, never values
+// for the session: left in the base env, WithTestBudget's "keep a smaller value
+// already there" rule would hand the session the daemon's setting instead of its
+// grant, and a worker rule the grant turns off would still be announced.
+var daemonBudgetKeys = []string{TestBudgetEnv, CPUCapEnv, SessionMemEnv, CmdTimeoutEnv}
+
+// withoutDaemonBudget drops daemonBudgetKeys from a granted run's base env (the
+// daemon's own os.Environ, before any composition), into a fresh slice. An
+// account or estate store that narrows a value is composed after this and still
+// narrows it, as for any run.
+func withoutDaemonBudget(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains(daemonBudgetKeys, k) {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // TotalRAMMB is the machine's RAM in MB, read once per process.
