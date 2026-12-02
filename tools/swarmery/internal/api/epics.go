@@ -215,6 +215,12 @@ type epicPhaseDTO struct {
 	// verification_runs row in status 'running' for its target key) — whether a
 	// run's own grading or a re-verification.
 	VerifyRunning bool `json:"verifyRunning"`
+	// VerifyInputs is what the phase's latest finished verification showed its
+	// verifier (verification_runs.inputs_json, migration 0139,
+	// runcore.GraderInputs): {} for a cache hit, a run that stopped before the
+	// verifier started, or one from before the record existed. Omitted when the
+	// phase was never verified.
+	VerifyInputs json.RawMessage `json:"verifyInputs,omitempty"`
 	// Forecasts are the doc's `## Forecast` blocks (migration 0079): the PRIOR the
 	// planner wrote and/or the POSTERIOR the executor wrote, in document order.
 	// Empty for every phase that declares none, which is all of them until an
@@ -1055,6 +1061,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 	reviews := h.phaseReviews(taskID)                 // and again
 	blocks := h.phaseReviewBlocks(taskID, docs)       // and again
 	verifying := h.phasesVerifying(phases)            // and again
+	verifyInputs := h.phasesVerifyInputs(phases)      // and again
 	workarounds := h.phaseWorkaroundHits(taskID)      // and again
 	guards := h.phaseGuardDecisions(taskID)           // and again
 	reviewDecs := h.phaseReviewDecisions(taskID)      // and again
@@ -1062,6 +1069,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 	for i := range phases {
 		phases[i].Stalled = stalls[phases[i].ID]
 		phases[i].VerifyRunning = verifying[phases[i].ID]
+		phases[i].VerifyInputs = verifyInputs[phases[i].ID]
 		phases[i].RunEvents = runEventsOrEmpty(runcore.RunEvents(h.rdb(), phaserun.Engine, phases[i].ID))
 		used := usage[phases[i].ID]
 		if used == nil {

@@ -260,6 +260,65 @@ func TestEpicPhasesCarryReviews(t *testing.T) {
 	}
 }
 
+// Each review carries what its reviewer was shown (migration 0139) as the
+// stored object; a review from before the record, and a cell that is not JSON,
+// read as {}.
+func TestReviewsCarryInputs(t *testing.T) {
+	url, db, taskID, phase1, ids := reviewsFixture(t)
+	const inputs = `{"v":1,"grader":"review","round":1,"docStripped":["completion-report"],"hints":["look-first"],"model":"opus","promptSha256":"abc"}`
+	mustExecAPI(t, db, `UPDATE phase_reviews SET inputs_json=? WHERE id=?`, inputs, ids[1])
+	mustExecAPI(t, db, `UPDATE phase_reviews SET inputs_json='not json' WHERE id=?`, ids[0])
+
+	code, got := getReviews(t, fmt.Sprintf("%s/api/epics/%d/phases/%d/reviews", url, taskID, phase1))
+	if code != http.StatusOK || len(got) != 2 {
+		t.Fatalf("phase reviews: status %d, %d rows", code, len(got))
+	}
+	if string(got[0].Inputs) != inputs {
+		t.Errorf("newest review inputs = %s, want %s", got[0].Inputs, inputs)
+	}
+	if string(got[1].Inputs) != "{}" {
+		t.Errorf("invalid inputs cell = %s, want {}", got[1].Inputs)
+	}
+	// A plan review (never recorded) still carries the key, as {}.
+	if _, plan := getReviews(t, url+"/api/reviews?scope=plan"); len(plan) == 0 || string(plan[0].Inputs) != "{}" {
+		t.Errorf("plan review inputs = %v, want {}", plan)
+	}
+
+	// The wire name the web reads, on the reviews endpoint and in the epic payload.
+	resp, err := http.Get(fmt.Sprintf("%s/api/epics/%d/phases/%d/reviews", url, taskID, phase1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var raw []map[string]json.RawMessage
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) == 0 || string(raw[0]["inputs"]) != inputs {
+		t.Errorf("raw review JSON = %v, want inputs %s", raw, inputs)
+	}
+	var epics []epicDTO
+	resp2, err := http.Get(url + "/api/epics?projectId=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp2.Body.Close()
+	if err := json.NewDecoder(resp2.Body).Decode(&epics); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range epics {
+		for _, p := range e.Phases {
+			if p.ID == phase1 && len(p.Reviews) > 0 {
+				found = string(p.Reviews[0].Inputs) == inputs
+			}
+		}
+	}
+	if !found {
+		t.Error("the epic payload's phase reviews do not carry the newest review's inputs")
+	}
+}
+
 func reviewIDs(rs []reviewDTO) []int64 {
 	out := make([]int64, 0, len(rs))
 	for _, r := range rs {

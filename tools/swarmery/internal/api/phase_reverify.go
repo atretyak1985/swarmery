@@ -13,9 +13,11 @@ package api
 // over the existing plan_updated frame — no new WS type.
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
@@ -55,6 +57,50 @@ func (h *Handler) phasesVerifying(phases []epicPhaseDTO) map[int64]bool {
 	}
 	if err := rows.Err(); err != nil {
 		log.Printf("warning: epics: running verifications unreadable: %v", err)
+	}
+	return out
+}
+
+// phasesVerifyInputs answers verifyInputs for every phase of one plan with ONE
+// query: the inputs_json (migration 0139) of each phase's latest verification
+// that is no longer running. A phase never verified is absent from the map.
+// Advisory like phasesVerifying: an unreadable table logs and reads as "nothing
+// recorded"; an invalid cell reads as {}.
+func (h *Handler) phasesVerifyInputs(phases []epicPhaseDTO) map[int64]json.RawMessage {
+	out := map[int64]json.RawMessage{}
+	if len(phases) == 0 {
+		return out
+	}
+	byKey := make(map[string]int64, len(phases))
+	args := make([]any, 0, len(phases))
+	for _, p := range phases {
+		key := verify.PhaseKey(p.ID)
+		byKey[key] = p.ID
+		args = append(args, key)
+	}
+	rows, err := h.rdb().Query(`
+		SELECT target_key, inputs_json FROM verification_runs
+		 WHERE id IN (SELECT MAX(id) FROM verification_runs
+		               WHERE status != 'running'
+		                 AND target_key IN (?`+strings.Repeat(", ?", len(args)-1)+`)
+		               GROUP BY target_key)`, args...)
+	if err != nil {
+		log.Printf("warning: epics: verification inputs unreadable: %v", err)
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key, inputs string
+		if err := rows.Scan(&key, &inputs); err != nil {
+			log.Printf("warning: epics: verification inputs row unreadable: %v", err)
+			return out
+		}
+		if id, ok := byKey[key]; ok {
+			out[id] = jsonObjectOrEmpty(inputs)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("warning: epics: verification inputs unreadable: %v", err)
 	}
 	return out
 }
