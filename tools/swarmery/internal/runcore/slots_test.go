@@ -1,6 +1,7 @@
 package runcore
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
@@ -313,6 +314,56 @@ func TestGo_RecoversAPanicAndUsesTheSpawnSeam(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("Go(nil seam) never ran fn")
+	}
+}
+
+// TryAcquire on a NewSlots pool is the old session-only budget: the refusal names
+// the session resource with its numbers, and workers/memory are never checked.
+func TestSlots_TryAcquireRefusalNamesTheSessionResource(t *testing.T) {
+	s := NewSlots(1)
+	if _, err := s.TryAcquire("dispatch:1", "u", nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.TryAcquire("phaserun:2", "u", nil)
+	var noSlot *NoSlotError
+	if !errors.As(err, &noSlot) {
+		t.Fatalf("err = %v, want *NoSlotError", err)
+	}
+	if noSlot.Resource != ResourceSessions || noSlot.Limit != 1 || noSlot.Reserved != 1 || noSlot.Free != 0 || noSlot.Requested != 1 {
+		t.Errorf("refusal = %+v", noSlot)
+	}
+	if want := "no free run slot: sessions 1/1 reserved, 0 free, 1 requested (dispatch:1)"; err.Error() != want {
+		t.Errorf("message = %q, want %q", err.Error(), want)
+	}
+	if lim := s.Usage().Limits; !lim.WorkersOff || !lim.MemOff || lim.MaxSessions != 1 {
+		t.Errorf("NewSlots limits = %+v, want sessions-only", lim)
+	}
+}
+
+// Max reads the live limits, so a status endpoint shows a changed cap at once.
+func TestSlots_MaxFollowsLiveLimits(t *testing.T) {
+	s := NewSlots(4)
+	sessions := 6
+	s.SetLimits(func() Limits { return Limits{MaxSessions: sessions, WorkersOff: true, MemOff: true} })
+	if s.Max() != 6 {
+		t.Errorf("Max = %d, want 6", s.Max())
+	}
+	sessions = 2
+	if s.Max() != 2 {
+		t.Errorf("Max = %d, want 2 after the limit changed", s.Max())
+	}
+}
+
+// SlotInfo's new fields are additive JSON keys on the dispatch status endpoint.
+func TestSlotInfo_JSONCarriesTheGrant(t *testing.T) {
+	raw, err := json.Marshal(SlotInfo{Key: "phaserun:1", Kind: "phase", Workers: 3, MemMB: 512, CountsCap: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{`"key":"phaserun:1"`, `"kind":"phase"`, `"workers":3`, `"memMb":512`, `"countsCap":true`} {
+		if !strings.Contains(string(raw), k) {
+			t.Errorf("JSON %s lacks %s", raw, k)
+		}
 	}
 }
 
