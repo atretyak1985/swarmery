@@ -126,7 +126,10 @@ func TestPool_PhaseRunReleasesOnEveryExitPath(t *testing.T) {
 		start bool // Start is expected to succeed
 	}{
 		{"clean exit", func(db *sql.DB, r *stubRunner, _ *stubWt) {
-			r.runFn = func(spec RunSpec) (*Run, error) { tickEveryPhaseDoc(db); return &Run{SessionUUID: spec.SessionUUID}, nil }
+			r.runFn = func(spec RunSpec) (*Run, error) {
+				tickEveryPhaseDoc(db)
+				return &Run{SessionUUID: spec.SessionUUID}, nil
+			}
 		}, false, true},
 		{"runner error", func(_ *sql.DB, r *stubRunner, _ *stubWt) { r.startErr = errors.New("claude not found") }, false, true},
 		{"died on its own", func(_ *sql.DB, r *stubRunner, _ *stubWt) {

@@ -122,7 +122,10 @@ type Usage struct {
 	Workers  int        `json:"workers"`
 	MemMB    int        `json:"memMb"`
 	Holders  []SlotInfo `json:"holders"`
-	Refusals []Refusal  `json:"refusals"`
+	// Grants are the holders' full grants (budget, source, requested share), in
+	// the same order as Holders and from the same instant.
+	Grants   []Grant   `json:"grants"`
+	Refusals []Refusal `json:"refusals"`
 }
 
 // SetLimits installs the live limits. fn is called UNDER THE POOL MUTEX at every
@@ -340,12 +343,18 @@ func (s *Slots) Usage() Usage {
 	sum := s.sumLocked()
 	refusals := make([]Refusal, len(s.refusals))
 	copy(refusals, s.refusals)
+	holders := s.snapshotLocked()
+	grants := make([]Grant, 0, len(holders))
+	for _, h := range holders {
+		grants = append(grants, copyGrant(s.active[h.Key].grant))
+	}
 	return Usage{
 		Limits:   s.limitsLocked(),
 		Sessions: sum.sessions,
 		Workers:  sum.workers,
 		MemMB:    sum.memMB,
-		Holders:  s.snapshotLocked(),
+		Holders:  holders,
+		Grants:   grants,
 		Refusals: refusals,
 	}
 }

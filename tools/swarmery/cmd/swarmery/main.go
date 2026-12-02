@@ -2539,6 +2539,8 @@ func cmdServe(args []string) error {
 	// recorded share instead of guessing it; SweepLedger after the LAST of them
 	// closes the rows nobody adopted.
 	runSlots.SetLedger(runcore.NewLedger(db))
+	// GET /api/resource-pool reads this one pool (limits, holders, refusals).
+	api.AttachRunSlots(runSlots)
 
 	// The per-session budget every spawn carries (runcore.spawnEnv): test workers
 	// max(1, (cpus−2)/max runs), memory 75% of RAM / max runs per session tree,

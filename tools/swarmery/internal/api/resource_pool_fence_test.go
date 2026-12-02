@@ -22,9 +22,10 @@ import (
 // poolRoutePattern matches one pool route pattern string in routes.go.
 var poolRoutePattern = regexp.MustCompile(`"(GET|PUT|POST|DELETE|PATCH) (/api/resource-pool[^"]*)"`)
 
-// minPoolRoutes is Phase 3's six routes: finding fewer means the prefix moved
-// or the extraction broke, and the test would pass on nothing.
-const minPoolRoutes = 6
+// minPoolRoutes is Phase 3's six settings routes plus Phase 7's status route:
+// finding fewer means the prefix moved or the extraction broke, and the test
+// would pass on nothing.
+const minPoolRoutes = 7
 
 // fenceKey fills a route's {key} wildcard: a key poolcfg knows.
 const fenceKey = "sessions.max"
@@ -108,7 +109,8 @@ func TestResourcePoolFenceRouteTable(t *testing.T) {
 	}
 }
 
-// The extraction itself: it finds the six Phase 3 patterns verbatim, so a
+// The extraction itself: it finds the six Phase 3 patterns and Phase 7's
+// status route verbatim, so a
 // regexp that silently stopped matching one of them cannot hide behind a
 // later phase's additions.
 func TestResourcePoolFenceFindsPhase3Routes(t *testing.T) {
@@ -117,6 +119,7 @@ func TestResourcePoolFenceFindsPhase3Routes(t *testing.T) {
 		got[rt.pattern] = true
 	}
 	for _, want := range []string{
+		"GET /api/resource-pool",
 		"GET /api/resource-pool/settings",
 		"PUT /api/resource-pool/settings/{key}",
 		"DELETE /api/resource-pool/settings/{key}",

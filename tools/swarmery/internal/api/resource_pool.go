@@ -8,10 +8,14 @@ package api
 // (session.go): the operator's dashboard only, never a link-signed client,
 // because an agent session may hold `swarmery api`.
 //
-// A write changes the store and the resolver's snapshot and nothing else: no
-// slot registry, engine or process reads these settings yet (wiring them into
-// admission is a later phase). Every route answers 503 until the daemon
-// attaches the resolver.
+// A write changes the store and the resolver's snapshot; the run pool and the
+// engines read that snapshot at their next admission (Phase 7), never a session
+// already running. Every settings route answers 503 until the daemon attaches
+// the resolver.
+//
+// GET /api/resource-pool (Phase 7) is the pool's state and lives in
+// resource_pool_status.go: this file stays free of runcore, so the settings
+// handlers cannot reach the pool except through the resolver.
 
 import (
 	"encoding/json"
