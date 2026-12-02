@@ -232,6 +232,10 @@ func main() {
 	case "plan-check":
 		// Exit code is the contract: 0 complete, 1 problems, 2 usage.
 		os.Exit(cmdPlanCheck(os.Args[2:], os.Stdout, os.Stderr))
+	case "check":
+		// Exit code is the contract (check_cli.go): 0 for any report, 2 for
+		// a usage error or an unreadable project root.
+		os.Exit(cmdCheck(os.Args[2:], os.Stdout, os.Stderr))
 	case "api":
 		// Exit code is the contract (api_cli.go): scripts tell a refused
 		// request (1) from a usage or transport error (2).
@@ -297,6 +301,7 @@ func usage() {
   swarmery rescrub  --count --db <copy.db>          per-class counts of secret-shaped values the
                                    background rescrub would mask (values never printed; read-only)
   swarmery plan-check <plan-dir> [--json]
+  swarmery check test-limits [--project <dir>] [--json]
                                    planner completeness gate: every README table row has its
                                    phase doc and every spec.md criterion is covered (exit 1 if not)
   swarmery workaround-backfill [--db <path>] [--since <Nd>] [--plan <yyyy-mm-dd-slug>]

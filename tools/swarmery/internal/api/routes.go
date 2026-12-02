@@ -67,6 +67,9 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// session-start cost: the measured first-request size + its estimated
 	// CLAUDE.md / MCP / skills split (first_request.go, internal/firstreq).
 	mux.HandleFunc("GET /api/projects/{id}/first-request", h.projectFirstRequest)
+	// test worker budget (D-15): read-only scan of the project's test configs and
+	// scripts for runners without a worker limit (test_limits.go, internal/testlimits).
+	mux.HandleFunc("GET /api/projects/{id}/test-limits", h.projectTestLimits)
 	// phase landing: the project's code host, its vocabulary and the daemon's
 	// sign-in state (vcs.go; cached 60s per project).
 	mux.HandleFunc("GET /api/projects/{id}/vcs", h.projectVcs)
