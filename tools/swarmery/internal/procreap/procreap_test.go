@@ -111,12 +111,14 @@ func waitEnvVisible(t *testing.T, pid int) {
 	t.Fatalf("pid %d environment never became readable", pid)
 }
 
-// startEscaped runs `/bin/sh -c 'set -m; <helper> & echo $!'` with env: job
+// startEscaped runs `/bin/bash -c 'set -m; <helper> & echo $!'` with env: job
 // control puts the helper in a NEW process group, the shell exits, and the
 // helper is reparented away from it — the escape procgroup.Drain cannot reach.
+// bash, not /bin/sh: dash (Linux /bin/sh) ignores set -m without a terminal and
+// leaves the helper in the shell's group, so the escape never happens there.
 func startEscaped(t *testing.T, env []string, exe string) Proc {
 	t.Helper()
-	cmd := exec.Command("/bin/sh", "-c", `set -m; "$0" >/dev/null 2>&1 & echo $!`, exe)
+	cmd := exec.Command("/bin/bash", "-c", `set -m; "$0" >/dev/null 2>&1 & echo $!`, exe)
 	cmd.Env = env
 	out, err := cmd.Output()
 	if err != nil {
@@ -244,7 +246,7 @@ func TestReap_EmptyOrInvalidUUIDSignalsNothing(t *testing.T) {
 // after the parent exits and it is reparented.
 func TestReapSet_TreeSnapshotReachesReparentedUntaggedGrandchild(t *testing.T) {
 	exe, _ := helper(t, "sleep")
-	cmd := exec.Command("/bin/sh", "-c",
+	cmd := exec.Command("/bin/bash", "-c",
 		`set -m; env -i `+helperEnv+`=sleep "$0" >/dev/null 2>&1 & echo $!; read x`, exe)
 	cmd.Env = WithTag(os.Environ(), "")
 	stdin, err := cmd.StdinPipe()
