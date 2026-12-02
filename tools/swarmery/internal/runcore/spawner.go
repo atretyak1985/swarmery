@@ -143,8 +143,8 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	// usually a worktree, and the caller resolved the run's PROJECT once — account
 	// and estate — before building the Spec. A zero Resolution adds nothing, so an
 	// unresolved run's cmd.Env is os.Environ() minus the scrubbed tokens plus the
-	// session budget entries — nothing else (spawnEnv, pinned in
-	// spawner_test.go).
+	// session budget entries, with the boot-time node dir moved to the head of
+	// PATH — nothing else (spawnEnv, pinned in spawner_test.go).
 	//
 	// SpawnEnvResolved is the single composition every swarmery spawn uses: the
 	// account's config dir, the account's store (back-compat), then the ESTATE's
@@ -159,7 +159,8 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	// an inherited CLAUDE_CONFIG_DIR for a project EXPLICITLY bound to the default
 	// account, so a config dir baked into the daemon's plist cannot override the
 	// operator's binding. An unbound project gets os.Environ() back untouched.
-	cmd.Env = spawnEnv(os.Environ(), spec.Resolution, CurrentSessionBudget(), capFilePath())
+	pin := CurrentNodePin()
+	cmd.Env = spawnEnv(os.Environ(), spec.Resolution, CurrentSessionBudget(), capFilePath(), pin.Dir)
 	// The ownership tag (D-7), composed LAST — after spawnEnv's account, scrub and
 	// session-budget layers — so nothing above can drop or replace it: every
 	// process this run starts inherits SWARMERY_RUN_SESSION=<uuid>, which is how
@@ -214,7 +215,16 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 		return groupCancel()
 	}
 
-	runErr := cmd.Run()
+	// Start + Wait rather than Run: the session_runtime row is written only for
+	// a child that actually started, and before it can finish — a run that never
+	// started has no runtime to record.
+	runErr := cmd.Start()
+	if runErr == nil {
+		if rec := runtimeRecorder(); rec != nil {
+			rec(sessionRuntime(spec.SessionUUID, pin, cmd.Env))
+		}
+		runErr = cmd.Wait()
+	}
 	elapsed := time.Since(start) // the run's own wall clock — the drain below is teardown
 
 	// Wait only guarantees the leader is reaped.
@@ -271,17 +281,22 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 //     included. That is harmless by construction: each entry only lowers a
 //     parallelism default or names a limit the hook and watchdog enforce, and the
 //     preload is a no-op without SWARMERY_CPU_CAP.
+//  4. the node pin — nodeDir (the daemon's boot-time spawnpath.ResolveNode)
+//     becomes the FIRST PATH entry, exactly once, so every session this daemon
+//     spawns resolves the same `node` (and its npm/npx). LAST, so neither an
+//     account/estate store nor anything above can reorder it. "" pins nothing.
 //
 // capFile is the installed cpu-cap.cjs, "" when it is not on disk.
-func spawnEnv(base []string, res claudeacct.Resolution, budget SessionBudget, capFile string) []string {
+func spawnEnv(base []string, res claudeacct.Resolution, budget SessionBudget, capFile, nodeDir string) []string {
 	env := claudeacct.SpawnEnvResolved(base, res)
 	env = scrubVCSTokens(env)
-	return budget.Env(env, capFile)
+	env = budget.Env(env, capFile)
+	return withNodeDir(env, nodeDir)
 }
 
 // reapSession terminates whatever the run left outside its process group and
 // logs it. It runs on every end path of Start — natural exit, spec.Timeout, and a
-// caller's cancel — because all three return through cmd.Run. Shared with the
+// caller's cancel — because all three return through cmd.Start/cmd.Wait. Shared with the
 // adoption watcher (adopt.go), whose runs never pass through Start.
 func reapSession(engine, uuid string, tree []procreap.Proc) {
 	n, err := procreap.ReapSet(uuid, tree, procreap.DefaultGrace)
