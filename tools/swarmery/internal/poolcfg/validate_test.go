@@ -83,6 +83,12 @@ func TestValidateJunkAndUnknown(t *testing.T) {
 			t.Errorf("Validate(%s, %q) = %v", k, raw, err)
 		}
 	}
+	// A count past 32 bits is out of range, not malformed.
+	if _, err := Validate(m16, KeyPoolMemMB, "99999999999"); err == nil {
+		t.Error("Validate(pool.mem_mb, 99999999999) accepted")
+	} else if be := (*BoundsError)(nil); !errors.As(err, &be) || be.Reason != "out of range" {
+		t.Errorf("Validate(pool.mem_mb, 99999999999) = %v; want out of range", err)
+	}
 	// Canonical forms: whitespace, case and duration spelling normalise.
 	for _, c := range []struct{ key, raw, want string }{
 		{KeySessionsMax, " 05 ", "5"},

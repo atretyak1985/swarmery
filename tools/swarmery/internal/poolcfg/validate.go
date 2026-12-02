@@ -55,7 +55,12 @@ func parseRaw(s keySpec, raw string) (parsed, string) {
 		}
 		return parsed{n: int64(d)}, ""
 	default:
-		n, err := strconv.ParseInt(raw, 10, 64)
+		// Counts parse at 32 bits: every count bound fits, and a value read here
+		// is later converted to int.
+		n, err := strconv.ParseInt(raw, 10, 32)
+		if errors.Is(err, strconv.ErrRange) {
+			return parsed{}, "out of range"
+		}
 		if err != nil {
 			return parsed{}, "not an integer"
 		}
