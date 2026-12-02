@@ -357,5 +357,196 @@ rm -f "$JQLOG"
 decide npm-jest 'npm test' >/dev/null
 if [ -s "$JQLOG" ]; then ok; else bad "jq stub saw no call for 'npm test' — the no-jq assertions above prove nothing"; fi
 
+# ══ the hook: payload in, JSON / exit code out ═══════════════════════════════
+# HOOK overrides the hook path (default: the plugin's hook). Each case runs the
+# hook as Claude Code does — a fresh /bin/bash, the payload on stdin — with an
+# environment built from nothing but what the case names, so the operator's
+# SWARMERY_* / NODE_OPTIONS never decide a case.
+HOOK="${HOOK:-$ROOT/plugins/core/hooks/test-worker-budget.sh}"
+CAPJS="$(cd "$(dirname "$HOOK")" && pwd)/lib/cpu-cap.cjs"
+HOUT="$TESTDIR/hook.out"
+HERR="$TESTDIR/hook.err"
+
+if [ -x "$HOOK" ]; then ok; else bad "the hook is missing or not executable: $HOOK"; fi
+if grep -q 'lib/test-runner-detect.sh' "$HOOK"; then ok; else bad "the hook does not source lib/test-runner-detect.sh"; fi
+if grep -q 'permissionDecision' "$HOOK" && grep -vE '^[[:space:]]*#' "$HOOK" | grep -q 'permissionDecision'; then
+  bad "the hook emits a permissionDecision (D-2: updatedInput only)"
+else
+  ok
+fi
+
+# CPU-count stubs for the unset-budget default.
+mkdir -p "$TESTDIR/ncpu16" "$TESTDIR/ncpu4" "$TESTDIR/ncpuget10"
+printf '#!/bin/sh\necho 16\n' > "$TESTDIR/ncpu16/sysctl"
+printf '#!/bin/sh\necho 4\n' > "$TESTDIR/ncpu4/sysctl"
+printf '#!/bin/sh\nexit 1\n' > "$TESTDIR/ncpuget10/sysctl"
+printf '#!/bin/sh\necho 10\n' > "$TESTDIR/ncpuget10/getconf"
+chmod +x "$TESTDIR"/ncpu16/* "$TESTDIR"/ncpu4/* "$TESTDIR"/ncpuget10/*
+
+# payload <command> [cwd] [agent_id] — a PreToolUse Bash payload.
+payload() {
+  jq -nc --arg c "$1" --arg d "${2:-$FX/npm-jest}" --arg a "${3-}" \
+    '{session_id:"s", hook_event_name:"PreToolUse", tool_name:"Bash", permission_mode:"default",
+      tool_input:{command:$c, description:"run it", timeout:60000}, cwd:$d}
+     + (if $a == "" then {} else {agent_id:$a, agent_type:"general-purpose"} end)'
+}
+
+# hook_run <payload> [VAR=value…] — runs the hook; HRC, $HOUT, $HERR hold the result.
+hook_run() {
+  local p="$1"
+  shift
+  printf '%s' "$p" | env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" "$@" /bin/bash "$HOOK" >"$HOUT" 2>"$HERR"
+  HRC=$?
+}
+
+# expect_rewrite <description> <expected command> <payload> [VAR=value…]
+expect_rewrite() {
+  local desc="$1" want="$2" p="$3" got extra
+  shift 3
+  hook_run "$p" "$@"
+  got=$(jq -r '.hookSpecificOutput.updatedInput.command // "<none>"' "$HOUT" 2>/dev/null)
+  extra=$(jq -r '[.hookSpecificOutput.hookEventName, (.hookSpecificOutput | has("permissionDecision")),
+                  .hookSpecificOutput.updatedInput.description, .hookSpecificOutput.updatedInput.timeout] | @tsv' "$HOUT" 2>/dev/null)
+  if [ "$HRC" -ne 0 ]; then
+    bad "$desc" "exit $HRC (want 0)" "stderr: $(cat "$HERR")"
+  elif [ "$got" != "$want" ]; then
+    bad "$desc" "expected: $want" "got:      $got" "stderr:   $(cat "$HERR")"
+  elif [ "$extra" != "$(printf 'PreToolUse\tfalse\trun it\t60000')" ]; then
+    bad "$desc (output shape)" "got: $extra" "out: $(cat "$HOUT")"
+  elif ! grep -q "^test-worker-budget: worker budget" "$HERR"; then
+    bad "$desc (no stderr note)" "stderr: $(cat "$HERR")"
+  else
+    ok
+  fi
+}
+
+# expect_silent <description> <payload> [VAR=value…] — exit 0, empty stdout.
+expect_silent() {
+  local desc="$1" p="$2"
+  shift 2
+  hook_run "$p" "$@"
+  if [ "$HRC" -eq 0 ] && [ ! -s "$HOUT" ]; then
+    ok
+  else
+    bad "$desc" "exit $HRC, stdout: $(cat "$HOUT")" "stderr: $(cat "$HERR")"
+  fi
+}
+
+# expect_block <description> <stderr needle> <payload> [VAR=value…] — exit 2,
+# empty stdout, the message on stderr.
+expect_block() {
+  local desc="$1" needle="$2" p="$3"
+  shift 3
+  hook_run "$p" "$@"
+  if [ "$HRC" -ne 2 ] || [ -s "$HOUT" ]; then
+    bad "$desc" "exit $HRC (want 2), stdout: $(cat "$HOUT")" "stderr: $(cat "$HERR")"
+  elif ! grep -qF -- "$needle" "$HERR"; then
+    bad "$desc" "missing: $needle" "stderr:  $(cat "$HERR")"
+  else
+    ok
+  fi
+}
+
+# ── budget resolution (D-1, D-5) ─────────────────────────────────────────────
+expect_rewrite "explicit budget" 'jest --maxWorkers=2' "$(payload jest)" SWARMERY_TEST_WORKERS=2
+expect_rewrite "explicit budget through a package script" 'pnpm test --maxWorkers=2' "$(payload 'pnpm test')" SWARMERY_TEST_WORKERS=2
+expect_rewrite "explicit budget, npm passthrough" 'npm test -- --maxWorkers=5' "$(payload 'npm test')" SWARMERY_TEST_WORKERS=5
+expect_silent "off disables the hook" "$(payload jest)" SWARMERY_TEST_WORKERS=off
+expect_silent "within the budget: PASS, no output" "$(payload 'jest --maxWorkers=2')" SWARMERY_TEST_WORKERS=2
+PATH_SAVE=$PATH
+PATH="$TESTDIR/ncpu16:$PATH_SAVE"
+expect_rewrite "unset: 16 CPUs → (16−2)/4 = 3" 'jest --maxWorkers=3' "$(payload jest)"
+expect_rewrite "invalid value falls back to the default" 'jest --maxWorkers=3' "$(payload jest)" SWARMERY_TEST_WORKERS=many
+expect_rewrite "zero falls back to the default" 'jest --maxWorkers=3' "$(payload jest)" SWARMERY_TEST_WORKERS=0
+PATH="$TESTDIR/ncpu4:$PATH_SAVE"
+expect_rewrite "unset: 4 CPUs → max(1, 0) = 1" 'jest --maxWorkers=1' "$(payload jest)"
+PATH="$TESTDIR/ncpuget10:$PATH_SAVE"
+expect_rewrite "unset: no sysctl → getconf 10 → 2" 'jest --maxWorkers=2' "$(payload jest)"
+PATH=$PATH_SAVE
+
+# ── the cheap path: no jq, no detector for a command naming no runner ───────
+p_ls=$(payload 'ls -la')
+p_git=$(payload 'git status')
+rm -f "$JQLOG"
+expect_silent "ls: PASS" "$p_ls" SWARMERY_TEST_WORKERS=2
+expect_silent "git status: PASS" "$p_git" SWARMERY_TEST_WORKERS=2
+if [ -s "$JQLOG" ]; then bad "the hook ran jq for a command naming no runner" "calls: $(tr '\n' ';' < "$JQLOG")"; else ok; fi
+
+# ── payload details ──────────────────────────────────────────────────────────
+expect_rewrite "a newline in the JSON payload is a word boundary" "$(printf 'echo hi\njest --maxWorkers=2')" \
+  "$(payload "$(printf 'echo hi\njest')")" SWARMERY_TEST_WORKERS=2
+expect_rewrite "an isolated-worktree subagent's payload (agent_id + its own cwd)" 'pnpm test --maxWorkers=2' \
+  "$(payload 'pnpm test' "$FX/npm-jest" a0123456789abcdef)" SWARMERY_TEST_WORKERS=2
+hook_run "$(jq -nc '{tool_name:"Bash", tool_input:{command:"jest", run_in_background:true}, cwd:"/"}')" SWARMERY_TEST_WORKERS=2
+if [ "$(jq -c '.hookSpecificOutput.updatedInput' "$HOUT" 2>/dev/null)" = '{"command":"jest --maxWorkers=2","run_in_background":true}' ]; then
+  ok
+else
+  bad "updatedInput keeps every other tool_input field" "out: $(cat "$HOUT")"
+fi
+
+# ── BLOCK shape ──────────────────────────────────────────────────────────────
+expect_block "a heap over the memory budget is refused with the fix" \
+  'test-worker-budget: requested 8192 MB × 2 processes exceeds the session memory budget 9216 MB; largest heap that fits: 4608 MB' \
+  "$(payload 'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=2')" SWARMERY_TEST_WORKERS=3 SWARMERY_SESSION_MEM_MB=9216
+expect_rewrite "SWARMERY_SESSION_MEM_MB=off skips the heap check" 'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=2' \
+  "$(payload 'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=9')" SWARMERY_TEST_WORKERS=2 SWARMERY_SESSION_MEM_MB=off
+expect_rewrite "no SWARMERY_SESSION_MEM_MB: no heap check" 'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=2' \
+  "$(payload 'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=9')" SWARMERY_TEST_WORKERS=2
+
+# ── inline NODE_OPTIONS (D-10): the daemon's preload is merged back in ──────
+expect_rewrite "daemon session: inline NODE_OPTIONS keeps the daemon --require" \
+  'NODE_OPTIONS="--max-old-space-size=1024 --require=/x/cpu-cap.cjs" pnpm test --maxWorkers=2' \
+  "$(payload 'NODE_OPTIONS=--max-old-space-size=1024 pnpm test')" \
+  SWARMERY_TEST_WORKERS=2 SWARMERY_CPU_CAP=3 NODE_OPTIONS='--inspect --require=/x/cpu-cap.cjs'
+expect_rewrite "daemon session: export NODE_OPTIONS form merged too" \
+  'export NODE_OPTIONS="--inspect --require=/x/cpu-cap.cjs"; jest --maxWorkers=2' \
+  "$(payload 'export NODE_OPTIONS=--inspect; jest')" \
+  SWARMERY_TEST_WORKERS=2 SWARMERY_CPU_CAP=3 NODE_OPTIONS='--require=/x/cpu-cap.cjs'
+expect_rewrite "no daemon env (no SWARMERY_CPU_CAP): nothing merged" \
+  'NODE_OPTIONS=--max-old-space-size=1024 pnpm test --maxWorkers=2' \
+  "$(payload 'NODE_OPTIONS=--max-old-space-size=1024 pnpm test')" \
+  SWARMERY_TEST_WORKERS=2 NODE_OPTIONS='--require=/x/cpu-cap.cjs'
+expect_rewrite "daemon session: only the cpu-cap entry is the daemon's" \
+  'NODE_OPTIONS="--trace-warnings --require=/x/cpu-cap.cjs" jest --maxWorkers=2' \
+  "$(payload 'NODE_OPTIONS=--trace-warnings jest')" \
+  SWARMERY_TEST_WORKERS=2 SWARMERY_CPU_CAP=3 NODE_OPTIONS='--require=/x/other.cjs --require=/x/cpu-cap.cjs'
+
+# ── the preload layer (D-3): the shipped cpu-cap.cjs ─────────────────────────
+# A command the detector cannot parse can only be bounded by the preload; the
+# prefix names the file shipped beside the hook.
+hook_run "$(payload 'jest "unterminated')" SWARMERY_TEST_WORKERS=2
+case "$(jq -r '.hookSpecificOutput.updatedInput.command' "$HOUT" 2>/dev/null)" in
+  "export NODE_OPTIONS=\"\${NODE_OPTIONS:+\$NODE_OPTIONS }--require=$CAPJS\" SWARMERY_CPU_CAP=3; jest \"unterminated") ok ;;
+  *) bad "an unparseable command gets the shipped preload prefix" "out: $(cat "$HOUT")" "err: $(cat "$HERR")" ;;
+esac
+if [ -f "$CAPJS" ] && [ "$(wc -l < "$CAPJS" | tr -d ' ')" -le 40 ]; then ok; else bad "cpu-cap.cjs missing or over 40 lines: $CAPJS"; fi
+if command -v node >/dev/null 2>&1; then
+  capped=$(SWARMERY_CPU_CAP=2 node --require="$CAPJS" -e 'const os=require("os");console.log(os.cpus().length<=2&&os.availableParallelism()<=2)' 2>&1)
+  plain=$(node --require="$CAPJS" -e 'const os=require("os");console.log(os.availableParallelism()===os.cpus().length)' 2>&1)
+  if [ "$capped" = true ] && [ "$plain" = true ]; then ok; else bad "cpu-cap.cjs: cap=2 → $capped, no cap untouched → $plain"; fi
+fi
+
+# ── fail-open: an internal error never blocks ────────────────────────────────
+mkdir -p "$TESTDIR/nojq"
+for t in cat grep; do ln -sf "$(command -v "$t")" "$TESTDIR/nojq/$t"; done
+printf '%s' "$(payload jest)" | env -i HOME="$HOME" PATH="$TESTDIR/nojq" SWARMERY_TEST_WORKERS=2 /bin/bash "$HOOK" >"$HOUT" 2>"$HERR"
+HRC=$?
+if [ "$HRC" -eq 0 ] && [ ! -s "$HOUT" ] && grep -q 'jq not found' "$HERR"; then ok; else bad "no jq: fail open" "exit $HRC" "err: $(cat "$HERR")"; fi
+expect_silent "a payload that is not JSON: fail open" 'jest {not json' SWARMERY_TEST_WORKERS=2
+FAKE="$TESTDIR/fakehook"
+mkdir -p "$FAKE/lib"
+cp "$HOOK" "$FAKE/test-worker-budget.sh"
+HOOK_SAVE=$HOOK
+HOOK="$FAKE/test-worker-budget.sh"
+expect_silent "detector library missing: fail open" "$(payload jest)" SWARMERY_TEST_WORKERS=2
+printf 'trd_decide() { exit 3; }\n' > "$FAKE/lib/test-runner-detect.sh"
+expect_silent "detector crashes: fail open" "$(payload jest)" SWARMERY_TEST_WORKERS=2
+if grep -q 'detector failed' "$HERR"; then ok; else bad "detector crash: no stderr note" "err: $(cat "$HERR")"; fi
+printf 'trd_decide() { printf "WHAT\\n"; }\n' > "$FAKE/lib/test-runner-detect.sh"
+expect_silent "detector answers nonsense: fail open" "$(payload jest)" SWARMERY_TEST_WORKERS=2
+printf 'this is not bash (\n' > "$FAKE/lib/test-runner-detect.sh"
+expect_silent "detector does not parse: fail open" "$(payload jest)" SWARMERY_TEST_WORKERS=2
+HOOK=$HOOK_SAVE
+
 printf 'test-worker-budget: %d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
