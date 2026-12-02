@@ -2571,10 +2571,7 @@ func cmdServe(args []string) error {
 	// before the pool.
 	var poolRequests runcore.RequestFunc
 	if poolRes := attachResourceSettings(db, totalRAM); poolRes != nil {
-		runSlots.SetLimits(func() runcore.Limits { return poolRes.Effective().Limits() })
-		poolRequests = func(kind string, override *runcore.Share) runcore.Request {
-			return poolRes.Effective().Request(kind, override)
-		}
+		poolRequests = poolRes.Attach(runSlots)
 	}
 	// The process-tree watchdog enforcing that budget on every live run's tree
 	// (internal/procbudget): installed here, before any engine can spawn or adopt,

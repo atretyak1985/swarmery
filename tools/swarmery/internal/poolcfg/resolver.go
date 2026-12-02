@@ -429,6 +429,18 @@ func New(db *sql.DB, m Machine, getenv func(string) string) (*Resolver, error) {
 // Effective is the snapshot in force. It never touches the database.
 func (r *Resolver) Effective() Snapshot { return *r.snap.Load() }
 
+// Attach makes slots read its limits from the snapshot in force at every
+// admission and returns the request builder the engines admit through
+// (runcore.RequestFunc): both read the snapshot live, so a stored change
+// applies to the next admission and never to a grant already held. Neither
+// touches the database.
+func (r *Resolver) Attach(slots *runcore.Slots) runcore.RequestFunc {
+	slots.SetLimits(func() runcore.Limits { return r.Effective().Limits() })
+	return func(kind string, override *runcore.Share) runcore.Request {
+		return r.Effective().Request(kind, override)
+	}
+}
+
 // Machine is the machine the resolver sizes from.
 func (r *Resolver) Machine() Machine { return r.m }
 
