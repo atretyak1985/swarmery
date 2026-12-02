@@ -869,3 +869,68 @@ func TestEpicsServeWhileWriterHeld(t *testing.T) {
 		}
 	}
 }
+
+// Each phase carries verifyInputs: the inputs_json of its latest verification
+// that is no longer running (migration 0139). A running row does not count, a
+// never-verified phase omits the key, and an invalid cell reads as {}.
+func TestEpicPhasesCarryVerifyInputs(t *testing.T) {
+	srv, db, taskID, _ := epicFixture(t)
+	p1, p2 := fixturePhaseIDs(t, db, taskID)
+	const older = `{"v":1,"grader":"verify","docStripped":[],"hints":[],"model":"old"}`
+	const latest = `{"v":1,"grader":"verify","docStripped":["completion-report"],"hints":["focus-hint"],"model":"opus","promptSha256":"abc"}`
+	ins := `INSERT INTO verification_runs (target_key, status, started_at, inputs_json) VALUES (?, ?, '2026-12-01T00:00:00Z', ?)`
+	for _, r := range []struct{ key, status, inputs string }{
+		{"phase:" + itoa(p1), "fail", older},
+		{"phase:" + itoa(p1), "pass", latest},
+		{"phase:" + itoa(p1), "running", `{"v":1,"grader":"verify","model":"in-flight"}`},
+	} {
+		if _, err := db.Exec(ins, r.key, r.status, r.inputs); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	get := func() []map[string]json.RawMessage {
+		t.Helper()
+		resp, err := http.Get(srv.URL + "/api/epics?projectId=1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var raw []struct {
+			Phases []map[string]json.RawMessage `json:"phases"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+			t.Fatal(err)
+		}
+		if len(raw) != 1 {
+			t.Fatalf("epics = %d, want 1", len(raw))
+		}
+		return raw[0].Phases
+	}
+	byID := func(phases []map[string]json.RawMessage, id int64) map[string]json.RawMessage {
+		t.Helper()
+		for _, p := range phases {
+			if string(p["id"]) == itoa(id) {
+				return p
+			}
+		}
+		t.Fatalf("phase %d not in the payload", id)
+		return nil
+	}
+
+	phases := get()
+	if got := string(byID(phases, p1)["verifyInputs"]); got != latest {
+		t.Errorf("phase 1 verifyInputs = %s, want the latest finished run's %s", got, latest)
+	}
+	if got, ok := byID(phases, p2)["verifyInputs"]; ok {
+		t.Errorf("phase 2 (never verified) carries verifyInputs = %s, want the key omitted", got)
+	}
+
+	// A newer finished run whose cell is not JSON reads as {}.
+	if _, err := db.Exec(ins, "phase:"+itoa(p2), "inconclusive", "not json"); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(byID(get(), p2)["verifyInputs"]); got != "{}" {
+		t.Errorf("phase 2 verifyInputs = %s, want {}", got)
+	}
+}

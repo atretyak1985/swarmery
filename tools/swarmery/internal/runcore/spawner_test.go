@@ -578,7 +578,7 @@ func TestSpawnEnv_BudgetIsTheOnlyAddition(t *testing.T) {
 
 	t.Run("synthetic", func(t *testing.T) {
 		base := []string{"HOME=/h", "PATH=/bin", "GH_TOKEN=x", "LANG=C"}
-		got := spawnEnv(base, claudeacct.Resolution{}, b, "/lib/cpu-cap.cjs")
+		got := spawnEnv(base, claudeacct.Resolution{}, b, "/lib/cpu-cap.cjs", "")
 		want := []string{"HOME=/h", "PATH=/bin", "LANG=C",
 			"SWARMERY_TEST_WORKERS=3", "GOFLAGS=-p=3", "SWARMERY_CPU_CAP=4",
 			"NODE_OPTIONS=--require=/lib/cpu-cap.cjs", "SWARMERY_SESSION_MEM_MB=9216", "SWARMERY_CMD_TIMEOUT=30m0s"}
@@ -589,7 +589,7 @@ func TestSpawnEnv_BudgetIsTheOnlyAddition(t *testing.T) {
 
 	t.Run("real environ", func(t *testing.T) {
 		before := envMap(scrubVCSTokens(claudeacct.SpawnEnvResolved(os.Environ(), claudeacct.Resolution{})))
-		after := envMap(spawnEnv(os.Environ(), claudeacct.Resolution{}, b, "/lib/cpu-cap.cjs"))
+		after := envMap(spawnEnv(os.Environ(), claudeacct.Resolution{}, b, "/lib/cpu-cap.cjs", ""))
 		for k, v := range before {
 			if slices.Contains(budgetKeys, k) {
 				continue
@@ -617,7 +617,7 @@ func TestSpawnEnv_BudgetIsTheOnlyAddition(t *testing.T) {
 			}
 			return ""
 		}, 16, 4, 48*1024)
-		got := spawnEnv([]string{"HOME=/h"}, claudeacct.Resolution{}, off, "/lib/cpu-cap.cjs")
+		got := spawnEnv([]string{"HOME=/h"}, claudeacct.Resolution{}, off, "/lib/cpu-cap.cjs", "")
 		want := []string{"HOME=/h", "SWARMERY_SESSION_MEM_MB=9216", "SWARMERY_CMD_TIMEOUT=30m0s"}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("off: %v, want %v", got, want)

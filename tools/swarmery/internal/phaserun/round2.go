@@ -38,6 +38,7 @@ type round2Brief struct {
 	scopeLeft []string          // the previous round's scope_left
 	diff      string            // the diff section (since the previous round's tree)
 	fullDiff  bool              // the diff base was unknown: diff is the run's whole diff
+	diffBase  string            // what diff was taken from: the previous round's tree, or the run's start point
 }
 
 // round2Instructions opens the brief: what the round must and must not do.
@@ -131,11 +132,11 @@ func (s *Service) buildRound2Brief(phaseID int64, info phaseInfo, acq worktree.A
 	base := treeID(s.previousTreeAfter(phaseID))
 	now := treeID(treeNow)
 	if base != "" && now != "" && s.isTree(acq.Path, base) && s.isTree(acq.Path, now) {
-		b.diff = s.diffSection(acq.Path, []string{base, now})
+		b.diff, b.diffBase = s.diffSection(acq.Path, []string{base, now}), base
 		return b
 	}
 	b.fullDiff = true
-	b.diff = s.reviewDiff(acq.Path, acq.StartPoint)
+	b.diff, b.diffBase = s.reviewDiff(acq.Path, acq.StartPoint), strings.TrimSpace(acq.StartPoint)
 	return b
 }
 

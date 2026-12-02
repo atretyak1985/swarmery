@@ -21,6 +21,7 @@ import { REVIEW_VERDICT_UI } from '../inbox/inboxModel';
 import { CriterionLint } from './CriterionLint';
 import { ForecastStory } from './ForecastStory';
 import { ForecastSection, forecastsOf, RailSection } from './ForecastVsActual';
+import { graderInputsSummary, sameGraderModel } from './graderInputs';
 import { LandCriterionAction } from './LandCriterionAction';
 import { hasReviewTab, showsReviewTab } from './landingModel';
 import { runSpan, STAGE_TONE } from './PhaseLedger';
@@ -330,7 +331,7 @@ export function PhaseDetailPanel({
             : t`not run yet`,
   };
   const guardRow = guardRowView(phaseGuard(phase));
-  const verifierRow: { tone: RowTone; status: string } = {
+  const verifierRow: { tone: RowTone; status: string; detail: string } = {
     tone:
       phase.verifyVerdict === 'pass'
         ? 'success'
@@ -347,9 +348,17 @@ export function PhaseDetailPanel({
           : phase.verifyVerdict === 'inconclusive'
             ? t`verify inconclusive`
             : t`not graded yet`,
+    // What the verifier was shown; only a graded phase has anything to say, and the
+    // same-model note is the independence signal the operator reads next to it.
+    detail:
+      phase.verifyVerdict === null
+        ? ''
+        : sameGraderModel(phase.verifyInputs, phase.reviews?.[0]?.inputs)
+          ? `${graderInputsSummary(phase.verifyInputs)} · ${t`same model as the reviewer`}`
+          : graderInputsSummary(phase.verifyInputs),
   };
   const latestReview = phase.reviews?.[0] ?? null;
-  const reviewRow: { tone: RowTone; status: string } = {
+  const reviewRow: { tone: RowTone; status: string; detail: string } = {
     tone:
       latestReview === null
         ? 'neutral'
@@ -359,6 +368,7 @@ export function PhaseDetailPanel({
             ? 'danger'
             : 'warn',
     status: latestReview === null ? t`not reviewed yet` : t`review ${REVIEW_VERDICT_UI[latestReview.verdict] ?? latestReview.verdict}`,
+    detail: latestReview === null ? '' : graderInputsSummary(latestReview.inputs),
   };
   const complianceRow: { tone: RowTone; status: string; detail: string } = {
     tone: status === 'done' ? 'success' : status === 'blocked' ? 'danger' : status === 'unverified' || status === 'unreported' ? 'warn' : 'neutral',
@@ -553,11 +563,18 @@ export function PhaseDetailPanel({
               </h3>
               <Row label={t`Executor`} tone={executorRow.tone} status={executorRow.status} testId="runs-last-executor" />
               <Row label={t`Guard check`} tone={guardRow.tone} status={guardRow.status} testId="runs-last-guard" />
-              <Row label={t`Verifier`} tone={verifierRow.tone} status={verifierRow.status} testId="runs-last-verifier" />
+              <Row
+                label={t`Verifier`}
+                tone={verifierRow.tone}
+                status={verifierRow.status}
+                detail={verifierRow.detail}
+                testId="runs-last-verifier"
+              />
               <Row
                 label={t`Review`}
                 tone={reviewRow.tone}
                 status={reviewRow.status}
+                detail={reviewRow.detail}
                 {...(latestReview !== null ? { link: { onClick: () => onTab('review'), text: t`open →` } } : {})}
                 testId="runs-last-review"
               />

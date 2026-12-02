@@ -52,6 +52,10 @@ type reviewDTO struct {
 	// Guard is the run's guard check (migration 0124, phaserun.GuardResult);
 	// {} for a review written before it, or for a plan review.
 	Guard json.RawMessage `json:"guard"`
+	// Inputs is what the reviewer was shown (migration 0139,
+	// runcore.GraderInputs); {} for a review written before it, one that never
+	// started, or a plan review.
+	Inputs json.RawMessage `json:"inputs"`
 }
 
 // branchSetPrefix mirrors phaserun.planReviewKeyPrefix: the plan review stores
@@ -62,11 +66,20 @@ const reviewSelect = `
 	SELECT r.id, r.scope, CAST(r.workspace_task_id AS INTEGER), COALESCE(t.title, ''), COALESCE(p.slug, ''),
 	       r.phase_id, COALESCE(e.name, ''), r.session_uuid, r.run_session_uuid,
 	       r.verdict, r.detail, r.findings, r.fix_round, r.cost_usd,
-	       r.tree_before, r.tree_after, r.started_at, r.finished_at, r.acked_at, r.guard_json
+	       r.tree_before, r.tree_after, r.started_at, r.finished_at, r.acked_at, r.guard_json, r.inputs_json
 	  FROM phase_reviews r
 	  LEFT JOIN tasks t ON t.id = CAST(r.workspace_task_id AS INTEGER)
 	  LEFT JOIN projects p ON p.id = t.project_id
 	  LEFT JOIN epic_phases e ON e.id = r.phase_id`
+
+// jsonObjectOrEmpty passes a stored JSON cell through, or "{}" when it is not
+// valid JSON — a hand-edited cell must not break the whole response.
+func jsonObjectOrEmpty(s string) json.RawMessage {
+	if s == "" || !json.Valid([]byte(s)) {
+		return json.RawMessage("{}")
+	}
+	return json.RawMessage(s)
+}
 
 func scanReviews(rows *sql.Rows) ([]reviewDTO, error) {
 	defer rows.Close()
@@ -80,10 +93,11 @@ func scanReviews(rows *sql.Rows) ([]reviewDTO, error) {
 			acked    sql.NullString
 			runUUID  string
 			guard    string
+			inputs   string
 		)
 		if err := rows.Scan(&d.ID, &d.Scope, &d.TaskID, &d.PlanTitle, &d.ProjectSlug, &phaseID, &d.PhaseName,
 			&d.SessionUUID, &runUUID, &d.Verdict, &d.Detail, &d.Findings, &d.FixRound, &cost,
-			&d.TreeBefore, &d.TreeAfter, &d.StartedAt, &finished, &acked, &guard); err != nil {
+			&d.TreeBefore, &d.TreeAfter, &d.StartedAt, &finished, &acked, &guard, &inputs); err != nil {
 			return nil, err
 		}
 		if phaseID.Valid {
@@ -102,10 +116,7 @@ func scanReviews(rows *sql.Rows) ([]reviewDTO, error) {
 			v := acked.String
 			d.AckedAt = &v
 		}
-		d.Guard = json.RawMessage(guard)
-		if !json.Valid(d.Guard) {
-			d.Guard = json.RawMessage("{}")
-		}
+		d.Guard, d.Inputs = jsonObjectOrEmpty(guard), jsonObjectOrEmpty(inputs)
 		if d.Scope == "plan" {
 			d.BranchSetKey = strings.TrimPrefix(runUUID, branchSetPrefix)
 		} else {

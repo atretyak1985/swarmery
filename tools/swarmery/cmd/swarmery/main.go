@@ -1978,6 +1978,10 @@ func cmdServe(args []string) error {
 	// Silent in an interactive shell where nothing is missing. See
 	// internal/spawnpath; SWARMERY_SPAWN_PATH prepends extra dirs verbatim.
 	spawnpath.Apply()
+	// One `node` for every session this daemon spawns, resolved once from the PATH
+	// just widened (or SWARMERY_NODE_DIR) and moved to the head of each session's
+	// PATH by runcore — see spawnpath.ResolveNode for why.
+	pinSessionNode()
 	bootLog := logbuf.Tagged(slog.Default(), "boot")
 
 	// The store directory (~/.swarmery) and its backup trees hold transcripts
@@ -1996,6 +2000,8 @@ func cmdServe(args []string) error {
 	}
 	defer db.Close()
 	bootLog.Info(logbuf.Phasef("store.migrate", time.Since(migrateStart)))
+	// Every runcore spawn records the toolchain it handed its session.
+	recordSessionRuntime(db)
 
 	// The read-only pool the API's hot GETs read through, so they stop queueing
 	// behind the single writer (store.OpenReader). Opened after Open has

@@ -1,0 +1,9 @@
+{
+  "name": "npm-jest",
+  "private": true,
+  "scripts": {
+    "test": "jest --forceExit",
+    "build": "tsc -p .",
+    "lint": "eslint ."
+  }
+}

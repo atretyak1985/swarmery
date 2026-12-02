@@ -1,0 +1,12 @@
+{
+  "name": "chain",
+  "private": true,
+  "scripts": {
+    "test": "tsc && jest",
+    "test:first": "jest && tsc",
+    "test:env": "cross-env NODE_ENV=test jest --ci",
+    "test:limited": "jest --maxWorkers=2",
+    "test:pct": "jest --maxWorkers=50%",
+    "test:wide": "jest --maxWorkers=8"
+  }
+}

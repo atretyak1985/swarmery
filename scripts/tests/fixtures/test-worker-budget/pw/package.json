@@ -1,0 +1,7 @@
+{
+  "name": "pw",
+  "private": true,
+  "scripts": {
+    "test": "playwright test"
+  }
+}

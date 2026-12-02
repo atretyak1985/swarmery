@@ -1,0 +1,11 @@
+{
+  "name": "turbo-root",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "turbo run test",
+    "build": "turbo run build"
+  }
+}

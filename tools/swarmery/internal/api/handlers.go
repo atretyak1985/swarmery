@@ -363,6 +363,18 @@ type sessionDetailDTO struct {
 	// 0127) — main thread and subagents alike, though only the main thread is
 	// ever marked. Always present.
 	ColdRestarts int64 `json:"coldRestarts"`
+	// Runtime is the toolchain the daemon pinned when it spawned this session
+	// (session_runtime, migration 0138). Omitted for a session the daemon did not
+	// spawn — one started from a terminal, or one that predates the table.
+	Runtime *sessionRuntimeDTO `json:"runtime,omitempty"`
+}
+
+// sessionRuntimeDTO: nodePath is "" when no node was found at boot; pathSource
+// is "override" (SWARMERY_NODE_DIR) or "spawnpath" (the daemon's PATH).
+type sessionRuntimeDTO struct {
+	NodePath    string `json:"nodePath"`
+	NodeVersion string `json:"nodeVersion"`
+	PathSource  string `json:"pathSource"`
 }
 
 // projectSelect projects the registry row plus per-project session/token/cost
@@ -941,6 +953,20 @@ func (h *Handler) getSession(w http.ResponseWriter, r *http.Request) {
 		`SELECT COUNT(*) FROM turns WHERE session_id = ? AND cold_restart = 1`, d.ID).Scan(&d.ColdRestarts); err != nil {
 		writeErr(w, err)
 		return
+	}
+
+	// runtime: LEFT JOIN so a session without a session_runtime row reads NULLs
+	// (no row at all is impossible here — the session row was just read).
+	var nodePath, nodeVersion, pathSource sql.NullString
+	if err := h.rdb().QueryRow(`
+		SELECT r.node_path, r.node_version, r.path_source
+		FROM sessions s LEFT JOIN session_runtime r ON r.session_uuid = s.session_uuid
+		WHERE s.id = ?`, d.ID).Scan(&nodePath, &nodeVersion, &pathSource); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if pathSource.Valid {
+		d.Runtime = &sessionRuntimeDTO{NodePath: nodePath.String, NodeVersion: nodeVersion.String, PathSource: pathSource.String}
 	}
 
 	writeJSON(w, d, nil)

@@ -4492,6 +4492,8 @@ export interface EpicPhase {
    *  newest first. [] when never reviewed. Absent from a daemon older than the
    *  review stage — read it as `phase.reviews ?? []`. */
   reviews?: PhaseReviewSummary[];
+  /** What the latest finished verification run was shown; `{}` or absent = not recorded. */
+  verifyInputs?: GraderInputs | undefined;
   /** The doc's `kind: review` rounds as the daemon projected them (migration
    *  0123), oldest round first, each with its findings. [] when the doc carries
    *  none; absent from an older daemon — read it as `phase.reviewBlocks ?? []`. */
@@ -4609,6 +4611,9 @@ export interface WorkaroundHit {
  *  (api/reviews.ts `Review`). */
 export interface PhaseReviewSummary {
   id: number;
+  /** What the reviewer was shown, recorded beside its verdict; `{}` when not
+   *  recorded, absent from an older daemon. */
+  inputs?: GraderInputs;
   verdict: 'pass' | 'fail' | 'inconclusive';
   /** `<class>: <detail>` for an inconclusive review, else the reviewer's reasons. */
   detail: string;
@@ -4620,6 +4625,25 @@ export interface PhaseReviewSummary {
   finishedAt: string | null;
   /** The run's guard check (migration 0124); `{}` before it, absent from an older daemon. */
   guard?: GuardSummary;
+}
+
+/** What a grader (reviewer or verifier) was shown, recorded beside its verdict.
+ *  `{}` = not recorded. */
+export interface GraderInputs {
+  /** 1 when recorded. */
+  v?: number;
+  grader?: 'review' | 'verify';
+  round?: number;
+  /** An operator-triggered repeat, not the automatic grade. */
+  manual?: boolean;
+  /** Doc sections hidden from the grader: 'completion-report' | 'forecast-posterior' | 'review'. */
+  docStripped?: string[];
+  docSha256?: string;
+  diffBase?: string;
+  /** 'guard-summary' | 'look-first' | 'check-first' | 'blast-radius' | 'focus-hint' | 'round2-brief'. */
+  hints?: string[];
+  model?: string;
+  promptSha256?: string;
 }
 
 /** Which gate caught a defect in a finished phase — or that none did. */

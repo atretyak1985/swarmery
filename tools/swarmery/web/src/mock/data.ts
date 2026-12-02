@@ -1710,6 +1710,7 @@ const mockEpicPhase = (
       | 'landing'
       | 'reopens'
       | 'reviews'
+      | 'verifyInputs'
       | 'guardDecision'
     >
   >,
@@ -1852,6 +1853,43 @@ const mockEpics: Epic[] = [
         runCheckboxesBefore: 0,
         // Finished, nothing pushed yet: the Review tab offers Push / Push + open.
         landing: mockLanding({ state: 'ready' }),
+        // The latest review recorded what it was shown; the round before it did not
+        // (a review written before inputs were kept reads `{}`). The verifier ran on
+        // the same model, so the verifier row carries the same-model note.
+        reviews: [
+          {
+            id: 1,
+            verdict: 'pass',
+            detail: 'criteria met',
+            fixRound: 1,
+            runSessionUuid: 'mock-run-done-uuid',
+            startedAt: iso(2 * 24 * 60 * MIN - 20 * MIN),
+            finishedAt: iso(2 * 24 * 60 * MIN - 18 * MIN),
+            inputs: {
+              v: 1,
+              grader: 'review',
+              round: 2,
+              docStripped: ['completion-report', 'forecast-posterior', 'review'],
+              diffBase: 'a1b2c3d4e5f60718',
+              hints: ['look-first', 'check-first'],
+              model: 'claude-opus-5',
+            },
+          },
+          {
+            id: 2,
+            verdict: 'fail',
+            detail: 'one criterion unmet',
+            fixRound: 0,
+            runSessionUuid: 'mock-run-done-uuid',
+            startedAt: iso(2 * 24 * 60 * MIN - 25 * MIN),
+            finishedAt: iso(2 * 24 * 60 * MIN - 23 * MIN),
+            inputs: {},
+          },
+        ],
+        verifyMode: 'normal',
+        verifyVerdict: 'pass',
+        verifyDetail: 'all 5 acceptance criteria met',
+        verifyInputs: { v: 1, grader: 'verify', docStripped: ['completion-report'], model: 'claude-opus-5' },
       }),
       mockEpicPhase(2, 2, 'Dispatcher', [1], 3, 6, {
         runState: 'running',
