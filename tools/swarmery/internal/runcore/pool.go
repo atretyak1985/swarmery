@@ -250,7 +250,7 @@ func (s *Slots) shortLocked(req Request, lim Limits) *NoSlotError {
 	refuse := func(resource string, limit, held, requested int) *NoSlotError {
 		return &NoSlotError{
 			Max:       lim.MaxSessions,
-			Holders:   s.snapshotLocked(),
+			Holders:   holdersFor(resource, s.snapshotLocked()),
 			Resource:  resource,
 			Limit:     limit,
 			Reserved:  held,
@@ -261,10 +261,12 @@ func (s *Slots) shortLocked(req Request, lim Limits) *NoSlotError {
 	if req.CountsCap && sum.sessions+1 > lim.MaxSessions {
 		return refuse(ResourceSessions, lim.MaxSessions, sum.sessions, 1)
 	}
-	if !lim.WorkersOff && sum.workers+req.Share.Workers > lim.Workers {
+	// Compared as "requested > limit − held", never "held + requested > limit": the
+	// sum form wraps on an oversized share and would admit it (over-grant).
+	if !lim.WorkersOff && req.Share.Workers > lim.Workers-sum.workers {
 		return refuse(ResourceWorkers, lim.Workers, sum.workers, req.Share.Workers)
 	}
-	if !lim.MemOff && sum.memMB+req.Share.MemMB > lim.MemMB {
+	if !lim.MemOff && req.Share.MemMB > lim.MemMB-sum.memMB {
 		return refuse(ResourceMemory, lim.MemMB, sum.memMB, req.Share.MemMB)
 	}
 	return nil
@@ -279,11 +281,17 @@ func (s *Slots) recordRefusalLocked(r Refusal) {
 	s.refusals = ring
 }
 
-// normalize clamps negative shares to zero — a negative share would shrink a sum
-// and let a later admission past the limit — and fills an empty kind.
+// maxShare caps one share of any resource. Far above any real machine, and low
+// enough that the sum over every live grant cannot overflow int, so a share that
+// skipped the limit check (Off flag, Adopt) can never wrap the sum negative.
+const maxShare = 1 << 30
+
+// normalize clamps shares into [0, maxShare] — a negative share would shrink a
+// sum and let a later admission past the limit, an oversized one could wrap it —
+// and fills an empty kind.
 func normalize(req Request) Request {
-	req.Share.Workers = max(0, req.Share.Workers)
-	req.Share.MemMB = max(0, req.Share.MemMB)
+	req.Share.Workers = min(max(0, req.Share.Workers), maxShare)
+	req.Share.MemMB = min(max(0, req.Share.MemMB), maxShare)
 	if req.Kind == "" {
 		req.Kind = KindDefault
 	}
@@ -315,4 +323,29 @@ func holderList(resource string, holders []SlotInfo) string {
 		}
 	}
 	return strings.Join(names, ", ")
+}
+
+// holdersFor narrows a refusal's holder list to the sessions that actually hold
+// the short resource: cap-counted sessions for a sessions refusal, sessions with a
+// non-zero share of it for workers or memory (SC-17 names who holds the rest).
+func holdersFor(resource string, all []SlotInfo) []SlotInfo {
+	out := make([]SlotInfo, 0, len(all))
+	for _, h := range all {
+		switch resource {
+		case ResourceSessions:
+			if !h.CountsCap {
+				continue
+			}
+		case ResourceWorkers:
+			if h.Workers == 0 {
+				continue
+			}
+		case ResourceMemory:
+			if h.MemMB == 0 {
+				continue
+			}
+		}
+		out = append(out, h)
+	}
+	return out
 }
