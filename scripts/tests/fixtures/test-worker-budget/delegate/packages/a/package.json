@@ -1,0 +1,10 @@
+{
+  "name": "a",
+  "private": true,
+  "scripts": {
+    "build": "tsc && npm run copy-assets",
+    "copy-assets": "cp -r src dist",
+    "clean": "sh -c 'rm -rf dist'",
+    "test": "jest"
+  }
+}

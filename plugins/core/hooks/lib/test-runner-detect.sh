@@ -113,7 +113,8 @@
 #
 # bash 3.2 ONLY (/bin/bash on macOS): no ${v,,}, no declare -A, no mapfile.
 # Safe under `set -u`. Needs jq for package.json; without it a script or an
-# orchestrator cannot be resolved and falls to the safe side.
+# orchestrator task is decided by its name alone: a test-looking name
+# (*test*, *e2e*, *spec*) falls to the safe side, any other name runs no tests.
 # Covered by scripts/tests/test-worker-budget.test.sh.
 
 _TRD_CHEAP='(^|[^[:alnum:]_-])(jest|vitest|playwright|turbo|nx|go[[:space:]]+test|npm|pnpm|yarn|bun|bunx|npx)([^[:alnum:]_-]|$)'
@@ -587,7 +588,7 @@ _trd_cmd() {
   [ "$p" -lt "$nw" ] || return 0
   if [ "${#nopts[@]}" -gt 0 ]; then
     k=${nopts[${#nopts[@]}-1]}
-    _trd_heap_of "${v[k]#*=}"
+    _trd_heap_of "$(_trd_nodeopts_value "$k")"
   elif [ "$_exp_set" = 1 ]; then
     _trd_heap_of "$_exp_val"
   else
@@ -701,8 +702,78 @@ _trd_cd() { # <position of the first argument>
 _trd_note_export() { # <word position of a NODE_OPTIONS=… word>
   [ "$_MODE" = top ] || return 0
   _NO_TOK[${#_NO_TOK[@]}]=${w[$1]}
+  _exp_val=$(_trd_nodeopts_value "$1")
   _exp_set=1
-  _exp_val=${v[$1]#*=}
+}
+
+# _trd_nodeopts_value <word position of a NODE_OPTIONS=… word> — the value it
+# assigns, with $NODE_OPTIONS / ${NODE_OPTIONS} / ${NODE_OPTIONS:+…} and the
+# like replaced by the value in effect before it: an earlier export in the same
+# command, else the session's. A word without an expansion is taken as written.
+_trd_nodeopts_value() {
+  local cur isset=0
+  if [ "${d[$1]}" != 1 ]; then
+    printf '%s' "${v[$1]#*=}"
+    return 0
+  fi
+  if [ "$_exp_set" = 1 ]; then
+    cur=$_exp_val isset=1
+  else
+    cur=${NODE_OPTIONS-}
+    [ -n "${NODE_OPTIONS+x}" ] && isset=1
+  fi
+  _trd_expand_nodeopts "${v[$1]#*=}" "$cur" "$isset"
+}
+
+# _trd_expand_nodeopts <text> <value> <set 0|1> — <text> with every
+# NODE_OPTIONS reference expanded to <value>, the `:+ :- + -` forms included.
+_trd_expand_nodeopts() {
+  local t=$1 cur=$2 isset=$3 out='' rest op word depth j ch
+  while :; do
+    case $t in *'$'*) ;; *) break ;; esac
+    out=$out${t%%\$*}
+    rest=${t#*\$}
+    case $rest in
+      '{NODE_OPTIONS}'*)
+        out=$out$cur
+        t=${rest#'{NODE_OPTIONS}'} ;;
+      '{NODE_OPTIONS:+'* | '{NODE_OPTIONS:-'* | '{NODE_OPTIONS+'* | '{NODE_OPTIONS-'*)
+        rest=${rest#'{NODE_OPTIONS'}
+        case $rest in
+          :*) op=${rest:0:2} rest=${rest:2} ;;
+          *) op=${rest:0:1} rest=${rest:1} ;;
+        esac
+        depth=1 j=0
+        while [ "$j" -lt "${#rest}" ]; do
+          ch=${rest:j:1}
+          case $ch in
+            '{') depth=$((depth + 1)) ;;
+            '}')
+              depth=$((depth - 1))
+              [ "$depth" -eq 0 ] && break ;;
+          esac
+          j=$((j + 1))
+        done
+        word=$(_trd_expand_nodeopts "${rest:0:j}" "$cur" "$isset")
+        t=${rest:j+1}
+        case $op in
+          :+) [ -n "$cur" ] && out=$out$word ;;
+          +) [ "$isset" = 1 ] && out=$out$word ;;
+          :-) if [ -n "$cur" ]; then out=$out$cur; else out=$out$word; fi ;;
+          -) if [ "$isset" = 1 ]; then out=$out$cur; else out=$out$word; fi ;;
+        esac ;;
+      NODE_OPTIONS*)
+        t=${rest#NODE_OPTIONS}
+        case $t in
+          [A-Za-z0-9_]*) out="$out\$NODE_OPTIONS" ;;
+          *) out=$out$cur ;;
+        esac ;;
+      *)
+        out="$out\$"
+        t=$rest ;;
+    esac
+  done
+  printf '%s' "$out$t"
 }
 
 _trd_export() { # <position of the first argument>
@@ -970,8 +1041,13 @@ _trd_limit_scan() {
         _LS_K=$k _LS_KEEP="${a%%=*}=" _LS_N=${a#*=} _LS_STATE=set ;;
       jest:--maxWorkers | jest:--max-workers | jest:-w | vitest:--maxWorkers | vitest:--max-workers | \
       playwright:--workers | playwright:-j | go:-p | go:--p)
-        _LS_K=$((k + 1)) _LS_KEEP='' _LS_N=${v[k+1]-} _LS_STATE=set
-        k=$((k + 1)) ;;
+        if [ $((k + 1)) -ge "$nw" ] || [ "${v[k+1]}" = -- ]; then
+          # No value follows: the flag word itself gets the value.
+          _LS_K=$k _LS_KEEP="$a " _LS_N='' _LS_STATE=set
+        else
+          _LS_K=$((k + 1)) _LS_KEEP='' _LS_N=${v[k+1]} _LS_STATE=set
+          k=$((k + 1))
+        fi ;;
       jest:--runInBand | jest:-i | jest:--runInBand=true | vitest:--no-file-parallelism | \
       vitest:--fileParallelism=false | vitest:--file-parallelism=false)
         [ "$_LS_STATE" = none ] && _LS_STATE=band ;;
@@ -1033,8 +1109,13 @@ _trd_shell_c() { # <script text> <dynamic>
   local res
   [ "${2-0}" = 1 ] && return 0
   if [ "$_MODE" = probe ]; then
-    _PB_K[_PB_I]=unprov
-    _PB_WHY[_PB_I]='it runs a shell string'
+    # Decided on its own, in a subshell (it overwrites the parser's state),
+    # with no layer and no heap budget: anything but PASS runs tests.
+    res=$(TRD_CPU_CAP_FILE='' SWARMERY_CPU_CAP='' TRD_DAEMON_NODE_OPTIONS='' TRD_MEM_MB=off trd_decide "$1" "$_cwd" "$_B")
+    if [ "$res" != PASS ]; then
+      _PB_K[_PB_I]=unprov
+      _PB_WHY[_PB_I]='it runs a shell string'
+    fi
     return 0
   fi
   res=$(trd_decide "$1" "$_cwd" "$_B")
@@ -1136,6 +1217,11 @@ EOF
 #            post (runner flags after `--`; @W@ = workers); layer 1 = the
 #            workers need the CPU-cap layer
 #   over     it sets a worker limit above the budget   unprov  anything else
+#   unknown  it could not be read (no jq, unreadable package.json, nested too
+#            deep): the caller decides by the script name (_trd_testlike)
+# A script that calls another package script (`npm run x`, `pnpm x`, `yarn x`)
+# or a shell string (`sh -c '…'`) is followed into it, bounded by _TRD_DEPTH:
+# it counts as a test run only when what it calls runs one.
 # alt is the script body with the limit applied, for a BLOCK message.
 # It overwrites the parser's globals, so every caller runs it inside $( ).
 _trd_body_probe() {
@@ -1145,8 +1231,9 @@ _trd_body_probe() {
     printf 'missing%s\n' "$u$u$u$u$u$u$u$u"
     return 0
   fi
-  if ! body=$(jq -r --arg s "$2" '.scripts[$s] // empty | tostring' "$pj" 2>/dev/null); then
-    printf 'unprov%scannot read %s\n' "$u$u$u$u$u$u$u$u" "$pj"
+  if ! command -v jq >/dev/null 2>&1 ||
+    ! body=$(jq -r --arg s "$2" '.scripts[$s] // empty | tostring' "$pj" 2>/dev/null); then
+    printf 'unknown%scannot read %s\n' "$u$u$u$u$u$u$u$u" "$pj"
     return 0
   fi
   if [ -z "$body" ]; then
@@ -1154,7 +1241,7 @@ _trd_body_probe() {
     return 0
   fi
   if [ "$_TRD_DEPTH" -gt 3 ]; then
-    printf 'unprov%sscripts nest too deep\n' "$u$u$u$u$u$u$u$u"
+    printf 'unknown%sscripts nest too deep\n' "$u$u$u$u$u$u$u$u"
     return 0
   fi
   _TRD_CMD=$body _cwd=$1 _MODE=probe _PB_I=-1
@@ -1173,7 +1260,7 @@ _trd_body_probe() {
   i=0
   while [ "$i" -lt "$last" ]; do
     case ${_PB_K[i]} in
-      runner | orch | unprov)
+      runner | orch | unprov | pm)
         _trd_probe_alt "$body" "$1" "script \"$2\" in $pj runs \"$body\": a test runner is not its last command, so a flag passed to the script would not reach it" unprov
         return 0 ;;
     esac
@@ -1213,6 +1300,13 @@ $1
 EOF
 }
 
+# _trd_testlike <script or task name> — the name alone says it runs tests; the
+# rule for a script or task whose body could not be read.
+_trd_testlike() {
+  case $1 in *test* | *e2e* | *spec*) return 0 ;; esac
+  return 1
+}
+
 # ── package-manager scripts ──────────────────────────────────────────────────
 
 _trd_pm() { # <pm> <first word after it> <position of the pm word>
@@ -1237,7 +1331,11 @@ _trd_pm() { # <pm> <first word after it> <position of the pm word>
         recursive=1
         k=$((k + 1)) ;;
       pnpm:--workspace-concurrency)
-        wsc_k=$((k + 1)) wsc_n=${v[k+1]-}
+        if [ $((k + 1)) -ge "$nw" ]; then
+          wsc_k=$k wsc_n=''
+        else
+          wsc_k=$((k + 1)) wsc_n=${v[k+1]}
+        fi
         k=$((k + 2)) ;;
       pnpm:--workspace-concurrency=*)
         wsc_k=$k wsc_n=${a#*=}
@@ -1355,34 +1453,48 @@ _trd_pm_unprov() {
 # _trd_pm_script — reads pm, dir, script, sk, recursive, filters, wss, wsname,
 # wsc_k, wsc_n, pmpos from _trd_pm.
 _trd_pm_script() {
-  local pkgs='' root pdir m f multi=0 cnt=0
+  local pkgs='' root pdir m f multi=0 cnt=0 why=''
   local anytest=0 fams='' bad='' badalt='' unp='' unpalt='' orch=0 opre='' opost='' olayer=0 nmax=-1 needflag=0 nb
-  if [ "$_MODE" = probe ]; then
-    _PB_K[_PB_I]=pm
-    return 0
-  fi
   if [ "${#filters[@]}" -gt 0 ] || [ "${#wss[@]}" -gt 0 ] || [ "$recursive" = 1 ] || [ -n "$wsname" ]; then
     if ! root=$(_trd_up_find "$dir" _trd_is_ws_root); then
-      _trd_unprov "no workspace root was found above ${dir:-an unknown directory} for \"$script\"" ''
-      return 0
-    fi
-    if [ "$recursive" = 1 ]; then
+      why="no workspace root was found above ${dir:-an unknown directory} for \"$script\""
+    elif [ "$recursive" = 1 ]; then
       pkgs=$(_trd_ws_pkgs "$root")
       multi=1
     else
       for f in ${filters[@]+"${filters[@]}"} ${wss[@]+"${wss[@]}"} ${wsname:+"$wsname"}; do
         if ! m=$(_trd_ws_match "$root" "$dir" "$f"); then
-          _trd_unprov "the package selector \"$f\" could not be resolved to a package.json" ''
-          return 0
+          why="the package selector \"$f\" could not be resolved to a package.json"
+          break
         fi
         pkgs="$pkgs$m"$'\n'
       done
     fi
-  else
-    if ! pkgs=$(_trd_up_find "$dir" _trd_has_pkg); then
-      _trd_unprov "no package.json was found above ${dir:-an unknown directory} for \"$script\"" ''
-      return 0
-    fi
+  elif ! pkgs=$(_trd_up_find "$dir" _trd_has_pkg); then
+    why="no package.json was found above ${dir:-an unknown directory} for \"$script\""
+  fi
+  if [ -n "$why" ]; then
+    # Nothing to read: only a test-looking script name counts as a test run.
+    _trd_testlike "$script" || return 0
+    _trd_unprov "$why" ''
+    if [ "$_MODE" = probe ]; then _PB_K[_PB_I]=pm; fi
+    return 0
+  fi
+  if [ "$_MODE" = probe ]; then
+    # A script calling another one: a test run only when the one it calls is.
+    while IFS= read -r pdir; do
+      [ -n "$pdir" ] || continue
+      _trd_read_rec "$(_trd_body_probe "$pdir" "$script")"
+      case $R_KIND in
+        missing | none) ;;
+        unknown) _trd_testlike "$script" && anytest=1 ;;
+        *) anytest=1 ;;
+      esac
+    done <<EOF
+$pkgs
+EOF
+    if [ "$anytest" = 1 ]; then _PB_K[_PB_I]=pm; fi
+    return 0
   fi
   while IFS= read -r pdir; do
     [ -n "$pdir" ] || continue
@@ -1390,6 +1502,11 @@ _trd_pm_script() {
     _trd_read_rec "$(_trd_body_probe "$pdir" "$script")"
     case $R_KIND in
       missing | none) ;;
+      unknown)
+        if _trd_testlike "$script"; then
+          anytest=1
+          if [ -z "$unp" ]; then unp=$R_WHY unpalt=''; fi
+        fi ;;
       runner)
         anytest=1
         case " $fams " in *" $R_FAM "*) ;; *) fams="${fams:+$fams }$R_FAM" ;; esac
@@ -1430,7 +1547,7 @@ EOF
           _trd_insert_after "$pmpos" ' --workspace-concurrency=1'
         else
           case ${v[wsc_k]} in
-            --workspace-concurrency=*) _trd_replace "$wsc_k" '--workspace-concurrency=1' ;;
+            --workspace-concurrency=* | --workspace-concurrency) _trd_replace "$wsc_k" '--workspace-concurrency=1' ;;
             *) _trd_replace "$wsc_k" 1 ;;
           esac
         fi ;;
@@ -1563,7 +1680,12 @@ _trd_orch() { # <turbo|nx> <first word after it>
         case $a in
           --) dd=$j; break ;;
           --concurrency=*) ck=$j ckeep='--concurrency=' cval=${a#*=} ;;
-          --concurrency) ck=$((j + 1)) ckeep='' cval=${v[j+1]-} j=$((j + 1)) ;;
+          --concurrency)
+            if [ $((j + 1)) -ge "$nw" ] || [ "${v[j+1]}" = -- ]; then
+              ck=$j ckeep='--concurrency ' cval=''
+            else
+              ck=$((j + 1)) ckeep='' cval=${v[j+1]} j=$((j + 1))
+            fi ;;
           --parallel) park=$j ;;
           -F | --filter | --cache-dir | --output-logs | --log-order | --log-prefix | --env-mode | --ui | \
           --profile | --cache | --remote-cache-timeout | --cwd | --token | --team | --api | --heap | --anon-profile)
@@ -1666,13 +1788,16 @@ _trd_orch_decide() {
         over)
           defined=1 istest=1
           [ -n "$bad" ] || bad=$R_WHY ;;
+        unknown)
+          defined=1
+          if _trd_testlike "$t"; then istest=1 famok=0; fi ;;
         *) defined=1 istest=1 famok=0 ;;
       esac
     done <<EOF
 $pkgs
 EOF
-    if [ "$defined" = 0 ]; then
-      case $t in *test* | *e2e* | *spec*) istest=1 famok=0 ;; esac
+    if [ "$defined" = 0 ] && _trd_testlike "$t"; then
+      istest=1 famok=0
     fi
     if [ "$istest" = 1 ]; then
       testtasks[${#testtasks[@]}]=$t

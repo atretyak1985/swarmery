@@ -281,6 +281,28 @@ expect npm-jest "$(K 'requested 8192 MB × 2 processes exceeds the session memor
   'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=2' TRD_MEM_MB=9216
 expect npm-jest PASS 'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=3' TRD_MEM_MB=off
 expect npm-jest PASS 'NODE_OPTIONS=--max-old-space-size=8192 jest -i' TRD_MEM_MB=9216
+# A value that extends the session's ($NODE_OPTIONS, ${NODE_OPTIONS},
+# ${NODE_OPTIONS:+…}) keeps the session heap: the same decision as plain jest.
+HEAP8K='requested 8192 MB × 2 processes exceeds the session memory budget 9216 MB; largest heap that fits: 4608 MB. At the lowest parallelism, heap unchanged, the command is'
+SESS8K=NODE_OPTIONS=--max-old-space-size=8192
+expect npm-jest "$(K "$HEAP8K: jest --maxWorkers=1")" 'jest' TRD_MEM_MB=9216 "$SESS8K"
+# shellcheck disable=SC2016  # the $NODE_OPTIONS are literal text of the command
+expect npm-jest "$(K "$HEAP8K: NODE_OPTIONS=\"\$NODE_OPTIONS --enable-source-maps\" jest --maxWorkers=1")" \
+  'NODE_OPTIONS="$NODE_OPTIONS --enable-source-maps" jest' TRD_MEM_MB=9216 "$SESS8K"
+# shellcheck disable=SC2016
+expect npm-jest "$(K "$HEAP8K: NODE_OPTIONS=\"\${NODE_OPTIONS} --enable-source-maps\" jest --maxWorkers=1")" \
+  'NODE_OPTIONS="${NODE_OPTIONS} --enable-source-maps" jest' TRD_MEM_MB=9216 "$SESS8K"
+# shellcheck disable=SC2016
+expect npm-jest "$(K "$HEAP8K: export NODE_OPTIONS=\"\${NODE_OPTIONS:+\$NODE_OPTIONS }--enable-source-maps\"; jest --maxWorkers=1")" \
+  'export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--enable-source-maps"; jest' TRD_MEM_MB=9216 "$SESS8K"
+# An earlier export in the same command is the value in effect, not the session's.
+# shellcheck disable=SC2016
+expect npm-jest "$(R 'export NODE_OPTIONS=--max-old-space-size=2048; NODE_OPTIONS="$NODE_OPTIONS --enable-source-maps" jest --maxWorkers=3')" \
+  'export NODE_OPTIONS=--max-old-space-size=2048; NODE_OPTIONS="$NODE_OPTIONS --enable-source-maps" jest' TRD_MEM_MB=9216 "$SESS8K"
+# Single-quoted, the text is literal: no session heap is read through it.
+# shellcheck disable=SC2016
+expect npm-jest "$(R "NODE_OPTIONS='\$NODE_OPTIONS' jest --maxWorkers=3")" \
+  "NODE_OPTIONS='\$NODE_OPTIONS' jest" TRD_MEM_MB=9216 "$SESS8K"
 
 # ── the exact Dec 1 command (Addendum) ───────────────────────────────────────
 # B=3, TRD_MEM_MB=9216, daemon entry --require=/x/cpu-cap.cjs. At the floor
@@ -327,6 +349,59 @@ expect npm-jest "$(R "${PFX}echo \"unterminated jest")" \
 expect npm-jest "$(K 'the tests run inside a shell string, where no limit can be added in place; run them directly: jest --ci --maxWorkers=3')" \
   'bash -c "jest --ci"'
 expect npm-jest PASS 'bash -c "ls -la"'
+
+# ── scripts that call other scripts: followed, a test run only if one runs ───
+DG="$FX/delegate"
+for env_case in NONE=1 TRD_CPU_CAP_FILE=/x/cpu-cap.cjs SWARMERY_CPU_CAP=4; do
+  expect delegate PASS 'npm run build' "$env_case"        # tsc && npm run copy-assets
+  expect delegate PASS 'npm run clean' "$env_case"        # sh -c 'rm -rf dist'
+  expect delegate PASS 'npm run bundle' "$env_case"       # pnpm copy-assets && yarn copy-assets
+  expect delegate PASS 'npm run loop' "$env_case"         # calls itself: bounded, not a test name
+  expect delegate PASS 'turbo run build' "$env_case"      # every package's build delegates
+  expect delegate PASS 'turbo run clean lint' "$env_case"
+  expect delegate PASS 'pnpm -r build' "$env_case"
+  expect delegate PASS 'pnpm --filter b build' "$env_case"
+  expect delegate PASS 'pnpm -r clean' "$env_case"
+done
+# Delegating to jest is still a test run, decided as before the fix.
+expect delegate "$(K "script \"test\" in $DG/package.json runs another package script (\"tsc && npm run test:unit\"). Give the runner an explicit limit (jest/vitest --maxWorkers=3, playwright --workers=3) where it is invoked")" \
+  'npm test'
+expect delegate "$(R "${PFX}npm test")" 'npm test' TRD_CPU_CAP_FILE=/x/cpu-cap.cjs
+expect delegate "$(K "script \"test:sh\" in $DG/package.json: it runs a shell string. Give the runner an explicit limit (jest/vitest --maxWorkers=3, playwright --workers=3) where it is invoked")" \
+  'npm run test:sh'
+# A delegated test run that is not the last command is now caught (it was PASS).
+expect delegate "$(K "script \"check\" in $DG/package.json runs \"npm run test:unit && tsc\": a test runner is not its last command, so a flag passed to the script would not reach it. Run its commands directly with the limit: npm run test:unit -- --maxWorkers=3 && tsc")" \
+  'npm run check'
+# Build next to a real test task: concurrency 1 for the test run, split form without a layer.
+expect delegate "$(R 'turbo run --concurrency=1 build test')" 'turbo run build test' SWARMERY_CPU_CAP=4
+expect delegate "$(K '"turbo build test" runs test workers next to other tasks (or tasks whose runner could not be read), so a worker flag passed through turbo would reach them all, and the CPU-cap preload is not available. Run the other tasks and the tests as two commands: turbo run build  then: turbo run --concurrency=1 test -- --maxWorkers=3')" \
+  'turbo run build test'
+
+# ── no jq on PATH: decided by the script or task name alone ─────────────────
+mkdir -p "$TESTDIR/nojq"
+ln -s "$(type -P grep)" "$TESTDIR/nojq/grep"
+ln -s "$(type -P sed)" "$TESTDIR/nojq/sed"
+NOJQ="PATH=$TESTDIR/nojq"
+if PATH="$TESTDIR/nojq" /bin/bash -c 'command -v jq' >/dev/null 2>&1; then bad "jq is still reachable on the no-jq PATH"; else ok; fi
+expect npm-jest PASS 'npm run build' "$NOJQ"
+expect npm-jest PASS 'npm run lint' "$NOJQ"
+expect npm-jest PASS 'pnpm lint' "$NOJQ"
+expect turbo    PASS 'turbo run build lint' "$NOJQ"
+expect npm-jest "$(K "cannot read $FX/npm-jest/package.json. Give the runner an explicit limit (jest/vitest --maxWorkers=3, playwright --workers=3) where it is invoked")" \
+  'npm test' "$NOJQ"
+expect npm-jest "$(R "${PFX}npm test")" 'npm test' "$NOJQ" TRD_CPU_CAP_FILE=/x/cpu-cap.cjs
+expect turbo "$(R 'turbo run --concurrency=1 test')" 'turbo run test' "$NOJQ" SWARMERY_CPU_CAP=4
+expect npm-jest "$(R 'jest --maxWorkers=3')" 'jest' "$NOJQ"
+
+# ── a value flag with no value: a decision, never a crash under set -u ───────
+expect npm-jest "$(R 'jest --maxWorkers 3')"                     'jest --maxWorkers'
+expect npm-jest "$(R 'jest -w 3 -- some/path')"                  'jest -w -- some/path'
+expect npm-jest "$(R 'playwright test -j 3')"                    'playwright test -j'
+expect npm-jest "$(R 'go test -p 3')"                            'go test -p'
+expect turbo    "$(R 'turbo run test --concurrency 1 -- --maxWorkers=3')" 'turbo run test --concurrency'
+# After the script name pnpm hands the flag to the script, so its own goes first.
+expect pnpm-ws  "$(R 'pnpm --workspace-concurrency=1 -r test --workspace-concurrency --maxWorkers=3')" 'pnpm -r test --workspace-concurrency'
+expect pnpm-ws  PASS                                             'pnpm -r --workspace-concurrency'
 
 # ── no tests run: PASS, byte for byte, and no jq on the way ─────────────────
 expect_pass_nojq npm-jest 'ls'

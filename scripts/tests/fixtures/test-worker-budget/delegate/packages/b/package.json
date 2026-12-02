@@ -1,0 +1,11 @@
+{
+  "name": "b",
+  "private": true,
+  "scripts": {
+    "build": "pnpm copy-assets",
+    "copy-assets": "yarn run copy",
+    "copy": "cp x y",
+    "clean": "bash -c 'rm -rf dist'",
+    "test": "vitest run"
+  }
+}
