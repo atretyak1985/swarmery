@@ -2533,6 +2533,11 @@ func cmdServe(args []string) error {
 	// are what make the budget global, so they must travel with the services they
 	// belong to.
 	runSlots := runcore.NewSlots(0)
+	// Every grant is written to session_reservations at admission and closed at
+	// release, so the engines' start-up adoptions below rebuild each survivor's
+	// recorded share instead of guessing it; SweepLedger after the LAST of them
+	// closes the rows nobody adopted.
+	runSlots.SetLedger(runcore.NewLedger(db))
 
 	// The per-session budget every spawn carries (runcore.spawnEnv): test workers
 	// max(1, (cpus−2)/max runs), memory 75% of RAM / max runs per session tree,
@@ -2984,6 +2989,16 @@ func cmdServe(args []string) error {
 	planrunSvc.Git = wtMgr.Git
 	if err := planrunSvc.HealStale(); err != nil {
 		log.Printf("warning: planrun heal on startup: %v", err)
+	}
+	// planrun's HealStale is the LAST of the three engines' start-up adoptions
+	// (dispatch, phaserun, planrun): only now is every surviving session held, so
+	// an open ledger row nobody adopted recorded a session that died while the
+	// daemon was down. Sweeping any earlier would close a survivor's row before its
+	// engine adopted it.
+	if closed, err := runSlots.SweepLedger(); err != nil {
+		log.Printf("warning: pool: reservation ledger sweep: %v", err)
+	} else {
+		log.Printf("pool: rebuilt %d reservations from surviving sessions, closed %d stale", runSlots.Count(), closed)
 	}
 	api.AttachPlanRun(planrunSvc)
 
