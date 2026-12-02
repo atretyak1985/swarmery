@@ -43,6 +43,14 @@ func TestMain(m *testing.M) {
 	}
 	os.Setenv("SWARMERY_CREDENTIALS_DIR", dir)
 	os.Unsetenv("SWARMERY_USAGE_OAUTH")
+	// A routing mode inherited from the daemon's or the operator's shell
+	// (SWARMERY_ROUTE_PHASERUN / _POLICY / …) changes what the phase-run
+	// routes resolve; tests that need one set it through t.Setenv.
+	for _, kv := range os.Environ() {
+		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "SWARMERY_ROUTE_") {
+			os.Unsetenv(name)
+		}
+	}
 	// The tests written before the Origin-less gate drive the write routes
 	// with no Origin and no credential; the gate's own tests turn it back on
 	// (enableOriginlessAuth, originless_auth_test.go).
