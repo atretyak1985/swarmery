@@ -258,6 +258,33 @@ describe('the numbers strip', () => {
   });
 });
 
+describe('the process-tree chip', () => {
+  it('shows the watchdog sample of a running session, focusable for its tooltip', async () => {
+    renderPane(
+      makeDetail({
+        procTree: {
+          procs: 12,
+          workers: 3,
+          rssBytes: 4.1 * 1024 ** 3,
+          sampledAt: ago(0),
+          workerBudget: 4,
+          memBudgetBytes: 8 * 1024 ** 3,
+          enforced: true,
+        },
+      }),
+    );
+    const chip = await screen.findByTestId('proc-tree-chip');
+    expect(chip.textContent).toBe('12 procs · 3 workers · 4.1 GB');
+    expect(chip.tabIndex).toBe(0);
+  });
+
+  it('is absent without a sample', async () => {
+    renderPane(makeDetail({}));
+    await screen.findByTestId('state-sentence');
+    expect(screen.queryByTestId('proc-tree-chip')).toBeNull();
+  });
+});
+
 describe('waiting on a permission', () => {
   it('allows and denies through resolveApproval, with the countdown in view', async () => {
     vi.mocked(api.fetchApprovals).mockResolvedValue([request(252)]);

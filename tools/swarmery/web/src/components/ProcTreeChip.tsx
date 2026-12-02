@@ -68,7 +68,7 @@ export function ProcTreeChip({
   const memBudget = tree.memBudgetBytes > 0 ? fmtTreeBytes(tree.memBudgetBytes) : t`off`;
   const ago = fmtAgo(tree.sampledAt);
   const enforced = tree.enforced ? t`enforced` : t`stats only, not enforced`;
-  const tip = t`budget: ${workerBudget} test workers, ${memBudget} memory (${enforced}) · sampled ${ago}`;
+  const tip = t`budget: test workers ${workerBudget}, memory ${memBudget} (${enforced}) · sampled ${ago}`;
 
   const sentence = t`${tree.procs} processes, ${tree.workers} of them test workers, ${memory} of memory`;
   const label = over ? t`over budget: ${sentence}` : sentence;

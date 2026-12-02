@@ -81,7 +81,7 @@ describe('ProcTreeChip', () => {
     expect(label).toMatch(/^12 processes, 3 of them test workers, 4\.1 GB of memory — /);
     expect(label).not.toContain('over budget');
     const tip = el.getAttribute('data-tip') ?? '';
-    expect(tip).toContain('budget: 4 test workers, 8.0 GB memory (enforced)');
+    expect(tip).toContain('budget: test workers 4, memory 8.0 GB (enforced)');
     expect(tip).toContain('sampled 5 s ago');
   });
 
@@ -103,7 +103,7 @@ describe('ProcTreeChip', () => {
 
   it('names a stats-only session and a rule that is off', () => {
     render(<ProcTreeChip tree={tree({ enforced: false, memBudgetBytes: 0 })} />);
-    expect(chip()?.getAttribute('data-tip')).toContain('budget: 4 test workers, off memory (stats only, not enforced)');
+    expect(chip()?.getAttribute('data-tip')).toContain('budget: test workers 4, memory off (stats only, not enforced)');
   });
 
   it('is focusable only when the host asks', () => {
