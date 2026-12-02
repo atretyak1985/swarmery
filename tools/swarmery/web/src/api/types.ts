@@ -344,6 +344,24 @@ export interface LinkMessageQueued {
   messageId: number;
 }
 
+/** Go: procTreeDTO — the process-tree watchdog's view of one running session. */
+export interface SessionProcTree {
+  /** Processes in the session's tree, claude included. */
+  procs: number;
+  /** Test-runner workers among them (jest/vitest/playwright workers, go test binaries). */
+  workers: number;
+  /** Resident memory of the whole tree, in bytes. */
+  rssBytes: number;
+  /** RFC3339 instant of the sample. */
+  sampledAt: string;
+  /** Test workers the session may run; 0 = that rule is off. */
+  workerBudget: number;
+  /** Memory the tree may hold, in bytes; 0 = that rule is off. */
+  memBudgetBytes: number;
+  /** False = stats only: an interactive session not opted in, never stopped. */
+  enforced: boolean;
+}
+
 /** Go: sessionDTO */
 export interface Session {
   id: number;
@@ -419,6 +437,12 @@ export interface Session {
   procState?: ProcState | null;
   /** OS PID of the claude process; null when not tracked or remote session. */
   procPid?: number | null;
+  /**
+   * The process-tree watchdog's latest sample of this running session's tree
+   * (additive optional): omitted once the session is not running, and when the
+   * daemon has no sample for it.
+   */
+  procTree?: SessionProcTree | null;
   /** Manual verdict set from the dashboard (additive optional). */
   outcome?: SessionOutcome | null;
   /**

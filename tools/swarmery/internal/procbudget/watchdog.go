@@ -36,11 +36,15 @@ type Budgets struct {
 // Off reports whether every rule is off.
 func (b Budgets) Off() bool { return b.Workers <= 0 && b.MemMB <= 0 && b.CmdTimeout <= 0 }
 
-// TreeStats is the latest sample of one session's process tree.
+// TreeStats is the latest sample of one session's process tree, with the
+// budgets the session is judged by (zero = that rule off) and whether they are
+// enforced: an interactive session without the opt-in is sampled only.
 type TreeStats struct {
 	Procs, Workers int
 	RSSBytes       int64
 	SampledAt      time.Time
+	Budgets        Budgets
+	Enforced       bool
 }
 
 // Live is a session the daemon did not spawn, as procwatch knows it.
@@ -302,7 +306,7 @@ func (w *Watchdog) sample(s *session, procs []Proc, byPID map[int]Proc, now time
 	}
 	tree := Tree(procs, rootPID, s.tagged)
 	cmds := Commands(tree, rootPID)
-	st := TreeStats{Procs: len(tree), SampledAt: now}
+	st := TreeStats{Procs: len(tree), SampledAt: now, Budgets: s.budgets, Enforced: s.enforce}
 	for _, p := range tree {
 		st.RSSBytes += p.RSSKB * 1024
 	}

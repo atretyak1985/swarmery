@@ -126,10 +126,26 @@ msgstr "{0, plural, one {# незакомічений} few {# незакоміч
 msgid "{0, plural, one {# evidence citation} few {# evidence citations} many {# evidence citations} other {# evidence citations}}"
 msgstr "{0, plural, one {# посилання на докази} few {# посилання на докази} many {# посилань на докази} other {# посилання на докази}}"
 
+#. placeholder {0}: tree.procs
+#: src/components/ProcTreeChip.tsx
+msgid "{0, plural, one {# proc} few {# procs} many {# procs} other {# procs}}"
+msgstr "{0, plural, one {# процес} few {# процеси} many {# процесів} other {# процесу}}"
+
+#. placeholder {0}: tree.workers
+#: src/components/ProcTreeChip.tsx
+msgid "{0, plural, one {# worker} few {# workers} many {# workers} other {# workers}}"
+msgstr "{0, plural, one {# воркер} few {# воркери} many {# воркерів} other {# воркера}}"
+
 #. placeholder {0}: stopped.name
 #: src/lib/limits.ts
 msgid "{0} at limit"
 msgstr "{0} на ліміті"
+
+#. placeholder {0}: tree.procs
+#. placeholder {1}: tree.workers
+#: src/components/ProcTreeChip.tsx
+msgid "{0} processes, {1} of them test workers, {memory} of memory"
+msgstr "{0} процесів, із них {1} тестових воркерів, {memory} пам’яті"
 
 #: src/components/usage/UsageChip.tsx
 msgid "{account} — not connected"
@@ -255,6 +271,10 @@ msgstr "{found, plural, one {запропоновано значення для 
 msgid "{free} of {max} slots free"
 msgstr "вільно {free} з {max} слотів"
 
+#: src/components/ProcTreeChip.tsx
+msgid "{gb} GB"
+msgstr "{gb} ГБ"
+
 #: src/lib/format.ts
 msgid "{h} h ago"
 msgstr "{h} год тому"
@@ -283,6 +303,10 @@ msgstr "{left}% лишилось"
 #: src/components/usage/UsageWindowRow.tsx
 msgid "{left}% remaining"
 msgstr "залишок {left}%"
+
+#: src/components/ProcTreeChip.tsx
+msgid "{mb} MB"
+msgstr "{mb} МБ"
 
 #: src/lib/format.ts
 msgid "{min} min ago"
@@ -1156,6 +1180,10 @@ msgstr "Повернути <0>{projectName}</0> до основного спис
 #: src/components/NotifySettings.tsx
 msgid "browser notifications"
 msgstr "сповіщення браузера"
+
+#: src/components/ProcTreeChip.tsx
+msgid "budget: test workers {workerBudget}, memory {memBudget} ({enforced}) · sampled {ago}"
+msgstr "бюджет: тестові воркери — {workerBudget}, пам’ять — {memBudget} ({enforced}) · знімок {ago}"
 
 #: src/components/ImproveModal.tsx
 msgid "Built-in agent — no editable definition file to improve."
@@ -2045,6 +2073,10 @@ msgstr "редагувати теги проєкту"
 #: src/theme/palettes.ts
 msgid "Ember"
 msgstr "Жарина"
+
+#: src/components/ProcTreeChip.tsx
+msgid "enforced"
+msgstr "діє"
 
 #: src/pages/Settings.tsx
 msgid "English · Українська"
@@ -3175,6 +3207,7 @@ msgstr "мета · таблиця послідовності · ризики ·
 msgid "Ocean"
 msgstr "Океан"
 
+#: src/components/ProcTreeChip.tsx
 #: src/components/ProjectPlugins.tsx
 msgid "off"
 msgstr "вимк."
@@ -3322,6 +3355,10 @@ msgstr "результат"
 #: src/api.ts
 msgid "outcome failed: {status}"
 msgstr "збереження результату не вдалося: {status}"
+
+#: src/components/ProcTreeChip.tsx
+msgid "over budget: {sentence}"
+msgstr "понад бюджет: {sentence}"
 
 #: src/components/CommandPalette.tsx
 msgid "Overview"
@@ -4560,6 +4597,10 @@ msgstr "запуск…"
 #: src/workspace/task/RunLog.tsx
 msgid "state"
 msgstr "стан"
+
+#: src/components/ProcTreeChip.tsx
+msgid "stats only, not enforced"
+msgstr "лише статистика, не застосовується"
 
 #: src/lib/sessionRail.ts
 msgid "step {steps}"

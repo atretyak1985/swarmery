@@ -126,10 +126,26 @@ msgstr "{0, plural, one {# dirty} few {# dirty} many {# dirty} other {# dirty}}"
 msgid "{0, plural, one {# evidence citation} few {# evidence citations} many {# evidence citations} other {# evidence citations}}"
 msgstr "{0, plural, one {# evidence citation} few {# evidence citations} many {# evidence citations} other {# evidence citations}}"
 
+#. placeholder {0}: tree.procs
+#: src/components/ProcTreeChip.tsx
+msgid "{0, plural, one {# proc} few {# procs} many {# procs} other {# procs}}"
+msgstr "{0, plural, one {# proc} few {# procs} many {# procs} other {# procs}}"
+
+#. placeholder {0}: tree.workers
+#: src/components/ProcTreeChip.tsx
+msgid "{0, plural, one {# worker} few {# workers} many {# workers} other {# workers}}"
+msgstr "{0, plural, one {# worker} few {# workers} many {# workers} other {# workers}}"
+
 #. placeholder {0}: stopped.name
 #: src/lib/limits.ts
 msgid "{0} at limit"
 msgstr "{0} at limit"
+
+#. placeholder {0}: tree.procs
+#. placeholder {1}: tree.workers
+#: src/components/ProcTreeChip.tsx
+msgid "{0} processes, {1} of them test workers, {memory} of memory"
+msgstr "{0} processes, {1} of them test workers, {memory} of memory"
 
 #: src/components/usage/UsageChip.tsx
 msgid "{account} — not connected"
@@ -255,6 +271,10 @@ msgstr "{found, plural, one {suggested values for # field} few {suggested values
 msgid "{free} of {max} slots free"
 msgstr "{free} of {max} slots free"
 
+#: src/components/ProcTreeChip.tsx
+msgid "{gb} GB"
+msgstr "{gb} GB"
+
 #: src/lib/format.ts
 msgid "{h} h ago"
 msgstr "{h} h ago"
@@ -283,6 +303,10 @@ msgstr "{left}% left"
 #: src/components/usage/UsageWindowRow.tsx
 msgid "{left}% remaining"
 msgstr "{left}% remaining"
+
+#: src/components/ProcTreeChip.tsx
+msgid "{mb} MB"
+msgstr "{mb} MB"
 
 #: src/lib/format.ts
 msgid "{min} min ago"
@@ -1156,6 +1180,10 @@ msgstr "Bring <0>{projectName}</0> back into the default projects list."
 #: src/components/NotifySettings.tsx
 msgid "browser notifications"
 msgstr "browser notifications"
+
+#: src/components/ProcTreeChip.tsx
+msgid "budget: test workers {workerBudget}, memory {memBudget} ({enforced}) · sampled {ago}"
+msgstr "budget: test workers {workerBudget}, memory {memBudget} ({enforced}) · sampled {ago}"
 
 #: src/components/ImproveModal.tsx
 msgid "Built-in agent — no editable definition file to improve."
@@ -2045,6 +2073,10 @@ msgstr "edit project tags"
 #: src/theme/palettes.ts
 msgid "Ember"
 msgstr "Ember"
+
+#: src/components/ProcTreeChip.tsx
+msgid "enforced"
+msgstr "enforced"
 
 #: src/pages/Settings.tsx
 msgid "English · Українська"
@@ -3175,6 +3207,7 @@ msgstr "objective · sequencing table · risks · definition of done"
 msgid "Ocean"
 msgstr "Ocean"
 
+#: src/components/ProcTreeChip.tsx
 #: src/components/ProjectPlugins.tsx
 msgid "off"
 msgstr "off"
@@ -3322,6 +3355,10 @@ msgstr "outcome"
 #: src/api.ts
 msgid "outcome failed: {status}"
 msgstr "outcome failed: {status}"
+
+#: src/components/ProcTreeChip.tsx
+msgid "over budget: {sentence}"
+msgstr "over budget: {sentence}"
 
 #: src/components/CommandPalette.tsx
 msgid "Overview"
@@ -4560,6 +4597,10 @@ msgstr "starting…"
 #: src/workspace/task/RunLog.tsx
 msgid "state"
 msgstr "state"
+
+#: src/components/ProcTreeChip.tsx
+msgid "stats only, not enforced"
+msgstr "stats only, not enforced"
 
 #: src/lib/sessionRail.ts
 msgid "step {steps}"
