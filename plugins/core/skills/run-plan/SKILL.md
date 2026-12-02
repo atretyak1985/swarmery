@@ -71,6 +71,8 @@ never be delegated.
    - Put them at the top of the code-reviewer brief, under
      `Look first — the agent changed course here:`, one line each (word and
      sentence). They are places to check first, not findings.
+   - Those lines are pointers to places, not explanations — the brief adds no
+     assessment of yours to them.
 10. **Incomplete is never passed; two automatic rounds, then the operator.** A
     round is incomplete when the reviewer timed out or was resumed after a turn
     limit, gave no VERDICT line, gave no readable block (a PASS without a block
@@ -140,6 +142,17 @@ never be delegated.
     `## Review` of the plan's last phase doc, as rule 8 does for a phase round;
     an incomplete or INCONCLUSIVE plan round is recorded as such — the dashboard
     then shows the table as "not verified", never as passed.
+14. **Brief the reviewer blind.** A reviewer forms its verdict before it sees
+    anyone else's. The round-1 brief, and any repeat the operator asks for,
+    carries the phase doc WITHOUT its `## Completion Report`, without the
+    executor's posterior forecast and without earlier `## Review` rounds. Never
+    paste the executor's final message, your own opinion of the work, or
+    another reviewer's verdict into it. Word the task neutrally — "here is the
+    diff and the criteria; what does not hold?" — never "confirm that it
+    works". The ticks stay: they are the executor's claims, and checking them
+    is the reviewer's job. Two deliberate exceptions: rule 9's Look-first
+    lines, and rule 10's round-2 brief, which exists to carry round 1's
+    findings. A verifier gets the same doc, also without `## Review`.
 
 # Resources
 

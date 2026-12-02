@@ -7,11 +7,13 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procgroup"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procreap"
 )
 
 // resolveBin is the default executable resolver for a Spec that leaves Bin nil,
@@ -159,6 +161,13 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	// operator's binding. An unbound project gets os.Environ() back untouched.
 	pin := CurrentNodePin()
 	cmd.Env = spawnEnv(os.Environ(), spec.Resolution, CurrentSessionBudget(), capFilePath(), pin.Dir)
+	// The ownership tag (D-7), composed LAST — after spawnEnv's account, scrub and
+	// session-budget layers — so nothing above can drop or replace it: every
+	// process this run starts inherits SWARMERY_RUN_SESSION=<uuid>, which is how
+	// the reap below recognises a descendant that escaped the process group.
+	// WithTag also strips a tag the daemon itself inherited, and tags nothing for a
+	// session id that is not a canonical uuid.
+	cmd.Env = procreap.WithTag(cmd.Env, spec.SessionUUID)
 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -185,6 +194,27 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	// an orphan still holds.
 	procgroup.Isolate(cmd, 0)
 
+	// A stop (timeout or cancel) snapshots the run's process tree BEFORE the group
+	// kill: once the claude leader is gone its children are reparented and the tree
+	// can no longer be walked, and the snapshot is the ownership proof for a
+	// descendant that escaped the group AND cleared its environment. The group
+	// kill itself is procgroup's, unchanged.
+	var (
+		treeMu sync.Mutex
+		tree   []procreap.Proc
+	)
+	groupCancel := cmd.Cancel
+	cmd.Cancel = func() error {
+		if cmd.Process != nil {
+			if snap, err := procreap.Descendants(cmd.Process.Pid); err == nil {
+				treeMu.Lock()
+				tree = snap
+				treeMu.Unlock()
+			}
+		}
+		return groupCancel()
+	}
+
 	// Start + Wait rather than Run: the session_runtime row is written only for
 	// a child that actually started, and before it can finish — a run that never
 	// started has no runtime to record.
@@ -201,6 +231,12 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	if cmd.Process != nil && procgroup.Drain(cmd.Process.Pid, drainGrace) {
 		log.Printf("warning: %s: uuid=%s left processes behind; killed the run's process group", r.Engine, spec.SessionUUID)
 	}
+	// The group drain cannot reach a descendant that moved to a group of its own
+	// (job control, setsid, worker pools) — reap those by tag ∪ stop-time tree.
+	treeMu.Lock()
+	snap := tree
+	treeMu.Unlock()
+	reapSession(r.Engine, spec.SessionUUID, snap)
 
 	res := &Result{
 		SessionUUID: spec.SessionUUID,
@@ -256,6 +292,21 @@ func spawnEnv(base []string, res claudeacct.Resolution, budget SessionBudget, ca
 	env = scrubVCSTokens(env)
 	env = budget.Env(env, capFile)
 	return withNodeDir(env, nodeDir)
+}
+
+// reapSession terminates whatever the run left outside its process group and
+// logs it. It runs on every end path of Start — natural exit, spec.Timeout, and a
+// caller's cancel — because all three return through cmd.Start/cmd.Wait. Shared with the
+// adoption watcher (adopt.go), whose runs never pass through Start.
+func reapSession(engine, uuid string, tree []procreap.Proc) {
+	n, err := procreap.ReapSet(uuid, tree, procreap.DefaultGrace)
+	if err != nil {
+		log.Printf("warning: %s: uuid=%s: escaped-process reap skipped: %v", engine, uuid, err)
+		return
+	}
+	if n > 0 {
+		log.Printf("warning: %s: uuid=%s left %d process(es) outside its process group; terminated them", engine, uuid, n)
+	}
 }
 
 // AccountFor resolves a run's PROJECT path into the Resolution its Spec

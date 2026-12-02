@@ -1,0 +1,6 @@
+{
+  "name": "pkg-jest",
+  "jest": {
+    "testEnvironment": "node"
+  }
+}

@@ -200,7 +200,7 @@ func TestReviewSpawnArgsDenyEditToolsAndBash(t *testing.T) {
 	if flags != 1 {
 		t.Fatalf("argv carries %d --disallowedTools flags, want exactly 1:\n%s", flags, raw)
 	}
-	const wantList = "Edit,Write,MultiEdit,NotebookEdit,Bash," +
+	wantList := "Edit,Write,MultiEdit,NotebookEdit,Bash," +
 		"Bash(curl *127.0.0.1:8080*),Bash(curl *localhost:8080*),Bash(curl *[::1]:8080*)," +
 		"Bash(wget *127.0.0.1:8080*),Bash(wget *localhost:8080*),Bash(wget *[::1]:8080*)," +
 		"Bash(http *127.0.0.1:8080*),Bash(http *localhost:8080*),Bash(http *[::1]:8080*)," +
@@ -212,7 +212,10 @@ func TestReviewSpawnArgsDenyEditToolsAndBash(t *testing.T) {
 		"Bash(swarmery open*),Bash(*/swarmery open*)," +
 		"Read(~/.swarmery/link-token),Read(~/.swarmery/credentials/**),Read(~/.swarmery/secrets/**)," +
 		"Read(~/.swarmery/swarmery.db*)," +
-		"Read(~/.claude/.credentials.json),Read(~/.claude-*/.credentials.json),Read(~/.config/claude/.credentials.json)"
+		"Read(~/.claude/.credentials.json),Read(~/.claude-*/.credentials.json),Read(~/.config/claude/.credentials.json)," +
+		// The phase doc's lent copy and its workspace original: both still carry
+		// what graderDoc stripped from the prompt (grader_doc.go).
+		"Read(./" + worktree.PlanDocDir + "/" + filepath.Base(info.DocPath) + "),Read(/" + info.DocPath + ")"
 	if list != wantList {
 		t.Errorf("--disallowedTools %q, want %q", list, wantList)
 	}
@@ -373,7 +376,8 @@ func TestReviewFailStartsExactlyOneFixRerun(t *testing.T) {
 	// the runner.
 	spec := rv.calls()[0]
 	if got, want := strings.Join(verify.ToolDenyArgs(spec.DisallowedTools), " "),
-		"--disallowedTools Edit,Write,MultiEdit,NotebookEdit,Bash,"+strings.Join(verify.DaemonDenyPatterns(verify.DefaultDaemonPort), ","); got != want {
+		"--disallowedTools Edit,Write,MultiEdit,NotebookEdit,Bash,"+strings.Join(verify.DaemonDenyPatterns(verify.DefaultDaemonPort), ",")+
+			","+strings.Join(lentDocDenials(phaseDocPath(t, db, p1)), ","); got != want {
 		t.Errorf("reviewer denial = %q, want %q", got, want)
 	}
 	if !strings.Contains(spec.Prompt, verify.DaemonAPINotice(verify.DefaultDaemonPort)) {

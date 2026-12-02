@@ -593,6 +593,15 @@ highest number, and `plan` sorts after every number. A subagent reviewer that
 was resumed after hitting its turn limit records `complete: false` even when
 its second turn finished.
 
+**What the reviewer is shown.** Both engines brief the reviewer blind. A
+round-1 review, and any repeat the operator asks for, gets the phase document
+without its `## Completion Report`, without the executor's `kind: posterior`
+forecast and without earlier `## Review` rounds — never the executor's final
+message or another reviewer's verdict. The ticks stay: they are the executor's
+claims, and checking them is the reviewer's job. Round 2 is the deliberate
+exception: it exists to carry round 1's open findings. The absence of those
+sections from a brief is not a finding.
+
 ## Verification hooks for planners
 
 - `test -s` on README.md, manifest.json, and every phase file.

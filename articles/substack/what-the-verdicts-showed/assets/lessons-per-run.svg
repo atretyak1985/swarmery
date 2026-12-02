@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="270" viewBox="0 0 800 270" font-family='system-ui, -apple-system, "Segoe UI", sans-serif' role="img">
+<title>Lesson candidates per run</title><desc>1.14 candidates per run before the change, 0.41 after; no lesson in 39% of runs after.</desc>
+<rect width="800" height="270" fill="#fcfcfb"/>
+<text x="32.0" y="44.0" font-size="20" font-weight="600" fill="#0b0b0b" text-anchor="start">Lesson candidates per run</text>
+<text x="32.0" y="68.0" font-size="13" font-weight="400" fill="#52514e" text-anchor="start">At most one lesson per run, with a confidence, or a reason for none</text>
+<text x="32.0" y="124.0" font-size="13" font-weight="400" fill="#52514e" text-anchor="start">2 weeks before</text>
+<rect x="180.0" y="100.0" width="430.0" height="34" rx="3" fill="#898781"/>
+<text x="620.0" y="123.0" font-size="16" font-weight="600" fill="#0b0b0b" text-anchor="start">1.14</text>
+<text x="664.0" y="123.0" font-size="13" font-weight="400" fill="#898781" text-anchor="start">(33 / 29 runs)</text>
+<text x="32.0" y="180.0" font-size="13" font-weight="400" fill="#52514e" text-anchor="start">after the change</text>
+<rect x="180.0" y="156.0" width="155.6" height="34" rx="3" fill="#2a78d6"/>
+<text x="345.6" y="179.0" font-size="16" font-weight="600" fill="#0b0b0b" text-anchor="start">0.41</text>
+<text x="389.6" y="179.0" font-size="13" font-weight="400" fill="#898781" text-anchor="start">(42 / 102 runs)</text>
+<text x="32.0" y="240.0" font-size="13" font-weight="400" fill="#52514e" text-anchor="start">After the change, "no lesson" was the answer in 39% of runs.</text>
+</svg>

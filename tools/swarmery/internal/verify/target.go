@@ -81,6 +81,10 @@ type Target struct {
 	// the repo root the Claude account binding resolves from — never the worktree,
 	// which carries no settings of its own.
 	Model, ProjectPath string
+	// ExtraDenied are permission rules added to the run's DisallowedTools after the
+	// daemon-API rules — a phase target's Read rules for the doc copies that still
+	// carry what its contract was stripped of. nil (every card) adds nothing.
+	ExtraDenied []string
 	// Strictness is the bar the prompt is built at. strictnessOff makes VerifyTarget
 	// a no-op before any row is written (nothing graded, nothing stamped).
 	Strictness Strictness

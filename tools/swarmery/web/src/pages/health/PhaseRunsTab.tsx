@@ -13,6 +13,24 @@ export function isReopenRow(row: PhaseRunsRow): boolean {
   return row.key === 'reopens' || row.key.startsWith('reopens_');
 }
 
+/** Rows where the gates disagreed — on the same tree, or with a reopen after both passed. */
+const DISAGREEMENT_KEYS = new Set([
+  'gates_review_pass_verify_fail',
+  'gates_review_fail_verify_pass',
+  'reopens_after_both_pass',
+]);
+
+/** A row that says where the reviewer and the verifier disagreed, or agreed wrongly. */
+export function isDisagreementRow(row: PhaseRunsRow): boolean {
+  return DISAGREEMENT_KEYS.has(row.key);
+}
+
+/** The highlight classes of a row: reopen and disagreement rows stand out, loudest at n > 0. */
+export function rowClass(row: PhaseRunsRow): string {
+  if (!isReopenRow(row) && !isDisagreementRow(row)) return 'text-ink-2';
+  return row.n > 0 ? 'bg-amber/10 text-amber' : 'bg-amber/5 text-ink-2';
+}
+
 /** "noop · waiting on push/PR (est.)" — the label as the table shows it. */
 export function rowLabel(row: PhaseRunsRow): string {
   const label = row.label;
@@ -58,9 +76,7 @@ export function PhaseRunsTable({ rep }: { rep: PhaseRunsReport }): JSX.Element {
             <tr
               key={row.key}
               data-key={row.key}
-              className={`border-b border-line ${
-                isReopenRow(row) ? (row.n > 0 ? 'bg-amber/10 text-amber' : 'bg-amber/5 text-ink-2') : 'text-ink-2'
-              }`}
+              className={`border-b border-line ${rowClass(row)}`}
             >
               <th scope="row" className="py-1 pr-2 text-left font-normal">
                 {rowLabel(row)}
@@ -137,7 +153,7 @@ export function PhaseRunsTab({ from: initialFrom, to: initialTo }: PhaseRunsTabP
       <p className="max-w-[70ch] text-[14px] leading-[1.55] text-pretty text-ink-2">
         <Trans>
           How plan-phase runs ended, what the noops were waiting on, what the router and the verifier did, and how
-          many finished phases came back. Rows marked (est.) are read from the runs&apos; own words, not a recorded
+          many finished phases came back — and where the reviewer and the verifier disagreed. Rows marked (est.) are read from the runs&apos; own words, not a recorded
           fact.
         </Trans>
       </p>

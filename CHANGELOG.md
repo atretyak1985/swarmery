@@ -20,6 +20,16 @@ Two things ship from this repository on separate clocks:
 
 ### Added
 
+- **Reviewers are briefed blind (core 3.32.0).** `run-plan` gains rule 14: a
+  round-1 reviewer, or a repeat the operator asks for, gets the phase doc
+  without its `## Completion Report`, the executor's posterior forecast and
+  earlier `## Review` rounds — never the executor's final message or the
+  orchestrator's own opinion — and the task is worded neutrally. Ticks stay as
+  claims to check; rule 9's Look-first lines and the round-2 brief are the
+  named exceptions. `plan-format.md` documents what the reviewer is shown, and
+  `code-reviewer`'s headless input describes the blind doc and its
+  `INPUT NOTE`.
+
 - **`/inbox-tidy` clears the Inbox from evidence (core 3.31.0).** A new core
   command reads the Inbox's sources (lesson candidates, retirements, advisor
   findings, plan reviews, classifier questions), decides each one from what the

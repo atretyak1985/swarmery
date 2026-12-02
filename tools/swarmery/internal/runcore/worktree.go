@@ -89,6 +89,11 @@ type PhaseVerifyRequest struct {
 	// (internal/surprise). A HINT, not a narrowed contract: the verifier still
 	// grades every acceptance criterion. "" for every doc-requested verification.
 	FocusHint string
+	// ExtraDenied are permission rules denied on top of the verifier's own list —
+	// phaserun passes the Read rules for the phase doc's lent and workspace
+	// copies, which still carry the Completion Report the contract (Prompt) was
+	// stripped of. nil adds nothing.
+	ExtraDenied []string
 }
 
 // PhaseVerifier grades a finished phase run in place. Declared here for the same

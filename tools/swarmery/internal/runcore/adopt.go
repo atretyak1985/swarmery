@@ -28,11 +28,13 @@ import (
 	"database/sql"
 	"log"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procfind"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procreap"
 )
 
 // AdoptPollInterval is how often an adopted run's pid is probed. Coarse on
@@ -122,6 +124,14 @@ type Adopter struct {
 	Poll time.Duration
 	// Go is the async-spawn seam (nil ⇒ real `go`), as on every Service.
 	Go func(func())
+
+	// Snapshot records the adopted run's process tree when a Stop is requested,
+	// before the engine's group kill. nil ⇒ procreap.Descendants.
+	Snapshot func(pid int) []procreap.Proc
+	// Reap tears down what the run left behind once its pid is gone: processes
+	// tagged with its uuid ∪ the Stop-time snapshot. nil ⇒ the same reap
+	// ClaudeRunner.Start runs after its drain.
+	Reap func(engine, uuid string, tree []procreap.Proc)
 }
 
 // AdoptSurvivors probes every 'running' row and adopts the ones whose process is
@@ -165,12 +175,22 @@ func (a Adopter) adopt(c Candidate, pid int) bool {
 	// distinction is the one piece of the outcome adoption CAN still know, and every
 	// engine needed the same flag to record it.
 	cancelled := &atomic.Bool{}
+	// The Stop-time process tree, the teardown's proof for an untagged descendant
+	// (see ClaudeRunner.Start) — taken while the orphan is still alive to walk.
+	var (
+		treeMu sync.Mutex
+		tree   []procreap.Proc
+	)
 	// Slots.Adopt, not TryAcquire: the process is ALREADY running, so a full pool
 	// must not stop us tracking it. Refusing would leave the slot free for a rival
 	// Start in the same worktree — the exact failure this file exists to prevent.
 	key := SlotKey(engine, c.ID)
 	_, tracked := a.Slots.Adopt(key, c.UUID, func() {
 		cancelled.Store(true)
+		snap := a.snapshot(pid)
+		treeMu.Lock()
+		tree = snap
+		treeMu.Unlock()
 		if hooks.Kill != nil {
 			hooks.Kill()
 		}
@@ -187,6 +207,13 @@ func (a Adopter) adopt(c Candidate, pid int) bool {
 		for a.procAlive(pid) {
 			time.Sleep(a.pollInterval())
 		}
+		// Teardown first, whatever the slot says: an adopted run never passes
+		// through Start, so this is the only place its escaped processes are reaped,
+		// and they outlive a closed-out row just as well as an open one.
+		treeMu.Lock()
+		snap := tree
+		treeMu.Unlock()
+		a.reap(engine, c.UUID, snap)
 		// Release by KEY, and read its answer: what matters here is whether the run
 		// was STILL tracked when the pid vanished. Something else closing it out first
 		// (a Stop that already stamped, a rescan) means the terminal write below would
@@ -207,6 +234,25 @@ func (a Adopter) findRun(sessionUUID string) (int, bool) {
 		return a.FindRun(sessionUUID)
 	}
 	return procfind.BySessionUUID(sessionUUID)
+}
+
+func (a Adopter) snapshot(pid int) []procreap.Proc {
+	if a.Snapshot != nil {
+		return a.Snapshot(pid)
+	}
+	tree, err := procreap.Descendants(pid)
+	if err != nil {
+		log.Printf("warning: adopt: pid=%d: process-tree snapshot failed: %v", pid, err)
+	}
+	return tree
+}
+
+func (a Adopter) reap(engine, uuid string, tree []procreap.Proc) {
+	if a.Reap != nil {
+		a.Reap(engine, uuid, tree)
+		return
+	}
+	reapSession(engine, uuid, tree)
 }
 
 func (a Adopter) procAlive(pid int) bool {

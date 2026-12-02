@@ -173,6 +173,14 @@ func (h *Handler) term(w http.ResponseWriter, r *http.Request) {
 	if attachID != "" {
 		sess, snapshot, data, evicted, err := mgr.Attach(attachID)
 		if err != nil {
+			// The Manager closed it while nobody was connected (the detach-grace
+			// reaper, the idle reaper): its tombstone carries the reason, so the
+			// tab says why instead of a bare "already closed".
+			if ts, ok := mgr.Closed(attachID); ok {
+				code, reason := termCloseFrame(ts.Reason)
+				c.Close(code, reason)
+				return
+			}
 			// 4404: a private-use WS close code for "no such terminal" — the
 			// client shows "Термінал уже закрито" + a Start button (closeReason.ts).
 			c.Close(websocket.StatusCode(4404), termCloseNotFound)
@@ -231,6 +239,7 @@ const (
 	termCloseDetachExpired     = "detach-expired"
 	termCloseAttachedElsewhere = "attached-elsewhere"
 	termCloseNotFound          = "not-found"
+	termCloseClosedByOperator  = "closed-by-operator"
 )
 
 // termCloseFrame picks the close status and reason for a socket whose PTY ended
@@ -244,6 +253,8 @@ func termCloseFrame(r term.CloseReason) (websocket.StatusCode, string) {
 		return websocket.StatusNormalClosure, termCloseIdle
 	case term.ReasonDetachExpired:
 		return websocket.StatusNormalClosure, termCloseDetachExpired
+	case term.ReasonClosedByOperator:
+		return websocket.StatusNormalClosure, termCloseClosedByOperator
 	default:
 		return websocket.StatusNormalClosure, termCloseShellExited
 	}
@@ -511,14 +522,23 @@ func (h *Handler) scanColumn(query string) []string {
 }
 
 // termSessionDTO is the JSON shape of term.Info for GET /api/term/sessions.
+// Project/ProjectPath name the registered project the session's cwd belongs
+// to (its root, a path under it, or one of its tasks' worktrees) — the cap is
+// daemon-wide, so the dock's too-many overlay lists every project's sessions
+// and labels each one. Both are omitted for a cwd that belongs to no project
+// (an account terminal in $HOME). ClosesAt is when the detach-grace reaper
+// will close a detached session (DetachedAt + the daemon's DetachGrace).
 type termSessionDTO struct {
-	ID         string `json:"id"`
-	Cwd        string `json:"cwd"`
-	Label      string `json:"label,omitempty"`
-	StartedAt  string `json:"startedAt"`
-	Attached   bool   `json:"attached"`
-	DetachedAt string `json:"detachedAt,omitempty"`
-	Foreground string `json:"foreground,omitempty"`
+	ID          string `json:"id"`
+	Cwd         string `json:"cwd"`
+	Label       string `json:"label,omitempty"`
+	StartedAt   string `json:"startedAt"`
+	Attached    bool   `json:"attached"`
+	DetachedAt  string `json:"detachedAt,omitempty"`
+	ClosesAt    string `json:"closesAt,omitempty"`
+	Foreground  string `json:"foreground,omitempty"`
+	Project     string `json:"project,omitempty"`
+	ProjectPath string `json:"projectPath,omitempty"`
 }
 
 // listTermSessions handles GET /api/term/sessions?cwdPrefix=<path> —
@@ -527,16 +547,23 @@ type termSessionDTO struct {
 // requireLocalOrigin accepts, but it is not the stricter dashboard-session
 // gate the ws upgrade itself needs. cwdPrefix narrows the list to one
 // project and its worktrees (a task's worktree_path lives under the
-// project's own path); omitted or empty lists every live session.
+// project's own path); omitted or empty lists every live session — what the
+// too-many overlay asks for, since the cap counts every project's sessions.
 func (h *Handler) listTermSessions(w http.ResponseWriter, r *http.Request) {
 	if termMgr == nil {
 		writeJSONStatus(w, http.StatusServiceUnavailable,
 			map[string]string{"error": "terminal service not attached"})
 		return
 	}
+	mgr := termMgr
 	prefix := r.URL.Query().Get("cwdPrefix")
-	out := make([]termSessionDTO, 0)
-	for _, info := range termMgr.List() {
+	infos := mgr.List()
+	var owners termProjectIndex
+	if len(infos) > 0 {
+		owners = h.termProjectIndex()
+	}
+	out := make([]termSessionDTO, 0, len(infos))
+	for _, info := range infos {
 		if prefix != "" && !strings.HasPrefix(info.Cwd, prefix) {
 			continue
 		}
@@ -550,16 +577,103 @@ func (h *Handler) listTermSessions(w http.ResponseWriter, r *http.Request) {
 		}
 		if !info.DetachedAt.IsZero() {
 			dto.DetachedAt = info.DetachedAt.UTC().Format(time.RFC3339)
+			if !info.Attached {
+				dto.ClosesAt = info.DetachedAt.Add(mgr.DetachGrace()).UTC().Format(time.RFC3339)
+			}
+		}
+		if p, ok := owners.owner(info.Cwd); ok {
+			dto.Project, dto.ProjectPath = p.name, p.path
 		}
 		out = append(out, dto)
 	}
 	writeJSON(w, out, nil)
 }
 
+// termProject is a registered project as GET /api/term/sessions labels it.
+type termProject struct {
+	path     string // projects.path, as registered (what the dock knows it by)
+	name     string // COALESCE(name, slug)
+	resolved string // path after EvalSymlinks — what a session cwd is compared to
+}
+
+// termProjectIndex maps a session cwd back to the project it belongs to.
+type termProjectIndex struct {
+	projects  []termProject          // every registered project root
+	worktrees map[string]termProject // resolved task worktree_path → its project
+}
+
+// termProjectIndex reads the projects and live task worktrees once per list
+// request. A query failure leaves that half empty — sessions then just go
+// unlabelled, never unlisted.
+func (h *Handler) termProjectIndex() termProjectIndex {
+	idx := termProjectIndex{worktrees: map[string]termProject{}}
+	rows, err := h.DB.Query(`SELECT path, COALESCE(NULLIF(name, ''), slug) FROM projects WHERE path IS NOT NULL AND path <> ''`)
+	if err != nil {
+		log.Printf("warn: term: project index query: %v", err)
+	} else {
+		for rows.Next() {
+			var p termProject
+			if rows.Scan(&p.path, &p.name) == nil {
+				p.resolved = termResolved(p.path)
+				idx.projects = append(idx.projects, p)
+			}
+		}
+		rows.Close()
+	}
+	wrows, err := h.DB.Query(`
+		SELECT tasks.worktree_path, projects.path, COALESCE(NULLIF(projects.name, ''), projects.slug)
+		FROM tasks
+		JOIN projects ON tasks.project_id = projects.id
+		WHERE tasks.worktree_path IS NOT NULL AND tasks.worktree_path <> ''`)
+	if err != nil {
+		log.Printf("warn: term: worktree index query: %v", err)
+		return idx
+	}
+	defer wrows.Close()
+	for wrows.Next() {
+		var wt string
+		var p termProject
+		if wrows.Scan(&wt, &p.path, &p.name) == nil {
+			idx.worktrees[termResolved(wt)] = p
+		}
+	}
+	return idx
+}
+
+// owner finds the project a session cwd belongs to: a task worktree first
+// (its path need not sit under the project root), else the registered root
+// that is the cwd itself or its longest ancestor. cwd is already
+// EvalSymlinks'd (resolveTermCwd), so the candidates are resolved too.
+func (idx termProjectIndex) owner(cwd string) (termProject, bool) {
+	if p, ok := idx.worktrees[cwd]; ok {
+		return p, true
+	}
+	var best termProject
+	for _, p := range idx.projects {
+		root := p.resolved
+		if (cwd == root || strings.HasPrefix(cwd, strings.TrimSuffix(root, "/")+"/")) && len(root) > len(best.resolved) {
+			best = p
+		}
+	}
+	return best, best.resolved != ""
+}
+
+// termResolved is EvalSymlinks with the input as the fallback (a vanished
+// path still compares as written).
+func termResolved(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return p
+}
+
 // deleteTermSession handles DELETE /api/term/sessions/{id} —
 // requireLocalOrigin (routes.go), mirroring POST /api/sessions/{id}/kill.
 // Closes the PTY outright (SIGHUP, then SIGKILL) regardless of whether it is
-// currently attached or detached; an unknown id is a 404.
+// currently attached or detached; an unknown id is a 404. The close carries
+// ReasonClosedByOperator, so a tab still attached elsewhere is told it was
+// closed from the dashboard (not that its shell exited), and a later reattach
+// hears the same from the tombstone.
 func (h *Handler) deleteTermSession(w http.ResponseWriter, r *http.Request) {
 	if termMgr == nil {
 		writeJSONStatus(w, http.StatusServiceUnavailable,
@@ -572,6 +686,6 @@ func (h *Handler) deleteTermSession(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"terminal not found"}`, http.StatusNotFound)
 		return
 	}
-	sess.Close()
+	sess.CloseWith(term.ReasonClosedByOperator)
 	writeJSON(w, map[string]bool{"closed": true}, nil)
 }

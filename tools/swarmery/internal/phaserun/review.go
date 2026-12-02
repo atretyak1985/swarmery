@@ -61,8 +61,11 @@ var reviewDeniedTools = []string{"Bash"}
 // reviewDeniedTools, then the verifier's daemon-API rules for s.DaemonPort. With
 // Bash denied whole the rules change nothing today; they keep the reviewer off the
 // daemon's API should that denial ever narrow, and they are the verifier's list.
-func (s *Service) reviewDenials() []string {
-	return append(append([]string(nil), reviewDeniedTools...), verify.DaemonDenyPatterns(s.DaemonPort)...)
+// docPath, when set, adds lentDocDenials: the phase reviewer is shown the doc
+// through graderDoc and must not read the unstripped copies around it.
+func (s *Service) reviewDenials(docPath string) []string {
+	out := append(append([]string(nil), reviewDeniedTools...), verify.DaemonDenyPatterns(s.DaemonPort)...)
+	return append(out, lentDocDenials(docPath)...)
 }
 
 // reviewerPreamble is reviewerRole followed by the daemon-API rule for port: the
@@ -139,19 +142,26 @@ FAIL when any P0/P1 stands; INCONCLUSIVE only when you genuinely could not asses
 // reviewPrompt renders the reviewer's prompt: the guard check's summary FIRST when
 // it found anything (GuardResult.Summary — the reviewer reads what the run did to
 // protected paths before anything the run says about itself), the role and the
-// daemon-API rule for daemonPort, the review round (1 for a phase's first review,
-// 2 for the review after its fix re-run — the `round` of the reviewer's `kind:
-// review` block), the phase doc as it stands now (with the executor's ticks), the
+// daemon-API rule for daemonPort, reviewerInputNote, the review round (1 for a
+// phase's first review, 2 for the review after its fix re-run — the `round` of the
+// reviewer's `kind: review` block), the phase doc as it stands now through
+// graderDoc (the executor's ticks kept, its report and the review rounds not), the
 // places the run's agent said it changed course (lookFirst; the section is absent
 // when there are none), the accepted lessons for the phase's areas (checkFirst,
 // rendered by lessons.ReviewerSection; "" for none), and the run's diff.
 func reviewPrompt(guardSummary, title, doc, diff string, daemonPort, round int, lookFirst workaround.PhaseHits, checkFirst string) string {
+	// The doc a grader sees: no Completion Report, no posterior, no earlier review
+	// rounds (grader_doc.go) — the reviewer judges the diff against the criteria,
+	// not against anyone's account of it.
+	doc, _ = graderDoc(doc)
 	var b strings.Builder
 	if g := strings.TrimSpace(guardSummary); g != "" {
 		b.WriteString(g)
 		b.WriteString("\n\n")
 	}
 	b.WriteString(reviewerPreamble(daemonPort))
+	b.WriteString("\n\n")
+	b.WriteString(reviewerInputNote)
 	b.WriteString("\n\nREVIEW ROUND: ")
 	b.WriteString(strconv.Itoa(round))
 	b.WriteString("\n\nPHASE: ")
@@ -660,7 +670,7 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 		// exactly as the verifier resolves them.
 		Resolution:      resolution,
 		SettingsFile:    runsettings.Compose("review", resolution, runsettings.Inputs{}),
-		DisallowedTools: s.reviewDenials(),
+		DisallowedTools: s.reviewDenials(info.DocPath),
 		// Least privilege: dontAsk with the read tools only (the reviewer never
 		// runs a command), on the reviewers' own knob.
 		AllowedTools:  verify.ReadOnlyTools(),

@@ -476,8 +476,9 @@ func (s *Service) reverifyBody(phaseID int64, info phaseInfo, acq worktree.Acqui
 		// a stale start point otherwise counts every upstream PR as this phase's diff.
 		StartPoint:  s.verifyBaseFor(phaseID, acq.Path, info.RunStartPoint, acq.Branch),
 		Title:       info.Name,
-		Prompt:      string(doc),
+		Prompt:      verifierContract(string(doc)),
 		ProjectPath: info.ProjectPath,
+		ExtraDenied: lentDocDenials(info.DocPath),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d reverify: %v", phaseID, err)
 		return

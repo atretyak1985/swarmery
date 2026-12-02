@@ -424,3 +424,304 @@ func hasNote(r Report, sub string) bool {
 	}
 	return false
 }
+
+// --- Disagreement signals (review-independence plan, phase 3) ---
+
+// addReview inserts one phase-scope phase_reviews row (finished when it started).
+func addReview(t *testing.T, db *sql.DB, phaseID int64, runUUID, tree, verdict, findings string, fixRound int, at string) {
+	t.Helper()
+	exec1(t, db, `INSERT INTO phase_reviews (scope, phase_id, workspace_task_id, run_session_uuid, tree_after,
+		verdict, findings, fix_round, started_at, finished_at) VALUES ('phase', ?, '1', ?, ?, ?, ?, ?, ?, ?)`,
+		phaseID, runUUID, tree, verdict, findings, fixRound, at, at)
+}
+
+// addVerify inserts one verification_runs row (finished when it started).
+func addVerify(t *testing.T, db *sql.DB, target, tree, status, detail, at string) {
+	t.Helper()
+	exec1(t, db, `INSERT INTO verification_runs (target_key, tree_hash, status, detail, started_at, finished_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, target, tree, status, detail, at, at)
+}
+
+func addReopen(t *testing.T, db *sql.DB, phaseID int64, at string) {
+	t.Helper()
+	exec1(t, db, `INSERT INTO phase_reopens (phase_id, workspace_task_id, doc_path, reason, caught_by, created_at)
+		VALUES (?, '1', '/d', 'r', 'operator', ?)`, phaseID, at)
+}
+
+// reviewBlock is a fenced `kind: review` block as the daemon stores it.
+func reviewBlock(body string) string {
+	return "```yaml\nkind: review\nround: 1\nverdict: PASS\n" + body + "```\n"
+}
+
+// disagreementKeys are the rows this phase adds, in report order.
+var disagreementKeys = []string{
+	KeyReviewFirst, KeyReviewFirstFail, KeyReviewFirstPass, KeyReviewFirstPassClean, KeyReviewFirstInconclusive,
+	KeyGatesPaired, KeyGatesAgreePass, KeyGatesAgreeFail, KeyGatesReviewPassVerFail, KeyGatesReviewFailVerPass,
+	KeyReopensAfterBothPass, KeyReopensAfterOnePass,
+}
+
+func wantRows(t *testing.T, rep Report, want map[string]int) {
+	t.Helper()
+	for key, n := range want {
+		if got := rowN(t, rep, key); got != n {
+			t.Errorf("%s = %d, want %d", key, got, n)
+		}
+	}
+}
+
+func buildDay(t *testing.T, db *sql.DB, d string) Report {
+	t.Helper()
+	lo, hi := parseWin(t, d, d)
+	rep, err := Build(db, lo, hi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rep
+}
+
+// TestBuildFirstReviews: the first review of each run, by verdict; a manual
+// repeat, the round-2 review after a fix re-run, a plan review and a review
+// whose run was first reviewed before the window are not first reviews.
+func TestBuildFirstReviews(t *testing.T) {
+	f := newFixture(t)
+	const at = "2026-10-01T01:00:00Z"
+	// p1 / r1: the first review fails; the operator's repeat passes (same pair).
+	addReview(t, f.db, 1, "r1", "t1", "fail", "prose", 0, at)
+	addReview(t, f.db, 1, "r1", "t1", "pass", reviewBlock("findings: []\n"), 0, "2026-10-01T02:00:00Z")
+	// p1 / r2: the fix re-run's round-2 review — its own session, fix_round 1.
+	addReview(t, f.db, 1, "r2", "t1b", "pass", reviewBlock("findings: []\n"), 1, "2026-10-01T03:00:00Z")
+	// Passes: clean, with a finding, with drift only, and with no readable block.
+	addReview(t, f.db, 2, "s1", "t2", "pass", reviewBlock("findings: []\ndrift: []\n"), 0, at)
+	addReview(t, f.db, 3, "s2", "t3", "pass", reviewBlock("findings:\n  - {id: R1-1, type: quality, file: a.go, note: n}\n"), 0, at)
+	addReview(t, f.db, 4, "s3", "t4", "pass", reviewBlock("drift:\n  - {criterion: c, file: b.go, note: n}\n"), 0, at)
+	addReview(t, f.db, 5, "s4", "t5", "pass", "VERDICT: PASS — no block", 0, at)
+	addReview(t, f.db, 6, "s5", "t6", "inconclusive", "", 0, at)
+	// p7: first reviewed the day before the window; the in-window repeat is not first.
+	addReview(t, f.db, 7, "s6", "t7", "fail", "", 0, "2026-09-30T23:00:00Z")
+	addReview(t, f.db, 7, "s6", "t7", "pass", reviewBlock(""), 0, at)
+	// A plan review is not a run's review.
+	exec1(t, f.db, `INSERT INTO phase_reviews (scope, workspace_task_id, verdict, started_at) VALUES ('plan', '1', 'fail', ?)`, at)
+
+	rep := buildDay(t, f.db, "2026-10-01")
+	wantRows(t, rep, map[string]int{
+		KeyReviewFirst: 6, KeyReviewFirstFail: 1, KeyReviewFirstPass: 4,
+		KeyReviewFirstPassClean: 1, KeyReviewFirstInconclusive: 1,
+	})
+	if !hasNote(rep, "1 first-review pass(es) carry no readable review block") {
+		t.Errorf("notes = %v", rep.Notes)
+	}
+}
+
+// TestBuildGatePairs: the reviewer's and the verifier's last pass/fail verdict
+// on the same tree; a cache row, a dirty-tree review, another target's verdict
+// and a verification outside the window give no pair.
+func TestBuildGatePairs(t *testing.T) {
+	f := newFixture(t)
+	const at = "2026-10-01T01:00:00Z"
+	// p1: review pass, verifier fail — and a later inconclusive review that does not count.
+	addReview(t, f.db, 1, "r1", "T1", "pass", "", 0, at)
+	addReview(t, f.db, 1, "r1", "T1", "inconclusive", "", 0, "2026-10-01T04:00:00Z")
+	addVerify(t, f.db, "phase:1", "T1", "fail", "tests: 1 failing", at)
+	// p2: both pass; the verifier's earlier fail on the same tree is superseded.
+	addReview(t, f.db, 2, "r2", "T2", "pass", "", 0, at)
+	addVerify(t, f.db, "phase:2", "T2", "fail", "x", "2026-10-01T00:30:00Z")
+	addVerify(t, f.db, "phase:2", "T2", "pass", "ok", at)
+	// p3: review fail, verifier pass.
+	addReview(t, f.db, 3, "r3", "T3", "fail", "", 0, at)
+	addVerify(t, f.db, "phase:3", "T3", "pass", "ok", at)
+	// p4: both fail.
+	addReview(t, f.db, 4, "r4", "T4", "fail", "", 0, at)
+	addVerify(t, f.db, "phase:4", "T4", "fail", "x", at)
+	// p5: the only verifier row is a cache hit.
+	addReview(t, f.db, 5, "r5", "T5", "pass", "", 0, at)
+	addVerify(t, f.db, "phase:5", "T5", "pass", "cache", at)
+	// p6: the review ran on a dirty tree.
+	addReview(t, f.db, 6, "r6", "T6+dirty:0123456789abcdef", "pass", "", 0, at)
+	addVerify(t, f.db, "phase:6", "T6", "pass", "ok", at)
+	// p7: the verdict on T7 belongs to another phase.
+	addReview(t, f.db, 7, "r7", "T7", "pass", "", 0, at)
+	addVerify(t, f.db, "phase:8", "T7", "pass", "ok", at)
+	// p9: the verification ran the day after the window.
+	addReview(t, f.db, 9, "r9", "T9", "pass", "", 0, at)
+	addVerify(t, f.db, "phase:9", "T9", "fail", "x", "2026-10-02T00:00:00Z")
+
+	rep := buildDay(t, f.db, "2026-10-01")
+	wantRows(t, rep, map[string]int{
+		KeyGatesPaired: 4, KeyGatesAgreePass: 1, KeyGatesAgreeFail: 1,
+		KeyGatesReviewPassVerFail: 1, KeyGatesReviewFailVerPass: 1,
+	})
+	if !hasNote(rep, "1 review(s) ran on a dirty tree and cannot be paired") {
+		t.Errorf("notes = %v", rep.Notes)
+	}
+}
+
+// TestBuildReopensAfterGates: each reopen against the phase's last review and
+// verifier verdict before it, compared as parsed instants.
+func TestBuildReopensAfterGates(t *testing.T) {
+	f := newFixture(t)
+	const reopen = "2026-10-01T10:00:00Z"
+	// p1: both gates passed (one stamp with milliseconds, one without).
+	addReview(t, f.db, 1, "r1", "T1", "pass", "", 0, "2026-10-01T01:00:00.500Z")
+	addVerify(t, f.db, "phase:1", "T1", "pass", "ok", "2026-10-01T01:00:01Z")
+	addReopen(t, f.db, 1, reopen)
+	// p2: only the verifier ran, and passed.
+	addVerify(t, f.db, "phase:2", "T2", "pass", "ok", "2026-10-01T01:00:00Z")
+	addReopen(t, f.db, 2, reopen)
+	// p3: only the review ran, and passed.
+	addReview(t, f.db, 3, "r3", "T3", "pass", "", 0, "2026-10-01T01:00:00Z")
+	addReopen(t, f.db, 3, reopen)
+	// p4: review passed, verifier failed — neither row.
+	addReview(t, f.db, 4, "r4", "T4", "pass", "", 0, "2026-10-01T01:00:00Z")
+	addVerify(t, f.db, "phase:4", "T4", "fail", "x", "2026-10-01T01:00:00Z")
+	addReopen(t, f.db, 4, reopen)
+	// p5: no gate history at all.
+	addReopen(t, f.db, 5, reopen)
+	// p6: the review finished half a second AFTER the reopen. As text
+	// "…10:00:00.500Z" sorts before "…10:00:00Z"; parsed it is later.
+	addReview(t, f.db, 6, "r6", "T6", "pass", "", 0, "2026-10-01T10:00:00.500Z")
+	addVerify(t, f.db, "phase:6", "T6", "pass", "ok", "2026-10-01T01:00:00Z")
+	addReopen(t, f.db, 6, reopen)
+	// p7: the verifier's last verdict before the reopen is a pass; one after it is not.
+	addVerify(t, f.db, "phase:7", "T7", "fail", "x", "2026-10-01T00:00:00Z")
+	addVerify(t, f.db, "phase:7", "T7", "pass", "ok", "2026-10-01T02:00:00Z")
+	addVerify(t, f.db, "phase:7", "T7", "fail", "x", "2026-10-01T11:00:00Z")
+	addReopen(t, f.db, 7, reopen)
+	// A reopen outside the window does not count.
+	addReview(t, f.db, 8, "r8", "T8", "pass", "", 0, "2026-09-01T00:00:00Z")
+	addVerify(t, f.db, "phase:8", "T8", "pass", "ok", "2026-09-01T00:00:00Z")
+	addReopen(t, f.db, 8, "2026-10-02T00:00:00Z")
+
+	rep := buildDay(t, f.db, "2026-10-01")
+	wantRows(t, rep, map[string]int{KeyReopensAfterBothPass: 1, KeyReopensAfterOnePass: 4, KeyReopens: 7})
+	if !hasNote(rep, "1 reopen(s) have no review or verifier record before them") {
+		t.Errorf("notes = %v", rep.Notes)
+	}
+}
+
+// TestBuildDisagreementEmptyWindow: a window with nothing in it reads zero on
+// every new row, without notes about absent tables.
+func TestBuildDisagreementEmptyWindow(t *testing.T) {
+	f := newFixture(t)
+	addReview(t, f.db, 1, "r1", "T1", "pass", "", 0, "2026-09-01T00:00:00Z")
+	addVerify(t, f.db, "phase:1", "T1", "fail", "x", "2026-09-01T00:00:00Z")
+	addReopen(t, f.db, 1, "2026-09-02T00:00:00Z")
+	rep := buildDay(t, f.db, "2026-10-01")
+	for _, key := range disagreementKeys {
+		if got := rowN(t, rep, key); got != 0 {
+			t.Errorf("%s = %d, want 0", key, got)
+		}
+	}
+	if hasNote(rep, "absent") {
+		t.Errorf("unexpected absent-table note: %v", rep.Notes)
+	}
+}
+
+// TestBuildDisagreementWithoutPhaseReviews: a store without phase_reviews (or
+// with a stand-in lacking its columns) reads zero on the review rows, says so,
+// and still weighs a reopen against the verifier alone.
+func TestBuildDisagreementWithoutPhaseReviews(t *testing.T) {
+	for name, setup := range map[string]string{
+		"absent":   `DROP TABLE IF EXISTS phase_reviews`,
+		"stand-in": `CREATE TABLE phase_reviews (id INTEGER PRIMARY KEY, started_at TEXT NOT NULL)`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			exec1(t, f.db, `DROP TABLE IF EXISTS phase_reviews`)
+			if name == "stand-in" {
+				exec1(t, f.db, setup)
+				exec1(t, f.db, `INSERT INTO phase_reviews (started_at) VALUES ('2026-10-01T01:00:00Z')`)
+			}
+			addVerify(t, f.db, "phase:1", "T1", "pass", "ok", "2026-10-01T01:00:00Z")
+			addReopen(t, f.db, 1, "2026-10-01T05:00:00Z")
+			rep := buildDay(t, f.db, "2026-10-01")
+			wantRows(t, rep, map[string]int{
+				KeyReviewFirst: 0, KeyReviewFirstPass: 0, KeyGatesPaired: 0,
+				KeyReopensAfterBothPass: 0, KeyReopensAfterOnePass: 1,
+			})
+			for _, n := range []string{"first-review rows read 0", "same-tree pairs read 0", "reopens after gates see the verifier only"} {
+				if !hasNote(rep, n) {
+					t.Errorf("note %q missing: %v", n, rep.Notes)
+				}
+			}
+		})
+	}
+}
+
+// TestBuildDisagreementOnOldSchema: with none of the source tables every new
+// row is still present, at zero.
+func TestBuildDisagreementOnOldSchema(t *testing.T) {
+	db := openDB(t)
+	for _, tbl := range []string{"phase_reopens", "phase_reviews", "verification_cache", "verification_runs"} {
+		exec1(t, db, `DROP TABLE IF EXISTS `+tbl)
+	}
+	rep := buildDay(t, db, "2026-10-01")
+	for _, key := range disagreementKeys {
+		if got := rowN(t, rep, key); got != 0 {
+			t.Errorf("%s = %d, want 0", key, got)
+		}
+	}
+	if !hasNote(rep, "phase_reopens is absent: reopens after gates read 0") {
+		t.Errorf("notes = %v", rep.Notes)
+	}
+}
+
+// TestBuildKeyOrder: the rows that existed before the disagreement signals keep
+// their keys and order; the new rows follow them, in order.
+func TestBuildKeyOrder(t *testing.T) {
+	f := newFixture(t)
+	rep := buildDay(t, f.db, "2026-10-01")
+	existing := []string{
+		KeyRuns, KeyCompleted, KeyPartial, KeyNoop, KeyFailed,
+		KeyNoopPushPR, KeyNoopManual, KeyNoopUnexplained, KeyNoopRepeat, KeyNoopAfterNoop, KeyNoopCost,
+		KeyRouter, KeyRouterApplied, KeyRouterDivergent,
+		"verifier_phase_pass", "verifier_phase_fail", "verifier_phase_inconclusive", "verifier_phase_error",
+		"verifier_all_pass", "verifier_all_fail", "verifier_all_inconclusive", "verifier_all_error",
+		KeyReviewRuns, KeyReopens, "reopens_verifier", "reopens_review", "reopens_operator", "reopens_none",
+	}
+	want := append(append([]string{}, existing...), disagreementKeys...)
+	got := make([]string, 0, len(rep.Rows))
+	for _, r := range rep.Rows {
+		got = append(got, r.Key)
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("keys =\n%v\nwant\n%v", got, want)
+	}
+}
+
+// TestRenderDisagreementRows: the text and JSON renderings carry the new rows.
+func TestRenderDisagreementRows(t *testing.T) {
+	f := newFixture(t)
+	addReview(t, f.db, 1, "r1", "T1", "pass", reviewBlock("findings: []\n"), 0, "2026-10-01T01:00:00Z")
+	addVerify(t, f.db, "phase:1", "T1", "fail", "x", "2026-10-01T02:00:00Z")
+	rep := buildDay(t, f.db, "2026-10-01")
+	var buf bytes.Buffer
+	if err := Render(&buf, rep, false); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{
+		"first reviews of a run", "first reviews · pass with no findings", "first reviews · inconclusive",
+		"review + verifier on the same tree", "same tree · review pass, verifier fail", "same tree · both fail",
+		"reopened · after review and verifier both passed", "reopened · after the only gate that ran passed",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("text output missing %q:\n%s", want, out)
+		}
+	}
+	buf.Reset()
+	if err := Render(&buf, rep, true); err != nil {
+		t.Fatal(err)
+	}
+	var back Report
+	if err := json.Unmarshal(buf.Bytes(), &back); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range disagreementKeys {
+		if _, ok := back.Row(key); !ok {
+			t.Errorf("json missing row %q", key)
+		}
+	}
+	if row, _ := back.Row(KeyGatesReviewPassVerFail); row.N != 1 {
+		t.Errorf("%s = %d, want 1", KeyGatesReviewPassVerFail, row.N)
+	}
+}

@@ -1,0 +1,13 @@
+{
+  "name": "scripts-fixture",
+  "scripts": {
+    "test": "jest",
+    "test:ci": "jest --maxWorkers=2",
+    "test:band": "cross-env NODE_ENV=test jest -i",
+    "e2e": "playwright test",
+    "e2e:ci": "npx playwright test --workers=2",
+    "unit": "vitest run && tsc --noEmit",
+    "unit:ci": "vitest run --no-file-parallelism",
+    "lint": "eslint ."
+  }
+}

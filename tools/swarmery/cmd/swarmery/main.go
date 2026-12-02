@@ -232,6 +232,10 @@ func main() {
 	case "plan-check":
 		// Exit code is the contract: 0 complete, 1 problems, 2 usage.
 		os.Exit(cmdPlanCheck(os.Args[2:], os.Stdout, os.Stderr))
+	case "check":
+		// Exit code is the contract (check_cli.go): 0 for any report, 2 for
+		// a usage error or an unreadable project root.
+		os.Exit(cmdCheck(os.Args[2:], os.Stdout, os.Stderr))
 	case "api":
 		// Exit code is the contract (api_cli.go): scripts tell a refused
 		// request (1) from a usage or transport error (2).
@@ -297,6 +301,7 @@ func usage() {
   swarmery rescrub  --count --db <copy.db>          per-class counts of secret-shaped values the
                                    background rescrub would mask (values never printed; read-only)
   swarmery plan-check <plan-dir> [--json]
+  swarmery check test-limits [--project <dir>] [--json]
                                    planner completeness gate: every README table row has its
                                    phase doc and every spec.md criterion is covered (exit 1 if not)
   swarmery workaround-backfill [--db <path>] [--since <Nd>] [--plan <yyyy-mm-dd-slug>]
@@ -2468,7 +2473,7 @@ func cmdServe(args []string) error {
 	// fusion phase 15: the embedded-terminal PTY manager. Owns every live PTY
 	// behind GET /api/term/ws; the shutdown path below runs CloseAll so no shell
 	// (or child of one) outlives the daemon. Its idle reaper starts under ctx.
-	termMgr := term.NewManager(term.Config{})
+	termMgr := term.NewManager(term.Config{DetachGrace: envTermDetachGrace()})
 	api.AttachTermManager(termMgr)
 
 	// fusion phase 3: the task dispatcher. Picks Todo board tasks and runs each
@@ -3303,6 +3308,25 @@ func envInboxTTL() time.Duration {
 	if err != nil {
 		log.Printf("warn: ignoring invalid SWARMERY_INBOX_TTL=%q", v)
 		return taskcap.DefaultInboxTTL
+	}
+	return d
+}
+
+// envTermDetachGrace resolves how long a dock terminal nobody is connected to
+// keeps running before the reaper closes it, from SWARMERY_TERM_DETACH_GRACE
+// (a Go duration, e.g. "90s"). Unset → term.DefaultDetachGrace (15 min). An
+// unparseable or non-positive value also falls back to the default, with a
+// warning naming the ignored value: there is no "never reap" setting, since a
+// detached PTY holds one of the daemon's few terminal slots.
+func envTermDetachGrace() time.Duration {
+	v := os.Getenv("SWARMERY_TERM_DETACH_GRACE")
+	if v == "" {
+		return term.DefaultDetachGrace
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		log.Printf("warn: ignoring invalid SWARMERY_TERM_DETACH_GRACE=%q (want a positive Go duration, e.g. 90s); using %s", v, term.DefaultDetachGrace)
+		return term.DefaultDetachGrace
 	}
 	return d
 }

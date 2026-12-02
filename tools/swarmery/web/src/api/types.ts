@@ -4936,7 +4936,12 @@ export interface TerminalSession {
 /** One row of GET /api/term/sessions — a live dock PTY, mirrors termSessionDTO
  *  in internal/api/term.go. `detachedAt` is present only while nobody is
  *  attached (a background terminal); `foreground` is the shell's current
- *  foreground process (e.g. `claude`), when the daemon could read it. */
+ *  foreground process (e.g. `claude`), when the daemon could read it.
+ *  `closesAt` is when the daemon's detach-grace reaper closes a detached
+ *  session. `project`/`projectPath` name the registered project the cwd
+ *  belongs to (absent for one that belongs to none, e.g. an account
+ *  terminal) — the terminal cap is daemon-wide, so the too-many overlay lists
+ *  every project's sessions and labels each one. */
 export interface DockTermSession {
   id: string;
   cwd: string;
@@ -4944,7 +4949,10 @@ export interface DockTermSession {
   startedAt: string;
   attached: boolean;
   detachedAt?: string;
+  closesAt?: string;
   foreground?: string;
+  project?: string;
+  projectPath?: string;
 }
 
 /** One epic (a workspace plan) — mirrors epicDTO in internal/api/epics.go.
