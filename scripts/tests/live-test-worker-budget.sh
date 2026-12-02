@@ -30,7 +30,7 @@
 # hook and must peak ABOVE the budget, or the sampler proves nothing.
 #
 # Evidence per case: peak workers, the effective command pnpm echoed in the
-# Bash tool result (`> jest --forceExit --maxWorkers=2`), the agent_id of a
+# Bash tool result (`$ jest --forceExit --maxWorkers=2` in pnpm 11, `>` in older), the agent_id of a
 # subagent's call, and the stream-json transcript under $TWB_KEEP if set.
 set -uo pipefail
 
@@ -138,7 +138,7 @@ report_case() { # <name> <samples>
   echo "    tool calls:"
   bash_calls "$WORK/$name.jsonl" | sed 's/^/      /'
   echo "    pnpm echoed:"
-  bash_results "$WORK/$name.jsonl" | grep -oE '> jest[^⏎]*' | sed 's/^/      /'
+  bash_results "$WORK/$name.jsonl" | grep -oE '[>$] jest[^⏎]*' | sed 's/^/      /'
   echo "    result: $(jq -r 'select(.type == "result") | "\(.subtype) turns=\(.num_turns) cost=\(.total_cost_usd)"' "$WORK/$name.jsonl" 2>/dev/null)"
   PEAK=${p:-0}
 }
