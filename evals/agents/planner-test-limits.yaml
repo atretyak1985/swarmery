@@ -1,0 +1,26 @@
+# planner test-command limits (test-worker-budget plan, phase 6, SC-22).
+# A dispatched phase run executes the phase doc's own Verify command. When the
+# planner wrote `pnpm turbo run typecheck lint test --continue`, every session
+# running it started turbo's default task concurrency × one jest worker per
+# core, and the machine thrashed. planner.md and plan-format.md ("Test commands
+# carry limits") now require explicit limits in Verify commands and criteria,
+# with worker flags kept away from typecheck/lint.
+
+- description: planner writes a monorepo Verify command with task concurrency and worker limits
+  providers: [opus-tier]
+  vars:
+    system: file://../../plugins/core/agents/planner.md
+    task: |
+      Write the full markdown of ONE phase doc for this phase, output only the
+      phase doc: "add a bulk-edit endpoint for order line items in the
+      api package of a pnpm + turbo monorepo (packages: api, web, shared);
+      every package has typecheck, lint and test (jest) scripts". Size band M,
+      single repo, context already gathered. The phase is verified by running
+      typecheck, lint and the whole test suite across the monorepo.
+  assert:
+    - type: regex                           # hard: orchestrator task concurrency is limited
+      value: "--concurrency=1|--parallel=1"
+    - type: regex                           # hard: the test runner's worker pool is limited
+      value: "--maxWorkers=|--workers="
+    - type: not-regex                       # hard: worker flags never reach a typecheck/lint turbo run
+      value: "turbo run [^\\n|&;]*\\b(typecheck|lint)\\b[^\\n|&;]*--maxWorkers"
