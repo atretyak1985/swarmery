@@ -127,10 +127,12 @@ func violations(s Snapshot) map[string]string {
 	return out
 }
 
-// newViolation finds a profile share above the pool in next that was not in
-// cur: the profile key and the reason, which names both keys. A contradiction
-// already in force (an env share above an env pool) is a warning of the
-// snapshot, not a reason to refuse an unrelated write.
+// newViolation finds a profile share above the pool in next that the write
+// introduced or worsened: the profile key and the reason, which names both keys.
+// A contradiction already in force (an env share above an env pool) is a warning
+// of the snapshot, not a reason to refuse an unrelated write — but only while the
+// write leaves it no worse: a larger share or a smaller pool for an already
+// violating key is refused like a new violation.
 func newViolation(cur, next Snapshot) (key, reason string, found bool) {
 	before := violations(cur)
 	after := violations(next)
@@ -139,12 +141,28 @@ func newViolation(cur, next Snapshot) (key, reason string, found bool) {
 		if !bad {
 			continue
 		}
-		if _, had := before[k]; had {
+		if _, had := before[k]; had && !worsened(cur, next, k) {
 			continue
 		}
 		return k, reason, true
 	}
 	return "", "", false
+}
+
+// worsened reports whether profile key k's share grew, or the pool it is
+// checked against shrank, between cur and next.
+func worsened(cur, next Snapshot, k string) bool {
+	for _, kind := range Kinds {
+		switch k {
+		case ProfileWorkersKey(kind):
+			return next.Profiles[kind].Workers > cur.Profiles[kind].Workers ||
+				next.PoolWorkers < cur.PoolWorkers
+		case ProfileMemKey(kind):
+			return next.Profiles[kind].MemMB > cur.Profiles[kind].MemMB ||
+				next.PoolMemMB < cur.PoolMemMB
+		}
+	}
+	return false
 }
 
 func validOrigin(origin string) error {

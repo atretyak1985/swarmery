@@ -529,7 +529,11 @@ func (r *Resolver) Log(limit int) ([]Change, error) {
 		if newV.Valid {
 			c.NewValue = &newV.String
 		}
-		c.ChangedAt, _ = time.Parse(time.RFC3339Nano, at)
+		t, err := time.Parse(time.RFC3339Nano, at)
+		if err != nil {
+			return nil, fmt.Errorf("poolcfg: change log row %d: changed_at %q: %w", c.ID, at, err)
+		}
+		c.ChangedAt = t
 		out = append(out, c)
 	}
 	return out, rows.Err()

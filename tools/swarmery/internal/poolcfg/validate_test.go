@@ -151,6 +151,11 @@ func TestCrossFieldExistingContradiction(t *testing.T) {
 	if err := r.Set(KeyCmdTimeout, "10m", OriginAPI); err != nil {
 		t.Errorf("unrelated write refused: %v", err)
 	}
+	// A write that worsens the existing contradiction is refused, not exempted.
+	var be *BoundsError
+	if err := r.Set(ProfileWorkersKey(KindPhase), "16", OriginAPI); !errors.As(err, &be) {
+		t.Errorf("worsening write accepted: %v", err)
+	}
 }
 
 func TestOrigins(t *testing.T) {
