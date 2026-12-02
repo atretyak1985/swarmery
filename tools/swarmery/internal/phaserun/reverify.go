@@ -228,8 +228,12 @@ func (s *Service) admitOnRunBranchAbortable(phaseID int64, info phaseInfo, op ru
 	// answers ErrRunning meanwhile and a re-verification refuses while a run holds it.
 	// The cancel only frees the slot's bookkeeping: the verifier runs on its own
 	// background context, the way verifyRun's does.
+	//
+	// Both operations on a run branch — a re-verification and a repeated review —
+	// spawn a read-only grading session, so the slot reserves the verify profile.
+	// Refused, never queued — the reason is on runcore.Slots.TryAcquire.
 	_, cancel := context.WithCancel(context.Background())
-	releaseSlot, err := s.Slots.TryAcquire(s.slotKey(phaseID), s.UUID(), cancel)
+	_, releaseSlot, err := s.Slots.Reserve(s.Slots.RequestFor(s.Requests, runcore.KindVerify, s.slotKey(phaseID), s.UUID(), cancel))
 	if err != nil {
 		cancel()
 		if errors.Is(err, runcore.ErrBusy) {

@@ -24,6 +24,16 @@ const (
 // session took before kinds existed.
 const KindDefault = "default"
 
+// The other session kinds an engine admits under (poolcfg names a share
+// profile for each): a phase executor, an orchestrating plan controller, a
+// re-verification or review, and the planner.
+const (
+	KindPhase        = "phase"
+	KindOrchestrator = "orchestrator"
+	KindVerify       = "verify"
+	KindPlanning     = "planning"
+)
+
 // Grant sources: where a grant's share came from.
 const (
 	// SourceDefault is TryAcquire's grant — the current Limits.DefaultShare.
@@ -199,6 +209,16 @@ func (s *Slots) GrantOf(key string) (Grant, bool) {
 		return Grant{}, false
 	}
 	return copyGrant(sl.grant), true
+}
+
+// GrantPtr is GrantOf as the Spec.Grant field takes it: a pointer to a copy of
+// the grant held under key, nil when key holds none.
+func (s *Slots) GrantPtr(key string) *Grant {
+	g, ok := s.GrantOf(key)
+	if !ok {
+		return nil
+	}
+	return &g
 }
 
 // BindUUID records the session uuid of the run holding key, for engines that

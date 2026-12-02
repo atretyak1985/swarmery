@@ -279,6 +279,11 @@ type Service struct {
 	// (hermetic unit tests); the daemon replaces it with the one instance dispatch
 	// and planrun also hold.
 	Slots *runcore.Slots
+	// Requests builds a run's admission from the live pool settings for its kind
+	// (phase for an executor run, verify for a re-verification or a repeated
+	// review): the share it reserves and the budget its session is held to. nil ⇒
+	// the default share, exactly as TryAcquire admits (every hermetic unit test).
+	Requests runcore.RequestFunc
 	// adoptPoll overrides runcore.AdoptPollInterval when > 0 (tests shrink it).
 	adoptPoll time.Duration
 	// QuotaCheck is the account-quota admission gate (runcore.CheckQuota), run
@@ -800,7 +805,9 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// from the UI were ten `claude` processes on one machine.
 	uuid := s.UUID()
 	ctx, cancel := context.WithCancel(context.Background())
-	releaseSlot, err := s.Slots.TryAcquire(s.slotKey(phaseID), uuid, cancel)
+	slotKey := s.slotKey(phaseID)
+	// Refused, never queued — the reason is on runcore.Slots.TryAcquire.
+	_, releaseSlot, err := s.Slots.Reserve(s.Slots.RequestFor(s.Requests, runcore.KindPhase, slotKey, uuid, cancel))
 	if err != nil {
 		cancel()
 		// ErrBusy is this phase already running — the sentinel the API already
@@ -1025,6 +1032,9 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		Effort: runEffort,
 		// The operator sent this phase back; the prompt above already says so.
 		Returned: opts.Returned,
+		// The pool grant this run holds: the one source of its session budget
+		// (runcore.Spec.Grant). Continuations copy the spec, so they keep it.
+		Grant: s.Slots.GrantPtr(slotKey),
 	}
 	if spec.SettingsFile != "" {
 		log.Printf("phaserun: phase=%d inheriting project settings %s (worktree is a checkout of %s)",

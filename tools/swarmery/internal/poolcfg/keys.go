@@ -12,15 +12,20 @@
 // runcore's constants and a test pins them together.
 package poolcfg
 
-import "time"
+import (
+	"time"
 
-// Session kinds with a share profile.
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+)
+
+// Session kinds with a share profile — runcore's names, the ones the engines
+// admit under.
 const (
-	KindDefault      = "default"
-	KindPhase        = "phase"
-	KindOrchestrator = "orchestrator"
-	KindVerify       = "verify"
-	KindPlanning     = "planning"
+	KindDefault      = runcore.KindDefault
+	KindPhase        = runcore.KindPhase
+	KindOrchestrator = runcore.KindOrchestrator
+	KindVerify       = runcore.KindVerify
+	KindPlanning     = runcore.KindPlanning
 )
 
 // Kinds lists every kind in display order; KindDefault first.

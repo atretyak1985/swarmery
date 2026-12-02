@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/route"
@@ -157,7 +158,21 @@ func startOnce(t *testing.T, mode, model, effort string) ([]RunSpec, *sql.DB, in
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]RunSpec(nil), r.specs...), db, p1
+	return comparableSpecs(r.specs), db, p1
+}
+
+// comparableSpecs copies specs with each pool grant's admission time zeroed:
+// two runs admitted at different instants are otherwise the same spawn.
+func comparableSpecs(specs []RunSpec) []RunSpec {
+	out := append([]RunSpec(nil), specs...)
+	for i := range out {
+		if g := out[i].Grant; g != nil {
+			c := *g
+			c.AdmittedAt = time.Time{}
+			out[i].Grant = &c
+		}
+	}
+	return out
 }
 
 func argvOf(spec RunSpec) []string {

@@ -91,6 +91,10 @@ type Service struct {
 	// NewService gives every Service its own pool (hermetic unit tests); the
 	// daemon replaces it with the one instance all three engines hold.
 	Slots *runcore.Slots
+	// Requests builds a board run's admission from the live pool settings (kind
+	// default): the share it reserves and the budget its session is held to. nil ⇒
+	// the default share, exactly as TryAcquire admits (every hermetic unit test).
+	Requests runcore.RequestFunc
 
 	// QuotaCheck is the account-quota admission gate (runcore.CheckQuota): a
 	// card whose account has a fresh reading below the floor stays in Todo, the
@@ -170,9 +174,27 @@ func (s *Service) slotKey(id int64) string { return runcore.SlotKey(Engine, id) 
 // runcore.ErrBusy means this task is already running (a duplicate); ErrNoSlot
 // means the pool is full and the candidate should be retried next pass. Neither
 // is a terminal state for the row.
+//
+// The claim is made before the run's uuid exists, so it reserves with none;
+// admit binds it (bindUUID) once minted. Refused, never queued — the reason is
+// on runcore.Slots.TryAcquire.
 func (s *Service) markActive(id int64) error {
-	_, err := s.Slots.TryAcquire(s.slotKey(id), "", nil)
+	_, _, err := s.Slots.Reserve(s.request(s.slotKey(id)))
 	return err
+}
+
+// request is a board run's admission under key: the default kind's share from
+// the live settings (or TryAcquire's request with none wired). key "" asks
+// "would any board run fit?" for the advisory gate in schedulePass.
+func (s *Service) request(key string) runcore.Request {
+	return s.Slots.RequestFor(s.Requests, runcore.KindDefault, key, "", nil)
+}
+
+// bindUUID records the session uuid the task's run is about to spawn under on
+// its slot (and its ledger row), so the pool's holders and the reservation
+// name the live session; each stage of a playbook binds its own.
+func (s *Service) bindUUID(id int64, uuid string) {
+	s.Slots.BindUUID(s.slotKey(id), uuid)
 }
 
 func (s *Service) clearActive(id int64) {
@@ -323,9 +345,11 @@ func (s *Service) schedulePass() {
 		// Gate: the daemon-wide run budget, shared with phase and plan runs. A board
 		// run is bounded by min(MaxConcurrent, free slots): with a free pool this is
 		// exactly the old behaviour, and while a plan run holds the machine the board
-		// waits instead of piling on. Advisory — the TryAcquire inside admit is the
+		// waits instead of piling on. Advisory — the Reserve inside admit is the
 		// race-free authority — so winning this check cannot admit past the budget.
-		if s.Slots.Count() >= s.Slots.Max() {
+		// It asks whether a board run's share fits (sessions, workers, memory), not
+		// only whether a session is free.
+		if !s.Slots.CanAdmit(s.request("")) {
 			break
 		}
 		// Gate: same-task single-flight (Acquire is idempotent for a live task,
@@ -869,6 +893,7 @@ func (s *Service) admit(c candidate) bool {
 	}
 
 	uuid := s.UUID()
+	s.bindUUID(c.ID, uuid)
 
 	// Guarded CAS: only move a row that is STILL todo (a concurrent PATCH could
 	// have moved/paused it since candidates() read). On 0 rows affected, back off.
@@ -1267,6 +1292,7 @@ func (s *Service) runPlaybook(c candidate, acq worktree.Acquired, pb resolvedPla
 		uuid := firstUUID
 		if i > 0 {
 			uuid = s.UUID()
+			s.bindUUID(c.ID, uuid)
 		}
 
 		// Render this stage's body with the per-run var map, then append the
@@ -1306,7 +1332,11 @@ func (s *Service) runPlaybook(c candidate, acq worktree.Acquired, pb resolvedPla
 		spec := RunSpec{Prompt: prompt, SessionUUID: uuid, Cwd: acq.Path, Model: model,
 			Effort: stageEffort(pb),
 			Agent:  c.Agent.String, Resolution: resolution, PermissionMode: pb.permissionMode,
-			SettingsFile: settingsFile}
+			SettingsFile: settingsFile,
+			// The pool grant the task's slot holds, read after this stage's uuid was
+			// bound: the one source of the stage's session budget. Every stage of a
+			// playbook runs under the one admission.
+			Grant: s.Slots.GrantPtr(s.slotKey(c.ID))}
 
 		run, err := s.runStage(spec)
 		if err != nil {
@@ -2020,6 +2050,8 @@ func (s *Service) Snapshot() (Status, error) {
 	if free < 0 {
 		free = 0
 	}
+	// One pool snapshot, so the cap, the count and the holders agree.
+	pool := s.Slots.Usage()
 	st := Status{
 		Enabled:       s.Cfg.Enabled,
 		GlobalPaused:  s.isPaused("global"),
@@ -2028,9 +2060,9 @@ func (s *Service) Snapshot() (Status, error) {
 		ActiveRuns:    active,
 		FreeSlots:     free,
 		PausedScopes:  []string{},
-		MaxRuns:       s.Slots.Max(),
-		RunsInFlight:  s.Slots.Count(),
-		RunSlots:      s.Slots.Snapshot(),
+		MaxRuns:       pool.Limits.MaxSessions,
+		RunsInFlight:  len(pool.Holders),
+		RunSlots:      pool.Holders,
 	}
 	rows, err := s.DB.Query(`SELECT scope FROM dispatch_pause WHERE paused=1 ORDER BY scope`)
 	if err != nil {

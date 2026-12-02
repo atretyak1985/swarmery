@@ -169,6 +169,11 @@ type Service struct {
 	// all. NewService gives every Service its own pool (hermetic unit tests); the
 	// daemon replaces it with the one instance dispatch and phaserun also hold.
 	Slots *runcore.Slots
+	// Requests builds a run's admission from the live pool settings for its kind
+	// (orchestrator for an orchestrating controller, phase otherwise): the share it
+	// reserves and the budget its session is held to. nil ⇒ the default share,
+	// exactly as TryAcquire admits (every hermetic unit test).
+	Requests runcore.RequestFunc
 	// adoptPoll overrides runcore.AdoptPollInterval when > 0 (tests shrink it).
 	adoptPoll time.Duration
 	// QuotaCheck is the account-quota admission gate (runcore.CheckQuota), run
@@ -420,7 +425,16 @@ func (s *Service) Start(taskID int64, agent, mode string) (sessionUUID string, e
 	// starts, and it used to draw against no budget at all.
 	uuid := s.UUID()
 	ctx, cancel := context.WithCancel(context.Background())
-	releaseSlot, err := s.Slots.TryAcquire(s.slotKey(taskID), uuid, cancel)
+	// An orchestrating controller runs no tests itself (its phases do, each under
+	// their own reservation), so it reserves the orchestrator profile; a plan run in
+	// a worktree does the work and reserves a phase's share.
+	kind := runcore.KindPhase
+	if runMode == ModeOrchestrate {
+		kind = runcore.KindOrchestrator
+	}
+	slotKey := s.slotKey(taskID)
+	// Refused, never queued — the reason is on runcore.Slots.TryAcquire.
+	_, releaseSlot, err := s.Slots.Reserve(s.Slots.RequestFor(s.Requests, kind, slotKey, uuid, cancel))
 	if err != nil {
 		cancel()
 		// ErrBusy is this plan already running — the sentinel the API renders as
@@ -515,6 +529,9 @@ func (s *Service) Start(taskID int64, agent, mode string) (sessionUUID string, e
 		SettingsFile: settingsFile,
 		ProjectPath:  info.ProjectPath,
 		Orchestrate:  runMode == ModeOrchestrate,
+		// The pool grant this run holds: the one source of its session budget
+		// (runcore.Spec.Grant). A resume copies the spec, so a continuation keeps it.
+		Grant: s.Slots.GrantPtr(slotKey),
 	}
 	if spec.SettingsFile != "" {
 		log.Printf("planrun: plan=%d inheriting project settings %s (worktree is a checkout of %s)",

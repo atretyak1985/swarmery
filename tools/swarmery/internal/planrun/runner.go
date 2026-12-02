@@ -80,6 +80,11 @@ type RunSpec struct {
 	// site. "" (no known project path) means no account resolution at all;
 	// see runcore.AccountFor's guard.
 	ProjectPath string
+
+	// Grant is the pool admission this run holds (Slots.GrantOf of its slot key),
+	// forwarded verbatim as runcore.Spec.Grant: the session's budget. nil ⇒ the
+	// budget is resolved per spawn, as before the pool.
+	Grant *runcore.Grant
 }
 
 // Run is the outcome of a completed plan-run process.
@@ -238,6 +243,7 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		Resolution:      resolution,
 		Timeout:         timeout,
 		StdoutTailBytes: tailBytes,
+		Grant:           spec.Grant,
 		// Bin left nil: runcore resolves through claudebin by default (launchd's
 		// minimal PATH omits npm/homebrew, so a bare lookup would miss).
 	})

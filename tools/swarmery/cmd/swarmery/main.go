@@ -2562,9 +2562,20 @@ func cmdServe(args []string) error {
 	}
 	log.Print(sessionBudget.LogLine())
 	// The resource-pool settings (internal/poolcfg: stored > env > default),
-	// resolved once on the same machine facts. Only the dashboard's settings
-	// routes read them for now: no engine, slot or watchdog does yet.
-	attachResourceSettings(db, totalRAM)
+	// resolved on the same machine facts and read LIVE from here on: the pool
+	// reads its limits from the snapshot in force at every admission, and each
+	// engine builds its admission (the kind's share and the session's budget)
+	// from it — so a settings change applies to the next admission, with no
+	// restart, and never to a session already running. Without a resolver the
+	// pool counts sessions only and every engine reserves the default share, as
+	// before the pool.
+	var poolRequests runcore.RequestFunc
+	if poolRes := attachResourceSettings(db, totalRAM); poolRes != nil {
+		runSlots.SetLimits(func() runcore.Limits { return poolRes.Effective().Limits() })
+		poolRequests = func(kind string, override *runcore.Share) runcore.Request {
+			return poolRes.Effective().Request(kind, override)
+		}
+	}
 	// The process-tree watchdog enforcing that budget on every live run's tree
 	// (internal/procbudget): installed here, before any engine can spawn or adopt,
 	// so no run starts untracked; its sampling loop starts under the serve
@@ -2577,6 +2588,7 @@ func cmdServe(args []string) error {
 		dispatch.ClaudeRunner{AccountVerdict: runTruth.Record}, wtMgr,
 	)
 	dispatchSvc.Slots = runSlots
+	dispatchSvc.Requests = poolRequests
 	// The workspace tree dispatched cards materialize their micro-plans into — the
 	// SAME value the scanner below is configured with, wired from one place so the
 	// writer and the reader can never disagree about paths (execution-engine
@@ -2802,6 +2814,7 @@ func cmdServe(args []string) error {
 	// 'running' rows a crashed daemon left behind to failed before serving.
 	phaserunSvc := phaserun.NewService(db, phaserun.ClaudeRunner{AccountVerdict: runTruth.Record}, wtMgr)
 	phaserunSvc.Slots = runSlots // the one daemon-wide budget (see runSlots above)
+	phaserunSvc.Requests = poolRequests
 	// Read-only git seam, through the same boundary the worktree manager uses: it
 	// NAMES the base a dirty-branch refusal counted commits against. NewService
 	// does not set it, so without this line BranchDirtyError.Base is always "" in
@@ -2985,6 +2998,7 @@ func cmdServe(args []string) error {
 	// worktree.Manager as dispatch/verify/phaserun; same startup heal posture.
 	planrunSvc := planrun.NewService(db, planrun.ClaudeRunner{AccountVerdict: runTruth.Record}, wtMgr)
 	planrunSvc.Slots = runSlots // the one daemon-wide budget (see runSlots above)
+	planrunSvc.Requests = poolRequests
 	planrunSvc.InjectLessons = lessonInjector.ForPlan
 	planrunSvc.LessonCitations = lessonInjector.AfterPlanRun
 	// Read-only git seam, through the same boundary the worktree manager uses: it
@@ -3467,14 +3481,15 @@ func cmdWorktrees(args []string) error {
 
 // attachResourceSettings builds the resource-pool settings resolver on this
 // machine (runtime.NumCPU and the RAM serve already read; 0 = unknown), hands
-// it to the API and logs the values in force. A failure leaves the settings
-// routes answering 503 and changes nothing else: no engine reads them yet.
-func attachResourceSettings(db *sql.DB, totalRAMMB int) {
+// it to the API, logs the values in force and returns it for the pool and the
+// engines. A failure returns nil: the settings routes answer 503 and the pool
+// keeps its pre-settings behaviour (sessions counted, the default share).
+func attachResourceSettings(db *sql.DB, totalRAMMB int) *poolcfg.Resolver {
 	m, _ := poolcfg.Detect(func() (int, error) { return totalRAMMB, nil })
 	res, err := poolcfg.New(db, m, os.Getenv)
 	if err != nil {
 		log.Printf("warning: resource settings unavailable: %v", err)
-		return
+		return nil
 	}
 	snap := res.Effective()
 	for _, w := range snap.Warnings {
@@ -3482,6 +3497,7 @@ func attachResourceSettings(db *sql.DB, totalRAMMB int) {
 	}
 	log.Print(resourceSettingsLogLine(snap))
 	api.AttachResourcePool(res)
+	return res
 }
 
 // resourceSettingsLogLine is the start-up summary of the resource settings:

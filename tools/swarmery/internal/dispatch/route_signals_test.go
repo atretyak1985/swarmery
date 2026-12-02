@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/route"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
@@ -175,7 +176,21 @@ func runOnce(t *testing.T, mode string, prep func(db *sql.DB, id int64)) ([]RunS
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]RunSpec(nil), r.specs...), db, id
+	return comparableSpecs(r.specs), db, id
+}
+
+// comparableSpecs copies specs with each pool grant's admission time zeroed:
+// two runs admitted at different instants are otherwise the same spawn.
+func comparableSpecs(specs []RunSpec) []RunSpec {
+	out := append([]RunSpec(nil), specs...)
+	for i := range out {
+		if g := out[i].Grant; g != nil {
+			c := *g
+			c.AdmittedAt = time.Time{}
+			out[i].Grant = &c
+		}
+	}
+	return out
 }
 
 // argvOf renders a spec the way ClaudeRunner.Start hands it to runcore, so the
