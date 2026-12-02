@@ -35,8 +35,17 @@ type Event struct {
 	PID int `json:"pid"`
 }
 
-// DefaultRunDir is ~/.swarmery/run — the daemon owns ~/.swarmery.
+// RunDirEnv overrides the run dir, as it does for runsettings and for the core
+// plugin's hooks (lib/session-file.sh). The notice hook that reads the events
+// file resolves the same variable, so writer and reader must agree on it.
+const RunDirEnv = "SWARMERY_RUN_DIR"
+
+// DefaultRunDir is $SWARMERY_RUN_DIR when set, else ~/.swarmery/run — the
+// daemon owns ~/.swarmery.
 func DefaultRunDir() (string, error) {
+	if v := strings.TrimSpace(os.Getenv(RunDirEnv)); v != "" {
+		return filepath.Clean(v), nil
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err

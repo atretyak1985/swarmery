@@ -685,8 +685,26 @@ func TestAppendEvent(t *testing.T) {
 	if di.Mode().Perm() != 0o700 || fi.Mode().Perm() != 0o600 {
 		t.Errorf("modes dir=%v file=%v, want 0700/0600", di.Mode().Perm(), fi.Mode().Perm())
 	}
-	if d, err := DefaultRunDir(); err != nil || !strings.HasSuffix(d, filepath.Join(".swarmery", "run")) {
-		t.Errorf("DefaultRunDir = %q, %v", d, err)
+}
+
+// TestDefaultRunDir: the watchdog writes where the notice hook reads —
+// $SWARMERY_RUN_DIR when set (trimmed, cleaned), else $HOME/.swarmery/run.
+func TestDefaultRunDir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	override := filepath.Join(t.TempDir(), "run")
+	t.Setenv(RunDirEnv, " "+override+"/ ")
+	if d, err := DefaultRunDir(); err != nil || d != override {
+		t.Errorf("with %s set: DefaultRunDir = %q, %v; want %q", RunDirEnv, d, err, override)
+	}
+
+	for _, unset := range []string{"", "   "} {
+		t.Setenv(RunDirEnv, unset)
+		want := filepath.Join(home, ".swarmery", "run")
+		if d, err := DefaultRunDir(); err != nil || d != want {
+			t.Errorf("with %s=%q: DefaultRunDir = %q, %v; want %q", RunDirEnv, unset, d, err, want)
+		}
 	}
 }
 
