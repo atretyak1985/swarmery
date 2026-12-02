@@ -1,0 +1,361 @@
+#!/bin/bash
+# Behavioral tests for plugins/core/hooks/lib/test-runner-detect.sh — the
+# test-command detector behind the test-worker-budget hook.
+#
+# Framework-free, same style as bash-shape-guard.test.sh: source the library,
+# feed trd_decide a command, a fixture cwd and the budget, and assert the exact
+# record it prints (REWRITE commands byte for byte). Run it with /bin/bash: on
+# macOS that is bash 3.2, the interpreter the hook runs under.
+#
+# jq is stubbed on PATH with a wrapper that logs every call, so the suite can
+# prove that a command which runs no tests is decided without reading any
+# package.json (the cheap path), while a package-manager script is resolved
+# through it (the positive control that keeps the stub honest).
+#
+# TRD_LIB overrides the library path (default: the plugin's lib).
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+LIB="${TRD_LIB:-$ROOT/plugins/core/hooks/lib/test-runner-detect.sh}"
+FX="$ROOT/scripts/tests/fixtures/test-worker-budget"
+B=3
+
+TESTDIR=$(mktemp -d)
+trap 'rm -rf "$TESTDIR"' EXIT
+
+pass=0
+fail=0
+
+ok() { pass=$((pass + 1)); }
+bad() {
+  fail=$((fail + 1))
+  printf '  ✗ %s\n' "$1"
+  shift
+  local line
+  for line in "$@"; do printf '      %s\n' "$line"; done
+}
+
+if [ ! -f "$LIB" ]; then
+  printf 'test-worker-budget: library not found at %s\n' "$LIB"
+  exit 1
+fi
+
+# ── jq stub: log, then run the real one ──────────────────────────────────────
+REAL_JQ=$(command -v jq) || { printf 'test-worker-budget: jq is required\n'; exit 1; }
+JQLOG="$TESTDIR/jq.calls"
+mkdir -p "$TESTDIR/bin"
+cat > "$TESTDIR/bin/jq" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >> "$JQLOG"
+exec "$REAL_JQ" "\$@"
+EOF
+chmod +x "$TESTDIR/bin/jq"
+PATH="$TESTDIR/bin:$PATH"
+export PATH
+
+# A deterministic environment: nothing from the operator's shell decides a case.
+unset TRD_CPU_CAP_FILE SWARMERY_CPU_CAP TRD_DAEMON_NODE_OPTIONS TRD_MEM_MB NODE_OPTIONS
+
+# shellcheck source=/dev/null  # the path is chosen at run time (TRD_LIB)
+. "$LIB"
+
+R() { printf 'REWRITE\t%s' "$1"; }
+K() { printf 'BLOCK\ttest-worker-budget: %s' "$1"; }
+
+# The preload prefix exactly as the library writes it for B=3 — the `$` are
+# literal text of the expected command, not expansions here.
+# shellcheck disable=SC2016
+PFX='export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require=/x/cpu-cap.cjs" SWARMERY_CPU_CAP=4; '
+
+# decide <fixture> <command> [VAR=value…] — the record, with the variables set.
+decide() {
+  local dir="$FX/$1" cmd="$2" kv
+  shift 2
+  (
+    for kv in "$@"; do export "${kv?}"; done
+    trd_decide "$cmd" "$dir" "$B"
+  )
+}
+
+# expect <fixture> <expected record> <command> [VAR=value…]
+expect() {
+  local fx="$1" expected="$2" cmd="$3" actual
+  shift 3
+  actual=$(decide "$fx" "$cmd" "$@")
+  if [ "$actual" = "$expected" ]; then
+    ok
+  else
+    bad "$cmd${1:+   [$*]}" "fixture:  $fx" "expected: $expected" "got:      $actual"
+  fi
+}
+
+# expect_pass_nojq <fixture> <command> — PASS, and not one jq call on the way.
+expect_pass_nojq() {
+  local fx="$1" cmd="$2" actual
+  rm -f "$JQLOG"
+  actual=$(decide "$fx" "$cmd")
+  if [ "$actual" != PASS ]; then
+    bad "$cmd" "expected: PASS" "got:      $actual"
+  elif [ -s "$JQLOG" ]; then
+    bad "$cmd (PASS, but jq ran)" "calls: $(tr '\n' ';' < "$JQLOG")"
+  else
+    ok
+  fi
+}
+
+# expect_has <description> <record> <needle> — the record contains <needle>.
+expect_has() {
+  case "$2" in
+    *"$3"*) ok ;;
+    *) bad "$1" "missing:  $3" "record:   $2" ;;
+  esac
+}
+
+# ── the library itself ───────────────────────────────────────────────────────
+if [ -x "$LIB" ]; then bad "the library is executable; it is sourced only"; else ok; fi
+if grep -nE '\bnode\b' "$LIB" | grep -vqE '^[0-9]+:[[:space:]]*#'; then
+  bad "the library names node outside a comment" "$(grep -nE '\bnode\b' "$LIB" | grep -vE '^[0-9]+:[[:space:]]*#')"
+else
+  ok
+fi
+
+# ── direct runners ───────────────────────────────────────────────────────────
+expect npm-jest "$(R 'jest --maxWorkers=3')"                               'jest'
+expect npm-jest "$(R 'npx jest --maxWorkers=3')"                           'npx jest'
+expect npm-jest "$(R 'npx --yes jest --ci --maxWorkers=3')"                'npx --yes jest --ci'
+expect npm-jest "$(R 'pnpm exec jest --maxWorkers=3')"                     'pnpm exec jest'
+expect npm-jest "$(R 'pnpm jest --maxWorkers=3')"                          'pnpm jest'
+expect npm-jest "$(R 'yarn jest --maxWorkers=3')"                          'yarn jest'
+expect npm-jest "$(R './node_modules/.bin/jest --ci --maxWorkers=3')"      './node_modules/.bin/jest --ci'
+expect npm-jest "$(R 'time npx jest@29.7.0 --ci --maxWorkers=3')"          'time npx jest@29.7.0 --ci'
+expect npm-jest "$(R 'vitest run --maxWorkers=3')"                         'vitest run'
+expect npm-jest "$(R 'vitest --maxWorkers=3')"                             'vitest'
+expect npm-jest "$(R 'playwright test --workers=3')"                       'playwright test'
+expect npm-jest "$(R 'npx playwright test --project=chromium --workers=3')" 'npx playwright test --project=chromium'
+expect npm-jest "$(R 'go test -p 3 ./...')"                                'go test ./...'
+expect npm-jest "$(R 'go test -p 3 ./... -run TestX')"                     'go test ./... -run TestX'
+expect npm-jest "$(R 'jest --maxWorkers=3 -- some/path')"                  'jest -- some/path'
+expect npm-jest "$(R 'cross-env CI=1 jest --maxWorkers=3')"                'cross-env CI=1 jest'
+expect npm-jest "$(R '(cd sub && jest --maxWorkers=3)')"                   '(cd sub && jest)'
+expect npm-jest "$(R 'jest --ci --maxWorkers=3 # npm test')"               'jest --ci # npm test'
+
+# ── an existing limit: kept when within the budget, else that token only ─────
+expect npm-jest PASS                                                       'jest --maxWorkers=2'
+expect npm-jest PASS                                                       'jest --maxWorkers=3'
+expect npm-jest PASS                                                       'jest --maxWorkers 2 --ci'
+expect npm-jest PASS                                                       'jest -i'
+expect npm-jest PASS                                                       'jest --runInBand --ci'
+expect npm-jest PASS                                                       'vitest run --no-file-parallelism'
+expect npm-jest PASS                                                       'vitest run --maxWorkers=1'
+expect npm-jest PASS                                                       'playwright test --workers=1'
+expect npm-jest PASS                                                       'npx playwright test -j 2'
+expect npm-jest PASS                                                       'go test -p 2 ./...'
+expect npm-jest "$(R 'jest --maxWorkers=3')"                               'jest --maxWorkers=8'
+expect npm-jest "$(R 'jest --maxWorkers 3 --ci')"                          'jest --maxWorkers 8 --ci'
+expect npm-jest "$(R 'jest -w 3 --ci')"                                    'jest -w 6 --ci'
+expect npm-jest "$(R 'jest --maxWorkers=3 --ci')"                          'jest --maxWorkers=50% --ci'
+expect npm-jest "$(R 'vitest run --max-workers=3')"                        'vitest run --max-workers=12'
+expect npm-jest "$(R 'playwright test --workers=3')"                       'playwright test --workers=4'
+expect npm-jest "$(R 'playwright test -j 3 --project=x')"                  'playwright test -j 9 --project=x'
+expect npm-jest "$(R 'go test -p=3 ./...')"                                'go test -p=8 ./...'
+
+# ── redirections and chains: the flag goes before the redirection, the tail stays
+expect npm-jest "$(R 'jest --ci --maxWorkers=3 > out.log 2>&1; echo done')" 'jest --ci > out.log 2>&1; echo done'
+expect npm-jest "$(R 'jest > out.log --ci --maxWorkers=3')"                 'jest > out.log --ci'
+expect npm-jest "$(R 'npm ci && jest --maxWorkers=3 | tee t.log')"          'npm ci && jest | tee t.log'
+expect npm-jest "$(R "cat <<EOF > notes.txt
+jest
+EOF
+jest --maxWorkers=3")" "cat <<EOF > notes.txt
+jest
+EOF
+jest"
+
+# ── package-manager scripts ──────────────────────────────────────────────────
+expect npm-jest "$(R 'npm test -- --maxWorkers=3')"                        'npm test'
+expect npm-jest "$(R 'npm t -- --maxWorkers=3')"                           'npm t'
+expect npm-jest "$(R 'npm run test -- --maxWorkers=3')"                    'npm run test'
+expect npm-jest "$(R 'npm test --silent -- --maxWorkers=3')"               'npm test --silent'
+expect npm-jest "$(R 'npm test -- --ci --maxWorkers=3')"                   'npm test -- --ci'
+expect npm-jest "$(R 'pnpm test --maxWorkers=3')"                          'pnpm test'
+expect npm-jest "$(R 'pnpm run test --maxWorkers=3')"                      'pnpm run test'
+expect npm-jest "$(R 'pnpm test --maxWorkers=3 -- --ci')"                  'pnpm test -- --ci'
+expect npm-jest "$(R 'yarn test --maxWorkers=3')"                          'yarn test'
+expect npm-jest "$(R 'yarn run test --maxWorkers=3')"                      'yarn run test'
+expect npm-jest "$(R 'bun run test --maxWorkers=3')"                       'bun run test'
+expect npm-jest PASS                                                       'pnpm test --maxWorkers=2'
+expect npm-jest PASS                                                       'npm test -- -i'
+expect npm-jest "$(R 'pnpm test --maxWorkers=3')"                          'pnpm test --maxWorkers=8'
+expect npm-jest "$(R 'npm test -- --maxWorkers=3')"                        'npm test -- --maxWorkers=8'
+expect npm-jest PASS                                                       'npm run build'
+expect npm-jest PASS                                                       'pnpm lint'
+expect pnpm-ws  "$(R 'pnpm --filter a test --maxWorkers=3')"               'pnpm --filter a test'
+expect pnpm-ws  "$(R 'pnpm -F b test --maxWorkers=3')"                     'pnpm -F b test'
+expect pnpm-ws  "$(R 'pnpm --filter=./packages/a test --maxWorkers=3')"    'pnpm --filter=./packages/a test'
+expect pnpm-ws  "$(R 'yarn workspace a test --maxWorkers=3')"              'yarn workspace a test'
+expect pnpm-ws  "$(R 'npm test -w b -- --maxWorkers=3')"                   'npm test -w b'
+expect pnpm-ws  "$(R 'cd packages/a && pnpm test --maxWorkers=3')"         'cd packages/a && pnpm test'
+expect pnpm-ws/packages/a "$(R 'pnpm test --maxWorkers=3 > out.log 2>&1; echo done')" 'pnpm test > out.log 2>&1; echo done'
+expect pnpm-ws  "$(R 'pnpm --workspace-concurrency=1 -r test --maxWorkers=3')" 'pnpm -r test'
+expect pnpm-ws  "$(R 'pnpm -r --workspace-concurrency=1 test --maxWorkers=3')" 'pnpm -r --workspace-concurrency=4 test'
+expect pw       "$(R 'pnpm test --workers=3')"                             'pnpm test'
+expect chain    "$(R 'pnpm test --maxWorkers=3')"                          'pnpm test'
+expect chain    "$(R 'pnpm test:env --maxWorkers=3')"                      'pnpm test:env'
+expect chain    PASS                                                       'pnpm test:limited'
+# The runner is not the script's last command: no passthrough can reach it.
+expect chain "$(K "script \"test:first\" in $FX/chain/package.json runs \"jest && tsc\": a test runner is not its last command, so a flag passed to the script would not reach it. Run its commands directly with the limit: jest --maxWorkers=3 && tsc")" \
+  'pnpm test:first'
+expect chain "$(R "${PFX}pnpm test:first")" \
+  'pnpm test:first' TRD_CPU_CAP_FILE=/x/cpu-cap.cjs
+expect chain PASS 'pnpm test:first' SWARMERY_CPU_CAP=4
+expect chain "$(K "script \"test:wide\" in $FX/chain/package.json runs \"jest --maxWorkers=8\", a worker limit above the budget 3; lower it in the script, or run its commands directly with the limit: jest --maxWorkers=3")" \
+  'pnpm test:wide'
+
+# ── orchestrators: concurrency 1 × workers B, never more ─────────────────────
+expect turbo "$(R 'pnpm turbo run --concurrency=1 test -- --maxWorkers=3')" 'pnpm turbo run test'
+expect turbo "$(R 'turbo test --concurrency=1 -- --maxWorkers=3')"          'turbo test'
+expect turbo "$(R 'npx turbo run --concurrency=1 test --filter=api -- --maxWorkers=3')" 'npx turbo run test --filter=api'
+expect turbo "$(R 'pnpm turbo run test --concurrency=1 -- --maxWorkers=3')" 'pnpm turbo run test --concurrency=2'
+expect turbo "$(R 'pnpm turbo run test --concurrency=1 -- --maxWorkers=3')" 'pnpm turbo run test --parallel'
+expect turbo PASS                                                           'pnpm turbo run test --concurrency=1 -- --maxWorkers=2'
+expect turbo "$(R 'pnpm test --concurrency=1 -- --maxWorkers=3')"           'pnpm test'
+expect turbo "$(R 'npm test -- --concurrency=1 -- --maxWorkers=3')"         'npm test'
+expect turbo PASS                                                           'pnpm turbo run build lint'
+expect nx    "$(R 'nx run-many -t test --parallel=1 --maxWorkers=3')"       'nx run-many -t test'
+expect nx    "$(R 'npx nx test core --parallel=1 --maxWorkers=3')"          'npx nx test core'
+expect nx    "$(R 'nx run-many -t test --parallel=1 --maxWorkers=3')"       'nx run-many -t test --parallel=5'
+expect nx    "$(R "${PFX}nx run-many -t lint test --parallel=1")" \
+  'nx run-many -t lint test' TRD_CPU_CAP_FILE=/x/cpu-cap.cjs
+expect nx    PASS                                                           'nx graph'
+
+# ── the Dec 1 shape: test and other tasks in one turbo run, logged ───────────
+DEC1_SHAPE='pnpm turbo run typecheck lint test --continue > x.log 2>&1; echo done'
+expect turbo "$(R "${PFX}pnpm turbo run --concurrency=1 typecheck lint test --continue > x.log 2>&1; echo done")" \
+  "$DEC1_SHAPE" TRD_CPU_CAP_FILE=/x/cpu-cap.cjs
+expect turbo "$(R 'pnpm turbo run --concurrency=1 typecheck lint test --continue > x.log 2>&1; echo done')" \
+  "$DEC1_SHAPE" SWARMERY_CPU_CAP=4
+expect turbo "$(K '"turbo typecheck lint test" runs test workers next to other tasks (or tasks whose runner could not be read), so a worker flag passed through turbo would reach them all, and the CPU-cap preload is not available. Run the other tasks and the tests as two commands: pnpm turbo run typecheck lint --continue > x.log 2>&1; echo done  then: pnpm turbo run --concurrency=1 test --continue -- --maxWorkers=3 > x.log 2>&1; echo done')" \
+  "$DEC1_SHAPE"
+for env_case in TRD_CPU_CAP_FILE=/x/cpu-cap.cjs SWARMERY_CPU_CAP=4 NONE=1; do
+  rec=$(decide turbo "$DEC1_SHAPE" "$env_case")
+  case "$rec" in
+    PASS) bad "Dec 1 shape returned PASS [$env_case]" ;;
+    *) ok ;;
+  esac
+  expect_has "Dec 1 shape keeps its tail [$env_case]" "$rec" ' > x.log 2>&1; echo done'
+done
+
+# ── inline NODE_OPTIONS (D-10): the daemon's entries are merged in ───────────
+D=TRD_DAEMON_NODE_OPTIONS=--require=/x/cpu-cap.cjs
+expect npm-jest "$(R 'NODE_OPTIONS="--max-old-space-size=4096 --require=/x/cpu-cap.cjs" jest --maxWorkers=2')" \
+  'NODE_OPTIONS=--max-old-space-size=4096 jest --maxWorkers=2' "$D"
+expect npm-jest "$(R "NODE_OPTIONS='--inspect --require=/x/cpu-cap.cjs' npx jest -i")" \
+  "NODE_OPTIONS='--inspect' npx jest -i" "$D"
+expect npm-jest "$(R 'NODE_OPTIONS="--inspect --require=/x/cpu-cap.cjs" jest -i')" \
+  'NODE_OPTIONS="--inspect" jest -i' "$D"
+expect npm-jest "$(R 'NODE_OPTIONS="--require=/x/cpu-cap.cjs" jest -i')" \
+  'NODE_OPTIONS= jest -i' "$D"
+expect npm-jest "$(R 'export NODE_OPTIONS="--max-old-space-size=4096 --require=/x/cpu-cap.cjs" && npm test -- --maxWorkers=3')" \
+  'export NODE_OPTIONS="--max-old-space-size=4096" && npm test' "$D"
+expect npm-jest "$(R 'NODE_OPTIONS="--inspect --require=/x/cpu-cap.cjs"; jest -i')" \
+  'NODE_OPTIONS=--inspect; jest -i' "$D"
+expect npm-jest "$(R 'env -u FOO NODE_OPTIONS="--inspect --require=/x/cpu-cap.cjs" jest --maxWorkers=2')" \
+  'env -u FOO NODE_OPTIONS=--inspect jest --maxWorkers=2' "$D"
+expect npm-jest "$(R 'NODE_OPTIONS="--inspect --require=/x/a.cjs --require=/x/cpu-cap.cjs" jest -i')" \
+  'NODE_OPTIONS="--inspect --require=/x/a.cjs" jest -i' "TRD_DAEMON_NODE_OPTIONS=--require=/x/a.cjs --require=/x/cpu-cap.cjs"
+expect npm-jest PASS 'NODE_OPTIONS="--require=/x/cpu-cap.cjs --inspect" jest --maxWorkers=2' "$D"
+expect npm-jest PASS 'NODE_OPTIONS=--inspect jest --maxWorkers=2'
+expect npm-jest PASS 'NODE_OPTIONS=--inspect go test -p 2 ./...' "$D"
+
+# ── heap (D-9): parallelism goes down first; the heap value never changes ────
+expect npm-jest "$(R 'NODE_OPTIONS=--max-old-space-size=2048 jest --maxWorkers=3')" \
+  'NODE_OPTIONS=--max-old-space-size=2048 jest' TRD_MEM_MB=9216
+expect npm-jest "$(R 'NODE_OPTIONS=--max-old-space-size=4096 jest --maxWorkers=1')" \
+  'NODE_OPTIONS=--max-old-space-size=4096 jest' TRD_MEM_MB=9216
+expect npm-jest "$(R 'NODE_OPTIONS="--max-old-space-size 3000" jest --maxWorkers=2')" \
+  'NODE_OPTIONS="--max-old-space-size 3000" jest --maxWorkers=3' TRD_MEM_MB=9216
+expect npm-jest "$(R 'jest --maxWorkers=1')" 'jest' TRD_MEM_MB=9216 NODE_OPTIONS=--max-old-space-size=4096
+expect npm-jest "$(R 'export NODE_OPTIONS=--max-old-space-size=4096; pnpm test --maxWorkers=1')" \
+  'export NODE_OPTIONS=--max-old-space-size=4096; pnpm test' TRD_MEM_MB=9216
+expect npm-jest "$(K 'requested 8192 MB × 2 processes exceeds the session memory budget 9216 MB; largest heap that fits: 4608 MB. At the lowest parallelism, heap unchanged, the command is: NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=1')" \
+  'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=2' TRD_MEM_MB=9216
+expect npm-jest PASS 'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=3' TRD_MEM_MB=off
+expect npm-jest PASS 'NODE_OPTIONS=--max-old-space-size=8192 jest -i' TRD_MEM_MB=9216
+
+# ── the exact Dec 1 command (Addendum) ───────────────────────────────────────
+# B=3, TRD_MEM_MB=9216, daemon entry --require=/x/cpu-cap.cjs. At the floor
+# (concurrency 1, one worker) 2 × 6144 MB = 12288 MB > 9216 MB, so D-9 makes it
+# a BLOCK: the message names the heap, the process count, the budget and the
+# largest heap that fits (4608 MB), and carries the corrected command — 6144
+# kept, the --require merged, turbo concurrency 1, tasks and --continue
+# untouched, the workers at the floor through the session cap.
+DEC1='NODE_OPTIONS=--max-old-space-size=6144 pnpm turbo run typecheck lint test --concurrency=2 --continue'
+DEC1_FIXED='NODE_OPTIONS="--max-old-space-size=6144 --require=/x/cpu-cap.cjs" pnpm turbo run typecheck lint test --concurrency=1 --continue'
+DEC1_ENV="TRD_DAEMON_NODE_OPTIONS=--require=/x/cpu-cap.cjs SWARMERY_CPU_CAP=4 TRD_CPU_CAP_FILE=/x/cpu-cap.cjs"
+# shellcheck disable=SC2086  # DEC1_ENV is a list of VAR=value words on purpose
+expect turbo "$(K "requested 6144 MB × 2 processes exceeds the session memory budget 9216 MB; largest heap that fits: 4608 MB. At the lowest parallelism, heap unchanged, the command is: export SWARMERY_CPU_CAP=2; $DEC1_FIXED")" \
+  "$DEC1" $DEC1_ENV TRD_MEM_MB=9216
+# shellcheck disable=SC2086
+rec=$(decide turbo "$DEC1" $DEC1_ENV TRD_MEM_MB=9216)
+for needle in 'pnpm turbo run typecheck lint test --concurrency=1 --continue' '--max-old-space-size=6144 --require=/x/cpu-cap.cjs' \
+  'requested 6144 MB' '9216 MB' '4608 MB'; do
+  expect_has "Dec 1 command decision has: $needle" "$rec" "$needle"
+done
+# The same command with the budget off, and with room for one worker: a REWRITE.
+# shellcheck disable=SC2086
+expect turbo "$(R "$DEC1_FIXED")" "$DEC1" $DEC1_ENV TRD_MEM_MB=off
+# shellcheck disable=SC2086
+expect turbo "$(R "export SWARMERY_CPU_CAP=2; $DEC1_FIXED")" "$DEC1" $DEC1_ENV TRD_MEM_MB=16384
+# Outside a daemon session (no session cap): the full preload prefix.
+expect turbo "$(R "$PFX$DEC1_FIXED")" \
+  "$DEC1" TRD_CPU_CAP_FILE=/x/cpu-cap.cjs TRD_MEM_MB=off
+
+# ── within every budget: PASS, byte for byte ─────────────────────────────────
+expect turbo PASS 'NODE_OPTIONS="--max-old-space-size=1024 --require=/x/cpu-cap.cjs" pnpm turbo run test --concurrency=1 -- --maxWorkers=2' \
+  "$D" TRD_MEM_MB=9216
+expect npm-jest PASS 'NODE_OPTIONS=--max-old-space-size=1024 jest --maxWorkers=2' TRD_MEM_MB=9216
+expect npm-jest PASS 'npm test -- --ci --maxWorkers=1 > out.log 2>&1' TRD_MEM_MB=9216
+# pnpm ≥ 7 hands `--` itself to the script, so a limit after it is a jest
+# positional pattern, not a limit: the flag still goes before the `--`.
+expect npm-jest "$(R 'pnpm test --maxWorkers=3 -- --ci --maxWorkers=1')" 'pnpm test -- --ci --maxWorkers=1'
+
+# ── the safe side: what cannot be classified is never a guessed REWRITE ─────
+expect npm-jest "$(K 'the command could not be parsed, so the test runners in it could not be checked. Give the runner an explicit limit (jest/vitest --maxWorkers=3, playwright --workers=3) where it is invoked')" \
+  'echo "unterminated jest'
+expect npm-jest "$(R "${PFX}echo \"unterminated jest")" \
+  'echo "unterminated jest' TRD_CPU_CAP_FILE=/x/cpu-cap.cjs
+expect npm-jest "$(K 'the tests run inside a shell string, where no limit can be added in place; run them directly: jest --ci --maxWorkers=3')" \
+  'bash -c "jest --ci"'
+expect npm-jest PASS 'bash -c "ls -la"'
+
+# ── no tests run: PASS, byte for byte, and no jq on the way ─────────────────
+expect_pass_nojq npm-jest 'ls'
+expect_pass_nojq npm-jest 'git status'
+expect_pass_nojq npm-jest 'grep jest README.md'
+expect_pass_nojq npm-jest 'echo "pnpm test"'
+expect_pass_nojq npm-jest 'cat package.json'
+expect_pass_nojq npm-jest 'rg -n "vitest|playwright" src'
+expect_pass_nojq npm-jest 'pnpm install'
+expect_pass_nojq npm-jest 'npm ci'
+expect_pass_nojq npm-jest 'yarn add -D jest'
+expect_pass_nojq npm-jest 'bun test'
+expect_pass_nojq npm-jest 'git log --oneline | grep -i jest'
+expect_pass_nojq npm-jest '# npm test'
+expect_pass_nojq npm-jest 'go vet ./...'
+expect_pass_nojq npm-jest 'playwright install chromium'
+expect_pass_nojq npm-jest "git commit -F - <<'EOF'
+fix: make jest faster
+run npm test && jest --ci
+EOF"
+expect_pass_nojq npm-jest "git commit -m \"\$(cat <<'EOF'
+fix jest's (flaky) npm test
+EOF
+)\""
+
+# Positive control: a package script IS resolved through jq, so the stub works.
+rm -f "$JQLOG"
+decide npm-jest 'npm test' >/dev/null
+if [ -s "$JQLOG" ]; then ok; else bad "jq stub saw no call for 'npm test' — the no-jq assertions above prove nothing"; fi
+
+printf 'test-worker-budget: %d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]
