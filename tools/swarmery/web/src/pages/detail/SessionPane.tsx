@@ -78,6 +78,7 @@ import { Timeline } from './Timeline';
 import { Diffs } from './Diffs';
 import { useContinueFromHandoff } from '../sessions/CacheColdBadge';
 import { ModelSwitchBadge } from '../sessions/ModelSwitchBadge';
+import { ProcTreeChip } from '../../components/ProcTreeChip';
 import { SwarmPanel } from '../sessions/SwarmPanel';
 import { scrollToDiffGroup } from './diffJump';
 import { Chat, type PendingSend } from './Chat';
@@ -1117,6 +1118,8 @@ export function SessionPane({
           <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
             <ConflictBadge sessionId={detail.id} />
             <ModelSwitchBadge session={detail} />
+            {/* The watchdog's sample of this running session's process tree. */}
+            <ProcTreeChip tree={detail.procTree} focusable />
           </div>
 
           {stopAsk && stopKind !== null && (

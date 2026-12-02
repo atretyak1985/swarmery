@@ -3,7 +3,9 @@
 // chips the old card carried (model, context, cost, handoff, proc) moved to the
 // detail's numbers strip, tabs and ⋯; the row keeps only state, plus at most ONE
 // warning flag past a threshold (artboard 2a on v4, plan D-7): context, then a
-// shared file, then the plan's limit (rowFlag).
+// shared file, then the plan's limit (rowFlag). A running session the watchdog
+// sampled also shows its process tree (ProcTreeChip) under the sentence: what
+// it runs is what tells a pile of node processes' owner apart in the list.
 
 import { useLingui } from '@lingui/react/macro';
 import type { NeedsYouItem, Session } from '../api/types';
@@ -12,6 +14,7 @@ import { useSessionHref } from '../lib/sessionHref';
 import { planRowLabel, rowAge, rowFlag, rowState, rowSummary, type RowFlag } from '../lib/sessionsView';
 import { useNowMs } from '../lib/sessionState';
 import { useSessionConflicts } from '../lib/swarm';
+import { ProcTreeChip } from './ProcTreeChip';
 import { ListRow, type SummaryTone } from './place/ListRow';
 import { StateGlyph } from './place/StateGlyph';
 
@@ -64,6 +67,13 @@ export function SessionRow({
       flag={flag === null ? undefined : flagText[flag]}
       summary={summary ?? undefined}
       summaryTone={tone}
+      footer={
+        session.procTree == null ? undefined : (
+          <span className="mt-1 flex">
+            <ProcTreeChip tree={session.procTree} />
+          </span>
+        )
+      }
       age={rowAge(session, state, nowMs, gate)}
       selected={selected}
       to={sessionHref(session.id)}
