@@ -53,11 +53,13 @@ for t in mv date tr; do ln -sf "$(command -v "$t")" "$NOJQ/$t"; done
 HOUT="$TESTDIR/out"
 HERR="$TESTDIR/err"
 
-# payload <event> — a minimal Post* payload for a Bash call.
+# payload <event> — a minimal Post* payload for a Bash call that ran $RAN
+# (RAN="" → a tool_input without a command).
+RAN='pnpm turbo run test'
 payload() {
-  # shellcheck disable=SC2016  # $ev is a jq variable, not a shell one
-  "$REAL_JQ" -nc --arg ev "$1" '{session_id:"s-1", hook_event_name:$ev, tool_name:"Bash",
-    tool_input:{command:"pnpm turbo run test"}, error:"Exit code 144"}'
+  # shellcheck disable=SC2016  # $ev / $c are jq variables, not shell ones
+  "$REAL_JQ" -nc --arg ev "$1" --arg c "$RAN" '{session_id:"s-1", hook_event_name:$ev, tool_name:"Bash",
+    tool_input:(if $c == "" then {} else {command:$c} end), error:"Exit code 144"}'
 }
 
 # run_hook <path> <event> [VAR=value…] — run the hook in a clean env; sets HRC.
@@ -158,12 +160,58 @@ reset_run
 printf '%s\n%s\n' "$EV1" "$EV2" > "$EVENTS"
 run_hook "$STUB_PATH" PostToolUseFailure SWARMERY_RUN_SESSION="$UUID"
 msg=$(ctx)
-n=$(printf '%s\n' "$msg" | grep -c '^swarmery watchdog stopped this command: ')
+n=$(printf '%s\n' "$msg" | grep -c '^swarmery watchdog stopped ')
 if [ "$HRC" -eq 0 ] && [ "$n" = 2 ]; then ok; else bad "two events: two messages" "count $n" "got: $msg"; fi
 case $msg in
   *'workers limit — observed 14 workers, budget 2 workers'*'memory limit — observed 9100 MB, budget 8192 MB'*) ok ;;
   *) bad "two events: both, in file order" "got: $msg" ;;
 esac
+# …and each is worded against the command this call ran: EV1 is it, EV2 is not.
+first=$(printf '%s\n' "$msg" | sed -n 1p)
+second=$(printf '%s\n' "$msg" | sed -n 2p)
+case "$first|$second" in
+  'swarmery watchdog stopped this command: workers limit'*'|swarmery watchdog stopped a command in this session: memory limit'*) ok ;;
+  *) bad "two events: 'this command' only for the call's own command" "got: $msg" ;;
+esac
+
+# ── PostToolUseFailure: whose command was stopped ───────────────────────────
+# A different command than the one this call ran → not "this command".
+reset_run
+printf '%s\n' "$EV1" > "$EVENTS"
+RAN='npm run lint'
+run_hook "$STUB_PATH" PostToolUseFailure SWARMERY_RUN_SESSION="$UUID"
+case "$(ctx)" in
+  'swarmery watchdog stopped a command in this session: workers limit'*) ok ;;
+  *) bad "differing command: 'a command in this session'" "got: $(ctx)" ;;
+esac
+# Surrounding whitespace is not a difference.
+reset_run
+printf '%s\n' "$EV1" > "$EVENTS"
+RAN='  pnpm turbo run test  '
+run_hook "$STUB_PATH" PostToolUseFailure SWARMERY_RUN_SESSION="$UUID"
+case "$(ctx)" in
+  'swarmery watchdog stopped this command: '*) ok ;;
+  *) bad "same command, padded: 'this command'" "got: $(ctx)" ;;
+esac
+# A command the watchdog clipped ("…") matches as a prefix.
+reset_run
+printf '%s\n' '{"limit":"workers","observed":9,"budget":2,"unit":"workers","command":"pnpm turbo run te…","rerun":"x"}' > "$EVENTS"
+RAN='pnpm turbo run test --filter=web'
+run_hook "$STUB_PATH" PostToolUseFailure SWARMERY_RUN_SESSION="$UUID"
+case "$(ctx)" in
+  'swarmery watchdog stopped this command: '*) ok ;;
+  *) bad "clipped event command: prefix match → 'this command'" "got: $(ctx)" ;;
+esac
+# No command in the payload → nothing to compare: "this command".
+reset_run
+printf '%s\n' "$EV2" > "$EVENTS"
+RAN=''
+run_hook "$STUB_PATH" PostToolUseFailure SWARMERY_RUN_SESSION="$UUID"
+case "$(ctx)" in
+  'swarmery watchdog stopped this command: memory limit'*) ok ;;
+  *) bad "no command in payload: 'this command'" "got: $(ctx)" ;;
+esac
+RAN='pnpm turbo run test'
 
 # ── malformed line → raw line, the good one still formatted ─────────────────
 reset_run

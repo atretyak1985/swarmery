@@ -100,12 +100,27 @@ raw_out() {
 command -v jq >/dev/null 2>&1 || { raw_out; exit 0; }
 
 # One message per line; a line that is not an event object passes through raw.
-out=$(jq -Rsc --arg ev "$event" --arg what "$what" --arg tail "$tail_text" --arg settings "$settings" '
+# On PostToolUseFailure an event whose command is not the one this call ran
+# (another call stopped in parallel, a background command) says "a command in
+# this session", not "this command". The watchdog clips a long command with a
+# trailing "…", so a clipped one is compared as a prefix.
+out=$(jq -Rsc --arg ev "$event" --arg what "$what" --arg tail "$tail_text" --arg settings "$settings" \
+  --arg payload "$payload" '
   def unit($u): if ($u | type) == "string" and $u != "" then " " + $u else "" end;
+  def trim: sub("^\\s+"; "") | sub("\\s+$"; "");
+  ($payload | try (fromjson | .tool_input.command) catch null) as $ran
+  | def other($c):
+      $ev == "PostToolUseFailure"
+      and ($c | type) == "string" and ($c | trim) != ""
+      and ($ran | type) == "string" and ($ran | trim) != ""
+      and (($c | trim) as $s | ($ran | trim) as $r
+           | if ($s | endswith("…")) then ($r | startswith($s | rtrimstr("…")) | not)
+             else $r != $s end);
   [ split("\n")[] | gsub("\r"; "") | select(test("\\S")) | . as $raw
     | (try fromjson catch null) as $e
     | if ($e | type) == "object" and ($e.limit | type) == "string" then
-        "swarmery watchdog stopped \($what): \($e.limit) limit — observed \($e.observed)\(unit($e.unit)), budget \($e.budget)\(unit($e.unit)). \($tail) Rerun within the limit: \($e.rerun // "run it with fewer workers"). "
+        (if other($e.command) then "a command in this session" else $what end) as $what
+        | "swarmery watchdog stopped \($what): \($e.limit) limit — observed \($e.observed)\(unit($e.unit)), budget \($e.budget)\(unit($e.unit)). \($tail) Rerun within the limit: \($e.rerun // "run it with fewer workers"). "
         + (if ($e.command | type) == "string" and $e.command != "" then "Stopped command: \($e.command[0:300]). " else "" end)
         + $settings
       else
