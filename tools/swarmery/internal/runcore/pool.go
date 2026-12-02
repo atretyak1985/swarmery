@@ -153,6 +153,31 @@ func (s *Slots) Reserve(req Request) (Grant, func(), error) {
 	return s.commit(led, sl)
 }
 
+// RequestFunc builds the admission request for one session kind from the live
+// settings: the kind's share (or override, a phase document's own ask) and the
+// enforced budget that goes with it. Key, UUID and Cancel are the engine's to
+// fill. The daemon wires poolcfg.Snapshot.Request through it; an engine with
+// none (every hermetic unit test) admits the way TryAcquire does.
+type RequestFunc func(kind string, override *Share) Request
+
+// RequestFor is build's request for kind, with key, uuid and cancel filled. A
+// nil build gives TryAcquire's request — kind default, the current
+// Limits.DefaultShare, counted against the cap, source SourceDefault — so a
+// Reserve of it admits exactly what TryAcquire would.
+func (s *Slots) RequestFor(build RequestFunc, kind, key, uuid string, cancel context.CancelFunc) Request {
+	var req Request
+	if build != nil {
+		req = build(kind, nil)
+	} else {
+		s.mu.Lock()
+		share := s.limitsLocked().DefaultShare
+		s.mu.Unlock()
+		req = Request{Kind: KindDefault, Share: share, CountsCap: true, Source: SourceDefault}
+	}
+	req.Key, req.UUID, req.Cancel = key, uuid, cancel
+	return req
+}
+
 // CanAdmit reports whether Reserve(req) would succeed right now, recording
 // nothing — not even a refusal. Advisory only: Reserve is the race-free
 // authority.

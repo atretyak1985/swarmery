@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 )
 
 // Profile is one kind's share of the pool. 0 is "reserve none" for a kind that
@@ -58,6 +60,73 @@ func (s Snapshot) Share(kind string) Profile {
 		return p
 	}
 	return s.Profiles[KindDefault]
+}
+
+// Limits is the snapshot as the pool reads it at every admission
+// (runcore.Slots.SetLimits): the session cap, both pool sizes with their Off
+// flags, and the default kind's share — what TryAcquire and Adopt reserve.
+// Pure: it reads the snapshot and nothing else.
+func (s Snapshot) Limits() runcore.Limits {
+	def := s.Share(KindDefault)
+	return runcore.Limits{
+		MaxSessions:  s.MaxSessions,
+		Workers:      s.PoolWorkers,
+		MemMB:        s.PoolMemMB,
+		WorkersOff:   s.WorkersOff,
+		MemOff:       s.MemOff,
+		DefaultShare: runcore.Share{Workers: offOr(s.WorkersOff, def.Workers), MemMB: offOr(s.MemOff, def.MemMB)},
+	}
+}
+
+// Source labels of a request built here: the kind's profile, or a phase
+// document's own **Resources:** ask.
+const (
+	sourceProfilePrefix = "profile:"
+	SourcePhaseDoc      = "phase-doc"
+)
+
+// Request is one admission for kind (runcore.RequestFunc): the share it
+// reserves — kind's profile, or override when a phase document asked for its
+// own — and the budget it is held to. A resource whose rule is off reserves
+// none of it and enforces none of it. The worker budget is never below one
+// while the rule is on: a profile that reserves no worker (orchestrator,
+// planning) still runs with one, unreserved (README A-5). Key, UUID and Cancel
+// are left for the engine.
+func (s Snapshot) Request(kind string, override *runcore.Share) runcore.Request {
+	share := runcore.Share(s.Share(kind))
+	source := sourceProfilePrefix + kind
+	var requested *runcore.Share
+	if override != nil {
+		share = *override
+		source = SourcePhaseDoc
+		r := *override
+		requested = &r
+	}
+	share.Workers = offOr(s.WorkersOff, share.Workers)
+	share.MemMB = offOr(s.MemOff, share.MemMB)
+	req := runcore.Request{
+		Kind:        kind,
+		Share:       share,
+		CountsCap:   true,
+		BudgetMemMB: share.MemMB,
+		Requested:   requested,
+		Source:      source,
+	}
+	if !s.WorkersOff {
+		req.BudgetWorkers = max(1, share.Workers)
+	}
+	if !s.CmdTimeoutOff {
+		req.CmdTimeout = s.CmdTimeout
+	}
+	return req
+}
+
+// offOr is 0 when the rule is off, n otherwise.
+func offOr(off bool, n int) int {
+	if off {
+		return 0
+	}
+	return n
 }
 
 // Value returns key's row.

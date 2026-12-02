@@ -2,13 +2,14 @@
 // set of keys, the value in force for each (stored > env > default), bounds
 // validation, a change log and a machine-computed recommended preset.
 //
-// Nothing in the daemon reads these settings yet; with no row stored the
-// resolved values are exactly what runcore's session budget computes today
-// (the compatibility floor, README A-3).
+// The daemon's run pool reads its limits from Snapshot.Limits and every
+// engine's admission from Snapshot.Request; with no row stored the resolved
+// values are exactly what runcore's session budget computes (the compatibility
+// floor, README A-3).
 //
-// The package imports neither runcore nor any engine, so runcore can depend on
-// it later without a cycle; the env names below mirror runcore's constants and
-// a test pins them together.
+// The package imports runcore for the pool's types (Limits, Share, Request) and
+// no engine; runcore must never import it back. The env names below mirror
+// runcore's constants and a test pins them together.
 package poolcfg
 
 import "time"
