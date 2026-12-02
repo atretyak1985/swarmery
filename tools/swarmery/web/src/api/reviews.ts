@@ -7,7 +7,7 @@
 // render their empty state offline.
 
 import { MOCK } from '../api';
-import type { GuardSummary } from './types';
+import type { GraderInputs, GuardSummary } from './types';
 import { apiFetch } from '../lib/dashboardSession';
 
 export type ReviewScope = 'phase' | 'plan';
@@ -38,6 +38,8 @@ export interface Review {
   findings: string;
   /** 0 for the first review of a run, 1 for the review of its fix re-run. */
   fixRound: number;
+  /** What the reviewer was shown; `{}` when not recorded, absent from an older daemon. */
+  inputs?: GraderInputs;
   costUsd: number | null;
   treeBefore: string;
   treeAfter: string;

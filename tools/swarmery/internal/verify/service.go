@@ -365,6 +365,7 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 		// ExtraDenied (a phase target's lent-doc Read rules) rides the same flag.
 		DisallowedTools: append(DaemonDenyPatterns(s.Cfg.DaemonPort), t.ExtraDenied...),
 	}
+	s.recordInputs(runID, t.Inputs, spec, base)
 	run, rerr := s.Run.Run(ctx, spec)
 	if rerr != nil {
 		// Process never ran (PATH miss/fork failure) → INCONCLUSIVE.
@@ -448,6 +449,7 @@ func (s *Service) VerifyPhase(ctx context.Context, req runcore.PhaseVerifyReques
 		FocusHint:    req.FocusHint,
 		ProjectPath:  req.ProjectPath,
 		ExtraDenied:  req.ExtraDenied,
+		Inputs:       req.Inputs,
 		Strictness:   StrictnessFromMode(req.Mode),
 		// The row may have been re-keyed (archive, doc rename) while grading ran;
 		// stampPhaseVerdict follows the run branch onto its successor.
@@ -591,6 +593,22 @@ func (s *Service) linkVerifySession(runID int64, uuid string) {
 	if _, err := s.DB.Exec(
 		`UPDATE verification_runs SET verify_session_uuid=? WHERE id=?`, uuid, runID); err != nil {
 		log.Printf("error: verify: link verify session (run %d): %v", runID, err)
+	}
+}
+
+// recordInputs completes what the target knew of the verifier's inputs with what
+// only the engine knows — the model, the diff base the prompt names and the
+// prompt's sha256 — and stores it on the run row (migration 0139). A target that
+// carries no inputs (V == 0: every board card) leaves the row's '{}'. Best-effort,
+// like linkVerifySession: a lost record must not stop the grading.
+func (s *Service) recordInputs(runID int64, in runcore.GraderInputs, spec RunSpec, base string) {
+	if in.V == 0 {
+		return
+	}
+	in.Model, in.DiffBase, in.PromptSHA256 = spec.Model, base, runcore.SHA256Hex(spec.Prompt)
+	if _, err := s.DB.Exec(
+		`UPDATE verification_runs SET inputs_json=? WHERE id=?`, in.JSON(), runID); err != nil {
+		log.Printf("error: verify: record grader inputs (run %d): %v", runID, err)
 	}
 }
 

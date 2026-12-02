@@ -479,6 +479,7 @@ func (s *Service) reverifyBody(phaseID int64, info phaseInfo, acq worktree.Acqui
 		Prompt:      verifierContract(string(doc)),
 		ProjectPath: info.ProjectPath,
 		ExtraDenied: lentDocDenials(info.DocPath),
+		Inputs:      verifierInputs(string(doc), ""),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d reverify: %v", phaseID, err)
 		return

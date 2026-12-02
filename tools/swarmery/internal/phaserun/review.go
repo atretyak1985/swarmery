@@ -14,6 +14,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/workaround"
@@ -448,6 +449,9 @@ type reviewOutcome struct {
 	fullDiff bool
 	// guard is the run's guard check, recorded as phase_reviews.guard_json.
 	guard GuardResult
+	// inputs is what the reviewer was shown, recorded as phase_reviews.inputs_json
+	// (migration 0139). The zero value ("{}") for a review that never started.
+	inputs runcore.GraderInputs
 }
 
 // reviewerBlock is the last parsable `kind: review` block of the reviewer's
@@ -502,6 +506,9 @@ func (s *Service) reviewCycle(phaseID int64, info phaseInfo, acq worktree.Acquir
 	second := !manual && fixRound == 1
 	out := s.recoveredReview(phaseID, info, acq, reviewRound, second, guard)
 	out.guard = guard
+	if out.inputs.V != 0 {
+		out.inputs.Round, out.inputs.Manual = reviewRound, manual
+	}
 
 	// D20 first: an incomplete review is never a PASS or a FAIL of record.
 	rawVerdict := out.verdict
@@ -647,19 +654,40 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 
 	o.sessionUUID = s.UUID()
 	s.parkReviewSession(phaseID, o.sessionUUID)
-	var prompt string
+	var (
+		prompt  string
+		summary = guard.Summary()
+		hints   graderHints
+		in      = runcore.GraderInputs{V: runcore.GraderInputsVersion, Grader: runcore.GraderReview, Model: reviewModel}
+	)
+	hints.guardSummary = strings.TrimSpace(summary) != ""
 	if second {
 		brief := s.buildRound2Brief(phaseID, info, acq, reviewRound-1, o.treeBefore)
 		o.prior, o.fullDiff = brief.findings, brief.fullDiff
-		prompt = round2Prompt(guard.Summary(), info.Name, brief, s.DaemonPort, reviewRound)
+		prompt = round2Prompt(summary, info.Name, brief, s.DaemonPort, reviewRound)
+		// The brief replaces the phase doc: nothing of it was shown, so nothing
+		// of it was stripped.
+		in.DocStripped, in.DiffBase = []string{}, brief.diffBase
+		hints.round2Brief = true
 	} else {
 		var runUUID string
 		if s.DB != nil {
 			_, runUUID = s.reviewState(phaseID)
 		}
-		prompt = reviewPrompt(guard.Summary(), info.Name, string(doc), s.reviewDiff(acq.Path, acq.StartPoint), s.DaemonPort, reviewRound,
-			s.lookFirst(phaseID, runUUID), s.checkFirst(phaseID))
+		lookFirst, checkFirst := s.lookFirst(phaseID, runUUID), s.checkFirst(phaseID)
+		clean, stripped := graderDoc(string(doc))
+		in.DocStripped, in.DocSHA256 = stripped, runcore.SHA256Hex(clean)
+		in.DiffBase = strings.TrimSpace(acq.StartPoint)
+		hints.lookFirst = lookFirstSection(lookFirst) != ""
+		hints.checkFirst = strings.TrimSpace(checkFirst) != ""
+		hints.blastRadius = wsingest.ParseBlastRadius(clean) != ""
+		prompt = reviewPrompt(summary, info.Name, string(doc), s.reviewDiff(acq.Path, acq.StartPoint), s.DaemonPort, reviewRound,
+			lookFirst, checkFirst)
 	}
+	in.Hints, in.PromptSHA256 = hints.list(), runcore.SHA256Hex(prompt)
+	// Recorded from here on: the prompt exists, so whatever the reviewer does
+	// next, this is what it was (or would have been) shown.
+	o.inputs = in
 	resolution := claudeacct.Resolve(info.ProjectPath)
 	spec := verify.RunSpec{
 		Prompt:      prompt,
@@ -782,18 +810,19 @@ func (s *Service) setReviewFixRound(phaseID int64, round int) {
 }
 
 // recordReview writes the phase_reviews row, guard_json included (the run's guard
-// check, '{}'-shaped when the run had none to make). Best-effort: a lost record
+// check, '{}'-shaped when the run had none to make) and inputs_json (what the
+// reviewer was shown, '{}' when it never started). Best-effort: a lost record
 // must not change the run's outcome, so a failure is logged.
 func (s *Service) recordReview(phaseID int64, info phaseInfo, runUUID string, round int, started string, o reviewOutcome) {
 	if _, err := s.DB.Exec(`
 		INSERT INTO phase_reviews
 			(scope, phase_id, workspace_task_id, session_uuid, run_session_uuid,
 			 tree_before, tree_after, verdict, detail, findings, fix_round,
-			 started_at, finished_at, guard_json)
-		VALUES ('phase', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			 started_at, finished_at, guard_json, inputs_json)
+		VALUES ('phase', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		phaseID, strconv.FormatInt(info.WorkspaceTaskID, 10), o.sessionUUID, runUUID,
 		o.treeBefore, o.treeAfter, o.verdict, o.detail, o.findings, round,
-		started, s.ts(), guardJSON(o.guard)); err != nil {
+		started, s.ts(), guardJSON(o.guard), o.inputs.JSON()); err != nil {
 		log.Printf("error: phaserun: phase=%d record review: %v", phaseID, err)
 	}
 }
