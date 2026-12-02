@@ -94,6 +94,12 @@ type PhaseVerifyRequest struct {
 	// copies, which still carry the Completion Report the contract (Prompt) was
 	// stripped of. nil adds nothing.
 	ExtraDenied []string
+	// Inputs is the document half of what the verifier is shown (graderDoc's
+	// tags, the doc's sha256, the focus-hint hint); the verify engine completes
+	// it with the model, the diff base and the prompt's sha256 and records it on
+	// the verification_runs row once the verifier is about to start. The zero
+	// value records nothing ("{}").
+	Inputs GraderInputs
 }
 
 // PhaseVerifier grades a finished phase run in place. Declared here for the same

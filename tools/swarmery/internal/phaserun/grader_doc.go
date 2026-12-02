@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 )
 
@@ -41,6 +42,51 @@ const verifierInputNote = "INPUT NOTE: this contract is the phase document witho
 func verifierContract(doc string) string {
 	clean, _ := graderDoc(doc)
 	return verifierInputNote + "\n\n" + clean
+}
+
+// graderHints records which of the prompt's optional parts a grader was given,
+// for runcore.GraderInputs.Hints.
+type graderHints struct {
+	guardSummary, lookFirst, checkFirst, blastRadius, focusHint, round2Brief bool
+}
+
+// list is the hints that were given, in runcore's fixed order; never nil.
+func (h graderHints) list() []string {
+	out := []string{}
+	for _, x := range []struct {
+		on  bool
+		tag string
+	}{
+		{h.guardSummary, runcore.HintGuardSummary},
+		{h.lookFirst, runcore.HintLookFirst},
+		{h.checkFirst, runcore.HintCheckFirst},
+		{h.blastRadius, runcore.HintBlastRadius},
+		{h.focusHint, runcore.HintFocusHint},
+		{h.round2Brief, runcore.HintRound2Brief},
+	} {
+		if x.on {
+			out = append(out, x.tag)
+		}
+	}
+	return out
+}
+
+// verifierInputs is the document half of what the verifier is shown, for
+// PhaseVerifyRequest.Inputs: graderDoc's tags, the sha256 of the doc as shown
+// and whether a focus hint rides the contract. The verify engine adds the model,
+// the diff base and the prompt's sha256 once it has built the prompt.
+func verifierInputs(doc, focusHint string) runcore.GraderInputs {
+	clean, stripped := graderDoc(doc)
+	if stripped == nil {
+		stripped = []string{}
+	}
+	return runcore.GraderInputs{
+		V:           runcore.GraderInputsVersion,
+		Grader:      runcore.GraderVerify,
+		DocStripped: stripped,
+		DocSHA256:   runcore.SHA256Hex(clean),
+		Hints:       graderHints{focusHint: strings.TrimSpace(focusHint) != ""}.list(),
+	}
 }
 
 // graderDoc is the phase doc as a grader (reviewer, verifier) is shown it.

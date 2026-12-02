@@ -1257,6 +1257,7 @@ func (s *Service) verifyRun(phaseID int64, info phaseInfo, acq worktree.Acquired
 		Prompt:          verifierContract(string(doc)),
 		ProjectPath:     info.ProjectPath,
 		ExtraDenied:     lentDocDenials(info.DocPath),
+		Inputs:          verifierInputs(string(doc), ""),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d verify: %v", phaseID, err)
 	}
@@ -1301,6 +1302,7 @@ func (s *Service) surpriseVerifyRun(phaseID int64, sessionUUID string, info phas
 		ProjectPath:     info.ProjectPath,
 		FocusHint:       hint,
 		ExtraDenied:     lentDocDenials(info.DocPath),
+		Inputs:          verifierInputs(string(doc), hint),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d surprise verify: %v", phaseID, err)
 	}
