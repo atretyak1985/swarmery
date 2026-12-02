@@ -71,6 +71,7 @@ func TestAdoptSurvivors_WhoGetsAdopted(t *testing.T) {
 		skip: map[int64]bool{4: true},
 	}
 	slots := NewSlots(1) // deliberately smaller than the number of survivors
+	rec := &reapRecorder{}
 	a := Adopter{
 		Slots:     slots,
 		Tracked:   tr,
@@ -78,6 +79,10 @@ func TestAdoptSurvivors_WhoGetsAdopted(t *testing.T) {
 		ProcAlive: func(int) bool { return true },
 		Poll:      time.Millisecond,
 		Go:        func(fn func()) { go fn() },
+		// Fake pid: the teardown seams MUST be stubbed, or a Stop snapshots and the
+		// watcher reaps the real process that happens to own this pid.
+		Snapshot: rec.snapshot,
+		Reap:     rec.reap,
 	}
 
 	adopted, err := a.AdoptSurvivors()
@@ -112,6 +117,7 @@ func TestAdoptSurvivors_WatcherEndsTheRunOnce(t *testing.T) {
 	slots := NewSlots(2)
 	var alive atomic.Bool
 	alive.Store(true)
+	rec := &reapRecorder{}
 	a := Adopter{
 		Slots:     slots,
 		Tracked:   tr,
@@ -119,6 +125,10 @@ func TestAdoptSurvivors_WatcherEndsTheRunOnce(t *testing.T) {
 		ProcAlive: func(int) bool { return alive.Load() },
 		Poll:      time.Millisecond,
 		Go:        func(fn func()) { go fn() },
+		// Fake pid: the teardown seams MUST be stubbed, or a Stop snapshots and the
+		// watcher reaps the real process that happens to own this pid.
+		Snapshot: rec.snapshot,
+		Reap:     rec.reap,
 	}
 	if _, err := a.AdoptSurvivors(); err != nil {
 		t.Fatal(err)
@@ -155,6 +165,7 @@ func TestAdoptSurvivors_CancelIsRememberedAsCancelled(t *testing.T) {
 	slots := NewSlots(2)
 	var alive atomic.Bool
 	alive.Store(true)
+	rec := &reapRecorder{}
 	a := Adopter{
 		Slots:     slots,
 		Tracked:   tr,
@@ -162,6 +173,10 @@ func TestAdoptSurvivors_CancelIsRememberedAsCancelled(t *testing.T) {
 		ProcAlive: func(int) bool { return alive.Load() },
 		Poll:      time.Millisecond,
 		Go:        func(fn func()) { go fn() },
+		// Fake pid: the teardown seams MUST be stubbed, or a Stop snapshots and the
+		// watcher reaps the real process that happens to own this pid.
+		Snapshot: rec.snapshot,
+		Reap:     rec.reap,
 	}
 	if _, err := a.AdoptSurvivors(); err != nil {
 		t.Fatal(err)
@@ -184,6 +199,12 @@ func TestAdoptSurvivors_CancelIsRememberedAsCancelled(t *testing.T) {
 	if !cancelled[0] {
 		t.Error("the terminal write was not told the run had been cancelled")
 	}
+	// The Stop's tree snapshot went to the seam (pid 99 is fake — the real
+	// procreap.Descendants must never see it), and so did the end-of-run reap.
+	snaps, reaps, _ := rec.state()
+	if !reflect.DeepEqual(snaps, []int{99}) || !reflect.DeepEqual(reaps, []string{"live"}) {
+		t.Errorf("snapshots = %v, reaps = %v; want [99] and [live] through the stubs", snaps, reaps)
+	}
 }
 
 // Something else closing the run out first (a Stop that already stamped, a rescan)
@@ -193,6 +214,7 @@ func TestAdoptSurvivors_ReleasedElsewhereSkipsTheTerminalWrite(t *testing.T) {
 	slots := NewSlots(2)
 	var alive atomic.Bool
 	alive.Store(true)
+	rec := &reapRecorder{}
 	a := Adopter{
 		Slots:     slots,
 		Tracked:   tr,
@@ -200,6 +222,10 @@ func TestAdoptSurvivors_ReleasedElsewhereSkipsTheTerminalWrite(t *testing.T) {
 		ProcAlive: func(int) bool { return alive.Load() },
 		Poll:      time.Millisecond,
 		Go:        func(fn func()) { go fn() },
+		// Fake pid: the teardown seams MUST be stubbed, or a Stop snapshots and the
+		// watcher reaps the real process that happens to own this pid.
+		Snapshot: rec.snapshot,
+		Reap:     rec.reap,
 	}
 	if _, err := a.AdoptSurvivors(); err != nil {
 		t.Fatal(err)
