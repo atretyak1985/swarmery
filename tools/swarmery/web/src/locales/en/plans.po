@@ -832,18 +832,22 @@ msgstr "backfilled"
 msgid "bands & outcome"
 msgstr "bands & outcome"
 
+#: src/pages/plans/graderInputs.ts
+msgid "Blast radius"
+msgstr "Blast radius"
+
 #: src/pages/plans/phaseChips.tsx
 #: src/pages/plans/planModel.ts
 msgid "blocked"
 msgstr "blocked"
 
-#: src/pages/plans/PhaseLedger.tsx
-msgid "blocked · why"
-msgstr "blocked · why"
-
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "blocked · the reason is in the phase doc's Status line"
 msgstr "blocked · the reason is in the phase doc's Status line"
+
+#: src/pages/plans/PhaseLedger.tsx
+msgid "blocked · why"
+msgstr "blocked · why"
 
 #: src/pages/Board.tsx
 #: src/pages/plans/PlansPlace.tsx
@@ -930,6 +934,10 @@ msgstr "changes requested"
 #: src/pages/planning/CostBadge.tsx
 msgid "cheap to change"
 msgstr "cheap to change"
+
+#: src/pages/plans/graderInputs.ts
+msgid "Check first"
+msgstr "Check first"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "checked {checkedAgo}"
@@ -1166,6 +1174,10 @@ msgstr "describe your own direction…"
 msgid "details"
 msgstr "details"
 
+#: src/pages/plans/graderInputs.ts
+msgid "diff from {base}"
+msgstr "diff from {base}"
+
 #: src/pages/planning/RevisionReview.tsx
 #: src/pages/Routines.tsx
 msgid "discard"
@@ -1260,6 +1272,10 @@ msgstr "duration"
 #: src/pages/PlanningMode.tsx
 msgid "e.g. Add a bulk-export button to the reports page that streams a CSV…"
 msgstr "e.g. Add a bulk-export button to the reports page that streams a CSV…"
+
+#: src/pages/plans/graderInputs.ts
+msgid "earlier reviews"
+msgstr "earlier reviews"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "edit"
@@ -1456,6 +1472,10 @@ msgstr "fix →"
 msgid "fix URL (optional)"
 msgstr "fix URL (optional)"
 
+#: src/pages/plans/graderInputs.ts
+msgid "Focus hint"
+msgstr "Focus hint"
+
 #: src/pages/planning/RefineModal.tsx
 msgid "For example: add a phased rollout, cover disaster recovery, and ask about migration risks."
 msgstr "For example: add a phased rollout, cover disaster recovery, and ask about migration risks."
@@ -1523,6 +1543,10 @@ msgstr "guard stopped the run · {id}"
 msgid "guard stopped the run · {id} · {trigger}"
 msgstr "guard stopped the run · {id} · {trigger}"
 
+#: src/pages/plans/graderInputs.ts
+msgid "Guard summary"
+msgstr "Guard summary"
+
 #: src/pages/plans/PlanHeader.tsx
 msgid "hand the whole plan to one agent, headlessly, in an isolated worktree"
 msgstr "hand the whole plan to one agent, headlessly, in an isolated worktree"
@@ -1546,6 +1570,10 @@ msgstr "high — implementation"
 #: src/pages/PlanningMode.tsx
 msgid "high — planning"
 msgstr "high — planning"
+
+#: src/pages/plans/graderInputs.ts
+msgid "hints: {names}"
+msgstr "hints: {names}"
 
 #: src/pages/Board.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
@@ -1615,6 +1643,10 @@ msgstr "inferred session"
 msgid "inline"
 msgstr "inline"
 
+#: src/pages/plans/graderInputs.ts
+msgid "inputs not recorded"
+msgstr "inputs not recorded"
+
 #: src/pages/plans/ReviewFindings.tsx
 msgid "interactive review"
 msgstr "interactive review"
@@ -1638,6 +1670,10 @@ msgstr "invalid cron — need 5 fields"
 #: src/pages/plans/reviewNextStep.ts
 msgid "It already landed; a red check here is informational only."
 msgstr "It already landed; a red check here is informational only."
+
+#: src/pages/plans/graderInputs.ts
+msgid "its forecast"
+msgstr "its forecast"
 
 #: src/pages/PlanningMode.tsx
 msgid "keep the plan card"
@@ -1718,6 +1754,10 @@ msgstr "loading criteria…"
 msgid "loading…"
 msgstr "loading…"
 
+#: src/pages/plans/graderInputs.ts
+msgid "Look first"
+msgstr "Look first"
+
 #: src/pages/plans/PhaseReview.tsx
 msgid "look up a {change} already opened for this phase's run branch"
 msgstr "look up a {change} already opened for this phase's run branch"
@@ -1750,6 +1790,10 @@ msgstr "manual / webhook only"
 #: src/pages/plans/planModel.ts
 msgid "manual check"
 msgstr "manual check"
+
+#: src/pages/plans/graderInputs.ts
+msgid "manual repeat"
+msgstr "manual repeat"
 
 #: src/pages/plans/CriterionLint.tsx
 msgid "Mark [LAND]"
@@ -2981,6 +3025,10 @@ msgstr "risks"
 msgid "Round {round}"
 msgstr "Round {round}"
 
+#: src/pages/plans/graderInputs.ts
+msgid "Round-2 brief"
+msgstr "Round-2 brief"
+
 #: src/pages/Routines.tsx
 msgid "Routines"
 msgstr "Routines"
@@ -3082,6 +3130,10 @@ msgstr "Runs"
 msgid "runs…"
 msgstr "runs…"
 
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "same model as the reviewer"
+msgstr "same model as the reviewer"
+
 #: src/pages/plans/planDetailShell.tsx
 #: src/pages/Routines.tsx
 msgid "Save"
@@ -3102,6 +3154,18 @@ msgstr "saving…"
 #: src/pages/Routines.tsx
 msgid "Saving…"
 msgstr "Saving…"
+
+#: src/pages/plans/graderInputs.ts
+msgid "saw: round-2 brief"
+msgstr "saw: round-2 brief"
+
+#: src/pages/plans/graderInputs.ts
+msgid "saw: the document without {what}"
+msgstr "saw: the document without {what}"
+
+#: src/pages/plans/graderInputs.ts
+msgid "saw: the whole document"
+msgstr "saw: the whole document"
 
 #: src/pages/Routines.tsx
 msgid "schedule"
@@ -3452,6 +3516,10 @@ msgstr "the executor is actively editing this phase doc"
 #: src/pages/plans/PhaseLedger.tsx
 msgid "the executor stopped on purpose and wrote why in the Completion Report — a retry of the same doc stops again; fix what it names in the doc and the retry comes back"
 msgstr "the executor stopped on purpose and wrote why in the Completion Report — a retry of the same doc stops again; fix what it names in the doc and the retry comes back"
+
+#: src/pages/plans/graderInputs.ts
+msgid "the executor's report"
+msgstr "the executor's report"
 
 #: src/pages/plans/forecastStoryModel.ts
 msgid "The forecast named no size, duration or outcome."

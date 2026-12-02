@@ -832,18 +832,22 @@ msgstr "заповнено заднім числом"
 msgid "bands & outcome"
 msgstr "діапазони й результат"
 
+#: src/pages/plans/graderInputs.ts
+msgid "Blast radius"
+msgstr "Зона впливу"
+
 #: src/pages/plans/phaseChips.tsx
 #: src/pages/plans/planModel.ts
 msgid "blocked"
 msgstr "блок"
 
-#: src/pages/plans/PhaseLedger.tsx
-msgid "blocked · why"
-msgstr "заблоковано · чому"
-
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "blocked · the reason is in the phase doc's Status line"
 msgstr "заблоковано · причина в рядку Status документа фази"
+
+#: src/pages/plans/PhaseLedger.tsx
+msgid "blocked · why"
+msgstr "заблоковано · чому"
 
 #: src/pages/Board.tsx
 #: src/pages/plans/PlansPlace.tsx
@@ -930,6 +934,10 @@ msgstr "запитано зміни"
 #: src/pages/planning/CostBadge.tsx
 msgid "cheap to change"
 msgstr "дешево змінити"
+
+#: src/pages/plans/graderInputs.ts
+msgid "Check first"
+msgstr "Перевірити спершу"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "checked {checkedAgo}"
@@ -1166,6 +1174,10 @@ msgstr "опишіть власний варіант…"
 msgid "details"
 msgstr "подробиці"
 
+#: src/pages/plans/graderInputs.ts
+msgid "diff from {base}"
+msgstr "diff від {base}"
+
 #: src/pages/planning/RevisionReview.tsx
 #: src/pages/Routines.tsx
 msgid "discard"
@@ -1260,6 +1272,10 @@ msgstr "тривалість"
 #: src/pages/PlanningMode.tsx
 msgid "e.g. Add a bulk-export button to the reports page that streams a CSV…"
 msgstr "напр. Додати на сторінку звітів кнопку масового експорту, що стримить CSV…"
+
+#: src/pages/plans/graderInputs.ts
+msgid "earlier reviews"
+msgstr "попередніх рев'ю"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "edit"
@@ -1456,6 +1472,10 @@ msgstr "виправлення →"
 msgid "fix URL (optional)"
 msgstr "URL виправлення (необов’язково)"
 
+#: src/pages/plans/graderInputs.ts
+msgid "Focus hint"
+msgstr "Підказка фокусу"
+
 #: src/pages/planning/RefineModal.tsx
 msgid "For example: add a phased rollout, cover disaster recovery, and ask about migration risks."
 msgstr "Наприклад: додати поетапний розкат, покрити аварійне відновлення й запитати про ризики міграції."
@@ -1523,6 +1543,10 @@ msgstr "guard зупинив запуск · {id}"
 msgid "guard stopped the run · {id} · {trigger}"
 msgstr "guard зупинив запуск · {id} · {trigger}"
 
+#: src/pages/plans/graderInputs.ts
+msgid "Guard summary"
+msgstr "Підсумок guard"
+
 #: src/pages/plans/PlanHeader.tsx
 msgid "hand the whole plan to one agent, headlessly, in an isolated worktree"
 msgstr "віддати весь план одному фоновому агенту в ізольованому worktree"
@@ -1546,6 +1570,10 @@ msgstr "high — реалізація"
 #: src/pages/PlanningMode.tsx
 msgid "high — planning"
 msgstr "high — планування"
+
+#: src/pages/plans/graderInputs.ts
+msgid "hints: {names}"
+msgstr "підказки: {names}"
 
 #: src/pages/Board.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
@@ -1615,6 +1643,10 @@ msgstr "виведена сесія"
 msgid "inline"
 msgstr "самостійно"
 
+#: src/pages/plans/graderInputs.ts
+msgid "inputs not recorded"
+msgstr "входи не записано"
+
 #: src/pages/plans/ReviewFindings.tsx
 msgid "interactive review"
 msgstr "інтерактивне рев’ю"
@@ -1638,6 +1670,10 @@ msgstr "хибний cron — потрібно 5 полів"
 #: src/pages/plans/reviewNextStep.ts
 msgid "It already landed; a red check here is informational only."
 msgstr "Це вже приземлилось; червона позначка тут лише інформаційна."
+
+#: src/pages/plans/graderInputs.ts
+msgid "its forecast"
+msgstr "його прогнозу"
 
 #: src/pages/PlanningMode.tsx
 msgid "keep the plan card"
@@ -1718,6 +1754,10 @@ msgstr "завантажуємо критерії…"
 msgid "loading…"
 msgstr "завантаження…"
 
+#: src/pages/plans/graderInputs.ts
+msgid "Look first"
+msgstr "Дивитися спершу"
+
 #: src/pages/plans/PhaseReview.tsx
 msgid "look up a {change} already opened for this phase's run branch"
 msgstr "знайти {change}, уже відкритий для гілки запуску цієї фази"
@@ -1750,6 +1790,10 @@ msgstr "лише вручну / вебхук"
 #: src/pages/plans/planModel.ts
 msgid "manual check"
 msgstr "ручна перевірка"
+
+#: src/pages/plans/graderInputs.ts
+msgid "manual repeat"
+msgstr "ручний повтор"
 
 #: src/pages/plans/CriterionLint.tsx
 msgid "Mark [LAND]"
@@ -2981,6 +3025,10 @@ msgstr "ризики"
 msgid "Round {round}"
 msgstr "Раунд {round}"
 
+#: src/pages/plans/graderInputs.ts
+msgid "Round-2 brief"
+msgstr "Бриф 2-го раунду"
+
 #: src/pages/Routines.tsx
 msgid "Routines"
 msgstr "Рутини"
@@ -3082,6 +3130,10 @@ msgstr "Запуски"
 msgid "runs…"
 msgstr "запуски…"
 
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "same model as the reviewer"
+msgstr "та сама модель, що й у рев'ювера"
+
 #: src/pages/plans/planDetailShell.tsx
 #: src/pages/Routines.tsx
 msgid "Save"
@@ -3102,6 +3154,18 @@ msgstr "збереження…"
 #: src/pages/Routines.tsx
 msgid "Saving…"
 msgstr "Збереження…"
+
+#: src/pages/plans/graderInputs.ts
+msgid "saw: round-2 brief"
+msgstr "бачив: бриф 2-го раунду"
+
+#: src/pages/plans/graderInputs.ts
+msgid "saw: the document without {what}"
+msgstr "бачив: документ без {what}"
+
+#: src/pages/plans/graderInputs.ts
+msgid "saw: the whole document"
+msgstr "бачив: увесь документ"
 
 #: src/pages/Routines.tsx
 msgid "schedule"
@@ -3452,6 +3516,10 @@ msgstr "виконавець активно редагує цей докумен
 #: src/pages/plans/PhaseLedger.tsx
 msgid "the executor stopped on purpose and wrote why in the Completion Report — a retry of the same doc stops again; fix what it names in the doc and the retry comes back"
 msgstr "виконавець зупинився свідомо й пояснив чому у Completion Report — повтор того самого доку зупиниться знову; виправте в доку те, що він називає, і повтор повернеться"
+
+#: src/pages/plans/graderInputs.ts
+msgid "the executor's report"
+msgstr "звіту виконавця"
 
 #: src/pages/plans/forecastStoryModel.ts
 msgid "The forecast named no size, duration or outcome."
