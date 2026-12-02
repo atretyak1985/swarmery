@@ -9,8 +9,8 @@ type TreeStatser interface {
 }
 
 // watchdogStats is the daemon's watchdog; nil until attached (the CLI, tests),
-// which reads as "no stats for any session". The per-session tree-stats
-// endpoint that reads it is a later phase's.
+// which reads as "no stats for any session". sessionProcTree reads it into
+// sessionDTO.procTree (session_proctree.go).
 var watchdogStats TreeStatser
 
 // AttachWatchdog hands the daemon's process-tree watchdog to the API.

@@ -404,8 +404,16 @@ func TestWatchdog_InteractiveSampledOnlyByDefault(t *testing.T) {
 	if got := h.sig.got(); len(got) != 0 {
 		t.Fatalf("an interactive session was signalled without the opt-in: %+v", got)
 	}
-	if st, ok := h.w.Stats(testUUID); !ok || st.Workers != 5 {
+	st, ok := h.w.Stats(testUUID)
+	if !ok || st.Workers != 5 {
 		t.Errorf("interactive stats = %+v %v", st, ok)
+	}
+	// Stats-only: the defaults ride along for display, never as enforcement.
+	if st.Enforced || st.Budgets != (Budgets{Workers: 1}) {
+		t.Errorf("interactive stats enforced=%v budgets=%+v, want stats-only with the defaults", st.Enforced, st.Budgets)
+	}
+	if evs := h.events(testUUID); len(evs) != 0 {
+		t.Errorf("a stats-only session wrote limit events: %+v", evs)
 	}
 	if h.scans != 0 {
 		t.Errorf("interactive sessions carry no tag, yet %d tag scans ran", h.scans)
@@ -437,6 +445,9 @@ func TestWatchdog_InteractiveOptIn(t *testing.T) {
 		t.Fatalf("opted-in interactive session: plans = %+v, want one stop", plans)
 	}
 	assertNoClaude(t, plans)
+	if st, ok := h.w.Stats(testUUID); !ok || !st.Enforced || st.Budgets.Workers != 1 {
+		t.Errorf("opted-in stats = %+v %v, want enforced with workers budget 1", st, ok)
+	}
 }
 
 // A Track wins over the interactive observation of the same uuid, and the
@@ -540,6 +551,9 @@ func TestWatchdog_TrackUntrackStats(t *testing.T) {
 	}
 	h.tick()
 	st, ok := h.w.Stats(testUUID)
+	if !st.Enforced || st.Budgets != (Budgets{}) {
+		t.Errorf("tracked stats enforced=%v budgets=%+v, want the Track budgets", st.Enforced, st.Budgets)
+	}
 	if !ok || st.RSSBytes != (300_000+1_000+50_000+80_000+4*400_000+1_000+80_000+300_000+1_000+200_000)*1024 || !st.SampledAt.Equal(h.now) {
 		t.Fatalf("stats = %+v %v", st, ok)
 	}

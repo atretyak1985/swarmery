@@ -241,6 +241,10 @@ type sessionDTO struct {
 	// process liveness (migration 0009): proc_state and pid, null when untracked.
 	ProcState *string `json:"procState"`
 	ProcPID   *int64  `json:"procPid"`
+	// ProcTree is the process-tree watchdog's latest sample of a running
+	// session's tree (procs, test workers, RSS) with its budgets; omitted when
+	// the session is not running or has no sample. See session_proctree.go.
+	ProcTree *procTreeDTO `json:"procTree,omitempty"`
 	// Manual verdict (migration 0014): success | fail | abandoned; null = not judged.
 	Outcome *string `json:"outcome"`
 	// why: a one-line intent summary derived from the first user turn's prose
@@ -1003,6 +1007,7 @@ func scanSession(scan func(...any) error, s *sessionDTO) error {
 	s.Terminal = term.dto()
 	s.Link = link.dto(time.Now(), s.SessionUUID)
 	s.CacheCold = cold.dto()
+	s.ProcTree = sessionProcTree(s.SessionUUID, s.Status)
 	models.apply(s)
 	if whyRaw.Valid {
 		if w := summarizeWhy(whyRaw.String); w != "" {
