@@ -1,0 +1,8 @@
+{
+  "name": "pnpm-ws",
+  "private": true,
+  "scripts": {
+    "test:all": "pnpm -r test",
+    "lint": "eslint ."
+  }
+}
