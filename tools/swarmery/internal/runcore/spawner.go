@@ -159,8 +159,9 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	// an inherited CLAUDE_CONFIG_DIR for a project EXPLICITLY bound to the default
 	// account, so a config dir baked into the daemon's plist cannot override the
 	// operator's binding. An unbound project gets os.Environ() back untouched.
+	budget := CurrentSessionBudget()
 	pin := CurrentNodePin()
-	cmd.Env = spawnEnv(os.Environ(), spec.Resolution, CurrentSessionBudget(), capFilePath(), pin.Dir)
+	cmd.Env = spawnEnv(os.Environ(), spec.Resolution, budget, capFilePath(), pin.Dir)
 	// The ownership tag (D-7), composed LAST — after spawnEnv's account, scrub and
 	// session-budget layers — so nothing above can drop or replace it: every
 	// process this run starts inherits SWARMERY_RUN_SESSION=<uuid>, which is how
@@ -215,11 +216,16 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 		return groupCancel()
 	}
 
-	// Start + Wait rather than Run: the session_runtime row is written only for
-	// a child that actually started, and before it can finish — a run that never
-	// started has no runtime to record.
+	// Start + Wait rather than Run: between the two the run is registered with the
+	// process-tree watchdog (procbudget), which enforces the same budget the env
+	// above announces — test workers, tree memory, per-command time — on the live
+	// tree. It is removed only after the teardown below. The session_runtime row
+	// is written only for a child that actually started, and before it can
+	// finish — a run that never started has no runtime to record.
+	untrack := func() {}
 	runErr := cmd.Start()
 	if runErr == nil {
+		untrack = trackRun(spec.SessionUUID, cmd.Process.Pid, budget)
 		if rec := runtimeRecorder(); rec != nil {
 			rec(sessionRuntime(spec.SessionUUID, pin, cmd.Env))
 		}
@@ -237,6 +243,7 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	snap := tree
 	treeMu.Unlock()
 	reapSession(r.Engine, spec.SessionUUID, snap)
+	untrack()
 
 	res := &Result{
 		SessionUUID: spec.SessionUUID,
