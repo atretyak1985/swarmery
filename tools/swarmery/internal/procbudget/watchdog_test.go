@@ -227,15 +227,33 @@ func TestWatchdog_WorkersBreachStopsTheHeaviestCommand(t *testing.T) {
 	}
 
 	// The stopped command is still in the table (it is dying): it is never
-	// stopped twice, and the remaining breach needs two fresh samples.
+	// stopped twice, and its workers no longer count — the 1 worker left is
+	// within budget, so the innocent shell 300 is not stopped in its place.
+	for i := 0; i < 3; i++ {
+		h.tick()
+	}
+	if got := h.sig.got(); len(got) != 1 {
+		t.Fatalf("while the first command dies: %d stops, want still 1", len(got))
+	}
+	if st, _ := h.w.Stats(testUUID); st.Workers != 5 {
+		t.Errorf("stats count %d workers, want the real 5 (dying ones included)", st.Workers)
+	}
+
+	// A genuinely new breach — shell 300 grows to three workers — is stopped
+	// after two fresh samples.
+	grown := append(table4(), p(312, 310, 300, 300_000, time.Minute, jestWorker), p(313, 310, 300, 300_000, time.Minute, jestWorker))
+	h.table.set(grown...)
 	h.tick()
 	if got := h.sig.got(); len(got) != 1 {
-		t.Fatalf("after a third sample: %d stops, want still 1", len(got))
+		t.Fatalf("one sample of the new breach: %d stops, want still 1", len(got))
 	}
 	h.tick()
 	plans = h.sig.got()
 	if len(plans) != 2 || plans[1].Procs[len(plans[1].Procs)-1].PID != 300 {
-		t.Fatalf("second stop = %+v, want shell 300 (the next heaviest)", plans)
+		t.Fatalf("second stop = %+v, want shell 300", plans)
+	}
+	if evs := h.events(testUUID); len(evs) != 2 || evs[1].Observed != 3 {
+		t.Errorf("second event = %+v, want observed 3 (the dying command left out)", evs)
 	}
 	assertNoClaude(t, plans)
 }

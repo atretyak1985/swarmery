@@ -320,6 +320,20 @@ func (w *Watchdog) sample(s *session, procs []Proc, byPID map[int]Proc, now time
 	b := s.budgets
 	acted := map[cmdKey]bool{}
 
+	// What the rules judge leaves out a command already being stopped: it is
+	// dying (SIGTERM sent, SIGKILL within Grace), and counting its workers or RSS
+	// again would pin its breach on the next-largest, innocent command.
+	// Every tree member but claude belongs to exactly one command (Commands).
+	var liveWorkers int
+	liveRSSKB := root.RSSKB
+	for _, c := range cmds {
+		if w.handled[keyOf(c.Shell)] {
+			continue
+		}
+		liveWorkers += c.Workers
+		liveRSSKB += c.RSSKB
+	}
+
 	// time: per command that runs a runner, by its shell's age.
 	seen := map[cmdKey]bool{}
 	for _, c := range cmds {
@@ -343,18 +357,18 @@ func (w *Watchdog) sample(s *session, procs []Proc, byPID map[int]Proc, now time
 	}
 
 	// workers: the whole tree against the budget; the command holding the most.
-	w.rule(s, LimitWorkers, b.Workers > 0 && st.Workers > b.Workers, func() {
+	w.rule(s, LimitWorkers, b.Workers > 0 && liveWorkers > b.Workers, func() {
 		c, ok := pick(cmds, acted, w.handled, func(c Command) int64 { return int64(c.Workers) })
 		if !ok || c.Workers == 0 {
-			w.logOnce(s, LimitWorkers, "warning: watchdog: uuid=%s: %d workers > budget %d, but no command holds them — nothing stopped", s.uuid, st.Workers, b.Workers)
+			w.logOnce(s, LimitWorkers, "warning: watchdog: uuid=%s: %d workers > budget %d, but no command holds them — nothing stopped", s.uuid, liveWorkers, b.Workers)
 			return
 		}
-		w.stop(s, c, root, LimitWorkers, int64(st.Workers), int64(b.Workers), "workers", now)
+		w.stop(s, c, root, LimitWorkers, int64(liveWorkers), int64(b.Workers), "workers", now)
 		acted[keyOf(c.Shell)] = true
 	})
 
 	// memory: the whole tree's RSS; the command holding the most.
-	memMB := st.RSSBytes >> 20
+	memMB := liveRSSKB >> 10
 	w.rule(s, LimitMemory, b.MemMB > 0 && memMB > int64(b.MemMB), func() {
 		c, ok := pick(cmds, acted, w.handled, func(c Command) int64 { return c.RSSKB })
 		if !ok || !c.HasRunner() {
