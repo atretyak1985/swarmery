@@ -73,6 +73,24 @@ file, `eval: line N: unexpected EOF` from a delimiter broken by quoting, and
 wrong root. A file has a path, a stack trace that points at it, and a second
 run that behaves the same way.
 
+**Test commands carry limits.** A monorepo-wide or full-suite test command in
+a Verify block or an acceptance criterion is written with explicit limits:
+turbo `--concurrency=1`, nx `--parallel=1`, Jest/Vitest
+`--maxWorkers=${SWARMERY_TEST_WORKERS:-2}`, Playwright `--workers=…`. Split it
+so worker flags never reach `typecheck`/`lint`:
+
+```
+pnpm turbo run typecheck lint --continue
+pnpm turbo run test --concurrency=1 -- --maxWorkers=${SWARMERY_TEST_WORKERS:-2}
+```
+
+No inline `--max-old-space-size` unless the project needs it, and then with a
+note on the session memory budget (`SWARMERY_SESSION_MEM_MB`): heap × processes
+must fit it. The executor runs the phase doc's own command, so an unlimited
+command here starts one worker per core in every session that runs it at once.
+The core `test-worker-budget.sh` hook rewrites such commands where it is
+installed; this rule covers the sessions it does not reach.
+
 **TICK CONTRACT paragraph** (place right before the report-back
 instructions): the platform renders this doc's status and checkboxes live. At
 phase start flip the `Status:` header to `In progress`. The moment a task's
