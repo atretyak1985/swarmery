@@ -200,6 +200,9 @@ func (a Adopter) adopt(c Candidate, pid int) bool {
 	}
 
 	log.Printf("%s: adopted running id=%d uuid=%s pid=%d (survived a daemon restart)", engine, c.ID, c.UUID, pid)
+	// The process-tree watchdog holds an adopted run to the same session budget
+	// as one this daemon spawned — by the pid findRun proved carries the uuid.
+	untrack := trackRun(c.UUID, pid, CurrentSessionBudget())
 	if hooks.Adopted != nil {
 		hooks.Adopted()
 	}
@@ -214,6 +217,7 @@ func (a Adopter) adopt(c Candidate, pid int) bool {
 		snap := tree
 		treeMu.Unlock()
 		a.reap(engine, c.UUID, snap)
+		untrack()
 		// Release by KEY, and read its answer: what matters here is whether the run
 		// was STILL tracked when the pid vanished. Something else closing it out first
 		// (a Stop that already stamped, a rescan) means the terminal write below would

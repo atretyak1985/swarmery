@@ -2549,6 +2549,12 @@ func cmdServe(args []string) error {
 		log.Printf("warning: runcore: %s", w)
 	}
 	log.Print(sessionBudget.LogLine())
+	// The process-tree watchdog enforcing that budget on every live run's tree
+	// (internal/procbudget): installed here, before any engine can spawn or adopt,
+	// so no run starts untracked; its sampling loop starts under the serve
+	// context below.
+	watchdog := newWatchdog(db, sessionBudget)
+	api.AttachWatchdog(watchdog)
 
 	dispatchSvc := dispatch.NewService(
 		db, dispatch.ConfigFromEnv(),
@@ -3037,6 +3043,12 @@ func cmdServe(args []string) error {
 	// Graceful shutdown: SIGINT/SIGTERM → stop tool children, drain HTTP, exit.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Process-tree watchdog: one ps per tick for every tracked session; stops the
+	// one Bash-tool command subtree that keeps a session over its worker, memory
+	// or command-time budget.
+	go watchdog.Run(ctx)
+	log.Print(watchdog.String())
 
 	// Landing status poller (landpoll.go): first pass 30s after boot, then every
 	// landpollEvery, until shutdown.
