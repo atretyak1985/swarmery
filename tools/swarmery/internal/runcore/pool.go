@@ -3,6 +3,7 @@ package runcore
 import (
 	"context"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 )
@@ -27,8 +28,9 @@ const KindDefault = "default"
 const (
 	// SourceDefault is TryAcquire's grant — the current Limits.DefaultShare.
 	SourceDefault = "default"
-	// SourceAdoptedDefault is Adopt's grant until the reservation ledger
-	// (Phase 5) replaces it with the share the run was really admitted with.
+	// SourceAdoptedDefault is Adopt's grant for a run with no open ledger row
+	// (admitted by a daemon older than the ledger, or no ledger set): the current
+	// Limits.DefaultShare. A run with a row is adopted with its recorded grant.
 	SourceAdoptedDefault = "adopted-default"
 )
 
@@ -76,7 +78,7 @@ type Request struct {
 }
 
 // Grant is a recorded admission: the Request minus its Cancel hook, plus when it
-// was admitted and its ledger row (zero until Phase 5 records one).
+// was admitted and its ledger row (zero when the pool has no ledger).
 type Grant struct {
 	Key           string        `json:"key"`
 	UUID          string        `json:"uuid"`
@@ -136,10 +138,19 @@ func (s *Slots) SetLimits(fn func() Limits) {
 //
 // The returned release is idempotent and generation-safe: it frees this grant
 // only while the key still holds it.
+//
+// With a ledger set (SetLedger), the admission is written down after it is
+// recorded in memory, outside the mutex; an admission that could not be written
+// down is refused and leaves nothing behind.
 func (s *Slots) Reserve(req Request) (Grant, func(), error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.reserveLocked(req, s.limitsLocked())
+	sl, err := s.reserveLocked(req, s.limitsLocked())
+	led := s.ledger
+	s.mu.Unlock()
+	if err != nil {
+		return Grant{}, nil, err
+	}
+	return s.commit(led, sl)
 }
 
 // CanAdmit reports whether Reserve(req) would succeed right now, recording
@@ -166,17 +177,114 @@ func (s *Slots) GrantOf(key string) (Grant, bool) {
 }
 
 // BindUUID records the session uuid of the run holding key, for engines that
-// admit before the uuid is known. It reports whether key was held.
+// admit before the uuid is known — on its ledger row too, when it has one (a
+// failure there is logged: the rebuild keys on the slot key, never the uuid). It
+// reports whether key was held.
 func (s *Slots) BindUUID(key, uuid string) bool {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	sl, ok := s.active[key]
 	if !ok {
+		s.mu.Unlock()
 		return false
 	}
 	sl.info.UUID = uuid
 	sl.grant.UUID = uuid
+	id, led := sl.grant.LedgerID, s.ledger
+	s.mu.Unlock()
+	if led != nil && id != 0 {
+		if err := led.BindUUID(id, uuid); err != nil {
+			log.Printf("warning: runcore: pool: bind uuid %s: %v", key, err)
+		}
+	}
 	return true
+}
+
+// SetLedger installs the durable reservation ledger. Set it once, at start-up,
+// before any engine admits or adopts: from then on every grant is written down
+// at admission and closed at release. A pool without a ledger records nothing.
+func (s *Slots) SetLedger(l *Ledger) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ledger = l
+}
+
+// SweepLedger closes every open ledger row whose key is not held in memory, with
+// reason ReleaseRestartSweep, and returns how many it closed. Call it once, after
+// the LAST engine's start-up adoption: a row nobody adopted by then recorded a
+// session that died while the daemon was down. Sweeping earlier would only ever
+// close unheld rows — never a held one — but would close a survivor's row before
+// its engine got to adopt it. Without a ledger it does nothing.
+func (s *Slots) SweepLedger() (int64, error) {
+	s.mu.Lock()
+	led := s.ledger
+	keys := make([]string, 0, len(s.active))
+	for k := range s.active {
+		keys = append(keys, k)
+	}
+	s.mu.Unlock()
+	if led == nil {
+		return 0, nil
+	}
+	return led.CloseAllExcept(keys, ReleaseRestartSweep)
+}
+
+// commit is an admission's durable half, run OUTSIDE the mutex once sl is held
+// in memory: it writes the ledger row, or — when that fails — frees sl and
+// refuses the admission, so an admission that could not be written down leaves
+// nothing behind. Without a ledger it only hands out the release.
+func (s *Slots) commit(led *Ledger, sl *slot) (Grant, func(), error) {
+	key := sl.grant.Key
+	release := func() { s.releaseSlot(key, sl) }
+	s.mu.Lock()
+	g := copyGrant(sl.grant)
+	s.mu.Unlock()
+	if led == nil {
+		return g, release, nil
+	}
+	if err := s.record(led, sl, &g); err != nil {
+		release()
+		return Grant{}, nil, fmt.Errorf("runcore: pool: admission of %s refused, reservation not recorded: %w", key, err)
+	}
+	return g, release, nil
+}
+
+// record writes g (sl's grant) as an open ledger row and attaches its id to sl.
+// If sl was released while the row was being written, nobody else will close the
+// row, so it is closed here; a uuid bound meanwhile is written through.
+func (s *Slots) record(led *Ledger, sl *slot, g *Grant) error {
+	if err := led.Open(g); err != nil {
+		return err
+	}
+	key := g.Key
+	s.mu.Lock()
+	held := s.active[key] == sl
+	if held {
+		sl.grant.LedgerID = g.LedgerID
+	}
+	uuid := sl.grant.UUID
+	s.mu.Unlock()
+	switch {
+	case !held:
+		s.closeRow(led, key, g.LedgerID)
+	case uuid != g.UUID:
+		if err := led.BindUUID(g.LedgerID, uuid); err != nil {
+			log.Printf("warning: runcore: pool: bind uuid %s: %v", key, err)
+		}
+		g.UUID = uuid
+	}
+	return nil
+}
+
+// closeRow closes a released grant's ledger row. A failure is logged, never
+// returned: the session is gone either way, and the next start-up sweep closes
+// the row.
+func (s *Slots) closeRow(led *Ledger, key string, id int64) {
+	if led == nil || id == 0 {
+		return
+	}
+	if err := led.Close(id, ReleaseExit); err != nil {
+		log.Printf("warning: runcore: pool: release %s: %v (the next start-up sweep closes it)", key, err)
+	}
 }
 
 // Usage snapshots the pool: the limits as read now, the sums over live grants,
@@ -205,10 +313,11 @@ func (s *Slots) limitsLocked() Limits {
 	return s.base
 }
 
-// reserveLocked is Reserve against limits already read for this admission.
-func (s *Slots) reserveLocked(req Request, lim Limits) (Grant, func(), error) {
+// reserveLocked is Reserve's in-memory half, against limits already read for
+// this admission. The caller commits the returned slot (commit) after unlocking.
+func (s *Slots) reserveLocked(req Request, lim Limits) (*slot, error) {
 	if _, busy := s.active[req.Key]; busy {
-		return Grant{}, nil, ErrBusy
+		return nil, ErrBusy
 	}
 	req = normalize(req)
 	if short := s.shortLocked(req, lim); short != nil {
@@ -220,10 +329,9 @@ func (s *Slots) reserveLocked(req Request, lim Limits) (Grant, func(), error) {
 			Free:      short.Free,
 			Requested: short.Requested,
 		})
-		return Grant{}, nil, short
+		return nil, short
 	}
-	g, release := s.insertLocked(req)
-	return g, release, nil
+	return s.insertLocked(req), nil
 }
 
 // reserved is the sum over live grants, derived by walking the active map: a

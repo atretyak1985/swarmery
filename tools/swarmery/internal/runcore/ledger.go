@@ -1,0 +1,160 @@
+package runcore
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// The reservation ledger (A-8). Sessions outlive a daemon restart — each runs in
+// its own process group — but the pool's in-memory map does not. Every admission
+// therefore writes one session_reservations row the moment it is granted and
+// closes it when the session lets go; on start-up Slots.Adopt reads the OPEN row
+// for a survivor's key back, so the survivor keeps exactly the share and budget it
+// was admitted with, and Slots.SweepLedger closes the rows nobody adopted.
+//
+// Closed rows are history: nothing here ever deletes one.
+
+// Ledger release reasons.
+const (
+	// ReleaseExit is a session that let go of its reservation (its release ran).
+	ReleaseExit = "exit"
+	// ReleaseRestartSweep is an open row no engine adopted after a restart: the
+	// session it recorded died while the daemon was down.
+	ReleaseRestartSweep = "restart-sweep"
+)
+
+// Ledger is the durable record of pool reservations, over the daemon's store.
+// Every method is one statement; none is ever called under the pool mutex.
+type Ledger struct {
+	db *sql.DB
+}
+
+// NewLedger returns the ledger over db (migrated through 0141).
+func NewLedger(db *sql.DB) *Ledger { return &Ledger{db: db} }
+
+// ledgerTime is how admitted_at / released_at are written: UTC, nanoseconds kept
+// so a rebuilt grant carries the admission instant it was given.
+func ledgerTime(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
+
+// Open records g as an open reservation and sets g.LedgerID. The partial unique
+// index refuses a second open row for one key: a key is held by one run at a time.
+func (l *Ledger) Open(g *Grant) error {
+	var reqW, reqM any
+	if g.Requested != nil {
+		reqW, reqM = g.Requested.Workers, g.Requested.MemMB
+	}
+	admitted := g.AdmittedAt
+	if admitted.IsZero() {
+		admitted = time.Now()
+	}
+	res, err := l.db.Exec(`INSERT INTO session_reservations
+		(slot_key, session_uuid, kind, workers, mem_mb, budget_workers, budget_mem_mb,
+		 cmd_timeout_s, requested_workers, requested_mem_mb, share_source, counts_cap, admitted_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		g.Key, g.UUID, g.Kind, g.Share.Workers, g.Share.MemMB, g.BudgetWorkers, g.BudgetMemMB,
+		int64(g.CmdTimeout/time.Second), reqW, reqM, g.Source, boolInt(g.CountsCap), ledgerTime(admitted))
+	if err != nil {
+		return fmt.Errorf("ledger: open %s: %w", g.Key, err)
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("ledger: open %s: %w", g.Key, err)
+	}
+	g.LedgerID = id
+	return nil
+}
+
+// Close marks row id released with reason. Idempotent: a row already closed keeps
+// its first released_at and reason.
+func (l *Ledger) Close(id int64, reason string) error {
+	if _, err := l.db.Exec(`UPDATE session_reservations SET released_at = ?, release_reason = ?
+		WHERE id = ? AND released_at IS NULL`, ledgerTime(time.Now()), reason, id); err != nil {
+		return fmt.Errorf("ledger: close %d: %w", id, err)
+	}
+	return nil
+}
+
+// BindUUID records the session uuid on row id, for engines that admit before the
+// uuid is known.
+func (l *Ledger) BindUUID(id int64, uuid string) error {
+	if _, err := l.db.Exec(`UPDATE session_reservations SET session_uuid = ? WHERE id = ?`, uuid, id); err != nil {
+		return fmt.Errorf("ledger: bind uuid %d: %w", id, err)
+	}
+	return nil
+}
+
+// OpenByKey returns the open reservation for key, if there is one.
+func (l *Ledger) OpenByKey(key string) (Grant, bool, error) {
+	return l.one(`WHERE slot_key = ? AND released_at IS NULL`, key)
+}
+
+// ByUUID returns the latest reservation recorded for a session uuid, open or
+// closed — what the session was admitted with, after the fact.
+func (l *Ledger) ByUUID(uuid string) (Grant, bool, error) {
+	return l.one(`WHERE session_uuid = ? ORDER BY id DESC LIMIT 1`, uuid)
+}
+
+// CloseAllExcept closes every open row whose key is not in keys, with reason, and
+// returns how many it closed. An empty keys closes every open row.
+func (l *Ledger) CloseAllExcept(keys []string, reason string) (int64, error) {
+	q := `UPDATE session_reservations SET released_at = ?, release_reason = ? WHERE released_at IS NULL`
+	args := []any{ledgerTime(time.Now()), reason}
+	if len(keys) > 0 {
+		q += ` AND slot_key NOT IN (?` + strings.Repeat(",?", len(keys)-1) + `)`
+		for _, k := range keys {
+			args = append(args, k)
+		}
+	}
+	res, err := l.db.Exec(q, args...)
+	if err != nil {
+		return 0, fmt.Errorf("ledger: sweep: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("ledger: sweep: %w", err)
+	}
+	return n, nil
+}
+
+// one reads a single row selected by where into a Grant.
+func (l *Ledger) one(where string, args ...any) (Grant, bool, error) {
+	var (
+		g          Grant
+		timeoutS   int64
+		reqW, reqM sql.NullInt64
+		countsCap  int
+		admitted   string
+	)
+	err := l.db.QueryRow(`SELECT id, slot_key, session_uuid, kind, workers, mem_mb,
+		budget_workers, budget_mem_mb, cmd_timeout_s, requested_workers, requested_mem_mb,
+		share_source, counts_cap, admitted_at
+		FROM session_reservations `+where, args...).Scan(
+		&g.LedgerID, &g.Key, &g.UUID, &g.Kind, &g.Share.Workers, &g.Share.MemMB,
+		&g.BudgetWorkers, &g.BudgetMemMB, &timeoutS, &reqW, &reqM,
+		&g.Source, &countsCap, &admitted)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Grant{}, false, nil
+	}
+	if err != nil {
+		return Grant{}, false, fmt.Errorf("ledger: read: %w", err)
+	}
+	g.CmdTimeout = time.Duration(timeoutS) * time.Second
+	g.CountsCap = countsCap != 0
+	if reqW.Valid || reqM.Valid {
+		g.Requested = &Share{Workers: int(reqW.Int64), MemMB: int(reqM.Int64)}
+	}
+	if t, perr := time.Parse(time.RFC3339Nano, admitted); perr == nil {
+		g.AdmittedAt = t
+	}
+	return g, true, nil
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
