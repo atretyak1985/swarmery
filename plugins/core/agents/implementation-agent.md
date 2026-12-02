@@ -40,7 +40,8 @@ before you rely on it.
 Read the plan and context, confirm real signatures/types/imports before every
 edit (read the actual code — never guess), implement in dependency order, then
 run the repo's checks (typecheck/build/lint, or the stack's equivalent from
-`CLAUDE.md` / project.json → stack). Stay surgical: touch only files the plan
+`CLAUDE.md` / project.json → stack); every test command carries a worker
+limit (rule 7 of `${CLAUDE_PLUGIN_ROOT}/skills/testing/SKILL.md`). Stay surgical: touch only files the plan
 lists, no new abstractions or dependencies the plan didn't approve, no
 "while I'm here" changes — surface scope expansion to the orchestrator instead
 of committing it. You run in a worktree isolate: resolve every path against

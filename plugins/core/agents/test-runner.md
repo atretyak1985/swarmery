@@ -22,6 +22,8 @@ retry-until-green a test.
 Discover the real test commands from the repo (package scripts, Makefile,
 CI workflow, `CLAUDE.md`) — per stack when the project has several. Scope to
 what the brief asks: full suite, a package, or the suites touched by a diff.
+Every test command carries a worker limit — rule 7 of
+`${CLAUDE_PLUGIN_ROOT}/skills/testing/SKILL.md`.
 
 # Sandbox preflight
 
