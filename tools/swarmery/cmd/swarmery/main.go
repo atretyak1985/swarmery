@@ -83,6 +83,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/playbooks"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plugindrift"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/pprofopt"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procwatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/prune"
@@ -2555,6 +2556,10 @@ func cmdServe(args []string) error {
 		log.Printf("warning: runcore: %s", w)
 	}
 	log.Print(sessionBudget.LogLine())
+	// The resource-pool settings (internal/poolcfg: stored > env > default),
+	// resolved once on the same machine facts. Only the dashboard's settings
+	// routes read them for now: no engine, slot or watchdog does yet.
+	attachResourceSettings(db, totalRAM)
 	// The process-tree watchdog enforcing that budget on every live run's tree
 	// (internal/procbudget): installed here, before any engine can spawn or adopt,
 	// so no run starts untracked; its sampling loop starts under the serve
@@ -3443,4 +3448,56 @@ func cmdWorktrees(args []string) error {
 	fmt.Printf("worktrees %s: inspected %d, removed %d, salvaged %d, kept %d, skipped %d, errors %d, plugin records %d\n",
 		mode, res.Inspected, res.Removed, res.Salvaged, res.Kept, res.Skipped, res.Errors, res.PluginRecords)
 	return nil
+}
+
+// attachResourceSettings builds the resource-pool settings resolver on this
+// machine (runtime.NumCPU and the RAM serve already read; 0 = unknown), hands
+// it to the API and logs the values in force. A failure leaves the settings
+// routes answering 503 and changes nothing else: no engine reads them yet.
+func attachResourceSettings(db *sql.DB, totalRAMMB int) {
+	m, _ := poolcfg.Detect(func() (int, error) { return totalRAMMB, nil })
+	res, err := poolcfg.New(db, m, os.Getenv)
+	if err != nil {
+		log.Printf("warning: resource settings unavailable: %v", err)
+		return
+	}
+	snap := res.Effective()
+	for _, w := range snap.Warnings {
+		log.Printf("warning: resource settings: %s", w)
+	}
+	log.Print(resourceSettingsLogLine(snap))
+	api.AttachResourcePool(res)
+}
+
+// resourceSettingsLogLine is the start-up summary of the resource settings:
+//
+//	resource settings: sessions=4 pool=8w/12288MB share=2w/3072MB timeout=30m0s (stored=0 env=1)
+//
+// share is the default profile; a rule that is off prints "off".
+func resourceSettingsLogLine(s poolcfg.Snapshot) string {
+	val := func(key string) string {
+		v, _ := s.Value(key)
+		return v.Effective
+	}
+	unit := func(v, suffix string) string {
+		if v == "off" {
+			return v
+		}
+		return v + suffix
+	}
+	stored, env := 0, 0
+	for _, v := range s.Values {
+		switch v.Source {
+		case poolcfg.SourceStored:
+			stored++
+		case poolcfg.SourceEnv:
+			env++
+		}
+	}
+	return fmt.Sprintf("resource settings: sessions=%s pool=%s/%s share=%s/%s timeout=%s (stored=%d env=%d)",
+		val(poolcfg.KeySessionsMax),
+		unit(val(poolcfg.KeyPoolWorkers), "w"), unit(val(poolcfg.KeyPoolMemMB), "MB"),
+		unit(val(poolcfg.ProfileWorkersKey(poolcfg.KindDefault)), "w"),
+		unit(val(poolcfg.ProfileMemKey(poolcfg.KindDefault)), "MB"),
+		val(poolcfg.KeyCmdTimeout), stored, env)
 }
