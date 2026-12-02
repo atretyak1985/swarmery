@@ -3,6 +3,8 @@ package verify
 import (
 	"strconv"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 )
 
 // Target kinds — the prefix of a Target.Key, and the only two surfaces this
@@ -85,6 +87,12 @@ type Target struct {
 	// daemon-API rules — a phase target's Read rules for the doc copies that still
 	// carry what its contract was stripped of. nil (every card) adds nothing.
 	ExtraDenied []string
+	// Inputs is what the caller knows of what the verifier is shown (a phase:
+	// graderDoc's tags, the doc's sha256, the focus-hint hint). VerifyTarget adds
+	// the model, the diff base and the prompt's sha256 and writes it to
+	// verification_runs.inputs_json once the verifier is about to start. The zero
+	// value (every board card) records nothing: the row keeps '{}'.
+	Inputs runcore.GraderInputs
 	// Strictness is the bar the prompt is built at. strictnessOff makes VerifyTarget
 	// a no-op before any row is written (nothing graded, nothing stamped).
 	Strictness Strictness
