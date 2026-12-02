@@ -434,7 +434,7 @@ if [ -s "$JQLOG" ]; then ok; else bad "jq stub saw no call for 'npm test' — th
 
 # ══ the hook: payload in, JSON / exit code out ═══════════════════════════════
 # HOOK overrides the hook path (default: the plugin's hook). Each case runs the
-# hook as Claude Code does — a fresh /bin/bash, the payload on stdin — with an
+# hook as Claude Code does — executed through its shebang, the payload on stdin — with an
 # environment built from nothing but what the case names, so the operator's
 # SWARMERY_* / NODE_OPTIONS never decide a case.
 HOOK="${HOOK:-$ROOT/plugins/core/hooks/test-worker-budget.sh}"
@@ -470,7 +470,7 @@ payload() {
 hook_run() {
   local p="$1"
   shift
-  printf '%s' "$p" | env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" "$@" /bin/bash "$HOOK" >"$HOUT" 2>"$HERR"
+  printf '%s' "$p" | env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" "$@" "$HOOK" >"$HOUT" 2>"$HERR"
   HRC=$?
 }
 
@@ -604,7 +604,7 @@ fi
 # ── fail-open: an internal error never blocks ────────────────────────────────
 mkdir -p "$TESTDIR/nojq"
 for t in cat grep; do ln -sf "$(command -v "$t")" "$TESTDIR/nojq/$t"; done
-printf '%s' "$(payload jest)" | env -i HOME="$HOME" PATH="$TESTDIR/nojq" SWARMERY_TEST_WORKERS=2 /bin/bash "$HOOK" >"$HOUT" 2>"$HERR"
+printf '%s' "$(payload jest)" | env -i HOME="$HOME" PATH="$TESTDIR/nojq" SWARMERY_TEST_WORKERS=2 "$HOOK" >"$HOUT" 2>"$HERR"
 HRC=$?
 if [ "$HRC" -eq 0 ] && [ ! -s "$HOUT" ] && grep -q 'jq not found' "$HERR"; then ok; else bad "no jq: fail open" "exit $HRC" "err: $(cat "$HERR")"; fi
 expect_silent "a payload that is not JSON: fail open" 'jest {not json' SWARMERY_TEST_WORKERS=2
