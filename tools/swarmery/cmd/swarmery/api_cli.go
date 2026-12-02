@@ -16,11 +16,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	pathpkg "path"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/linksig"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procreap"
 )
 
 const apiUsage = "usage: swarmery api <METHOD> <path> [--data <json>|@file|@-] [--port <n>] [--url <base>] [--key-file <path>] [--timeout <d>]"
@@ -28,7 +31,24 @@ const apiUsage = "usage: swarmery api <METHOD> <path> [--data <json>|@file|@-] [
 // maxAPIAnswer bounds the answer copied to stdout.
 const maxAPIAnswer = 64 << 20
 
+// apiPoolRefusal is what `swarmery api` says, inside a daemon-spawned session,
+// to a resource-pool path.
+const apiPoolRefusal = "swarmery api: resource-pool settings are operator-only and cannot be called from an agent session"
+
+// resourcePoolPrefix is the daemon's resource-pool route prefix; every route
+// under it is the operator's dashboard only (internal/api resource_pool.go).
+const resourcePoolPrefix = "/api/resource-pool"
+
 func cmdAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return cmdAPIEnv(args, stdin, stdout, stderr, os.Getenv)
+}
+
+// cmdAPIEnv is cmdAPI reading its environment through getenv. Inside a
+// session the daemon spawned (procreap.Tag set: the shared-resource-pool
+// plan's A-9 layer 3) it refuses every resource-pool path before any request
+// is built — exit 2, apiPoolRefusal on stderr, nothing on stdout. The check is
+// on the path the request would carry, whatever host --url names.
+func cmdAPIEnv(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	usageErr := func(format string, a ...any) int {
 		if format != "" {
 			fmt.Fprintf(stderr, "swarmery api: "+format+"\n", a...)
@@ -73,6 +93,10 @@ func cmdAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// host comes only from --port/--url.
 	if !strings.HasPrefix(path, "/") {
 		return usageErr("path must start with / (got %q)", path)
+	}
+	if getenv(procreap.Tag) != "" && isResourcePoolTarget(*baseURL, path) {
+		fmt.Fprintln(stderr, apiPoolRefusal)
+		return 2
 	}
 	if *timeout <= 0 {
 		return usageErr("--timeout must be positive")
@@ -122,6 +146,40 @@ func cmdAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// isResourcePoolTarget reports whether a request to baseURL+target would land
+// on a resource-pool route: the normalised path equals resourcePoolPrefix or
+// sits under it. A path prefix in --url counts (`--url http://h/api` with
+// `/resource-pool/settings` is the same request).
+func isResourcePoolTarget(baseURL, target string) bool {
+	full := target
+	if baseURL != "" {
+		if u, err := url.Parse(baseURL); err == nil {
+			full = strings.TrimRight(u.EscapedPath(), "/") + target
+		}
+	}
+	p := normaliseAPIPath(full)
+	return p == resourcePoolPrefix || strings.HasPrefix(p, resourcePoolPrefix+"/")
+}
+
+// normaliseAPIPath is the path a request target names, spelled one way: query
+// and fragment dropped, percent-escapes decoded (repeatedly, so a
+// double-encoded segment cannot hide), dot segments and doubled slashes
+// cleaned, lower-cased. It only ever widens what the pool check matches.
+func normaliseAPIPath(target string) string {
+	p := target
+	if i := strings.IndexAny(p, "?#"); i >= 0 {
+		p = p[:i]
+	}
+	for range 4 {
+		u, err := url.PathUnescape(p)
+		if err != nil || u == p {
+			break
+		}
+		p = u
+	}
+	return strings.ToLower(pathpkg.Clean("/" + p))
 }
 
 // apiBody resolves --data: "" is no body, "@-" reads stdin, "@<file>" reads

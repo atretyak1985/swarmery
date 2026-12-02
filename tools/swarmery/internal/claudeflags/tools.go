@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 )
@@ -174,6 +175,21 @@ func daemonDenyRules(port int, allowAPI bool) []string {
 	return append(out, daemonSecretReads...)
 }
 
+// poolDenyRules keep a run off the daemon's resource-pool settings
+// (`/api/resource-pool*`, the operator's dashboard only) through the
+// `swarmery api` client: by name, by installed-binary path, and behind
+// `command`. They match the command as written; a call that hides the path (a
+// variable, an encoding) is refused by the daemon's dashboard-session fence
+// and by `swarmery api` itself inside a daemon-spawned session. A fresh slice
+// on every call, so a caller may append to it.
+func poolDenyRules() []string {
+	return []string{
+		"Bash(swarmery api*resource-pool*)",
+		"Bash(*/swarmery api*resource-pool*)",
+		"Bash(command swarmery api*resource-pool*)",
+	}
+}
+
 // AgentDenyEnv opts the executor sites out of AgentDenyArgs: "0", "off", "false"
 // or "no" drops the deny list (the pre-least-privilege argv). Anything else,
 // unset included, keeps it.
@@ -222,9 +238,11 @@ var remoteWriteDeny = []string{
 // /api/lessons, is disable-model-invocation (operator-invoked only), and a
 // headless run already receives its lessons in the prompt. jira-pack's
 // swarmery-board-card, if a dispatched card ever runs it, degrades to its
-// documented "daemon unavailable" fallback.
+// documented "daemon unavailable" fallback. The resource-pool rules
+// (poolDenyRules) follow, redundant beside `Bash(swarmery api*)` here and kept
+// so every daemon-spawned list carries the same pool rules.
 func AgentDenyRules(port int) []string {
-	return append(append([]string(nil), remoteWriteDeny...), DaemonDenyRules(port)...)
+	return append(append(append([]string(nil), remoteWriteDeny...), DaemonDenyRules(port)...), poolDenyRules()...)
 }
 
 // AgentDenyArgs is the `--disallowedTools <AgentDenyRules>` pair every
@@ -241,9 +259,11 @@ func AgentDenyArgs(port int) []string {
 // daemon-API deny turned every one of its calls into a refusal and the run
 // exited 0 having started nothing (observed 2026-11-27, plan 969). Remote
 // writes, raw HTTP clients, `swarmery link` / `open` and credential reads stay
-// denied: the daemon lands the PRs itself.
+// denied: the daemon lands the PRs itself. So does `swarmery api` on the
+// resource-pool settings (poolDenyRules): the orchestrator drives runs, it does
+// not size them.
 func OrchestratorDenyRules(port int) []string {
-	return append(append([]string(nil), remoteWriteDeny...), daemonDenyRules(port, true)...)
+	return append(append(append([]string(nil), remoteWriteDeny...), daemonDenyRules(port, true)...), poolDenyRules()...)
 }
 
 // OrchestratorDenyArgs is the `--disallowedTools <OrchestratorDenyRules>` pair,
@@ -255,9 +275,11 @@ func OrchestratorDenyArgs(port int) []string {
 // RoutineDenyArgs is the routines' deny list: remoteWriteDeny only. An ai-prompt
 // routine is operator authored and may legitimately read or drive the daemon's
 // own API (the shipped ci-and-pr-watch template is installed through it), so the
-// daemon rules are not applied there.
+// daemon rules are not applied there — except the resource-pool settings
+// (poolDenyRules), which no session may touch. The package slice is cloned,
+// never appended to in place.
 func RoutineDenyArgs() []string {
-	return denyArgs(remoteWriteDeny)
+	return denyArgs(append(slices.Clone(remoteWriteDeny), poolDenyRules()...))
 }
 
 func denyArgs(rules []string) []string {

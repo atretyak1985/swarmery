@@ -696,4 +696,17 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /api/connectors", h.connectors)
 	mux.HandleFunc("POST /api/connectors", requireLocalOrigin(h.addConnector))
 	mux.HandleFunc("DELETE /api/connectors/{name}", requireLocalOrigin(h.removeConnector))
+
+	// shared resource pool: the settings store (internal/poolcfg) — values in
+	// force with their source, one-key writes and resets, the change log and
+	// the machine's recommended preset (resource_pool.go). EVERY route, reads
+	// included, is behind requireDashboardSession: the operator's dashboard
+	// only, never link auth, which an agent session may hold through
+	// `swarmery api`. A pool route added later must carry the same fence.
+	mux.HandleFunc("GET /api/resource-pool/settings", requireDashboardSession(h.getResourceSettings))
+	mux.HandleFunc("GET /api/resource-pool/settings/log", requireDashboardSession(h.getResourceSettingsLog))
+	mux.HandleFunc("GET /api/resource-pool/settings/recommended", requireDashboardSession(h.getResourceRecommended))
+	mux.HandleFunc("POST /api/resource-pool/settings/recommended", requireDashboardSession(h.applyResourceRecommended))
+	mux.HandleFunc("PUT /api/resource-pool/settings/{key}", requireDashboardSession(h.putResourceSetting))
+	mux.HandleFunc("DELETE /api/resource-pool/settings/{key}", requireDashboardSession(h.deleteResourceSetting))
 }
