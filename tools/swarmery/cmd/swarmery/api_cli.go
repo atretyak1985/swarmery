@@ -16,11 +16,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"path"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/linksig"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procreap"
 )
 
 const apiUsage = "usage: swarmery api <METHOD> <path> [--data <json>|@file|@-] [--port <n>] [--url <base>] [--key-file <path>] [--timeout <d>]"
@@ -28,7 +31,43 @@ const apiUsage = "usage: swarmery api <METHOD> <path> [--data <json>|@file|@-] [
 // maxAPIAnswer bounds the answer copied to stdout.
 const maxAPIAnswer = 64 << 20
 
+// poolRefusal is the whole stderr of a refused resource-pool call.
+const poolRefusal = "swarmery api: resource-pool settings are operator-only and cannot be called from an agent session"
+
+// poolAPIPrefix is the path family no agent session may call (README A-9).
+const poolAPIPrefix = "/api/resource-pool"
+
 func cmdAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return cmdAPIEnv(args, stdin, stdout, stderr, os.Getenv)
+}
+
+// isPoolPath reports whether p, once normalised the way a router could read it
+// — query and fragment dropped, percent-escapes decoded (repeatedly, so a
+// double encoding cannot hide it), dot segments and repeated slashes cleaned,
+// case folded — is /api/resource-pool or below it. Over-matching is the safe
+// side: the check only ever refuses.
+func isPoolPath(p string) bool {
+	if i := strings.IndexAny(p, "?#"); i >= 0 {
+		p = p[:i]
+	}
+	for range 4 {
+		u, err := url.PathUnescape(p)
+		if err != nil || u == p {
+			break
+		}
+		p = u
+	}
+	p = strings.ToLower(path.Clean("/" + p))
+	return p == poolAPIPrefix || strings.HasPrefix(p, poolAPIPrefix+"/")
+}
+
+// cmdAPIEnv is cmdAPI with the environment read through getenv. Inside a
+// daemon-spawned run session (procreap.Tag set) a resource-pool path is
+// refused before any request goes out: the pool settings decide every
+// session's machine share, so a session never reads or changes them. The
+// daemon's fence (requireDashboardSession) refuses the same call anyway; this
+// is the client-side layer, and it judges the path, not the host --url names.
+func cmdAPIEnv(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	usageErr := func(format string, a ...any) int {
 		if format != "" {
 			fmt.Fprintf(stderr, "swarmery api: "+format+"\n", a...)
@@ -73,6 +112,10 @@ func cmdAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// host comes only from --port/--url.
 	if !strings.HasPrefix(path, "/") {
 		return usageErr("path must start with / (got %q)", path)
+	}
+	if getenv(procreap.Tag) != "" && isPoolPath(path) {
+		fmt.Fprintln(stderr, poolRefusal)
+		return 2
 	}
 	if *timeout <= 0 {
 		return usageErr("--timeout must be positive")
