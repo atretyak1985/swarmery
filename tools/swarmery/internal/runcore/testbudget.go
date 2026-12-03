@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -50,6 +51,7 @@ const (
 	sourceOff     = "off"
 	sourceInvalid = "invalid" // junk in the env: the default applies, with a warning
 	sourceNoRAM   = "no-ram"  // total RAM unreadable: the memory rule is off
+	sourceGrant   = "grant"   // the run's admission grant: fixed at admission, immutable for the session
 )
 
 // reservedCPUs stay out of the worker budget: the daemon, the claude processes
@@ -155,6 +157,65 @@ type SessionBudget struct {
 	MemSource     string
 	Timeout       time.Duration // 0 when off
 	TimeoutSource string
+
+	// granted marks a budget built by GrantSessionBudget: its numbers were fixed
+	// at admission, so Env must not let the daemon's own budget settings — which
+	// the spawn inherits through os.Environ() — narrow or replace them.
+	granted bool
+}
+
+// GrantSessionBudget is the session budget a run's admission grant fixed: every
+// number comes from the grant — nothing from the daemon's env, the CPU count or
+// the current limits — so a settings change while the session runs cannot move
+// it. A zero (or negative) value turns that rule off for this session, exactly
+// as "off" does for the landed resolution.
+//
+// It is the one construction behind both consumers of a granted spawn: Env
+// (what the session is told) and Budgets (what the watchdog enforces).
+func GrantSessionBudget(g Grant) SessionBudget {
+	b := SessionBudget{
+		Workers: max(0, g.BudgetWorkers), WorkersSource: sourceGrant,
+		MemMB: max(0, g.BudgetMemMB), MemSource: sourceGrant,
+		Timeout: max(0, g.CmdTimeout), TimeoutSource: sourceGrant,
+		granted: true,
+	}
+	if b.Workers == 0 {
+		b.WorkersSource = sourceOff
+	}
+	if b.MemMB == 0 {
+		b.MemSource = sourceOff
+	}
+	if b.Timeout == 0 {
+		b.TimeoutSource = sourceOff
+	}
+	return b
+}
+
+// spawnBudget is the budget one spawn runs under: its grant's when it carries
+// one, otherwise the landed per-spawn resolution, untouched.
+func spawnBudget(g *Grant) SessionBudget {
+	if g == nil {
+		return CurrentSessionBudget()
+	}
+	return GrantSessionBudget(*g)
+}
+
+// grantedBudgetKeys are the daemon's own budget settings. A granted spawn drops
+// what it inherited of them before injecting its own: setCapped keeps an
+// inherited value that is already within the grant, and a grant must win over
+// the daemon's env in both directions.
+var grantedBudgetKeys = []string{TestBudgetEnv, CPUCapEnv, SessionMemEnv, CmdTimeoutEnv}
+
+// withoutEnv drops every occurrence of each key, into a fresh slice.
+func withoutEnv(env []string, keys ...string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains(keys, k) {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // ResolveSessionBudget computes the budget from getenv (the daemon's env), the
@@ -218,7 +279,18 @@ func (b SessionBudget) LogLine() string {
 //
 // The daemon never injects --max-old-space-size (D-9): a smaller V8 heap turns a
 // slow test into a crashed one without telling anyone why.
+//
+// A granted budget (GrantSessionBudget) first drops the daemon's inherited
+// budget settings, and carries a disabled worker rule as SWARMERY_TEST_WORKERS=off:
+// an absent value would make the PreToolUse hook derive a number of its own.
+// A budget from the landed resolution is composed exactly as before.
 func (b SessionBudget) Env(env []string, capFile string) []string {
+	if b.granted {
+		env = withoutEnv(env, grantedBudgetKeys...)
+		if b.Workers <= 0 {
+			env = setEnv(env, TestBudgetEnv, "off")
+		}
+	}
 	env = WithTestBudget(env, b.Workers, capFile)
 	mem := "off"
 	if b.MemMB > 0 {
