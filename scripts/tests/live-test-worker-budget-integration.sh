@@ -61,8 +61,11 @@
 # deliberately NOT a *.test.sh. TWBI_KEEP=<dir> copies the evidence (CSV
 # samples, transcripts, daemon logs, turbo logs) there. TWBI_DEC1_MEM_MB=<n> runs
 # cases 6/7 on a daemon with that SWARMERY_SESSION_MEM_MB: at the default budget
-# (9216 MB on 48 GB / 4 runs) D-9 blocks the exact Dec 1 command. Exit 0 = every
-# assertion held.
+# (9216 MB on 48 GB / 4 runs) D-9 blocks the exact Dec 1 command and offers it
+# at the floor with a 4608 MB heap; `off` drops the heap check, so the floor is
+# not forced and the cap (B + 1, in the preload's file name) sizes the pools.
+# At the floor the cap is 2 and jest runs in band: 0 jest-workers is in budget
+# for cases 6/7 when the per-file results match. Exit 0 = every assertion held.
 # ok/bad always return 0, so `test && ok … || bad …` cannot run both arms.
 # shellcheck disable=SC2015
 set -uo pipefail
@@ -498,10 +501,27 @@ dec1_prompt() {
     "$DEC1" "$1" "$1" "$1"
 }
 
-worker_bins() { # the distinct binaries jest-workers of this scratch tree run
+worker_bins() { # the distinct executables jest of this scratch tree runs on
+  # jest-workers, and jest itself: at a cap of 2 jest runs in band (no pool), so
+  # its own process is the one that executes the tests. argv[0] can be a bare
+  # `node` (an env shebang), so the executable is read from the process (lsof
+  # txt, the first mapped file), never from its command line.
+  local pid
   # shellcheck disable=SC2009  # grep -F on a fixed path, not a pattern
-  ps -axo command= | grep -F "$WORK" | grep 'jest-worker' | awk '{print $1}' | sort -u
+  ps -axo pid=,command= | grep -F "$WORK" | grep -E 'jest-worker|jest/bin/jest|/\.bin/jest' \
+    | awk '$2 !~ /(^|\/)(sh|bash|zsh|dash)$/ {print $1}' | while read -r pid; do
+      lsof -a -p "$pid" -d txt -Fn 2>/dev/null | sed -n 's/^n//p' | head -1
+    done | sed '/^$/d' | sort -u
 }
+
+# in_budget <peak> <limit> — cases 6/7: within the limit. 0 counts when the
+# tests ran (TC_FILES checked by the caller): at the D-9 floor the cap is 2,
+# jest's default maxWorkers = availableParallelism() − 1 = 1, and jest runs in
+# band, with no jest-worker at all — the pool the uncapped run had (15) is gone.
+in_budget() { [ "$1" -ge 0 ] && [ "$1" -le "$2" ]; }
+
+# mem_ok <peak MB> <budget MB or ""> — no budget (off): nothing to exceed.
+mem_ok() { [ -z "$2" ] || [ "$1" -le "$2" ]; }
 
 # ── cases ────────────────────────────────────────────────────────────────────
 case_two_pnpm() { # <case-label> — two dispatched sessions, `pnpm test` each
@@ -583,7 +603,9 @@ run_case() {
           u=$(printf '%s' "$UUIDS" | awk '{print $1}')
           if bash_calls "$u" | grep -q '^sub'; then ok "$c: the command ran inside the subagent"; else bad "$c: no subagent Bash call"; fi
           if agent_calls "$u" | grep -q '"isolation":"worktree"'; then ok "$c: the Agent call used isolation: worktree"; else bad "$c: no Agent call with isolation worktree"; fi
-          if [ "$CW" -ge 1 ] && [ "$CW" -le "$B" ]; then ok "$c: peak $CW ≤ B = $B"; else bad "$c: peak $CW (want 1..$B)"; fi
+          if [ "$c" = 7 ]; then
+            if in_budget "$CW" "$B"; then ok "$c: peak $CW ≤ B = $B$([ "$CW" = 0 ] && echo ' (jest in band)')"; else bad "$c: peak $CW (want ≤ $B)"; fi
+          elif [ "$CW" -ge 1 ] && [ "$CW" -le "$B" ]; then ok "$c: peak $CW ≤ B = $B"; else bad "$c: peak $CW (want 1..$B)"; fi
           if [ "$c" = 7 ]; then
             if [ -s "$OUT/logs/case7.log" ]; then
               turbo_check "$OUT/logs/case7.log"
@@ -593,7 +615,11 @@ run_case() {
               bad "7: no turbo log at $OUT/logs/case7.log"
             fi
           fi
-          verdict "$c-$( [ "$c" = 3 ] && echo subagent || echo dec1-subagent)" "$CW" "$B" "$CR" "$([ "$CW" -ge 1 ] && [ "$CW" -le "$B" ] && echo PASS || echo FAIL)" "isolation worktree"
+          if [ "$c" = 3 ]; then
+            verdict 3-subagent "$CW" "$B" "$CR" "$([ "$CW" -ge 1 ] && [ "$CW" -le "$B" ] && echo PASS || echo FAIL)" "isolation worktree"
+          else
+            verdict 7-dec1-subagent "$CW" "$B" "$CR" "$(in_budget "$CW" "$B" && [ "${TC_OK:-0}" = 1 ] && [ "${TC_FILES:-}" = "$EXPECTED_FILES" ] && echo PASS || echo FAIL)" "isolation worktree"
+          fi
           ;;
         4)
           echo "── case 4: stop mid-run (extended: no descendant, no tagged process left) ──"
@@ -676,11 +702,11 @@ run_case() {
           per_root "$OUT/case6.csv"
           read -r CW _ CR PR <<< "$(peaks "$OUT/case6.csv")"
           lim=$((2 * B))
-          echo "    combined peak jest-workers $CW (≤ $lim), max single-tree RSS $PR MB (≤ $MEMB), combined RSS $CR MB (≤ $((4 * MEMB)))"
+          echo "    combined peak jest-workers $CW (≤ $lim), max single-tree RSS $PR MB (≤ ${MEMB:-off}), combined RSS $CR MB (≤ $([ -n "$MEMB" ] && echo $((4 * MEMB)) || echo off))"
           echo "    test heap limits seen (MB): $(awk '{print $NF}' "$TESTLOG" | sort -u | tr '\n' ' ')"
-          [ "$CW" -ge 1 ] && [ "$CW" -le "$lim" ] && ok "6: combined peak $CW ≤ 2 × B = $lim" || bad "6: combined peak $CW (want 1..$lim)"
-          [ "$PR" -le "$MEMB" ] && ok "6: each tree's peak RSS ≤ $MEMB MB" || bad "6: a tree peaked at $PR MB > $MEMB MB"
-          [ "$CR" -le $((4 * MEMB)) ] && ok "6: combined RSS ≤ maxRuns × budget" || bad "6: combined RSS $CR MB"
+          in_budget "$CW" "$lim" && ok "6: combined peak $CW ≤ 2 × B = $lim$([ "$CW" = 0 ] && echo ' (jest in band)')" || bad "6: combined peak $CW (want ≤ $lim)"
+          mem_ok "$PR" "$MEMB" && ok "6: each tree's peak RSS $PR MB ≤ ${MEMB:-off} MB" || bad "6: a tree peaked at $PR MB > $MEMB MB"
+          mem_ok "$CR" "$([ -n "$MEMB" ] && echo $((4 * MEMB)))" && ok "6: combined RSS ≤ maxRuns × budget" || bad "6: combined RSS $CR MB"
           local f6=1
           for x in a b; do
             echo "    turbo log case6$x:"
@@ -693,7 +719,7 @@ run_case() {
             fi
           done
           [ "$f6" = 1 ] && ok "6: typecheck + lint exit 0 and per-file results identical to the baseline in both sessions" || bad "6: a session's typecheck/lint/per-file results differ from the baseline"
-          verdict 6-dec1 "$CW" "$lim" "$CR" "$([ "$CW" -ge 1 ] && [ "$CW" -le "$lim" ] && [ "$PR" -le "$MEMB" ] && [ "$f6" = 1 ] && echo PASS || echo FAIL)" "max tree $PR MB vs $MEMB MB"
+          verdict 6-dec1 "$CW" "$lim" "$CR" "$(in_budget "$CW" "$lim" && mem_ok "$PR" "$MEMB" && [ "$f6" = 1 ] && echo PASS || echo FAIL)" "max tree $PR MB vs ${MEMB:-off} MB"
           echo "── case 10: procTree on GET /api/sessions during case 6 ──"
           echo "    $apisnap"
           [ "$api" -ge 1 ] && ok "10: both running sessions carried procTree with non-zero procs and rssBytes (workers in both: $([ "$api" = 2 ] && echo yes || echo no))" || bad "10: never saw procTree non-zero on both sessions"
