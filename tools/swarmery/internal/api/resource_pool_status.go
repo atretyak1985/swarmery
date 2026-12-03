@@ -1,0 +1,177 @@
+package api
+
+// GET /api/resource-pool (shared-resource-pool plan, Phase 7): the run pool at
+// one instant — the limits in force, what is reserved against each resource and
+// what the sessions holding it actually use, who holds what, and what was
+// recently turned away. The operator's answer to "why is nothing starting?".
+//
+// Behind requireDashboardSession like every /api/resource-pool route (README
+// A-9): an agent session holding `swarmery api` must not read how the machine
+// is shared out.
+//
+// Kept apart from resource_pool.go on purpose: those handlers only read and
+// write the settings store, and their file is pinned to import no engine. This
+// one reads the pool (runcore.Slots) and the watchdog's samples.
+
+import (
+	"net/http"
+	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+)
+
+// runSlots is the daemon's one run pool, attached at start (nil ⇒ the status
+// route answers 503).
+var runSlots *runcore.Slots
+
+// AttachRunSlots wires the daemon's run pool into the api layer.
+func AttachRunSlots(s *runcore.Slots) { runSlots = s }
+
+type poolLimitsDTO struct {
+	MaxSessions int  `json:"maxSessions"`
+	Workers     int  `json:"workers"`
+	MemMB       int  `json:"memMb"`
+	WorkersOff  bool `json:"workersOff"`
+	MemOff      bool `json:"memOff"`
+}
+
+// poolSessionsDTO is the session cap: sessions have no measured "used".
+type poolSessionsDTO struct {
+	Limit    int `json:"limit"`
+	Reserved int `json:"reserved"`
+	Free     int `json:"free"`
+}
+
+// poolResourceDTO is one countable resource: workers, or memory in MB. Used is
+// the sum of the holders' latest watchdog samples (0 when none is sampled).
+type poolResourceDTO struct {
+	Limit    int `json:"limit"`
+	Reserved int `json:"reserved"`
+	Used     int `json:"used"`
+	Free     int `json:"free"`
+}
+
+// poolActualDTO is a holder's latest process-tree sample (internal/procbudget).
+type poolActualDTO struct {
+	Procs     int    `json:"procs"`
+	Workers   int    `json:"workers"`
+	RSSMB     int    `json:"rssMb"`
+	SampledAt string `json:"sampledAt"`
+}
+
+// poolHolderDTO is one reservation: its share (workers, memMb), the budget its
+// session was told, what it asked for when that differs (requested, from a phase
+// document), where the share came from, and — when the watchdog has sampled the
+// session — what its process tree actually uses (actual; null otherwise).
+type poolHolderDTO struct {
+	Key           string         `json:"key"`
+	Engine        string         `json:"engine"`
+	ID            int64          `json:"id"`
+	UUID          string         `json:"uuid"`
+	Kind          string         `json:"kind"`
+	Workers       int            `json:"workers"`
+	MemMB         int            `json:"memMb"`
+	BudgetWorkers int            `json:"budgetWorkers"`
+	BudgetMemMB   int            `json:"budgetMemMb"`
+	Requested     *runcore.Share `json:"requested"`
+	Source        string         `json:"source"`
+	Since         string         `json:"since"`
+	Actual        *poolActualDTO `json:"actual"`
+}
+
+type poolRefusalDTO struct {
+	At        string `json:"at"`
+	Key       string `json:"key"`
+	Kind      string `json:"kind"`
+	Resource  string `json:"resource"`
+	Free      int    `json:"free"`
+	Requested int    `json:"requested"`
+}
+
+type resourcePoolDTO struct {
+	Limits   poolLimitsDTO   `json:"limits"`
+	Sessions poolSessionsDTO `json:"sessions"`
+	Workers  poolResourceDTO `json:"workers"`
+	Memory   poolResourceDTO `json:"memory"`
+	// OverReserved: a reserved sum is above its limit — after a lowered limit or
+	// an adoption over a full pool. Nothing is cancelled; new admissions are
+	// refused until enough runs finish.
+	OverReserved bool             `json:"overReserved"`
+	Holders      []poolHolderDTO  `json:"holders"`
+	Refusals     []poolRefusalDTO `json:"refusals"`
+	Warnings     []string         `json:"warnings"`
+}
+
+// GET /api/resource-pool → 200 resourcePoolDTO; 503 until the daemon attaches
+// its run pool.
+func (h *Handler) getResourcePool(w http.ResponseWriter, _ *http.Request) {
+	slots := runSlots
+	if slots == nil {
+		writeClientErr(w, http.StatusServiceUnavailable, "resource pool not attached")
+		return
+	}
+	writeJSONStatus(w, http.StatusOK, resourcePoolStatus(slots))
+}
+
+// resourcePoolStatus snapshots slots, joins each holder's grant and its latest
+// watchdog sample, and adds the settings' warnings.
+func resourcePoolStatus(slots *runcore.Slots) resourcePoolDTO {
+	u := slots.Usage()
+	lim := u.Limits
+	out := resourcePoolDTO{
+		Limits: poolLimitsDTO{MaxSessions: lim.MaxSessions, Workers: lim.Workers, MemMB: lim.MemMB,
+			WorkersOff: lim.WorkersOff, MemOff: lim.MemOff},
+		Sessions: poolSessionsDTO{Limit: lim.MaxSessions, Reserved: u.Sessions, Free: max(0, lim.MaxSessions-u.Sessions)},
+		Workers:  poolResourceDTO{Limit: lim.Workers, Reserved: u.Workers, Free: max(0, lim.Workers-u.Workers)},
+		Memory:   poolResourceDTO{Limit: lim.MemMB, Reserved: u.MemMB, Free: max(0, lim.MemMB-u.MemMB)},
+		OverReserved: u.Sessions > lim.MaxSessions ||
+			(!lim.WorkersOff && u.Workers > lim.Workers) ||
+			(!lim.MemOff && u.MemMB > lim.MemMB),
+		Holders:  make([]poolHolderDTO, 0, len(u.Holders)),
+		Refusals: make([]poolRefusalDTO, 0, len(u.Refusals)),
+		Warnings: []string{},
+	}
+	for _, hi := range u.Holders {
+		h := poolHolderDTO{
+			Key: hi.Key, Engine: hi.Engine, ID: hi.ID, UUID: hi.UUID, Kind: hi.Kind,
+			Workers: hi.Workers, MemMB: hi.MemMB, Since: hi.Since.UTC().Format(time.RFC3339),
+		}
+		// The grant carries what SlotInfo does not. A holder released between the
+		// two reads keeps its snapshot fields and reports no budget.
+		if g, ok := slots.GrantOf(hi.Key); ok {
+			h.BudgetWorkers, h.BudgetMemMB = g.BudgetWorkers, g.BudgetMemMB
+			h.Requested, h.Source = g.Requested, g.Source
+		}
+		if a := holderActual(hi.UUID); a != nil {
+			h.Actual = a
+			out.Workers.Used += a.Workers
+			out.Memory.Used += a.RSSMB
+		}
+		out.Holders = append(out.Holders, h)
+	}
+	for _, r := range u.Refusals {
+		out.Refusals = append(out.Refusals, poolRefusalDTO{At: r.At.UTC().Format(time.RFC3339), Key: r.Key,
+			Kind: r.Kind, Resource: r.Resource, Free: r.Free, Requested: r.Requested})
+	}
+	if res := poolSettings; res != nil {
+		out.Warnings = append(out.Warnings, res.Effective().Warnings...)
+	}
+	return out
+}
+
+// holderActual is the watchdog's latest sample of one session's tree; nil when
+// no watchdog is attached, the holder has no uuid yet, or nothing is sampled.
+func holderActual(uuid string) *poolActualDTO {
+	src := watchdogStats
+	if src == nil || uuid == "" {
+		return nil
+	}
+	st, ok := src.Stats(uuid)
+	if !ok {
+		return nil
+	}
+	return &poolActualDTO{
+		Procs: st.Procs, Workers: st.Workers, RSSMB: int(st.RSSBytes >> 20),
+		SampledAt: st.SampledAt.UTC().Format(time.RFC3339),
+	}
+}

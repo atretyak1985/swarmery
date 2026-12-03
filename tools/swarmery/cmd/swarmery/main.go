@@ -2526,7 +2526,8 @@ func cmdServe(args []string) error {
 	// SWARMERY_PREFLIGHT_PING=off (stage one only).
 	runcore.SetPreflightProbe(runcore.ProbeAccount)
 
-	// ONE run budget for the whole daemon (SWARMERY_MAX_RUNS, default 4). Every
+	// ONE run budget for the whole daemon (SWARMERY_MAX_RUNS, default 4, until the
+	// resource settings below take over its limits). Every
 	// engine below is handed this same registry: board, phase and plan runs draw
 	// from one pool, which is what stops three engines each spawning up to their own
 	// cap against a total none of them could see. NewService gives each Service its
@@ -2563,9 +2564,26 @@ func cmdServe(args []string) error {
 	}
 	log.Print(sessionBudget.LogLine())
 	// The resource-pool settings (internal/poolcfg: stored > env > default),
-	// resolved once on the same machine facts. Only the dashboard's settings
-	// routes read them for now: no engine, slot or watchdog does yet.
-	attachResourceSettings(db, totalRAM)
+	// resolved on the same machine facts and then read LIVE: the pool reads its
+	// limits from the resolver's snapshot at every admission, and each engine
+	// below sizes its admissions — the share it reserves, the budget its session
+	// is told — through poolRequests. Both are snapshot reads, never a database
+	// call, so a settings write applies to the very next admission and never
+	// touches a run already admitted. With nothing stored and no new env the
+	// limits and budgets are exactly the landed ones (SC-24). If the resolver
+	// cannot be built the pool keeps NewSlots's session cap and the engines admit
+	// through TryAcquire, spawning with the landed per-spawn budget.
+	poolSettings := attachResourceSettings(db, totalRAM)
+	var poolRequests func(kind string, override *runcore.Share) runcore.Request
+	if poolSettings != nil {
+		runSlots.SetLimits(func() runcore.Limits { return poolSettings.Effective().Limits() })
+		poolRequests = func(kind string, override *runcore.Share) runcore.Request {
+			return poolSettings.Effective().Request(kind, override)
+		}
+	}
+	// GET /api/resource-pool reads the pool itself: reservations, holders,
+	// refusals.
+	api.AttachRunSlots(runSlots)
 	// The process-tree watchdog enforcing that budget on every live run's tree
 	// (internal/procbudget): installed here, before any engine can spawn or adopt,
 	// so no run starts untracked; its sampling loop starts under the serve
@@ -2578,6 +2596,7 @@ func cmdServe(args []string) error {
 		dispatch.ClaudeRunner{AccountVerdict: runTruth.Record}, wtMgr,
 	)
 	dispatchSvc.Slots = runSlots
+	dispatchSvc.Requests = poolRequests // a board run reserves the "default" share
 	// The workspace tree dispatched cards materialize their micro-plans into — the
 	// SAME value the scanner below is configured with, wired from one place so the
 	// writer and the reader can never disagree about paths (execution-engine
@@ -2803,6 +2822,8 @@ func cmdServe(args []string) error {
 	// 'running' rows a crashed daemon left behind to failed before serving.
 	phaserunSvc := phaserun.NewService(db, phaserun.ClaudeRunner{AccountVerdict: runTruth.Record}, wtMgr)
 	phaserunSvc.Slots = runSlots // the one daemon-wide budget (see runSlots above)
+	// A phase run reserves the "phase" share, a re-verification the "verify" one.
+	phaserunSvc.Requests = poolRequests
 	// Read-only git seam, through the same boundary the worktree manager uses: it
 	// NAMES the base a dirty-branch refusal counted commits against. NewService
 	// does not set it, so without this line BranchDirtyError.Base is always "" in
@@ -2986,6 +3007,9 @@ func cmdServe(args []string) error {
 	// worktree.Manager as dispatch/verify/phaserun; same startup heal posture.
 	planrunSvc := planrun.NewService(db, planrun.ClaudeRunner{AccountVerdict: runTruth.Record}, wtMgr)
 	planrunSvc.Slots = runSlots // the one daemon-wide budget (see runSlots above)
+	// An orchestrating controller reserves the "orchestrator" share, any other
+	// plan run the "phase" one.
+	planrunSvc.Requests = poolRequests
 	planrunSvc.InjectLessons = lessonInjector.ForPlan
 	planrunSvc.LessonCitations = lessonInjector.AfterPlanRun
 	// Read-only git seam, through the same boundary the worktree manager uses: it
@@ -3468,14 +3492,15 @@ func cmdWorktrees(args []string) error {
 
 // attachResourceSettings builds the resource-pool settings resolver on this
 // machine (runtime.NumCPU and the RAM serve already read; 0 = unknown), hands
-// it to the API and logs the values in force. A failure leaves the settings
-// routes answering 503 and changes nothing else: no engine reads them yet.
-func attachResourceSettings(db *sql.DB, totalRAMMB int) {
+// it to the API, logs the values in force and returns it for the run pool and
+// the engines to read. A failure returns nil: the settings routes answer 503,
+// and the caller keeps the pool on its env-derived session cap.
+func attachResourceSettings(db *sql.DB, totalRAMMB int) *poolcfg.Resolver {
 	m := poolcfg.DetectMachine(func() (int, error) { return totalRAMMB, nil })
 	res, err := poolcfg.New(db, m, os.Getenv)
 	if err != nil {
 		log.Printf("warning: resource settings unavailable: %v", err)
-		return
+		return nil
 	}
 	snap := res.Effective()
 	for _, w := range snap.Warnings {
@@ -3483,6 +3508,7 @@ func attachResourceSettings(db *sql.DB, totalRAMMB int) {
 	}
 	log.Print(resourceSettingsLogLine(snap))
 	api.AttachResourcePool(res)
+	return res
 }
 
 // resourceSettingsLogLine is the start-up summary of the resource settings:
