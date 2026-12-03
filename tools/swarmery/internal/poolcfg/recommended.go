@@ -14,7 +14,9 @@ const lightKindMemMB = 1024
 const lightKindWorkers = 0
 
 // Recommend is the preset for machine m given the snapshot in force, following
-// evidence/profiles.md "## Preset formulas" with cap = snap.MaxSessions:
+// evidence/profiles.md "## Preset formulas" with cap = snap.EnvMaxSessions
+// (SWARMERY_MAX_RUNS, else 4 — a stored sessions.max is ignored, because the
+// preset itself stores cap + 1 and re-applying it must not drift):
 //
 //	pool.workers = max(1, NumCPU − 2); pool.mem_mb = floor(RAMMB × 0.75)
 //	orchestrator, planning: 0 workers, lightKindMemMB
@@ -29,7 +31,11 @@ const lightKindWorkers = 0
 // formula — 15 workers / 44800 MB instead of 14 / 36864 on 16 CPUs / 48 GB.
 // With RAM unknown the memory keys are left out: there is no formula to apply.
 func Recommend(m Machine, snap Snapshot) map[string]string {
-	sessions := max(1, snap.MaxSessions)
+	sessions := snap.EnvMaxSessions
+	if sessions <= 0 {
+		sessions = snap.MaxSessions
+	}
+	sessions = max(1, sessions)
 	out := map[string]string{}
 	put := func(key string, n int) {
 		lo, hi := countBounds(key, m)

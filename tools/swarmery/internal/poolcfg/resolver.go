@@ -43,6 +43,10 @@ type Value struct {
 // published: callers must not modify its maps or slices.
 type Snapshot struct {
 	MaxSessions int
+	// EnvMaxSessions is sessions.max as the env → default would give it,
+	// ignoring a stored value: the heavy-session count the recommended preset
+	// divides by, so applying the preset twice gives the same values.
+	EnvMaxSessions int
 
 	PoolWorkers int
 	PoolMemMB   int // 0 only when RAM is unknown and nothing sets it
@@ -142,6 +146,15 @@ func Resolve(m Machine, stored map[string]string, getenv func(string) string) Sn
 	}
 	record(KeySessionsMax, strconv.Itoa(snap.MaxSessions), capSet)
 	sessions := snap.MaxSessions
+	snap.EnvMaxSessions = snap.MaxSessions
+	if capSet.src == SourceStored {
+		snap.EnvMaxSessions = DefaultMaxSessions
+		if raw := strings.TrimSpace(getenv(EnvMaxRuns)); raw != "" {
+			if p, ok := parseEnv(specIndex[KeySessionsMax], raw); ok {
+				snap.EnvMaxSessions = p.n
+			}
+		}
+	}
 
 	// 2–4. workers: pool and default share
 	poolW, defW := pick(KeyPoolWorkers), pick(ProfileWorkersKey(KindDefault))
