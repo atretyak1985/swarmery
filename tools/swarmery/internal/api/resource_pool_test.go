@@ -275,7 +275,7 @@ func TestResourcePoolSettingsRefusals(t *testing.T) {
 		{name: "not a number", method: http.MethodPut, key: poolcfg.KeySessionsMax, body: `{"value":"many"}`,
 			code: codeSettingInvalid, wantKey: poolcfg.KeySessionsMax, wantMin: "1", wantMax: "64"},
 		{name: "not a duration", method: http.MethodPut, key: poolcfg.KeyCmdTimeout, body: `{"value":"soon"}`,
-			code: codeSettingInvalid, wantKey: poolcfg.KeyCmdTimeout, wantMin: "1m0s", wantMax: "24h0m0s"},
+			code: codeSettingInvalid, wantKey: poolcfg.KeyCmdTimeout, wantMin: "1m", wantMax: "24h"},
 		{name: "off where not allowed", method: http.MethodPut, key: poolcfg.KeyPoolWorkers, body: `{"value":"off"}`,
 			code: codeSettingInvalid, wantKey: poolcfg.KeyPoolWorkers, wantMin: "1", wantMax: "8"},
 		{name: "above the maximum", method: http.MethodPut, key: poolcfg.KeySessionsMax, body: `{"value":"65"}`,
@@ -318,7 +318,7 @@ func TestResourcePoolSettingsRefusals(t *testing.T) {
 // boundsReasonOutOfRange must be the reason poolcfg gives an out-of-range
 // value, or every out-of-bounds refusal would be answered setting-invalid.
 func TestResourcePoolOutOfRangeReasonPinned(t *testing.T) {
-	_, err := poolcfg.Validate(poolTestMachine, poolcfg.KeySessionsMax, "65")
+	_, err := poolcfg.Validate(poolcfg.KeySessionsMax, "65", poolTestMachine)
 	be, ok := err.(*poolcfg.BoundsError)
 	if !ok || be.Reason != boundsReasonOutOfRange {
 		t.Fatalf("Validate(65) = %v, want a BoundsError with reason %q", err, boundsReasonOutOfRange)
@@ -373,14 +373,15 @@ func TestResourcePoolSettingsLog(t *testing.T) {
 }
 
 func TestResourcePoolRecommended(t *testing.T) {
-	srv, _, session := poolServer(t, map[string]string{poolcfg.EnvMaxRuns: "3"})
+	env := map[string]string{poolcfg.EnvMaxRuns: "3"}
+	srv, _, session := poolServer(t, env)
 
 	status, body := poolDo(t, srv, session, http.MethodGet, "/api/resource-pool/settings/recommended", "")
 	if status != http.StatusOK {
 		t.Fatalf("GET recommended = %d %s", status, body)
 	}
 	rec := poolDecode[resourceRecommendedDTO](t, body)
-	want := poolcfg.Recommended(poolTestMachine, 3)
+	want := poolcfg.Recommend(poolTestMachine, poolcfg.Resolve(poolTestMachine, nil, func(k string) string { return env[k] }))
 	if len(rec.Values) != len(want) || rec.Values[poolcfg.KeySessionsMax] != "4" {
 		t.Fatalf("values = %v, want %v", rec.Values, want)
 	}

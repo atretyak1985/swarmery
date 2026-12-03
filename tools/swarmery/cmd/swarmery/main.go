@@ -3455,7 +3455,7 @@ func cmdWorktrees(args []string) error {
 // it to the API and logs the values in force. A failure leaves the settings
 // routes answering 503 and changes nothing else: no engine reads them yet.
 func attachResourceSettings(db *sql.DB, totalRAMMB int) {
-	m, _ := poolcfg.Detect(func() (int, error) { return totalRAMMB, nil })
+	m := poolcfg.DetectMachine(func() (int, error) { return totalRAMMB, nil })
 	res, err := poolcfg.New(db, m, os.Getenv)
 	if err != nil {
 		log.Printf("warning: resource settings unavailable: %v", err)

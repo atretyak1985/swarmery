@@ -197,7 +197,7 @@ func (h *Handler) putResourceSetting(w http.ResponseWriter, req *http.Request) {
 	raw := rawScalar(body.Value)
 	// Validate first, so a parse failure and an out-of-bounds value get their
 	// own codes; a BoundsError from Set is then only the cross-field rule.
-	if _, err := poolcfg.Validate(r.Machine(), key, raw); err != nil {
+	if _, err := poolcfg.Validate(key, raw, r.Machine()); err != nil {
 		var be *poolcfg.BoundsError
 		switch {
 		case errors.As(err, &be) && be.Reason == boundsReasonOutOfRange:
@@ -279,7 +279,7 @@ func (h *Handler) getResourceRecommended(w http.ResponseWriter, _ *http.Request)
 			continue
 		}
 		cur, _ := snap.Value(k)
-		if canon, err := poolcfg.Validate(r.Machine(), k, want); err != nil || canon != cur.Effective {
+		if canon, err := poolcfg.Validate(k, want, r.Machine()); err != nil || canon != cur.Effective {
 			differs = append(differs, k)
 		}
 	}
