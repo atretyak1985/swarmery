@@ -2,12 +2,12 @@
 // cpu-cap.cjs — caps the CPU count Node reports, so a test runner that sizes
 // its worker pool from the machine (jest: availableParallelism() - 1, vitest:
 // availableParallelism(), playwright: cpus().length / 2) sizes it from the
-// session's budget instead.
+// session's budget instead. Same logic as the control plane's copy.
 //
-// Loaded through NODE_OPTIONS=--require=<this file> by the swarmery daemon for
-// the sessions it spawns. It reads SWARMERY_CPU_CAP (a positive integer) and
-// does nothing at all when that is unset or not a positive integer, so a stray
-// NODE_OPTIONS entry can never change a process that was not given a cap.
+// Loaded through NODE_OPTIONS=--require=<this file>, which test-worker-budget.sh
+// prefixes to a command whose workers no flag can reach. It reads
+// SWARMERY_CPU_CAP (a positive integer) and does nothing at all when that is
+// unset or invalid, so a stray NODE_OPTIONS entry never changes a process.
 //
 // It only ever LOWERS the count: a machine with fewer CPUs than the cap keeps
 // its own count. It never throws — a preload that throws kills the process it
