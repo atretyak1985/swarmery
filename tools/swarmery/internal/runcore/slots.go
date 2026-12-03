@@ -158,6 +158,7 @@ type Slots struct {
 	limitsFn func() Limits // SetLimits; read once per admission, under mu
 	active   map[string]*slot
 	refusals []Refusal // oldest first, at most RefusalRingSize
+	ledger   *Ledger   // SetLedger; every grant written down (nil → none)
 }
 
 // NewSlots builds a pool of max runs; max <= 0 takes MaxRunsFromEnv, which is how
@@ -195,12 +196,17 @@ func (s *Slots) Max() int {
 // admission-failure path AND from the run goroutine's defer.
 func (s *Slots) TryAcquire(key, uuid string, cancel context.CancelFunc) (func(), error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	lim := s.limitsLocked()
-	_, release, err := s.reserveLocked(Request{
+	sl, err := s.reserveLocked(Request{
 		Key: key, UUID: uuid, Kind: KindDefault, Share: lim.DefaultShare,
 		CountsCap: true, Source: SourceDefault, Cancel: cancel,
 	}, lim)
+	led := s.ledger
+	s.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	_, release, err := s.commit(led, sl)
 	return release, err
 }
 
@@ -213,40 +219,105 @@ func (s *Slots) TryAcquire(key, uuid string, cancel context.CancelFunc) (func(),
 //
 // A duplicate key is still refused: a run must never be adopted twice.
 //
-// Every limit is ignored — sessions, workers and memory alike. The grant carries
-// the limits' DefaultShare with source SourceAdoptedDefault: the share the run
-// was originally admitted with is not known to this process.
+// Every limit is ignored — sessions, workers and memory alike.
+//
+// With a ledger set, the run's OPEN ledger row is read back (outside the mutex)
+// and the adopted entry carries that grant verbatim — kind, share, cap flag,
+// budgets, timeout, requested share, source, admission time and row — so a
+// restart rebuilds each survivor with exactly what it was admitted with. With no
+// row (a run admitted by a daemon older than the ledger) or no ledger, the grant
+// carries the limits' DefaultShare with source SourceAdoptedDefault, and — with a
+// ledger — a new row is written for it. A ledger failure is logged, never a
+// refusal: adoption cannot be refused.
 func (s *Slots) Adopt(key, uuid string, cancel context.CancelFunc) (func(), bool) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, busy := s.active[key]; busy {
+	_, busy := s.active[key]
+	led := s.ledger
+	s.mu.Unlock()
+	if busy {
 		return nil, false
 	}
-	_, release := s.insertLocked(Request{
-		Key: key, UUID: uuid, Kind: KindDefault, Share: s.limitsLocked().DefaultShare,
-		CountsCap: true, Source: SourceAdoptedDefault, Cancel: cancel,
-	})
-	return release, true
+
+	var (
+		recorded Grant
+		found    bool
+	)
+	if led != nil {
+		var err error
+		if recorded, found, err = led.OpenByKey(key); err != nil {
+			log.Printf("warning: runcore: pool: adopt %s: ledger read failed, adopting at the default share: %v", key, err)
+		}
+	}
+
+	s.mu.Lock()
+	if _, busy := s.active[key]; busy { // adopted by someone else while we read
+		s.mu.Unlock()
+		return nil, false
+	}
+	var sl *slot
+	if found {
+		if uuid == "" {
+			uuid = recorded.UUID
+		}
+		sl = s.insertLocked(Request{
+			Key: key, UUID: uuid, Kind: recorded.Kind, Share: recorded.Share.clamped(),
+			CountsCap: recorded.CountsCap, BudgetWorkers: recorded.BudgetWorkers,
+			BudgetMemMB: recorded.BudgetMemMB, CmdTimeout: recorded.CmdTimeout,
+			Requested: recorded.Requested, Source: recorded.Source, Cancel: cancel,
+		})
+		if !recorded.AdmittedAt.IsZero() {
+			sl.grant.AdmittedAt = recorded.AdmittedAt
+		}
+		sl.grant.LedgerID = recorded.LedgerID
+	} else {
+		sl = s.insertLocked(Request{
+			Key: key, UUID: uuid, Kind: KindDefault, Share: s.limitsLocked().DefaultShare,
+			CountsCap: true, Source: SourceAdoptedDefault, Cancel: cancel,
+		})
+	}
+	g := sl.grant.clone()
+	s.mu.Unlock()
+
+	switch {
+	case led == nil:
+	case found:
+		if uuid != recorded.UUID {
+			if err := led.BindUUID(recorded.LedgerID, uuid); err != nil {
+				log.Printf("warning: runcore: pool: adopt %s: %v", key, err)
+			}
+		}
+	default:
+		if err := s.record(led, sl, &g); err != nil {
+			log.Printf("warning: runcore: pool: adopt %s: reservation not recorded (held anyway): %v", key, err)
+		}
+	}
+	return func() { s.releaseSlot(key, sl) }, true
 }
 
-// insertLocked records the run and returns its grant and generation-safe
-// release. Every check is the caller's: this only writes.
-func (s *Slots) insertLocked(req Request) (Grant, func()) {
+// insertLocked records the run and returns its slot; the caller builds the
+// generation-safe release over it. Every check is the caller's: this only writes.
+func (s *Slots) insertLocked(req Request) *slot {
 	engine, id := splitKey(req.Key)
 	sl := &slot{grant: grantFrom(req, time.Now()), engine: engine, id: id, cancel: req.Cancel}
 	s.active[req.Key] = sl
-	return sl.grant.clone(), func() { s.releaseSlot(req.Key, sl) }
+	return sl
 }
 
 // releaseSlot frees the slot only if the key still holds THIS run. The pointer
 // check is what makes a double release harmless: the second call finds either
-// nothing or a different (later) run under the same key and leaves it alone.
+// nothing or a different (later) run under the same key and leaves it alone — so
+// the ledger row is closed once, by the call that actually freed the slot, and
+// outside the mutex.
 func (s *Slots) releaseSlot(key string, sl *slot) {
 	s.mu.Lock()
+	var id int64
 	if cur, ok := s.active[key]; ok && cur == sl {
 		delete(s.active, key)
+		id = sl.grant.LedgerID
 	}
+	led := s.ledger
 	s.mu.Unlock()
+	s.closeRow(led, key, id)
 }
 
 // Release frees a slot by key, reporting whether one was held. This is the shape
@@ -255,11 +326,15 @@ func (s *Slots) releaseSlot(key string, sl *slot) {
 // key from the next.
 func (s *Slots) Release(key string) bool {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, ok := s.active[key]; !ok {
+	sl, ok := s.active[key]
+	if !ok {
+		s.mu.Unlock()
 		return false
 	}
 	delete(s.active, key)
+	id, led := sl.grant.LedgerID, s.ledger
+	s.mu.Unlock()
+	s.closeRow(led, key, id)
 	return true
 }
 

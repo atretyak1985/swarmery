@@ -2,6 +2,7 @@ package runcore
 
 import (
 	"database/sql"
+	"errors"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -222,5 +223,200 @@ func TestLedger_CloseAllExcept(t *testing.T) {
 	}
 	if got := openRows(t, db); got != 0 {
 		t.Errorf("%d open rows left", got)
+	}
+}
+
+// R1-1 regression: an orphaned open row (a Close or sweep that failed) must not
+// refuse every later admission of its key until a restart.
+func TestPoolLedger_OrphanedOpenRowDoesNotBlockAdmission(t *testing.T) {
+	s, db := ledgerPool(t)
+	orphan := sampleGrant("phaserun:1")
+	if err := NewLedger(db).Open(&orphan); err != nil { // no in-memory holder
+		t.Fatal(err)
+	}
+	if _, err := s.TryAcquire("phaserun:1", "u", nil); err != nil {
+		t.Fatalf("TryAcquire over an orphaned row refused: %v", err)
+	}
+	g, ok := s.GrantOf("phaserun:1")
+	if !ok || g.LedgerID == 0 || g.LedgerID == orphan.LedgerID {
+		t.Fatalf("admitted grant = %+v (held %v), want a new ledger row", g, ok)
+	}
+	if at, why := rowState(t, db, orphan.LedgerID); at == "" || why != ReleaseSuperseded {
+		t.Errorf("orphaned row: released_at=%q reason=%q, want %s", at, why, ReleaseSuperseded)
+	}
+}
+
+// pool with a ledger: every admission path writes a row, every release closes it.
+func ledgerPool(t *testing.T) (*Slots, *sql.DB) {
+	t.Helper()
+	db := ledgerDB(t)
+	s := NewSlots(4)
+	s.SetLedger(NewLedger(db))
+	return s, db
+}
+
+// A grant is written down at admission with its LedgerID, and the row closes at
+// release — once, however often the release runs.
+func TestPoolLedger_ReserveWritesAndDoubleReleaseClosesOnce(t *testing.T) {
+	s, db := ledgerPool(t)
+	g, release, err := s.Reserve(Request{
+		Key: "phaserun:1", UUID: "u1", Kind: "test-heavy", Share: Share{Workers: 0, MemMB: 0},
+		CountsCap: true, BudgetWorkers: 2, BudgetMemMB: 1024, CmdTimeout: 5 * time.Minute, Source: "phase-doc",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.LedgerID == 0 {
+		t.Fatal("Reserve returned no LedgerID")
+	}
+	if held, _ := s.GrantOf("phaserun:1"); held.LedgerID != g.LedgerID {
+		t.Errorf("held grant LedgerID = %d, want %d", held.LedgerID, g.LedgerID)
+	}
+	rec, ok, err := NewLedger(db).OpenByKey("phaserun:1")
+	if err != nil || !ok || rec.BudgetMemMB != 1024 || rec.CmdTimeout != 5*time.Minute || rec.Source != "phase-doc" {
+		t.Fatalf("recorded row = %+v, %v, %v", rec, ok, err)
+	}
+
+	release()
+	at1, why := rowState(t, db, g.LedgerID)
+	if at1 == "" || why != ReleaseExit {
+		t.Fatalf("after release: released_at=%q reason=%q", at1, why)
+	}
+	// A new generation of the same key, then the OLD release again: it must close
+	// neither its own row twice nor the new one.
+	g2, release2, err := s.Reserve(Request{Key: "phaserun:1", UUID: "u2", CountsCap: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(2 * time.Millisecond)
+	release()
+	if at2, _ := rowState(t, db, g.LedgerID); at2 != at1 {
+		t.Errorf("double release rewrote released_at: %q → %q", at1, at2)
+	}
+	if at, _ := rowState(t, db, g2.LedgerID); at != "" {
+		t.Error("the old generation's release closed the new generation's row")
+	}
+	release2()
+	if got := openRows(t, db); got != 0 {
+		t.Errorf("%d open rows after every release", got)
+	}
+}
+
+// TryAcquire is the engines' admission: it writes a row too, and Release(key)
+// closes it.
+func TestPoolLedger_TryAcquireAndReleaseByKey(t *testing.T) {
+	s, db := ledgerPool(t)
+	if _, err := s.TryAcquire("dispatch:9", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	g, _ := s.GrantOf("dispatch:9")
+	if g.LedgerID == 0 {
+		t.Fatal("TryAcquire wrote no ledger row")
+	}
+	// BindUUID reaches the row.
+	if !s.BindUUID("dispatch:9", "sess-9") {
+		t.Fatal("BindUUID found no holder")
+	}
+	if rec, ok, _ := NewLedger(db).ByUUID("sess-9"); !ok || rec.LedgerID != g.LedgerID {
+		t.Errorf("BindUUID did not reach the row: %+v %v", rec, ok)
+	}
+	if !s.Release("dispatch:9") {
+		t.Fatal("Release found no holder")
+	}
+	if at, why := rowState(t, db, g.LedgerID); at == "" || why != ReleaseExit {
+		t.Errorf("Release(key): released_at=%q reason=%q", at, why)
+	}
+}
+
+// An admission that could not be written down is refused and leaves nothing
+// behind — not in memory, not as a refusal of the pool's own making.
+func TestPoolLedger_FailedInsertRefusesAndLeavesPoolEmpty(t *testing.T) {
+	s, db := ledgerPool(t)
+	db.Close()
+	g, release, err := s.Reserve(Request{Key: "phaserun:1", CountsCap: true, Share: Share{Workers: 1}})
+	if err == nil {
+		t.Fatal("Reserve admitted with an unwritable ledger")
+	}
+	if release != nil || g.Key != "" {
+		t.Errorf("refused Reserve returned grant %+v / a release", g)
+	}
+	if errors.Is(err, ErrNoSlot) || errors.Is(err, ErrBusy) {
+		t.Errorf("ledger failure reported as a pool answer: %v", err)
+	}
+	if _, err := s.TryAcquire("planrun:2", "u", nil); err == nil {
+		t.Error("TryAcquire admitted with an unwritable ledger")
+	}
+	u := s.Usage()
+	if len(u.Holders) != 0 || u.Sessions != 0 || u.Workers != 0 || u.MemMB != 0 {
+		t.Errorf("Usage after refused admissions = %+v, want empty", u)
+	}
+	if s.IsActive("phaserun:1") || s.IsActive("planrun:2") {
+		t.Error("a refused admission is still held")
+	}
+}
+
+// A release whose ledger close fails is not an error to anyone: the slot is free.
+func TestPoolLedger_FailedCloseStillReleases(t *testing.T) {
+	s, db := ledgerPool(t)
+	_, release, err := s.Reserve(Request{Key: "phaserun:1", CountsCap: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	release()
+	if s.IsActive("phaserun:1") {
+		t.Error("a failed ledger close kept the slot held")
+	}
+}
+
+// A pool without a ledger is the Phase 4 pool: no LedgerID, nothing to sweep.
+func TestPoolLedger_NoLedgerIsUnchanged(t *testing.T) {
+	s := NewSlots(2)
+	g, release, err := s.Reserve(Request{Key: "phaserun:1", CountsCap: true})
+	if err != nil || g.LedgerID != 0 {
+		t.Fatalf("Reserve without a ledger = %+v, %v", g, err)
+	}
+	release()
+	release()
+	if s.Count() != 0 {
+		t.Error("release without a ledger left the slot held")
+	}
+	if n, err := s.SweepLedger(); n != 0 || err != nil {
+		t.Errorf("SweepLedger without a ledger = %d, %v", n, err)
+	}
+	if _, ok := s.Adopt("phaserun:2", "u", nil); !ok {
+		t.Fatal("Adopt without a ledger refused")
+	}
+	if g, _ := s.GrantOf("phaserun:2"); g.Source != SourceAdoptedDefault || g.LedgerID != 0 {
+		t.Errorf("adopted without a ledger: %+v", g)
+	}
+}
+
+// Sweeping early (before an engine adopted) closes only rows nobody holds — never
+// a held one.
+func TestPoolLedger_SweepNeverClosesAHeldRow(t *testing.T) {
+	s, db := ledgerPool(t)
+	if _, err := s.TryAcquire("phaserun:1", "u1", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.TryAcquire("planrun:2", "u2", nil); err != nil {
+		t.Fatal(err)
+	}
+	stale := sampleGrant("dispatch:3")
+	if err := NewLedger(db).Open(&stale); err != nil {
+		t.Fatal(err)
+	}
+	n, err := s.SweepLedger()
+	if err != nil || n != 1 {
+		t.Fatalf("SweepLedger = %d, %v; want the one unheld row", n, err)
+	}
+	for _, k := range []string{"phaserun:1", "planrun:2"} {
+		g, _ := s.GrantOf(k)
+		if at, _ := rowState(t, db, g.LedgerID); at != "" {
+			t.Errorf("%s: the sweep closed a held row", k)
+		}
+	}
+	if at, why := rowState(t, db, stale.LedgerID); at == "" || why != ReleaseRestartSweep {
+		t.Errorf("stale row: released_at=%q reason=%q", at, why)
 	}
 }
