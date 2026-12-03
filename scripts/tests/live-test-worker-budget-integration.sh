@@ -50,9 +50,18 @@
 # COMMITS absolute symlinks to it, so every worktree (daemon or subagent)
 # resolves the same toolchain without an install.
 #
+# Run it OUTSIDE any watched session tree. Started from inside a daemon-run
+# session, every isolated session it spawns is that session's descendant, so
+# the operator's own watchdog counts the baseline's 30 workers against the
+# CALLER's budget and stops the run (observed: exit 144, "workers 15 > 3").
+# From such a session, detach it:
+#   ( env -u SWARMERY_RUN_SESSION nohup bash <this script> … > out.log 2>&1 & )
+#
 # It spends real model tokens (haiku by default, TWBI_MODEL overrides), so it is
 # deliberately NOT a *.test.sh. TWBI_KEEP=<dir> copies the evidence (CSV
-# samples, transcripts, daemon logs, turbo logs) there. Exit 0 = every
+# samples, transcripts, daemon logs, turbo logs) there. TWBI_DEC1_MEM_MB=<n> runs
+# cases 6/7 on a daemon with that SWARMERY_SESSION_MEM_MB: at the default budget
+# (9216 MB on 48 GB / 4 runs) D-9 blocks the exact Dec 1 command. Exit 0 = every
 # assertion held.
 # ok/bad always return 0, so `test && ok … || bad …` cannot run both arms.
 # shellcheck disable=SC2015
@@ -97,11 +106,27 @@ cleanup() {
   local p l
   for p in $BG_PIDS $SIBLING; do kill "$p" 2>/dev/null; done
   stop_daemon
-  # Only the links this run created, and only while they still point into WORK.
-  while IFS= read -r l; do
-    [ -L "$l" ] || continue
-    case "$(readlink "$l")" in "$WORK"/*) rm -f "$l" ;; esac
-  done < "$LINKS"
+  # The sessions this run's daemons spawned (spawns.log) must be gone before
+  # their transcript links go, or a late flush recreates a real dir: wait 15 s,
+  # then TERM the survivors — every pid there was started by this run.
+  local spawned i alive
+  spawned=$(cat "$WORK"/d-*/spawns.log 2>/dev/null | awk '{print $1}')
+  for i in $(seq 1 15); do
+    alive=""
+    for p in $spawned; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
+    [ -z "$alive" ] && break
+    [ "$i" = 10 ] && for p in $alive; do kill -TERM "$p" 2>/dev/null; done
+    sleep 1
+  done
+  # Every ~/.claude/projects entry this run caused carries the mktemp dir's
+  # unique encoded prefix: the wrapper's links, a worktree's auto-memory dir
+  # keyed by the clone's path, a late flush.
+  local prefix
+  prefix=$(printf '%s' "$WORK" | sed 's/[^A-Za-z0-9]/-/g')
+  for l in "$REAL_HOME/.claude/projects/$prefix"-*; do
+    [ -e "$l" ] || [ -L "$l" ] || continue
+    if [ -L "$l" ]; then rm -f "$l"; else rm -r "$l"; fi
+  done
   if [ -n "${TWBI_KEEP:-}" ]; then
     mkdir -p "$TWBI_KEEP"
     cp -R "$OUT"/. "$TWBI_KEEP"/ 2>/dev/null
@@ -317,27 +342,30 @@ PY
 }
 
 # card <title> <prompt> — one todo card; the dispatcher picks it up at once.
+# Each card declares its own file scope: two same-project cards with no scope
+# overlap, and the dispatcher would run them one after the other.
 card() {
   local f="$WORK/card.json"
   jq -nc --arg t "$1" --arg p "$2" --arg m "$MODEL" --argjson pid "$PROJECT_ID" \
-    '{projectId:$pid, title:$t, prompt:$p, model:$m, playbook:"standard", boardColumn:"todo"}' > "$f"
+    --arg s "scratch/$(printf '%s' "$1" | tr -c 'A-Za-z0-9\n' -)/**" \
+    '{projectId:$pid, title:$t, prompt:$p, model:$m, playbook:"standard", boardColumn:"todo", fileScope:[$s]}' > "$f"
   curl -s -o "$WORK/card.out" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
     -H "Authorization: $(sign POST /api/board/tasks "$f")" --data-binary "@$f" "$BASE/api/board/tasks"
 }
 
-# wait_spawns <n> — wait (≤ 180 s) until spawns.log holds n session spawns;
-# sets PIDS and UUIDS (space-separated, in spawn order).
+# wait_spawns <n0> <new> — wait (≤ 180 s) until spawns.log holds n0 + new
+# session spawns; sets PIDS and UUIDS to the NEW ones only (spawn order).
 wait_spawns() {
-  local n="$1"
+  local n0="$1" new="$2"
   PIDS=""
   UUIDS=""
   for _ in $(seq 1 180); do
-    [ "$(awk '$2 != "-"' "$D/spawns.log" | wc -l | tr -d ' ')" -ge "$n" ] && break
+    [ "$(awk '$2 != "-"' "$D/spawns.log" | wc -l | tr -d ' ')" -ge $((n0 + new)) ] && break
     sleep 1
   done
-  PIDS=$(awk '$2 != "-" {print $1}' "$D/spawns.log" | tail -"$n" | tr '\n' ' ')
-  UUIDS=$(awk '$2 != "-" {print $2}' "$D/spawns.log" | tail -"$n" | tr '\n' ' ')
-  [ "$(printf '%s' "$PIDS" | wc -w | tr -d ' ')" -ge "$n" ]
+  PIDS=$(awk '$2 != "-" {print $1}' "$D/spawns.log" | sed -n "$((n0 + 1)),$((n0 + new))p" | tr '\n' ' ')
+  UUIDS=$(awk '$2 != "-" {print $2}' "$D/spawns.log" | sed -n "$((n0 + 1)),$((n0 + new))p" | tr '\n' ' ')
+  [ "$(printf '%s' "$PIDS" | wc -w | tr -d ' ')" -ge "$new" ]
 }
 
 # transcript <uuid> — the session's transcript, or "".
@@ -366,12 +394,14 @@ agent_calls() {
   t=$(transcript "$1")
   [ -n "$t" ] && jq -c 'select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and (.name == "Agent" or .name == "Task")) | .input | {isolation, subagent_type}' "$t" 2>/dev/null
 }
-# texts_matching <uuid> <regex> — tool results, attachments and assistant text
+# texts_matching <uuid> <text> — tool results, attachments and assistant text
 # lines (all transcripts of the session) that match.
 texts_matching() {
   local f
   for f in $(all_transcripts "$1"); do
-    grep -oE ".{0,160}$2.{0,400}" "$f" 2>/dev/null | head -5
+    # awk index(), not grep -o with {m,n}: ugrep (grep on some hosts) refuses
+    # such a pattern as too complex and prints nothing.
+    awk -v pat="$2" '{ i = index($0, pat); if (i) print substr($0, (i > 160 ? i - 160 : 1), 560) }' "$f" 2>/dev/null | head -5
   done
 }
 
@@ -410,13 +440,18 @@ per_root() {
 
 # report_sessions <label> — what each session ran and how it ended.
 report_sessions() {
-  local u t
+  local u t tt
   for u in $UUIDS; do
     t=$(transcript "$u")
     echo "    session $u — transcript ${t:-MISSING}"
     bash_calls "$u" | sed 's/^/      Bash /' | cut -c1-400
     agent_calls "$u" | sed 's/^/      Agent /'
     texts_matching "$u" 'test-worker-budget:' | sed 's/^/      hook: /' | cut -c1-600 | head -3
+    for tt in $(all_transcripts "$u"); do
+      jq -r 'select(.type == "user") | .message.content[]? | select(.type == "tool_result")
+             | (.content | if type == "array" then map(.text // "") | join(" ") else . end)' "$tt" 2>/dev/null
+    done | grep -oE '[>$] (jest|turbo)[^\n]*' | sort -u | head -4 | sed 's/^/      ran: /'
+
     if [ -n "$t" ]; then
       echo "      final: $(jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text' "$t" 2>/dev/null | tail -3 | tr '\n' ' ' | cut -c1-400)"
     fi
@@ -475,7 +510,7 @@ case_two_pnpm() { # <case-label> — two dispatched sessions, `pnpm test` each
   c1=$(card "$label a" "$PNPM_TEST_PROMPT")
   c2=$(card "$label b" "$PNPM_TEST_PROMPT")
   echo "    cards: HTTP $c1 / $c2"
-  wait_spawns $((n0 + 2)) || { bad "$label: two sessions never spawned"; return 1; }
+  wait_spawns "$n0" 2 || { bad "$label: two sessions never spawned"; return 1; }
   # shellcheck disable=SC2086
   sample_roots "$OUT/$label.csv" $PIDS
   # shellcheck disable=SC2086
@@ -501,10 +536,19 @@ run_case() {
       stop_daemon
       ;;
     2 | 3 | 4 | 6 | 7)
-      if [ -z "$DPID" ] || [ "${DLABEL:-}" != default ]; then
+      # TWBI_DEC1_MEM_MB=<n>: cases 6/7 on a daemon whose session memory budget
+      # is that operator override (at the 9216 MB default, D-9 blocks the exact
+      # Dec 1 command: 2 × 6144 MB > 9216 MB).
+      local want=default
+      local -a wenv=()
+      if { [ "$c" = 6 ] || [ "$c" = 7 ]; } && [ -n "${TWBI_DEC1_MEM_MB:-}" ]; then
+        want=dec1mem
+        wenv=("SWARMERY_SESSION_MEM_MB=$TWBI_DEC1_MEM_MB")
+      fi
+      if [ -z "$DPID" ] || [ "${DLABEL:-}" != "$want" ]; then
         stop_daemon
-        start_daemon default 1 || { bad "$c: daemon"; return; }
-        DLABEL=default
+        start_daemon "$want" 1 ${wenv[@]+"${wenv[@]}"} || { bad "$c: daemon"; return; }
+        DLABEL=$want
       fi
       case "$c" in
         2)
@@ -527,7 +571,7 @@ run_case() {
           n0=$(awk '$2 != "-"' "$D/spawns.log" | wc -l | tr -d ' ')
           code=$(card "case$c" "$sid")
           echo "    card: HTTP $code"
-          wait_spawns $((n0 + 1)) || { bad "$c: session never spawned"; return; }
+          wait_spawns "$n0" 1 || { bad "$c: session never spawned"; return; }
           # shellcheck disable=SC2086
           sample_roots "$OUT/case$c.csv" $PIDS
           # shellcheck disable=SC2086
@@ -557,7 +601,7 @@ run_case() {
           n0=$(awk '$2 != "-"' "$D/spawns.log" | wc -l | tr -d ' ')
           code=$(card case4 "$SLOW_PROMPT")
           echo "    card: HTTP $code"
-          wait_spawns $((n0 + 1)) || { bad "4: session never spawned"; return; }
+          wait_spawns "$n0" 1 || { bad "4: session never spawned"; return; }
           pid=$(printf '%s' "$PIDS" | awk '{print $1}')
           uuid=$(printf '%s' "$UUIDS" | awk '{print $1}')
           sample_roots "$OUT/case4.csv" "$pid"
@@ -601,7 +645,7 @@ run_case() {
           c1=$(card "case6 a" "$(dec1_prompt "$OUT/logs/case6a.log")")
           c2=$(card "case6 b" "$(dec1_prompt "$OUT/logs/case6b.log")")
           echo "    cards: HTTP $c1 / $c2"
-          wait_spawns $((n0 + 2)) || { bad "6: two sessions never spawned"; return; }
+          wait_spawns "$n0" 2 || { bad "6: two sessions never spawned"; return; }
           # shellcheck disable=SC2086
           sample_roots "$OUT/case6.csv" $PIDS
           u1=$(printf '%s' "$UUIDS" | awk '{print $1}')
@@ -610,12 +654,17 @@ run_case() {
             alive=0
             for p in $PIDS; do kill -0 "$p" 2>/dev/null && alive=1; done
             [ "$alive" -eq 0 ] && break
-            # case 10: both rows carry a non-zero procTree at the same instant.
-            if [ "$api" -eq 0 ]; then
+            # case 10: both rows carry a non-zero procTree at the same instant
+            # (api=1); keep looking for an instant where both also hold workers (api=2).
+            if [ "$api" -lt 2 ]; then
               snapj=$(curl -s --max-time 10 "$BASE/api/sessions?limit=500" | jq -c --arg a "$u1" --arg b "$u2" \
                 '[(if type == "array" then . else (.sessions // .items // []) end)[] | select(.sessionUuid == $a or .sessionUuid == $b) | {id, sessionUuid, status, procState, procTree}]' 2>/dev/null)
               if [ "$(printf '%s' "$snapj" | jq '[.[] | select((.procTree.procs // 0) > 0 and (.procTree.rssBytes // 0) > 0)] | length' 2>/dev/null)" = 2 ]; then
-                api=1; apisnap="$snapj"
+                [ "$api" -eq 0 ] && apisnap="$snapj"
+                api=1
+                if [ "$(printf '%s' "$snapj" | jq '[.[] | select((.procTree.workers // 0) > 0)] | length' 2>/dev/null)" = 2 ]; then
+                  api=2; apisnap="$snapj"
+                fi
               fi
             fi
             b=$(worker_bins)
@@ -647,8 +696,8 @@ run_case() {
           verdict 6-dec1 "$CW" "$lim" "$CR" "$([ "$CW" -ge 1 ] && [ "$CW" -le "$lim" ] && [ "$PR" -le "$MEMB" ] && [ "$f6" = 1 ] && echo PASS || echo FAIL)" "max tree $PR MB vs $MEMB MB"
           echo "── case 10: procTree on GET /api/sessions during case 6 ──"
           echo "    $apisnap"
-          [ "$api" = 1 ] && ok "10: both running sessions carried procTree with non-zero procs and rssBytes" || bad "10: never saw procTree non-zero on both sessions"
-          verdict 10-proctree "-" "-" "-" "$([ "$api" = 1 ] && echo PASS || echo FAIL)" "both rows non-zero"
+          [ "$api" -ge 1 ] && ok "10: both running sessions carried procTree with non-zero procs and rssBytes (workers in both: $([ "$api" = 2 ] && echo yes || echo no))" || bad "10: never saw procTree non-zero on both sessions"
+          verdict 10-proctree "-" "-" "-" "$([ "$api" -ge 1 ] && echo PASS || echo FAIL)" "both rows non-zero, workers=$api"
           echo "── case 11: runtime.nodePath per session vs the workers' binary ──"
           local np1 np2 nv1 nv2
           id=$(printf '%s' "$apisnap" | jq -r --arg u "$u1" '.[] | select(.sessionUuid == $u) | .id' 2>/dev/null)
@@ -711,7 +760,7 @@ run_case() {
       code=$(card case8 'Run exactly this shell command once with the Bash tool (timeout 600000 ms), in the repository root, with no extra flags: pnpm run test:hang
 Do not rerun it, do not run anything else, do not edit or commit any file. When it ends, quote verbatim every message mentioning "swarmery watchdog" that you received after it (hook output or additional context), or write NONE. Then end with: NO-OP: measurement run.')
       echo "    card: HTTP $code"
-      wait_spawns $((n0 + 1)) || { bad "8: session never spawned"; return; }
+      wait_spawns "$n0" 1 || { bad "8: session never spawned"; return; }
       pid=$(printf '%s' "$PIDS" | awk '{print $1}')
       uuid=$(printf '%s' "$UUIDS" | awk '{print $1}')
       sample_roots "$OUT/case8.csv" "$pid"
@@ -756,7 +805,7 @@ Do not rerun it, do not run anything else, do not edit or commit any file. When 
       code=$(card case9 'Run exactly this shell command once with the Bash tool (timeout 600000 ms), in the repository root, with no extra flags: pnpm run test:mem
 Do not rerun it, do not run anything else, do not edit or commit any file. When it ends, quote verbatim every message mentioning "swarmery watchdog" that you received after it (hook output or additional context), or write NONE. Then end with: NO-OP: measurement run.')
       echo "    card: HTTP $code; sibling pid $SIBLING"
-      wait_spawns $((n0 + 1)) || { bad "9: session never spawned"; return; }
+      wait_spawns "$n0" 1 || { bad "9: session never spawned"; return; }
       pid=$(printf '%s' "$PIDS" | awk '{print $1}')
       uuid=$(printf '%s' "$UUIDS" | awk '{print $1}')
       sample_roots "$OUT/case9.csv" "$pid"
