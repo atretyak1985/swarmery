@@ -714,8 +714,12 @@ run_case() {
           else
             bad "11: runtime differs or missing ('$np1' '$nv1' vs '$np2' '$nv2')"
           fi
-          if [ -n "$bins" ] && [ "$(printf '%s\n' "$bins" | wc -l | tr -d ' ')" = 1 ] && { [ "$bins" = "$np1" ] || [ "$bins" = node ]; }; then
-            ok "11: the workers' binary is the recorded nodePath ($bins)"
+          # ps shows the resolved executable; the record keeps the PATH entry
+          # (often a symlink) — compare real paths.
+          local rnp
+          rnp=$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "${np1:-/nonexistent}")
+          if [ -n "$bins" ] && [ "$(printf '%s\n' "$bins" | wc -l | tr -d ' ')" = 1 ] && [ "$bins" = "$rnp" ]; then
+            ok "11: the workers' binary is the recorded nodePath ($np1 → $bins)"
           else
             bad "11: workers ran '$(printf '%s' "$bins" | tr '\n' ' ')', recorded '$np1'"; c11=0
           fi
@@ -785,7 +789,7 @@ Do not rerun it, do not run anything else, do not edit or commit any file. When 
       echo "    hang suite seen from $first to $last (${dur} s); claude alive after the stop: $alive_after"
       echo "    watchdog events: $(cat "$D/home/.swarmery/run/$uuid"/limit-events* 2>/dev/null | head -3 | tr '\n' ' ' | cut -c1-600)"
       echo "    daemon log: $(grep -i 'procbudget\|watchdog' "$D/daemon.log" | grep -v 'started' | tail -3 | tr '\n' ' ' | cut -c1-600)"
-      msg=$(texts_matching "$uuid" 'swarmery watchdog' | head -2)
+      msg=$(texts_matching "$uuid" 'swarmery watchdog stopped this command' | head -2)
       echo "    transcript: $(printf '%s' "$msg" | cut -c1-600)"
       [ -n "$first" ] && [ "$stopped" != 0 ] && [ "$dur" -le 71 ] && ok "8: the hanging command was stopped after ${dur} s (≤ 60 + 2 samples + 5 s grace + 2 s sampling)" || bad "8: hang suite ran ${dur} s (stopped=$stopped)"
       [ "$alive_after" = 1 ] && ok "8: the session kept running after the stop" || bad "8: the session did not survive the stop"
@@ -827,7 +831,7 @@ Do not rerun it, do not run anything else, do not edit or commit any file. When 
       read -r CW _ CR PR <<< "$(peaks "$OUT/case9.csv")"
       echo "    mem suite seen from $first, gone at $gone ($(( gone - ${first:-gone} )) s; the test holds 120 s); peak tree RSS $CR MB"
       echo "    watchdog events: $(cat "$D/home/.swarmery/run/$uuid"/limit-events* 2>/dev/null | head -3 | tr '\n' ' ' | cut -c1-600)"
-      msg=$(texts_matching "$uuid" 'swarmery watchdog' | head -2)
+      msg=$(texts_matching "$uuid" 'swarmery watchdog stopped this command' | head -2)
       echo "    transcript: $(printf '%s' "$msg" | cut -c1-600)"
       local sib=0
       kill -0 "$SIBLING" 2>/dev/null && sib=1
