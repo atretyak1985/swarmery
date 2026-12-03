@@ -85,6 +85,15 @@ carries the full format; honor it precisely:
   made this cheaper** fields are all mandatory and written out even when empty.
   `workspace-plans/resources/plan-format.md` carries their exact wording — cite
   it, never re-copy it.
+- A test command in a Verify block or a criterion carries explicit limits —
+  turbo `--concurrency=1`, nx `--parallel=1`, Jest/Vitest
+  `--maxWorkers=${SWARMERY_TEST_WORKERS:-2}`, Playwright `--workers=…` — and is
+  split so worker flags never reach `typecheck`/`lint`:
+  `pnpm turbo run typecheck lint --continue`, then
+  `pnpm turbo run test --concurrency=1 -- --maxWorkers=${SWARMERY_TEST_WORKERS:-2}`.
+  No inline `--max-old-space-size` unless the project needs it, and then with a
+  note on the memory budget (`workspace-plans/resources/plan-format.md` →
+  "Test commands carry limits").
 - The `## In plain words` sections are for a reader who did not write the plan
   and does not know the codebase: what it is for, what changes, what it closes,
   in 3–6 jargon-free sentences in the operator's language — no paths, code or

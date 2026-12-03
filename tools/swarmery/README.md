@@ -218,6 +218,161 @@ The session budget (`SWARMERY_TEST_WORKERS`, `SWARMERY_SESSION_MEM_MB`, `SWARMER
 
 The node pin (`SWARMERY_NODE_DIR`) and its `session_runtime` record are applied at the same point, last, and likewise reach only the `runcore` spawns. Claude Code's Bash tool inherits the session's `PATH` (measured: a phase-run session's Bash `PATH` is the daemon's spawnpath order verbatim, plugin `bin` dirs appended), so Bash calls inside a session resolve the pinned `node` too — unless the operator's shell rc files reorder `PATH` in Claude Code's shell snapshot.
 
+## Test worker budget
+
+A test runner given no worker flag sizes its pool from the CPU count (jest and
+vitest: cores − 1, playwright: cores / 2, `go test`: one package per core). Two
+agent sessions that each "run the tests" on one machine then ask for twice the
+machine. The budget gives every session a fixed share and enforces it in four
+layers: a core-plugin hook that rewrites the command before it runs, the
+daemon's spawn environment, a daemon watchdog that stops a command that still
+breaks the budget, and a teardown that kills what a session left behind.
+
+**The budget.** Per session, sized so that `SWARMERY_MAX_RUNS` sessions testing
+at once fit the machine:
+
+| Budget | Formula | 16 CPUs, 48 GB, 4 runs | Override |
+|---|---|---|---|
+| Test workers | `max(1, floor((CPUs − 2) / SWARMERY_MAX_RUNS))` | 3 | `SWARMERY_TEST_WORKERS=<n>` \| `off` |
+| Memory of the session's process tree | `floor(RAM_MB × 0.75 / SWARMERY_MAX_RUNS)` | 9216 MB | `SWARMERY_SESSION_MEM_MB=<n>` \| `off` |
+| Wall clock of one test/build command | 30 minutes | 30m | `SWARMERY_CMD_TIMEOUT=<duration>` \| `off` |
+
+Set these on the daemon (the launchd plist or systemd unit, like every other
+`SWARMERY_*` knob); they are read once at startup and logged as
+`test worker budget: <n> per session; memory: <m> MB per session tree; command timeout: <d> (cpus=…, ram=…, max runs=…, source=…)`.
+`off` switches that one rule off. The [Agent spawn environment](#agent-spawn-environment)
+table above has the exact parsing rules.
+
+**What a daemon session receives.** Every spawn through `internal/runcore`
+gets `SWARMERY_TEST_WORKERS`, `SWARMERY_SESSION_MEM_MB`, `SWARMERY_CMD_TIMEOUT`,
+`GOFLAGS` with `-p=<n>` appended, `SWARMERY_CPU_CAP=<n+1>` and
+`--require=~/.swarmery/lib/cpu-cap.cjs` appended to `NODE_OPTIONS` (a preload
+that caps `os.cpus()` and `os.availableParallelism()`, which reaches runners
+nested under `pnpm → turbo → jest` that no flag can reach),
+`SWARMERY_RUN_SESSION=<uuid>` (the teardown tag) and the pinned `node` dir at
+the head of `PATH`. `NODE_OPTIONS` and `GOFLAGS` are only appended to; a lower
+value already in the environment is kept. The daemon never sets
+`--max-old-space-size`.
+
+**The hook** (`plugins/core/hooks/test-worker-budget.sh`, Bash `PreToolUse`).
+It reads the command an agent or any of its subagents is about to run,
+including package-manager scripts (`npm test`, `pnpm run test`, `yarn`, `bun`)
+whose `package.json` script starts jest, vitest or playwright, and `turbo` / `nx`
+runs. It rewrites the command to carry the limit, for example
+`npm test` → `npm test -- --maxWorkers=3` and `pnpm turbo run test` →
+`pnpm turbo run --concurrency=1 test -- --maxWorkers=3`, through `updatedInput` without a
+permission decision, so the rewrite never widens permissions. When no safe
+rewrite exists it blocks (exit 2) with the corrected command in the message.
+Three more rules ride on the same rewrite:
+
+- **Heap before parallelism.** When `--max-old-space-size × processes` exceeds
+  the memory budget, the hook lowers workers first, then turbo/nx task
+  concurrency, down to 1 each, and keeps the requested heap (a smaller heap can
+  fail `tsc` or a test, which would change the results). Only when one parent
+  and one worker at that heap still exceed the budget does it block, naming the
+  requested heap, the budget and the largest heap that fits.
+- **Inline `NODE_OPTIONS`.** `NODE_OPTIONS=… <cmd>`, `export NODE_OPTIONS=…`
+  and `env NODE_OPTIONS=… <cmd>` replace the session value, which would drop
+  the daemon's preload. The hook appends every daemon entry the inline value
+  lacks, keeping the command's own entries and quoting.
+- **Outside the daemon** (an interactive session in a project that enables
+  `core@swarmery`) the hook uses a local default of
+  `max(1, floor((CPUs − 2) / 4))` workers, merges nothing, and checks heaps only
+  when the operator exported `SWARMERY_SESSION_MEM_MB` in their own shell.
+  `SWARMERY_TEST_WORKERS=off` in that shell switches the hook off.
+
+**The watchdog** (`internal/procbudget`). Every 2 s the daemon takes one
+`ps` snapshot and sums each session's process tree: the descendants of its
+`claude` process plus any process carrying its `SWARMERY_RUN_SESSION` tag. A
+breach must hold for two samples in a row. It then stops only the offending
+Bash-tool command (the shell that `claude` started, and everything under it):
+SIGTERM, then SIGKILL after 5 s. The session itself keeps running. The
+offender is the command with the most workers, the most memory, or the one
+whose runner passed `SWARMERY_CMD_TIMEOUT`. A breach with no test or build
+runner in it is logged once and never acted on, and a `run_in_background`
+server with no runner is exempt from the time limit. Interactive sessions are
+sampled for the dashboard only; `SWARMERY_WATCHDOG_INTERACTIVE=1` on the daemon
+opts them into enforcement at the daemon's default budgets.
+
+**The limit notice** (`plugins/core/hooks/test-budget-notice.sh`, Bash
+`PostToolUse` and `PostToolUseFailure`). A command the watchdog stops ends in a
+non-zero exit that looks like an ordinary crash. Before it signals, the
+watchdog appends one JSON line to
+`${SWARMERY_RUN_DIR:-~/.swarmery/run}/<uuid>/limit-events.jsonl`
+(`{"ts","limit":"workers|memory|time","observed","budget","unit","command","rerun","pid"}`).
+The hook is active only when the daemon has set `SWARMERY_RUN_SESSION`; it
+renames the file before reading it, so each event is delivered once, and hands
+the agent the message, including a command to rerun within the limit, as
+`additionalContext`. With nothing pending it costs one `[ -s file ]` test. The
+delivered files stay beside it as the record of what the agent was told. The
+watchdog and the hook both honour `SWARMERY_RUN_DIR`.
+
+**Teardown.** When a daemon session ends, times out or is stopped, and when an
+adopted run's process disappears, the daemon kills the processes that provably
+belong to it: the run's process group (as before), a snapshot of its process
+tree taken before the group kill, and every process whose environment carries
+the exact entry `SWARMERY_RUN_SESSION=<uuid>` (read from the process table, not
+from argv or paths, since worker argv can name the main checkout). SIGTERM,
+then SIGKILL after 3 s. A process's start time is re-checked before each signal,
+so a reused pid is skipped; the daemon, its parent and pid 1 are never
+signalled; a failed scan kills nothing.
+
+**Node.** A tool that drops a `node` symlink into `~/.local/bin` wins over
+Homebrew's on the daemon's `PATH`, because the daemon never runs the login
+shell, so sessions could run on a different `node` than the operator's
+terminal. The daemon resolves `node` once at boot and puts its dir first on
+every session's `PATH`; set `SWARMERY_NODE_DIR` (see the table above) to pick
+the dir yourself. Each session's `node` path, version and source are recorded
+and returned by `GET /api/sessions/{id}` as `runtime`.
+
+**Dashboard.** A running session the watchdog has stats for shows a chip with
+its process count, workers against the budget and memory; it turns amber over
+budget. The sessions API carries the same data as `procTree`.
+
+**Checking a project.** `swarmery check test-limits [--project <dir>] [--json]`
+(and `GET /api/projects/{id}/test-limits`) lists the places in a project that
+start test workers with no limit: jest, vitest and `playwright test` calls in
+`package.json` scripts, runner configs without `maxWorkers` / `workers`, a
+`turbo.json` whose scripts pass no `--concurrency`, an `nx.json` without
+`parallel`. It only reads files; it changes nothing.
+
+**Which sessions are affected.**
+
+| Session kind | Hook (core plugin) | Daemon env (workers, memory, timeout, PATH) | Watchdog | Notice | Teardown | Dashboard tree stats |
+|---|---|---|---|---|---|---|
+| Daemon-dispatched `claude -p` (board dispatch, phase and plan runs, verify, planning) and its subagents | yes, if the project enables `core@swarmery` | yes | yes | yes | yes | yes |
+| Interactive session in a project with `core@swarmery` enabled, and its subagents | yes, local default budget; `SWARMERY_TEST_WORKERS=off` opts out | no | no, unless the daemon sets `SWARMERY_WATCHDOG_INTERACTIVE=1` | no | no — not a Swarmery session | read-only, when its pid is known |
+| Interactive session without the core plugin | no | no | no | no | no | read-only, when its pid is known |
+
+**Known gaps.**
+
+- An interactive session opted in with `SWARMERY_WATCHDOG_INTERACTIVE=1` can be
+  stopped by the watchdog but gets no notice: it carries no
+  `SWARMERY_RUN_SESSION`, so the notice hook stays inactive. The agent sees only
+  the non-zero exit.
+- Routines, session resume, the one-shot system spawns and provisioning build
+  their own environment, so they carry no budget, tag or node pin (same
+  boundary as the token scrub).
+- A `package.json` script that sets `NODE_OPTIONS=` itself drops the preload;
+  the hook sees only the command the agent typed, not the script body. The
+  watchdog still enforces the tree total.
+- turbo's strict env mode strips `SWARMERY_CPU_CAP`, so for multi-task turbo
+  commands that fall back to the preload it may not reach jest. The hook's
+  `--concurrency=1` rewrite and the watchdog still apply.
+- When the preload prefix is the only layer that can reach a command, it
+  changes the command's leading tokens, so an allow-listed command can prompt
+  for permission in an interactive session (fails closed).
+- The hook's cheap pre-filter lets through payloads over 64 KB, and a runner
+  name preceded by CR, FF or VT, without checking them (fails open).
+- vitest's `threads` pool workers are threads, invisible to `ps`; a vitest main
+  process counts as one worker.
+- Teardown misses an escaped process that cleared its environment when the
+  session ends on its own (the tree snapshot is taken only on a stop), an
+  escaped Apple platform binary on macOS (its environment cannot be read),
+  adopted runs started by a daemon from before the tag existed, other OS users'
+  processes, and every platform but macOS and Linux.
+- `swarmery check test-limits` has no rule for `go test ./...` yet.
+
 ## Backup & restore
 
 The daemon's operational database (`~/.swarmery/swarmery.db` by default — sessions,

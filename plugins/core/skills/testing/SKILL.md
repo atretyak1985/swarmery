@@ -23,6 +23,7 @@ Write tests, run test suites, and debug test failures across the project's repos
 4. A single test file stays under 200 lines — split by feature area if larger.
 5. Check prerequisites before integration/E2E runs: `make test-all` needs a database, `npm run test:e2e` needs a running app.
 6. Never delete a flaky test or run `npm install`/`pip install` without user approval.
+7. Always pass a worker limit — a runner without one starts a worker per CPU core, and several sessions on one machine then exhaust it. Jest/Vitest `--maxWorkers=${SWARMERY_TEST_WORKERS:-2}`, Playwright `--workers=${SWARMERY_TEST_WORKERS:-2}`, turbo `--concurrency=1`, nx `--parallel=1`, `go test -p ${SWARMERY_TEST_WORKERS:-2}`. Through a package manager, pass it to the script: `npm test -- --maxWorkers=${SWARMERY_TEST_WORKERS:-2}`, `pnpm turbo run test --concurrency=1 -- --maxWorkers=${SWARMERY_TEST_WORKERS:-2}`. Keep worker flags away from `typecheck`/`lint` tasks — run those in a separate command. The core `test-worker-budget.sh` hook enforces this; the rule is the fallback where the hook is not installed.
 
 # Resources
 

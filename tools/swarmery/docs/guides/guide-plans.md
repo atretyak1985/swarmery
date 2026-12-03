@@ -551,6 +551,9 @@ one of exactly three ways:
 | `SWARMERY_AGENT_DENY_RULES` | on | `0` drops the deny list (no `git push`, no mutating `gh pr`/`glab mr` subcommands, no daemon API — routines keep the daemon API) that every `bypassPermissions` agent carries |
 | `SWARMERY_AGENT_SCRUB_VCS_TOKENS` | on | `0` lets agents keep the daemon's `GH_TOKEN`/`GLAB_TOKEN`-style variables; the daemon's own landing is unaffected either way |
 | `SWARMERY_WORKTREE_LEND` | `node_modules`, `.venv`, `vendor` + nested `<dir>/node_modules` | Directories lent into a fresh worktree so builds work immediately; setting it replaces the defaults and turns off nested discovery |
+| `SWARMERY_TEST_WORKERS` | `max(1, (CPUs − 2) / SWARMERY_MAX_RUNS)` — 3 on 16 CPUs | Test workers per run; the core hook adds the limit to test commands (`--maxWorkers`, `--workers`, `--concurrency=1`) and the watchdog stops a command that exceeds it; `off` disables it. See *Test worker budget* in `tools/swarmery/README.md` |
+| `SWARMERY_SESSION_MEM_MB` | `RAM × 0.75 / SWARMERY_MAX_RUNS` | Memory budget of one run's whole process tree; `off` disables it |
+| `SWARMERY_CMD_TIMEOUT` | `30m` | Wall-clock limit of one test or build command in a run; `off` disables it |
 
 > [!NOTE]
 > These are read once, when the daemon starts. Changing one means restarting the
