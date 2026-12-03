@@ -111,6 +111,7 @@ var pendingSessionExempt = map[string]string{
 	"triage_runs.session_uuids":            "uuids of headless judge calls (internal/triage), read from the CLI's JSON envelope only AFTER each `claude -p` exited, so the uuid is never daemon-minted ahead of its transcript; the ingested sessions row answers for it",
 	"session_runtime.session_uuid":         "the toolchain record a runcore spawn writes right after its child started (migration 0138); every runcore spawn is started for a run row that is already stamped with the uuid (tasks.dispatch_session_uuid, epic_phases.run_session_uuid, plan_runs.run_session_uuid, …), so that row is the source while the run is live — this row carries no run context of its own",
 	"workaround_hits.session_uuid":         "a copy of an INGESTED session's uuid (internal/workaround, migration 0120): a hit is written only from a turn the tail already stored, so the sessions row answers for the uuid",
+	"session_reservations.session_uuid":    "the pool's reservation ledger (internal/runcore, migration 0141) keys on slot_key and only copies the run's uuid via BindUUID once the run row is stamped (tasks.dispatch_session_uuid, epic_phases.run_session_uuid, plan_runs.run_session_uuid, …); those run rows are the sources while the run is live",
 }
 
 // pendingSessionDTO is the 202 body for GET /api/sessions/{uuid}. `pending` is the
