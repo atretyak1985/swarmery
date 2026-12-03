@@ -3,11 +3,12 @@
 // come from" (stored > daemon env > built-in default), bounds validation, the
 // change log and the machine-computed recommended preset.
 //
-// Nothing here reads the settings into the engines: the limits in force stay
-// whatever runcore resolves from the env until a later phase wires this in.
-// This package deliberately does NOT import runcore (runcore will import it);
-// the env variable names below mirror runcore's constants and the tests pin
-// them against runcore.
+// The engines read the settings through the snapshot, never through this
+// package's store: Snapshot.Limits is what the daemon's run pool
+// (runcore.Slots.SetLimits) reads at every admission, and Snapshot.Request is
+// the request builder each engine is handed. This package imports runcore for
+// those two shapes only; runcore never imports it. The env variable names below
+// mirror runcore's constants and the tests pin them against runcore.
 package poolcfg
 
 import (
