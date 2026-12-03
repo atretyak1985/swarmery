@@ -1,6 +1,7 @@
 package runcore
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
@@ -338,5 +339,81 @@ func TestSlots_MalformedKeyStillAdmits(t *testing.T) {
 		if si.ID != 0 {
 			t.Errorf("slot %q parsed an id it does not have: %+v", si.Key, si)
 		}
+	}
+}
+
+// TryAcquire records a grant like any admission: the default kind and source,
+// the default share (zero until SetLimits says otherwise), and a session.
+func TestSlots_TryAcquireRecordsADefaultGrant(t *testing.T) {
+	s := NewSlots(2)
+	if _, err := s.TryAcquire("dispatch:1", "u1", nil); err != nil {
+		t.Fatal(err)
+	}
+	g, ok := s.GrantOf("dispatch:1")
+	if !ok {
+		t.Fatal("TryAcquire recorded no grant")
+	}
+	if g.Kind != KindDefault || g.Source != SourceDefault || g.Share != (Share{}) || !g.CountsCap || g.UUID != "u1" {
+		t.Errorf("grant = %+v, want the default kind/source, a zero share, CountsCap", g)
+	}
+	if si := s.Snapshot()[0]; si.Kind != KindDefault || !si.CountsCap || si.Since != g.AdmittedAt {
+		t.Errorf("slot info = %+v, want it to mirror the grant", si)
+	}
+}
+
+// Adopt records its grant as adopted-default: the share it was admitted with is
+// not known to this process.
+func TestSlots_AdoptRecordsAnAdoptedDefaultGrant(t *testing.T) {
+	s := NewSlots(1)
+	if _, ok := s.Adopt("phaserun:2", "u2", nil); !ok {
+		t.Fatal("Adopt refused")
+	}
+	g, _ := s.GrantOf("phaserun:2")
+	if g.Source != SourceAdoptedDefault || g.Kind != KindDefault || !g.CountsCap {
+		t.Errorf("grant = %+v, want source adopted-default, kind default, CountsCap", g)
+	}
+}
+
+// The status endpoint serialises SlotInfo; the share fields are additive keys.
+func TestSlotInfo_JSONCarriesTheShare(t *testing.T) {
+	raw, err := json.Marshal(SlotInfo{Key: "phaserun:7", Kind: "phaserun", Workers: 3, MemMB: 2048, CountsCap: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	for k, want := range map[string]any{"key": "phaserun:7", "kind": "phaserun", "workers": 3.0, "memMb": 2048.0, "countsCap": true} {
+		if got[k] != want {
+			t.Errorf("json %q = %v, want %v (in %s)", k, got[k], want, raw)
+		}
+	}
+}
+
+// A full pool from NewSlots names the session cap as the short resource.
+func TestSlots_SessionsRefusalWording(t *testing.T) {
+	s := NewSlots(1)
+	if _, err := s.TryAcquire("dispatch:1", "u", nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.TryAcquire("phaserun:2", "u", nil)
+	want := "no free run slot: sessions 1/1 reserved, 0 free, 1 requested (dispatch:1)"
+	if err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %q", err, want)
+	}
+}
+
+// Until SetLimits switches them on, workers and memory never refuse: NewSlots is
+// the run counter it always was.
+func TestNewSlots_WorkersAndMemoryOffUntilSetLimits(t *testing.T) {
+	s := NewSlots(2)
+	if _, release, err := s.Reserve(Request{Key: "phaserun:1", Share: Share{Workers: 1 << 20, MemMB: 1 << 30}, CountsCap: true}); err != nil {
+		t.Fatalf("Reserve: %v — workers/memory must be off by default", err)
+	} else {
+		release()
+	}
+	if got := s.Usage().Limits; got != (Limits{MaxSessions: 2, WorkersOff: true, MemOff: true}) {
+		t.Errorf("limits = %+v, want sessions only", got)
 	}
 }

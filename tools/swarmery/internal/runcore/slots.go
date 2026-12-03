@@ -38,9 +38,20 @@ var (
 // NoSlotError is ErrNoSlot with the evidence. An operator told only "no free run
 // slot" has nowhere to go; the holders are what makes the refusal actionable, and
 // they are the whole point of having ONE budget instead of three.
+//
+// Resource names the FIRST limit the request did not fit (ResourceSessions,
+// ResourceWorkers or ResourceMemory); Limit, Reserved and Requested are in that
+// resource's unit, and Free is max(0, Limit − Reserved) — 0, not negative, while
+// the pool is over-subscribed. Max is the session cap in force, whichever
+// resource was short.
 type NoSlotError struct {
-	Max     int
-	Holders []SlotInfo
+	Max       int
+	Holders   []SlotInfo
+	Resource  string
+	Limit     int
+	Reserved  int
+	Free      int
+	Requested int
 }
 
 func (e *NoSlotError) Error() string {
@@ -48,18 +59,28 @@ func (e *NoSlotError) Error() string {
 	for _, h := range e.Holders {
 		names = append(names, h.Key)
 	}
-	return fmt.Sprintf("%s: %d/%d in flight (%s)", ErrNoSlot, len(e.Holders), e.Max, strings.Join(names, ", "))
+	holders := strings.Join(names, ", ")
+	if e.Resource == "" {
+		// Built by hand without the pool's evidence: the pre-pool wording.
+		return fmt.Sprintf("%s: %d/%d in flight (%s)", ErrNoSlot, len(e.Holders), e.Max, holders)
+	}
+	return fmt.Sprintf("%s: %s %d/%d reserved, %d free, %d requested (%s)",
+		ErrNoSlot, e.Resource, e.Reserved, e.Limit, e.Free, e.Requested, holders)
 }
 
 func (e *NoSlotError) Is(target error) bool { return target == ErrNoSlot }
 
 // SlotInfo is one in-flight run, as the API and the future UI see it.
 type SlotInfo struct {
-	Key    string    `json:"key"`    // "<engine>:<id>"
-	Engine string    `json:"engine"` // dispatch | phaserun | planrun
-	ID     int64     `json:"id"`     // task / phase / plan id, as the engine numbers it
-	UUID   string    `json:"uuid"`   // the run's session uuid
-	Since  time.Time `json:"since"`
+	Key       string    `json:"key"`    // "<engine>:<id>"
+	Engine    string    `json:"engine"` // dispatch | phaserun | planrun
+	ID        int64     `json:"id"`     // task / phase / plan id, as the engine numbers it
+	UUID      string    `json:"uuid"`   // the run's session uuid
+	Since     time.Time `json:"since"`
+	Kind      string    `json:"kind"`      // the grant's kind (KindDefault for TryAcquire/Adopt)
+	Workers   int       `json:"workers"`   // the grant's Share.Workers
+	MemMB     int       `json:"memMb"`     // the grant's Share.MemMB
+	CountsCap bool      `json:"countsCap"` // whether it takes a session from the cap
 }
 
 // SlotKey is the one key format: "<engine>:<id>". One namespace per engine, so
@@ -96,11 +117,23 @@ func parseMaxRuns(raw string) (n int, ok bool) {
 	return n, true
 }
 
-// slot is one tracked run. Held by POINTER so a release closure can prove it is
-// releasing its own run and not a later one that took the same key.
+// slot is one tracked run and the grant it was admitted with. Held by POINTER so
+// a release closure can prove it is releasing its own run and not a later one
+// that took the same key.
 type slot struct {
-	info   SlotInfo
+	grant  Grant
+	engine string // splitKey(grant.Key), parsed once at admission
+	id     int64
 	cancel context.CancelFunc
+}
+
+// info is the slot as a status endpoint sees it.
+func (sl *slot) info() SlotInfo {
+	return SlotInfo{
+		Key: sl.grant.Key, Engine: sl.engine, ID: sl.id, UUID: sl.grant.UUID,
+		Since: sl.grant.AdmittedAt, Kind: sl.grant.Kind,
+		Workers: sl.grant.Share.Workers, MemMB: sl.grant.Share.MemMB, CountsCap: sl.grant.CountsCap,
+	}
 }
 
 // Slots is the single-flight registry AND the global run budget — one gate every
@@ -114,28 +147,48 @@ type slot struct {
 // The budget counts RUNS, not worktrees: a run is the expensive thing (a process
 // and an account's rate limit), and two runs can legitimately share nothing.
 // Worktree accounting is a separate gate — see WorktreeCount.
+//
+// Beyond sessions it is also the resource pool (pool.go): a grant may hold test
+// workers and memory, and admission checks every enforced limit. Until SetLimits
+// is called those two checks are off, so a pool from NewSlots behaves exactly as
+// the run counter it started as.
 type Slots struct {
-	mu     sync.Mutex
-	max    int
-	active map[string]*slot
+	mu       sync.Mutex
+	base     Limits        // NewSlots's limits; in force while limitsFn is nil
+	limitsFn func() Limits // SetLimits; read once per admission, under mu
+	active   map[string]*slot
+	refusals []Refusal // oldest first, at most RefusalRingSize
 }
 
 // NewSlots builds a pool of max runs; max <= 0 takes MaxRunsFromEnv, which is how
-// the daemon wires it so one knob governs everything.
+// the daemon wires it so one knob governs everything. Workers and memory are not
+// enforced until SetLimits installs limits that switch them on.
 func NewSlots(max int) *Slots {
 	if max <= 0 {
 		max = MaxRunsFromEnv()
 	}
-	return &Slots{max: max, active: make(map[string]*slot)}
+	return &Slots{
+		base:   Limits{MaxSessions: max, WorkersOff: true, MemOff: true},
+		active: make(map[string]*slot),
+	}
 }
 
-// Max is the configured budget (for status endpoints).
-func (s *Slots) Max() int { return s.max }
+// Max is the session cap in force right now (for status endpoints). It follows
+// SetLimits, so it can change between two calls.
+func (s *Slots) Max() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.limitsLocked().MaxSessions
+}
 
 // TryAcquire admits one run. It never blocks: an engine that cannot get a slot
 // must tell its caller so (retriable-busy), because the alternative — parking a
 // request until a slot frees — turns a 409 an operator can act on into a hung
 // HTTP call.
+//
+// It is Reserve with kind KindDefault, CountsCap and the limits' DefaultShare —
+// the shape every engine admitted with before shares existed. The limits are
+// read once for the whole admission, DefaultShare included.
 //
 // cancel is the run's abort hook (nil when the engine has none); uuid is its
 // session uuid. The returned release is idempotent and safe to call from an
@@ -143,13 +196,12 @@ func (s *Slots) Max() int { return s.max }
 func (s *Slots) TryAcquire(key, uuid string, cancel context.CancelFunc) (func(), error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, busy := s.active[key]; busy {
-		return nil, ErrBusy
-	}
-	if len(s.active) >= s.max {
-		return nil, &NoSlotError{Max: s.max, Holders: s.snapshotLocked()}
-	}
-	return s.insertLocked(key, uuid, cancel), nil
+	lim := s.limitsLocked()
+	_, release, err := s.reserveLocked(Request{
+		Key: key, UUID: uuid, Kind: KindDefault, Share: lim.DefaultShare,
+		CountsCap: true, Source: SourceDefault, Cancel: cancel,
+	}, lim)
+	return release, err
 }
 
 // Adopt tracks a run this process did NOT spawn (adopt.go, after a daemon
@@ -160,24 +212,30 @@ func (s *Slots) TryAcquire(key, uuid string, cancel context.CancelFunc) (func(),
 // admissions are refused meanwhile.
 //
 // A duplicate key is still refused: a run must never be adopted twice.
+//
+// Every limit is ignored — sessions, workers and memory alike. The grant carries
+// the limits' DefaultShare with source SourceAdoptedDefault: the share the run
+// was originally admitted with is not known to this process.
 func (s *Slots) Adopt(key, uuid string, cancel context.CancelFunc) (func(), bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, busy := s.active[key]; busy {
 		return nil, false
 	}
-	return s.insertLocked(key, uuid, cancel), true
+	_, release := s.insertLocked(Request{
+		Key: key, UUID: uuid, Kind: KindDefault, Share: s.limitsLocked().DefaultShare,
+		CountsCap: true, Source: SourceAdoptedDefault, Cancel: cancel,
+	})
+	return release, true
 }
 
-// insertLocked records the run and returns its generation-safe release.
-func (s *Slots) insertLocked(key, uuid string, cancel context.CancelFunc) func() {
-	engine, id := splitKey(key)
-	sl := &slot{
-		info:   SlotInfo{Key: key, Engine: engine, ID: id, UUID: uuid, Since: time.Now()},
-		cancel: cancel,
-	}
-	s.active[key] = sl
-	return func() { s.releaseSlot(key, sl) }
+// insertLocked records the run and returns its grant and generation-safe
+// release. Every check is the caller's: this only writes.
+func (s *Slots) insertLocked(req Request) (Grant, func()) {
+	engine, id := splitKey(req.Key)
+	sl := &slot{grant: grantFrom(req, time.Now()), engine: engine, id: id, cancel: req.Cancel}
+	s.active[req.Key] = sl
+	return sl.grant.clone(), func() { s.releaseSlot(req.Key, sl) }
 }
 
 // releaseSlot frees the slot only if the key still holds THIS run. The pointer
@@ -221,7 +279,7 @@ func (s *Slots) UUID(key string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	return sl.info.UUID, true
+	return sl.grant.UUID, true
 }
 
 // Cancel aborts the run holding key and reports whether one was there. It does
@@ -241,7 +299,9 @@ func (s *Slots) Cancel(key string) bool {
 	return true
 }
 
-// Count is how many runs are in flight across every engine.
+// Count is how many runs are in flight across every engine — every grant,
+// whether or not it counts against the session cap (Usage().Sessions is the
+// count that does).
 func (s *Slots) Count() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -255,7 +315,7 @@ func (s *Slots) CountEngine(engine string) int {
 	defer s.mu.Unlock()
 	n := 0
 	for _, sl := range s.active {
-		if sl.info.Engine == engine {
+		if sl.engine == engine {
 			n++
 		}
 	}
@@ -273,7 +333,7 @@ func (s *Slots) Snapshot() []SlotInfo {
 func (s *Slots) snapshotLocked() []SlotInfo {
 	out := make([]SlotInfo, 0, len(s.active))
 	for _, sl := range s.active {
-		out = append(out, sl.info)
+		out = append(out, sl.info())
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
 	return out
