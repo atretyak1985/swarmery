@@ -134,6 +134,53 @@ func authenticateDashboard(w http.ResponseWriter, r *http.Request) (*http.Reques
 	return r, false
 }
 
+// codeOperatorOnly answers a request to an operator-only route that arrived
+// with link auth or on an exposed listener. Stable wire value.
+const codeOperatorOnly = "operator_only"
+
+const operatorOnlyMsg = "operator only: this route answers the dashboard opened by the operator " +
+	"(`swarmery open` or the notch), never a client holding the link token"
+
+// requireDashboardSession fences a route the operator alone may use — reads
+// included. It is stricter than requireLocalOrigin, which accepts link auth
+// wherever a session is: the link token is what `swarmery api` signs with, and
+// an orchestrating agent session is allowed that client, so link auth proves a
+// program, not the operator. In order:
+//
+//	403 {code:"operator_only"}  any Authorization header, valid or not
+//	403 {code:"operator_only"}  an exposed listener (a session is never a
+//	                            credential there; the /api/ mux has already
+//	                            demanded a signature, which lands above)
+//	403                         a present Origin that is not trusted
+//	                            (requireLocalOrigin's CSRF answer)
+//	401 {code:"dashboard_locked"} no dashboard session that verifies
+//
+// A same-origin browser GET carries no Origin, so on a read the session token
+// is the whole credential. The fence does not consult originlessAuthRequired:
+// it holds identically with the test switch on or off.
+func requireDashboardSession(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" || isExposedListener(r) {
+			writeJSONStatus(w, http.StatusForbidden, map[string]string{
+				"error": operatorOnlyMsg,
+				"code":  codeOperatorOnly,
+			})
+			return
+		}
+		if o := r.Header.Get("Origin"); o != "" && !isTrustedOrigin(r, o) {
+			writeJSONStatus(w, http.StatusForbidden,
+				map[string]string{"error": "cross-origin request rejected"})
+			return
+		}
+		if !hasDashboardSession(r) {
+			writeDashboardLocked(w)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		next(w, r)
+	}
+}
+
 func writeDashboardLocked(w http.ResponseWriter) {
 	writeJSONStatus(w, http.StatusUnauthorized, map[string]string{
 		"error": dashboardLockedMsg,
