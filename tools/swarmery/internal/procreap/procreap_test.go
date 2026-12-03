@@ -36,6 +36,22 @@ func TestMain(m *testing.M) {
 		signal.Ignore(syscall.SIGTERM)
 		time.Sleep(5 * time.Minute)
 		os.Exit(0)
+	case "escape":
+		// Start this binary again in sleep mode in a NEW process group, print
+		// its pid and exit without waiting: the child keeps the inherited
+		// environment (and tag), leads its own group and is reparented away.
+		exe, err := os.Executable()
+		if err != nil {
+			os.Exit(2)
+		}
+		child := exec.Command(exe)
+		child.Env = append(os.Environ(), helperEnv+"=sleep") // exec keeps the last value of a duplicate key
+		child.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		if err := child.Start(); err != nil {
+			os.Exit(2)
+		}
+		fmt.Println(child.Process.Pid)
+		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }
@@ -111,13 +127,15 @@ func waitEnvVisible(t *testing.T, pid int) {
 	t.Fatalf("pid %d environment never became readable", pid)
 }
 
-// startEscaped runs `/bin/sh -c 'set -m; <helper> & echo $!'` with env: job
-// control puts the helper in a NEW process group, the shell exits, and the
-// helper is reparented away from it — the escape procgroup.Drain cannot reach.
+// startEscaped runs the helper in "escape" mode with env: it starts a sleeper
+// in a NEW process group, prints its pid and exits, so the sleeper is
+// reparented away from it — the escape procgroup.Drain cannot reach. It does
+// not lean on `set -m`: dash (/bin/sh on Ubuntu) turns job control off without
+// a tty, so the background job would stay in the shell's group.
 func startEscaped(t *testing.T, env []string, exe string) Proc {
 	t.Helper()
-	cmd := exec.Command("/bin/sh", "-c", `set -m; "$0" >/dev/null 2>&1 & echo $!`, exe)
-	cmd.Env = env
+	cmd := exec.Command(exe)
+	cmd.Env = append(env, helperEnv+"=escape") // overrides the env's own helper mode
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("escaped spawn: %v", err)
