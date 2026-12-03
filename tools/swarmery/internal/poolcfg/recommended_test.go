@@ -28,7 +28,7 @@ func TestChangeLogSetUnset(t *testing.T) {
 		{func() error { return r.Set("pool.workers", "010", "api") }, 1}, // canonical no-op
 		{func() error { return r.Set("pool.workers", "12", "api") }, 2},
 		{func() error { return r.Unset("pool.workers", "api") }, 3},
-		{func() error { return r.Unset("pool.workers", "api") }, 3}, // nothing stored: no-op
+		{func() error { return r.Unset("pool.workers", "api") }, 3},     // nothing stored: no-op
 		{func() error { return r.Set("pool.workers", "99", "api") }, 3}, // refused: no row
 	}
 	for i, s := range steps {
