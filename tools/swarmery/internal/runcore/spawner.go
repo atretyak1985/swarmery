@@ -159,7 +159,12 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	// an inherited CLAUDE_CONFIG_DIR for a project EXPLICITLY bound to the default
 	// account, so a config dir baked into the daemon's plist cannot override the
 	// operator's binding. An unbound project gets os.Environ() back untouched.
-	budget := CurrentSessionBudget()
+	//
+	// The budget is constructed ONCE, here, and feeds both the env below and the
+	// watchdog registration after cmd.Start — so what the session is told and what
+	// it is held to cannot disagree. A spec with a Grant takes every number from
+	// it (fixed at admission); a spec without one resolves it per spawn as before.
+	budget := spawnBudget(spec.Grant)
 	pin := CurrentNodePin()
 	cmd.Env = spawnEnv(os.Environ(), spec.Resolution, budget, capFilePath(), pin.Dir)
 	// The ownership tag (D-7), composed LAST — after spawnEnv's account, scrub and
