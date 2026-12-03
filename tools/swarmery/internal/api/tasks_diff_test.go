@@ -278,6 +278,29 @@ func TestTaskDiffDeletedBranchIs404(t *testing.T) {
 	}
 }
 
+// A run branch deleted locally but still on origin (pushed for a PR, then the
+// local ref was removed) is read from origin's copy instead of 404ing.
+func TestTaskDiffFallsBackToOriginWhenLocalBranchDeleted(t *testing.T) {
+	const branch = "swarm/T-pushed"
+	repo, base := reviewRepo(t, branch)
+	srv, db := reviewServer(t, repo)
+	id := seedReviewCard(t, db, "T-pushed", reviewCard{Branch: branch, StartPoint: base})
+
+	gitFixture(t, repo, "update-ref", "refs/remotes/origin/"+branch, branch)
+	gitFixture(t, repo, "branch", "-D", branch)
+
+	resp, body := getDiff(t, srv.URL, id)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %v)", resp.StatusCode, body)
+	}
+	if body["branch"] != branch {
+		t.Errorf("branch = %v, want the run branch name %q", body["branch"], branch)
+	}
+	if commits, _ := body["commits"].([]any); len(commits) != 2 {
+		t.Errorf("commits = %v, want the 2 run commits", body["commits"])
+	}
+}
+
 func TestTaskDiffUnreachableBaseIs409(t *testing.T) {
 	const branch = "swarm/T-orphan"
 	repo, _ := reviewRepo(t, branch)

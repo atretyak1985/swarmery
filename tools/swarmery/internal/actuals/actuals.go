@@ -329,14 +329,15 @@ func (r *Recorder) measureDiff(a *Actuals, repoRoot string) {
 		a.DiffNote = "no start point recorded (run predates migration 0057)"
 		return
 	}
-	if !BranchExists(r.Git, repoRoot, a.Branch) {
+	ref, ok := ResolveBranch(r.Git, repoRoot, a.Branch)
+	if !ok {
 		a.DiffNote = "run branch " + a.Branch + " no longer exists"
 		return
 	}
 	// Three dots: measured from the merge base, so commits that landed on the
 	// base after the run started are not counted as the run's work.
 	out, err := r.Git.Run(repoRoot, "-c", "core.quotepath=false",
-		"diff", "--numstat", "--no-renames", a.StartPoint+"..."+a.Branch, "--")
+		"diff", "--numstat", "--no-renames", a.StartPoint+"..."+ref, "--")
 	if err != nil {
 		a.DiffNote = "git diff: " + err.Error()
 		return
@@ -360,15 +361,28 @@ func (r *Recorder) measureDiff(a *Actuals, repoRoot string) {
 	a.LinesAdded, a.LinesRemoved, a.SizeBand = &added, &removed, &band
 }
 
-// BranchExists reports whether refs/heads/<branch> exists in repoRoot. Any git
-// failure reads as "no" — the caller only uses it to decide whether a diff can
-// be taken, and an unanswerable probe cannot take one either.
-func BranchExists(git Git, repoRoot, branch string) bool {
+// ResolveBranch returns the ref a run branch can be read from: the local
+// refs/heads/<branch>, or — when that was deleted after the branch was pushed
+// (a PR or merge flow, a cleanup) — origin's copy. Any git failure reads as
+// "no" — the caller only uses it to decide whether a diff can be taken, and an
+// unanswerable probe cannot take one either.
+func ResolveBranch(git Git, repoRoot, branch string) (string, bool) {
 	if git == nil || repoRoot == "" || branch == "" {
-		return false
+		return "", false
 	}
-	_, err := git.Run(repoRoot, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
-	return err == nil
+	for _, ref := range []string{"refs/heads/" + branch, "refs/remotes/origin/" + branch} {
+		if _, err := git.Run(repoRoot, "rev-parse", "--verify", "--quiet", ref); err == nil {
+			return ref, true
+		}
+	}
+	return "", false
+}
+
+// BranchExists reports whether ResolveBranch finds the run branch locally or on
+// origin.
+func BranchExists(git Git, repoRoot, branch string) bool {
+	_, ok := ResolveBranch(git, repoRoot, branch)
+	return ok
 }
 
 // duration is run_ended_at − run_started_at, nil when either edge is missing or

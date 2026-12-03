@@ -541,6 +541,9 @@ Report), його posterior-прогнозу та попередніх раун�
 | `SWARMERY_AGENT_DENY_RULES` | увімкнено | `0` прибирає список заборон (без `git push`, без змінювальних підкоманд `gh pr`/`glab mr`, без API демона — рутини API демона зберігають), який несе кожен агент у `bypassPermissions` |
 | `SWARMERY_AGENT_SCRUB_VCS_TOKENS` | увімкнено | `0` залишає агентам змінні на кшталт `GH_TOKEN`/`GLAB_TOKEN` з оточення демона; власне приземлення демона це не зачіпає |
 | `SWARMERY_WORKTREE_LEND` | `node_modules`, `.venv`, `vendor` + вкладені `<dir>/node_modules` | Теки, що позичаються у свіжий worktree, щоб збірки працювали одразу; явне значення замінює типові й вимикає пошук вкладених |
+| `SWARMERY_TEST_WORKERS` | `max(1, (CPUs − 2) / SWARMERY_MAX_RUNS)` — 3 на 16 CPU | Тестових воркерів на один запуск; хук core додає ліміт до тестових команд (`--maxWorkers`, `--workers`, `--concurrency=1`), а watchdog зупиняє команду, що його перевищує; `off` вимикає. Див. *Test worker budget* у `tools/swarmery/README.md` |
+| `SWARMERY_SESSION_MEM_MB` | `RAM × 0.75 / SWARMERY_MAX_RUNS` | Бюджет пам’яті всього дерева процесів одного запуску; `off` вимикає |
+| `SWARMERY_CMD_TIMEOUT` | `30m` | Ліміт часу однієї тестової чи збиральної команди в запуску; `off` вимикає |
 
 > [!NOTE]
 > Ці змінні читаються один раз, під час старту демона. Зміна будь-якої означає перезапуск

@@ -306,6 +306,27 @@ func TestRecordFixtureRun(t *testing.T) {
 	}
 }
 
+// A run branch deleted locally after it was pushed (a PR/merge flow, a cleanup)
+// is still measured from origin's copy: the work is not gone, only the local ref.
+func TestRecordMeasuresFromOriginWhenLocalBranchDeleted(t *testing.T) {
+	repo := newFixtureRepo(t)
+	repo.run(t, "update-ref", "refs/remotes/origin/"+runBranch, runBranch)
+	repo.run(t, "branch", "-D", runBranch)
+	db := openDB(t)
+	phaseID := seedPhase(t, db, repo.dir, repo.start)
+
+	a, err := newRecorder(db).Compute(phaseID, runUUID, repo.dir, true)
+	if err != nil {
+		t.Fatalf("Compute: %v", err)
+	}
+	if a.DiffNote != "" || a.LinesAdded == nil || *a.LinesAdded != 31 {
+		t.Errorf("DiffNote %q, LinesAdded %v; want the run's diff measured from origin", a.DiffNote, a.LinesAdded)
+	}
+	if !BranchExists(repo.git, repo.dir, runBranch) {
+		t.Error("BranchExists = false, want true while origin still carries the branch")
+	}
+}
+
 // The area depth comes from the run repo's project.json when it declares one.
 func TestRecordHonoursProjectAreaDepth(t *testing.T) {
 	repo := newFixtureRepo(t)

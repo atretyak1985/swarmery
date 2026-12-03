@@ -378,6 +378,9 @@ func (e *baseUnreachableError) Error() string {
 // `--` pins both ranges into the revision slot so a name can never be re-read as
 // a flag.
 //
+// A branch deleted locally but still on origin is read from
+// refs/remotes/origin/<branch>; the answer still names the run branch.
+//
 // A *branchGoneError or *baseUnreachableError says which end of the range is
 // gone; anything else is an unexpected git failure. writeBranchDiffErr maps all
 // three onto the HTTP answer.
@@ -390,7 +393,16 @@ func collectBranchDiff(repoDir, base, branch string) (taskDiffDTO, error) {
 		// Both a deleted branch and an unreachable base fail here with the same
 		// "unknown revision" shape, and they need opposite answers — probe which
 		// one is actually gone rather than guessing from the message.
+		remote := "refs/remotes/origin/" + branch
 		switch {
+		case !gitRevExists(repoDir, branch) && !strings.HasPrefix(branch, "refs/remotes/") &&
+			gitRevExists(repoDir, remote):
+			// Deleted locally after it was pushed (a PR or merge flow, a
+			// cleanup): the work survives on origin, so read origin's copy and
+			// keep the run branch's name in the answer.
+			diff, err := collectBranchDiff(repoDir, base, remote)
+			diff.Branch = branch
+			return diff, err
 		case !gitRevExists(repoDir, branch):
 			return taskDiffDTO{}, &branchGoneError{Branch: branch, Reason: gitReason(stderr, err)}
 		case !gitRevExists(repoDir, base):

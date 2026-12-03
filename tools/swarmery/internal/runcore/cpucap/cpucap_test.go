@@ -21,9 +21,10 @@ func TestScriptIsTheFileOnDisk(t *testing.T) {
 	}
 }
 
-// TestScriptMatchesHookCopy: the interactive-session hook may ship its own copy
-// of the preload; the two must never drift. Skipped while that copy does not
-// exist in the checkout.
+// TestScriptMatchesHookCopy: the interactive-session hook ships its own copy of
+// the preload; the two must never drift in code. Full-line comments may differ —
+// each copy says who loads it. Skipped while that copy does not exist in the
+// checkout.
 func TestScriptMatchesHookCopy(t *testing.T) {
 	hookCopy := filepath.Join("..", "..", "..", "..", "..", "plugins", "core", "hooks", "lib", FileName)
 	b, err := os.ReadFile(hookCopy)
@@ -33,9 +34,23 @@ func TestScriptMatchesHookCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(b, Script) {
-		t.Fatalf("%s differs from the embedded preload", hookCopy)
+	if !bytes.Equal(codeLines(b), codeLines(Script)) {
+		t.Fatalf("%s differs from the embedded preload outside its comments", hookCopy)
 	}
+}
+
+// codeLines drops blank lines and full-line // comments, keeping everything
+// that runs.
+func codeLines(src []byte) []byte {
+	var out [][]byte
+	for _, line := range bytes.Split(src, []byte("\n")) {
+		trimmed := bytes.TrimSpace(line)
+		if len(trimmed) == 0 || bytes.HasPrefix(trimmed, []byte("//")) {
+			continue
+		}
+		out = append(out, line)
+	}
+	return bytes.Join(out, []byte("\n"))
 }
 
 func TestInstallWritesAtomicallyAndIdempotently(t *testing.T) {
