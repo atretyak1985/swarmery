@@ -219,8 +219,8 @@ var remoteWriteDeny = []string{
 // AgentDenyRules is the EXECUTOR deny set (dispatch, phaserun, planrun,
 // provision) for a daemon on port (<= 0 is DaemonPort()): remoteWriteDeny plus
 // DaemonDenyRules plus poolDenyRules (redundant beside `Bash(swarmery api*)`,
-// kept so every agent list carries the same pool rules). The daemon API is denied whole on purpose: no core skill an
-// executor runs reads it — area-lessons, the one core skill that curls
+// kept so every agent list carries the same pool rules). The daemon API is
+// denied whole on purpose: no core skill an executor runs reads it — area-lessons, the one core skill that curls
 // /api/lessons, is disable-model-invocation (operator-invoked only), and a
 // headless run already receives its lessons in the prompt. jira-pack's
 // swarmery-board-card, if a dispatched card ever runs it, degrades to its
