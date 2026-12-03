@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 )
@@ -217,14 +218,15 @@ var remoteWriteDeny = []string{
 
 // AgentDenyRules is the EXECUTOR deny set (dispatch, phaserun, planrun,
 // provision) for a daemon on port (<= 0 is DaemonPort()): remoteWriteDeny plus
-// DaemonDenyRules. The daemon API is denied whole on purpose: no core skill an
-// executor runs reads it — area-lessons, the one core skill that curls
+// DaemonDenyRules plus poolDenyRules (redundant beside `Bash(swarmery api*)`,
+// kept so every agent list carries the same pool rules). The daemon API is
+// denied whole on purpose: no core skill an executor runs reads it — area-lessons, the one core skill that curls
 // /api/lessons, is disable-model-invocation (operator-invoked only), and a
 // headless run already receives its lessons in the prompt. jira-pack's
 // swarmery-board-card, if a dispatched card ever runs it, degrades to its
 // documented "daemon unavailable" fallback.
 func AgentDenyRules(port int) []string {
-	return append(append([]string(nil), remoteWriteDeny...), DaemonDenyRules(port)...)
+	return slices.Concat(remoteWriteDeny, DaemonDenyRules(port), poolDenyRules())
 }
 
 // AgentDenyArgs is the `--disallowedTools <AgentDenyRules>` pair every
@@ -241,9 +243,11 @@ func AgentDenyArgs(port int) []string {
 // daemon-API deny turned every one of its calls into a refusal and the run
 // exited 0 having started nothing (observed 2026-11-27, plan 969). Remote
 // writes, raw HTTP clients, `swarmery link` / `open` and credential reads stay
-// denied: the daemon lands the PRs itself.
+// denied: the daemon lands the PRs itself. The resource-pool settings stay
+// denied too (poolDenyRules): the orchestrator may drive runs, never resize the
+// machine share every run gets.
 func OrchestratorDenyRules(port int) []string {
-	return append(append([]string(nil), remoteWriteDeny...), daemonDenyRules(port, true)...)
+	return slices.Concat(remoteWriteDeny, daemonDenyRules(port, true), poolDenyRules())
 }
 
 // OrchestratorDenyArgs is the `--disallowedTools <OrchestratorDenyRules>` pair,
@@ -255,9 +259,26 @@ func OrchestratorDenyArgs(port int) []string {
 // RoutineDenyArgs is the routines' deny list: remoteWriteDeny only. An ai-prompt
 // routine is operator authored and may legitimately read or drive the daemon's
 // own API (the shipped ci-and-pr-watch template is installed through it), so the
-// daemon rules are not applied there.
+// daemon rules are not applied there — except the resource-pool settings
+// (poolDenyRules), which no session may read or change.
 func RoutineDenyArgs() []string {
-	return denyArgs(remoteWriteDeny)
+	return denyArgs(append(slices.Clone(remoteWriteDeny), poolDenyRules()...))
+}
+
+// poolDenyRules keep a session off the resource-pool settings
+// (/api/resource-pool*) through `swarmery api`: by name, by installed path, and
+// behind `command`. A mid-rule `*` matches any text, so the flags and method
+// between `api` and the path do not matter. Like every Bash rule they match the
+// command as written; a path reached through a variable or an encoding is
+// refused by the server fence (requireDashboardSession) and by `swarmery api`
+// itself inside a run session. scripts/live-check-pool-deny.sh hard-codes the
+// same three strings and proves the CLI applies them.
+func poolDenyRules() []string {
+	return []string{
+		"Bash(swarmery api*resource-pool*)",
+		"Bash(*/swarmery api*resource-pool*)",
+		"Bash(command swarmery api*resource-pool*)",
+	}
 }
 
 func denyArgs(rules []string) []string {

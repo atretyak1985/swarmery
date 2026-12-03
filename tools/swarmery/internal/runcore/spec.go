@@ -86,6 +86,14 @@ type Spec struct {
 	// composed environment each seam actually hands its child.
 	Resolution claudeacct.Resolution
 
+	// Grant is the run's admission grant (Slots.Reserve); nil means no grant. With
+	// one, the session budget the child is told — test workers, memory, command
+	// timeout — and the budget the watchdog enforces are both built from it, once,
+	// at Start: the values written down at admission hold for the whole session,
+	// whatever the daemon's env or the pool's limits say later. Without one, Start
+	// resolves the budget per spawn exactly as before grants existed.
+	Grant *Grant
+
 	// ExtraArgs is appended verbatim after every flag above. No engine needs it
 	// today; it exists so a sixth frontend does not have to reopen Args.
 	ExtraArgs []string

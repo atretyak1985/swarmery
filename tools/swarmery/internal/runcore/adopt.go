@@ -200,9 +200,10 @@ func (a Adopter) adopt(c Candidate, pid int) bool {
 	}
 
 	log.Printf("%s: adopted running id=%d uuid=%s pid=%d (survived a daemon restart)", engine, c.ID, c.UUID, pid)
-	// The process-tree watchdog holds an adopted run to the same session budget
-	// as one this daemon spawned — by the pid findRun proved carries the uuid.
-	untrack := trackRun(c.UUID, pid, CurrentSessionBudget())
+	// The process-tree watchdog holds an adopted run to the budget it was admitted
+	// with — read back from the grant Slots.Adopt rebuilt from the ledger — by the
+	// pid findRun proved carries the uuid.
+	untrack := trackRun(c.UUID, pid, adoptedBudget(a.Slots, key))
 	if hooks.Adopted != nil {
 		hooks.Adopted()
 	}
@@ -231,6 +232,34 @@ func (a Adopter) adopt(c Candidate, pid int) bool {
 		}
 	})
 	return true
+}
+
+// adoptedBudget is the session budget an adopted run is registered with: the
+// budget its grant recorded (Slots.GrantOf — Slots.Adopt fills it from the run's
+// open ledger row), so a run that survived a restart is held to the numbers it
+// was told at start, not to whatever the settings say now.
+//
+// Two kinds of grant carry no recorded budget, and both fall back to the landed
+// per-spawn resolution — reading their zeros as "every rule off" would silently
+// switch the watchdog off for the run:
+//
+//   - SourceAdoptedDefault: no ledger row (a daemon older than the ledger, or a
+//     pool without one), so what the run was admitted with is unknown — warned.
+//   - SourceDefault with no budget set: a TryAcquire admission, whose spawn
+//     carried no grant and so ran under the landed resolution itself.
+func adoptedBudget(slots *Slots, key string) SessionBudget {
+	g, ok := slots.GrantOf(key)
+	switch {
+	case !ok:
+		log.Printf("warning: adopt: %s: no grant held, tracking with the current session budget", key)
+		return CurrentSessionBudget()
+	case g.Source == SourceAdoptedDefault:
+		log.Printf("warning: adopt: %s: no recorded grant, tracking with the current session budget", key)
+		return CurrentSessionBudget()
+	case g.Source == SourceDefault && g.BudgetWorkers == 0 && g.BudgetMemMB == 0 && g.CmdTimeout == 0:
+		return CurrentSessionBudget()
+	}
+	return GrantSessionBudget(g)
 }
 
 func (a Adopter) findRun(sessionUUID string) (int, bool) {
