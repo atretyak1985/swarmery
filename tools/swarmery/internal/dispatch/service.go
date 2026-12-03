@@ -15,6 +15,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/playbooks"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procwatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
@@ -91,6 +92,14 @@ type Service struct {
 	// NewService gives every Service its own pool (hermetic unit tests); the
 	// daemon replaces it with the one instance all three engines hold.
 	Slots *runcore.Slots
+
+	// Requests sizes one admission from the live resource settings
+	// (poolcfg.Snapshot.Request, wired by the daemon): the share of the pool a
+	// board run reserves and the budget its session is told. A board run is
+	// kind "default". nil — every unit test that never wires it — admits through
+	// Slots.TryAcquire at the pool's default share, and the spawn carries no
+	// grant (the landed per-spawn budget), exactly as before the pool existed.
+	Requests func(kind string, override *runcore.Share) runcore.Request
 
 	// QuotaCheck is the account-quota admission gate (runcore.CheckQuota): a
 	// card whose account has a fresh reading below the floor stays in Todo, the
@@ -170,9 +179,58 @@ func (s *Service) slotKey(id int64) string { return runcore.SlotKey(Engine, id) 
 // runcore.ErrBusy means this task is already running (a duplicate); ErrNoSlot
 // means the pool is full and the candidate should be retried next pass. Neither
 // is a terminal state for the row.
+//
+// The uuid does not exist yet — admit mints it only after the worktree is
+// acquired — so the slot is claimed with none and admit binds it (BindUUID).
 func (s *Service) markActive(id int64) error {
-	_, err := s.Slots.TryAcquire(s.slotKey(id), "", nil)
+	key := s.slotKey(id)
+	if s.Requests == nil {
+		_, err := s.Slots.TryAcquire(key, "", nil)
+		return err
+	}
+	req := s.poolRequest()
+	req.Key = key
+	// Reject, not queue (README A-6): a refusal is answered at once, for the
+	// reason runcore.Slots.TryAcquire's comment gives; the next pass retries.
+	_, _, err := s.Slots.Reserve(req)
 	return err
+}
+
+// poolKind is the profile a board run reserves: the default share.
+const poolKind = poolcfg.KindDefault
+
+// poolRequest is a board run's admission request, without a key. With no
+// Requests seam it is the shape TryAcquire reserves (a session from the cap at
+// the pool's default share) — an approximation only the advisory pre-check
+// reads, since markActive then admits through TryAcquire itself.
+func (s *Service) poolRequest() runcore.Request {
+	if s.Requests == nil {
+		return runcore.Request{Kind: runcore.KindDefault, CountsCap: true, Source: runcore.SourceDefault}
+	}
+	return s.Requests(poolKind, nil)
+}
+
+// bindUUID records a freshly minted session uuid on the task's grant — the
+// first stage's at admission, every later stage's as it is minted — so the
+// pool's holder (and its ledger row) names the session actually running.
+func (s *Service) bindUUID(id int64, uuid string) {
+	s.Slots.BindUUID(s.slotKey(id), uuid)
+}
+
+// spawnGrant is the grant a stage's spawn carries (runcore.Spec.Grant): the
+// task's reservation, read after its uuid was bound. nil without a Requests
+// seam: a TryAcquire grant records no budget, and reading its zeros as a
+// budget would switch every rule off for the session — that spawn keeps the
+// landed per-spawn resolution instead, the case runcore's adoptedBudget mirrors.
+func (s *Service) spawnGrant(id int64) *runcore.Grant {
+	if s.Requests == nil {
+		return nil
+	}
+	g, ok := s.Slots.GrantOf(s.slotKey(id))
+	if !ok {
+		return nil
+	}
+	return &g
 }
 
 func (s *Service) clearActive(id int64) {
@@ -321,11 +379,15 @@ func (s *Service) schedulePass() {
 			break // no point scanning further this pass
 		}
 		// Gate: the daemon-wide run budget, shared with phase and plan runs. A board
-		// run is bounded by min(MaxConcurrent, free slots): with a free pool this is
-		// exactly the old behaviour, and while a plan run holds the machine the board
-		// waits instead of piling on. Advisory — the TryAcquire inside admit is the
-		// race-free authority — so winning this check cannot admit past the budget.
-		if s.Slots.Count() >= s.Slots.Max() {
+		// run is bounded by min(MaxConcurrent, what the pool can still grant): with a
+		// free pool this is exactly the old behaviour, and while a plan run holds the
+		// machine the board waits instead of piling on. Advisory — the Reserve inside
+		// admit is the race-free authority — so winning this check cannot admit past
+		// the budget. Every board run asks for the same share, so one that does not
+		// fit now fits for no later candidate either: break. The request carries no
+		// key, so a held key never reads as a full pool here — the same-task gate
+		// below answers that case.
+		if !s.Slots.CanAdmit(s.poolRequest()) {
 			break
 		}
 		// Gate: same-task single-flight (Acquire is idempotent for a live task,
@@ -869,6 +931,7 @@ func (s *Service) admit(c candidate) bool {
 	}
 
 	uuid := s.UUID()
+	s.bindUUID(c.ID, uuid)
 
 	// Guarded CAS: only move a row that is STILL todo (a concurrent PATCH could
 	// have moved/paused it since candidates() read). On 0 rows affected, back off.
@@ -1267,6 +1330,7 @@ func (s *Service) runPlaybook(c candidate, acq worktree.Acquired, pb resolvedPla
 		uuid := firstUUID
 		if i > 0 {
 			uuid = s.UUID()
+			s.bindUUID(c.ID, uuid)
 		}
 
 		// Render this stage's body with the per-run var map, then append the
@@ -1303,10 +1367,13 @@ func (s *Service) runPlaybook(c candidate, acq worktree.Acquired, pb resolvedPla
 		// chain gets it ("" ⇒ the runner falls back to the global knob) — and for
 		// the effort: the router's pick when active, else "" so the runner resolves
 		// SWARMERY_DISPATCH_EFFORT → DefaultEffort exactly as before.
+		//
+		// Every stage spawns under the task's ONE reservation: the grant admit
+		// reserved, read after this stage's uuid was bound to it.
 		spec := RunSpec{Prompt: prompt, SessionUUID: uuid, Cwd: acq.Path, Model: model,
 			Effort: stageEffort(pb),
 			Agent:  c.Agent.String, Resolution: resolution, PermissionMode: pb.permissionMode,
-			SettingsFile: settingsFile}
+			SettingsFile: settingsFile, Grant: s.spawnGrant(c.ID)}
 
 		run, err := s.runStage(spec)
 		if err != nil {
@@ -2002,8 +2069,11 @@ type Status struct {
 	FreeSlots     int      `json:"freeSlots"`    // maxConcurrent - activeRuns (>=0)
 	PausedScopes  []string `json:"pausedScopes"` // every currently-paused scope
 
-	// MaxRuns/RunsInFlight/RunSlots describe the DAEMON-WIDE budget
-	// (SWARMERY_MAX_RUNS), which board, phase and plan runs share. Without them the
+	// MaxRuns/RunsInFlight/RunSlots describe the DAEMON-WIDE budget (the session
+	// cap in force: the stored sessions.max, else SWARMERY_MAX_RUNS, else 4 — read
+	// live, so a settings change shows on the next poll), which board, phase and
+	// plan runs share; RunSlots carries each holder's kind and share of the pool
+	// (GET /api/resource-pool has the whole pool). Without them the
 	// board's own numbers explain nothing when admission stalls: activeRuns 0 and
 	// freeSlots 2 while nothing starts is exactly what a machine full of phase runs
 	// looks like from here. RunSlots lists every holder so the answer is visible

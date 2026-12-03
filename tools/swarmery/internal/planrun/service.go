@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/decide"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
@@ -169,6 +170,15 @@ type Service struct {
 	// all. NewService gives every Service its own pool (hermetic unit tests); the
 	// daemon replaces it with the one instance dispatch and phaserun also hold.
 	Slots *runcore.Slots
+	// Requests sizes one admission from the live resource settings
+	// (poolcfg.Snapshot.Request, wired by the daemon): the share of the pool a
+	// run reserves and the budget its session is told. An orchestrating
+	// controller (ModeOrchestrate — it writes no code and runs no tests) is kind
+	// "orchestrator"; a controller that executes the phases itself is kind
+	// "phase". nil — every unit test that never wires it — admits through
+	// Slots.TryAcquire at the pool's default share, and the spawn carries no
+	// grant (the landed per-spawn budget), exactly as before the pool existed.
+	Requests func(kind string, override *runcore.Share) runcore.Request
 	// adoptPoll overrides runcore.AdoptPollInterval when > 0 (tests shrink it).
 	adoptPoll time.Duration
 	// QuotaCheck is the account-quota admission gate (runcore.CheckQuota), run
@@ -205,6 +215,40 @@ func NewService(db *sql.DB, r Runner, wt runcore.WorktreeManager) *Service {
 const Engine = "planrun"
 
 func (s *Service) slotKey(taskID int64) string { return runcore.SlotKey(Engine, taskID) }
+
+// poolKind is the profile a plan run of mode reserves: an orchestrating
+// controller only routes and starts phase runs (each of which reserves its own
+// share), so it asks for the orchestrator's; every other mode executes phases
+// in its own worktree and asks for a phase run's.
+func poolKind(mode Mode) string {
+	if mode == ModeOrchestrate {
+		return poolcfg.KindOrchestrator
+	}
+	return poolcfg.KindPhase
+}
+
+// reserve admits one run of kind under key: a typed reservation from the
+// Requests seam, or — with none wired — TryAcquire, the pre-pool admission.
+// Both answer at once (ErrBusy, a *runcore.NoSlotError, or a ledger failure);
+// neither ever waits for room.
+//
+// The returned grant is what the spawn carries (runcore.Spec.Grant). It is nil
+// on the TryAcquire path: that grant records no budget, and reading its zeros
+// as one would switch every rule off for the session — runcore's adoptedBudget
+// treats it the same way.
+func (s *Service) reserve(key, uuid, kind string, cancel context.CancelFunc) (release func(), grant *runcore.Grant, err error) {
+	if s.Requests == nil {
+		release, err = s.Slots.TryAcquire(key, uuid, cancel)
+		return release, nil, err
+	}
+	req := s.Requests(kind, nil)
+	req.Key, req.UUID, req.Cancel = key, uuid, cancel
+	g, release, err := s.Slots.Reserve(req)
+	if err != nil {
+		return nil, nil, err
+	}
+	return release, &g, nil
+}
 
 func (s *Service) clock() time.Time {
 	if s.now != nil {
@@ -418,15 +462,21 @@ func (s *Service) Start(taskID int64, agent, mode string) (sessionUUID string, e
 	// double-spawn; released on any admission failure below. The slot is now
 	// daemon-wide (runcore.Slots): a plan run is the most expensive thing the daemon
 	// starts, and it used to draw against no budget at all.
+	//
+	// The kind follows the mode as resolved above (an auto run promoted to
+	// orchestrate reserves as an orchestrator). Reject, not queue (README A-6): a
+	// full pool is answered at once, for the reason runcore.Slots.TryAcquire's
+	// comment gives.
 	uuid := s.UUID()
 	ctx, cancel := context.WithCancel(context.Background())
-	releaseSlot, err := s.Slots.TryAcquire(s.slotKey(taskID), uuid, cancel)
+	releaseSlot, grant, err := s.reserve(s.slotKey(taskID), uuid, poolKind(runMode), cancel)
 	if err != nil {
 		cancel()
 		// ErrBusy is this plan already running — the sentinel the API renders as
 		// "already-running". ErrNoSlot is a FULL POOL, a different answer that
-		// travels as itself (it names its holders) and must never be reported as a
-		// failed run: nothing was stamped, and the caller may simply retry.
+		// travels as itself (it names the short resource and its holders) and must
+		// never be reported as a failed run: nothing was stamped, and the caller may
+		// simply retry.
 		if errors.Is(err, runcore.ErrBusy) {
 			return "", ErrRunning
 		}
@@ -515,6 +565,9 @@ func (s *Service) Start(taskID int64, agent, mode string) (sessionUUID string, e
 		SettingsFile: settingsFile,
 		ProjectPath:  info.ProjectPath,
 		Orchestrate:  runMode == ModeOrchestrate,
+		// The admission grant: the session budget fixed at the reservation above.
+		// Continuations copy the spec, so a resumed controller keeps it too.
+		Grant: grant,
 	}
 	if spec.SettingsFile != "" {
 		log.Printf("planrun: plan=%d inheriting project settings %s (worktree is a checkout of %s)",
