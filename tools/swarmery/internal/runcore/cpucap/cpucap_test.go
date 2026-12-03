@@ -98,6 +98,47 @@ func TestInstallWritesAtomicallyAndIdempotently(t *testing.T) {
 	}
 }
 
+func TestCapped(t *testing.T) {
+	dir := t.TempDir()
+	base, err := Install(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := Capped(base, 3)
+	if got != filepath.Join(dir, "cpu-cap-3.cjs") {
+		t.Fatalf("Capped = %q", got)
+	}
+	if b, err := os.ReadFile(got); err != nil || !bytes.Equal(b, Script) {
+		t.Fatalf("capped copy differs from Script (err %v)", err)
+	}
+	if fi, _ := os.Stat(got); fi.Mode().Perm() != 0o644 {
+		t.Errorf("mode = %v, want 0644", fi.Mode().Perm())
+	}
+	if again := Capped(base, 3); again != got {
+		t.Errorf("second Capped = %q", again)
+	}
+
+	// Every fallback is the base path itself, never a missing file.
+	missing := filepath.Join(t.TempDir(), FileName)
+	for name, c := range map[string]struct {
+		base string
+		n    int
+	}{
+		"empty base":       {"", 3},
+		"zero cap":         {base, 0},
+		"negative cap":     {base, -1},
+		"base not on disk": {missing, 3},
+		"base is a dir":    {dir, 3},
+	} {
+		if got := Capped(c.base, c.n); got != c.base {
+			t.Errorf("%s: Capped = %q, want the base %q", name, got, c.base)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(missing), "cpu-cap-3.cjs")); err == nil {
+		t.Error("a copy was written beside a base that is not installed")
+	}
+}
+
 func TestInstallErrors(t *testing.T) {
 	// A file where the directory should be.
 	blocker := filepath.Join(t.TempDir(), "f")
@@ -177,5 +218,36 @@ process.stdout.write([cpus().length, availableParallelism(), child].join(' '));
 	}
 	if got := run("junk"); got == "2 2 2" || strings.HasPrefix(got, "2 ") {
 		t.Errorf("junk cap must not cap: got %q", got)
+	}
+
+	// The cap in the file name alone, with a child that gets NODE_OPTIONS and
+	// nothing else (turbo's strict env mode), and a second, higher entry that
+	// must not raise it.
+	capped := Capped(path, 2)
+	higher := Capped(path, 5)
+	strict := filepath.Join(dir, "strict.cjs")
+	src = `const { execFileSync } = require('node:child_process');
+const os = require('node:os');
+const child = execFileSync(process.execPath, ['-e', 'process.stdout.write(String(require("os").availableParallelism()))'],
+  { env: { NODE_OPTIONS: process.env.NODE_OPTIONS } }).toString();
+process.stdout.write([os.cpus().length, os.availableParallelism(), child].join(' '));
+`
+	if err := os.WriteFile(strict, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, opts := range []string{
+		"--require=" + capped,
+		"--require=" + higher + " --require=" + capped,
+		"--require=" + capped + " --require=" + higher,
+	} {
+		cmd := exec.Command(node, strict)
+		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "NODE_OPTIONS=" + opts}
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("node: %v: %s", err, out)
+		}
+		if got := strings.TrimSpace(string(out)); got != "2 2 2" {
+			t.Errorf("NODE_OPTIONS=%q: got %q, want \"2 2 2\"", opts, got)
+		}
 	}
 }

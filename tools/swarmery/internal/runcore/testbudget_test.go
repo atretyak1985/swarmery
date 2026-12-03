@@ -1,13 +1,25 @@
 package runcore
 
 import (
+	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore/cpucap"
 )
+
+// Every spawn in this package's tests starts with no installed preload: the
+// default seam is the operator's ~/.swarmery/lib/cpu-cap.cjs, and since
+// cpucap.Capped writes cpu-cap-<n>.cjs beside it, a test that spawned through
+// it would write into their home. Tests that need a preload set capFilePath
+// themselves.
+func init() { capFilePath = func() string { return "" } }
 
 func TestTestWorkerBudget(t *testing.T) {
 	cases := []struct {
@@ -184,6 +196,33 @@ func TestWithTestBudget(t *testing.T) {
 		env := append(slices.Clone(base), "GOFLAGS=-pgo=auto")
 		if v := lookupEnv(WithTestBudget(env, 3, ""), "GOFLAGS"); v != "-pgo=auto -p=3" {
 			t.Errorf("GOFLAGS = %q", v)
+		}
+	})
+
+	// The cap must survive turbo's strict env mode, which strips
+	// SWARMERY_CPU_CAP: with an installed preload NODE_OPTIONS names the copy
+	// that carries the effective cap in its file name.
+	t.Run("installed preload: NODE_OPTIONS carries the cap in the file name", func(t *testing.T) {
+		dir := t.TempDir()
+		capFile, err := cpucap.Install(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := WithTestBudget(base, 3, capFile)
+		want := "--require=" + filepath.Join(dir, "cpu-cap-4.cjs")
+		if v := lookupEnv(got, "NODE_OPTIONS"); v != want {
+			t.Errorf("NODE_OPTIONS = %q, want %q", v, want)
+		}
+		if v := lookupEnv(got, "SWARMERY_CPU_CAP"); v != "4" {
+			t.Errorf("SWARMERY_CPU_CAP = %q, want 4 (the hook still reads it)", v)
+		}
+		if b, err := os.ReadFile(filepath.Join(dir, "cpu-cap-4.cjs")); err != nil || !bytes.Equal(b, cpucap.Script) {
+			t.Errorf("cpu-cap-4.cjs not the embedded preload (err %v)", err)
+		}
+		// A lower cap the env already holds is the one in the name.
+		env := append(slices.Clone(base), "SWARMERY_CPU_CAP=2")
+		if v := lookupEnv(WithTestBudget(env, 3, capFile), "NODE_OPTIONS"); v != "--require="+filepath.Join(dir, "cpu-cap-2.cjs") {
+			t.Errorf("kept lower cap: NODE_OPTIONS = %q", v)
 		}
 	})
 }

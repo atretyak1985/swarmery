@@ -21,15 +21,24 @@
 #                           whenever one can be written
 # A budget that is not a positive integer means "no budget known": PASS.
 # Environment it reads (all optional):
-#   TRD_CPU_CAP_FILE        the CPU-count preload (D-3). Set: a command whose
-#                           workers no flag can reach gets the prefix
-#                             export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require=<file>" SWARMERY_CPU_CAP=<w+1>;
+#   TRD_CPU_CAP_FILE        the CPU-count preload (D-3), <dir>/cpu-cap.cjs. Set:
+#                           a command whose workers no flag can reach gets
+#                             export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require=<dir>/cpu-cap-<w+1>.cjs";
+#                           and the same entry merged into its own NODE_OPTIONS
+#                           assignments. The cap rides in the FILE NAME: turbo's
+#                           and nx's strict env modes pass NODE_OPTIONS on but
+#                           strip SWARMERY_CPU_CAP. The caller makes that file
+#                           exist (the hook copies the preload under the name).
 #                           Unset: such a command is BLOCKed with a form that
 #                           names the limit (the split form for turbo).
+#                           A cpu-cap-<n>.cjs with n ≤ the cap a command needs,
+#                           named in the command or in TRD_DAEMON_NODE_OPTIONS,
+#                           means the layer is already in place (no prefix).
 #   SWARMERY_CPU_CAP        the session's cap, which the daemon sets together
-#                           with its preload: a value ≤ the cap a command needs
-#                           means the layer is already in place (no prefix); a
-#                           larger one gets `export SWARMERY_CPU_CAP=<w+1>; `.
+#                           with its preload. Without TRD_CPU_CAP_FILE a value ≤
+#                           the cap a command needs means the layer is in place;
+#                           a larger one gets `export SWARMERY_CPU_CAP=<w+1>; `
+#                           (env only: it does not survive turbo/nx).
 #   TRD_DAEMON_NODE_OPTIONS the entries the daemon put in the session's
 #                           NODE_OPTIONS (D-10), space-separated. An inline
 #                           `NODE_OPTIONS=…`, `export NODE_OPTIONS=…` or
@@ -104,7 +113,8 @@
 # TRD_MEM_MB, workers are lowered first, then concurrency, down to 1 each; when
 # even the floor exceeds the budget the decision is BLOCK naming the requested
 # heap, the process count, the budget and the largest heap that fits, with the
-# command at the floor. The heap value itself is never rewritten.
+# command at the floor and that heap — a command this file accepts. A REWRITE
+# never changes a heap: only the BLOCK message offers the smaller one.
 #
 # NOT COVERED (left as PASS): a runner reached only through a command
 # substitution or eval, `bun test` (bun's own in-process runner), xargs, npm
@@ -462,7 +472,8 @@ _trd_core() {
   _ED_S=() _ED_E=() _ED_T=()
   _NO_TOK=()
   _LAYER_NEED=0 _LAYER_CAP=0 _LAYER_WHY='' _LAYER_ALT=''
-  _BLOCK_WHY='' _BLOCK_FIX=''
+  _BLOCK_WHY='' _BLOCK_FIX='' _BLOCK_HEAP_FROM='' _BLOCK_HEAP_TO='' _BLOCK_HEAP_SRC=''
+  _SEG_HEAP_SRC=''
   _SPLIT=0 _SPLIT_S=0 _SPLIT_E=0 _SPLIT_A='' _SPLIT_B=''
   _MODE=top
   if _trd_tokenize "$_TRD_CMD"; then
@@ -589,10 +600,13 @@ _trd_cmd() {
   if [ "${#nopts[@]}" -gt 0 ]; then
     k=${nopts[${#nopts[@]}-1]}
     _trd_heap_of "$(_trd_nodeopts_value "$k")"
+    _SEG_HEAP_SRC=cmd
   elif [ "$_exp_set" = 1 ]; then
     _trd_heap_of "$_exp_val"
+    _SEG_HEAP_SRC=cmd
   else
     _trd_heap_of "${NODE_OPTIONS-}"
+    _SEG_HEAP_SRC='env'
   fi
   _SEG_HEAP=$_HEAP
   _trd_dispatch "$p"
@@ -824,8 +838,16 @@ _trd_fit() {
   while [ "$_FC" -gt 1 ] && [ $((_FC * (_FW + 1) * heap)) -gt "$mem" ]; do _FC=$((_FC - 1)); done
   np=$((_FC * (_FW + 1)))
   [ $((np * heap)) -le "$mem" ] && return 0
-  _trd_block "requested $heap MB × $np processes exceeds the session memory budget $mem MB; largest heap that fits: $((mem / np)) MB" \
-    'At the lowest parallelism, heap unchanged, the command is'
+  if [ -z "$_BLOCK_WHY" ] && [ "$_MODE" != probe ] && [ $((mem / np)) -ge 1 ]; then
+    # The offered command must be one this file accepts: the floor alone still
+    # exceeds the budget, so it carries the largest heap that fits (an offer in a
+    # BLOCK, never a silent rewrite — D-9).
+    _BLOCK_HEAP_FROM=$heap _BLOCK_HEAP_TO=$((mem / np)) _BLOCK_HEAP_SRC=$_SEG_HEAP_SRC
+    _trd_block "requested $heap MB × $np processes exceeds the session memory budget $mem MB; largest heap that fits: $((mem / np)) MB" \
+      "Lower the heap or raise SWARMERY_SESSION_MEM_MB; at the lowest parallelism with a $((mem / np)) MB heap the command is"
+  else
+    _trd_block "requested $heap MB × $np processes exceeds the session memory budget $mem MB; largest heap that fits: $((mem / np)) MB; raise SWARMERY_SESSION_MEM_MB or lower the heap"
+  fi
   return 0
 }
 
@@ -945,44 +967,95 @@ _trd_merge_text() {
   esac
 }
 
-# _trd_merge_nodeopts <extra entry> — D-10 edits for every NODE_OPTIONS
-# assignment the command makes.
+# _trd_merge_nodeopts <extra entry> [<heap from> <heap to>] — D-10 edits for
+# every NODE_OPTIONS assignment the command makes, plus (for a BLOCK message
+# only) its --max-old-space-size=<from> written as <to>.
 _trd_merge_nodeopts() {
   local -a ents=()
-  local t e val miss raw name
+  local t e val miss raw name text hf=${2-} ht=${3-}
   read -r -a ents <<<"${TRD_DAEMON_NODE_OPTIONS-} ${1-}"
-  [ "${#ents[@]}" -gt 0 ] || return 0
+  [ "${#ents[@]}" -gt 0 ] || [ -n "$hf" ] || return 0
   for t in ${_NO_TOK[@]+"${_NO_TOK[@]}"}; do
     val=${_TK_V[t]#*=}
     miss=''
-    for e in "${ents[@]}"; do
+    for e in ${ents[@]+"${ents[@]}"}; do
       case " $val " in *" $e "*) continue ;; esac
+      # A value built on $NODE_OPTIONS inherits the daemon's entries (the
+      # session value, or an earlier assignment this loop merges too); only the
+      # extra entry can be missing from it.
+      # shellcheck disable=SC2016  # the $ is literal text of the command
+      case $val in
+        *'$NODE_OPTIONS'* | *'${NODE_OPTIONS'*) [ "$e" = "${1-}" ] || continue ;;
+      esac
       case " $miss " in *" $e "*) continue ;; esac
       miss="${miss:+$miss }$e"
     done
-    [ -n "$miss" ] || continue
     raw=${_TRD_CMD:${_TK_S[t]}:${_TK_E[t]}-${_TK_S[t]}}
     name=${raw%%=*}
-    _trd_edit $((_TK_S[t] + ${#name} + 1)) "${_TK_E[t]}" "$(_trd_merge_text "${raw#*=}" "$miss")"
+    text=${raw#*=}
+    [ -n "$miss" ] && text=$(_trd_merge_text "$text" "$miss")
+    if [ -n "$hf" ]; then
+      e=$text
+      text=${text//--max-old-space-size=$hf/--max-old-space-size=$ht}
+      text=${text//--max_old_space_size=$hf/--max_old_space_size=$ht}
+      # The heap reached this value through $NODE_OPTIONS: a later flag wins,
+      # in V8 and in _trd_heap_of alike.
+      [ "$text" = "$e" ] && text=$(_trd_merge_text "$text" "--max-old-space-size=$ht")
+    fi
+    [ "$text" = "${raw#*=}" ] && continue
+    _trd_edit $((_TK_S[t] + ${#name} + 1)) "${_TK_E[t]}" "$text"
   done
 }
 
+# _trd_named_cap <text> — the lowest n of every cpu-cap-<n>.cjs named in the
+# text (a preload that carries its cap in its name), or 0 when none is.
+_trd_named_cap() {
+  local t=$1 n best=0
+  while :; do
+    case $t in *cpu-cap-[0-9]*) ;; *) break ;; esac
+    t=${t#*cpu-cap-}
+    n=${t%%[!0-9]*}
+    t=${t#"$n"}
+    [ -n "$n" ] || continue
+    n=$((10#$n))
+    case $t in
+      .cjs*) if [ "$n" -gt 0 ] && { [ "$best" = 0 ] || [ "$n" -lt "$best" ]; }; then best=$n; fi ;;
+    esac
+  done
+  printf '%s' "$best"
+}
+
 _trd_finish() {
-  local prefix='' capentry='' sess=${SWARMERY_CPU_CAP-} missing=0 out a b msg
+  local prefix='' capentry='' adds='' sess=${SWARMERY_CPU_CAP-} missing=0 have out a b msg
+  local hf='' ht=''
   if [ "$_LAYER_NEED" = 1 ]; then
     case $sess in '' | *[!0-9]*) sess='' ;; esac
-    if [ -n "$sess" ] && [ "$sess" -le "$_LAYER_CAP" ]; then
+    have=$(_trd_named_cap "${TRD_DAEMON_NODE_OPTIONS-} $_TRD_CMD")
+    if [ "$have" -gt 0 ] && [ "$have" -le "$_LAYER_CAP" ]; then
+      : # a preload carrying a low enough cap in its name already reaches it
+    elif [ -n "${TRD_CPU_CAP_FILE-}" ]; then
+      capentry="--require=${TRD_CPU_CAP_FILE%.cjs}-$_LAYER_CAP.cjs"
+      adds=$capentry
+    elif [ -n "$sess" ] && [ "$sess" -le "$_LAYER_CAP" ]; then
       :
     elif [ -n "$sess" ]; then
-      prefix="export SWARMERY_CPU_CAP=$_LAYER_CAP; "
-    elif [ -n "${TRD_CPU_CAP_FILE-}" ]; then
-      prefix="export NODE_OPTIONS=\"\${NODE_OPTIONS:+\$NODE_OPTIONS }--require=$(_trd_dq_escape "$TRD_CPU_CAP_FILE")\" SWARMERY_CPU_CAP=$_LAYER_CAP; "
-      capentry="--require=$TRD_CPU_CAP_FILE"
+      case $_TRD_CMD in
+        *"export SWARMERY_CPU_CAP=$_LAYER_CAP;"*) ;;
+        *) prefix="export SWARMERY_CPU_CAP=$_LAYER_CAP; " ;;
+      esac
     else
       missing=1
     fi
   fi
-  _trd_merge_nodeopts "$capentry"
+  if [ -n "$_BLOCK_HEAP_TO" ]; then
+    if [ "$_BLOCK_HEAP_SRC" = cmd ]; then
+      hf=$_BLOCK_HEAP_FROM ht=$_BLOCK_HEAP_TO
+    else
+      adds="${adds:+$adds }--max-old-space-size=$_BLOCK_HEAP_TO"
+    fi
+  fi
+  [ -n "$adds" ] && prefix="export NODE_OPTIONS=\"\${NODE_OPTIONS:+\$NODE_OPTIONS }$(_trd_dq_escape "$adds")\"; $prefix"
+  _trd_merge_nodeopts "$capentry" "$hf" "$ht"
   if [ -n "$_BLOCK_WHY" ]; then
     msg="$_TRD_TAG: $_BLOCK_WHY"
     [ -n "$_BLOCK_FIX" ] && msg="$msg. $_BLOCK_FIX: $prefix$(_trd_apply)"
