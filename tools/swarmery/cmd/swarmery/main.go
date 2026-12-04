@@ -2652,6 +2652,13 @@ func cmdServe(args []string) error {
 		}
 		return "normal"
 	}
+	// Resource pool D-1 (three-engines-inherit): a board task's verifier stays
+	// OUTSIDE the pool — its own cap (SWARMERY_VERIFY_CONCURRENCY) is its only
+	// admission — but its session is told the "verify" profile's budget and is
+	// listed under GET /api/resource-pool's unpooled sessions while it runs. A
+	// phase's verify stage brings a grant derived from the phase's reservation.
+	verifySvc.Requests = poolRequests
+	verifySvc.Slots = runSlots
 	if err := verifySvc.HealStale(); err != nil {
 		log.Printf("warning: verify heal on startup: %v", err)
 	}
@@ -2674,6 +2681,11 @@ func cmdServe(args []string) error {
 	routinesSvc := routines.NewService(
 		db, routines.ClaudeRunner{}, api.NewRoutinesTaskCreator(db), routines.Enabled(),
 	)
+	// D-1: an ai-prompt step stays outside the pool (MaxConcurrent and the
+	// per-routine single flight are its admission) with the "default" profile's
+	// budget, listed as unpooled while it runs.
+	routinesSvc.Requests = poolRequests
+	routinesSvc.Slots = runSlots
 	if err := routinesSvc.HealStale(); err != nil {
 		log.Printf("warning: routines heal on startup: %v", err)
 	}
@@ -2712,6 +2724,10 @@ func cmdServe(args []string) error {
 	// The planner must write where the scanner reads: same root, one value, so a
 	// moved workspace cannot leave plans in a tree nothing indexes.
 	planningSvc.WorkspaceRoot = wsCfg.WorkspaceRoot
+	// D-1: a planner stays outside the pool (one in flight per project is its
+	// admission) with the "planning" profile's budget, listed as unpooled.
+	planningSvc.Requests = poolRequests
+	planningSvc.Slots = runSlots
 	// plan-revision phase 5: a revise session that died before its sentinel
 	// leaves its scratch dir behind — sweep dirs whose session can no longer
 	// stage (no wizard row, or the wizard is terminal) once, on start.

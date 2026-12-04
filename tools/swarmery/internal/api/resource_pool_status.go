@@ -79,6 +79,24 @@ type poolHolderDTO struct {
 	Actual        *poolActualDTO `json:"actual"`
 }
 
+// poolUnpooledDTO is one daemon-spawned session the pool does NOT govern (D-1,
+// three-engines-inherit): a board task's verifier, a planner, a routine's
+// ai-prompt step, a plan branch review. It reserves nothing and is never
+// refused by the pool; it is listed so the operator sees every session the
+// daemon runs and the budget each was told. actual is its latest watchdog
+// sample (null when none — a routine session has no uuid to sample by); it is
+// NOT added to workers.used / memory.used, which sum the holders only.
+type poolUnpooledDTO struct {
+	Key           string         `json:"key"`
+	Kind          string         `json:"kind"`
+	UUID          string         `json:"uuid"`
+	BudgetWorkers int            `json:"budgetWorkers"`
+	BudgetMemMB   int            `json:"budgetMemMb"`
+	Source        string         `json:"source"`
+	Since         string         `json:"since"`
+	Actual        *poolActualDTO `json:"actual"`
+}
+
 type poolRefusalDTO struct {
 	At        string `json:"at"`
 	Key       string `json:"key"`
@@ -100,6 +118,9 @@ type resourcePoolDTO struct {
 	Holders      []poolHolderDTO  `json:"holders"`
 	Refusals     []poolRefusalDTO `json:"refusals"`
 	Warnings     []string         `json:"warnings"`
+	// Unpooled: sessions outside the pool, with their budgets (see
+	// poolUnpooledDTO). Always a list, [] when none.
+	Unpooled []poolUnpooledDTO `json:"unpooled"`
 }
 
 // GET /api/resource-pool → 200 resourcePoolDTO; 503 until the daemon attaches
@@ -130,6 +151,7 @@ func resourcePoolStatus(slots *runcore.Slots) resourcePoolDTO {
 		Holders:  make([]poolHolderDTO, 0, len(u.Holders)),
 		Refusals: make([]poolRefusalDTO, 0, len(u.Refusals)),
 		Warnings: []string{},
+		Unpooled: make([]poolUnpooledDTO, 0, len(u.Unpooled)),
 	}
 	for _, hi := range u.Holders {
 		h := poolHolderDTO{
@@ -148,6 +170,13 @@ func resourcePoolStatus(slots *runcore.Slots) resourcePoolDTO {
 			out.Memory.Used += a.RSSMB
 		}
 		out.Holders = append(out.Holders, h)
+	}
+	for _, g := range u.Unpooled {
+		out.Unpooled = append(out.Unpooled, poolUnpooledDTO{
+			Key: g.Key, Kind: g.Kind, UUID: g.UUID,
+			BudgetWorkers: g.BudgetWorkers, BudgetMemMB: g.BudgetMemMB, Source: g.Source,
+			Since: g.AdmittedAt.UTC().Format(time.RFC3339), Actual: holderActual(g.UUID),
+		})
 	}
 	for _, r := range u.Refusals {
 		out.Refusals = append(out.Refusals, poolRefusalDTO{At: r.At.UTC().Format(time.RFC3339), Key: r.Key,
