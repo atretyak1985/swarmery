@@ -260,11 +260,11 @@ func TestStart_GrantBudgetIsImmutable(t *testing.T) {
 	first, second, gate := filepath.Join(dir, "env1"), filepath.Join(dir, "env2"), filepath.Join(dir, "go")
 	// The stub dumps its env, waits for the test to change the world, then dumps
 	// it again — a re-read of the child's environment after the change.
-	// Written to a temp name and renamed: `env > file` creates the file before
-	// it writes it, and the wait below would otherwise read it empty.
+	// Each dump goes through a temp file and a rename: `env > f` creates f
+	// before it writes, and the test's Stat poll could read it empty.
 	body := "env > '" + first + ".tmp' && mv '" + first + ".tmp' '" + first + "'\n" +
 		"i=0; while [ ! -f '" + gate + "' ] && [ $i -lt 300 ]; do sleep 0.05; i=$((i+1)); done\n" +
-		"env > '" + second + "'\n"
+		"env > '" + second + ".tmp' && mv '" + second + ".tmp' '" + second + "'\n"
 	uuid := NewUUID()
 	done := make(chan error, 1)
 	go func() {
