@@ -1,0 +1,373 @@
+package phasestate
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
+)
+
+// ErrPhaseNotFound: no epic_phases row (joined to its plan and project) has the id.
+var ErrPhaseNotFound = errors.New("phasestate: phase not found")
+
+// Facts is everything Derive ranks. LoadFacts fills the database half; WithGit
+// adds what only the repository can say; the api layer fills the two in-flight
+// flags from the live run service.
+type Facts struct {
+	PhaseID int64
+	TaskID  int64
+	DocPath string
+	// DocStatus is the doc's own `Status:` marker as wsingest normalises it
+	// (pending | in_progress | blocked | done), "" when absent.
+	DocStatus string
+
+	RunState     string // epic_phases.run_state
+	RunBranch    string // the branch stamped at spawn, "" when the phase never ran
+	RunStartedAt string
+	RunEndedAt   string
+	RunOutcome   string // phasediag's checkbox-derived outcome
+
+	CriteriaTotal  int
+	CriteriaDone   int // ticked now, every class
+	CriteriaBefore *int
+	CriteriaAfter  int
+	LandOpen       int // unticked [LAND] criteria
+	ManualOpen     int // unticked [MANUAL] criteria
+
+	LandingState string // stored: none | pushed | pr_open | merged | returned
+	PRURL        string
+	PRNumber     int
+	PRStatus     *repoprovider.ChangeStatus // the last polled status, nil until polled
+
+	VerifyVerdict string
+	VerifyDetail  string
+	// VerifyFailed is phasediag's verify-failed blocker: a FAIL that belongs to
+	// the current run, not merely the stored verdict.
+	VerifyFailed   bool
+	ReviewVerdict  string
+	ReviewFindings int
+	GuardBlocks    int
+	Runs           int
+	AgentMessage   *phasediag.AgentMessage
+
+	// Decision is the open decision that holds the phase: its own stop or review
+	// decision first, else a plan decision its doc depends on. nil when none.
+	Decision *Decision
+	// Deps are the dependencies a run of this phase is waiting on.
+	Deps []Dep
+
+	// InFlight: the run service holds the phase's slot (executing or tearing
+	// down). ExecutorInFlight: the executor itself is still working. LoadFacts
+	// reads both off run_state ('running'); the api layer overwrites them from the
+	// attached service.
+	InFlight         bool
+	ExecutorInFlight bool
+
+	// The repository's half (WithGit). GitKnown is false until it was asked.
+	GitKnown          bool
+	BranchDirty       bool // the phase's branch holds commits a retry would collide with
+	BranchBlocksRetry bool // an empty leftover branch a retry reclaims
+	BranchContinues   bool // a retry builds on the branch (answered stop, own worktree, awaited decision)
+	BranchAhead       int
+	BranchBase        string
+	AlreadyLanded     bool // AlreadyLanded(run branch, default ref)
+}
+
+// Decision is an open decision holding the phase.
+type Decision struct {
+	ID       string
+	Source   string // DecisionSourceStop | DecisionSourceReview | DecisionSourcePlan
+	Question string
+	Trigger  string // an agent-declared stop's trigger
+	Options  []Option
+	// Href is where a plan decision is taken (its planning turn), "" otherwise.
+	Href  string
+	Since string
+}
+
+// Dep is one dependency blocker, as phasediag reported it.
+type Dep struct {
+	Kind         string `json:"kind"` // dep-incomplete | dep-unmerged
+	Summary      string `json:"summary"`
+	Branch       string `json:"branch,omitempty"`
+	CommitsAhead int    `json:"commitsAhead,omitempty"`
+}
+
+// autoOpen counts the open criteria a run closes — neither [LAND] nor [MANUAL].
+func (f Facts) autoOpen() int {
+	n := f.CriteriaTotal - f.CriteriaDone - f.LandOpen - f.ManualOpen
+	if n < 0 {
+		return 0
+	}
+	return n
+}
+
+// needsRun reports whether only a run can move the phase: executable criteria
+// are open, or there are no criteria at all and nothing says it is done.
+func (f Facts) needsRun() bool {
+	return f.autoOpen() > 0 || (f.CriteriaTotal == 0 && !f.done())
+}
+
+// done: the doc says so, the work merged, or every criterion is ticked — the
+// one completion proof the rest of the daemon accepts (phasediag.CriteriaMet).
+func (f Facts) done() bool {
+	return f.DocStatus == "done" || f.landingIs(landingMerged) || phasediag.CriteriaMet(f.CriteriaDone, f.CriteriaTotal)
+}
+
+// landingIs reports whether the stored landing state is one of states ("" reads
+// as none).
+func (f Facts) landingIs(states ...string) bool {
+	s := f.LandingState
+	if s == "" {
+		s = landingNone
+	}
+	for _, want := range states {
+		if s == want {
+			return true
+		}
+	}
+	return false
+}
+
+// closable: the run branch's work is already on the default branch and close
+// can finish — landpoll's settle qualification (settleWhere): a finished run
+// (done, or blocked by its own checks), no change request recorded, nothing
+// landed past a push, and no executable criterion open.
+func (f Facts) closable() bool {
+	return f.AlreadyLanded && f.RunBranch != "" && f.CriteriaTotal > 0 && f.autoOpen() == 0 &&
+		f.landingIs(landingNone, landingPushed) && f.PRURL == "" && f.PRNumber == 0 &&
+		(f.RunState == "done" || f.RunState == "blocked")
+}
+
+// LoadFacts reads one phase's facts from the database alone — no git, no
+// filesystem beyond what phasediag reads — which is what the needs-you queue
+// can afford per row. ErrPhaseNotFound when the phase (or its plan) is gone.
+func LoadFacts(db *sql.DB, phaseID int64) (Facts, error) {
+	f := Facts{PhaseID: phaseID}
+	var (
+		runUUID  string
+		prStatus sql.NullString
+	)
+	err := db.QueryRow(`
+		SELECT e.workspace_task_id, e.doc_path, COALESCE(e.doc_status, ''), COALESCE(e.run_state, ''),
+		       COALESCE(e.run_branch, ''), COALESCE(e.run_session_uuid, ''),
+		       COALESCE(e.run_started_at, ''), COALESCE(e.run_ended_at, ''),
+		       e.checkboxes_total, e.checkboxes_done,
+		       COALESCE(e.criteria_land_open, 0), COALESCE(e.criteria_manual_open, 0),
+		       COALESCE(e.landing_state, 'none'), COALESCE(e.pr_url, ''), COALESCE(e.pr_number, 0), e.pr_status,
+		       COALESCE(e.verify_verdict, ''), COALESCE(e.verify_detail, '')
+		  FROM epic_phases e
+		 WHERE e.id = ?`, phaseID).Scan(
+		&f.TaskID, &f.DocPath, &f.DocStatus, &f.RunState,
+		&f.RunBranch, &runUUID, &f.RunStartedAt, &f.RunEndedAt,
+		&f.CriteriaTotal, &f.CriteriaDone, &f.LandOpen, &f.ManualOpen,
+		&f.LandingState, &f.PRURL, &f.PRNumber, &prStatus,
+		&f.VerifyVerdict, &f.VerifyDetail)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Facts{}, ErrPhaseNotFound
+	}
+	if err != nil {
+		return Facts{}, fmt.Errorf("phasestate: load phase %d: %w", phaseID, err)
+	}
+	f.InFlight = f.RunState == "running"
+	f.ExecutorInFlight = f.InFlight
+	if prStatus.Valid {
+		var st repoprovider.ChangeStatus
+		if json.Unmarshal([]byte(prStatus.String), &st) == nil {
+			f.PRStatus = &st
+		}
+	}
+
+	// phasediag without git: the database-derivable blockers (decision, deps
+	// incomplete, a current verify FAIL), the outcome and the agent's last word.
+	d, err := phasediag.Diagnose(db, nil, nil, phaseID)
+	if errors.Is(err, phasediag.ErrPhaseNotFound) {
+		return Facts{}, ErrPhaseNotFound
+	}
+	if err != nil {
+		return Facts{}, fmt.Errorf("phasestate: diagnose phase %d: %w", phaseID, err)
+	}
+	f.apply(d)
+
+	if f.Decision, err = loadDecision(db, f.TaskID, phaseID); err != nil {
+		return Facts{}, err
+	}
+	if err := f.loadStory(db, runUUID); err != nil {
+		return Facts{}, err
+	}
+	return f, nil
+}
+
+// WithGit folds a diagnosis made WITH the repository (phasediag.Diagnose with a
+// git seam) and the AlreadyLanded answer into f — what the per-phase /state
+// endpoint can afford and the queue cannot.
+func WithGit(f Facts, d phasediag.Diagnosis, landed bool) Facts {
+	f.apply(d)
+	f.GitKnown = true
+	f.AlreadyLanded = landed
+	return f
+}
+
+// apply replaces every diagnosis-derived fact with d's. A decision-open blocker
+// is not read here: loadDecision reads the decision itself, with its options and
+// the review source phasediag does not report.
+func (f *Facts) apply(d phasediag.Diagnosis) {
+	f.RunOutcome = d.RunOutcome
+	f.CriteriaBefore = d.CriteriaBefore
+	f.CriteriaAfter = d.CriteriaAfter
+	f.AgentMessage = d.AgentMessage
+	f.Deps = nil
+	f.VerifyFailed = false
+	f.BranchDirty, f.BranchBlocksRetry, f.BranchContinues = false, false, false
+	f.BranchAhead, f.BranchBase = 0, ""
+	for _, b := range d.Blockers {
+		switch b.Kind {
+		case phasediag.KindDepIncomplete, phasediag.KindDepUnmerged:
+			f.Deps = append(f.Deps, Dep{Kind: b.Kind, Summary: b.Summary, Branch: b.Branch, CommitsAhead: b.CommitsAhead})
+		case phasediag.KindVerifyFailed:
+			f.VerifyFailed = true
+		case phasediag.KindBranchDirty:
+			f.BranchDirty = true
+			f.BranchAhead, f.BranchBase = b.CommitsAhead, b.Base
+		case phasediag.KindBranchBlocksRetry:
+			f.BranchBlocksRetry = true
+		case phasediag.KindBranchContinues, phasediag.KindOwnWorktree, phasediag.KindBranchAwaitsDecision:
+			f.BranchContinues = true
+			f.BranchAhead, f.BranchBase = b.CommitsAhead, b.Base
+		}
+	}
+}
+
+// loadDecision returns the open decision holding the phase: its own newest
+// undecided stop decision, else its newest undecided review decision, else the
+// first plan decision its doc depends on that is still undecided and expensive
+// (phaserun.DecisionHold — the same gate StartWith refuses on).
+func loadDecision(db *sql.DB, taskID, phaseID int64) (*Decision, error) {
+	var (
+		d                  Decision
+		optJSON, guardJSON string
+	)
+	err := db.QueryRow(`
+		SELECT decision_id, source, question, option_ids_json, COALESCE(guard_json, '{}'), created_at
+		  FROM phase_decisions
+		 WHERE workspace_task_id = ? AND phase_id = ? AND source IN (?, ?) AND status = 'undecided'
+		 ORDER BY CASE source WHEN ? THEN 0 ELSE 1 END, id DESC
+		 LIMIT 1`, taskID, phaseID, DecisionSourceStop, DecisionSourceReview, DecisionSourceStop).
+		Scan(&d.ID, &d.Source, &d.Question, &optJSON, &guardJSON, &d.Since)
+	switch {
+	case err == nil:
+		d.Options = decisionOptions(d.Source, optJSON, guardJSON)
+		if st := phaserun.StopFromJSON(guardJSON); st != nil {
+			d.Trigger = st.Trigger
+		}
+		return &d, nil
+	case !errors.Is(err, sql.ErrNoRows):
+		return nil, fmt.Errorf("phasestate: open decision of phase %d: %w", phaseID, err)
+	}
+
+	hold, err := phaserun.DecisionHold(db, phaseID)
+	if err != nil {
+		return nil, fmt.Errorf("phasestate: decision hold of phase %d: %w", phaseID, err)
+	}
+	if hold == nil || len(hold.Decisions) == 0 {
+		return nil, nil
+	}
+	plan := &Decision{ID: hold.Decisions[0], Source: DecisionSourcePlan, Question: hold.Detail}
+	for _, r := range hold.Refs {
+		if r.PlanningTurn != "" {
+			plan.Href = r.PlanningTurn
+			break
+		}
+	}
+	return plan, nil
+}
+
+// decisionOptions are a decision's answers: an agent-declared stop's own options
+// (with the guard's, phaserun.StopOptionsOf), else the stored option ids — the
+// guard's allow/reject when a stop decision stored none, as the needs-you card
+// does. A stop decision's options carry what each answer does to the branch.
+func decisionOptions(source, optJSON, guardJSON string) []Option {
+	var out []Option
+	if stopOpts := phaserun.StopOptionsOf(guardJSON); len(stopOpts) > 0 {
+		for _, o := range stopOpts {
+			out = append(out, Option{ID: o.ID, Label: o.Label})
+		}
+	} else {
+		var ids []string
+		if json.Unmarshal([]byte(optJSON), &ids) != nil || len(ids) == 0 {
+			if source == DecisionSourceStop {
+				ids = phaserun.GuardOptions
+			}
+		}
+		for _, id := range ids {
+			out = append(out, Option{ID: id})
+		}
+	}
+	if source != DecisionSourceStop {
+		return out
+	}
+	var g struct {
+		ProtectedChanged []string `json:"protectedChanged"`
+	}
+	_ = json.Unmarshal([]byte(guardJSON), &g)
+	for i := range out {
+		out[i].Consequence = ConsequenceDropsBranch
+		if len(g.ProtectedChanged) == 0 || out[i].ID == phasediag.GuardOptionAllowID {
+			out[i].Consequence = ConsequenceKeepsBranch
+		}
+	}
+	return out
+}
+
+// loadStory reads the run count, the guard's refusals and the review stage's
+// answer. Best-effort columns of decoration, but a broken query is still an
+// error: a silently zero count would read as "never reviewed".
+func (f *Facts) loadStory(db *sql.DB, runUUID string) error {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM phase_actuals WHERE phase_id = ?`, f.PhaseID).Scan(&f.Runs); err != nil {
+		return fmt.Errorf("phasestate: runs of phase %d: %w", f.PhaseID, err)
+	}
+	if f.Runs == 0 && f.RunStartedAt != "" {
+		f.Runs = 1 // actuals are optional wiring; a dispatched phase ran at least once
+	}
+
+	// The run's guard check: on its review row when the phase is reviewed, else
+	// on the stop decision it raised during this run.
+	var guardJSON string
+	err := db.QueryRow(`
+		SELECT guard_json FROM phase_reviews
+		 WHERE scope = 'phase' AND phase_id = ? AND run_session_uuid = ? AND run_session_uuid <> ''
+		 ORDER BY id DESC LIMIT 1`, f.PhaseID, runUUID).Scan(&guardJSON)
+	if errors.Is(err, sql.ErrNoRows) && f.RunStartedAt != "" {
+		err = db.QueryRow(`
+			SELECT COALESCE(guard_json, '{}') FROM phase_decisions
+			 WHERE phase_id = ? AND source = ? AND created_at >= ?
+			 ORDER BY id DESC LIMIT 1`, f.PhaseID, DecisionSourceStop, f.RunStartedAt).Scan(&guardJSON)
+	}
+	switch {
+	case err == nil:
+		var g struct {
+			GuardBlocksTotal int `json:"guardBlocksTotal"`
+		}
+		_ = json.Unmarshal([]byte(guardJSON), &g)
+		f.GuardBlocks = g.GuardBlocksTotal
+	case !errors.Is(err, sql.ErrNoRows):
+		return fmt.Errorf("phasestate: guard check of phase %d: %w", f.PhaseID, err)
+	}
+
+	err = db.QueryRow(`
+		SELECT verdict FROM phase_reviews
+		 WHERE scope = 'phase' AND phase_id = ?
+		 ORDER BY id DESC LIMIT 1`, f.PhaseID).Scan(&f.ReviewVerdict)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("phasestate: review of phase %d: %w", f.PhaseID, err)
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM review_findings WHERE doc_path = ? AND resolved_by IS NULL`,
+		f.DocPath).Scan(&f.ReviewFindings); err != nil {
+		return fmt.Errorf("phasestate: review findings of phase %d: %w", f.PhaseID, err)
+	}
+	return nil
+}

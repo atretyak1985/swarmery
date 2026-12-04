@@ -1,0 +1,394 @@
+// Package phasestate derives ONE answer per plan phase: the reason it is not
+// moving (a single Blocker, the rest in Others), the one action that moves it
+// (Next) and whether that action can be taken right now (Next.Enabled, with
+// WaitingFor naming what it waits on when it cannot).
+//
+// Before this package five surfaces — the phase card, the diagnosis modal, the
+// Review tab, the needs-you queue and the run endpoint's 409s — each decided on
+// their own what blocks a phase, and the screens contradicted one another. The
+// facts still come from where they always did (phasediag for blockers, the
+// epic_phases row for landing and criteria, git for "already landed"); this
+// package only ranks them and maps the winner onto an action, in Derive, which is
+// pure so the ranking is a table test rather than a property of five handlers.
+package phasestate
+
+import (
+	"slices"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
+)
+
+// Blocker codes, in priority order: Derive reports the FIRST that holds as the
+// Blocker and every other one that holds in Others. A closed vocabulary — the
+// UI renders these and the action routes are tested against them.
+const (
+	CodeRunning        = "running"
+	CodeDecisionOpen   = "decision-open"
+	CodeDeps           = "deps"
+	CodeVerifyFailed   = "verify-failed"
+	CodeBranchConflict = "branch-conflict"
+	CodeAlreadyLanded  = "already-landed"
+	CodeNotPushed      = "not-pushed"
+	CodePROpen         = "pr-open"
+	CodeManualOpen     = "manual-open"
+	CodeNotStarted     = "not-started"
+	CodeDone           = "done"
+)
+
+// Action ids — what Next asks the operator to do.
+const (
+	ActionRun            = "run"
+	ActionRetry          = "retry"
+	ActionAnswerDecision = "answer-decision"
+	ActionPushPR         = "push-pr"
+	ActionOpenPR         = "open-pr"
+	ActionMergePR        = "merge-pr"
+	ActionClosePhase     = "close-phase"
+	ActionManualTick     = "manual-tick"
+	ActionWait           = "wait"
+)
+
+// Wait codes — what a disabled action waits on.
+const (
+	// WaitExecutorRunning: the executor is working; nothing to do but wait.
+	WaitExecutorRunning = "executor-running"
+	// WaitSettling: the executor exited and the daemon is still tearing the run
+	// down (doc return, review, verification, worktree removal). Every action
+	// that would change what that teardown reads waits for it.
+	WaitSettling = "settling"
+	// WaitCIPending: the change request's checks have not finished.
+	WaitCIPending = "ci-pending"
+)
+
+// Option consequence codes (answer-decision): what an answer does to the stopped
+// run's branch, judged by phasediag.AnswerContinuesBranch — the rule the run
+// engine applies, so the button can say it before the operator answers.
+const (
+	ConsequenceKeepsBranch = "keeps-branch"
+	ConsequenceDropsBranch = "drops-branch"
+)
+
+// Decision sources: the phase's own stop or review decision, or a plan decision
+// the phase's doc declares it depends on (`**Depends on decisions:**`).
+const (
+	DecisionSourceStop   = "stop"
+	DecisionSourceReview = "review"
+	DecisionSourcePlan   = "plan"
+)
+
+// Landing states as stored in epic_phases.landing_state (landpoll's and the
+// api's wire values). `ready` is derived by the api layer and never reaches here.
+const (
+	landingNone     = "none"
+	landingPushed   = "pushed"
+	landingPROpen   = "pr_open"
+	landingMerged   = "merged"
+	landingReturned = "returned"
+)
+
+// PhaseState is the one answer for one phase.
+type PhaseState struct {
+	Blocker Blocker `json:"blocker"`
+	// Next is the action that moves the phase; nil ⇔ Blocker.Code == "done".
+	Next   *Action   `json:"next"`
+	Others []Blocker `json:"others"`
+	Story  Story     `json:"story"`
+	Checks Checks    `json:"checks"`
+}
+
+// Blocker is one reason the phase is not moving. Params carries the data a
+// surface needs to say it (a branch, a decision id, the dependencies); Since is
+// when it started to hold, when known.
+type Blocker struct {
+	Code   string         `json:"code"`
+	Params map[string]any `json:"params,omitempty"`
+	Since  string         `json:"since,omitempty"`
+}
+
+// Action is what the operator does next.
+type Action struct {
+	ID         string `json:"id"`
+	Enabled    bool   `json:"enabled"`
+	WaitingFor *Wait  `json:"waitingFor,omitempty"`
+	// Href is where the action happens off the dashboard: the change request
+	// (merge-pr) or a plan decision's planning turn (answer-decision).
+	Href string `json:"href,omitempty"`
+	// Options are the answers an answer-decision offers.
+	Options []Option `json:"options,omitempty"`
+}
+
+// Wait names what a disabled action waits on.
+type Wait struct {
+	Code string `json:"code"`
+}
+
+// Option is one answer of a decision.
+type Option struct {
+	ID string `json:"id"`
+	// Label is the agent's own wording for a stop block's option; "" for the
+	// daemon's guard and review options, which the UI labels itself.
+	Label string `json:"label,omitempty"`
+	// Consequence is a code (ConsequenceKeepsBranch | ConsequenceDropsBranch) on a
+	// stop decision's options; "" where the answer does not touch a branch.
+	Consequence string `json:"consequence,omitempty"`
+}
+
+// Story is what the last run did, for the phase's narrative.
+type Story struct {
+	RunOutcome string `json:"runOutcome"`
+	// CriteriaBefore is nil when the run's baseline was never measured
+	// (phasediag.Diagnosis.CriteriaBefore's NULL policy).
+	CriteriaBefore *int                    `json:"criteriaBefore"`
+	CriteriaAfter  int                     `json:"criteriaAfter"`
+	CriteriaTotal  int                     `json:"criteriaTotal"`
+	AgentMessage   *phasediag.AgentMessage `json:"agentMessage"`
+	// GuardBlocks is how many attempts the phase guard refused during the run.
+	GuardBlocks int `json:"guardBlocks"`
+	// Runs is how many runs the phase has had.
+	Runs int `json:"runs"`
+}
+
+// Checks are the graders' answers about the work.
+type Checks struct {
+	// VerifyVerdict is pass | fail | inconclusive, "" when never graded.
+	VerifyVerdict string `json:"verifyVerdict"`
+	VerifyDetail  string `json:"verifyDetail"`
+	// ReviewVerdict is the newest phase review's pass | fail | inconclusive, ""
+	// when the phase was never reviewed.
+	ReviewVerdict string `json:"reviewVerdict"`
+	// ReviewFindings counts the review findings no later round resolved.
+	ReviewFindings int `json:"reviewFindings"`
+}
+
+// candidate is one blocker that holds, with the action it implies.
+type candidate struct {
+	blocker Blocker
+	next    *Action
+}
+
+// Derive ranks the facts into one PhaseState. Pure: every input is in f.
+//
+// The ranking is the phase doc's table, read with three rules the table's
+// one-line conditions leave implicit — each because a literal reading would
+// shadow the real next step of a phase that is simply finished:
+//
+//   - deps, a plan decision's hold and branch-conflict only hold while the phase
+//     still needs a run (executable criteria open). A dependency and a plan
+//     decision gate a run's START, and a finished run's branch is the
+//     deliverable, not a conflict: phasediag reports every unlanded run branch
+//     with commits as branch-dirty.
+//   - [MANUAL] criteria never gate a landing action (already-landed, not-pushed):
+//     they are the hand checks that follow a merge, which is how the land flow
+//     and landpoll's settle already treat them.
+//   - already-landed holds only where close can finish — the same qualification
+//     landpoll's settle applies (a finished run, no change request recorded,
+//     landing none or pushed) — so the state never offers a close that would
+//     delete the branch and then fail to settle.
+func Derive(f Facts) PhaseState {
+	found := candidates(f)
+	if len(found) == 0 {
+		// Unreachable while the counters agree (done holds for every phase
+		// whose criteria are met); a phase whose counters disagree is offered
+		// a run, the one action that re-measures it.
+		found = []candidate{{blocker: Blocker{Code: CodeNotStarted}, next: &Action{ID: ActionRun, Enabled: true}}}
+	}
+	st := PhaseState{
+		Blocker: found[0].blocker,
+		Next:    found[0].next,
+		Others:  []Blocker{},
+		Story: Story{
+			RunOutcome:     f.RunOutcome,
+			CriteriaBefore: f.CriteriaBefore,
+			CriteriaAfter:  f.CriteriaAfter,
+			CriteriaTotal:  f.CriteriaTotal,
+			AgentMessage:   f.AgentMessage,
+			GuardBlocks:    f.GuardBlocks,
+			Runs:           f.Runs,
+		},
+		Checks: Checks{
+			VerifyVerdict:  f.VerifyVerdict,
+			VerifyDetail:   f.VerifyDetail,
+			ReviewVerdict:  f.ReviewVerdict,
+			ReviewFindings: f.ReviewFindings,
+		},
+	}
+	for _, c := range found[1:] {
+		// done is the absence of a blocker, never a second reason; and one
+		// code is reported once.
+		if c.blocker.Code == CodeDone || c.blocker.Code == st.Blocker.Code {
+			continue
+		}
+		if slices.ContainsFunc(st.Others, func(b Blocker) bool { return b.Code == c.blocker.Code }) {
+			continue
+		}
+		st.Others = append(st.Others, c.blocker)
+	}
+	if st.Next != nil && f.InFlight && !f.ExecutorInFlight && waitsForSettle(st.Next.ID) {
+		st.Next.Enabled = false
+		st.Next.WaitingFor = &Wait{Code: WaitSettling}
+	}
+	return st
+}
+
+// waitsForSettle reports whether an action changes what a run's teardown reads
+// (the doc, the run branch, the landing) — the ones the daemon refuses while the
+// run slot is held. Answering a decision does not wait (the answer is read by the
+// NEXT run), and a merge happens on the host.
+func waitsForSettle(id string) bool {
+	switch id {
+	case ActionRun, ActionRetry, ActionPushPR, ActionOpenPR, ActionClosePhase, ActionManualTick:
+		return true
+	}
+	return false
+}
+
+// candidates lists every blocker that holds, in priority order.
+func candidates(f Facts) []candidate {
+	var out []candidate
+	add := func(b Blocker, a *Action) { out = append(out, candidate{blocker: b, next: a}) }
+	needsRun := f.needsRun()
+
+	if f.ExecutorInFlight {
+		add(Blocker{Code: CodeRunning, Since: f.RunStartedAt},
+			&Action{ID: ActionWait, WaitingFor: &Wait{Code: WaitExecutorRunning}})
+	}
+
+	// A plan decision is a START gate (phasegate.HoldsForDecisions): it stops new
+	// work being built on a guess and says nothing about finished work. The
+	// phase's own stop or review decision is about this run's work, so it holds
+	// whatever is open.
+	if d := f.Decision; d != nil && (d.Source != DecisionSourcePlan || needsRun) {
+		params := map[string]any{"decisionId": d.ID, "source": d.Source}
+		if d.Trigger != "" {
+			params["trigger"] = d.Trigger
+		}
+		if d.Question != "" {
+			params["question"] = d.Question
+		}
+		add(Blocker{Code: CodeDecisionOpen, Params: params, Since: d.Since},
+			&Action{ID: ActionAnswerDecision, Enabled: true, Href: d.Href, Options: d.Options})
+	}
+
+	if len(f.Deps) > 0 && needsRun {
+		add(Blocker{Code: CodeDeps, Params: map[string]any{"deps": f.Deps}},
+			&Action{ID: ActionWait})
+	}
+
+	if f.VerifyFailed {
+		params := map[string]any{}
+		if f.VerifyDetail != "" {
+			params["detail"] = f.VerifyDetail
+		}
+		add(Blocker{Code: CodeVerifyFailed, Params: nilIfEmpty(params), Since: f.RunEndedAt},
+			&Action{ID: ActionRetry, Enabled: true})
+	}
+
+	if (f.BranchDirty || f.BranchBlocksRetry) && needsRun && !f.landingIs(landingPROpen, landingMerged) {
+		params := map[string]any{}
+		if f.RunBranch != "" {
+			params["branch"] = f.RunBranch
+		}
+		if f.BranchAhead > 0 {
+			params["commitsAhead"] = f.BranchAhead
+		}
+		if f.BranchBase != "" {
+			params["base"] = f.BranchBase
+		}
+		next := &Action{ID: ActionPushPR, Enabled: f.RunBranch != ""}
+		// The branch does not stand in a retry's way when the retry continues on
+		// it (an answered stop, the run's own worktree, a returned phase) or
+		// reclaims it (an empty leftover).
+		if f.BranchBlocksRetry || f.BranchContinues || f.landingIs(landingReturned) {
+			next = &Action{ID: ActionRetry, Enabled: true}
+		}
+		add(Blocker{Code: CodeBranchConflict, Params: nilIfEmpty(params), Since: f.RunEndedAt}, next)
+	}
+
+	if f.closable() {
+		add(Blocker{Code: CodeAlreadyLanded, Params: map[string]any{"branch": f.RunBranch}, Since: f.RunEndedAt},
+			&Action{ID: ActionClosePhase, Enabled: true})
+	}
+
+	if f.LandOpen > 0 && f.autoOpen() == 0 && f.landingIs(landingNone, landingPushed, landingReturned) {
+		params := map[string]any{"landOpen": f.LandOpen}
+		if f.RunBranch != "" {
+			params["branch"] = f.RunBranch
+		}
+		// A branch that was pushed but whose change request was never opened
+		// needs the second half of the land, not the first.
+		next := &Action{ID: ActionPushPR, Enabled: f.RunBranch != ""}
+		if f.landingIs(landingPushed) {
+			params["landingState"] = landingPushed
+			next = &Action{ID: ActionOpenPR, Enabled: f.RunBranch != ""}
+		}
+		add(Blocker{Code: CodeNotPushed, Params: params, Since: f.RunEndedAt}, next)
+	}
+
+	if f.landingIs(landingPROpen) {
+		add(prOpen(f))
+	}
+
+	if f.ManualOpen > 0 && f.autoOpen() == 0 {
+		add(Blocker{Code: CodeManualOpen, Params: map[string]any{"manualOpen": f.ManualOpen}, Since: f.RunEndedAt},
+			&Action{ID: ActionManualTick, Enabled: true})
+	}
+
+	if needsRun && !f.ExecutorInFlight {
+		params := map[string]any{}
+		if open := f.autoOpen(); open > 0 {
+			params["open"] = open
+		}
+		add(Blocker{Code: CodeNotStarted, Params: nilIfEmpty(params)}, &Action{ID: ActionRun, Enabled: true})
+	}
+
+	if f.done() {
+		add(Blocker{Code: CodeDone}, nil)
+	}
+	return out
+}
+
+// prOpen is the pr-open blocker and its merge action. The merge is enabled once
+// the change request's checks are green — or when it has none, since a repo
+// without CI would otherwise wait forever. Failed checks disable it without a
+// wait: nothing will finish on its own, the change request needs a fix.
+func prOpen(f Facts) (Blocker, *Action) {
+	params := map[string]any{}
+	if f.PRURL != "" {
+		params["prUrl"] = f.PRURL
+	}
+	if f.PRNumber > 0 {
+		params["prNumber"] = f.PRNumber
+	}
+	next := &Action{ID: ActionMergePR, Href: f.PRURL}
+	st := f.PRStatus
+	switch {
+	case st == nil:
+		next.WaitingFor = &Wait{Code: WaitCIPending}
+	default:
+		params["ci"] = st.CI
+		if st.State != "" {
+			params["state"] = st.State
+		}
+		if st.Review != "" && st.Review != repoprovider.ReviewNone {
+			params["review"] = st.Review
+		}
+		switch {
+		case st.State == repoprovider.StateClosed:
+			// Closed without merging: only the operator decides what that means.
+		case st.CI == repoprovider.CISuccess || st.CI == repoprovider.CINone:
+			next.Enabled = true
+		case st.CI == repoprovider.CIFailure:
+		default:
+			next.WaitingFor = &Wait{Code: WaitCIPending}
+		}
+	}
+	return Blocker{Code: CodePROpen, Params: params}, next
+}
+
+func nilIfEmpty(m map[string]any) map[string]any {
+	if len(m) == 0 {
+		return nil
+	}
+	return m
+}
