@@ -92,7 +92,8 @@ func (s *Service) guardStage(phaseID int64, info phaseInfo, base string, worktre
 	if strings.TrimSpace(base) == "" {
 		base = s.runBaseFallback(info.RepoRoot, worktreePath)
 	}
-	res = GuardCheck(s.reviewGit(), GuardInput{DocPath: info.DocPath, LentDoc: info.LentDoc, Worktree: worktreePath, Base: base})
+	res = GuardCheck(s.reviewGit(), GuardInput{DocPath: info.DocPath, LentDoc: info.LentDoc, Worktree: worktreePath, Base: base,
+		Default: s.defaultRef(info.RepoRoot)})
 	if res.HasFindings() {
 		log.Printf("warning: phaserun: phase=%d guard check: changed=%v blocks=%d docCopyMismatch=%v parseError=%v",
 			phaseID, res.ProtectedChanged, res.GuardBlocksTotal, res.DocCopyMismatch, res.ParseError)
@@ -116,6 +117,30 @@ func (s *Service) runBaseFallback(repoRoot, worktreePath string) string {
 		return ""
 	}
 	return strings.TrimSpace(out)
+}
+
+// defaultRef names the repository's default branch for the guard diff: the
+// remote's own `origin/HEAD` (`origin/main`, …); without it origin/<checked-out
+// branch> when that ref exists; without that the checked-out branch itself. ""
+// when there is no Git seam or nothing resolves — GuardCheck then diffs from the
+// run's base as before. No fetch: the refs are read as the repository holds them.
+func (s *Service) defaultRef(repoRoot string) string {
+	if s.Git == nil || repoRoot == "" {
+		return ""
+	}
+	if out, err := s.Git.Run(repoRoot, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"); err == nil {
+		if ref := strings.TrimSpace(out); ref != "" {
+			return ref
+		}
+	}
+	branch := s.baseBranch(repoRoot)
+	if branch == "" {
+		return ""
+	}
+	if _, err := s.Git.Run(repoRoot, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+branch+"^{commit}"); err == nil {
+		return "origin/" + branch
+	}
+	return branch
 }
 
 // raiseGuardDecision writes (or refreshes) the phase's open guard decision.
