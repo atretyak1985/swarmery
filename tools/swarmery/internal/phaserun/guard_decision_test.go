@@ -156,10 +156,12 @@ func TestGuardResultActionable(t *testing.T) {
 		{"clean", GuardResult{}, false},
 		{"daemon own only", GuardResult{GuardBlocks: []GuardLogLine{own, {Path: ".swarmery"}}}, false},
 		{"protected file changed", GuardResult{ProtectedChanged: []string{"a_test.go"}, GuardBlocks: []GuardLogLine{own}}, true},
-		{"refused protected file", GuardResult{GuardBlocks: []GuardLogLine{own, {Path: "a_test.go"}}}, true},
-		{"refusal without a path", GuardResult{GuardBlocks: []GuardLogLine{{Path: "-"}}}, true},
+		// A refusal is the hook doing its job: the file stayed as it was.
+		{"refused protected file", GuardResult{GuardBlocks: []GuardLogLine{own, {Path: "a_test.go"}}}, false},
+		{"refusal without a path", GuardResult{GuardBlocks: []GuardLogLine{{Path: "-"}}}, false},
+		{"look-alike dir", GuardResult{GuardBlocks: []GuardLogLine{{Path: ".swarmery-notes/x.md"}}}, false},
 		{"malformed line", GuardResult{GuardBlocks: []GuardLogLine{{Malformed: true}}}, true},
-		{"look-alike dir", GuardResult{GuardBlocks: []GuardLogLine{{Path: ".swarmery-notes/x.md"}}}, true},
+		{"refusal plus a malformed line", GuardResult{GuardBlocks: []GuardLogLine{{Path: "a_test.go"}, {Malformed: true}}}, true},
 	} {
 		if got := c.r.Actionable(); got != c.want {
 			t.Errorf("%s: Actionable = %v, want %v", c.name, got, c.want)

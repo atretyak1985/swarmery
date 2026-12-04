@@ -14,8 +14,10 @@ package phaserun
 //   - `.swarmery/guard.log` holds every call the hook refused.
 //
 // Nothing here fails the run: the result lands on the review record and the
-// Review tab, and a non-empty ProtectedChanged or GuardBlocks raises a
-// phase_decision (guard_decision.go) even when the run ended PHASE DONE (D25).
+// Review tab, and a non-empty ProtectedChanged (or a malformed guard.log line)
+// raises a phase_decision (guard_decision.go) even when the run ended PHASE DONE
+// (D25). The diff runs from where the branch left the default branch, so what
+// the run merely caught up with is not counted as its change.
 
 import (
 	"bufio"
@@ -93,25 +95,23 @@ type GuardResult struct {
 	PathsRejected   bool     `json:"pathsRejected,omitempty"`
 }
 
-// Flagged reports whether the run touched, or tried to touch, protected paths —
-// the condition that raises a phase_decision.
+// Flagged reports whether the run touched, or tried to touch, protected paths.
+// Only Actionable raises a phase_decision; Flagged feeds the Review badge.
 func (r GuardResult) Flagged() bool {
 	return len(r.ProtectedChanged) > 0 || len(r.GuardBlocks) > 0
 }
 
 // Actionable reports whether the operator has anything to decide: a protected
-// file changed, or the hook refused something other than the daemon's own
-// .swarmery files. A refusal on .swarmery (the lent plan-doc copy, guard.log) is
-// the implicit boundary doing its job — no `allow:` entry can release it
-// (vetAllowPaths drops it) — so alone it raises no decision and adds no
-// allow/reject options to an agent's stop; the Review tab still shows it.
+// file the branch actually changed, or a guard.log line that did not parse (the
+// record itself is suspect). A well-formed refusal is the hook doing its job —
+// the protected file stayed as it was — so refusals alone raise no decision and
+// add no allow/reject options to an agent's stop; the Review tab still shows
+// them (HasFindings).
 func (r GuardResult) Actionable() bool {
 	if len(r.ProtectedChanged) > 0 {
 		return true
 	}
-	return slices.ContainsFunc(r.GuardBlocks, func(l GuardLogLine) bool {
-		return l.Malformed || !isDaemonOwnPath(l.Path)
-	})
+	return slices.ContainsFunc(r.GuardBlocks, func(l GuardLogLine) bool { return l.Malformed })
 }
 
 // isDaemonOwnPath: a path under the worktree's .swarmery directory.
@@ -300,6 +300,11 @@ type GuardInput struct {
 	// Worktree is the run's worktree; Base the commit the run started from.
 	Worktree string
 	Base     string
+	// Default is the repository's default-branch ref (`origin/main`, …), "" when
+	// unknown. When `git merge-base HEAD <Default>` resolves in the worktree, the
+	// diff runs from that merge-base instead of Base: commits the run merely
+	// caught up with on the default branch are not the run's changes.
+	Default string
 }
 
 // GuardCheck runs the guard check over one finished run. It never fails: what it
@@ -333,7 +338,7 @@ func GuardCheck(g worktree.Git, in GuardInput) GuardResult {
 	}
 	res.GuardBlocks, res.GuardBlocksTotal, res.MalformedLogLines = readGuardLog(filepath.Join(in.Worktree, GuardLogRel))
 	if len(res.ProtectedPaths) > 0 {
-		res.Base = strings.TrimSpace(in.Base)
+		res.Base = guardDiffBase(g, in)
 		res.ProtectedChanged, res.DiffError = protectedChanges(g, in.Worktree, res.Base, res.ProtectedPaths, res.Allow)
 	}
 	// Vetted now, while the worktree is still there to tell a file from a
@@ -343,6 +348,22 @@ func GuardCheck(g worktree.Git, in GuardInput) GuardResult {
 		res.ReleasablePaths = []string{}
 	}
 	return res
+}
+
+// guardDiffBase is the commit the protected diff runs from: the merge-base of the
+// worktree's HEAD and the default branch when in.Default names one that resolves,
+// otherwise the run's recorded start point. No fetch happens here — the ref is
+// read as the repository holds it; an older origin/<default> still yields a
+// correct merge-base, just a less recent one.
+func guardDiffBase(g worktree.Git, in GuardInput) string {
+	if def := strings.TrimSpace(in.Default); def != "" {
+		if out, err := g.Run(in.Worktree, "merge-base", "HEAD", def); err == nil {
+			if mb := strings.TrimSpace(out); mb != "" {
+				return mb
+			}
+		}
+	}
+	return strings.TrimSpace(in.Base)
 }
 
 // docCopyMismatch compares the worktree's lent copy with the doc as lent. Equal
