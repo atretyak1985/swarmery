@@ -12,6 +12,8 @@
 //                    the live background toasts.
 //   Projects      — the project list (<Projects embedded />).
 //   This machine  — daemon health, the auto-approve note, worktrees, connectors.
+//   Resources     — the shared resource pool: usage, reservations, refusals,
+//                    its settings and their change log (ResourcePoolPanel).
 //   Keyboard      — the global keys.
 //
 // Project settings stay at /p/:slug/settings (pages/ProjectSettings.tsx).
@@ -36,6 +38,7 @@ import { useTheme } from '../lib/theme';
 import type { Mode } from '../theme/palettes';
 import { ThemePickerPanel } from '../theme/ThemePicker';
 import { Projects } from './Projects';
+import { ResourcePoolPanel } from './settings/ResourcePoolPanel';
 import { WorktreesPanel } from './settings/WorktreesPanel';
 
 const SETTINGS_TABS = [
@@ -46,6 +49,7 @@ const SETTINGS_TABS = [
   'notifications',
   'projects',
   'machine',
+  'resources',
   'keyboard',
 ] as const;
 
@@ -229,6 +233,17 @@ function SettingsDetail({ tab }: { tab: SettingsTab }): JSX.Element {
       );
     case 'machine':
       return <MachineDetail />;
+    case 'resources':
+      return (
+        <PageDetail
+          kind={t`settings`}
+          meta={t`resources`}
+          title={t`Resources`}
+          lead={t`How the run pool shares this machine: what is promised, what is really in use, who holds it, and the settings that size it.`}
+        >
+          <ResourcePoolPanel />
+        </PageDetail>
+      );
     case 'keyboard':
       return (
         <PageDetail
@@ -274,6 +289,7 @@ export function Settings(): JSX.Element {
             row('notifications', t`Notifications`, t`needs-you · finished · failed`),
             row('projects', t`Projects`, t`attach · archive · plugins`),
             row('machine', t`This machine`, t`daemon · worktrees · connectors`),
+            row('resources', t`Resources`, t`pool · reservations · limits`),
             row('keyboard', t`Keyboard`, t`j/k · e/x · 1–5 · t · ⌘K`),
           ],
         },
