@@ -54,7 +54,7 @@ var readOnlySites = map[string]string{
 var mustDetect = []string{
 	"internal/runcore/spawner.go:Args",
 	"internal/api/resume.go:resumeArgs",
-	"internal/routines/runner.go:Run",
+	"internal/routines/runner.go:RunGranted", // Run delegates to it (resource pool Phase 9: the grant-aware spawn)
 	"internal/provision/service.go:run",
 }
 
