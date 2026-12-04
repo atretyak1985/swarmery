@@ -522,6 +522,11 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// Why a run achieved nothing (derived outcome + deterministic blockers), and
 	// the escape hatch for the branch-dirty 409 the run endpoint returns.
 	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/diagnosis", h.phaseDiagnosis)
+	// The one answer per phase (phase_state.go): one blocker, one next action and
+	// whether it can be taken now; and the close-phase action for a phase whose
+	// work already reached the default branch by another road.
+	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/state", h.getPhaseState)
+	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/close", requireLocalOrigin(h.closePhase))
 	mux.HandleFunc("DELETE /api/epics/{taskId}/phases/{phaseId}/branch", requireLocalOrigin(h.deletePhaseRunBranch))
 	// Phase landing (phase_landing.go): the Review screen's evidence for a finished
 	// run, and the push / push+PR exit. Land is the only one that mutates.

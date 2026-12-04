@@ -1,0 +1,269 @@
+package api
+
+// Handler tests for the phase state endpoints (phase_state.go). The close half
+// runs against the landing fixture's REAL temp repo: what it guards is a force
+// delete, so the guard is exercised against git, not a script of it.
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
+)
+
+// landOnlyDoc is a finished phase whose only open criterion is the merge.
+const landOnlyDoc = `# Phase 2 — Line-item CRUD
+
+## Acceptance Criteria
+- [x] POST creates a line item
+- [ ] [LAND] PR merged into main
+
+## Completion Report
+Shipped the CRUD handlers.
+`
+
+// landOnly turns the landing fixture's phase into a finished run with only its
+// [LAND] criterion open — the shape the close action is for.
+func (f *phaseLandingFixture) landOnly(t *testing.T) {
+	t.Helper()
+	if err := os.WriteFile(f.docPath, []byte(landOnlyDoc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec(`UPDATE epic_phases SET checkboxes_total = 2, checkboxes_done = 1,
+		criteria_land_open = 1, run_ended_at = '2026-10-09T01:00:00Z' WHERE id = ?`, f.phaseID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// attachClose wires what the close route needs: a live-shaped phase-run service
+// over the fixture's repo (its own slot registry) and the git seam.
+func (f *phaseLandingFixture) attachClose(t *testing.T) *phaserun.Service {
+	t.Helper()
+	prevSvc, prevGit := phaserunSvc, phasediagGit
+	svc := &phaserun.Service{
+		DB:       f.db,
+		Wt:       &worktree.Manager{Git: worktree.ExecGit{}, Root: t.TempDir()},
+		RepoRoot: func(string, ...string) (string, error) { return f.repo, nil },
+		Slots:    runcore.NewSlots(0),
+	}
+	phaserunSvc, phasediagGit = svc, worktree.ExecGit{}
+	t.Cleanup(func() { phaserunSvc, phasediagGit = prevSvc, prevGit })
+	return svc
+}
+
+// squash lands the run branch on main as one new commit, as a squash-merged PR.
+func (f *phaseLandingFixture) squash(t *testing.T) {
+	t.Helper()
+	gitFixture(t, f.repo, "merge", "-q", "--squash", landTestBranch)
+	gitFixture(t, f.repo, "commit", "-qm", "squash: line items (#1)")
+}
+
+func (f *phaseLandingFixture) state(t *testing.T, phaseID int64) (*http.Response, map[string]any) {
+	t.Helper()
+	return landingJSON(t, http.MethodGet, f.url(phaseID, "state"), "")
+}
+
+func (f *phaseLandingFixture) close(t *testing.T) (*http.Response, map[string]any) {
+	t.Helper()
+	return landingJSON(t, http.MethodPost, f.url(f.phaseID, "close"), "")
+}
+
+func branchExists(t *testing.T, repo, branch string) bool {
+	t.Helper()
+	out := gitFixture(t, repo, "branch", "--list", branch)
+	return strings.TrimSpace(out) != ""
+}
+
+// blockerCode reads body.blocker.code, and next.id ("" when next is null).
+func blockerAndNext(t *testing.T, body map[string]any) (code, next string, enabled bool) {
+	t.Helper()
+	b, ok := body["blocker"].(map[string]any)
+	if !ok {
+		t.Fatalf("no blocker object: %v", body)
+	}
+	code, _ = b["code"].(string)
+	if n, ok := body["next"].(map[string]any); ok {
+		next, _ = n["id"].(string)
+		enabled, _ = n["enabled"].(bool)
+	}
+	return code, next, enabled
+}
+
+func TestPhaseState_GET200Shape(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	f.landOnly(t)
+
+	// Without the git seam the database half still answers.
+	resp, body := f.state(t, f.phaseID)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %v)", resp.StatusCode, body)
+	}
+	for _, key := range []string{"blocker", "next", "others", "story", "checks"} {
+		if _, ok := body[key]; !ok {
+			t.Errorf("body has no %q: %v", key, body)
+		}
+	}
+	if others, ok := body["others"].([]any); !ok {
+		t.Errorf("others = %#v, want an array", body["others"])
+	} else if len(others) != 0 {
+		t.Errorf("others = %v, want []", others)
+	}
+	code, next, enabled := blockerAndNext(t, body)
+	if code != "not-pushed" || next != "push-pr" || !enabled {
+		t.Errorf("state = %s/%s enabled=%v, want not-pushed/push-pr enabled", code, next, enabled)
+	}
+	story, _ := body["story"].(map[string]any)
+	if story["criteriaTotal"] != float64(2) || story["runOutcome"] == nil {
+		t.Errorf("story = %v", story)
+	}
+	checks, _ := body["checks"].(map[string]any)
+	if checks["verifyVerdict"] != "pass" {
+		t.Errorf("checks = %v", checks)
+	}
+
+	// With git attached the same phase reads the same — the branch is not landed.
+	f.attachClose(t)
+	_, body = f.state(t, f.phaseID)
+	if code, next, _ := blockerAndNext(t, body); code != "not-pushed" || next != "push-pr" {
+		t.Errorf("with git: %s/%s, want not-pushed/push-pr", code, next)
+	}
+	// …and once the work is squashed onto main, the next step is to close.
+	f.squash(t)
+	_, body = f.state(t, f.phaseID)
+	if code, next, enabled := blockerAndNext(t, body); code != "already-landed" || next != "close-phase" || !enabled {
+		t.Errorf("after squash: %s/%s enabled=%v, want already-landed/close-phase", code, next, enabled)
+	}
+}
+
+func TestPhaseState_GET404(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	if resp, body := f.state(t, 99999); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("unknown phase: status = %d, want 404 (body %v)", resp.StatusCode, body)
+	}
+	// A real phase addressed through another epic is not found either.
+	url := fmt.Sprintf("%s/api/epics/%d/phases/%d/state", f.srv, f.taskID+1, f.phaseID)
+	if resp, body := landingJSON(t, http.MethodGet, url, ""); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("foreign epic: status = %d, want 404 (body %v)", resp.StatusCode, body)
+	}
+}
+
+func TestPhaseClose_409NotLanded(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	f.landOnly(t)
+	f.attachClose(t)
+
+	resp, body := f.close(t)
+	if resp.StatusCode != http.StatusConflict || body["code"] != codeNotLanded {
+		t.Fatalf("status = %d code = %v, want 409 %s (body %v)", resp.StatusCode, body["code"], codeNotLanded, body)
+	}
+	if body["branch"] != landTestBranch || body["base"] != "main" {
+		t.Errorf("body = %v, want the branch and the base it was measured against", body)
+	}
+	if !branchExists(t, f.repo, landTestBranch) {
+		t.Error("an unlanded run branch was deleted")
+	}
+	if got := phaseCol(t, f.db, f.phaseID, "landing_state"); got != landingNone {
+		t.Errorf("landing_state = %q, want none", got)
+	}
+}
+
+func TestPhaseClose_200MergedAndLandTicked(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	f.landOnly(t)
+	f.attachClose(t)
+	f.squash(t)
+
+	resp, body := f.close(t)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %v)", resp.StatusCode, body)
+	}
+	if code, next, _ := blockerAndNext(t, body); code != "done" || next != "" || body["next"] != nil {
+		t.Errorf("state = %s/%s (next %v), want done with next null", code, next, body["next"])
+	}
+	if got := phaseCol(t, f.db, f.phaseID, "landing_state"); got != landingMerged {
+		t.Errorf("landing_state = %q, want merged", got)
+	}
+	if branchExists(t, f.repo, landTestBranch) {
+		t.Error("the run branch survived the close")
+	}
+	doc, err := os.ReadFile(f.docPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(doc), "- [x] [LAND] PR merged into main") {
+		t.Errorf("[LAND] not ticked:\n%s", doc)
+	}
+	if !strings.Contains(string(doc), "- [x] POST creates a line item") {
+		t.Errorf("the doc lost its executable criterion:\n%s", doc)
+	}
+}
+
+func TestPhaseClose_409RefusalsLeaveTheBranch(t *testing.T) {
+	t.Run("not-closable", func(t *testing.T) {
+		// An executable criterion is still open: the landed branch stands in a
+		// retry's way (branch-conflict), and settle would refuse the phase.
+		f := newPhaseLandingFixture(t, "done")
+		f.attachClose(t)
+		f.squash(t)
+		resp, body := f.close(t)
+		if resp.StatusCode != http.StatusConflict || body["code"] != codeNotClosable || body["blocker"] != "branch-conflict" {
+			t.Fatalf("status = %d body %v, want 409 not-closable (branch-conflict)", resp.StatusCode, body)
+		}
+		if got := phaseCol(t, f.db, f.phaseID, "landing_state"); got != landingNone {
+			t.Errorf("landing_state = %q, want none", got)
+		}
+		if !branchExists(t, f.repo, landTestBranch) {
+			t.Error("the branch was deleted on a refusal")
+		}
+	})
+	t.Run("remote-branch-exists", func(t *testing.T) {
+		f := newPhaseLandingFixture(t, "done")
+		f.landOnly(t)
+		f.attachClose(t)
+		f.squash(t)
+		tip := strings.TrimSpace(gitFixture(t, f.repo, "rev-parse", landTestBranch))
+		gitFixture(t, f.repo, "update-ref", "refs/remotes/origin/"+landTestBranch, tip)
+		resp, body := f.close(t)
+		if resp.StatusCode != http.StatusConflict || body["code"] != codeRemoteBranchExists {
+			t.Fatalf("status = %d body %v, want 409 remote-branch-exists", resp.StatusCode, body)
+		}
+		if !branchExists(t, f.repo, landTestBranch) {
+			t.Error("the branch was deleted on a refusal")
+		}
+	})
+	t.Run("already-running", func(t *testing.T) {
+		f := newPhaseLandingFixture(t, "done")
+		f.landOnly(t)
+		svc := f.attachClose(t)
+		f.squash(t)
+		release, err := svc.Slots.TryAcquire(runcore.SlotKey(phaserun.Engine, f.phaseID), "uuid", func() {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release()
+		resp, body := f.close(t)
+		if resp.StatusCode != http.StatusConflict || body["code"] != codeAlreadyRunning {
+			t.Fatalf("status = %d body %v, want 409 already-running", resp.StatusCode, body)
+		}
+		// The state agrees: the slot is held past the run's terminal stamp, so
+		// the close waits for the settle.
+		_, st := f.state(t, f.phaseID)
+		next, _ := st["next"].(map[string]any)
+		wait, _ := next["waitingFor"].(map[string]any)
+		if next["id"] != "close-phase" || next["enabled"] != false || wait["code"] != "settling" {
+			t.Errorf("state during settle: next = %v", next)
+		}
+	})
+	t.Run("not attached", func(t *testing.T) {
+		f := newPhaseLandingFixture(t, "done") // phaserunSvc is nil
+		resp, _ := f.close(t)
+		if resp.StatusCode != http.StatusServiceUnavailable {
+			t.Errorf("status = %d, want 503", resp.StatusCode)
+		}
+	})
+}
