@@ -65,7 +65,7 @@ K() { printf 'BLOCK\ttest-worker-budget: %s' "$1"; }
 # The preload prefix exactly as the library writes it for B=3 — the `$` are
 # literal text of the expected command, not expansions here.
 # shellcheck disable=SC2016
-PFX='export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require=/x/cpu-cap.cjs" SWARMERY_CPU_CAP=4; '
+PFX='export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require=/x/cpu-cap-4.cjs"; '
 
 # decide <fixture> <command> [VAR=value…] — the record, with the variables set.
 decide() {
@@ -277,23 +277,24 @@ expect npm-jest "$(R 'NODE_OPTIONS="--max-old-space-size 3000" jest --maxWorkers
 expect npm-jest "$(R 'jest --maxWorkers=1')" 'jest' TRD_MEM_MB=9216 NODE_OPTIONS=--max-old-space-size=4096
 expect npm-jest "$(R 'export NODE_OPTIONS=--max-old-space-size=4096; pnpm test --maxWorkers=1')" \
   'export NODE_OPTIONS=--max-old-space-size=4096; pnpm test' TRD_MEM_MB=9216
-expect npm-jest "$(K 'requested 8192 MB × 2 processes exceeds the session memory budget 9216 MB; largest heap that fits: 4608 MB. At the lowest parallelism, heap unchanged, the command is: NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=1')" \
+expect npm-jest "$(K 'requested 8192 MB × 2 processes exceeds the session memory budget 9216 MB; largest heap that fits: 4608 MB. Lower the heap or raise SWARMERY_SESSION_MEM_MB; at the lowest parallelism with a 4608 MB heap the command is: NODE_OPTIONS=--max-old-space-size=4608 jest --maxWorkers=1')" \
   'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=2' TRD_MEM_MB=9216
 expect npm-jest PASS 'NODE_OPTIONS=--max-old-space-size=8192 jest --maxWorkers=3' TRD_MEM_MB=off
 expect npm-jest PASS 'NODE_OPTIONS=--max-old-space-size=8192 jest -i' TRD_MEM_MB=9216
 # A value that extends the session's ($NODE_OPTIONS, ${NODE_OPTIONS},
 # ${NODE_OPTIONS:+…}) keeps the session heap: the same decision as plain jest.
-HEAP8K='requested 8192 MB × 2 processes exceeds the session memory budget 9216 MB; largest heap that fits: 4608 MB. At the lowest parallelism, heap unchanged, the command is'
+HEAP8K='requested 8192 MB × 2 processes exceeds the session memory budget 9216 MB; largest heap that fits: 4608 MB. Lower the heap or raise SWARMERY_SESSION_MEM_MB; at the lowest parallelism with a 4608 MB heap the command is'
 SESS8K=NODE_OPTIONS=--max-old-space-size=8192
-expect npm-jest "$(K "$HEAP8K: jest --maxWorkers=1")" 'jest' TRD_MEM_MB=9216 "$SESS8K"
 # shellcheck disable=SC2016  # the $NODE_OPTIONS are literal text of the command
-expect npm-jest "$(K "$HEAP8K: NODE_OPTIONS=\"\$NODE_OPTIONS --enable-source-maps\" jest --maxWorkers=1")" \
+expect npm-jest "$(K "$HEAP8K: export NODE_OPTIONS=\"\${NODE_OPTIONS:+\$NODE_OPTIONS }--max-old-space-size=4608\"; jest --maxWorkers=1")" 'jest' TRD_MEM_MB=9216 "$SESS8K"
+# shellcheck disable=SC2016  # the $NODE_OPTIONS are literal text of the command
+expect npm-jest "$(K "$HEAP8K: NODE_OPTIONS=\"\$NODE_OPTIONS --enable-source-maps --max-old-space-size=4608\" jest --maxWorkers=1")" \
   'NODE_OPTIONS="$NODE_OPTIONS --enable-source-maps" jest' TRD_MEM_MB=9216 "$SESS8K"
 # shellcheck disable=SC2016
-expect npm-jest "$(K "$HEAP8K: NODE_OPTIONS=\"\${NODE_OPTIONS} --enable-source-maps\" jest --maxWorkers=1")" \
+expect npm-jest "$(K "$HEAP8K: NODE_OPTIONS=\"\${NODE_OPTIONS} --enable-source-maps --max-old-space-size=4608\" jest --maxWorkers=1")" \
   'NODE_OPTIONS="${NODE_OPTIONS} --enable-source-maps" jest' TRD_MEM_MB=9216 "$SESS8K"
 # shellcheck disable=SC2016
-expect npm-jest "$(K "$HEAP8K: export NODE_OPTIONS=\"\${NODE_OPTIONS:+\$NODE_OPTIONS }--enable-source-maps\"; jest --maxWorkers=1")" \
+expect npm-jest "$(K "$HEAP8K: export NODE_OPTIONS=\"\${NODE_OPTIONS:+\$NODE_OPTIONS }--enable-source-maps --max-old-space-size=4608\"; jest --maxWorkers=1")" \
   'export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--enable-source-maps"; jest' TRD_MEM_MB=9216 "$SESS8K"
 # An earlier export in the same command is the value in effect, not the session's.
 # shellcheck disable=SC2016
@@ -305,32 +306,61 @@ expect npm-jest "$(R "NODE_OPTIONS='\$NODE_OPTIONS' jest --maxWorkers=3")" \
   "NODE_OPTIONS='\$NODE_OPTIONS' jest" TRD_MEM_MB=9216 "$SESS8K"
 
 # ── the exact Dec 1 command (Addendum) ───────────────────────────────────────
-# B=3, TRD_MEM_MB=9216, daemon entry --require=/x/cpu-cap.cjs. At the floor
-# (concurrency 1, one worker) 2 × 6144 MB = 12288 MB > 9216 MB, so D-9 makes it
-# a BLOCK: the message names the heap, the process count, the budget and the
-# largest heap that fits (4608 MB), and carries the corrected command — 6144
-# kept, the --require merged, turbo concurrency 1, tasks and --continue
-# untouched, the workers at the floor through the session cap.
+# B=3, TRD_MEM_MB=9216, the daemon's preload entry carrying its cap in its name
+# (/x/cpu-cap-4.cjs). At the floor (concurrency 1, one worker) 2 × 6144 MB =
+# 12288 MB > 9216 MB, so D-9 makes it a BLOCK naming the heap, the process
+# count, the budget and the largest heap that fits (4608 MB). The command it
+# offers must be one this file accepts: floor parallelism, the 4608 MB heap,
+# the daemon's --require merged, and the cap the floor needs (2) carried in a
+# preload FILE NAME — turbo's strict env mode strips SWARMERY_CPU_CAP, so an
+# env-only cap never reached jest (Phase 7 live check, cases 6/7).
 DEC1='NODE_OPTIONS=--max-old-space-size=6144 pnpm turbo run typecheck lint test --concurrency=2 --continue'
-DEC1_FIXED='NODE_OPTIONS="--max-old-space-size=6144 --require=/x/cpu-cap.cjs" pnpm turbo run typecheck lint test --concurrency=1 --continue'
-DEC1_ENV="TRD_DAEMON_NODE_OPTIONS=--require=/x/cpu-cap.cjs SWARMERY_CPU_CAP=4 TRD_CPU_CAP_FILE=/x/cpu-cap.cjs"
+# shellcheck disable=SC2016  # the $NODE_OPTIONS are literal text of the command
+CAP2='export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require=/x/cpu-cap-2.cjs"; '
+DEC1_OFFER="${CAP2}NODE_OPTIONS=\"--max-old-space-size=4608 --require=/x/cpu-cap-4.cjs --require=/x/cpu-cap-2.cjs\" pnpm turbo run typecheck lint test --concurrency=1 --continue"
+DEC1_ENV="TRD_DAEMON_NODE_OPTIONS=--require=/x/cpu-cap-4.cjs SWARMERY_CPU_CAP=4 TRD_CPU_CAP_FILE=/x/cpu-cap.cjs"
 # shellcheck disable=SC2086  # DEC1_ENV is a list of VAR=value words on purpose
-expect turbo "$(K "requested 6144 MB × 2 processes exceeds the session memory budget 9216 MB; largest heap that fits: 4608 MB. At the lowest parallelism, heap unchanged, the command is: export SWARMERY_CPU_CAP=2; $DEC1_FIXED")" \
+expect turbo "$(K "requested 6144 MB × 2 processes exceeds the session memory budget 9216 MB; largest heap that fits: 4608 MB. Lower the heap or raise SWARMERY_SESSION_MEM_MB; at the lowest parallelism with a 4608 MB heap the command is: $DEC1_OFFER")" \
   "$DEC1" $DEC1_ENV TRD_MEM_MB=9216
 # shellcheck disable=SC2086
 rec=$(decide turbo "$DEC1" $DEC1_ENV TRD_MEM_MB=9216)
-for needle in 'pnpm turbo run typecheck lint test --concurrency=1 --continue' '--max-old-space-size=6144 --require=/x/cpu-cap.cjs' \
-  'requested 6144 MB' '9216 MB' '4608 MB'; do
+for needle in 'pnpm turbo run typecheck lint test --concurrency=1 --continue' '--max-old-space-size=4608 --require=/x/cpu-cap-4.cjs' \
+  'requested 6144 MB' '9216 MB' '4608 MB' '--require=/x/cpu-cap-2.cjs'; do
   expect_has "Dec 1 command decision has: $needle" "$rec" "$needle"
 done
-# The same command with the budget off, and with room for one worker: a REWRITE.
+# The offered command is accepted as it is: no second BLOCK, no second prefix.
 # shellcheck disable=SC2086
-expect turbo "$(R "$DEC1_FIXED")" "$DEC1" $DEC1_ENV TRD_MEM_MB=off
+expect turbo PASS "$DEC1_OFFER" $DEC1_ENV TRD_MEM_MB=9216
+# The same command with the budget off: the daemon's named cap (4) already
+# bounds the floor workers (3), so only the merge happens.
+DEC1_KEEP='NODE_OPTIONS="--max-old-space-size=6144 --require=/x/cpu-cap-4.cjs" pnpm turbo run typecheck lint test --concurrency=1 --continue'
 # shellcheck disable=SC2086
-expect turbo "$(R "export SWARMERY_CPU_CAP=2; $DEC1_FIXED")" "$DEC1" $DEC1_ENV TRD_MEM_MB=16384
+expect turbo "$(R "$DEC1_KEEP")" "$DEC1" $DEC1_ENV TRD_MEM_MB=off
+# shellcheck disable=SC2086
+expect turbo PASS "$DEC1_KEEP" $DEC1_ENV TRD_MEM_MB=off
+# Room for one worker at the requested heap: the heap is kept (D-9), the cap 2
+# rides in the file name, and the rewrite is a fixed point.
+DEC1_REW="${CAP2}NODE_OPTIONS=\"--max-old-space-size=6144 --require=/x/cpu-cap-4.cjs --require=/x/cpu-cap-2.cjs\" pnpm turbo run typecheck lint test --concurrency=1 --continue"
+# shellcheck disable=SC2086
+expect turbo "$(R "$DEC1_REW")" "$DEC1" $DEC1_ENV TRD_MEM_MB=16384
+# shellcheck disable=SC2086
+expect turbo PASS "$DEC1_REW" $DEC1_ENV TRD_MEM_MB=16384
+# An older daemon whose entry carries no cap in its name: the env cap would be
+# stripped under turbo, so the named copy is added even at the session cap.
+expect turbo "$(R "${PFX}NODE_OPTIONS=\"--max-old-space-size=6144 --require=/x/cpu-cap.cjs --require=/x/cpu-cap-4.cjs\" pnpm turbo run typecheck lint test --concurrency=1 --continue")" \
+  "$DEC1" TRD_DAEMON_NODE_OPTIONS=--require=/x/cpu-cap.cjs SWARMERY_CPU_CAP=4 TRD_CPU_CAP_FILE=/x/cpu-cap.cjs TRD_MEM_MB=off
+# Without a preload file the env-only fallback is written once, never twice.
+expect turbo PASS "export SWARMERY_CPU_CAP=2; NODE_OPTIONS=--max-old-space-size=6144 pnpm turbo run typecheck lint test --concurrency=1 --continue" \
+  SWARMERY_CPU_CAP=4 TRD_MEM_MB=16384
 # Outside a daemon session (no session cap): the full preload prefix.
-expect turbo "$(R "$PFX$DEC1_FIXED")" \
+expect turbo "$(R "${PFX}NODE_OPTIONS=\"--max-old-space-size=6144 --require=/x/cpu-cap-4.cjs\" pnpm turbo run typecheck lint test --concurrency=1 --continue")" \
   "$DEC1" TRD_CPU_CAP_FILE=/x/cpu-cap.cjs TRD_MEM_MB=off
+# A lower named cap already in the command is enough; a higher one is not.
+expect turbo PASS "NODE_OPTIONS=--require=/x/cpu-cap-2.cjs pnpm turbo run typecheck lint test --concurrency=1 --continue" \
+  TRD_CPU_CAP_FILE=/x/cpu-cap.cjs TRD_MEM_MB=off
+expect turbo "$(R "${PFX}NODE_OPTIONS=\"--require=/x/cpu-cap-9.cjs --require=/x/cpu-cap-4.cjs\" pnpm turbo run typecheck lint test --concurrency=1 --continue")" \
+  "NODE_OPTIONS=--require=/x/cpu-cap-9.cjs pnpm turbo run typecheck lint test --concurrency=1 --continue" \
+  TRD_CPU_CAP_FILE=/x/cpu-cap.cjs TRD_MEM_MB=off
 
 # ── within every budget: PASS, byte for byte ─────────────────────────────────
 expect turbo PASS 'NODE_OPTIONS="--max-old-space-size=1024 --require=/x/cpu-cap.cjs" pnpm turbo run test --concurrency=1 -- --maxWorkers=2' \
@@ -441,6 +471,8 @@ HOOK="${HOOK:-$ROOT/plugins/core/hooks/test-worker-budget.sh}"
 CAPJS="$(cd "$(dirname "$HOOK")" && pwd)/lib/cpu-cap.cjs"
 HOUT="$TESTDIR/hook.out"
 HERR="$TESTDIR/hook.err"
+# Where the hook writes its cpu-cap-<n>.cjs copies: never the operator's home.
+CAPDIR="$TESTDIR/caps"
 
 if [ -x "$HOOK" ]; then ok; else bad "the hook is missing or not executable: $HOOK"; fi
 if grep -q 'lib/test-runner-detect.sh' "$HOOK"; then ok; else bad "the hook does not source lib/test-runner-detect.sh"; fi
@@ -470,7 +502,7 @@ payload() {
 hook_run() {
   local p="$1"
   shift
-  printf '%s' "$p" | env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" "$@" "$HOOK" >"$HOUT" 2>"$HERR"
+  printf '%s' "$p" | env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" SWARMERY_CPU_CAP_DIR="$CAPDIR" "$@" "$HOOK" >"$HOUT" 2>"$HERR"
   HRC=$?
 }
 
@@ -588,17 +620,42 @@ expect_rewrite "daemon session: only the cpu-cap entry is the daemon's" \
 
 # ── the preload layer (D-3): the shipped cpu-cap.cjs ─────────────────────────
 # A command the detector cannot parse can only be bounded by the preload; the
-# prefix names the file shipped beside the hook.
+# prefix names a copy of the shipped file that carries the cap (w+1 = 3) in its
+# name, and the hook writes that copy before the command runs.
 hook_run "$(payload 'jest "unterminated')" SWARMERY_TEST_WORKERS=2
 case "$(jq -r '.hookSpecificOutput.updatedInput.command' "$HOUT" 2>/dev/null)" in
-  "export NODE_OPTIONS=\"\${NODE_OPTIONS:+\$NODE_OPTIONS }--require=$CAPJS\" SWARMERY_CPU_CAP=3; jest \"unterminated") ok ;;
-  *) bad "an unparseable command gets the shipped preload prefix" "out: $(cat "$HOUT")" "err: $(cat "$HERR")" ;;
+  "export NODE_OPTIONS=\"\${NODE_OPTIONS:+\$NODE_OPTIONS }--require=$CAPDIR/cpu-cap-3.cjs\"; jest \"unterminated") ok ;;
+  *) bad "an unparseable command gets the capped preload prefix" "out: $(cat "$HOUT")" "err: $(cat "$HERR")" ;;
 esac
-if [ -f "$CAPJS" ] && [ "$(wc -l < "$CAPJS" | tr -d ' ')" -le 40 ]; then ok; else bad "cpu-cap.cjs missing or over 40 lines: $CAPJS"; fi
+if cmp -s "$CAPJS" "$CAPDIR/cpu-cap-3.cjs"; then ok; else bad "the hook did not write $CAPDIR/cpu-cap-3.cjs as a copy of $CAPJS"; fi
+# An existing copy is never overwritten.
+printf '// kept\n' > "$CAPDIR/cpu-cap-3.cjs"
+hook_run "$(payload 'jest "unterminated')" SWARMERY_TEST_WORKERS=2
+if [ "$(cat "$CAPDIR/cpu-cap-3.cjs")" = '// kept' ]; then ok; else bad "an existing cpu-cap-3.cjs was overwritten"; fi
+rm -f "$CAPDIR/cpu-cap-3.cjs"
+# In a daemon session the copies go beside the daemon's own preload.
+DDIR="$TESTDIR/daemonlib"
+mkdir -p "$DDIR"
+expect_rewrite "daemon session: the capped copy goes beside the daemon's preload" \
+  "export NODE_OPTIONS=\"\${NODE_OPTIONS:+\$NODE_OPTIONS }--require=$DDIR/cpu-cap-3.cjs\"; jest \"unterminated" \
+  "$(payload 'jest "unterminated')" SWARMERY_TEST_WORKERS=2 SWARMERY_CPU_CAP=9 SWARMERY_CPU_CAP_DIR= NODE_OPTIONS="--require=$DDIR/cpu-cap-9.cjs"
+if [ -f "$DDIR/cpu-cap-3.cjs" ]; then ok; else bad "no cpu-cap-3.cjs beside the daemon preload in $DDIR"; fi
+# A directory the hook cannot write: the command is left as it is.
+expect_silent "unwritable cap dir: fail open" "$(payload 'jest "unterminated')" SWARMERY_TEST_WORKERS=2 SWARMERY_CPU_CAP_DIR=/dev/null/caps
+if [ -f "$CAPJS" ] && [ "$(wc -l < "$CAPJS" | tr -d ' ')" -le 60 ]; then ok; else bad "cpu-cap.cjs missing or over 60 lines: $CAPJS"; fi
 if command -v node >/dev/null 2>&1; then
-  capped=$(SWARMERY_CPU_CAP=2 node --require="$CAPJS" -e 'const os=require("os");console.log(os.cpus().length<=2&&os.availableParallelism()<=2)' 2>&1)
-  plain=$(node --require="$CAPJS" -e 'const os=require("os");console.log(os.availableParallelism()===os.cpus().length)' 2>&1)
+  NE='const os=require("os");console.log(os.cpus().length<=2&&os.availableParallelism()<=2)'
+  capped=$(env -u NODE_OPTIONS SWARMERY_CPU_CAP=2 node --require="$CAPJS" -e "$NE" 2>&1)
+  plain=$(env -u NODE_OPTIONS -u SWARMERY_CPU_CAP node --require="$CAPJS" -e 'const os=require("os");console.log(os.availableParallelism()===os.cpus().length)' 2>&1)
   if [ "$capped" = true ] && [ "$plain" = true ]; then ok; else bad "cpu-cap.cjs: cap=2 → $capped, no cap untouched → $plain"; fi
+  # The cap in the file name alone reaches a child that inherits NODE_OPTIONS
+  # and nothing else — what turbo's strict env mode leaves a jest process.
+  cp "$CAPJS" "$CAPDIR/cpu-cap-2.cjs"
+  cp "$CAPJS" "$CAPDIR/cpu-cap-5.cjs"
+  for opts in "--require=$CAPDIR/cpu-cap-2.cjs" "--require=$CAPDIR/cpu-cap-5.cjs --require=$CAPDIR/cpu-cap-2.cjs" "--require=$CAPDIR/cpu-cap-2.cjs --require=$CAPDIR/cpu-cap-5.cjs"; do
+    child=$(env -i PATH="$PATH" NODE_OPTIONS="$opts" node -e 'process.stdout.write(require("child_process").execFileSync(process.execPath,["-e",process.argv[1]],{env:{NODE_OPTIONS:process.env.NODE_OPTIONS}}).toString().trim())' "$NE" 2>&1)
+    if [ "$child" = true ]; then ok; else bad "cpu-cap-<n>.cjs name cap under a stripped env [$opts] → $child"; fi
+  done
 fi
 
 # ── fail-open: an internal error never blocks ────────────────────────────────

@@ -308,10 +308,15 @@ func (b SessionBudget) Env(env []string, capFile string) []string {
 //
 //	SWARMERY_TEST_WORKERS=n                 (the hook's input)
 //	GOFLAGS=… -p=n                          (go test/build parallelism; appended)
-//	SWARMERY_CPU_CAP=n+1, NODE_OPTIONS=… --require=<capFile>
+//	SWARMERY_CPU_CAP=n+1, NODE_OPTIONS=… --require=<dir>/cpu-cap-<n+1>.cjs
 //	                                        (only with a capFile: jest, vitest and
 //	                                        playwright size their pools from
-//	                                        os.cpus()/availableParallelism())
+//	                                        os.cpus()/availableParallelism(); the
+//	                                        cap rides in the preload's file name
+//	                                        because turbo/nx strict env modes strip
+//	                                        SWARMERY_CPU_CAP but pass NODE_OPTIONS.
+//	                                        cpucap.Capped falls back to capFile
+//	                                        itself when the copy cannot be written)
 //
 // n <= 0 is "off": env comes back unchanged — the same slice. A value the env
 // already carries that is already within n is kept: an operator who asked for
@@ -336,7 +341,8 @@ func WithTestBudget(env []string, n int, capFile string) []string {
 	out = setEnv(out, goFlagsEnv, goFlagsWithP(lookupEnv(out, goFlagsEnv), n))
 	if capFile != "" {
 		out = setCapped(out, CPUCapEnv, n+1)
-		out = setEnv(out, nodeOptionsEnv, nodeOptionsWithRequire(lookupEnv(out, nodeOptionsEnv), capFile))
+		k, _ := strconv.Atoi(lookupEnv(out, CPUCapEnv))
+		out = setEnv(out, nodeOptionsEnv, nodeOptionsWithRequire(lookupEnv(out, nodeOptionsEnv), cappedCapFile(capFile, k)))
 	}
 	return out
 }
@@ -412,7 +418,8 @@ var (
 	totalRAMMB = sync.OnceValues(func() (int, error) {
 		return readTotalRAMMB(runtime.GOOS, sysctlMemsize, procMeminfo)
 	})
-	capFilePath = cpucap.InstalledPath
+	capFilePath   = cpucap.InstalledPath
+	cappedCapFile = cpucap.Capped
 )
 
 // CurrentSessionBudget resolves the budget a spawn starting NOW gets: the
