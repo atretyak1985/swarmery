@@ -218,6 +218,7 @@ A refused restart on **return** answers with the same codes as **Run**
 (`already-running`, `plan-running`, `deps-unmet`, `deps-unmerged`,
 `blocked-unchanged`, `no-free-run-slot`, `cannot-stack`,
 `start-ref-unresolved`, `branch-*`, `doc-model-unknown`, `doc-effort-unknown`,
+`doc-resources-invalid`,
 429 `low_quota`, 409 `account-breaker`). The body also carries `landing`, and
 the remedies are the Run button's. The note stays in the doc either way.
 

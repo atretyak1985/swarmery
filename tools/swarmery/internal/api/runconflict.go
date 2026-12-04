@@ -69,6 +69,13 @@ const (
 	// the process dies before the run starts, so an unvalidated declaration would
 	// surface as an unexplained dead phase instead of a named line to fix.
 	codeDocEffortUnknown = "doc-effort-unknown"
+	// codeDocResourcesInvalid: the phase doc's `**Resources:**` header does not
+	// parse, or asks for a share outside the daemon's bounds
+	// (phaserun.DocResourcesError). A 409 for the same reason as the two above —
+	// the plan wrote it, the fix is an edit — with `doc`, `declared`, `field`,
+	// `min` and `max` in the body. Never clamped: refused at admission, before
+	// the account gates, the slot, the worktree and any stamp.
+	codeDocResourcesInvalid = "doc-resources-invalid"
 	// codePlanSpansRepos: a plan run executes in ONE worktree, and this plan's
 	// unfinished phases name several repos. Plan-run-only; the phase surface has no
 	// such condition (a phase is one repo by construction).
