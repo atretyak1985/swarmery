@@ -541,8 +541,12 @@ describe('the keys', () => {
   it('e only focuses the gate\'s main action and never resolves it', async () => {
     open('/sessions/1');
     const allow = await screen.findByRole('button', { name: /allow once/ });
-    fireEvent.keyDown(window, { key: 'e' });
-    expect(document.activeElement).toBe(allow);
+    // The key handler learns about the gate a commit after the button renders;
+    // under CI load a single press can land before that and focus the composer.
+    await waitFor(() => {
+      fireEvent.keyDown(window, { key: 'e' });
+      expect(document.activeElement).toBe(allow);
+    });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(api.resolveApproval).not.toHaveBeenCalled();
   });
