@@ -634,7 +634,7 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 
 	if action == landActionPR {
 		doc, _ := os.ReadFile(t.DocPath) // unreadable ⇒ the body's placeholders say so
-		ref, err := provider.OpenChangeRequest(ctx, target, repoprovider.ChangeRequest{
+		ref, err := repoprovider.OpenOrAdoptChangeRequest(ctx, provider, target, repoprovider.ChangeRequest{
 			Head:  branch,
 			Base:  base.PRBase,
 			Title: title,

@@ -493,7 +493,7 @@ func (h *Handler) landBoardTask(w http.ResponseWriter, r *http.Request) {
 	// 2. The branch is already pushed at this point, so every hint below has to
 	//    tell the user the ONE step left. The provider checks its CLI on PATH
 	//    before invoking it, which is what turns a missing CLI into its own sentence.
-	ref, err := provider.OpenChangeRequest(ctx, target, repoprovider.ChangeRequest{
+	ref, err := repoprovider.OpenOrAdoptChangeRequest(ctx, provider, target, repoprovider.ChangeRequest{
 		Head: tgt.Branch, Title: tgt.Title, Body: landPRBody(tgt), Draft: body.Draft,
 	})
 	switch {

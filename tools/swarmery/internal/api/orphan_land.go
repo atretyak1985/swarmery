@@ -121,7 +121,7 @@ func (h *Handler) landOrphanBranch(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	ref, err := provider.OpenChangeRequest(ctx, target, repoprovider.ChangeRequest{
+	ref, err := repoprovider.OpenOrAdoptChangeRequest(ctx, provider, target, repoprovider.ChangeRequest{
 		Head:  branch,
 		Base:  base.PRBase,
 		Title: title,
