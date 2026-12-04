@@ -39,6 +39,7 @@ Status: Pending
 **Verify:** off             ← off | normal | strict (see "Header rows" below)
 **Review:** off             ← on | off
 **Effort:** high            ← low | medium | high | xhigh — required (see "Header rows")
+**Resources:** workers=6 mem=16g   ← optional (see "Header rows")
 ## In plain words           ← 3–6 jargon-free sentences; see below
 ## Goal
 ## Files to Create / Files to Modify
@@ -139,18 +140,20 @@ agents skip.
 The final phase of a multi-phase plan is always a quality gate
 (`kind: quality-gate`).
 
-### Header rows: `**Verify:**`, `**Review:**` and `**Effort:**`
+### Header rows: `**Verify:**`, `**Review:**`, `**Effort:**` and `**Resources:**`
 
-All three are read from the phase doc's header only — the lines before the first
+All four are read from the phase doc's header only — the lines before the first
 `## ` section, within the first 15 lines — so a `**Verify:**` line quoted in an
 agent prompt further down never counts. Put them on their own lines directly
-after the `**Repo:** …` line.
+after the `**Repo:** …` line, with `**Resources:**` directly after `**Effort:**`
+so it stays inside the 15-line header.
 
 | Row | Values | Meaning | Default |
 |---|---|---|---|
 | `**Verify:**` | `off` \| `normal` \| `strict` | After a run ends `done` or `partial`, a read-only verifier grades the ticked criteria at the given strictness. Any value but `off` also makes the phase gate require a passing verdict before the phase counts as complete. A missing or unrecognized value means `off`. | L/XL: `normal`. S/M: `off`, or `normal` when the phase touches data, schemas or migrations. |
 | `**Review:**` | `on` \| `off` | The phase asks for a read-only code-review pass over its diff before the verifier runs; a failed review returns the phase once with the findings appended to the doc. A missing value means `off`, and a daemon without the review stage ignores the row. | L/XL: `on`. S/M: `off`. |
 | `**Effort:**` | `low` \| `medium` \| `high` \| `xhigh` | The reasoning depth the phase's run gets (`--effort`), chosen together with the model the phase needs. A value the CLI does not accept fails the run before it starts, naming the doc. Required: a doc without it runs at the daemon's default effort and is linted `phase_effort_missing`. | `low`/`medium` for mechanical edits and config, `high` for ordinary implementation, `xhigh` for design-heavy or cross-cutting work. |
+| `**Resources:**` | `workers=<n>` and/or `mem=<n>[m\|g]`, space-separated (`mem` in MB, `g` = GB × 1024) | The share of the pool this phase's run reserves instead of its kind's profile; a key left out takes the profile's value. Outside the daemon's bounds the run is refused before it starts, naming the doc, the value and the range — never reduced to fit. A row that does not parse is linted `phase_resources_invalid`. | Omit — the profile applies; add it only for a phase that runs a repository-wide gate or one that runs no tests. |
 
 ### The header's `**Branch:**` is informational
 

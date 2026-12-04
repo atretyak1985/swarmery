@@ -119,6 +119,17 @@ func (l *Ledger) ByUUID(uuid string) (Grant, bool, error) {
 	return l.one(`WHERE session_uuid = ? ORDER BY id DESC LIMIT 1`, uuid)
 }
 
+// ByKeyLatest returns the latest reservation recorded for key, open or closed —
+// what the last admission under that key was granted. kind narrows it to one
+// session kind ("" = any): a phase run and its re-verification share the
+// phaserun:<id> key, and only the former is "the phase's grant".
+func (l *Ledger) ByKeyLatest(key, kind string) (Grant, bool, error) {
+	if kind == "" {
+		return l.one(`WHERE slot_key = ? ORDER BY id DESC LIMIT 1`, key)
+	}
+	return l.one(`WHERE slot_key = ? AND kind = ? ORDER BY id DESC LIMIT 1`, key, kind)
+}
+
 // CloseAllExcept closes every open row whose key is not in keys, with reason, and
 // returns how many it closed. An empty keys closes every open row.
 func (l *Ledger) CloseAllExcept(keys []string, reason string) (int64, error) {

@@ -147,6 +147,13 @@ msgstr "{0} на ліміті"
 msgid "{0} processes, {1} of them test workers, {memory} of memory"
 msgstr "{0} процесів, із них {1} тестових воркерів, {memory} пам’яті"
 
+#. placeholder {0}: a.procs
+#. placeholder {1}: a.workers
+#. placeholder {2}: fmtMb(a.rssMb)
+#: src/pages/settings/PoolUsage.tsx
+msgid "{0} procs · {1} workers · {2}"
+msgstr "{0} процесів · {1} воркерів · {2}"
+
 #: src/components/usage/UsageChip.tsx
 msgid "{account} — not connected"
 msgstr "{account} — не під’єднано"
@@ -412,6 +419,10 @@ msgstr "{title} — колонка {column}, без залежностей"
 #: src/components/usage/UsageWindowRow.tsx
 msgid "{used}% used"
 msgstr "використано {used}%"
+
+#: src/api/resourcePool.ts
+msgid "{what} failed: {status}"
+msgstr "{what}: помилка {status}"
 
 #: src/components/usage/UsageChip.tsx
 msgid "{windowLabel} {pct}% used"
@@ -727,6 +738,10 @@ msgstr "активно"
 msgid "active · {span}"
 msgstr "активно · {span}"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "actual"
+msgstr "фактично"
+
 #: src/components/runOutcome/blockerGuide.ts
 msgid "Add \"- [ ]\" acceptance-criteria checkboxes to the phase doc, or press Revise plan."
 msgstr "Додайте до документа фази чекбокси критеріїв приймання \"- [ ]\" або натисніть «Ревізія плану»."
@@ -930,6 +945,10 @@ msgstr "Вигляд"
 msgid "append the feedback to the prompt and send the card back to todo"
 msgstr "додати відгук до промпту й повернути картку в чергу"
 
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "Apply"
+msgstr "Застосувати"
+
 #: src/api.ts
 msgid "apply conflicts"
 msgstr "конфлікти застосування"
@@ -937,6 +956,10 @@ msgstr "конфлікти застосування"
 #: src/api.ts
 msgid "apply proposal failed"
 msgstr "застосувати пропозицію не вдалося"
+
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "Apply recommended preset"
+msgstr "Застосувати рекомендований пресет"
 
 #: src/api.ts
 msgid "apply revision failed: {status}"
@@ -1181,6 +1204,10 @@ msgstr "Повернути <0>{projectName}</0> до основного спис
 msgid "browser notifications"
 msgstr "сповіщення браузера"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "budget"
+msgstr "бюджет"
+
 #: src/components/ProcTreeChip.tsx
 msgid "budget: test workers {workerBudget}, memory {memBudget} ({enforced}) · sampled {ago}"
 msgstr "бюджет: тестові воркери — {workerBudget}, пам’ять — {memBudget} ({enforced}) · знімок {ago}"
@@ -1211,6 +1238,7 @@ msgstr "скасувати"
 #: src/components/RunOutcomeModal.tsx
 #: src/components/SessionControls.tsx
 #: src/components/StopButton.tsx
+#: src/pages/settings/PoolSettingsEditor.tsx
 #: src/workspace/task/TaskActions.tsx
 msgid "Cancel"
 msgstr "Скасувати"
@@ -1250,6 +1278,10 @@ msgstr "Категорії"
 #: src/components/SessionLabelChips.tsx
 msgid "cause"
 msgstr "причина"
+
+#: src/pages/settings/PoolChangeLog.tsx
+msgid "change log"
+msgstr "журнал змін"
 
 #: src/components/RunOutcomeModal.tsx
 msgid "change the plan — interview + staged diff, applied only on your approval"
@@ -1504,6 +1536,10 @@ msgstr "Підтвердити в терміналі"
 msgid "Confirm stop"
 msgstr "Підтвердити зупинку"
 
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "confirm the recommended preset"
+msgstr "підтвердження рекомендованого пресету"
+
 #: src/api.ts
 msgid "confirmation required"
 msgstr "потрібне підтвердження"
@@ -1729,6 +1765,7 @@ msgstr "темний помаранч горна"
 
 #: src/components/AccountSelector.tsx
 #: src/components/AccountsSection.tsx
+#: src/pages/settings/PoolSettingsEditor.tsx
 msgid "default"
 msgstr "типовий"
 
@@ -2082,6 +2119,11 @@ msgstr "діє"
 msgid "English · Українська"
 msgstr "English · Українська"
 
+#. placeholder {0}: value.envVar
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "env {0}"
+msgstr "змінна {0}"
+
 #: src/components/usage/UsageProviderCard.tsx
 msgid "error"
 msgstr "помилка"
@@ -2101,6 +2143,10 @@ msgstr "Усі критерії відмічені, але роботу ще н�
 #: src/components/PermissionPresets.tsx
 msgid "Every tool call waits for you. The safe default — nothing runs unattended."
 msgstr "Кожен виклик інструмента чекає на вас. Безпечний типовий режим — нічого не виконується без нагляду."
+
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "every value already matches the preset"
+msgstr "усі значення вже збігаються з пресетом"
 
 #: src/lib/limits.ts
 msgid "every window has room"
@@ -2325,6 +2371,14 @@ msgstr "Формати"
 msgid "fourth"
 msgstr "четверта"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "free"
+msgstr "вільно"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "free / requested"
+msgstr "вільно / запитано"
+
 #: src/workspace/boardModel.ts
 msgid "from a session"
 msgstr "із сесії"
@@ -2430,6 +2484,10 @@ msgstr "Сховати термінал — його програми працю
 msgid "hide this window"
 msgstr "сховати це вікно"
 
+#: src/pages/settings/ResourcePoolPanel.tsx
+msgid "history"
+msgstr "історія"
+
 #: src/workspace/task/TaskActions.tsx
 #: src/workspace/TaskCard.tsx
 msgid "History"
@@ -2454,6 +2512,10 @@ msgstr "наскільки чесні прогнози"
 #: src/components/usage/UsageSetupHint.tsx
 msgid "how it's used"
 msgstr "як це використовується"
+
+#: src/pages/Settings.tsx
+msgid "How the run pool shares this machine: what is promised, what is really in use, who holds it, and the settings that size it."
+msgstr "Як пул запусків ділить цю машину: що обіцяно, що справді використовується, хто це тримає, і налаштування, що задають його розмір."
 
 #: src/components/RunOutcomeModal.tsx
 msgid "how to resolve"
@@ -2519,6 +2581,10 @@ msgstr "за {elapsed} · {intent}."
 #: src/lib/sessionsView.ts
 msgid "in {elapsed}."
 msgstr "за {elapsed}."
+
+#: src/pages/settings/PoolChangeLog.tsx
+msgid "in force"
+msgstr "чинне"
 
 #: src/workspace/boardModel.ts
 msgid "In Progress"
@@ -2603,6 +2669,11 @@ msgstr "зберігає роботу — повторний запуск про
 msgid "kept in step with a GitHub issue or pull request"
 msgstr "синхронізується з issue або pull request на GitHub"
 
+#: src/pages/settings/PoolChangeLog.tsx
+#: src/pages/settings/PoolUsage.tsx
+msgid "key"
+msgstr "ключ"
+
 #: src/pages/Settings.tsx
 msgid "keyboard"
 msgstr "клавіатура"
@@ -2630,6 +2701,10 @@ msgstr "вбито"
 #: src/components/KillButton.tsx
 msgid "killing…"
 msgstr "вбиваємо…"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "kind"
+msgstr "тип"
 
 #: src/components/CommandPalette.tsx
 #: src/lib/nav.ts
@@ -2714,6 +2789,10 @@ msgstr "світла"
 msgid "Light"
 msgstr "Світла"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "limit"
+msgstr "ліміт"
+
 #: src/lib/limits.ts
 msgid "Limit reached · sessions wait for the reset"
 msgstr "Ліміт вичерпано · сесії чекають скидання"
@@ -2766,6 +2845,14 @@ msgstr "завантаження термінала…"
 #: src/terminal/TerminalDock.tsx
 msgid "Loading terminals…"
 msgstr "Завантаження терміналів…"
+
+#: src/pages/settings/ResourcePoolPanel.tsx
+msgid "loading the pool…"
+msgstr "завантаження пулу…"
+
+#: src/pages/settings/ResourcePoolPanel.tsx
+msgid "loading the settings…"
+msgstr "завантаження налаштувань…"
 
 #: src/components/usage/UsageModal.tsx
 msgid "loading usage"
@@ -2830,6 +2917,10 @@ msgstr "розгорнути термінал"
 #: src/terminal/TerminalDock.tsx
 msgid "Maximize the terminal over the page"
 msgstr "Розгорнути термінал на місце сторінки"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "memory"
+msgstr "пам’ять"
 
 #: src/components/runOutcome/blockerGuide.ts
 msgid "merge or delete the leftover branch first — until then a retry is refused"
@@ -3047,9 +3138,21 @@ msgstr "немає активного мода swarmery link"
 msgid "no progress"
 msgstr "без прогресу"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "no refusals since the daemon started"
+msgstr "жодних відмов від запуску демона"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "no session holds a share of the pool"
+msgstr "жодна сесія не тримає частку пулу"
+
 #: src/components/CommandPalette.tsx
 msgid "no sessions touched this file"
 msgstr "жодна сесія не торкалася цього файлу"
+
+#: src/pages/settings/PoolChangeLog.tsx
+msgid "no setting has been changed yet"
+msgstr "жодне налаштування ще не змінювали"
 
 #: src/api/lessons.ts
 msgid "no such lesson {id}"
@@ -3088,6 +3191,7 @@ msgid "Nobody reattached to this terminal in time, so it was closed."
 msgstr "Ніхто не підключився до цього термінала вчасно, тому його закрито."
 
 #: src/components/usage/LimitsPanel.tsx
+#: src/pages/settings/PoolUsage.tsx
 msgid "none"
 msgstr "немає"
 
@@ -3108,6 +3212,10 @@ msgstr "не ввімкнено"
 #: src/main.tsx
 msgid "not found"
 msgstr "не знайдено"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "Not governed by the pool"
+msgstr "Поза керуванням пулу"
 
 #: src/workspace/task/useTaskDraft.ts
 msgid "not saved — {fields} changed on the server while you were editing. Close and reopen the card to pick up the new version."
@@ -3209,6 +3317,7 @@ msgstr "Океан"
 
 #: src/components/ProcTreeChip.tsx
 #: src/components/ProjectPlugins.tsx
+#: src/pages/settings/PoolUsage.tsx
 msgid "off"
 msgstr "вимк."
 
@@ -3339,6 +3448,10 @@ msgstr "або експортувати в поточну оболонку"
 #: src/components/VcsSignInDialog.tsx
 msgid "or run in a terminal: <0>{cliLogin}</0>"
 msgstr "або виконайте в терміналі: <0>{cliLogin}</0>"
+
+#: src/pages/settings/PoolChangeLog.tsx
+msgid "origin"
+msgstr "джерело"
 
 #: src/api.ts
 msgid "orphan branch delete failed ({status})"
@@ -3613,6 +3726,18 @@ msgstr "плагіни"
 #: src/components/ProjectPlugins.tsx
 msgid "plugins…"
 msgstr "плагіни…"
+
+#: src/pages/settings/ResourcePoolPanel.tsx
+msgid "pool"
+msgstr "пул"
+
+#: src/pages/Settings.tsx
+msgid "pool · reservations · limits"
+msgstr "пул · резервування · ліміти"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "pool usage"
+msgstr "використання пулу"
 
 #: src/components/CreateAccountModal.tsx
 msgid "Prefer the terminal? Run this yourself — swarmery never runs it for you:"
@@ -3897,6 +4022,14 @@ msgstr "перебудова не вдалася: {status}"
 msgid "recent decisions"
 msgstr "останні рішення"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "recent refusals"
+msgstr "останні відмови"
+
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "recommended preset"
+msgstr "рекомендований пресет"
+
 #: src/components/usage/UsageConnect.tsx
 msgid "Reconnect"
 msgstr "Під’єднати знову"
@@ -3987,14 +4120,34 @@ msgstr "запит #{id} чекає на вас"
 msgid "request failed: {status}"
 msgstr "запит не вдався: {status}"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "requested"
+msgstr "запитано"
+
 #: src/api.ts
 msgid "rerun failed"
 msgstr "перезапуск не вдався"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "reservations"
+msgstr "резервування"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "reserved"
+msgstr "зарезервовано"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "reserved exceeds the limit — new sessions are refused until runs finish"
+msgstr "зарезервовано більше за ліміт — нові сесії відхилятимуться, доки запуски не завершаться"
 
 #: src/components/AccountSelector.tsx
 #: src/components/PermissionPresets.tsx
 msgid "reset"
 msgstr "скинути"
+
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "Reset"
+msgstr "Скинути"
 
 #: src/components/usage/format.ts
 msgid "resets in {days}d"
@@ -4023,6 +4176,18 @@ msgstr "Змінити розмір панелей"
 #: src/components/runOutcome/blockerGuide.ts
 msgid "Resolve what blocks a retry (below), then press Retry run."
 msgstr "Усуньте те, що блокує повторний запуск (нижче), потім натисніть «Повторити запуск»."
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "resource"
+msgstr "ресурс"
+
+#: src/pages/Settings.tsx
+msgid "resources"
+msgstr "ресурси"
+
+#: src/pages/Settings.tsx
+msgid "Resources"
+msgstr "Ресурси"
 
 #: src/terminal/TerminalDock.tsx
 msgid "Restart"
@@ -4243,6 +4408,10 @@ msgstr "запуски"
 msgid "save"
 msgstr "зберегти"
 
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "Save"
+msgstr "Зберегти"
+
 #: src/api.ts
 msgid "save doc failed: {status}"
 msgstr "збереження документа не вдалося: {status}"
@@ -4334,6 +4503,7 @@ msgid "serena stop failed: {status}"
 msgstr "зупинка serena не вдалася: {status}"
 
 #: src/lib/sessionsView.ts
+#: src/pages/settings/PoolUsage.tsx
 msgid "session"
 msgstr "сесія"
 
@@ -4377,6 +4547,10 @@ msgstr "сесію не знайдено"
 msgid "session outcome"
 msgstr "результат сесії"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "sessions"
+msgstr "сесії"
+
 #: src/components/CommandPalette.tsx
 #: src/lib/nav.ts
 msgid "Sessions"
@@ -4406,7 +4580,12 @@ msgstr "зміна акаунта не вдалася: {status}"
 msgid "set preset failed: {status}"
 msgstr "зміна пресета не вдалася: {status}"
 
+#: src/api/resourcePool.ts
+msgid "setting refused"
+msgstr "налаштування відхилено"
+
 #: src/pages/Settings.tsx
+#: src/pages/settings/ResourcePoolPanel.tsx
 msgid "settings"
 msgstr "налаштування"
 
@@ -4637,6 +4816,11 @@ msgstr "Зупинено вами"
 #: src/components/StopButton.tsx
 msgid "stopping…"
 msgstr "зупинка…"
+
+#: src/pages/settings/PoolChangeLog.tsx
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "stored"
+msgstr "збережене"
 
 #: src/components/QuestionForm.tsx
 msgid "submit answers"
@@ -4885,6 +5069,10 @@ msgstr "У плані немає записаного уроку"
 msgid "The playbook sets the stages and the permission mode the run spawns under. <0>model</0> overrides the model the playbook would use. <1>agent</1> is orthogonal to both: it prefixes every stage's prompt with that persona, it does not replace the stages."
 msgstr "Плейбук задає етапи й режим дозволів, з яким стартує запуск. <0>model</0> перевизначає модель, яку взяв би плейбук. <1>agent</1> незалежний від обох: він додає цю персону на початок промпта кожного етапу, а не замінює етапи."
 
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "the preset changes these values:"
+msgstr "пресет змінить ці значення:"
+
 #: src/lib/sessionsView.ts
 msgid "the previous run ended {prevStatus}"
 msgstr "попередній запуск завершився: {prevStatus}"
@@ -5050,6 +5238,11 @@ msgstr "ця машина"
 #: src/pages/Settings.tsx
 msgid "This machine"
 msgstr "Ця машина"
+
+#. placeholder {0}: fmtMb(ramMb)
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "this machine: {numCPU} CPUs · {0} RAM"
+msgstr "ця машина: {numCPU} CPU · {0} RAM"
 
 #: src/components/PluginConfigModal.tsx
 msgid "this pack's config schema is missing or malformed"
@@ -5236,6 +5429,7 @@ msgid "Unrestricted"
 msgstr "Без обмежень"
 
 #: src/components/AccountSelector.tsx
+#: src/pages/settings/PoolChangeLog.tsx
 msgid "unset"
 msgstr "не задано"
 
@@ -5257,6 +5451,7 @@ msgstr "оновлено {updated}"
 
 #: src/components/usage/UsageChip.tsx
 #: src/components/usage/UsageModal.tsx
+#: src/pages/settings/PoolUsage.tsx
 msgid "usage"
 msgstr "використання"
 
@@ -5269,9 +5464,17 @@ msgstr "акаунти використання"
 msgid "usage display mode"
 msgstr "режим показу використання"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "used"
+msgstr "використано"
+
 #: src/components/usage/UsageModal.tsx
 msgid "Used"
 msgstr "Використано"
+
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "values"
+msgstr "значення"
 
 #: src/workspace/task/RunLog.tsx
 msgid "verdict"
@@ -5431,6 +5634,11 @@ msgstr "що показує, що змін не потрібно — коміт 
 msgid "what to fix on the next pass — appended to the prompt"
 msgstr "що виправити наступним проходом — додається до промпта"
 
+#: src/pages/settings/PoolChangeLog.tsx
+#: src/pages/settings/PoolUsage.tsx
+msgid "when"
+msgstr "коли"
+
 #: src/components/TerminalPathNote.tsx
 msgid "which account this project runs under, and why"
 msgstr "під яким акаунтом працює цей проєкт і чому"
@@ -5474,6 +5682,10 @@ msgstr "Робота потрібна: натисніть «Відкрити {ch
 #: src/components/runOutcome/blockerGuide.ts
 msgid "Work you want: press Open {changeShort} to push it and open a {change} into {base}. Otherwise delete it."
 msgstr "Робота потрібна: натисніть «Відкрити {changeShort}», щоб запушити її й відкрити {change} у {base}. Інакше видаліть її."
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "workers"
+msgstr "воркери"
 
 #: src/components/place/StateGlyph.tsx
 msgid "working"

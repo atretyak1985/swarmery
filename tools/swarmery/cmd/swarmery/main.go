@@ -2840,6 +2840,11 @@ func cmdServe(args []string) error {
 	phaserunSvc.Slots = runSlots // the one daemon-wide budget (see runSlots above)
 	// A phase run reserves the "phase" share, a re-verification the "verify" one.
 	phaserunSvc.Requests = poolRequests
+	// A phase doc's `**Resources:**` request is judged against the live settings'
+	// bounds at start (phaserun.resolveResources).
+	if poolSettings != nil {
+		phaserunSvc.Pool = poolSettings.Effective
+	}
 	// Read-only git seam, through the same boundary the worktree manager uses: it
 	// NAMES the base a dirty-branch refusal counted commits against. NewService
 	// does not set it, so without this line BranchDirtyError.Base is always "" in

@@ -236,7 +236,7 @@ func (s *Service) admitOnRunBranchAbortable(phaseID int64, info phaseInfo, op ru
 	// The judge spawns inside this reservation with a grant derived from it
 	// (stageGrant, read through the slot key while the slot is held).
 	_, cancel := context.WithCancel(context.Background())
-	releaseSlot, _, err := s.reserve(s.slotKey(phaseID), s.UUID(), poolcfg.KindVerify, cancel)
+	releaseSlot, _, err := s.reserve(s.slotKey(phaseID), s.UUID(), poolcfg.KindVerify, nil, cancel)
 	if err != nil {
 		cancel()
 		if errors.Is(err, runcore.ErrBusy) {

@@ -35,8 +35,16 @@
 # detector as TRD_DAEMON_NODE_OPTIONS to merge back in. SWARMERY_SESSION_MEM_MB
 # becomes TRD_MEM_MB (unset or `off`: no heap check). Without the daemon env
 # nothing is merged, and the heap check runs only if the operator set
-# SWARMERY_SESSION_MEM_MB in their own shell. TRD_CPU_CAP_FILE is the preload
-# shipped beside the detector (D-3), used for commands no flag can reach.
+# SWARMERY_SESSION_MEM_MB in their own shell.
+#
+# CPU-CAP PRELOAD (D-3). For a command no flag can reach, the detector adds
+# `--require=<dir>/cpu-cap-<n>.cjs`: the preload shipped beside the detector,
+# copied under a name that carries the cap, because turbo's and nx's strict env
+# modes pass NODE_OPTIONS on but strip SWARMERY_CPU_CAP. <dir> is
+# SWARMERY_CPU_CAP_DIR when set, else the directory of the daemon's own preload
+# entry in a daemon session, else ~/.swarmery/lib. The hook writes a missing
+# copy (atomically, never over an existing one) before the command runs; a
+# copy it cannot write leaves the command as it is.
 #
 # FAIL-OPEN. This hook runs before every Bash call; a bug here must never stop
 # unrelated work. Missing jq, an unreadable payload, a missing or crashing
@@ -99,8 +107,49 @@ daemon_node_options() {
   printf '%s' "$out"
 }
 
+# cap_dir — where the capped preload copies live (see CPU-CAP PRELOAD); empty
+# when no usable directory is known. A path with whitespace would split inside
+# NODE_OPTIONS, so it counts as none.
+cap_dir() {
+  local d=${SWARMERY_CPU_CAP_DIR-} e
+  if [ -z "$d" ]; then
+    for e in $TRD_DAEMON_NODE_OPTIONS; do
+      e=${e#--require=}
+      e=${e#\"}
+      e=${e%\"}
+      case $e in */*) d=${e%/*}; break ;; esac
+    done
+  fi
+  if [ -z "$d" ] && [ -n "${HOME-}" ]; then d=$HOME/.swarmery/lib; fi
+  case $d in '' | *[[:space:]]* | [!/]*) return 0 ;; esac
+  printf '%s' "$d"
+}
+
+# ensure_caps <text> <dir> — every <dir>/cpu-cap-<n>.cjs the text names exists:
+# a missing one is copied from the shipped preload (temp file + rename, so a
+# node process never reads half a script). Returns 1 when one cannot be written.
+ensure_caps() {
+  local t=$1 dir=$2 n f tmp
+  while :; do
+    case $t in *"$dir/cpu-cap-"[0-9]*.cjs*) ;; *) return 0 ;; esac
+    t=${t#*"$dir/cpu-cap-"}
+    n=${t%%[!0-9]*}
+    t=${t#"$n"}
+    case $t in .cjs*) ;; *) continue ;; esac
+    f="$dir/cpu-cap-$n.cjs"
+    [ -f "$f" ] && continue
+    mkdir -p "$dir" 2>/dev/null || return 1
+    tmp=$(mktemp "$dir/.cpu-cap-$n.XXXXXX" 2>/dev/null) || return 1
+    if ! cp "$CAP_FILE" "$tmp" 2>/dev/null || ! chmod 0644 "$tmp" 2>/dev/null || ! mv -f "$tmp" "$f" 2>/dev/null; then
+      rm -f "$tmp"
+      return 1
+    fi
+  done
+}
+
 main() {
-  local input cmd cwd b rc res kind
+  local input cmd cwd b rc res kind capdir=''
+
   case ${SWARMERY_TEST_WORKERS-} in off | OFF | Off) return 0 ;; esac
   input=$(cat)
   printf '%s' "$input" | grep -Eq "$PREFILTER" || return 0
@@ -144,12 +193,13 @@ main() {
   else
     unset TRD_MEM_MB
   fi
-  # A path with whitespace would split inside NODE_OPTIONS: no preload then, and
-  # the detector blocks what only the preload could bound.
-  case $CAP_FILE in
-    *[[:space:]]*) unset TRD_CPU_CAP_FILE ;;
-    *) if [ -f "$CAP_FILE" ]; then export TRD_CPU_CAP_FILE="$CAP_FILE"; else unset TRD_CPU_CAP_FILE; fi ;;
-  esac
+  # No shipped preload or no usable directory: no preload, and the detector
+  # blocks what only the preload could bound.
+  unset TRD_CPU_CAP_FILE
+  if [ -f "$CAP_FILE" ]; then
+    capdir=$(cap_dir)
+    [ -n "$capdir" ] && export TRD_CPU_CAP_FILE="$capdir/cpu-cap.cjs"
+  fi
 
   res=$(trd_decide "$cmd" "$cwd" "$b" 2>/dev/null && printf x)
   rc=$?
@@ -160,6 +210,12 @@ main() {
   res=${res%x}
   res=${res%$'\n'}
   kind=${res%%$'\t'*}
+  # A REWRITE that names a copy which cannot be written would stop every node
+  # process in the command: fail open. A BLOCK stays a BLOCK either way.
+  if [ -n "$capdir" ] && [ "$kind" != PASS ] && ! ensure_caps "$res" "$capdir" && [ "$kind" = REWRITE ]; then
+    note "could not write the CPU-cap preload into $capdir; command left as it is"
+    return 0
+  fi
   case $kind in
     PASS) return 0 ;;
     REWRITE)

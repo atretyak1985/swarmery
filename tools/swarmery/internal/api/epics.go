@@ -39,6 +39,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/surprise"
@@ -292,6 +293,64 @@ type epicPhaseDTO struct {
 	// phase is not stalled. Notification only: nothing in CompletionState or
 	// RunOutcome consults it.
 	Stalled *phaseStallDTO `json:"stalled"`
+	// Resources is the phase doc's `**Resources:**` request beside what the
+	// pool last granted the phase's run (shared-resource-pool plan, Phase 8).
+	// Always an object; each field is null when there is nothing to show.
+	Resources phaseResourcesDTO `json:"resources"`
+}
+
+// phaseResourcesDTO: what a phase asks of the resource pool and what it got.
+//
+//   - Declared is the doc's `**Resources:**` value, verbatim (null when the doc
+//     declares none) — the operator has to SEE the text to fix it.
+//   - Requested is that value parsed: the keys the doc sets (a key left null is
+//     supplied by the phase profile at start). Null when nothing is declared or
+//     the row does not parse. Bounds are judged at start, not here.
+//   - Granted is the latest ledger row for the phase's run (kind phase, key
+//     phaserun:<id>) — null before the first run under the pool. Its source is
+//     "phase-doc" when the doc's request was granted, "profile:phase" otherwise.
+//   - Lint is the phase_resources_invalid message for a malformed row, else null.
+type phaseResourcesDTO struct {
+	Declared  *string                `json:"declared"`
+	Requested *wsingest.DocResources `json:"requested"`
+	Granted   *phaseResourceGrantDTO `json:"granted"`
+	Lint      *string                `json:"lint"`
+}
+
+// phaseResourceGrantDTO is the share a run was admitted with.
+type phaseResourceGrantDTO struct {
+	Workers    int    `json:"workers"`
+	MemMB      int    `json:"memMb"`
+	Source     string `json:"source"`
+	AdmittedAt string `json:"admittedAt"` // RFC3339
+}
+
+// phaseResources builds a phase's Resources from its doc and the reservation
+// ledger. A doc that cannot be read shows no declaration; a ledger read that
+// fails shows no grant (logged) — advisory fields, never a reason to fail the
+// plan read.
+func (h *Handler) phaseResources(phaseID int64, docPath string) phaseResourcesDTO {
+	var out phaseResourcesDTO
+	if body, err := os.ReadFile(docPath); err == nil {
+		if declared := wsingest.ParseResources(string(body)); declared != "" {
+			out.Declared = &declared
+			if l := wsingest.ResourcesLint(declared); l != nil {
+				out.Lint = &l.Message
+			} else if asked, err := wsingest.ParseResourcesValue(declared); err == nil && !asked.Empty() {
+				out.Requested = &asked
+			}
+		}
+	}
+	g, ok, err := runcore.NewLedger(h.rdb()).ByKeyLatest(runcore.SlotKey(phaserun.Engine, phaseID), poolcfg.KindPhase)
+	if err != nil {
+		log.Printf("warning: epics: phase %d: resource grant: %v", phaseID, err)
+	} else if ok {
+		out.Granted = &phaseResourceGrantDTO{
+			Workers: g.Share.Workers, MemMB: g.Share.MemMB, Source: g.Source,
+			AdmittedAt: g.AdmittedAt.UTC().Format(time.RFC3339),
+		}
+	}
+	return out
 }
 
 // phaseForecastDTO is one stored `## Forecast` block. Every text field is
@@ -1103,6 +1162,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		}
 		phases[i].GuardDecision = guards[phases[i].ID]
 		phases[i].ReviewDecision = reviewDecs[phases[i].ID]
+		phases[i].Resources = h.phaseResources(phases[i].ID, phases[i].DocPath)
 	}
 	if rollup.Total > 0 {
 		rollup.Pct = float64(rollup.Done) / float64(rollup.Total) * 100
