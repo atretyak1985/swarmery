@@ -566,7 +566,7 @@ func (s *Service) reviewCycle(phaseID int64, info phaseInfo, acq worktree.Acquir
 
 	var appendErr error
 	if recorded {
-		if appendErr = wsingest.AppendReviewFindings(info.DocPath, block, reviewRound, now); appendErr != nil {
+		if appendErr = appendReviewRound(info.DocPath, block, reviewRound, now); appendErr != nil {
 			log.Printf("error: phaserun: phase=%d review %s could not be written into %s: %v",
 				phaseID, out.verdict, info.DocPath, appendErr)
 		}
