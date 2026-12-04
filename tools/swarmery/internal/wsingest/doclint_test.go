@@ -66,3 +66,41 @@ func TestParsePlanCarriesPhaseEffortMissing(t *testing.T) {
 		t.Fatalf("phase_effort_missing on %v, want [phase-1-no-effort.md]", hits)
 	}
 }
+
+// A malformed `**Resources:**` row lints as phase_resources_invalid with a
+// message naming the row and the grammar; a valid row, a blank one, and a row
+// quoted below the header do not lint. Bounds are never judged here.
+func TestLintPhaseDocResourcesInvalid(t *testing.T) {
+	codes := func(md string) []string {
+		var out []string
+		for _, l := range LintPhaseDoc(md) {
+			out = append(out, l.Code)
+		}
+		return out
+	}
+	const head = "# P\n**Effort:** high\n"
+	bad := LintPhaseDoc(head + "**Resources:** workers=many\n\n## Goal\n")
+	if len(bad) != 1 || bad[0].Code != LintPhaseResourcesInvalid {
+		t.Fatalf("lints = %+v, want one %s", bad, LintPhaseResourcesInvalid)
+	}
+	for _, want := range []string{"workers=many", "workers=<n>", "mem=<n>[m|g]"} {
+		if !strings.Contains(bad[0].Message, want) {
+			t.Errorf("message %q does not mention %q", bad[0].Message, want)
+		}
+	}
+	for name, md := range map[string]string{
+		"valid":              head + "**Resources:** workers=6 mem=16g\n\n## Goal\n",
+		"out of bounds only": head + "**Resources:** workers=400\n\n## Goal\n",
+		"table row valid":    head + "| **Resources** | mem=2048m |\n\n## Goal\n",
+		"blank":              head + "**Resources:** ``\n\n## Goal\n",
+		"quoted below":       head + "\n## Prompt\n**Resources:** cpus=4\n",
+		"none":               head + "\n## Goal\n",
+	} {
+		if got := codes(md); len(got) != 0 {
+			t.Errorf("%s: lints = %v, want none", name, got)
+		}
+	}
+	if got := codes(head + "| **Resources** | mem=1t |\n"); fmt.Sprint(got) != "["+LintPhaseResourcesInvalid+"]" {
+		t.Errorf("table row: lints = %v, want [%s]", got, LintPhaseResourcesInvalid)
+	}
+}
