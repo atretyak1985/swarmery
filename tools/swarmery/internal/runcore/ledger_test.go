@@ -420,3 +420,46 @@ func TestPoolLedger_SweepNeverClosesAHeldRow(t *testing.T) {
 		t.Errorf("stale row: released_at=%q reason=%q", at, why)
 	}
 }
+
+// ByKeyLatest reads the newest row for a key, open or closed, optionally
+// narrowed to one kind (a phase run and its re-verification share the key).
+func TestLedger_ByKeyLatest(t *testing.T) {
+	l := NewLedger(ledgerDB(t))
+	if _, ok, err := l.ByKeyLatest("phaserun:1", ""); ok || err != nil {
+		t.Fatalf("empty ledger: ok=%v err=%v, want not found", ok, err)
+	}
+	first := sampleGrant("phaserun:1")
+	first.Kind = "phase"
+	if err := l.Open(&first); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Close(first.LedgerID, ReleaseExit); err != nil {
+		t.Fatal(err)
+	}
+	second := sampleGrant("phaserun:1")
+	second.Kind, second.UUID = "phase", "uuid-second"
+	if err := l.Open(&second); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Close(second.LedgerID, ReleaseExit); err != nil {
+		t.Fatal(err)
+	}
+	verify := sampleGrant("phaserun:1")
+	verify.Kind, verify.UUID, verify.Requested, verify.Source = "verify", "uuid-verify", nil, "profile:verify"
+	if err := l.Open(&verify); err != nil {
+		t.Fatal(err)
+	}
+	if g, ok, err := l.ByKeyLatest("phaserun:1", ""); err != nil || !ok || g.LedgerID != verify.LedgerID {
+		t.Errorf("any kind: %+v ok=%v err=%v, want the verify row %d", g, ok, err, verify.LedgerID)
+	}
+	g, ok, err := l.ByKeyLatest("phaserun:1", "phase")
+	if err != nil || !ok || g.LedgerID != second.LedgerID || g.UUID != "uuid-second" {
+		t.Fatalf("kind phase: %+v ok=%v err=%v, want the second phase row %d", g, ok, err, second.LedgerID)
+	}
+	if g.Requested == nil || *g.Requested != (Share{Workers: 4, MemMB: 4096}) || g.Source != "phase-doc" {
+		t.Errorf("kind phase: requested %+v source %q, want 4/4096 from phase-doc", g.Requested, g.Source)
+	}
+	if _, ok, _ := l.ByKeyLatest("phaserun:2", "phase"); ok {
+		t.Error("another key's rows leaked into phaserun:2")
+	}
+}
