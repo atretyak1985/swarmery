@@ -14,6 +14,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -395,6 +396,43 @@ func TestLandPhasePROpensDraftChangeRequest(t *testing.T) {
 	}
 	if !fake.Ran(fmt.Sprintf("Swarm-Phase: %d/%d", f.taskID, f.phaseID)) || !fake.Ran("- [x] POST creates a line item") {
 		t.Errorf("body not rendered by phasePRBody; calls = %v", fake.Calls)
+	}
+}
+
+// A land whose `gh pr create` is refused because the branch already has an open
+// PR (a second land, or one opened by hand) adopts that PR: 200 pr_open with its
+// URL and number, never "the change request was not opened".
+func TestLandPhasePRAdoptsExistingChangeRequest(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	fake := phaseLandOK()
+	fake.Fn = func(_ string, _ []string, name string, args []string) (string, string, error, bool) {
+		if name != "gh" || len(args) < 2 || args[0] != "pr" {
+			return "", "", nil, false
+		}
+		switch args[1] {
+		case "create":
+			return "", `a pull request for branch "` + landTestBranch + `" into branch "main" already exists:` + "\n" +
+				landTestPRURL + "\n", errors.New("exit status 1"), true
+		case "list":
+			return `[{"number":77,"url":"` + landTestPRURL + `","state":"OPEN","mergedAt":null}]`, "", nil, true
+		}
+		return "", "", nil, false
+	}
+	useFakePhaseLand(t, fake)
+
+	resp, body := f.land(t, `{"action":"pr"}`)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %v)", resp.StatusCode, body)
+	}
+	l := landingOf(t, body)
+	if l["state"] != landingPROpen || l["prUrl"] != landTestPRURL || l["prNumber"] != float64(77) {
+		t.Errorf("landing = %v, want pr_open %s #77", l, landTestPRURL)
+	}
+	if got := phaseCol(t, f.db, f.phaseID, "landing_error"); got != "" {
+		t.Errorf("landing_error = %q, want empty after adopting the PR", got)
+	}
+	if !fake.Ran("gh pr list --head " + landTestBranch) {
+		t.Errorf("existing PR not looked up; calls = %v", fake.Calls)
 	}
 }
 
