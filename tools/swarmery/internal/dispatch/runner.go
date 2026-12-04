@@ -49,6 +49,12 @@ type RunSpec struct {
 	// planrun guard the same case); an admitted estate adds its EstateKeys on top.
 	// "" is the common single-repo case without an estate and changes nothing.
 	SettingsFile string
+
+	// Grant is the task's pool reservation (Slots.GrantOf, set by the service on
+	// every stage), handed to runcore.Spec.Grant: the session's test-worker,
+	// memory and command-time budget is the one fixed at admission. nil — a
+	// service with no Requests seam — keeps the landed per-spawn budget.
+	Grant *runcore.Grant
 }
 
 // Run is the outcome of a completed dispatched process.
@@ -245,6 +251,8 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		Resolution:      spec.Resolution,
 		SettingsFile:    spec.SettingsFile,
 		StdoutTailBytes: tailBytes,
+		// The admission grant: the session budget (env + watchdog) it fixed.
+		Grant: spec.Grant,
 		// No Timeout: the dispatcher's stage ctx owns cancellation (runStage).
 	})
 

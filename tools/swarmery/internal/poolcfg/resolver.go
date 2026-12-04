@@ -11,6 +11,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 )
 
 // Built-in defaults (runcore DefaultMaxRuns, DefaultCmdTimeout).
@@ -71,6 +73,96 @@ func (s Snapshot) Share(kind string) Profile {
 		return p
 	}
 	return s.Profiles[KindDefault]
+}
+
+// Share sources a Request records (runcore.Grant.Source, the ledger's
+// share_source): where the reserved share came from.
+const (
+	// SourceProfilePrefix + kind: the share is that kind's profile.
+	SourceProfilePrefix = "profile:"
+	// SourcePhaseDoc: the share is a phase document's own request (Phase 8's
+	// **Resources:** header), handed to Request as its override.
+	SourcePhaseDoc = "phase-doc"
+)
+
+// Limits is the pool's capacity this snapshot puts in force, in the shape
+// runcore.Slots reads at every admission (SetLimits). A pure read of the
+// snapshot: the daemon installs `func() runcore.Limits { return
+// resolver.Effective().Limits() }`, so an admission never touches the database
+// and a settings write is seen by the very next one.
+//
+// DefaultShare is the default profile as it is reserved — TryAcquire and an
+// adoption without a ledger row draw it — with a rule that is off reserving 0.
+func (s Snapshot) Limits() runcore.Limits {
+	p := s.Share(KindDefault)
+	return runcore.Limits{
+		MaxSessions:  s.MaxSessions,
+		Workers:      s.PoolWorkers,
+		MemMB:        s.PoolMemMB,
+		WorkersOff:   s.WorkersOff,
+		MemOff:       s.MemOff,
+		DefaultShare: s.reserved(runcore.Share{Workers: p.Workers, MemMB: p.MemMB}),
+	}
+}
+
+// Request is one admission of a session of kind, as this snapshot sizes it: the
+// kind's profile (Share falls back to the default profile for a kind it does
+// not know), or override when the caller has one — a phase document's request —
+// recorded as Requested with source SourcePhaseDoc. The caller fills Key, UUID
+// and Cancel; every request counts against the session cap.
+//
+// Reserved and enforced are deliberately not the same number (README A-5):
+//
+//   - Share is what the pool reserves. A resource whose rule is off reserves 0
+//     of it, and a profile of 0 workers (a kind that runs no tests) reserves
+//     none.
+//   - BudgetWorkers is what the session is told and the watchdog enforces:
+//     max(1, Share.Workers), never 0 while the worker rule is on, so a "no
+//     tests" session that runs tests anyway is held to one unreserved worker;
+//     0 (no env, no watchdog rule) when the rule is off.
+//   - BudgetMemMB is the share's memory, 0 when the memory rule is off;
+//     CmdTimeout the command limit, 0 when it is off.
+//
+// With nothing stored and no new env these are exactly the landed per-session
+// numbers (runcore.ResolveSessionBudget) for every kind — the compatibility
+// floor SC-24 rests on.
+func (s Snapshot) Request(kind string, override *runcore.Share) runcore.Request {
+	if kind == "" {
+		kind = KindDefault
+	}
+	p := s.Share(kind)
+	share := runcore.Share{Workers: p.Workers, MemMB: p.MemMB}
+	req := runcore.Request{Kind: kind, CountsCap: true, Source: SourceProfilePrefix + kind}
+	if override != nil {
+		share = *override
+		requested := *override // a copy: the caller may reuse its own value
+		req.Requested = &requested
+		req.Source = SourcePhaseDoc
+	}
+	req.Share = s.reserved(share)
+	if !s.WorkersOff {
+		req.BudgetWorkers = max(1, share.Workers)
+	}
+	if !s.MemOff {
+		req.BudgetMemMB = max(0, share.MemMB)
+	}
+	if !s.CmdTimeoutOff {
+		req.CmdTimeout = s.CmdTimeout
+	}
+	return req
+}
+
+// reserved is sh as the pool reserves it: negatives read as none, and a
+// resource whose rule is off reserves nothing of it.
+func (s Snapshot) reserved(sh runcore.Share) runcore.Share {
+	out := runcore.Share{Workers: max(0, sh.Workers), MemMB: max(0, sh.MemMB)}
+	if s.WorkersOff {
+		out.Workers = 0
+	}
+	if s.MemOff {
+		out.MemMB = 0
+	}
+	return out
 }
 
 // value is the Value of key ("" fields when absent).

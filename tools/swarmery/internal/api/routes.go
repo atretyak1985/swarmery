@@ -703,6 +703,7 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// included, is behind requireDashboardSession: the operator's dashboard
 	// only, never link auth, which an agent session may hold through
 	// `swarmery api`. A pool route added later must carry the same fence.
+	mux.HandleFunc("GET /api/resource-pool", requireDashboardSession(h.getResourcePool))
 	mux.HandleFunc("GET /api/resource-pool/settings", requireDashboardSession(h.getResourceSettings))
 	mux.HandleFunc("GET /api/resource-pool/settings/log", requireDashboardSession(h.getResourceSettingsLog))
 	mux.HandleFunc("GET /api/resource-pool/settings/recommended", requireDashboardSession(h.getResourceRecommended))

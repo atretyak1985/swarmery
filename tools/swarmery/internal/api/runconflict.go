@@ -17,6 +17,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -134,11 +135,14 @@ const (
 	// hyphen — the spec (SC-5) froze this wire value before the code existed.
 	codeSpecUncovered = "spec_uncovered"
 
-	// codeNoRunSlot: the daemon-wide run budget (SWARMERY_MAX_RUNS) is full. This
-	// is the only 409 in this list that is purely TRANSIENT — nothing about the
-	// plan, the phase or the project is wrong, and the same request will succeed
-	// once a slot frees. The body carries `holders` (the runs in flight) and `max`,
-	// because "no free run slot" on its own leaves an operator with nowhere to look.
+	// codeNoRunSlot: the daemon-wide run pool cannot admit this run — the session
+	// cap is reached, or the shared test-worker or memory pool has less free than
+	// the run's share. This is the only 409 in this list that is purely TRANSIENT —
+	// nothing about the plan, the phase or the project is wrong, and the same
+	// request will succeed once enough runs finish. The body names the short
+	// `resource` with its `limit`, `reserved`, `free` and `requested`, the session
+	// cap as `max`, and the `holders` with their shares, because "no free run
+	// slot" on its own leaves an operator with nowhere to look.
 	codeNoRunSlot = "no-free-run-slot"
 
 	// Phase landing (phase_landing.go) — policy refusals, answered 409 BEFORE any
@@ -182,23 +186,59 @@ const (
 	codeChangeRequestFailed = "change-request-failed"
 )
 
-// writeNoRunSlot renders a full run budget: a retriable 409 that names what is
-// holding the pool. Shared by the phase-run and plan-run surfaces so both answer
-// a busy machine with one shape the web client can switch on once.
+// writeNoRunSlot renders a refused admission: a retriable 409 that names the
+// short resource and what is holding the pool. Shared by the phase-run, plan-run
+// and re-verify surfaces so all answer a busy machine with one shape the web
+// client can switch on once:
+//
+//	{"error", "code": "no-free-run-slot", "resource", "limit", "reserved",
+//	 "free", "requested", "max", "holders": [{engine, id, since, uuid, kind,
+//	 workers, memMb}]}
+//
+// limit/reserved/free/requested are in the short resource's unit (sessions,
+// test workers, MB); max is the session cap whichever resource was short. A
+// refusal built without the pool's evidence (no Resource) is the session cap's.
 func writeNoRunSlot(w http.ResponseWriter, err *runcore.NoSlotError) {
 	holders := make([]map[string]any, 0, len(err.Holders))
 	for _, h := range err.Holders {
 		holders = append(holders, map[string]any{
-			"engine": h.Engine,
-			"id":     h.ID,
-			"since":  h.Since.UTC().Format(time.RFC3339),
+			"engine":  h.Engine,
+			"id":      h.ID,
+			"since":   h.Since.UTC().Format(time.RFC3339),
+			"uuid":    h.UUID,
+			"kind":    h.Kind,
+			"workers": h.Workers,
+			"memMb":   h.MemMB,
 		})
 	}
-	writeConflictFields(w,
-		codeNoRunSlot,
-		"the daemon is already running as many agents as it is allowed to "+
-			"(SWARMERY_MAX_RUNS). Nothing was started — retry when one finishes.",
-		map[string]any{"holders": holders, "max": err.Max})
+	resource, limit, reserved, free, requested := err.Resource, err.Limit, err.Reserved, err.Free, err.Requested
+	if resource == "" {
+		resource, limit, reserved, requested = runcore.ResourceSessions, err.Max, len(err.Holders), 1
+		free = max(0, limit-reserved)
+	}
+	writeConflictFields(w, codeNoRunSlot, noRunSlotMessage(resource, limit, free, requested), map[string]any{
+		"holders":   holders,
+		"max":       err.Max,
+		"resource":  resource,
+		"limit":     limit,
+		"reserved":  reserved,
+		"free":      free,
+		"requested": requested,
+	})
+}
+
+// noRunSlotMessage is the refusal's sentence: which resource is short and, for
+// a pool resource, how much is free against how much was asked. Always a whole
+// sentence — a client that shows only `error` still tells the operator why.
+func noRunSlotMessage(resource string, limit, free, requested int) string {
+	const retry = " Nothing was started — retry when a run finishes."
+	switch resource {
+	case runcore.ResourceWorkers:
+		return fmt.Sprintf("not enough test workers: the shared pool has %d free, this run asked for %d.", free, requested) + retry
+	case runcore.ResourceMemory:
+		return fmt.Sprintf("not enough memory: the shared pool has %d MB free, this run asked for %d MB.", free, requested) + retry
+	}
+	return fmt.Sprintf("the daemon is already running as many agents as it is allowed to (%d).", limit) + retry
 }
 
 // codeLowQuota is the account-quota refusal. NOT a 409: nothing conflicts —

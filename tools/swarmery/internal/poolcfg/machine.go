@@ -16,8 +16,8 @@ const unknownRAMMaxMB = 4 << 20
 
 // DetectMachine reads the CPU count and total RAM. readRAM is the reader
 // test-worker-budget landed (runcore.TotalRAMMB, evidence/twb-interfaces.md):
-// it is passed in rather than imported, because runcore will import this
-// package. A read error leaves RAMMB at 0 (unknown).
+// it is passed in so the daemon reads RAM once and tests can name any machine.
+// A read error leaves RAMMB at 0 (unknown).
 func DetectMachine(readRAM func() (int, error)) Machine {
 	m := Machine{NumCPU: runtime.NumCPU()}
 	if readRAM != nil {

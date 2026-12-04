@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
@@ -228,8 +229,14 @@ func (s *Service) admitOnRunBranchAbortable(phaseID int64, info phaseInfo, op ru
 	// answers ErrRunning meanwhile and a re-verification refuses while a run holds it.
 	// The cancel only frees the slot's bookkeeping: the verifier runs on its own
 	// background context, the way verifyRun's does.
+	//
+	// Both operations on a finished branch — a re-verification and a repeated
+	// review — are read-only judges, so they reserve the "verify" share. Reject,
+	// not queue (README A-6): runcore.Slots.TryAcquire's comment gives the reason.
+	// The grant is not handed on yet: the judge spawns inside internal/verify,
+	// whose grant (Grant.Derive) is Phase 9's, under D-1.
 	_, cancel := context.WithCancel(context.Background())
-	releaseSlot, err := s.Slots.TryAcquire(s.slotKey(phaseID), s.UUID(), cancel)
+	releaseSlot, _, err := s.reserve(s.slotKey(phaseID), s.UUID(), poolcfg.KindVerify, cancel)
 	if err != nil {
 		cancel()
 		if errors.Is(err, runcore.ErrBusy) {

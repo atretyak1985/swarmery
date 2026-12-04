@@ -29,6 +29,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/decide"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
@@ -279,6 +280,14 @@ type Service struct {
 	// (hermetic unit tests); the daemon replaces it with the one instance dispatch
 	// and planrun also hold.
 	Slots *runcore.Slots
+	// Requests sizes one admission from the live resource settings
+	// (poolcfg.Snapshot.Request, wired by the daemon): the share of the pool a
+	// run reserves and the budget its session is told. A phase run is kind
+	// "phase", a re-verification or repeated review of a finished branch kind
+	// "verify". nil — every unit test that never wires it — admits through
+	// Slots.TryAcquire at the pool's default share, and the spawn carries no
+	// grant (the landed per-spawn budget), exactly as before the pool existed.
+	Requests func(kind string, override *runcore.Share) runcore.Request
 	// adoptPoll overrides runcore.AdoptPollInterval when > 0 (tests shrink it).
 	adoptPoll time.Duration
 	// QuotaCheck is the account-quota admission gate (runcore.CheckQuota), run
@@ -312,6 +321,29 @@ func NewService(db *sql.DB, r Runner, wt runcore.WorktreeManager) *Service {
 const Engine = "phaserun"
 
 func (s *Service) slotKey(phaseID int64) string { return runcore.SlotKey(Engine, phaseID) }
+
+// reserve admits one run of kind under key: a typed reservation from the
+// Requests seam, or — with none wired — TryAcquire, the pre-pool admission.
+// Both answer at once (ErrBusy, a *runcore.NoSlotError, or a ledger failure);
+// neither ever waits for room.
+//
+// The returned grant is what the spawn carries (runcore.Spec.Grant). It is nil
+// on the TryAcquire path: that grant records no budget, and reading its zeros
+// as one would switch every rule off for the session — runcore's adoptedBudget
+// treats it the same way.
+func (s *Service) reserve(key, uuid, kind string, cancel context.CancelFunc) (release func(), grant *runcore.Grant, err error) {
+	if s.Requests == nil {
+		release, err = s.Slots.TryAcquire(key, uuid, cancel)
+		return release, nil, err
+	}
+	req := s.Requests(kind, nil)
+	req.Key, req.UUID, req.Cancel = key, uuid, cancel
+	g, release, err := s.Slots.Reserve(req)
+	if err != nil {
+		return nil, nil, err
+	}
+	return release, &g, nil
+}
 
 func (s *Service) clock() time.Time {
 	if s.now != nil {
@@ -798,15 +830,20 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// daemon-wide (runcore.Slots), so this is also where a phase run finally
 	// respects a budget: it used to be bounded by nothing, and ten phases started
 	// from the UI were ten `claude` processes on one machine.
+	//
+	// A phase run reserves the "phase" share of the pool. Reject, not queue
+	// (README A-6): a full pool is answered at once, for the reason
+	// runcore.Slots.TryAcquire's comment gives.
 	uuid := s.UUID()
 	ctx, cancel := context.WithCancel(context.Background())
-	releaseSlot, err := s.Slots.TryAcquire(s.slotKey(phaseID), uuid, cancel)
+	releaseSlot, grant, err := s.reserve(s.slotKey(phaseID), uuid, poolcfg.KindPhase, cancel)
 	if err != nil {
 		cancel()
 		// ErrBusy is this phase already running — the sentinel the API already
 		// renders as "already-running". ErrNoSlot is a FULL POOL, a different answer
-		// that travels as itself (it names its holders) and must never be reported as
-		// a failed run: nothing was stamped, and the caller may simply retry.
+		// that travels as itself (it names the short resource and its holders) and
+		// must never be reported as a failed run: nothing was stamped, and the caller
+		// may simply retry.
 		if errors.Is(err, runcore.ErrBusy) {
 			return "", ErrRunning
 		}
@@ -1025,6 +1062,9 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		Effort: runEffort,
 		// The operator sent this phase back; the prompt above already says so.
 		Returned: opts.Returned,
+		// The admission grant: the session budget fixed at the reservation above.
+		// Continuations copy the spec, so a resumed session keeps it too.
+		Grant: grant,
 	}
 	if spec.SettingsFile != "" {
 		log.Printf("phaserun: phase=%d inheriting project settings %s (worktree is a checkout of %s)",
