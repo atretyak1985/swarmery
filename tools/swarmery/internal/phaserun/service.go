@@ -231,6 +231,12 @@ type Service struct {
 	// share its throwaway worktree.
 	planReviewMu        sync.Mutex
 	planReviewsInFlight map[int64]*planReviewFlight
+	// executing holds the phase ids (int64 → struct{}) whose executor owns the
+	// phase doc right now: set once the run slot is acquired and again before every
+	// settle continuation, cleared by the copy-back that returns the lent doc
+	// (returnDocNow) and, idempotently, by the run's defer. ExecutorInFlight reads
+	// it. The zero value works.
+	executing sync.Map
 	// reverifyMu guards reverifyBranches: the run branches a re-verification
 	// (reverify.go) is grading right now. The run slot is keyed on the row id, and a
 	// re-key mid-grading moves the row to a new id whose slot is free — this set is
@@ -1026,8 +1032,13 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		return "", err
 	}
 
+	// The executor owns the phase doc from here until its lent copy is returned
+	// (ExecutorInFlight): set with the slot, so an answer can never slip in between
+	// the slot and the spawn. Every admission refusal below clears it with the slot.
+	s.executing.Store(phaseID, struct{}{})
 	release := func() {
 		cancel()
+		s.executing.Delete(phaseID)
 		releaseSlot()
 	}
 
@@ -1286,8 +1297,13 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 	// copy-back: a continuation ticks further criteria inside the worktree, and
 	// the next iteration decides from the workspace copy, so a once-only closure
 	// would make every continuation invisible to the very check that ordered it.
+	//
+	// The copy-back is held under the doc's lock, so it never interleaves with a
+	// daemon-side rewrite of the same doc (rewriteDoc).
 	returnDocNow := func() {
 		docReturned = true
+		unlock := lockDoc(info.DocPath)
+		defer unlock()
 		worktree.ReturnPlanDocLogged(fmt.Sprintf("phaserun phase=%d", phaseID), acq.Path, docRel, info.DocPath)
 	}
 	returnDoc := func() {
@@ -1309,6 +1325,13 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 	// orphan, an operator's own stamp) keep the hook in stamp.
 	planReviewDue := false
 	stampRun := func(state, runError string) {
+		// The executor has handed the doc back for good: every arm stamps only
+		// after its last copy-back, and settle stamps only once it has decided not
+		// to resume the session again (a continuation edits the lent copy, and the
+		// copy-back after it would overwrite an answer written in between — which
+		// is why the copy-back itself does not clear this). From here an answer to a
+		// phase decision is accepted while review/verify still hold the slot.
+		s.executing.Delete(phaseID)
 		planReviewDue = s.stampRow(phaseID, info.DocPath, state, runError) && state == "done"
 	}
 	defer func() {
@@ -1316,6 +1339,9 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// Safety net only: the normal path already returned the doc before
 		// stamping. Must stay AHEAD of reviewRun, verifyRun and removeWorktree.
 		returnDoc()
+		// Idempotent: stampRun has normally cleared it; a panic before the stamp
+		// must not leave the phase looking executor-owned for ever.
+		s.executing.Delete(phaseID)
 		// The independent review FIRST, then the verifier: both read the worktree,
 		// and the review may leave it dirty only if the reviewer broke its
 		// read-only contract, in which case reviewRun has already restored it so
@@ -1985,6 +2011,20 @@ func (s *Service) removeWorktree(repoRoot string, acq worktree.Acquired) {
 // landing state — must ask this rather than trust run_state alone.
 func (s *Service) InFlight(phaseID int64) bool {
 	return s.Slots.IsActive(s.slotKey(phaseID))
+}
+
+// ExecutorInFlight is the narrower InFlight: the run's EXECUTOR still owns the
+// phase doc — it is running (first turn or a settle continuation) and its lent
+// copy has not been returned over the workspace doc since. Once the doc is back,
+// the rest of the run (settle's decision, guard, review, verify, actuals) only
+// reads it or writes it under lockDoc, so an operator's answer to a phase
+// decision can land then without the next copy-back clobbering it.
+func (s *Service) ExecutorInFlight(phaseID int64) bool {
+	if !s.InFlight(phaseID) {
+		return false
+	}
+	_, ok := s.executing.Load(phaseID)
+	return ok
 }
 
 // Cancel aborts an in-flight run: the context cancel kills the child claude,

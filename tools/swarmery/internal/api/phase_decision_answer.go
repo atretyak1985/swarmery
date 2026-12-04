@@ -38,7 +38,8 @@ const maxDecisionNoteLen = 2000
 //
 // 200 the decided row; 400 a bad body or an unknown option; 404 an unknown
 // phase or decision; 409 a decision already answered (or not a guard decision),
-// or a phase whose run is still in flight — the run edits its own doc.
+// or a phase whose executor is still running — it edits its own doc. A run that
+// is past its executor (settled; review/verify still in flight) accepts answers.
 func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 	phaseID, ok := h.parsePhaseRunParams(w, r)
 	if !ok {
@@ -58,7 +59,12 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 		writeClientErr(w, http.StatusBadRequest, "note is too long")
 		return
 	}
-	if phaserunSvc != nil && phaserunSvc.InFlight(phaseID) {
+	// Only the EXECUTOR blocks an answer: it edits its lent copy of the doc, and
+	// its copy-back would overwrite the D-n line. Once it has handed the doc back,
+	// the review/verify stages still hold the run slot for minutes, and refusing
+	// then locked the operator out of the very decision the run raised
+	// (2026-12-04); the daemon's own doc writes are serialized by the doc lock.
+	if phaserunSvc != nil && phaserunSvc.ExecutorInFlight(phaseID) {
 		writeClientErr(w, http.StatusConflict, "the phase is running — answer once its run has finished")
 		return
 	}

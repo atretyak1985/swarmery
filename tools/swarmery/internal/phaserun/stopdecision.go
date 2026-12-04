@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -295,28 +294,26 @@ func answerStopDecision(db *sql.DB, d store.Decision, rec stopRecord, docPath st
 		return store.Decision{}, fmt.Errorf("%w %q (want one of %s)", ErrDecisionBadOption, ans.Option, strings.Join(want, ", "))
 	}
 
-	body, err := os.ReadFile(docPath)
-	if err != nil {
-		return store.Decision{}, fmt.Errorf("read phase doc: %w", err)
-	}
-	doc := wsingest.AppendPhaseDecision(string(body),
-		wsingest.FormatPhaseDecisionLine(d.Seq, stopSource(st.Trigger), d.Question, answer))
-	if opt == GuardOptionAllow {
-		if paths := stopAllowPaths(rec); len(paths) > 0 {
-			widened, perr := mdfence.AddGuardAllow(doc, paths)
-			switch {
-			case perr == nil:
-				doc = widened
-			case perr.Kind == mdfence.ErrAbsent:
-				// No guard to widen: nothing protected the paths, so nothing to allow.
-				log.Printf("warning: phaserun: decision %s allows %v but the phase doc has no guard block", d.DecisionID, paths)
-			default:
-				return store.Decision{}, fmt.Errorf("the guard block cannot take an allow list: %v", perr)
+	if err := rewriteDoc(docPath, func(body string) (string, error) {
+		doc := wsingest.AppendPhaseDecision(body,
+			wsingest.FormatPhaseDecisionLine(d.Seq, stopSource(st.Trigger), d.Question, answer))
+		if opt == GuardOptionAllow {
+			if paths := stopAllowPaths(rec); len(paths) > 0 {
+				widened, perr := mdfence.AddGuardAllow(doc, paths)
+				switch {
+				case perr == nil:
+					doc = widened
+				case perr.Kind == mdfence.ErrAbsent:
+					// No guard to widen: nothing protected the paths, so nothing to allow.
+					log.Printf("warning: phaserun: decision %s allows %v but the phase doc has no guard block", d.DecisionID, paths)
+				default:
+					return "", fmt.Errorf("the guard block cannot take an allow list: %v", perr)
+				}
 			}
 		}
-	}
-	if err := wsingest.WriteDocAtomic(docPath, doc); err != nil {
-		return store.Decision{}, fmt.Errorf("write phase doc: %w", err)
+		return doc, nil
+	}); err != nil {
+		return store.Decision{}, err
 	}
 	ok, err := store.DecideDecision(db, d.ID, answer, now.UTC().Format(time.RFC3339))
 	if err != nil {
