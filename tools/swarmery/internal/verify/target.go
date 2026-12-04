@@ -93,6 +93,14 @@ type Target struct {
 	// verification_runs.inputs_json once the verifier is about to start. The zero
 	// value (every board card) records nothing: the row keeps '{}'.
 	Inputs runcore.GraderInputs
+	// Grant is the budget the verifier session spawns with when the caller holds
+	// a reservation the run belongs to — a phase's verify stage passes a grant
+	// derived from the phase's (runcore.Grant.Derive), so the stage reserves
+	// nothing of its own. VerifyTarget stamps the run's session uuid on a copy.
+	// nil on a board task: the service builds an unpooled grant from the
+	// "verify" profile when its Requests seam is wired (resource pool D-1,
+	// three-engines-inherit), and spawns grant-less as before when it is not.
+	Grant *runcore.Grant
 	// Strictness is the bar the prompt is built at. strictnessOff makes VerifyTarget
 	// a no-op before any row is written (nothing graded, nothing stamped).
 	Strictness Strictness

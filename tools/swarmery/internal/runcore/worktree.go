@@ -100,6 +100,11 @@ type PhaseVerifyRequest struct {
 	// the verification_runs row once the verifier is about to start. The zero
 	// value records nothing ("{}").
 	Inputs GraderInputs
+	// Grant is the verifier session's budget: phaserun derives it from the
+	// phase's own reservation (Grant.Derive), which it still holds while the
+	// stage runs, so the stage reserves nothing extra. nil spawns grant-less,
+	// on the landed per-spawn budget.
+	Grant *Grant
 }
 
 // PhaseVerifier grades a finished phase run in place. Declared here for the same

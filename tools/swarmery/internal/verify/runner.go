@@ -59,6 +59,13 @@ type RunSpec struct {
 	// SWARMERY_VERIFY_PERMISSION_MODE). The reviewers pass their own
 	// (ReviewPermEnv), so loosening the verifier does not loosen them.
 	PermissionEnv string
+
+	// Grant is handed to runcore.Spec.Grant: the session's test-worker, memory
+	// and command-time budget, fixed when the grant was made. A phase's review
+	// and verify stages carry one derived from the phase's reservation; a board
+	// task's verifier and the plan branch review carry an unpooled one. nil keeps
+	// the landed per-spawn budget. The verdict retry copies the spec, grant and all.
+	Grant *runcore.Grant
 }
 
 // ReviewPermEnv is the phase and plan reviewers' --permission-mode knob. They
@@ -251,6 +258,8 @@ func (r ClaudeRunner) Run(ctx context.Context, spec RunSpec) (*Run, error) {
 		// Unlike the dispatcher, verification READS stdout — the verdict lives in
 		// the transcript, so the parser needs all of it.
 		CaptureStdout: true,
+		// The session budget (env + watchdog) the caller's grant fixed.
+		Grant: spec.Grant,
 	})
 
 	run := &Run{

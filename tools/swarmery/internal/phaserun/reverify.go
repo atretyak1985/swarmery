@@ -233,8 +233,8 @@ func (s *Service) admitOnRunBranchAbortable(phaseID int64, info phaseInfo, op ru
 	// Both operations on a finished branch — a re-verification and a repeated
 	// review — are read-only judges, so they reserve the "verify" share. Reject,
 	// not queue (README A-6): runcore.Slots.TryAcquire's comment gives the reason.
-	// The grant is not handed on yet: the judge spawns inside internal/verify,
-	// whose grant (Grant.Derive) is Phase 9's, under D-1.
+	// The judge spawns inside this reservation with a grant derived from it
+	// (stageGrant, read through the slot key while the slot is held).
 	_, cancel := context.WithCancel(context.Background())
 	releaseSlot, _, err := s.reserve(s.slotKey(phaseID), s.UUID(), poolcfg.KindVerify, cancel)
 	if err != nil {
@@ -487,6 +487,8 @@ func (s *Service) reverifyBody(phaseID int64, info phaseInfo, acq worktree.Acqui
 		ProjectPath: info.ProjectPath,
 		ExtraDenied: lentDocDenials(info.DocPath),
 		Inputs:      verifierInputs(string(doc), ""),
+		// Inside the "verify" reservation this re-verification was admitted with.
+		Grant: s.stageGrant(phaseID, ""),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d reverify: %v", phaseID, err)
 		return

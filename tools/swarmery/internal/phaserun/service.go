@@ -21,6 +21,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -343,6 +344,52 @@ func (s *Service) reserve(key, uuid, kind string, cancel context.CancelFunc) (re
 		return nil, nil, err
 	}
 	return release, &g, nil
+}
+
+// stageGrant is the grant of a stage session — the phase reviewer or the
+// verifier — that runs while this phase's slot is still held: runAndHandle's
+// defer releases the slot only after its review and verify stages, and a
+// re-verification or repeated review holds the slot it was admitted with for
+// as long as its judge runs. The stage runs INSIDE that reservation (resource
+// pool D-1, three-engines-inherit): Grant.Derive, kind "verify", a budget no
+// larger than the phase's and nothing reserved on top.
+//
+// nil — grant-less, the landed per-spawn budget — when the Requests seam is not
+// wired (the holder was admitted through TryAcquire and records no budget), or
+// when no reservation is held under the phase's key (nothing to derive from).
+func (s *Service) stageGrant(phaseID int64, uuid string) *runcore.Grant {
+	if s.Requests == nil || s.Slots == nil {
+		return nil
+	}
+	parent, ok := s.Slots.GrantOf(s.slotKey(phaseID))
+	if !ok {
+		return nil
+	}
+	p := s.Requests(poolcfg.KindVerify, nil)
+	g := parent.Derive(poolcfg.KindVerify, uuid, runcore.Share{Workers: p.BudgetWorkers, MemMB: p.BudgetMemMB})
+	return &g
+}
+
+// planReviewUnpooledKey names a plan branch review in the pool's unpooled list.
+func planReviewUnpooledKey(taskID int64) string {
+	return "planreview:" + strconv.FormatInt(taskID, 10)
+}
+
+// unpooledGrant is the grant of a session this service spawns OUTSIDE any
+// reservation — the plan branch review — and the untrack that ends its listing
+// in the pool's status: the kind's profile budget, nothing reserved. (nil, a
+// no-op) without the Requests seam: the landed per-spawn budget, unlisted.
+func (s *Service) unpooledGrant(kind, key, uuid string) (*runcore.Grant, func()) {
+	if s.Requests == nil {
+		return nil, func() {}
+	}
+	req := s.Requests(kind, nil)
+	req.Key, req.UUID = key, uuid
+	g := runcore.UnpooledGrant(req)
+	if s.Slots == nil {
+		return &g, func() {}
+	}
+	return &g, s.Slots.TrackUnpooled(g)
 }
 
 func (s *Service) clock() time.Time {
@@ -1298,6 +1345,8 @@ func (s *Service) verifyRun(phaseID int64, info phaseInfo, acq worktree.Acquired
 		ProjectPath:     info.ProjectPath,
 		ExtraDenied:     lentDocDenials(info.DocPath),
 		Inputs:          verifierInputs(string(doc), ""),
+		// Inside the phase's own reservation, still held here (see stageGrant).
+		Grant: s.stageGrant(phaseID, ""),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d verify: %v", phaseID, err)
 	}
@@ -1343,6 +1392,7 @@ func (s *Service) surpriseVerifyRun(phaseID int64, sessionUUID string, info phas
 		FocusHint:       hint,
 		ExtraDenied:     lentDocDenials(info.DocPath),
 		Inputs:          verifierInputs(string(doc), hint),
+		Grant:           s.stageGrant(phaseID, ""),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d surprise verify: %v", phaseID, err)
 	}
