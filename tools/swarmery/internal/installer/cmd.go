@@ -392,7 +392,7 @@ func newService(goos, home, uid string, run Runner, out io.Writer) (service, err
 	switch goos {
 	case "darwin":
 		s := &System{Home: home, UID: uid, Run: run, Out: out}
-		s.Detach = detachedRestart(s.BinPath(), s.ReloadLogPath(), out)
+		s.Detach = s.submitReload
 		return s, nil
 	case "linux":
 		return &Systemd{Home: home, Run: run, Out: out}, nil

@@ -1,12 +1,9 @@
-//go:build unix
-
 package installer
 
 import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -77,18 +74,6 @@ func TestRestartIsTheHelpersSequence(t *testing.T) {
 	if !fake.registered || fake.count("bootout") != 1 || fake.count("bootstrap") != 2 {
 		t.Errorf("registered=%v bootouts=%d bootstraps=%d, want true/1/2",
 			fake.registered, fake.count("bootout"), fake.count("bootstrap"))
-	}
-}
-
-// TestReloadCmdRunsInOwnSession: the helper must escape the installer's
-// process group — that is the entire fix.
-func TestReloadCmdRunsInOwnSession(t *testing.T) {
-	cmd := reloadCmd("/x/swarmery", "/x/reload.log", nil)
-	if cmd.SysProcAttr == nil || !cmd.SysProcAttr.Setsid {
-		t.Fatal("reload helper must start with Setsid")
-	}
-	if got := strings.Join(cmd.Args[1:], " "); got != "service-reload --log /x/reload.log" {
-		t.Errorf("args = %q", got)
 	}
 }
 

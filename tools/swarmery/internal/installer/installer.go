@@ -29,13 +29,13 @@ type System struct {
 	Sleep func(time.Duration) // nil → time.Sleep (tests inject a no-op)
 	// Detach, when set, performs the bootout → bootstrap restart of an
 	// already-registered service in a process that OUTLIVES this one
-	// (production: a `swarmery service-reload` child in its own session, see
-	// detach_unix.go). The installer is often a descendant of the daemon it
+	// (production: `swarmery service-reload` run as its own launchd job, see
+	// reload.go). The installer is often a descendant of the daemon it
 	// restarts — a dock terminal inherits the daemon's env, SWARMERY_ROUTE_*
 	// included, so `make install` there takes the reinstall route — and the
-	// daemon's shutdown (termMgr.CloseAll) kills that whole process group
-	// right after bootout, before bootstrap ever runs, leaving the service
-	// unregistered. nil → restart inline (tests, fresh installs).
+	// bootout tears down the dock terminal's process tree (a Setsid'd child
+	// included) before bootstrap ever runs, leaving the service unregistered.
+	// nil → restart inline (tests, fresh installs).
 	Detach func() error
 }
 
