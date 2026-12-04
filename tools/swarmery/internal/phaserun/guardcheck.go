@@ -301,9 +301,11 @@ type GuardInput struct {
 	Worktree string
 	Base     string
 	// Default is the repository's default-branch ref (`origin/main`, …), "" when
-	// unknown. When `git merge-base HEAD <Default>` resolves in the worktree, the
-	// diff runs from that merge-base instead of Base: commits the run merely
-	// caught up with on the default branch are not the run's changes.
+	// unknown. When `git merge-base HEAD <Default>` resolves in the worktree and
+	// Base is empty or its ancestor, the diff runs from that merge-base instead of
+	// Base: commits the run merely caught up with on the default branch are not
+	// the run's changes. A stacked run (Base = an unlanded dependency's tip) keeps
+	// Base, so the dependency's edits are not charged to it.
 	Default string
 }
 
@@ -355,15 +357,31 @@ func GuardCheck(g worktree.Git, in GuardInput) GuardResult {
 // otherwise the run's recorded start point. No fetch happens here — the ref is
 // read as the repository holds it; an older origin/<default> still yields a
 // correct merge-base, just a less recent one.
+//
+// The merge-base replaces Base only when Base is empty or an ancestor of it — the
+// run started on the default branch and merely caught up. A stacked phase starts
+// from its dependency's tip, which is not on the default branch yet: the
+// merge-base is then the dependency's fork point, and a diff from it would charge
+// the dependency's protected edits to this run, so Base stays. An ancestry probe
+// that fails also keeps Base, the pre-merge-base behaviour.
 func guardDiffBase(g worktree.Git, in GuardInput) string {
-	if def := strings.TrimSpace(in.Default); def != "" {
-		if out, err := g.Run(in.Worktree, "merge-base", "HEAD", def); err == nil {
-			if mb := strings.TrimSpace(out); mb != "" {
-				return mb
-			}
-		}
+	base := strings.TrimSpace(in.Base)
+	def := strings.TrimSpace(in.Default)
+	if def == "" {
+		return base
 	}
-	return strings.TrimSpace(in.Base)
+	out, err := g.Run(in.Worktree, "merge-base", "HEAD", def)
+	mb := strings.TrimSpace(out)
+	if err != nil || mb == "" {
+		return base
+	}
+	if base == "" {
+		return mb
+	}
+	if ok, err := isAncestor(g, in.Worktree, base, mb); err != nil || !ok {
+		return base
+	}
+	return mb
 }
 
 // docCopyMismatch compares the worktree's lent copy with the doc as lent. Equal
