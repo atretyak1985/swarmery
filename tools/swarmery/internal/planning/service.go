@@ -23,11 +23,13 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrev"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 )
 
@@ -94,6 +96,16 @@ type Service struct {
 	// the same value wsingest gets (mirrors dispatch.Service.WorkspaceRoot); ""
 	// leaves the prompt's placeholder in place.
 	WorkspaceRoot string
+	// Requests sizes a planner session from the live resource settings
+	// (poolcfg.Snapshot.Request). Planning stays OUTSIDE the resource pool (D-1,
+	// three-engines-inherit): its admission is still the per-project single
+	// flight above and nothing else, and the session is told the "planning"
+	// profile's budget through an unpooled grant. nil keeps the landed per-spawn
+	// budget (bare unit tests).
+	Requests func(kind string, override *runcore.Share) runcore.Request
+	// Slots lists a running planner under the pool's unpooled sessions
+	// (runcore.Slots.TrackUnpooled). nil lists nothing.
+	Slots *runcore.Slots
 
 	mu     sync.Mutex
 	active map[int64]run // projectID → in-flight planner
@@ -486,6 +498,12 @@ func readSeedDocs(planDir string) []SeedDoc {
 // (ingested independently); here we only log the outcome and re-emit the frozen
 // session_updated at the run's edges.
 func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, projectID int64, spec RunSpec) {
+	// The session budget, built at the spawn (both a plan run and a revise run
+	// pass through here) and listed under the pool's unpooled sessions until the
+	// process has exited — whichever way it exits.
+	grant, untrack := s.runGrant(projectID, spec.SessionUUID)
+	spec.Grant = grant
+	defer untrack()
 	defer func() {
 		cancel()
 		s.mu.Lock()
@@ -516,6 +534,27 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, p
 	default:
 		log.Printf("planning: run project=%d uuid=%s completed in %s", projectID, spec.SessionUUID, run.Duration)
 	}
+}
+
+// unpooledKey names a project's planner in the pool's unpooled list.
+func unpooledKey(projectID int64) string {
+	return "planning:" + strconv.FormatInt(projectID, 10)
+}
+
+// runGrant is a planner session's unpooled grant ("planning" profile, nothing
+// reserved) and the untrack that ends its listing. (nil, a no-op) without the
+// Requests seam: grant-less, the landed per-spawn budget, unlisted.
+func (s *Service) runGrant(projectID int64, uuid string) (*runcore.Grant, func()) {
+	if s.Requests == nil {
+		return nil, func() {}
+	}
+	req := s.Requests(poolcfg.KindPlanning, nil)
+	req.Key, req.UUID = unpooledKey(projectID), uuid
+	g := runcore.UnpooledGrant(req)
+	if s.Slots == nil {
+		return &g, func() {}
+	}
+	return &g, s.Slots.TrackUnpooled(g)
 }
 
 // Cancel aborts the project's wizard: stamps every open planning_sessions row
