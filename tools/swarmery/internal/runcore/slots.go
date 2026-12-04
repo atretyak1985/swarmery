@@ -159,6 +159,12 @@ type Slots struct {
 	active   map[string]*slot
 	refusals []Refusal // oldest first, at most RefusalRingSize
 	ledger   *Ledger   // SetLedger; every grant written down (nil → none)
+
+	// unpooled lists the sessions running outside the pool (TrackUnpooled),
+	// keyed by a per-entry sequence number so two may share a key. Bookkeeping
+	// only: never part of an admission's sums.
+	unpooled    map[uint64]Grant
+	unpooledSeq uint64
 }
 
 // NewSlots builds a pool of max runs; max <= 0 takes MaxRunsFromEnv, which is how

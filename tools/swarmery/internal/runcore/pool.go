@@ -30,6 +30,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"sort"
 	"time"
 )
 
@@ -177,6 +178,126 @@ type Usage struct {
 	MemMB    int        `json:"memMb"`
 	Holders  []SlotInfo `json:"holders"`  // sorted by key
 	Refusals []Refusal  `json:"refusals"` // newest first, at most RefusalRingSize
+	// Unpooled are the sessions running OUTSIDE the pool (TrackUnpooled): each
+	// with the budget it was told and nothing reserved. Never part of the sums
+	// above. Sorted by key, then admission time.
+	Unpooled []Grant `json:"unpooled"`
+}
+
+// Grant sources for grants the pool never admitted.
+const (
+	// SourceDerivedPrefix + the parent's key: Grant.Derive — a stage running
+	// inside its parent's reservation.
+	SourceDerivedPrefix = "derived:"
+	// SourceUnpooledPrefix + the kind: UnpooledGrant — a session that stays
+	// outside the pool (README D-1, three-engines-inherit).
+	SourceUnpooledPrefix = "unpooled:"
+)
+
+// Derive is the grant of a stage that runs while g — its parent — still holds
+// its reservation: a phase's review or verify stage inside the phase's slot.
+//
+// The child reserves nothing (zero share, not counted against the cap) and is
+// never registered with the pool: the parent's reservation already accounts for
+// the machine the stage uses, because the parent's own process has exited by
+// the time its stages run and the slot stays held until they finish.
+//
+// Its budget is, per resource, the smaller of the parent's budget and profile —
+// the kind's own enforced budget (a Request's BudgetWorkers/BudgetMemMB). A 0
+// on either side is "this rule is off" (GrantSessionBudget), i.e. unbounded, so
+// it never wins the comparison: the result is 0 only when both are off. The
+// command timeout is the parent's. Source is "derived:<parent key>".
+func (g Grant) Derive(kind, uuid string, profile Share) Grant {
+	return Grant{
+		Key:           g.Key,
+		UUID:          uuid,
+		Kind:          kind,
+		BudgetWorkers: smallerBudget(g.BudgetWorkers, profile.Workers),
+		BudgetMemMB:   smallerBudget(g.BudgetMemMB, profile.MemMB),
+		CmdTimeout:    g.CmdTimeout,
+		Source:        SourceDerivedPrefix + g.Key,
+		AdmittedAt:    time.Now(),
+	}
+}
+
+// smallerBudget is the tighter of two budgets where <= 0 means "off" (no bound).
+func smallerBudget(a, b int) int {
+	switch {
+	case a <= 0:
+		return max(0, b)
+	case b <= 0:
+		return a
+	default:
+		return min(a, b)
+	}
+}
+
+// UnpooledGrant is the grant of a session that stays OUTSIDE the pool: the
+// request's budget — what the session is told and the watchdog enforces — and
+// no reservation (zero share, not counted against the cap). Source is
+// "unpooled:<kind>". It is built, never admitted: nothing here can refuse it,
+// and only TrackUnpooled makes it visible in Usage.
+func UnpooledGrant(req Request) Grant {
+	kind := req.Kind
+	if kind == "" {
+		kind = KindDefault
+	}
+	return Grant{
+		Key: req.Key, UUID: req.UUID, Kind: kind,
+		BudgetWorkers: max(0, req.BudgetWorkers), BudgetMemMB: max(0, req.BudgetMemMB),
+		CmdTimeout: max(0, req.CmdTimeout), Requested: copyShare(req.Requested),
+		Source: SourceUnpooledPrefix + kind, AdmittedAt: time.Now(),
+	}
+}
+
+// TrackUnpooled lists g among the sessions running outside the pool until the
+// returned untrack is called — Usage().Unpooled and GET /api/resource-pool show
+// it there, with its budget. It reserves nothing and refuses nothing: it is
+// bookkeeping only, so an operator can see every daemon-spawned session the
+// pool does NOT govern. untrack is idempotent; two entries may share a key.
+func (s *Slots) TrackUnpooled(g Grant) (untrack func()) {
+	g = g.clone()
+	g.Share, g.CountsCap = Share{}, false
+	if g.AdmittedAt.IsZero() {
+		g.AdmittedAt = time.Now()
+	}
+	s.mu.Lock()
+	if s.unpooled == nil {
+		s.unpooled = make(map[uint64]Grant)
+	}
+	s.unpooledSeq++
+	id := s.unpooledSeq
+	s.unpooled[id] = g
+	s.mu.Unlock()
+	return func() {
+		s.mu.Lock()
+		delete(s.unpooled, id)
+		s.mu.Unlock()
+	}
+}
+
+// unpooledLocked is the unpooled list as a copy the caller may keep, sorted by
+// key, then admission time, then insertion order.
+func (s *Slots) unpooledLocked() []Grant {
+	ids := make([]uint64, 0, len(s.unpooled))
+	for id := range s.unpooled {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		a, b := s.unpooled[ids[i]], s.unpooled[ids[j]]
+		if a.Key != b.Key {
+			return a.Key < b.Key
+		}
+		if !a.AdmittedAt.Equal(b.AdmittedAt) {
+			return a.AdmittedAt.Before(b.AdmittedAt)
+		}
+		return ids[i] < ids[j]
+	})
+	out := make([]Grant, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, s.unpooled[id].clone())
+	}
+	return out
 }
 
 // SetLimits installs the pool's limits source. fn is called UNDER the pool
@@ -366,6 +487,7 @@ func (s *Slots) Usage() Usage {
 		MemMB:    sum.memMB,
 		Holders:  s.snapshotLocked(),
 		Refusals: s.refusalsLocked(),
+		Unpooled: s.unpooledLocked(),
 	}
 }
 
