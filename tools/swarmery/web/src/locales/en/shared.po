@@ -147,6 +147,13 @@ msgstr "{0} at limit"
 msgid "{0} processes, {1} of them test workers, {memory} of memory"
 msgstr "{0} processes, {1} of them test workers, {memory} of memory"
 
+#. placeholder {0}: a.procs
+#. placeholder {1}: a.workers
+#. placeholder {2}: fmtMb(a.rssMb)
+#: src/pages/settings/PoolUsage.tsx
+msgid "{0} procs · {1} workers · {2}"
+msgstr "{0} procs · {1} workers · {2}"
+
 #: src/components/usage/UsageChip.tsx
 msgid "{account} — not connected"
 msgstr "{account} — not connected"
@@ -412,6 +419,10 @@ msgstr "{title} — column {column}, no dependencies"
 #: src/components/usage/UsageWindowRow.tsx
 msgid "{used}% used"
 msgstr "{used}% used"
+
+#: src/api/resourcePool.ts
+msgid "{what} failed: {status}"
+msgstr "{what} failed: {status}"
 
 #: src/components/usage/UsageChip.tsx
 msgid "{windowLabel} {pct}% used"
@@ -727,6 +738,10 @@ msgstr "active"
 msgid "active · {span}"
 msgstr "active · {span}"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "actual"
+msgstr "actual"
+
 #: src/components/runOutcome/blockerGuide.ts
 msgid "Add \"- [ ]\" acceptance-criteria checkboxes to the phase doc, or press Revise plan."
 msgstr "Add \"- [ ]\" acceptance-criteria checkboxes to the phase doc, or press Revise plan."
@@ -930,6 +945,10 @@ msgstr "Appearance"
 msgid "append the feedback to the prompt and send the card back to todo"
 msgstr "append the feedback to the prompt and send the card back to todo"
 
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "Apply"
+msgstr "Apply"
+
 #: src/api.ts
 msgid "apply conflicts"
 msgstr "apply conflicts"
@@ -937,6 +956,10 @@ msgstr "apply conflicts"
 #: src/api.ts
 msgid "apply proposal failed"
 msgstr "apply proposal failed"
+
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "Apply recommended preset"
+msgstr "Apply recommended preset"
 
 #: src/api.ts
 msgid "apply revision failed: {status}"
@@ -1181,6 +1204,10 @@ msgstr "Bring <0>{projectName}</0> back into the default projects list."
 msgid "browser notifications"
 msgstr "browser notifications"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "budget"
+msgstr "budget"
+
 #: src/components/ProcTreeChip.tsx
 msgid "budget: test workers {workerBudget}, memory {memBudget} ({enforced}) · sampled {ago}"
 msgstr "budget: test workers {workerBudget}, memory {memBudget} ({enforced}) · sampled {ago}"
@@ -1211,6 +1238,7 @@ msgstr "cancel"
 #: src/components/RunOutcomeModal.tsx
 #: src/components/SessionControls.tsx
 #: src/components/StopButton.tsx
+#: src/pages/settings/PoolSettingsEditor.tsx
 #: src/workspace/task/TaskActions.tsx
 msgid "Cancel"
 msgstr "Cancel"
@@ -1250,6 +1278,10 @@ msgstr "Categories"
 #: src/components/SessionLabelChips.tsx
 msgid "cause"
 msgstr "cause"
+
+#: src/pages/settings/PoolChangeLog.tsx
+msgid "change log"
+msgstr "change log"
 
 #: src/components/RunOutcomeModal.tsx
 msgid "change the plan — interview + staged diff, applied only on your approval"
@@ -1504,6 +1536,10 @@ msgstr "Confirm in terminal"
 msgid "Confirm stop"
 msgstr "Confirm stop"
 
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "confirm the recommended preset"
+msgstr "confirm the recommended preset"
+
 #: src/api.ts
 msgid "confirmation required"
 msgstr "confirmation required"
@@ -1729,6 +1765,7 @@ msgstr "deep forge orange"
 
 #: src/components/AccountSelector.tsx
 #: src/components/AccountsSection.tsx
+#: src/pages/settings/PoolSettingsEditor.tsx
 msgid "default"
 msgstr "default"
 
@@ -2082,6 +2119,11 @@ msgstr "enforced"
 msgid "English · Українська"
 msgstr "English · Українська"
 
+#. placeholder {0}: value.envVar
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "env {0}"
+msgstr "env {0}"
+
 #: src/components/usage/UsageProviderCard.tsx
 msgid "error"
 msgstr "error"
@@ -2101,6 +2143,10 @@ msgstr "Every criterion is ticked, but nobody has graded the work yet"
 #: src/components/PermissionPresets.tsx
 msgid "Every tool call waits for you. The safe default — nothing runs unattended."
 msgstr "Every tool call waits for you. The safe default — nothing runs unattended."
+
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "every value already matches the preset"
+msgstr "every value already matches the preset"
 
 #: src/lib/limits.ts
 msgid "every window has room"
@@ -2325,6 +2371,14 @@ msgstr "Formats"
 msgid "fourth"
 msgstr "fourth"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "free"
+msgstr "free"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "free / requested"
+msgstr "free / requested"
+
 #: src/workspace/boardModel.ts
 msgid "from a session"
 msgstr "from a session"
@@ -2430,6 +2484,10 @@ msgstr "Hide the terminal — its programs keep running"
 msgid "hide this window"
 msgstr "hide this window"
 
+#: src/pages/settings/ResourcePoolPanel.tsx
+msgid "history"
+msgstr "history"
+
 #: src/workspace/task/TaskActions.tsx
 #: src/workspace/TaskCard.tsx
 msgid "History"
@@ -2454,6 +2512,10 @@ msgstr "how honest forecasts are"
 #: src/components/usage/UsageSetupHint.tsx
 msgid "how it's used"
 msgstr "how it's used"
+
+#: src/pages/Settings.tsx
+msgid "How the run pool shares this machine: what is promised, what is really in use, who holds it, and the settings that size it."
+msgstr "How the run pool shares this machine: what is promised, what is really in use, who holds it, and the settings that size it."
 
 #: src/components/RunOutcomeModal.tsx
 msgid "how to resolve"
@@ -2519,6 +2581,10 @@ msgstr "in {elapsed} · {intent}."
 #: src/lib/sessionsView.ts
 msgid "in {elapsed}."
 msgstr "in {elapsed}."
+
+#: src/pages/settings/PoolChangeLog.tsx
+msgid "in force"
+msgstr "in force"
 
 #: src/workspace/boardModel.ts
 msgid "In Progress"
@@ -2603,6 +2669,11 @@ msgstr "keeps the work — a retry continues on the branch"
 msgid "kept in step with a GitHub issue or pull request"
 msgstr "kept in step with a GitHub issue or pull request"
 
+#: src/pages/settings/PoolChangeLog.tsx
+#: src/pages/settings/PoolUsage.tsx
+msgid "key"
+msgstr "key"
+
 #: src/pages/Settings.tsx
 msgid "keyboard"
 msgstr "keyboard"
@@ -2630,6 +2701,10 @@ msgstr "killed"
 #: src/components/KillButton.tsx
 msgid "killing…"
 msgstr "killing…"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "kind"
+msgstr "kind"
 
 #: src/components/CommandPalette.tsx
 #: src/lib/nav.ts
@@ -2714,6 +2789,10 @@ msgstr "light"
 msgid "Light"
 msgstr "Light"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "limit"
+msgstr "limit"
+
 #: src/lib/limits.ts
 msgid "Limit reached · sessions wait for the reset"
 msgstr "Limit reached · sessions wait for the reset"
@@ -2766,6 +2845,14 @@ msgstr "loading terminal…"
 #: src/terminal/TerminalDock.tsx
 msgid "Loading terminals…"
 msgstr "Loading terminals…"
+
+#: src/pages/settings/ResourcePoolPanel.tsx
+msgid "loading the pool…"
+msgstr "loading the pool…"
+
+#: src/pages/settings/ResourcePoolPanel.tsx
+msgid "loading the settings…"
+msgstr "loading the settings…"
 
 #: src/components/usage/UsageModal.tsx
 msgid "loading usage"
@@ -2830,6 +2917,10 @@ msgstr "maximize terminal"
 #: src/terminal/TerminalDock.tsx
 msgid "Maximize the terminal over the page"
 msgstr "Maximize the terminal over the page"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "memory"
+msgstr "memory"
 
 #: src/components/runOutcome/blockerGuide.ts
 msgid "merge or delete the leftover branch first — until then a retry is refused"
@@ -3047,9 +3138,21 @@ msgstr "no polling link mod"
 msgid "no progress"
 msgstr "no progress"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "no refusals since the daemon started"
+msgstr "no refusals since the daemon started"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "no session holds a share of the pool"
+msgstr "no session holds a share of the pool"
+
 #: src/components/CommandPalette.tsx
 msgid "no sessions touched this file"
 msgstr "no sessions touched this file"
+
+#: src/pages/settings/PoolChangeLog.tsx
+msgid "no setting has been changed yet"
+msgstr "no setting has been changed yet"
 
 #: src/api/lessons.ts
 msgid "no such lesson {id}"
@@ -3088,6 +3191,7 @@ msgid "Nobody reattached to this terminal in time, so it was closed."
 msgstr "Nobody reattached to this terminal in time, so it was closed."
 
 #: src/components/usage/LimitsPanel.tsx
+#: src/pages/settings/PoolUsage.tsx
 msgid "none"
 msgstr "none"
 
@@ -3108,6 +3212,10 @@ msgstr "not enabled"
 #: src/main.tsx
 msgid "not found"
 msgstr "not found"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "Not governed by the pool"
+msgstr "Not governed by the pool"
 
 #: src/workspace/task/useTaskDraft.ts
 msgid "not saved — {fields} changed on the server while you were editing. Close and reopen the card to pick up the new version."
@@ -3209,6 +3317,7 @@ msgstr "Ocean"
 
 #: src/components/ProcTreeChip.tsx
 #: src/components/ProjectPlugins.tsx
+#: src/pages/settings/PoolUsage.tsx
 msgid "off"
 msgstr "off"
 
@@ -3339,6 +3448,10 @@ msgstr "or export it into the current shell"
 #: src/components/VcsSignInDialog.tsx
 msgid "or run in a terminal: <0>{cliLogin}</0>"
 msgstr "or run in a terminal: <0>{cliLogin}</0>"
+
+#: src/pages/settings/PoolChangeLog.tsx
+msgid "origin"
+msgstr "origin"
 
 #: src/api.ts
 msgid "orphan branch delete failed ({status})"
@@ -3613,6 +3726,18 @@ msgstr "plugins"
 #: src/components/ProjectPlugins.tsx
 msgid "plugins…"
 msgstr "plugins…"
+
+#: src/pages/settings/ResourcePoolPanel.tsx
+msgid "pool"
+msgstr "pool"
+
+#: src/pages/Settings.tsx
+msgid "pool · reservations · limits"
+msgstr "pool · reservations · limits"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "pool usage"
+msgstr "pool usage"
 
 #: src/components/CreateAccountModal.tsx
 msgid "Prefer the terminal? Run this yourself — swarmery never runs it for you:"
@@ -3897,6 +4022,14 @@ msgstr "rebuild failed: {status}"
 msgid "recent decisions"
 msgstr "recent decisions"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "recent refusals"
+msgstr "recent refusals"
+
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "recommended preset"
+msgstr "recommended preset"
+
 #: src/components/usage/UsageConnect.tsx
 msgid "Reconnect"
 msgstr "Reconnect"
@@ -3987,14 +4120,34 @@ msgstr "request #{id} is waiting on you"
 msgid "request failed: {status}"
 msgstr "request failed: {status}"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "requested"
+msgstr "requested"
+
 #: src/api.ts
 msgid "rerun failed"
 msgstr "rerun failed"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "reservations"
+msgstr "reservations"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "reserved"
+msgstr "reserved"
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "reserved exceeds the limit — new sessions are refused until runs finish"
+msgstr "reserved exceeds the limit — new sessions are refused until runs finish"
 
 #: src/components/AccountSelector.tsx
 #: src/components/PermissionPresets.tsx
 msgid "reset"
 msgstr "reset"
+
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "Reset"
+msgstr "Reset"
 
 #: src/components/usage/format.ts
 msgid "resets in {days}d"
@@ -4023,6 +4176,18 @@ msgstr "Resize split"
 #: src/components/runOutcome/blockerGuide.ts
 msgid "Resolve what blocks a retry (below), then press Retry run."
 msgstr "Resolve what blocks a retry (below), then press Retry run."
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "resource"
+msgstr "resource"
+
+#: src/pages/Settings.tsx
+msgid "resources"
+msgstr "resources"
+
+#: src/pages/Settings.tsx
+msgid "Resources"
+msgstr "Resources"
 
 #: src/terminal/TerminalDock.tsx
 msgid "Restart"
@@ -4243,6 +4408,10 @@ msgstr "runs"
 msgid "save"
 msgstr "save"
 
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "Save"
+msgstr "Save"
+
 #: src/api.ts
 msgid "save doc failed: {status}"
 msgstr "save doc failed: {status}"
@@ -4334,6 +4503,7 @@ msgid "serena stop failed: {status}"
 msgstr "serena stop failed: {status}"
 
 #: src/lib/sessionsView.ts
+#: src/pages/settings/PoolUsage.tsx
 msgid "session"
 msgstr "session"
 
@@ -4377,6 +4547,10 @@ msgstr "session not found"
 msgid "session outcome"
 msgstr "session outcome"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "sessions"
+msgstr "sessions"
+
 #: src/components/CommandPalette.tsx
 #: src/lib/nav.ts
 msgid "Sessions"
@@ -4406,7 +4580,12 @@ msgstr "set account failed: {status}"
 msgid "set preset failed: {status}"
 msgstr "set preset failed: {status}"
 
+#: src/api/resourcePool.ts
+msgid "setting refused"
+msgstr "setting refused"
+
 #: src/pages/Settings.tsx
+#: src/pages/settings/ResourcePoolPanel.tsx
 msgid "settings"
 msgstr "settings"
 
@@ -4637,6 +4816,11 @@ msgstr "Stopped by you"
 #: src/components/StopButton.tsx
 msgid "stopping…"
 msgstr "stopping…"
+
+#: src/pages/settings/PoolChangeLog.tsx
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "stored"
+msgstr "stored"
 
 #: src/components/QuestionForm.tsx
 msgid "submit answers"
@@ -4885,6 +5069,10 @@ msgstr "The plan has no recorded lesson"
 msgid "The playbook sets the stages and the permission mode the run spawns under. <0>model</0> overrides the model the playbook would use. <1>agent</1> is orthogonal to both: it prefixes every stage's prompt with that persona, it does not replace the stages."
 msgstr "The playbook sets the stages and the permission mode the run spawns under. <0>model</0> overrides the model the playbook would use. <1>agent</1> is orthogonal to both: it prefixes every stage's prompt with that persona, it does not replace the stages."
 
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "the preset changes these values:"
+msgstr "the preset changes these values:"
+
 #: src/lib/sessionsView.ts
 msgid "the previous run ended {prevStatus}"
 msgstr "the previous run ended {prevStatus}"
@@ -5050,6 +5238,11 @@ msgstr "this machine"
 #: src/pages/Settings.tsx
 msgid "This machine"
 msgstr "This machine"
+
+#. placeholder {0}: fmtMb(ramMb)
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "this machine: {numCPU} CPUs · {0} RAM"
+msgstr "this machine: {numCPU} CPUs · {0} RAM"
 
 #: src/components/PluginConfigModal.tsx
 msgid "this pack's config schema is missing or malformed"
@@ -5236,6 +5429,7 @@ msgid "Unrestricted"
 msgstr "Unrestricted"
 
 #: src/components/AccountSelector.tsx
+#: src/pages/settings/PoolChangeLog.tsx
 msgid "unset"
 msgstr "unset"
 
@@ -5257,6 +5451,7 @@ msgstr "updated {updated}"
 
 #: src/components/usage/UsageChip.tsx
 #: src/components/usage/UsageModal.tsx
+#: src/pages/settings/PoolUsage.tsx
 msgid "usage"
 msgstr "usage"
 
@@ -5269,9 +5464,17 @@ msgstr "usage accounts"
 msgid "usage display mode"
 msgstr "usage display mode"
 
+#: src/pages/settings/PoolUsage.tsx
+msgid "used"
+msgstr "used"
+
 #: src/components/usage/UsageModal.tsx
 msgid "Used"
 msgstr "Used"
+
+#: src/pages/settings/PoolSettingsEditor.tsx
+msgid "values"
+msgstr "values"
 
 #: src/workspace/task/RunLog.tsx
 msgid "verdict"
@@ -5431,6 +5634,11 @@ msgstr "what shows no change is needed — the fixing commit, the duplicate card
 msgid "what to fix on the next pass — appended to the prompt"
 msgstr "what to fix on the next pass — appended to the prompt"
 
+#: src/pages/settings/PoolChangeLog.tsx
+#: src/pages/settings/PoolUsage.tsx
+msgid "when"
+msgstr "when"
+
 #: src/components/TerminalPathNote.tsx
 msgid "which account this project runs under, and why"
 msgstr "which account this project runs under, and why"
@@ -5474,6 +5682,10 @@ msgstr "Work you want: press Open {changeShort} — it pushes the branch and ope
 #: src/components/runOutcome/blockerGuide.ts
 msgid "Work you want: press Open {changeShort} to push it and open a {change} into {base}. Otherwise delete it."
 msgstr "Work you want: press Open {changeShort} to push it and open a {change} into {base}. Otherwise delete it."
+
+#: src/pages/settings/PoolUsage.tsx
+msgid "workers"
+msgstr "workers"
 
 #: src/components/place/StateGlyph.tsx
 msgid "working"
