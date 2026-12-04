@@ -237,6 +237,13 @@ const MOCK_STATUS: ResourcePoolStatus = {
   warnings: [],
 };
 
+/** The mock row for key; an unknown key gets a blank row. */
+function mockRow(key: string): PoolSettingValue {
+  const row = MOCK_SETTINGS.values.find((v) => v.key === key);
+  if (row !== undefined) return row;
+  return { key, effective: '', source: 'default', stored: null, envVar: '', min: '', max: '', unit: '' };
+}
+
 /* ----- transport ----- */
 
 const BASE = '/api/resource-pool';
@@ -298,7 +305,7 @@ export async function fetchPoolSettings(): Promise<PoolSettings> {
 /** PUT /api/resource-pool/settings/{key} — store one value; 422 → PoolSettingError. */
 export async function putPoolSetting(key: string, value: string): Promise<PoolSettingValue> {
   if (MOCK) {
-    const row = MOCK_SETTINGS.values.find((v) => v.key === key) ?? MOCK_SETTINGS.values[0];
+    const row = mockRow(key);
     return { ...row, key, effective: value, source: 'stored', stored: value };
   }
   return write<PoolSettingValue>(`${SETTINGS}/${encodeURIComponent(key)}`, 'PUT', { value });
@@ -307,7 +314,7 @@ export async function putPoolSetting(key: string, value: string): Promise<PoolSe
 /** DELETE /api/resource-pool/settings/{key} — drop the stored value; env or default takes over. */
 export async function deletePoolSetting(key: string): Promise<PoolSettingValue> {
   if (MOCK) {
-    const row = MOCK_SETTINGS.values.find((v) => v.key === key) ?? MOCK_SETTINGS.values[0];
+    const row = mockRow(key);
     return { ...row, key, source: 'default', stored: null };
   }
   return write<PoolSettingValue>(`${SETTINGS}/${encodeURIComponent(key)}`, 'DELETE');
