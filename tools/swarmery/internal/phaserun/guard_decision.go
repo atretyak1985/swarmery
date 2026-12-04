@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -241,20 +240,20 @@ func AnswerGuardDecision(db *sql.DB, taskID, phaseID int64, decisionID string, a
 		answer += " — " + note
 	}
 
-	body, err := os.ReadFile(docPath)
-	if err != nil {
-		return store.Decision{}, fmt.Errorf("read phase doc: %w", err)
-	}
-	doc := wsingest.AppendPhaseDecision(string(body), wsingest.FormatStopDecisionLine(d.Seq, d.Question, answer))
-	if ans.Option == GuardOptionAllow && len(paths) > 0 {
-		widened, perr := mdfence.AddGuardAllow(doc, paths)
-		if perr != nil {
-			return store.Decision{}, fmt.Errorf("the guard block cannot take an allow list: %v", perr)
+	// answerMu, then the doc's own lock: the phase's verify/review stages may be
+	// writing the same doc while the operator answers (rewriteDoc).
+	if err := rewriteDoc(docPath, func(body string) (string, error) {
+		doc := wsingest.AppendPhaseDecision(body, wsingest.FormatStopDecisionLine(d.Seq, d.Question, answer))
+		if ans.Option == GuardOptionAllow && len(paths) > 0 {
+			widened, perr := mdfence.AddGuardAllow(doc, paths)
+			if perr != nil {
+				return "", fmt.Errorf("the guard block cannot take an allow list: %v", perr)
+			}
+			doc = widened
 		}
-		doc = widened
-	}
-	if err := wsingest.WriteDocAtomic(docPath, doc); err != nil {
-		return store.Decision{}, fmt.Errorf("write phase doc: %w", err)
+		return doc, nil
+	}); err != nil {
+		return store.Decision{}, err
 	}
 	ok, err := store.DecideDecision(db, d.ID, answer, now.UTC().Format(time.RFC3339))
 	if err != nil {

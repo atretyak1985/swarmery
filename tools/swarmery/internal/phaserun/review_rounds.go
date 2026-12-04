@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -211,14 +210,11 @@ func AnswerReviewDecision(db *sql.DB, taskID, phaseID int64, decisionID string, 
 	if note := strings.Join(strings.Fields(ans.Note), " "); note != "" {
 		answer += " — " + note
 	}
-	body, err := os.ReadFile(docPath)
-	if err != nil {
-		return store.Decision{}, fmt.Errorf("read phase doc: %w", err)
-	}
-	doc := wsingest.AppendPhaseDecision(string(body),
-		wsingest.FormatPhaseDecisionLine(d.Seq, store.DecisionSourceReview, d.Question, answer))
-	if err := wsingest.WriteDocAtomic(docPath, doc); err != nil {
-		return store.Decision{}, fmt.Errorf("write phase doc: %w", err)
+	if err := rewriteDoc(docPath, func(body string) (string, error) {
+		return wsingest.AppendPhaseDecision(body,
+			wsingest.FormatPhaseDecisionLine(d.Seq, store.DecisionSourceReview, d.Question, answer)), nil
+	}); err != nil {
+		return store.Decision{}, err
 	}
 	ok, err := store.DecideDecision(db, d.ID, answer, now.UTC().Format(time.RFC3339))
 	if err != nil {
