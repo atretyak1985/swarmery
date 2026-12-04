@@ -9,6 +9,9 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 )
 
 // defaultStepTimeout bounds a command/ai-prompt step when it sets no override
@@ -160,7 +163,7 @@ func (s *Service) execStep(ctx context.Context, r Routine, projectPath string, s
 			}
 			prompt = strings.ReplaceAll(prompt, PrevOutputPlaceholder, in)
 		}
-		out, err := s.Runner.Run(stepCtx, projectPath, prompt, step.Model)
+		out, err := s.runAIPrompt(stepCtx, r, projectPath, prompt, step.Model)
 		res.Output = clip(out, stepOutputCap)
 		if err != nil {
 			res.Status = classify(stepCtx, err)
@@ -198,6 +201,28 @@ func (s *Service) execStep(ctx context.Context, r Routine, projectPath string, s
 		res.Error = "unknown step type " + step.Type
 	}
 	return res, ""
+}
+
+// unpooledKey names a routine's ai-prompt session in the pool's unpooled list.
+func unpooledKey(routineID string) string { return "routines:" + routineID }
+
+// runAIPrompt spawns one ai-prompt session. With the Requests seam wired and a
+// runner that can take a budget (GrantedRunner), the session carries an
+// unpooled grant from the "default" profile and is listed under the pool's
+// unpooled sessions until the runner returns — on every exit: output, error,
+// timeout or a cancelled run. Otherwise it is Run, exactly as before the pool.
+func (s *Service) runAIPrompt(ctx context.Context, r Routine, cwd, prompt, model string) (string, error) {
+	gr, ok := s.Runner.(GrantedRunner)
+	if !ok || s.Requests == nil {
+		return s.Runner.Run(ctx, cwd, prompt, model)
+	}
+	req := s.Requests(poolcfg.KindDefault, nil)
+	req.Key = unpooledKey(r.ID)
+	g := runcore.UnpooledGrant(req)
+	if s.Slots != nil {
+		defer s.Slots.TrackUnpooled(g)()
+	}
+	return gr.RunGranted(ctx, cwd, prompt, model, &g)
 }
 
 // handOver is what the next step receives: the output verbatim (unlike clip, no
