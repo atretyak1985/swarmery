@@ -232,10 +232,11 @@ type Service struct {
 	planReviewMu        sync.Mutex
 	planReviewsInFlight map[int64]*planReviewFlight
 	// executing holds the phase ids (int64 → struct{}) whose executor owns the
-	// phase doc right now: set once the run slot is acquired and again before every
-	// settle continuation, cleared by the copy-back that returns the lent doc
-	// (returnDocNow) and, idempotently, by the run's defer. ExecutorInFlight reads
-	// it. The zero value works.
+	// phase doc right now: set once the run slot is acquired, held through settle's
+	// continuations (each resumes the executor on its lent copy), cleared by
+	// runAndHandle's stampRun — the point after the last copy-back — and,
+	// idempotently, by the run's defer or an admission refusal. ExecutorInFlight
+	// reads it. The zero value works.
 	executing sync.Map
 	// reverifyMu guards reverifyBranches: the run branches a re-verification
 	// (reverify.go) is grading right now. The run slot is keyed on the row id, and a
@@ -1032,7 +1033,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		return "", err
 	}
 
-	// The executor owns the phase doc from here until its lent copy is returned
+	// The executor owns the phase doc from here until the run's exit is stamped
 	// (ExecutorInFlight): set with the slot, so an answer can never slip in between
 	// the slot and the spawn. Every admission refusal below clears it with the slot.
 	s.executing.Store(phaseID, struct{}{})
@@ -2014,11 +2015,11 @@ func (s *Service) InFlight(phaseID int64) bool {
 }
 
 // ExecutorInFlight is the narrower InFlight: the run's EXECUTOR still owns the
-// phase doc — it is running (first turn or a settle continuation) and its lent
-// copy has not been returned over the workspace doc since. Once the doc is back,
-// the rest of the run (settle's decision, guard, review, verify, actuals) only
-// reads it or writes it under lockDoc, so an operator's answer to a phase
-// decision can land then without the next copy-back clobbering it.
+// phase doc — it is running, or settle may still resume it for a continuation
+// whose copy-back would overwrite the workspace doc. Once the run's exit state is
+// stamped, the rest of the run (guard, review, verify, actuals) only reads the
+// doc or writes it under lockDoc, so an operator's answer to a phase decision can
+// land then without a copy-back clobbering it.
 func (s *Service) ExecutorInFlight(phaseID int64) bool {
 	if !s.InFlight(phaseID) {
 		return false
