@@ -182,6 +182,12 @@ connectors), **Accounts** (your Claude accounts), **Notifications** (background
 toasts) and **Projects** (the project list). A project's own settings — pack toggles,
 archive, detach — are at `/p/<slug>/settings`.
 
+**Settings → Resources** is the shared resource pool every daemon-started run draws
+from: what is reserved and used right now, who holds it, the sessions the pool does
+not govern, recent refusals, and the settings themselves — the session cap, the
+test-worker and memory pools, each kind's share, the recommended preset and the
+change log. How the pool behaves is in the [resource pool guide](guide-resource-pool.md).
+
 ## Search from anywhere
 
 **⌘K** (Ctrl+K elsewhere) opens a palette that searches sessions, message text,
