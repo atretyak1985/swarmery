@@ -236,7 +236,7 @@ func (s *Service) admitOnRunBranchAbortable(phaseID int64, info phaseInfo, op ru
 	// The grant is not handed on yet: the judge spawns inside internal/verify,
 	// whose grant (Grant.Derive) is Phase 9's, under D-1.
 	_, cancel := context.WithCancel(context.Background())
-	releaseSlot, _, err := s.reserve(s.slotKey(phaseID), s.UUID(), poolcfg.KindVerify, cancel)
+	releaseSlot, _, err := s.reserve(s.slotKey(phaseID), s.UUID(), poolcfg.KindVerify, nil, cancel)
 	if err != nil {
 		cancel()
 		if errors.Is(err, runcore.ErrBusy) {

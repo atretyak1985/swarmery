@@ -183,6 +183,7 @@ func writePhaseStartRefusal(w http.ResponseWriter, err error) {
 	var noSlot *runcore.NoSlotError
 	var docModelErr *phaserun.DocModelError
 	var docEffortErr *phaserun.DocEffortError
+	var docResourcesErr *phaserun.DocResourcesError
 	var manualOnlyErr *phaserun.ManualOnlyError
 	var earliestErr *phaserun.NotYetEarliestError
 	var decisionErr *phaserun.DecisionUndecidedError
@@ -214,6 +215,17 @@ func writePhaseStartRefusal(w http.ResponseWriter, err error) {
 		writeConflictFields(w, codeDocEffortUnknown, docEffortErr.Error(), map[string]any{
 			"doc":      docEffortErr.Doc,
 			"declared": docEffortErr.Declared,
+		})
+	// The `**Resources:**` twin: an unparseable row (field "") or a value outside
+	// the daemon's bounds. Never clamped — the author edits the line.
+	case errors.As(err, &docResourcesErr):
+		writeConflictFields(w, codeDocResourcesInvalid, docResourcesErr.Error(), map[string]any{
+			"doc":      docResourcesErr.Doc,
+			"declared": docResourcesErr.Declared,
+			"field":    docResourcesErr.Field,
+			"value":    docResourcesErr.Value,
+			"min":      docResourcesErr.Min,
+			"max":      docResourcesErr.Max,
 		})
 	// The phase doc's own gates (phase-run outcomes plan, phase 3): a date that
 	// has not come, and criteria only a human can close. Nothing was started.

@@ -4,7 +4,10 @@ package wsingest
 // (forecast.go): a thing to show the author, never a thing that can refuse an
 // ingest or a run. The scan reports what the doc says; this judges it.
 
-import "log"
+import (
+	"fmt"
+	"log"
+)
 
 // PhaseDocLint is one thing wrong with a phase doc's header. Code is stable
 // (the lint's identity); Message says what to write.
@@ -16,6 +19,29 @@ type PhaseDocLint struct {
 // LintPhaseEffortMissing: the doc declares no `**Effort:**` header, so its run
 // takes the daemon's default effort instead of the depth the work needs.
 const LintPhaseEffortMissing = "phase_effort_missing"
+
+// LintPhaseResourcesInvalid: the doc's `**Resources:**` header does not parse
+// (ParseResourcesValue) — its run would be refused at start. Syntax only: the
+// bounds depend on the machine and are judged at start
+// (phaserun.resolveResources).
+const LintPhaseResourcesInvalid = "phase_resources_invalid"
+
+// ResourcesLint is the lint of one `**Resources:**` value: nil when it parses
+// (or the doc declares none). Shared by LintPhaseDoc and the phase payload so
+// both say the same words about the same row.
+func ResourcesLint(declared string) *PhaseDocLint {
+	if declared == "" {
+		return nil
+	}
+	if _, err := ParseResourcesValue(declared); err != nil {
+		return &PhaseDocLint{
+			Code: LintPhaseResourcesInvalid,
+			Message: fmt.Sprintf("`**Resources:** %s` does not parse: %v — write space-separated "+
+				"workers=<n> and/or mem=<n>[m|g], or remove the line to take the profile", declared, err),
+		}
+	}
+	return nil
+}
 
 // LintPhaseDoc reports what is wrong with ONE phase doc's header block.
 //
@@ -37,6 +63,9 @@ func LintPhaseDoc(md string) []PhaseDocLint {
 			Message: "no `**Effort:**` header (low | medium | high | xhigh) — the run falls back to the daemon's default effort; " +
 				"add the line beside `**Verify:**` / `**Review:**`",
 		})
+	}
+	if l := ResourcesLint(ParseResources(md)); l != nil {
+		out = append(out, *l)
 	}
 	return out
 }

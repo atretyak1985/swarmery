@@ -288,6 +288,12 @@ type Service struct {
 	// Slots.TryAcquire at the pool's default share, and the spawn carries no
 	// grant (the landed per-spawn budget), exactly as before the pool existed.
 	Requests func(kind string, override *runcore.Share) runcore.Request
+	// Pool is the live resource-settings snapshot (poolcfg.Resolver.Effective,
+	// wired by the daemon beside Requests). Start reads it to judge a phase doc's
+	// `**Resources:**` request against the daemon's bounds (resolveResources).
+	// nil — no pool wired — ignores the request with a log line: nothing reserves
+	// a share then, so there is nothing for it to override.
+	Pool func() poolcfg.Snapshot
 	// adoptPoll overrides runcore.AdoptPollInterval when > 0 (tests shrink it).
 	adoptPoll time.Duration
 	// QuotaCheck is the account-quota admission gate (runcore.CheckQuota), run
@@ -331,12 +337,15 @@ func (s *Service) slotKey(phaseID int64) string { return runcore.SlotKey(Engine,
 // on the TryAcquire path: that grant records no budget, and reading its zeros
 // as one would switch every rule off for the session — runcore's adoptedBudget
 // treats it the same way.
-func (s *Service) reserve(key, uuid, kind string, cancel context.CancelFunc) (release func(), grant *runcore.Grant, err error) {
+//
+// override is the share a phase doc asked for (resolveResources), already judged
+// inside the daemon's bounds; nil takes the kind's profile.
+func (s *Service) reserve(key, uuid, kind string, override *runcore.Share, cancel context.CancelFunc) (release func(), grant *runcore.Grant, err error) {
 	if s.Requests == nil {
 		release, err = s.Slots.TryAcquire(key, uuid, cancel)
 		return release, nil, err
 	}
-	req := s.Requests(kind, nil)
+	req := s.Requests(kind, override)
 	req.Key, req.UUID, req.Cancel = key, uuid, cancel
 	g, release, err := s.Slots.Reserve(req)
 	if err != nil {
@@ -657,6 +666,119 @@ func resolveEffort(choice, doc, docPath, routed string) (string, error) {
 	return claudeflags.Effort(effortEnv, DefaultEffort), nil
 }
 
+// Resource fields a DocResourcesError names.
+const (
+	ResourceFieldWorkers = "workers"
+	ResourceFieldMem     = "mem"
+)
+
+// minDocMemMB is the smallest memory share a phase doc may ask for, in MB.
+const minDocMemMB = 512
+
+// DocResourcesError: the phase DOC's `**Resources:**` row cannot be granted —
+// it does not parse, or one of its values is outside the daemon's bounds. The
+// twin of DocEffortError: a defect in the plan, refused at admission naming the
+// document, the value and the range, so nobody silently gets less than they
+// asked for. Never clamped.
+type DocResourcesError struct {
+	// Doc is the phase doc's absolute path.
+	Doc string
+	// Declared is the row's value, verbatim.
+	Declared string
+	// Field is the out-of-bounds key (ResourceFieldWorkers | ResourceFieldMem);
+	// "" when the row does not parse.
+	Field string
+	// Value is what the doc asks for that field (workers, or MB); Min..Max the
+	// range it must sit in. All 0 when the row does not parse.
+	Value, Min, Max int
+	// parseErr is the grammar's complaint when the row does not parse.
+	parseErr error
+}
+
+func (e *DocResourcesError) Error() string {
+	if e.parseErr != nil {
+		return fmt.Sprintf("phase doc %s declares **Resources:** %q, which does not parse: %v — fix the line in the doc",
+			e.Doc, e.Declared, e.parseErr)
+	}
+	unit := ""
+	if e.Field == ResourceFieldMem {
+		unit = " MB"
+	}
+	return fmt.Sprintf("phase doc %s declares **Resources:** %q, but %s must be between %d and %d%s — fix the line in the doc",
+		e.Doc, e.Declared, e.Field, e.Min, e.Max, unit)
+}
+
+// resolveResources judges a phase doc's `**Resources:**` request against the
+// daemon's bounds in snap and returns the share the run reserves instead of the
+// phase profile — nil when the doc declares nothing (or nothing that applies).
+//
+// A key the doc leaves out takes the phase profile's value. Bounds: workers
+// 1 … min(override.max_workers, pool.workers); mem 512 … min(override.max_mem_mb,
+// pool.mem_mb) MB. Outside them, or a row that does not parse, is a
+// *DocResourcesError — never clamped. A key whose pool rule is off
+// (WorkersOff / MemOff) reserves nothing either way: it is ignored, with one
+// log line naming what was ignored.
+func resolveResources(doc, docPath string, snap poolcfg.Snapshot) (*runcore.Share, error) {
+	declared := strings.TrimSpace(wsingest.ParseResources(doc))
+	if declared == "" {
+		return nil, nil
+	}
+	asked, err := wsingest.ParseResourcesValue(declared)
+	if err != nil {
+		return nil, &DocResourcesError{Doc: docPath, Declared: declared, parseErr: err}
+	}
+	p := snap.Share(poolcfg.KindPhase)
+	share := runcore.Share{Workers: p.Workers, MemMB: p.MemMB}
+	applied := false
+	var ignored []string
+	check := func(field string, v, lo, hi int) error {
+		if v < lo || v > hi {
+			return &DocResourcesError{Doc: docPath, Declared: declared, Field: field, Value: v, Min: lo, Max: hi}
+		}
+		return nil
+	}
+	if asked.Workers != nil {
+		if snap.WorkersOff {
+			ignored = append(ignored, "workers (the worker rule is off)")
+		} else {
+			if err := check(ResourceFieldWorkers, *asked.Workers, 1, min(snap.OverrideMaxWorkers, snap.PoolWorkers)); err != nil {
+				return nil, err
+			}
+			share.Workers, applied = *asked.Workers, true
+		}
+	}
+	if asked.MemMB != nil {
+		if snap.MemOff {
+			ignored = append(ignored, "mem (the memory rule is off)")
+		} else {
+			if err := check(ResourceFieldMem, *asked.MemMB, minDocMemMB, min(snap.OverrideMaxMemMB, snap.PoolMemMB)); err != nil {
+				return nil, err
+			}
+			share.MemMB, applied = *asked.MemMB, true
+		}
+	}
+	if len(ignored) > 0 {
+		log.Printf("phaserun: phase doc %s: **Resources:** %q: ignored %s", docPath, declared, strings.Join(ignored, ", "))
+	}
+	if !applied {
+		return nil, nil
+	}
+	return &share, nil
+}
+
+// docResources is resolveResources against the live pool settings. With no pool
+// wired nothing reserves a share, so a declaration has nothing to override: it
+// is ignored with a log line rather than refused.
+func (s *Service) docResources(doc, docPath string) (*runcore.Share, error) {
+	if s.Pool == nil || s.Requests == nil {
+		if declared := wsingest.ParseResources(doc); declared != "" {
+			log.Printf("phaserun: phase doc %s: **Resources:** %q ignored — no resource pool is wired", docPath, declared)
+		}
+		return nil, nil
+	}
+	return resolveResources(doc, docPath, s.Pool())
+}
+
 // Start admits a run for a phase: gates (single-flight, deps, doc, path), then
 // acquires a worktree, stamps run_state='running', and spawns the headless
 // executor. Returns the pre-generated session uuid so the caller answers 202
@@ -750,6 +872,13 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	if err != nil {
 		return "", err
 	}
+	// The doc's `**Resources:**` request, judged beside effort for the same
+	// reason: it reads the body, and a bad row must cost nothing — no account
+	// probe, no slot, no worktree, no stamp. nil = the kind's profile applies.
+	resources, err := s.docResources(string(doc), info.DocPath)
+	if err != nil {
+		return "", err
+	}
 	// The two doc-declared gates a run cannot get past by working (phase-run
 	// outcomes plan, phase 3): a date that has not come, and criteria only a human
 	// can close. Together they were 16 of the 24 repeated no-progress runs the
@@ -836,7 +965,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// runcore.Slots.TryAcquire's comment gives.
 	uuid := s.UUID()
 	ctx, cancel := context.WithCancel(context.Background())
-	releaseSlot, grant, err := s.reserve(s.slotKey(phaseID), uuid, poolcfg.KindPhase, cancel)
+	releaseSlot, grant, err := s.reserve(s.slotKey(phaseID), uuid, poolcfg.KindPhase, resources, cancel)
 	if err != nil {
 		cancel()
 		// ErrBusy is this phase already running — the sentinel the API already
