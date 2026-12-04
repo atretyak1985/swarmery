@@ -8,6 +8,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 )
 
 // Service owns the routines subsystem: durable store access, the 60s scheduler,
@@ -19,6 +21,16 @@ type Service struct {
 	Runner  Runner      // ai-prompt boundary
 	Tasks   TaskCreator // create-task boundary (nil ⇒ create-task steps error)
 	Enabled bool        // kill-switch (SWARMERY_ROUTINES); false ⇒ ticker never admits
+
+	// Requests sizes an ai-prompt step's session from the live resource
+	// settings (poolcfg.Snapshot.Request). Routines stay OUTSIDE the resource
+	// pool (D-1, three-engines-inherit): admission is still MaxConcurrent and the
+	// per-routine single flight, nothing else; the session is told the "default"
+	// profile's budget through an unpooled grant. nil: no budget, as before.
+	Requests func(kind string, override *runcore.Share) runcore.Request
+	// Slots lists a running ai-prompt session under the pool's unpooled sessions
+	// (runcore.Slots.TrackUnpooled). nil lists nothing.
+	Slots *runcore.Slots
 
 	now func() time.Time // clock seam
 	Go  func(func())     // async-spawn seam (nil ⇒ real `go`), mirrors dispatch.Go

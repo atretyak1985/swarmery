@@ -39,6 +39,11 @@ type RunSpec struct {
 	// Each becomes one path-confined Edit rule of the allow-list; nothing else,
 	// the primary checkout included, is writable. Empty: nothing is.
 	WritableDirs []string
+	// Grant is handed to runcore.Spec.Grant: the session's test-worker, memory
+	// and command-time budget. A planner run stays OUTSIDE the resource pool
+	// (D-1, three-engines-inherit), so this is an unpooled grant built from the
+	// "planning" profile (Service.runGrant). nil keeps the landed per-spawn budget.
+	Grant *runcore.Grant
 }
 
 // AllowedTools is the planner's --allowedTools for a run that may write under
@@ -228,6 +233,8 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		// admitted estate ⇒ "" ⇒ no flag, argv byte-identical to before.
 		SettingsFile: runsettings.Compose("planning", resolution, runsettings.Inputs{}),
 		Timeout:      timeout,
+		// The session budget (env + watchdog) the unpooled grant fixed.
+		Grant: spec.Grant,
 		// Bin left nil: runcore resolves through claudebin by default (launchd's
 		// minimal PATH omits npm/homebrew, so a bare lookup would miss).
 	})

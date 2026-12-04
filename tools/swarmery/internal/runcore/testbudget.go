@@ -191,6 +191,19 @@ func GrantSessionBudget(g Grant) SessionBudget {
 	return b
 }
 
+// GrantEnv is env with g's session budget applied the way a runcore spawn
+// applies it (SessionBudget.Env with the installed CPU-cap preload). For a seam
+// that builds its own exec.Cmd instead of spawning through ClaudeRunner.Start —
+// the routines' ai-prompt runner — so its session is told the same budget a
+// Spec.Grant would carry. nil g returns env unchanged: such a seam had no
+// budget layer before grants and keeps none without one.
+func GrantEnv(env []string, g *Grant) []string {
+	if g == nil {
+		return env
+	}
+	return GrantSessionBudget(*g).Env(env, capFilePath())
+}
+
 // spawnBudget is the budget one spawn runs under: its grant's when it carries
 // one, otherwise the landed per-spawn resolution, untouched.
 func spawnBudget(g *Grant) SessionBudget {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procfind"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procgroup"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
@@ -83,7 +84,48 @@ type Service struct {
 	// session uuid. nil ⇒ a ps scan (procfind). Test seam.
 	FindRun func(sessionUUID string) (int, bool)
 
+	// Requests sizes a board task's verifier session from the live resource
+	// settings (poolcfg.Snapshot.Request, the same seam the three engines hold).
+	// Under the pool's D-1 answer (three-engines-inherit) task auto-verify stays
+	// OUTSIDE the pool: the session is told the "verify" profile's budget through
+	// an unpooled grant and reserves nothing — its own cap (sem, Cfg.Concurrency)
+	// is the only admission. nil keeps the landed per-spawn budget (every unit
+	// test that never wires it). A phase stage never reads it: it arrives with a
+	// grant derived from the phase's reservation (Target.Grant).
+	Requests func(kind string, override *runcore.Share) runcore.Request
+	// Slots lists an unpooled verifier session in the pool's status
+	// (runcore.Slots.TrackUnpooled) for as long as it runs. nil lists nothing.
+	Slots *runcore.Slots
+
 	sem chan struct{} // verification concurrency cap (Cfg.Concurrency)
+}
+
+// unpooledKeyPrefix names a board task's verifier in the pool's unpooled list:
+// "verify:" + the target key ("verify:task:12").
+const unpooledKeyPrefix = "verify:"
+
+// runGrant is the grant one verifier spawn carries, and the untrack that ends
+// its listing. A target with its own grant (a phase stage) spawns on a copy of
+// it stamped with the run's uuid and is not listed — it reserves nothing and
+// its parent is already a holder. A board task with the Requests seam wired
+// gets an unpooled grant from the "verify" profile, listed while it runs.
+// Anything else spawns grant-less, exactly as before the pool.
+func (s *Service) runGrant(t Target, uuid string) (*runcore.Grant, func()) {
+	if t.Grant != nil {
+		g := *t.Grant
+		g.UUID = uuid
+		return &g, func() {}
+	}
+	if t.TaskID == 0 || s.Requests == nil {
+		return nil, func() {}
+	}
+	req := s.Requests(poolcfg.KindVerify, nil)
+	req.Key, req.UUID = unpooledKeyPrefix+t.Key, uuid
+	g := runcore.UnpooledGrant(req)
+	if s.Slots == nil {
+		return &g, func() {}
+	}
+	return &g, s.Slots.TrackUnpooled(g)
 }
 
 // NewService builds a verifier. The caller wires DB, Cfg, Run (ClaudeRunner),
@@ -365,6 +407,12 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 		// ExtraDenied (a phase target's lent-doc Read rules) rides the same flag.
 		DisallowedTools: append(DaemonDenyPatterns(s.Cfg.DaemonPort), t.ExtraDenied...),
 	}
+	// The session budget: derived from the phase's reservation for a phase
+	// stage, unpooled for a board task (listed until this run — and its verdict
+	// retry, which copies the spec — has finished).
+	grant, untrack := s.runGrant(t, uuid)
+	defer untrack()
+	spec.Grant = grant
 	s.recordInputs(runID, t.Inputs, spec, base)
 	run, rerr := s.Run.Run(ctx, spec)
 	if rerr != nil {
@@ -450,6 +498,7 @@ func (s *Service) VerifyPhase(ctx context.Context, req runcore.PhaseVerifyReques
 		ProjectPath:  req.ProjectPath,
 		ExtraDenied:  req.ExtraDenied,
 		Inputs:       req.Inputs,
+		Grant:        req.Grant,
 		Strictness:   StrictnessFromMode(req.Mode),
 		// The row may have been re-keyed (archive, doc rename) while grading ran;
 		// stampPhaseVerdict follows the run branch onto its successor.

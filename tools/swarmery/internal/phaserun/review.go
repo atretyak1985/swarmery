@@ -703,6 +703,9 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 		// runs a command), on the reviewers' own knob.
 		AllowedTools:  verify.ReadOnlyTools(),
 		PermissionEnv: verify.ReviewPermEnv,
+		// Inside the phase's reservation — the run's own slot, or the one a
+		// repeated review was admitted with — still held here (stageGrant).
+		Grant: s.stageGrant(phaseID, o.sessionUUID),
 	}
 	log.Printf("phaserun: phase=%d reviewing worktree=%q", phaseID, acq.Path)
 	// context.Background(): the run's own context is already cancelled (the defer's

@@ -15,6 +15,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
@@ -488,9 +489,16 @@ func (s *Service) planReview(taskID, phaseID int64, key string, branches []planB
 		AllowedTools:    verify.ReadOnlyTools(), // see review(): dontAsk, read tools only
 		PermissionEnv:   verify.ReviewPermEnv,
 	}
+	// Outside the pool: unlike the phase review, this one runs AFTER every
+	// phase's slot is released (maybePlanReview fires last), so there is no
+	// reservation to derive from. It carries the "verify" profile's budget and
+	// is listed under the pool's unpooled sessions while it runs.
+	var untrack func()
+	spec.Grant, untrack = s.unpooledGrant(poolcfg.KindVerify, planReviewUnpooledKey(taskID), o.sessionUUID)
 	log.Printf("phaserun: task=%d plan branch review in worktree=%q (%d files over %d branch(es))",
 		taskID, acq.Path, total, len(branches))
 	run, rerr := s.Review.Run(context.Background(), spec)
+	untrack()
 
 	o.treeAfter, err = s.worktreeFingerprint(acq.Path)
 	if err != nil {
