@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
@@ -84,9 +85,18 @@ type Decision struct {
 	Question string
 	Trigger  string // an agent-declared stop's trigger
 	Options  []Option
+	// Needs are an access-error stop's `needs:` with their done state, in the
+	// stored order (Need.Index); nil for every other decision.
+	Needs []Need
 	// Href is where a plan decision is taken (its planning turn), "" otherwise.
 	Href  string
 	Since string
+}
+
+// accessMissing reports whether d is an open access-error stop that listed at
+// least one need — the access-missing blocker rather than decision-open.
+func (d *Decision) accessMissing() bool {
+	return d != nil && d.Source == DecisionSourceStop && d.Trigger == mdfence.StopTriggerAccessError && len(d.Needs) > 0
 }
 
 // Dep is one dependency blocker, as phasediag reported it.
@@ -270,6 +280,7 @@ func loadDecision(db *sql.DB, taskID, phaseID int64) (*Decision, error) {
 		d.Options = decisionOptions(d.Source, optJSON, guardJSON)
 		if st := phaserun.StopFromJSON(guardJSON); st != nil {
 			d.Trigger = st.Trigger
+			d.Needs = needsOf(st.Needs)
 		}
 		return &d, nil
 	case !errors.Is(err, sql.ErrNoRows):
@@ -291,6 +302,19 @@ func loadDecision(db *sql.DB, taskID, phaseID int64) (*Decision, error) {
 		}
 	}
 	return plan, nil
+}
+
+// needsOf is the stored needs as the restore-access action shows them.
+func needsOf(stored []phaserun.AccessNeed) []Need {
+	if len(stored) == 0 {
+		return nil
+	}
+	out := make([]Need, 0, len(stored))
+	for i, n := range stored {
+		out = append(out, Need{Index: i, Kind: n.Kind, Label: n.Label, Command: n.Command, Ref: n.Ref,
+			Done: n.Done(), DoneBy: n.DoneBy, Note: n.Note})
+	}
+	return out
 }
 
 // decisionOptions are a decision's answers: an agent-declared stop's own options

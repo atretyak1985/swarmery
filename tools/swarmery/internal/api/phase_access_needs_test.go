@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasestate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
@@ -60,6 +61,18 @@ func TestAccessNeedEndpoint(t *testing.T) {
 	base := srv.URL + "/api/epics/" + strconv.FormatInt(alphaTask, 10) + "/phases/" + strconv.FormatInt(alphaPhase, 10) +
 		"/decisions/"
 	need := func(i string) string { return base + d.DecisionID + "/needs/" + i }
+
+	// The queue lists the phase as access-missing, its state carrying the needs.
+	var held []needsYouItem
+	for _, it := range getNeedsYou(t, srv.URL+"/api/needs-you").Items {
+		if it.State != nil && it.State.Blocker.Code == phasestate.CodeAccessMissing {
+			held = append(held, it)
+		}
+	}
+	if len(held) != 1 || held[0].Phase.PhaseID != alphaPhase || held[0].State.Next.ID != phasestate.ActionRestoreAccess ||
+		len(held[0].State.Next.Needs) != 3 || held[0].Preview == "" {
+		t.Fatalf("access-missing items = %+v", held)
+	}
 
 	// 404s: unknown phase of the plan, unknown decision, unknown index.
 	other := srv.URL + "/api/epics/" + strconv.FormatInt(alphaTask, 10) + "/phases/" + strconv.FormatInt(betaPhase, 10) +

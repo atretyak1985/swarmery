@@ -24,6 +24,7 @@ import (
 // UI renders these and the action routes are tested against them.
 const (
 	CodeRunning        = "running"
+	CodeAccessMissing  = "access-missing"
 	CodeDecisionOpen   = "decision-open"
 	CodeDeps           = "deps"
 	CodeVerifyFailed   = "verify-failed"
@@ -41,12 +42,16 @@ const (
 	ActionRun            = "run"
 	ActionRetry          = "retry"
 	ActionAnswerDecision = "answer-decision"
-	ActionPushPR         = "push-pr"
-	ActionOpenPR         = "open-pr"
-	ActionMergePR        = "merge-pr"
-	ActionClosePhase     = "close-phase"
-	ActionManualTick     = "manual-tick"
-	ActionWait           = "wait"
+	// ActionRestoreAccess: an access-error stop listed what a human has to do
+	// (Action.Needs); the operator does it and marks each need done — the last
+	// mark answers the stop access-restored, and retry follows.
+	ActionRestoreAccess = "restore-access"
+	ActionPushPR        = "push-pr"
+	ActionOpenPR        = "open-pr"
+	ActionMergePR       = "merge-pr"
+	ActionClosePhase    = "close-phase"
+	ActionManualTick    = "manual-tick"
+	ActionWait          = "wait"
 )
 
 // Wait codes — what a disabled action waits on.
@@ -114,8 +119,31 @@ type Action struct {
 	// Href is where the action happens off the dashboard: the change request
 	// (merge-pr) or a plan decision's planning turn (answer-decision).
 	Href string `json:"href,omitempty"`
-	// Options are the answers an answer-decision offers.
+	// Options are the answers an answer-decision offers — and, on
+	// restore-access, the agent's options for answering the stop otherwise.
 	Options []Option `json:"options,omitempty"`
+	// Needs are what a restore-access asks the operator to do, with whether
+	// each is done.
+	Needs []Need `json:"needs,omitempty"`
+}
+
+// Need is one thing an access-error stop says a human has to do
+// (phaserun.AccessNeed), as the restore-access action shows it. Index is what
+// the mark endpoint (POST …/decisions/{id}/needs/{index}) addresses.
+type Need struct {
+	Index int    `json:"index"`
+	Kind  string `json:"kind"` // login | operator-check | external
+	Label string `json:"label"`
+	// Command is the login command the operator runs themself — the daemon
+	// never executes it.
+	Command string `json:"command,omitempty"`
+	// Ref is an external need's change-request URL.
+	Ref  string `json:"ref,omitempty"`
+	Done bool   `json:"done"`
+	// DoneBy is operator | provider once done.
+	DoneBy string `json:"doneBy,omitempty"`
+	// Note is what the operator saw (an operator-check).
+	Note string `json:"note,omitempty"`
 }
 
 // Wait names what a disabled action waits on.
@@ -258,7 +286,24 @@ func candidates(f Facts) []candidate {
 	// work being built on a guess and says nothing about finished work. The
 	// phase's own stop or review decision is about this run's work, so it holds
 	// whatever is open.
-	if d := f.Decision; d != nil && (d.Source != DecisionSourcePlan || needsRun) {
+	// An access-error stop that listed what a human has to do is not a question
+	// to answer but a list to work through: access-missing replaces the
+	// decision-open of the same decision. Without needs it stays a decision.
+	if d := f.Decision; d.accessMissing() {
+		params := map[string]any{"decisionId": d.ID, "source": d.Source, "trigger": d.Trigger}
+		if d.Question != "" {
+			params["question"] = d.Question
+		}
+		open := 0
+		for _, n := range d.Needs {
+			if !n.Done {
+				open++
+			}
+		}
+		params["needsOpen"] = open
+		add(Blocker{Code: CodeAccessMissing, Params: params, Since: d.Since},
+			&Action{ID: ActionRestoreAccess, Enabled: true, Options: d.Options, Needs: d.Needs})
+	} else if d != nil && (d.Source != DecisionSourcePlan || needsRun) {
 		params := map[string]any{"decisionId": d.ID, "source": d.Source}
 		if d.Trigger != "" {
 			params["trigger"] = d.Trigger
@@ -339,7 +384,14 @@ func candidates(f Facts) []candidate {
 		if open := f.autoOpen(); open > 0 {
 			params["open"] = open
 		}
-		add(Blocker{Code: CodeNotStarted, Params: nilIfEmpty(params)}, &Action{ID: ActionRun, Enabled: true})
+		// A phase whose blocked run was answered continues on its own branch:
+		// that is a retry of the stopped run (phasediag: "Retry continues on …"),
+		// not a fresh run.
+		next := &Action{ID: ActionRun, Enabled: true}
+		if f.BranchContinues {
+			next = &Action{ID: ActionRetry, Enabled: true}
+		}
+		add(Blocker{Code: CodeNotStarted, Params: nilIfEmpty(params)}, next)
 	}
 
 	if f.done() {
