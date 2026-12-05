@@ -3,6 +3,8 @@ package mdfence
 import (
 	"errors"
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -176,5 +178,146 @@ func TestLiteralRepoPath(t *testing.T) {
 		if LiteralRepoPath(p) {
 			t.Errorf("LiteralRepoPath(%q) = true, want false", p)
 		}
+	}
+}
+
+// stopOut wraps a yaml body in the fenced block an executor's reply carries.
+func stopOut(body string) string { return "PHASE BLOCKED\n\n```yaml\n" + body + "```\n" }
+
+const accessOptions = `options:
+  - id: wait-for-access
+    label: I will restore the access
+    consequence: the next run repeats the checks
+  - id: drop-checks
+    label: Skip these checks
+    consequence: the criteria stay open
+`
+
+func TestParseStopNeedsAccessError(t *testing.T) {
+	st, err := ParseStop(stopOut(`kind: stop
+trigger: access-error
+reason: AWS SSO session expired
+needs:
+  - kind: login
+    label: AWS SSO login for the billing account
+    command: aws sso login --profile billing-prod
+  - kind: operator-check
+    label: "Confirm max_connections\n  on the prod DB"
+  - kind: external
+    label: PR 114 must be merged
+    ref: https://github.com/acme/widgets/pull/114
+` + accessOptions))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []StopNeed{
+		{Kind: StopNeedLogin, Label: "AWS SSO login for the billing account", Command: "aws sso login --profile billing-prod"},
+		{Kind: StopNeedOperatorCheck, Label: "Confirm max_connections on the prod DB"},
+		{Kind: StopNeedExternal, Label: "PR 114 must be merged", Ref: "https://github.com/acme/widgets/pull/114"},
+	}
+	if !reflect.DeepEqual(st.Needs, want) {
+		t.Fatalf("Needs =\n%+v\nwant\n%+v", st.Needs, want)
+	}
+	if len(st.Flags) != 0 {
+		t.Fatalf("flags = %q, want none", st.Flags)
+	}
+}
+
+func TestParseStopNeedsOnlyForAccessError(t *testing.T) {
+	st, err := ParseStop(stopOut(`kind: stop
+trigger: out-of-scope
+reason: the fix lives in another package
+needs:
+  - kind: login
+    label: log in
+` + accessOptions))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Needs) != 0 {
+		t.Fatalf("Needs = %+v, want none under out-of-scope", st.Needs)
+	}
+	if want := []string{LintStopNeedsInvalid}; !reflect.DeepEqual(st.Flags, want) {
+		t.Fatalf("flags = %q, want %q", st.Flags, want)
+	}
+}
+
+func TestParseStopNeedsInvalidDropped(t *testing.T) {
+	long := strings.Repeat("x", MaxStopNeedCommand+1)
+	for name, need := range map[string]string{
+		"unknown kind":          "  - kind: sudo\n    label: give me root\n",
+		"no label":              "  - kind: login\n",
+		"command on check":      "  - kind: operator-check\n    label: look\n    command: psql prod\n",
+		"command too long":      "  - kind: login\n    label: log in\n    command: " + long + "\n",
+		"multi-line command":    "  - kind: login\n    label: log in\n    command: \"aws sso login\\nrm -rf /\"\n",
+		"tab in command":        "  - kind: login\n    label: log in\n    command: \"aws\\tsso\"\n",
+		"bidi in command":       "  - kind: login\n    label: log in\n    command: \"aws ‮ sso\"\n",
+		"external without ref":  "  - kind: external\n    label: wait for PR\n",
+		"external http ref":     "  - kind: external\n    label: wait for PR\n    ref: http://github.com/a/b/pull/1\n",
+		"external relative ref": "  - kind: external\n    label: wait for PR\n    ref: /a/b/pull/1\n",
+		"external userinfo":     "  - kind: external\n    label: wait for PR\n    ref: https://u:p@github.com/a/b/pull/1\n",
+		"ref on login":          "  - kind: login\n    label: log in\n    ref: https://example.com/login\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			st, err := ParseStop(stopOut("kind: stop\ntrigger: access-error\nreason: no access\nneeds:\n" +
+				need + "  - kind: operator-check\n    label: keep me\n" + accessOptions))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := []StopNeed{{Kind: StopNeedOperatorCheck, Label: "keep me"}}; !reflect.DeepEqual(st.Needs, want) {
+				t.Fatalf("Needs = %+v, want only the valid entry", st.Needs)
+			}
+			if want := []string{LintStopNeedsInvalid}; !reflect.DeepEqual(st.Flags, want) {
+				t.Fatalf("flags = %q, want %q", st.Flags, want)
+			}
+		})
+	}
+}
+
+func TestParseStopNeedsCapped(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < MaxStopNeeds+2; i++ {
+		b.WriteString("  - kind: operator-check\n    label: check " + strconv.Itoa(i) + "\n")
+	}
+	st, err := ParseStop(stopOut("kind: stop\ntrigger: access-error\nreason: no access\nneeds:\n" + b.String() + accessOptions))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Needs) != MaxStopNeeds || st.Needs[MaxStopNeeds-1].Label != "check 7" {
+		t.Fatalf("Needs = %+v, want the first %d", st.Needs, MaxStopNeeds)
+	}
+	if want := []string{LintStopNeedsInvalid}; !reflect.DeepEqual(st.Flags, want) {
+		t.Fatalf("flags = %q, want %q", st.Flags, want)
+	}
+}
+
+func TestParseStopNeedsWrongShapeUnparsable(t *testing.T) {
+	_, err := ParseStop(stopOut("kind: stop\ntrigger: access-error\nreason: x\nneeds: log in please\n" + accessOptions))
+	var pe *ParseError
+	if !errors.As(err, &pe) || pe.Kind != ErrUnparsable {
+		t.Fatalf("err = %v, want ErrUnparsable", err)
+	}
+}
+
+// access-restored is the daemon's answer to a stop whose needs are all done: an
+// agent cannot offer it, as it cannot offer `other`.
+func TestParseStopAccessRestoredReserved(t *testing.T) {
+	st, err := ParseStop(stopOut(`kind: stop
+trigger: access-error
+reason: no access
+options:
+  - id: access-restored
+    label: pretend it is back
+  - id: drop-checks
+    label: skip
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Options[0].ID != "option-1" {
+		t.Fatalf("option id = %q, want it renamed", st.Options[0].ID)
+	}
+	if want := []string{LintStopOptionInvalid}; !reflect.DeepEqual(st.Flags, want) {
+		t.Fatalf("flags = %q, want %q", st.Flags, want)
 	}
 }
