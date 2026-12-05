@@ -57,6 +57,10 @@ export const XTerm = forwardRef<
      * over `cwd`/`account` (see {@link termWsUrlFor}).
      */
     ptyId?: string | undefined;
+    /** The tab's own name, told to the daemon so its terminal list can show it. */
+    label?: string | undefined;
+    /** The Claude Code session uuid this tab runs, told to the daemon likewise. */
+    claudeSession?: string | undefined;
     /** A command typed into the shell (followed by Enter) once the PTY connects. */
     initialInput?: string | undefined;
     /**
@@ -77,7 +81,7 @@ export const XTerm = forwardRef<
     onHello?: (id: string) => void;
   }
 >(
-  function XTerm({ cwd, account, ptyId, initialInput, initialText, fontSize, onStatus, onHello }, ref): JSX.Element {
+  function XTerm({ cwd, account, ptyId, label, claudeSession, initialInput, initialText, fontSize, onStatus, onHello }, ref): JSX.Element {
     const { t } = useLingui();
     // Read at close time, so the line follows the current locale.
     const tRef = useRef(t);
@@ -138,7 +142,7 @@ export const XTerm = forwardRef<
       // cwd/account below: a hello frame sets it on the tab AFTER this socket
       // is already open (see onmessage), and that must never tear this one
       // down and reconnect — only the NEXT mount (a reload, a remount) reattaches.
-      const ws = new WebSocket(termWsUrlFor({ ptyId, cwd, account }), wsProtocols());
+      const ws = new WebSocket(termWsUrlFor({ ptyId, cwd, account, label, session: claudeSession }), wsProtocols());
       ws.binaryType = 'arraybuffer';
       wsRef.current = ws;
       let opened = false;

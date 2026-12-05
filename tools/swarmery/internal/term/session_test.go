@@ -912,3 +912,27 @@ func TestDetachGraceAccessorReportsEffectiveValue(t *testing.T) {
 		t.Errorf("DetachGrace() = %v, want 90s", got)
 	}
 }
+
+// TestListReportsClaudeSessionAndLastActivity proves List() carries the Claude
+// session uuid a client launched in the PTY and a non-zero last-activity time,
+// which the too-many overlay uses to tell terminals apart.
+func TestListReportsClaudeSessionAndLastActivity(t *testing.T) {
+	st := &stubStarter{exitOnSIGHUP: true}
+	m := NewManager(Config{starter: st, Shell: "/stub"})
+	s, err := m.StartWithMeta("/tmp/proj", nil, 80, 24, "claude", "0b9f2c1e-7a34-4d58-9e61-3f2a8c5d7b10")
+	if err != nil {
+		t.Fatalf("StartWithMeta: %v", err)
+	}
+	defer s.Close()
+
+	infos := m.List()
+	if len(infos) != 1 {
+		t.Fatalf("List() = %d entries, want 1", len(infos))
+	}
+	if got := infos[0].ClaudeSession; got != "0b9f2c1e-7a34-4d58-9e61-3f2a8c5d7b10" {
+		t.Errorf("ClaudeSession = %q, want the uuid passed to StartWithMeta", got)
+	}
+	if infos[0].LastActiveAt.IsZero() {
+		t.Error("LastActiveAt is zero for a freshly started session")
+	}
+}

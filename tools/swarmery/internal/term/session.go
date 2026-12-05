@@ -136,12 +136,19 @@ type Resize struct {
 // Info is the read-only snapshot Manager.List reports for one Session — what
 // the dashboard shows to let the operator pick a PTY to reattach.
 type Info struct {
-	ID         string
-	Cwd        string
-	Label      string
-	StartedAt  time.Time
-	Attached   bool
-	DetachedAt time.Time
+	ID    string
+	Cwd   string
+	Label string
+	// ClaudeSession is the Claude Code session uuid the client launched in
+	// this PTY, empty for a plain shell. It lets the dashboard name the
+	// terminal by its conversation instead of by "claude".
+	ClaudeSession string
+	StartedAt     time.Time
+	// LastActiveAt is the last time anything moved through the PTY (output,
+	// keystrokes or a resize).
+	LastActiveAt time.Time
+	Attached     bool
+	DetachedAt   time.Time
 	// Foreground is the comm of the process group in the PTY's foreground,
 	// empty when that is the shell itself (nothing distinct is running).
 	Foreground string
@@ -211,10 +218,12 @@ func (r *ringBuffer) snapshot() []byte {
 type Session struct {
 	// ID, Cwd, Label and StartedAt are set once at construction and never
 	// change, so they need no lock to read.
-	ID        string
-	Cwd       string
-	Label     string
-	StartedAt time.Time
+	ID    string
+	Cwd   string
+	Label string
+	// ClaudeSession: see Info.ClaudeSession.
+	ClaudeSession string
+	StartedAt     time.Time
 
 	pty  ptyFile
 	proc process
@@ -347,6 +356,9 @@ func (s *Session) info() Info {
 		Attached:   attached,
 		DetachedAt: detachedAt,
 		Foreground: foregroundComm(s.proc),
+
+		ClaudeSession: s.ClaudeSession,
+		LastActiveAt:  s.idleSince(),
 	}
 }
 
@@ -733,6 +745,12 @@ func (m *Manager) Start(cwd string, env []string, cols, rows uint16) (*Session, 
 // StartWithLabel is Start plus a client-supplied Label (trimmed to
 // maxLabelRunes) shown alongside Cwd in Manager.List.
 func (m *Manager) StartWithLabel(cwd string, env []string, cols, rows uint16, label string) (*Session, error) {
+	return m.StartWithMeta(cwd, env, cols, rows, label, "")
+}
+
+// StartWithMeta is StartWithLabel plus the Claude Code session uuid the client
+// launches in the PTY (empty for a plain shell), reported back through List.
+func (m *Manager) StartWithMeta(cwd string, env []string, cols, rows uint16, label, claudeSession string) (*Session, error) {
 	if cols == 0 {
 		cols = 80
 	}
@@ -762,6 +780,7 @@ func (m *Manager) StartWithLabel(cwd string, env []string, cols, rows uint16, la
 		ID:                   id,
 		Cwd:                  cwd,
 		Label:                trimLabel(label),
+		ClaudeSession:        claudeSession,
 		StartedAt:            m.now(),
 		pty:                  f,
 		proc:                 proc,

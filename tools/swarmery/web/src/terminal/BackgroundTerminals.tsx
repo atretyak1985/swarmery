@@ -18,6 +18,26 @@ export function relativeCwd(cwd: string, projectPath: string): string {
   return cwd.startsWith(prefix) ? cwd.slice(prefix.length) : cwd;
 }
 
+/**
+ * A path shortened to its last `keep` segments behind a leading "…/", so rows
+ * stay narrow yet say where the terminal really is. The full path is the
+ * row's tooltip.
+ */
+export function tailPath(path: string, keep = 2): string {
+  const parts = path.split('/').filter((p) => p !== '');
+  return parts.length <= keep ? path : `…/${parts.slice(-keep).join('/')}`;
+}
+
+/**
+ * Where a row's terminal sits: the cwd relative to its project root, or — when
+ * it IS the root ("."), which tells rows apart from none — the real folder's
+ * tail. Paths outside the project (or long worktree ones) are shortened.
+ */
+export function shortCwd(cwd: string, projectPath: string): string {
+  const rel = relativeCwd(cwd, projectPath);
+  return tailPath(rel === '.' ? cwd : rel);
+}
+
 /** Whole minutes between `iso` and `now` (never negative — clock skew clamps to 0). */
 function minutesSince(iso: string, now: number): number {
   const then = Date.parse(iso);
@@ -59,16 +79,33 @@ function DetachedMeta({
   );
 }
 
+/** One row's "last activity" fragment: how long ago anything moved in its PTY. */
+function ActiveMeta({ lastActiveAt, now }: { lastActiveAt: string; now: number }): JSX.Element {
+  const min = minutesSince(lastActiveAt, now);
+  if (min < 1) return <Trans>active just now</Trans>;
+  if (min < 60) return <Trans>active {min} min ago</Trans>;
+  const hours = Math.floor(min / 60);
+  if (hours < 48) return <Trans>active {hours} h ago</Trans>;
+  const days = Math.floor(hours / 24);
+  return <Trans>active {days} d ago</Trans>;
+}
+
 /**
- * One session row's label: the run DTO carries no human title, so this is the
- * best the dock can show without guessing — the daemon's own label (set by
- * whichever surface started the PTY), else the foreground process, else a
- * generic "shell".
+ * One session row's name, most telling first: the title of the Claude Code
+ * session it runs (a dashboard rename included), else the daemon's own label
+ * (the tab's name, set by whichever surface started the PTY), else the
+ * foreground process. Undefined when the daemon knows none of them.
  */
+function rowName(s: DockTermSession): string | undefined {
+  for (const name of [s.sessionTitle, s.label, s.foreground]) {
+    if (name !== undefined && name !== '') return name;
+  }
+  return undefined;
+}
+
+/** The row's visible name; a generic "shell" when nothing names it. */
 function rowLabel(s: DockTermSession): string | JSX.Element {
-  if (s.label !== undefined && s.label !== '') return s.label;
-  if (s.foreground !== undefined && s.foreground !== '') return s.foreground;
-  return <Trans>shell</Trans>;
+  return rowName(s) ?? <Trans>shell</Trans>;
 }
 
 /**
@@ -127,7 +164,7 @@ export function TermSessionList({
         };
         return (
           <li key={s.id} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-surface2">
-            <span className="min-w-0 flex-1 truncate">
+            <span className="min-w-0 flex-1 break-words">
               {showProject && s.project !== undefined && s.project !== '' && (
                 <span data-testid="term-session-project" className="text-ink-dim">
                   {s.project}
@@ -135,11 +172,11 @@ export function TermSessionList({
                 </span>
               )}
               <span className="text-ink">{rowLabel(s)}</span>
-              <span className="text-ink-faint">
+              <span className="text-ink-faint" title={s.cwd}>
                 {' · '}
-                {relativeCwd(s.cwd, s.projectPath !== undefined && s.projectPath !== '' ? s.projectPath : projectPath)}
+                {shortCwd(s.cwd, s.projectPath !== undefined && s.projectPath !== '' ? s.projectPath : projectPath)}
               </span>
-              {s.foreground !== undefined && s.foreground !== '' && s.label !== undefined && s.label !== '' && (
+              {s.foreground !== undefined && s.foreground !== '' && s.foreground !== rowName(s) && (
                 <span className="text-ink-faint"> · {s.foreground}</span>
               )}
               {openHere ? (
@@ -160,6 +197,12 @@ export function TermSessionList({
                     <DetachedMeta detachedAt={s.detachedAt} closesAt={s.closesAt} now={now} />
                   </span>
                 )
+              )}
+              {s.lastActiveAt !== undefined && s.lastActiveAt !== '' && (
+                <span data-testid="term-session-activity" className="text-ink-faint">
+                  {' · '}
+                  <ActiveMeta lastActiveAt={s.lastActiveAt} now={now} />
+                </span>
               )}
             </span>
             {onAttach !== undefined && (canAttach === undefined || canAttach(s)) && (
@@ -196,7 +239,5 @@ export function TermSessionList({
 
 /** Plain-text row label for an aria-label (which can't hold the `<Trans>` JSX above). */
 function rowLabelText(s: DockTermSession): string {
-  if (s.label !== undefined && s.label !== '') return s.label;
-  if (s.foreground !== undefined && s.foreground !== '') return s.foreground;
-  return 'shell';
+  return rowName(s) ?? 'shell';
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -26,6 +27,14 @@ import (
 // Returns the server plus the two allow-listed paths (a project root, a live
 // task worktree) it seeded.
 func termTestServer(t *testing.T) (srv *httptest.Server, projectDir, worktreeDir string) {
+	t.Helper()
+	srv, _, projectDir, worktreeDir = termTestServerDB(t)
+	return srv, projectDir, worktreeDir
+}
+
+// termTestServerDB is termTestServer that also hands back the store, for tests
+// that seed rows the terminal list reads (a session's title).
+func termTestServerDB(t *testing.T) (srv *httptest.Server, db *sql.DB, projectDir, worktreeDir string) {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
@@ -74,7 +83,7 @@ func termTestServer(t *testing.T) (srv *httptest.Server, projectDir, worktreeDir
 	}
 	srv = httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return srv, projectDir, worktreeDir
+	return srv, db, projectDir, worktreeDir
 }
 
 // termSessionProtocols is the subprotocol list a dashboard terminal offers:
@@ -969,5 +978,64 @@ func TestDeleteTermSessionClosesItAndNeedsLocalOrigin(t *testing.T) {
 	resp3.Body.Close()
 	if resp3.StatusCode != http.StatusNotFound {
 		t.Errorf("DELETE already-closed id = %d, want 404", resp3.StatusCode)
+	}
+}
+
+// TestListTermSessionsNamesAClaudeTerminalByItsSession covers the too-many
+// overlay's labels: a terminal started with ?session=<uuid> reports the
+// session's effective title (a rename wins over the ingested title) and a
+// last-activity time; a plain shell and a malformed id report no title.
+func TestListTermSessionsNamesAClaudeTerminalByItsSession(t *testing.T) {
+	srv, db, projectDir, _ := termTestServerDB(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	const uuid = "0b9f2c1e-7a34-4d58-9e61-3f2a8c5d7b10"
+	if _, err := db.Exec(
+		`INSERT INTO sessions (id, project_id, session_uuid, cwd, status, started_at, title, custom_title)
+		 VALUES (1, 1, ?, ?, 'idle', ?, 'ingested title', 'renamed in dashboard')`,
+		uuid, projectDir, "2026-07-24T00:00:00Z"); err != nil {
+		t.Fatalf("seed session: %v", err)
+	}
+
+	dial := func(query string) string {
+		c, _, err := websocket.Dial(ctx, termWSURL(srv, projectDir)+query, &websocket.DialOptions{
+			HTTPHeader:   localOrigin(srv),
+			Subprotocols: termSessionProtocols(),
+		})
+		if err != nil {
+			t.Fatalf("dial: %v", err)
+		}
+		t.Cleanup(func() { c.Close(websocket.StatusNormalClosure, "") })
+		return readTermHello(t, ctx, c)
+	}
+	claudeID := dial("&session=" + uuid)
+	badID := dial("&session=not-a-uuid")
+	shellID := dial("")
+
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/term/sessions", nil)
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatalf("GET /api/term/sessions: %v", err)
+	}
+	defer resp.Body.Close()
+	var out []termSessionDTO
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	byID := map[string]termSessionDTO{}
+	for _, s := range out {
+		byID[s.ID] = s
+	}
+	if got := byID[claudeID].SessionTitle; got != "renamed in dashboard" {
+		t.Errorf("claude terminal SessionTitle = %q, want the dashboard rename", got)
+	}
+	if byID[claudeID].LastActiveAt == "" {
+		t.Error("claude terminal has no lastActiveAt")
+	}
+	for name, id := range map[string]string{"malformed id": badID, "plain shell": shellID} {
+		if got := byID[id].SessionTitle; got != "" {
+			t.Errorf("%s SessionTitle = %q, want none", name, got)
+		}
 	}
 }

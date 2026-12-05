@@ -685,6 +685,22 @@ msgstr "активно"
 msgid "active · {span}"
 msgstr "активно · {span}"
 
+#: src/terminal/BackgroundTerminals.tsx
+msgid "active {days} d ago"
+msgstr "активність {days} д тому"
+
+#: src/terminal/BackgroundTerminals.tsx
+msgid "active {hours} h ago"
+msgstr "активність {hours} год тому"
+
+#: src/terminal/BackgroundTerminals.tsx
+msgid "active {min} min ago"
+msgstr "активність {min} хв тому"
+
+#: src/terminal/BackgroundTerminals.tsx
+msgid "active just now"
+msgstr "активність щойно"
+
 #: src/pages/settings/PoolUsage.tsx
 msgid "actual"
 msgstr "фактично"
