@@ -502,6 +502,7 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /api/epics/{taskId}/evidence", h.getEpicEvidence)
 	// verify-not-trust phase 4: answer a guard decision (answered on the phase).
 	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}", requireLocalOrigin(h.answerPhaseDecision))
+	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}/needs/{index}", requireLocalOrigin(h.markAccessNeed))
 	mux.HandleFunc("GET /api/epics/{taskId}/docs", h.getPlanDoc)
 	mux.HandleFunc("PUT /api/epics/{taskId}/docs", requireLocalOrigin(h.putPlanDoc))
 	mux.HandleFunc("PATCH /api/epics/{taskId}/docs", requireLocalOrigin(h.patchPlanDoc))
