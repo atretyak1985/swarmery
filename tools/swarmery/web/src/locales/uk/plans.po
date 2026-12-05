@@ -211,6 +211,10 @@ msgstr "{changeShort} відкрито"
 msgid "{changeShort} opened"
 msgstr "{changeShort} відкрито"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "{commitsAhead, plural, one {# commit will be lost.} few {# commits will be lost.} many {# commits will be lost.} other {# commits will be lost.}}"
+msgstr "{commitsAhead, plural, one {# коміт буде втрачено.} few {# коміти буде втрачено.} many {# комітів буде втрачено.} other {# коміта буде втрачено.}}"
+
 #: src/pages/plans/TerminalBadge.tsx
 msgid "{count, plural, one {{label}: {subject} is open in # session — {listing}} few {{label}: {subject} is open in # sessions — {listing}} many {{label}: {subject} is open in # sessions — {listing}} other {{label}: {subject} is open in # sessions — {listing}}}"
 msgstr "{count, plural, one {{label}: {subject} відкрито у # сесії — {listing}} few {{label}: {subject} відкрито у # сесіях — {listing}} many {{label}: {subject} відкрито у # сесіях — {listing}} other {{label}: {subject} відкрито у # сесії — {listing}}}"
@@ -650,6 +654,10 @@ msgstr "відповісти в «Потребує вас»"
 msgid "answer it →"
 msgstr "відповісти →"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Answer on the planning page"
+msgstr "Відповісти на сторінці планування"
+
 #: src/pages/PlanningMode.tsx
 msgid "answer the planner"
 msgstr "відповісти планувальнику"
@@ -860,6 +868,7 @@ msgstr "скасувати"
 #: src/pages/planning/ReviseModal.tsx
 #: src/pages/planning/RevisionReview.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/PlanRunControls.tsx
 #: src/pages/Routines.tsx
 msgid "Cancel"
@@ -1099,6 +1108,26 @@ msgstr "Рішення й критерії: {total} ідентифікаторі
 msgid "Delete"
 msgstr "Видалити"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "delete {branch} so a retry can recreate it"
+msgstr "видалити {branch}, щоб повтор міг відтворити її"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "delete {branch} so a retry can recreate it from {base}"
+msgstr "видалити {branch}, щоб повтор міг відтворити її з {base}"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Delete {branch}?"
+msgstr "Видалити {branch}?"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Delete branch"
+msgstr "Видалити гілку"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Delete permanently"
+msgstr "Видалити назавжди"
+
 #: src/pages/Routines.tsx
 msgid "delete routine"
 msgstr "видалити рутину"
@@ -1118,6 +1147,10 @@ msgstr "Видаляє гілку запуску та позначає фазу 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Deletes the run branch once the phase is settled as merged."
 msgstr "Видаляє гілку запуску, щойно фазу позначено як злиту."
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "deleting…"
+msgstr "видаляємо…"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "dependencies"
@@ -1649,6 +1682,10 @@ msgstr "Інтерв’ю завершено — ревізія готуєтьс
 #: src/pages/Routines.tsx
 msgid "invalid cron — need 5 fields"
 msgstr "хибний cron — потрібно 5 полів"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Its commits will be lost."
+msgstr "Її коміти буде втрачено."
 
 #: src/pages/plans/graderInputs.ts
 msgid "its forecast"

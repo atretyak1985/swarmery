@@ -11,7 +11,7 @@ import { cleanup, fireEvent, render, screen } from '../../test/render';
 import type { EpicPhase, PhaseState, Session } from '../../api/types';
 import { PhaseStateBlock, type PhaseStateBlockProps } from './PhaseStateBlock';
 
-const mocks = vi.hoisted(() => ({ usePhaseState: vi.fn(), answerPhaseDecision: vi.fn() }));
+const mocks = vi.hoisted(() => ({ usePhaseState: vi.fn(), answerPhaseDecision: vi.fn(), deletePhaseRunBranch: vi.fn() }));
 
 vi.mock('../../api/phaseState', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/phaseState')>();
@@ -21,11 +21,16 @@ vi.mock('../../api/guard', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/guard')>();
   return { ...real, answerPhaseDecision: mocks.answerPhaseDecision };
 });
+vi.mock('../../api', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../api')>();
+  return { ...real, deletePhaseRunBranch: mocks.deletePhaseRunBranch };
+});
 
 afterEach(cleanup);
 beforeEach(() => {
   mocks.usePhaseState.mockReset();
   mocks.answerPhaseDecision.mockReset();
+  mocks.deletePhaseRunBranch.mockReset();
 });
 
 const story: PhaseState['story'] = {
@@ -132,6 +137,47 @@ describe('PhaseStateBlock', () => {
     expect(reject).toBeTruthy();
     fireEvent.click(allow);
     expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-1', 'allow-add-to-scope', '');
+  });
+
+  it('plan-source decision-open with no options renders a link to its planning turn, not an empty button row', () => {
+    renderBlock({
+      blocker: {
+        code: 'decision-open',
+        params: { decisionId: 'D-2', source: 'plan', question: 'Which repo hosts the new service?' },
+      },
+      next: {
+        id: 'answer-decision',
+        enabled: true,
+        href: '/p/demo/plans?tab=new&planningSession=3&turn=5#planning-turn-5',
+        options: [],
+      },
+      others: [],
+      story,
+      checks,
+    });
+    expect(screen.getByText('Which repo hosts the new service?')).toBeTruthy();
+    const link = screen.getByRole('link', { name: /Answer on the planning page/ }) as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/p/demo/plans?tab=new&planningSession=3&turn=5#planning-turn-5');
+  });
+
+  it('branch-conflict always offers Delete branch next to push-pr, and it calls DELETE …/branch', () => {
+    mocks.deletePhaseRunBranch.mockResolvedValue({ deleted: true, branch: 'swarm/phase-7' });
+    renderBlock({
+      blocker: {
+        code: 'branch-conflict',
+        params: { branch: 'swarm/phase-7', commitsAhead: 3, base: 'main' },
+      },
+      next: { id: 'push-pr', enabled: true },
+      others: [],
+      story,
+      checks,
+    });
+    expect(screen.getByRole('button', { name: 'Push' })).toBeTruthy();
+    const del = screen.getByRole('button', { name: 'Delete branch' });
+    fireEvent.click(del);
+    const confirm = screen.getByRole('button', { name: 'Delete permanently' });
+    fireEvent.click(confirm);
+    expect(mocks.deletePhaseRunBranch).toHaveBeenCalledWith(9, 7);
   });
 
   it('done renders no action', () => {

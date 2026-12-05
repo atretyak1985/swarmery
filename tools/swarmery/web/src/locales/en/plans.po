@@ -211,6 +211,10 @@ msgstr "{changeShort} open"
 msgid "{changeShort} opened"
 msgstr "{changeShort} opened"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "{commitsAhead, plural, one {# commit will be lost.} few {# commits will be lost.} many {# commits will be lost.} other {# commits will be lost.}}"
+msgstr "{commitsAhead, plural, one {# commit will be lost.} few {# commits will be lost.} many {# commits will be lost.} other {# commits will be lost.}}"
+
 #: src/pages/plans/TerminalBadge.tsx
 msgid "{count, plural, one {{label}: {subject} is open in # session — {listing}} few {{label}: {subject} is open in # sessions — {listing}} many {{label}: {subject} is open in # sessions — {listing}} other {{label}: {subject} is open in # sessions — {listing}}}"
 msgstr "{count, plural, one {{label}: {subject} is open in # session — {listing}} few {{label}: {subject} is open in # sessions — {listing}} many {{label}: {subject} is open in # sessions — {listing}} other {{label}: {subject} is open in # sessions — {listing}}}"
@@ -650,6 +654,10 @@ msgstr "answer in Needs you"
 msgid "answer it →"
 msgstr "answer it →"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Answer on the planning page"
+msgstr "Answer on the planning page"
+
 #: src/pages/PlanningMode.tsx
 msgid "answer the planner"
 msgstr "answer the planner"
@@ -860,6 +868,7 @@ msgstr "cancel"
 #: src/pages/planning/ReviseModal.tsx
 #: src/pages/planning/RevisionReview.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/PlanRunControls.tsx
 #: src/pages/Routines.tsx
 msgid "Cancel"
@@ -1099,6 +1108,26 @@ msgstr "Decisions and criteria: {total} ids"
 msgid "Delete"
 msgstr "Delete"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "delete {branch} so a retry can recreate it"
+msgstr "delete {branch} so a retry can recreate it"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "delete {branch} so a retry can recreate it from {base}"
+msgstr "delete {branch} so a retry can recreate it from {base}"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Delete {branch}?"
+msgstr "Delete {branch}?"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Delete branch"
+msgstr "Delete branch"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Delete permanently"
+msgstr "Delete permanently"
+
 #: src/pages/Routines.tsx
 msgid "delete routine"
 msgstr "delete routine"
@@ -1118,6 +1147,10 @@ msgstr "Deletes the run branch and settles the phase as merged."
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Deletes the run branch once the phase is settled as merged."
 msgstr "Deletes the run branch once the phase is settled as merged."
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "deleting…"
+msgstr "deleting…"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "dependencies"
@@ -1649,6 +1682,10 @@ msgstr "Interview done — staging the revision"
 #: src/pages/Routines.tsx
 msgid "invalid cron — need 5 fields"
 msgstr "invalid cron — need 5 fields"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Its commits will be lost."
+msgstr "Its commits will be lost."
 
 #: src/pages/plans/graderInputs.ts
 msgid "its forecast"

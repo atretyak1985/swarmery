@@ -5,16 +5,20 @@
 // GET …/phases/{id}/state already derives (Go internal/phasestate).
 //
 // A decision-open blocker renders its question and one button per option
-// right here (no modal — picking an option IS the confirmation); every other
-// confirmable action (run, retry, push-pr, open-pr, close-phase) opens
+// right here (no modal — picking an option IS the confirmation), or — a plan
+// decision, which carries no options — a link to its planning turn; every
+// other confirmable action (run, retry, push-pr, open-pr, close-phase) opens
 // PhaseActionModal. merge-pr is a link off the dashboard, manual-tick just
 // switches to the Criteria tab, and wait is a disabled control naming what it
-// waits on next to it, not only by color.
+// waits on next to it, not only by color. branch-conflict additionally always
+// offers "Delete branch" (DELETE …/phases/{id}/branch) next to whatever next
+// offers, since the daemon never models a delete action.
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { deletePhaseRunBranch } from '../../api';
 import { answerPhaseDecision } from '../../api/guard';
 import type { EpicPhase, PhaseStateOption, PhaseVerifyVerdict, ProviderTerms, Session } from '../../api/types';
 import { usePhaseState } from '../../api/phaseState';
@@ -23,6 +27,7 @@ import { fmtAgo } from '../../lib/format';
 import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
 import { isConfirmableAction, PhaseActionModal } from './PhaseActionModal';
+import { isSameOriginPath } from './PhaseCard';
 import { NEUTRAL_TERMS } from './landingModel';
 import { phaseRuns } from './phaseLedgerModel';
 import { RunRow, runSpan } from './PhaseLedger';
@@ -33,6 +38,7 @@ import {
   isRunNote,
   optionConsequence,
   optionLabel,
+  paramNum,
   paramStr,
   waitText,
 } from './phaseStateCopy';
@@ -113,6 +119,102 @@ function DecisionAnswer({
   );
 }
 
+/** Discard a branch-conflict blocker's dirty run branch outright — the "work
+ *  you don't want" path the retired RunOutcomeModal offered alongside
+ *  push-pr/retry (DELETE …/phases/{id}/branch). Always available next to
+ *  whatever `next` the blocker carries, not routed through it: the daemon
+ *  never offers a "delete" action id, so without this the control had no
+ *  caller left anywhere in the UI. */
+function DeleteBranchAction({
+  taskId,
+  phaseId,
+  branch,
+  commitsAhead,
+  base,
+  onDeleted,
+}: {
+  taskId: number;
+  phaseId: number;
+  branch: string;
+  commitsAhead: number;
+  base: string | null;
+  onDeleted: () => void;
+}): JSX.Element {
+  const { t } = useLingui();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const doDelete = (): void => {
+    setBusy(true);
+    setError(null);
+    deletePhaseRunBranch(taskId, phaseId)
+      .then(() => {
+        setConfirming(false);
+        onDeleted();
+      })
+      .catch((e: unknown) => {
+        // Same race PhaseActionModal guards against: a 409 here usually means
+        // the branch moved under it (landed, or deleted already) — refetch so
+        // the block reflects what is actually true now, not just the error.
+        setError(e instanceof Error ? e.message : String(e));
+        onDeleted();
+      })
+      .finally(() => setBusy(false));
+  };
+
+  if (confirming) {
+    const commitsText =
+      commitsAhead > 0
+        ? plural(commitsAhead, {
+            one: '# commit will be lost.',
+            few: '# commits will be lost.',
+            many: '# commits will be lost.',
+            other: '# commits will be lost.',
+          })
+        : t`Its commits will be lost.`;
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5">
+        <span className="font-mono text-[10.5px] text-ink-dim">
+          {t`Delete ${branch}?`} {commitsText}
+        </span>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={doDelete}
+          className="rounded border border-red/40 bg-red/10 px-2.5 py-1 font-mono text-[11px] font-semibold text-red hover:bg-red/20 disabled:opacity-50"
+        >
+          {busy ? t`deleting…` : t`Delete permanently`}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setConfirming(false)}
+          className="font-mono text-[11px] text-ink-dim hover:text-ink disabled:opacity-50"
+        >
+          {t`Cancel`}
+        </button>
+        {error !== null && (
+          <p role="alert" className="w-full font-mono text-[10.5px] text-red">
+            {error}
+          </p>
+        )}
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => setConfirming(true)}
+      data-tip={base !== null ? t`delete ${branch} so a retry can recreate it from ${base}` : t`delete ${branch} so a retry can recreate it`}
+      className="rounded border border-red/40 bg-red/5 px-2.5 py-1 font-mono text-[11px] text-red hover:bg-red/10"
+    >
+      {t`Delete branch`}
+    </button>
+  );
+}
+
 export interface PhaseStateBlockProps {
   taskId: number;
   phaseId: number;
@@ -175,9 +277,24 @@ export function PhaseStateBlock({
 
   const nextControl = ((): JSX.Element | null => {
     if (decisionId !== null) {
-      return (
-        <DecisionAnswer taskId={taskId} phaseId={phaseId} decisionId={decisionId} options={next?.options ?? []} onAnswered={changed} />
-      );
+      const options = next?.options ?? [];
+      if (options.length > 0) {
+        return <DecisionAnswer taskId={taskId} phaseId={phaseId} decisionId={decisionId} options={options} onAnswered={changed} />;
+      }
+      // A plan decision carries no inline options — it is taken on its
+      // planning turn, not answered here. `href` is a same-origin dashboard
+      // path (phasegate.PlanningTurnLink), never an absolute URL, so safeHref
+      // (which rejects relative paths) would always say no link — this is
+      // the same same-origin check PhaseCard's DecisionHoldNote uses for the
+      // identical href.
+      if (next?.href !== undefined && isSameOriginPath(next.href)) {
+        return (
+          <a href={next.href} className="rounded border border-brand/60 px-2.5 py-1 font-mono text-[11px] text-brand hover:underline">
+            {t`Answer on the planning page`} →
+          </a>
+        );
+      }
+      return null;
     }
     if (next === null) return null;
     if (next.id === 'wait') {
@@ -237,6 +354,22 @@ export function PhaseStateBlock({
     return null;
   })();
 
+  // branch-conflict's "work you don't want" secondary path — never routed
+  // through `next` (the daemon only ever offers push-pr/retry for it), so it
+  // renders alongside whatever next offers, not instead of it.
+  const branchToDelete = blocker.code === 'branch-conflict' ? paramStr(blocker.params, 'branch') : null;
+  const deleteBranchControl =
+    branchToDelete !== null ? (
+      <DeleteBranchAction
+        taskId={taskId}
+        phaseId={phaseId}
+        branch={branchToDelete}
+        commitsAhead={paramNum(blocker.params, 'commitsAhead') ?? 0}
+        base={paramStr(blocker.params, 'base')}
+        onDeleted={changed}
+      />
+    ) : null;
+
   return (
     <section aria-label={t`phase state`} className="mb-5 space-y-4 rounded-lg border border-line bg-surface/40 px-3 py-3">
       <div>
@@ -257,7 +390,12 @@ export function PhaseStateBlock({
             </span>
           ))}
         </div>
-        {nextControl !== null && <div className="mt-2">{nextControl}</div>}
+        {(nextControl !== null || deleteBranchControl !== null) && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {nextControl}
+            {deleteBranchControl}
+          </div>
+        )}
       </div>
 
       <div>

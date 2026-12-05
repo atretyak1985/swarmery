@@ -90,8 +90,11 @@ export interface PhaseCardProps {
 /** Whether `p` is a path on this origin: it starts with one `/` that a browser
  *  cannot read as the start of `//host` — browsers treat `\` as `/` and drop
  *  tabs and newlines from a URL, so `/\host` and `/<tab>/host` are refused, as
- *  is any backslash, whitespace or control character. */
-function isSameOriginPath(p: string): boolean {
+ *  is any backslash, whitespace or control character. Exported for
+ *  PhaseStateBlock, whose answer-decision href (a plan decision's planning
+ *  turn) is this same relative-path shape, not an absolute URL `safeHref`
+ *  would accept. */
+export function isSameOriginPath(p: string): boolean {
   if (!p.startsWith('/') || /^\/[/\\]/.test(p) || /[\\\s]/.test(p)) return false;
   for (let i = 0; i < p.length; i++) {
     const c = p.charCodeAt(i);
