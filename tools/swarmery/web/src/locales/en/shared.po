@@ -685,6 +685,22 @@ msgstr "active"
 msgid "active · {span}"
 msgstr "active · {span}"
 
+#: src/terminal/BackgroundTerminals.tsx
+msgid "active {days} d ago"
+msgstr "active {days} d ago"
+
+#: src/terminal/BackgroundTerminals.tsx
+msgid "active {hours} h ago"
+msgstr "active {hours} h ago"
+
+#: src/terminal/BackgroundTerminals.tsx
+msgid "active {min} min ago"
+msgstr "active {min} min ago"
+
+#: src/terminal/BackgroundTerminals.tsx
+msgid "active just now"
+msgstr "active just now"
+
 #: src/pages/settings/PoolUsage.tsx
 msgid "actual"
 msgstr "actual"

@@ -52,6 +52,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -60,6 +61,9 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/term"
 )
+
+// termSessionUUID is the shape of a Claude Code session id (a lowercase uuid).
+var termSessionUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // termMgr owns every live PTY (attached once at startup, mirroring toolMgr).
 var termMgr *term.Manager
@@ -110,6 +114,13 @@ func (h *Handler) term(w http.ResponseWriter, r *http.Request) {
 	reqCwd := r.URL.Query().Get("cwd")
 	reqAccount := strings.TrimSpace(r.URL.Query().Get("account"))
 	label := r.URL.Query().Get("label")
+	// The Claude Code session uuid the tab will launch, so the sessions list
+	// can name this terminal by its conversation. Anything but a canonical
+	// uuid is dropped: it is only ever echoed back and used as a lookup key.
+	claudeSession := r.URL.Query().Get("session")
+	if !termSessionUUID.MatchString(claudeSession) {
+		claudeSession = ""
+	}
 
 	var cwd string
 	var env []string
@@ -193,7 +204,7 @@ func (h *Handler) term(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sess, err := mgr.StartWithLabel(cwd, env, 0, 0, label)
+	sess, err := mgr.StartWithMeta(cwd, env, 0, 0, label, claudeSession)
 	if err != nil {
 		if errors.Is(err, term.ErrTooManySessions) {
 			// 1013 Try Again Later — the browser surfaces a "too many terminals".
@@ -528,6 +539,9 @@ func (h *Handler) scanColumn(query string) []string {
 // and labels each one. Both are omitted for a cwd that belongs to no project
 // (an account terminal in $HOME). ClosesAt is when the detach-grace reaper
 // will close a detached session (DetachedAt + the daemon's DetachGrace).
+// SessionTitle is the effective title (a dashboard rename included) of the
+// Claude Code session the terminal runs, omitted for a plain shell or a
+// session the daemon has not ingested yet. LastActiveAt is the last PTY I/O.
 type termSessionDTO struct {
 	ID          string `json:"id"`
 	Cwd         string `json:"cwd"`
@@ -539,6 +553,9 @@ type termSessionDTO struct {
 	Foreground  string `json:"foreground,omitempty"`
 	Project     string `json:"project,omitempty"`
 	ProjectPath string `json:"projectPath,omitempty"`
+
+	SessionTitle string `json:"sessionTitle,omitempty"`
+	LastActiveAt string `json:"lastActiveAt,omitempty"`
 }
 
 // listTermSessions handles GET /api/term/sessions?cwdPrefix=<path> —
@@ -575,6 +592,12 @@ func (h *Handler) listTermSessions(w http.ResponseWriter, r *http.Request) {
 			Attached:   info.Attached,
 			Foreground: info.Foreground,
 		}
+		if !info.LastActiveAt.IsZero() {
+			dto.LastActiveAt = info.LastActiveAt.UTC().Format(time.RFC3339)
+		}
+		if info.ClaudeSession != "" {
+			dto.SessionTitle = h.termSessionTitle(info.ClaudeSession)
+		}
 		if !info.DetachedAt.IsZero() {
 			dto.DetachedAt = info.DetachedAt.UTC().Format(time.RFC3339)
 			if !info.Attached {
@@ -587,6 +610,20 @@ func (h *Handler) listTermSessions(w http.ResponseWriter, r *http.Request) {
 		out = append(out, dto)
 	}
 	writeJSON(w, out, nil)
+}
+
+// termSessionTitle is the effective title of a Claude Code session by uuid:
+// the dashboard rename, else the ingested title. Empty when the session is not
+// ingested yet or has no title.
+func (h *Handler) termSessionTitle(uuid string) string {
+	var title sql.NullString
+	err := h.DB.QueryRow(
+		`SELECT COALESCE(NULLIF(custom_title, ''), NULLIF(title, '')) FROM sessions WHERE session_uuid = ?`,
+		uuid).Scan(&title)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		log.Printf("warn: term: session title query: %v", err)
+	}
+	return title.String
 }
 
 // termProject is a registered project as GET /api/term/sessions labels it.

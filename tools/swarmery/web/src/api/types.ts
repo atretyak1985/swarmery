@@ -5119,6 +5119,10 @@ export interface DockTermSession {
   foreground?: string;
   project?: string;
   projectPath?: string;
+  /** Effective title of the Claude Code session the terminal runs (a rename wins). */
+  sessionTitle?: string;
+  /** Last PTY activity, RFC 3339. */
+  lastActiveAt?: string;
 }
 
 /** One epic (a workspace plan) — mirrors epicDTO in internal/api/epics.go.

@@ -1024,6 +1024,8 @@ export function TerminalDock({
                       }}
                       cwd={tab.cwd}
                       ptyId={tab.ptyId}
+                      label={tab.label}
+                      claudeSession={tab.sessionId}
                       initialInput={armed.has(tab.id) ? commandFor(tab) : undefined}
                       initialText={tab.ptyId === undefined ? tab.input : undefined}
                       fontSize={fontSize}
