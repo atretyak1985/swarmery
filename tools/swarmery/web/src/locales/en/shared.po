@@ -2697,6 +2697,10 @@ msgstr "mark done without landing a branch — the manual override"
 msgid "marketplace v{marketplaceVersion} · repairs and toggles take effect in the next Claude Code session"
 msgstr "marketplace v{marketplaceVersion} · repairs and toggles take effect in the next Claude Code session"
 
+#: src/api/phaseState.ts
+msgid "marking the step failed ({status})"
+msgstr "marking the step failed ({status})"
+
 #: src/lib/glossary.ts
 msgid "matches you"
 msgstr "matches you"

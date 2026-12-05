@@ -2,6 +2,8 @@
 //
 //   GET  /api/epics/{taskId}/phases/{phaseId}/state  → 200 PhaseState
 //   POST /api/epics/{taskId}/phases/{phaseId}/close  → 200 PhaseState
+//   POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}/needs/{index}
+//        → 200 (the decision row; refetch the state after it)
 //
 // usePhaseState fetches on mount and on every taskId/phaseId change, and
 // refetches on a `plan_updated` frame for this plan (the payload carries no
@@ -72,6 +74,44 @@ export async function closePhase(taskId: number, phaseId: number): Promise<Phase
     throw new PhaseCloseError(res.status, body, t`close failed (${{ status: res.status }})`);
   }
   return (await res.json()) as PhaseState;
+}
+
+/** Thrown on a non-2xx need mark: the server's `error` + `code`
+ *  (`note-required`, `note-too-long`, `need-not-found`, `decision-closed`,
+ *  `phase-running`). */
+export class MarkNeedError extends Error {
+  readonly status: number;
+  readonly code: string | undefined;
+
+  constructor(status: number, body: { error?: unknown; code?: unknown }, fallback: string) {
+    super(typeof body.error === 'string' && body.error !== '' ? body.error : fallback);
+    this.name = 'MarkNeedError';
+    this.status = status;
+    this.code = typeof body.code === 'string' ? body.code : undefined;
+  }
+}
+
+/**
+ * POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}/needs/{index}
+ * {note?} — the operator marks one need of an access-error stop done (an
+ * operator-check needs the note: what they saw). Idempotent on a need already
+ * done; the mark that closes the last need answers the stop access-restored and
+ * `retry` becomes the phase's next action. The response is the decision row, not
+ * a PhaseState, so the caller refetches the state (the daemon also publishes
+ * `plan_updated`). Throws MarkNeedError: 400 `note-required`/`note-too-long`,
+ * 404 `need-not-found`, 409 `decision-closed`/`phase-running`.
+ */
+export async function markNeed(taskId: number, phaseId: number, decisionId: string, index: number, note?: string): Promise<void> {
+  const path = `/api/epics/${String(taskId)}/phases/${String(phaseId)}/decisions/${encodeURIComponent(decisionId)}/needs/${String(index)}`;
+  const res = await apiFetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(note === undefined ? {} : { note }),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: unknown; code?: unknown };
+    throw new MarkNeedError(res.status, body, t`marking the step failed (${{ status: res.status }})`);
+  }
 }
 
 export interface PhaseStateResult {

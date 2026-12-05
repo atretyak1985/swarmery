@@ -336,6 +336,10 @@ msgid "{manualOpen, plural, one {# manual check open} few {# manual checks open}
 msgstr "{manualOpen, plural, one {# manual check open} few {# manual checks open} many {# manual checks open} other {# manual checks open}}"
 
 #: src/pages/plans/phaseStateCopy.ts
+msgid "{n, plural, one {# access step left} few {# access steps left} many {# access steps left} other {# access steps left}}"
+msgstr "{n, plural, one {# access step left} few {# access steps left} many {# access steps left} other {# access steps left}}"
+
+#: src/pages/plans/phaseStateCopy.ts
 msgid "{n, plural, one {# manual check is left} few {# manual checks are left} many {# manual checks are left} other {# manual checks are left}}"
 msgstr "{n, plural, one {# manual check is left} few {# manual checks are left} many {# manual checks are left} other {# manual checks are left}}"
 
@@ -569,6 +573,14 @@ msgstr "Accept as is"
 msgid "acceptance criteria"
 msgstr "acceptance criteria"
 
+#: src/pages/plans/phaseStateCopy.ts
+msgid "access missing"
+msgstr "access missing"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "access steps"
+msgstr "access steps"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "action"
 msgstr "action"
@@ -626,6 +638,10 @@ msgstr "allow releases: {pathList}"
 msgid "already landed"
 msgstr "already landed"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Already merged"
+msgstr "Already merged"
+
 #: src/pages/plans/PhaseCard.tsx
 msgid "An agent is working on this phase now."
 msgstr "An agent is working on this phase now."
@@ -662,6 +678,10 @@ msgstr "answer it →"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Answer on the planning page"
 msgstr "Answer on the planning page"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Answer otherwise"
+msgstr "Answer otherwise"
 
 #: src/pages/PlanningMode.tsx
 msgid "answer the planner"
@@ -928,6 +948,10 @@ msgstr "Check first"
 msgid "checked {checkedAgo}"
 msgstr "checked {checkedAgo}"
 
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Checked automatically"
+msgstr "Checked automatically"
+
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Checks"
 msgstr "Checks"
@@ -1013,9 +1037,21 @@ msgstr "Continues on the existing run branch."
 msgid "contract broken: {flagList}"
 msgstr "contract broken: {flagList}"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Copied"
+msgstr "Copied"
+
 #: src/pages/Playbooks.tsx
 msgid "copies the markdown into the project so its prompts become editable"
 msgstr "copies the markdown into the project so its prompts become editable"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Copy"
+msgstr "Copy"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Copy: {command}"
+msgstr "Copy: {command}"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "cost"
@@ -1279,6 +1315,7 @@ msgstr "doing nothing"
 #: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/PlanList.tsx
 #: src/pages/plans/plansTarget.ts
+#: src/pages/plans/RestoreAccessPanel.tsx
 msgid "done"
 msgstr "done"
 
@@ -1288,6 +1325,10 @@ msgstr "done"
 #: src/pages/Routines.tsx
 msgid "Done"
 msgstr "Done"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Done, I signed in"
+msgstr "Done, I signed in"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "draft"
@@ -1852,9 +1893,21 @@ msgstr "Mark {decisionId} expensive to change"
 msgid "mark cheap"
 msgstr "mark cheap"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Mark done"
+msgstr "Mark done"
+
 #: src/pages/planning/CostBadge.tsx
 msgid "mark expensive"
 msgstr "mark expensive"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Marked done by you"
+msgstr "Marked done by you"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Marked merged by you"
+msgstr "Marked merged by you"
 
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
@@ -1875,6 +1928,10 @@ msgstr "Merge the {0}"
 #: src/pages/plans/LandingStatus.tsx
 msgid "merged"
 msgstr "merged"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Merged (checked automatically)"
+msgstr "Merged (checked automatically)"
 
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "merged {mergedAgo}"
@@ -2124,6 +2181,10 @@ msgstr "nobody (it shipped)"
 msgid "not delivered"
 msgstr "not delivered"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "not done yet"
+msgstr "not done yet"
+
 #: src/pages/plans/DecisionTable.tsx
 msgid "not implemented"
 msgstr "not implemented"
@@ -2269,6 +2330,10 @@ msgstr "Open in Review →"
 msgid "open in terminal"
 msgstr "open in terminal"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Open in terminal"
+msgstr "Open in terminal"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "open phase"
 msgstr "open phase"
@@ -2302,6 +2367,10 @@ msgstr "Opening…"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Opens a {0} for the branch already on the remote."
 msgstr "Opens a {0} for the branch already on the remote."
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Opens a new terminal with the command typed — you press Enter"
+msgstr "Opens a new terminal with the command typed — you press Enter"
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "operator"
@@ -2863,6 +2932,10 @@ msgstr "resolved in round {resolvedBy}"
 msgid "resolved in the plan round"
 msgstr "resolved in the plan round"
 
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Restore access"
+msgstr "Restore access"
+
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "retry"
 msgstr "retry"
@@ -3100,6 +3173,10 @@ msgstr "runs…"
 msgid "Save"
 msgstr "Save"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Save the result"
+msgstr "Save the result"
+
 #: src/pages/plans/planDetailShell.tsx
 msgid "saved"
 msgstr "saved"
@@ -3109,6 +3186,7 @@ msgid "saved · backup written"
 msgstr "saved · backup written"
 
 #: src/pages/plans/planDetailShell.tsx
+#: src/pages/plans/RestoreAccessPanel.tsx
 msgid "saving…"
 msgstr "saving…"
 
@@ -3472,6 +3550,10 @@ msgstr "The {0} was closed without merging"
 msgid "The {stage} of this phase has stopped working. Notification only — nothing was restarted."
 msgstr "The {stage} of this phase has stopped working. Notification only — nothing was restarted."
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "The agent is not given your credentials — you do these steps yourself, and the next run learns the result."
+msgstr "The agent is not given your credentials — you do these steps yourself, and the next run learns the result."
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The agent is running"
 msgstr "The agent is running"
@@ -3479,6 +3561,10 @@ msgstr "The agent is running"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "the agent is still working"
 msgstr "the agent is still working"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "The agent lacks access"
+msgstr "The agent lacks access"
 
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "The agent's own words where it went around something. Read these first; each is a place to check, not a verdict."
@@ -3600,6 +3686,10 @@ msgstr "the phase guard refused these calls — see .swarmery/guard.log"
 msgid "The phase is held until the operator decides: repeat the review, or accept it as is. The daemon runs at most {max} review rounds on its own."
 msgstr "The phase is held until the operator decides: repeat the review, or accept it as is. The daemon runs at most {max} review rounds on its own."
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "The phase is running — mark this step once its run has finished."
+msgstr "The phase is running — mark this step once its run has finished."
+
 #: src/pages/plans/PhaseReview.tsx
 msgid "The phase is still running — land it once the run has finished."
 msgstr "The phase is still running — land it once the run has finished."
@@ -3707,6 +3797,10 @@ msgstr "the run’s diff was not measured"
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "the run's diff, verdict and landing controls"
 msgstr "the run's diff, verdict and landing controls"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "The stop was already answered elsewhere — the phase state has been re-read."
+msgstr "The stop was already answered elsewhere — the phase state has been re-read."
 
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "the verification never landed"
@@ -3899,6 +3993,10 @@ msgstr "verifying…"
 msgid "waiting"
 msgstr "waiting"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Waiting for the merge"
+msgstr "Waiting for the merge"
+
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "Waiting for your check"
 msgstr "Waiting for your check"
@@ -3976,6 +4074,10 @@ msgstr "what was done — the executor's Completion Report and execution record"
 msgid "what was shipped — per-phase executed work"
 msgstr "what was shipped — per-phase executed work"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "What you saw"
+msgstr "What you saw"
+
 #: src/pages/plans/phaseChips.tsx
 msgid "when this phase doc was last edited — no run is attached to it"
 msgstr "when this phase doc was last edited — no run is attached to it"
@@ -4025,6 +4127,10 @@ msgstr "write report"
 #: src/pages/planning/RevisionReview.tsx
 msgid "write the staged changes into the plan docs"
 msgstr "write the staged changes into the plan docs"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Write what you saw before saving."
+msgstr "Write what you saw before saving."
 
 #: src/pages/PlanningMode.tsx
 msgid "Writing the plan"

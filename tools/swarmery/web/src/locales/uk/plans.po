@@ -336,6 +336,10 @@ msgid "{manualOpen, plural, one {# manual check open} few {# manual checks open}
 msgstr "{manualOpen, plural, one {# ручна перевірка відкрита} few {# ручні перевірки відкриті} many {# ручних перевірок відкрито} other {# ручної перевірки відкрито}}"
 
 #: src/pages/plans/phaseStateCopy.ts
+msgid "{n, plural, one {# access step left} few {# access steps left} many {# access steps left} other {# access steps left}}"
+msgstr "{n, plural, one {Ще # крок доступу} few {Ще # кроки доступу} many {Ще # кроків доступу} other {Ще # кроку доступу}}"
+
+#: src/pages/plans/phaseStateCopy.ts
 msgid "{n, plural, one {# manual check is left} few {# manual checks are left} many {# manual checks are left} other {# manual checks are left}}"
 msgstr "{n, plural, one {залишилась # ручна перевірка} few {залишилось # ручні перевірки} many {залишилось # ручних перевірок} other {залишилось # ручної перевірки}}"
 
@@ -569,6 +573,14 @@ msgstr "Прийняти як є"
 msgid "acceptance criteria"
 msgstr "критерії приймання"
 
+#: src/pages/plans/phaseStateCopy.ts
+msgid "access missing"
+msgstr "бракує доступу"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "access steps"
+msgstr "кроки доступу"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "action"
 msgstr "дія"
@@ -626,6 +638,10 @@ msgstr "дозвіл відкриває: {pathList}"
 msgid "already landed"
 msgstr "вже злито"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Already merged"
+msgstr "Уже змерджено"
+
 #: src/pages/plans/PhaseCard.tsx
 msgid "An agent is working on this phase now."
 msgstr "Над цією фазою зараз працює агент."
@@ -662,6 +678,10 @@ msgstr "відповісти →"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Answer on the planning page"
 msgstr "Відповісти на сторінці планування"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Answer otherwise"
+msgstr "Відповісти інакше"
 
 #: src/pages/PlanningMode.tsx
 msgid "answer the planner"
@@ -928,6 +948,10 @@ msgstr "Перевірити спершу"
 msgid "checked {checkedAgo}"
 msgstr "перевірено {checkedAgo}"
 
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Checked automatically"
+msgstr "Перевірено автоматично"
+
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Checks"
 msgstr "Перевірки"
@@ -1013,9 +1037,21 @@ msgstr "Продовжує на існуючій гілці запуску."
 msgid "contract broken: {flagList}"
 msgstr "контракт порушено: {flagList}"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Copied"
+msgstr "Скопійовано"
+
 #: src/pages/Playbooks.tsx
 msgid "copies the markdown into the project so its prompts become editable"
 msgstr "копіює markdown у проєкт, щоб його промпти можна було редагувати"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Copy"
+msgstr "Копіювати"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Copy: {command}"
+msgstr "Копіювати: {command}"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "cost"
@@ -1279,6 +1315,7 @@ msgstr "без результату"
 #: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/PlanList.tsx
 #: src/pages/plans/plansTarget.ts
+#: src/pages/plans/RestoreAccessPanel.tsx
 msgid "done"
 msgstr "готово"
 
@@ -1288,6 +1325,10 @@ msgstr "готово"
 #: src/pages/Routines.tsx
 msgid "Done"
 msgstr "Готово"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Done, I signed in"
+msgstr "Готово, я увійшов"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "draft"
@@ -1852,9 +1893,21 @@ msgstr "Позначити {decisionId} як дороге для зміни"
 msgid "mark cheap"
 msgstr "позначити дешевим"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Mark done"
+msgstr "Позначити виконаним"
+
 #: src/pages/planning/CostBadge.tsx
 msgid "mark expensive"
 msgstr "позначити дорогим"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Marked done by you"
+msgstr "Ви позначили виконаним"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Marked merged by you"
+msgstr "Ви позначили змердженим"
 
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
@@ -1875,6 +1928,10 @@ msgstr "Злити {0}"
 #: src/pages/plans/LandingStatus.tsx
 msgid "merged"
 msgstr "злито"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Merged (checked automatically)"
+msgstr "Змерджено (перевірено автоматично)"
 
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "merged {mergedAgo}"
@@ -2124,6 +2181,10 @@ msgstr "ніхто (воно вийшло)"
 msgid "not delivered"
 msgstr "не доставлено"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "not done yet"
+msgstr "ще не зроблено"
+
 #: src/pages/plans/DecisionTable.tsx
 msgid "not implemented"
 msgstr "не реалізовано"
@@ -2269,6 +2330,10 @@ msgstr "Відкрити в Рев’ю →"
 msgid "open in terminal"
 msgstr "відкрито в терміналі"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Open in terminal"
+msgstr "Відкрити в терміналі"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "open phase"
 msgstr "відкрити фазу"
@@ -2302,6 +2367,10 @@ msgstr "Відкриття…"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Opens a {0} for the branch already on the remote."
 msgstr "Відкриває {0} для гілки, яка вже на віддаленому репозиторії."
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Opens a new terminal with the command typed — you press Enter"
+msgstr "Відкриває новий термінал із набраною командою — Enter тиснете ви"
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "operator"
@@ -2863,6 +2932,10 @@ msgstr "виправлено в раунді {resolvedBy}"
 msgid "resolved in the plan round"
 msgstr "виправлено в раунді плану"
 
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Restore access"
+msgstr "Відновити доступ"
+
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "retry"
 msgstr "повторити"
@@ -3100,6 +3173,10 @@ msgstr "запуски…"
 msgid "Save"
 msgstr "Зберегти"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Save the result"
+msgstr "Зберегти результат"
+
 #: src/pages/plans/planDetailShell.tsx
 msgid "saved"
 msgstr "збережено"
@@ -3109,6 +3186,7 @@ msgid "saved · backup written"
 msgstr "збережено · бекап записано"
 
 #: src/pages/plans/planDetailShell.tsx
+#: src/pages/plans/RestoreAccessPanel.tsx
 msgid "saving…"
 msgstr "збереження…"
 
@@ -3472,6 +3550,10 @@ msgstr "{0} закрито без злиття"
 msgid "The {stage} of this phase has stopped working. Notification only — nothing was restarted."
 msgstr "Етап «{stage}» цієї фази перестав працювати. Лише сповіщення — нічого не перезапущено."
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "The agent is not given your credentials — you do these steps yourself, and the next run learns the result."
+msgstr "Агент не отримує ваших облікових даних — ви робите ці кроки самі, а наступний запуск дізнається результат."
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The agent is running"
 msgstr "Агент працює"
@@ -3479,6 +3561,10 @@ msgstr "Агент працює"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "the agent is still working"
 msgstr "агент ще працює"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "The agent lacks access"
+msgstr "Агенту бракує доступу"
 
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "The agent's own words where it went around something. Read these first; each is a place to check, not a verdict."
@@ -3600,6 +3686,10 @@ msgstr "phase guard відхилив ці виклики — див. .swarmery/g
 msgid "The phase is held until the operator decides: repeat the review, or accept it as is. The daemon runs at most {max} review rounds on its own."
 msgstr "Фаза утримується, доки оператор не вирішить: повторити рев’ю чи прийняти як є. Сам демон проводить щонайбільше {max} раунди рев’ю."
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "The phase is running — mark this step once its run has finished."
+msgstr "Фаза виконується — позначте цей крок, коли запуск завершиться."
+
 #: src/pages/plans/PhaseReview.tsx
 msgid "The phase is still running — land it once the run has finished."
 msgstr "Фаза ще виконується — здайте її, коли запуск завершиться."
@@ -3707,6 +3797,10 @@ msgstr "дифф запуску не виміряно"
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "the run's diff, verdict and landing controls"
 msgstr "дифф запуску, вердикт і керування посадкою"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "The stop was already answered elsewhere — the phase state has been re-read."
+msgstr "На цю зупинку вже відповіли в іншому місці — стан фази перечитано."
 
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "the verification never landed"
@@ -3899,6 +3993,10 @@ msgstr "перевіряється…"
 msgid "waiting"
 msgstr "чекає"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Waiting for the merge"
+msgstr "Чекаємо мерджу"
+
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "Waiting for your check"
 msgstr "Очікує вашої перевірки"
@@ -3976,6 +4074,10 @@ msgstr "що зроблено — Completion Report виконавця і зап
 msgid "what was shipped — per-phase executed work"
 msgstr "що доставлено — виконана робота по фазах"
 
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "What you saw"
+msgstr "Що ви побачили"
+
 #: src/pages/plans/phaseChips.tsx
 msgid "when this phase doc was last edited — no run is attached to it"
 msgstr "коли цей документ фази редагували останнього разу — запуску до нього не прив’язано"
@@ -4025,6 +4127,10 @@ msgstr "дописати звіт"
 #: src/pages/planning/RevisionReview.tsx
 msgid "write the staged changes into the plan docs"
 msgstr "записати підготовлені зміни в документи плану"
+
+#: src/pages/plans/RestoreAccessPanel.tsx
+msgid "Write what you saw before saving."
+msgstr "Перш ніж зберегти, напишіть, що ви побачили."
 
 #: src/pages/PlanningMode.tsx
 msgid "Writing the plan"

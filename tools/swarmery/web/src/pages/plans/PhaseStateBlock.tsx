@@ -14,6 +14,9 @@
 // offers "Delete branch" (DELETE …/phases/{id}/branch) next to whatever next
 // offers, since the daemon never models a delete action. Run branches stranded
 // under a phase id no row has any more are listed under it (OrphanBranches).
+// An access-missing blocker (restore-access) renders RestoreAccessPanel: the
+// steps a human does themself, each marked on its own, with Retry disabled and
+// the steps left named until the daemon hands back `retry` (plan phase 8).
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -33,6 +36,7 @@ import { NEUTRAL_TERMS } from './landingModel';
 import { OrphanBranches } from './OrphanBranches';
 import { phaseRuns } from './phaseLedgerModel';
 import { RunRow, runSpan } from './PhaseLedger';
+import { RestoreAccessPanel } from './RestoreAccessPanel';
 import {
   actionLabel,
   blockerShortLabel,
@@ -53,6 +57,7 @@ const BLOCKER_TONE: Record<string, RowTone> = {
   done: 'success',
   'verify-failed': 'danger',
   'branch-conflict': 'danger',
+  'access-missing': 'warn',
   'decision-open': 'warn',
   'manual-open': 'warn',
   'not-pushed': 'warn',
@@ -272,12 +277,32 @@ export function PhaseStateBlock({
   const { blocker, next, others, story, checks } = state;
   const tone = BLOCKER_TONE[blocker.code] ?? 'neutral';
   const decisionId = blocker.code === 'decision-open' ? paramStr(blocker.params, 'decisionId') : null;
+  const accessDecisionId = blocker.code === 'access-missing' ? paramStr(blocker.params, 'decisionId') : null;
   const runs = phaseRuns(sessions, phase.id);
   const lastRun = runs.at(-1);
   const hasReviewDetail =
     (phase.reviewBlocks?.length ?? 0) > 0 || phase.legacyReview === true || (phase.reviewHold ?? '') !== '' || phase.reviewDecision != null;
 
   const nextControl = ((): JSX.Element | null => {
+    if (accessDecisionId !== null && next?.id === 'restore-access') {
+      const options = next.options ?? [];
+      return (
+        <RestoreAccessPanel
+          taskId={taskId}
+          phaseId={phaseId}
+          decisionId={accessDecisionId}
+          reason={paramStr(blocker.params, 'question')}
+          needs={next.needs ?? []}
+          terms={terms}
+          answerOtherwise={
+            options.length > 0 ? (
+              <DecisionAnswer taskId={taskId} phaseId={phaseId} decisionId={accessDecisionId} options={options} onAnswered={changed} />
+            ) : null
+          }
+          onChanged={changed}
+        />
+      );
+    }
     if (decisionId !== null) {
       const options = next?.options ?? [];
       if (options.length > 0) {

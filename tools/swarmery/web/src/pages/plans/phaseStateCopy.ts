@@ -46,6 +46,8 @@ export function blockerTitle(blocker: PhaseStateBlocker, terms: ProviderTerms): 
   switch (blocker.code as PhaseStateBlockerCode) {
     case 'running':
       return t`The agent is running`;
+    case 'access-missing':
+      return t`The agent lacks access`;
     case 'decision-open': {
       const question = paramStr(p, 'question');
       return question ?? t`A decision is open`;
@@ -90,6 +92,8 @@ export function blockerShortLabel(code: string): string {
   switch (code as PhaseStateBlockerCode) {
     case 'running':
       return t`running`;
+    case 'access-missing':
+      return t`access missing`;
     case 'decision-open':
       return t`decision open`;
     case 'deps':
@@ -138,6 +142,8 @@ export function actionLabel(id: PhaseStateActionId | string, terms: ProviderTerm
       return t`Retry`;
     case 'answer-decision':
       return t`Answer`;
+    case 'restore-access':
+      return t`Restore access`;
     case 'push-pr':
       return t`Push`;
     case 'open-pr':
@@ -214,4 +220,18 @@ const CONSEQUENCE_TEXT: Record<string, () => string> = {
 export function optionConsequence(option: PhaseStateOption): string | null {
   if (option.consequence === undefined || option.consequence === '') return null;
   return (CONSEQUENCE_TEXT[option.consequence] ?? (() => option.consequence as string))();
+}
+
+/** Next to the disabled Retry while restore-access is open: how many of the
+ *  access steps the operator still has to do. */
+export function accessStepsLeft(n: number): string {
+  return plural(n, { one: '# access step left', few: '# access steps left', many: '# access steps left', other: '# access steps left' });
+}
+
+/** Who closed a done need, in words (not by color alone): the operator, or —
+ *  an external change request — the code host's own merge check. */
+export function needDoneByText(kind: string, doneBy: string | undefined): string {
+  if (doneBy === 'provider') return kind === 'external' ? t`Merged (checked automatically)` : t`Checked automatically`;
+  if (kind === 'external') return t`Marked merged by you`;
+  return t`Marked done by you`;
 }
