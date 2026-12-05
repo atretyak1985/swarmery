@@ -468,8 +468,8 @@ describe('NeedsYou page', () => {
     const links = within(row).getAllByRole('link');
     expect(links).toHaveLength(1);
     expect(within(row).queryAllByRole('button')).toHaveLength(0);
-    // The same href as the phase's name in the plan's phase table: the default tab.
-    expect(links[0].getAttribute('href')).toBe('/p/shop/plans/2026-10-01-line-items/phase/3');
+    // Into the phase, on the tab that holds the action: a PR to merge is on Review.
+    expect(links[0].getAttribute('href')).toBe('/p/shop/plans/2026-10-01-line-items/phase/3/review');
     expect(within(links[0]).getByText('The PR is open — merge it')).toBeTruthy();
     expect(within(links[0]).getByText('Line items · phase 3 — Rollout')).toBeTruthy();
     expect(within(links[0]).getByText('1h')).toBeTruthy();

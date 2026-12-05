@@ -904,6 +904,10 @@ msgstr "Відповісти"
 msgid "Answer in my own words"
 msgstr "Відповісти своїми словами"
 
+#: src/components/RunOutcomeModal.tsx
+msgid "answer it in the phase →"
+msgstr "відповісти у фазі →"
+
 #: src/api.ts
 msgid "answer planning failed: {status}"
 msgstr "відповідь плануванню не вдалася: {status}"
@@ -3389,10 +3393,6 @@ msgstr "відкрито в цьому доці"
 msgid "open login terminal"
 msgstr "відкрити термінал входу"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "open Needs you →"
-msgstr "відкрити «Потребує вас» →"
-
 #: src/components/PlanRunCard.tsx
 msgid "open plan →"
 msgstr "відкрити план →"
@@ -5062,8 +5062,8 @@ msgid "The nine dispatcher admission gates in order"
 msgstr "Дев’ять вхідних гейтів диспетчера по порядку"
 
 #: src/components/RunOutcomeModal.tsx
-msgid "The options of this decision are on the Needs you page."
-msgstr "Варіанти цього рішення — на сторінці «Потребує вас»."
+msgid "The options of this decision are in the phase's details."
+msgstr "Варіанти цього рішення — у деталях фази."
 
 #: src/components/runOutcome/blockerGuide.ts
 msgid "The phase doc has no acceptance criteria, so no run can prove progress"

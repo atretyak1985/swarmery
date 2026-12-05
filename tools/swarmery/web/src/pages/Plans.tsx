@@ -49,6 +49,7 @@ import { useProjectWorkspace } from '../workspace/ProjectContext';
 import { EpicDetail } from './plans/EpicDetail';
 import { PHASE_RUN_EFFORT_KEY, PHASE_RUN_MODEL_KEY, type PhaseRunEffort, type PhaseRunModel, readStoredPhaseRunEffort, readStoredPhaseRunModel } from './plans/PhaseRunPickers';
 import { PlanList } from './plans/PlanList';
+import { phaseAnswerTab } from './plans/planModel';
 import { canonicalPlansTarget, FILTER_LABEL, planFilterOf, plansTitle, revisionNotFound, staleNotice, type DetailSel, type DetailTarget, type EpicFilter } from './plans/plansTarget';
 import { parsePlansRoute, plansHref, sameHref, type PlansRouteParams, type PlansTarget } from './plans/plansUrl';
 import { reverifyAction, useReverify } from './plans/useReverify';
@@ -597,6 +598,17 @@ export function Plans(): JSX.Element {
             setOutcomeFor(null);
             go({ plan: activeEpic.externalId, detail: { kind: 'plan', tab: 'revisions' } });
           }}
+          onOpenDecision={
+            outcomePhase === undefined
+              ? undefined
+              : () => {
+                  setOutcomeFor(null);
+                  go({
+                    plan: activeEpic.externalId,
+                    detail: { kind: 'phase', seq: outcomePhase.seq, tab: phaseAnswerTab(outcomePhase) },
+                  });
+                }
+          }
         />
       )}
 

@@ -31,7 +31,7 @@ import {
   stageLabel,
   type PhaseStage,
 } from './phaseLedgerModel';
-import { fmtSpent, phaseNeedsYou, phasesLanded, phaseStatus, type PhaseStatus } from './planModel';
+import { fmtSpent, phaseAnswerTab, phaseNeedsYou, phasesLanded, phaseStatus, type PhaseStatus } from './planModel';
 import type { PhaseDetailTab } from './plansTarget';
 import { TerminalBadge } from './TerminalBadge';
 import { reverifyAction, type Reverify } from './useReverify';
@@ -206,11 +206,12 @@ function LedgerAction({
   const { runBusy, planRunning, onRun, onCancelRun, reverify, onReverify } = controls;
   const stop = (e: { stopPropagation: () => void }): void => e.stopPropagation();
   if (phaseNeedsYou(phase)) {
-    // A decision is answered in the phase's own details (its state's next
-    // action), the same place the phase's name opens — never the queue.
-    return heldByDecision(phase) || phase.guardDecision != null ? (
+    // A decision is answered in the phase's own details, on the tab that holds
+    // its form (Review for a guard stop or a review decision, Story for a plan
+    // decision's planning-turn link) — never the queue.
+    return heldByDecision(phase) ? (
       <Link
-        to={phaseHref(phase.seq, 'story')}
+        to={phaseHref(phase.seq, phaseAnswerTab(phase))}
         onClick={stop}
         className={`${PILL} border-brand/60 bg-brand-bg text-brand hover:border-brand`}
       >

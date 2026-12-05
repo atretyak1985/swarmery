@@ -128,7 +128,8 @@ describe('buildFeed', () => {
     expect(events[1]).toMatchObject({
       state: 'failed',
       summary: 'orders-api · A decision waits for your answer',
-      to: expect.stringMatching(/^\/p\/[^/]+\/plans\/plan-1\/phase\/3$/),
+      // A stop or review decision answers on the phase's Review tab.
+      to: expect.stringMatching(/^\/p\/[^/]+\/plans\/plan-1\/phase\/3\/review$/),
     });
   });
 

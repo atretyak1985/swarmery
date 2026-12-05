@@ -204,12 +204,12 @@ describe('PhaseCard decision links and stops', () => {
   };
 
   it('shows an open agent stop inline with its trigger, reason and answer link', () => {
-    render(<PhaseCard phase={phase({ guardDecision: stop })} stopHref="/p/orders/needs-you" />);
+    render(<PhaseCard phase={phase({ guardDecision: stop })} stopHref="/p/orders/plans/p/phase/3/review" />);
     const note = screen.getByTestId('stop-decision');
     expect(note.textContent).toContain('waits on decision D-7');
     expect(note.textContent).toContain('stop: protected-path');
     expect(note.textContent).toContain(stop.reason);
-    expect(screen.getByRole('link', { name: 'answer it →' }).getAttribute('href')).toBe('/p/orders/needs-you');
+    expect(screen.getByRole('link', { name: 'answer it →' }).getAttribute('href')).toBe('/p/orders/plans/p/phase/3/review');
   });
 
   it('shows nothing for a plain guard decision or no decision', () => {

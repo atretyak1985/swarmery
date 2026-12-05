@@ -79,7 +79,7 @@ export interface PhaseCardProps {
   /** Where a "waits on D-n" hold links: the planning session turn that asked the
    *  decision. null (or absent) renders the hold without a link. */
   decisionHref?: (ref: DecisionHoldRef) => string | null;
-  /** Where the phase's open agent stop is answered (the Needs you page). null
+  /** Where the phase's open agent stop is answered (the phase's Review tab). null
    *  (or absent) renders the stop without a link. */
   stopHref?: string | null;
   /** On the phase page, whose head already carries the name and the state: no

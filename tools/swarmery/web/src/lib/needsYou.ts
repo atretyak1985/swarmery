@@ -5,6 +5,7 @@ import { i18n, type MessageDescriptor } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
 import type { NeedsYouItem, NeedsYouKind, PhaseStateCode } from '../api/types';
 import type { GlyphState } from '../components/place/StateGlyph';
+import type { PhaseTab } from '../pages/plans/PhasePanel';
 import { plansPath } from '../pages/plans/plansUrl';
 
 /** The quoted question is clipped so a pasted reply stays readable. */
@@ -75,16 +76,36 @@ export function phaseHeldByDecision(item: NeedsYouItem): boolean {
   return item.kind === 'phase' && item.state?.blocker.code === 'decision-open';
 }
 
+// Landing steps (push, PR, merge, close, a branch in the way) are taken on the
+// phase's Review tab, a hand check on Criteria.
+const PHASE_TABS: Partial<Record<PhaseStateCode, PhaseTab>> = {
+  'branch-conflict': 'review',
+  'already-landed': 'review',
+  'not-pushed': 'review',
+  'pr-open': 'review',
+  'manual-open': 'criteria',
+};
+
+/** The phase tab that holds the item's action. A decision answers on Review
+ *  (guard stop, review decision) or on Story, whose decision rows link to the
+ *  planning turn of a plan decision; any other blocker opens on Story. */
+export function phaseItemTab(item: NeedsYouItem): PhaseTab {
+  const blocker = item.state?.blocker;
+  if (blocker === undefined) return 'story';
+  if (blocker.code === 'decision-open') return blocker.params?.source === 'plan' ? 'story' : 'review';
+  return PHASE_TABS[blocker.code] ?? 'story';
+}
+
 /**
- * Where a `phase` item is acted on: the phase's details, on their default tab —
- * the same href as the phase's name in the plan's phase table. null for any other
- * item, or a phase without a plan id to address.
+ * Where a `phase` item is acted on: the phase's details, on the tab that holds
+ * the action (phaseItemTab). null for any other item, or a phase without a plan
+ * id to address.
  */
 export function phaseItemHref(item: NeedsYouItem): string | null {
   if (item.kind !== 'phase' || item.phase === undefined || item.phase.planExternalId === '') return null;
   return plansPath(item.projectSlug, {
     plan: item.phase.planExternalId,
-    detail: { kind: 'phase', seq: item.phase.seq, tab: 'story' },
+    detail: { kind: 'phase', seq: item.phase.seq, tab: phaseItemTab(item) },
   });
 }
 

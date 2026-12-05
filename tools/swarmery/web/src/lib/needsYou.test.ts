@@ -148,8 +148,23 @@ describe('phase items', () => {
     );
   });
 
-  it('link to the phase details on their default tab', () => {
-    expect(phaseItemHref(phaseItem('pr-open'))).toBe('/p/shop/plans/p/phase/3');
+  // The row opens the phase on the tab that holds the action: a guard stop or a
+  // review decision answers on Review (never on Needs you itself), a plan
+  // decision on Story, a landing step on Review, a hand check on Criteria.
+  it('link to the phase tab that holds the action', () => {
+    const decision = (source: string): NeedsYouItem =>
+      phaseItem('decision-open', {
+        state: { ...state('decision-open'), blocker: { code: 'decision-open', params: { decisionId: 'D-1', source } } },
+      });
+    expect(phaseItemHref(decision('stop'))).toBe('/p/shop/plans/p/phase/3/review');
+    expect(phaseItemHref(decision('review'))).toBe('/p/shop/plans/p/phase/3/review');
+    expect(phaseItemHref(decision('plan'))).toBe('/p/shop/plans/p/phase/3');
+    for (const code of ['pr-open', 'not-pushed', 'already-landed', 'branch-conflict'] as const) {
+      expect(phaseItemHref(phaseItem(code)), code).toBe('/p/shop/plans/p/phase/3/review');
+    }
+    expect(phaseItemHref(phaseItem('manual-open'))).toBe('/p/shop/plans/p/phase/3/criteria');
+    expect(phaseItemHref(phaseItem('verify-failed'))).toBe('/p/shop/plans/p/phase/3');
+    expect(phaseItemHref(phaseItem('pr-open'))).not.toContain('needs-you');
     expect(phaseItemHref(phaseItem('pr-open', { phase: { ...PHASE, planExternalId: '' } }))).toBeNull();
     expect(phaseItemHref(item({ kind: 'stalled_phase', phase: PHASE }))).toBeNull();
   });

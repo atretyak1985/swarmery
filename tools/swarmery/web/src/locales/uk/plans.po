@@ -673,10 +673,11 @@ msgid "answer"
 msgstr "відповідь"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
-msgid "answer in Needs you"
-msgstr "відповісти в «Потребує вас»"
+msgid "answer it"
+msgstr "відповісти"
 
 #: src/pages/plans/PhaseCard.tsx
+#: src/pages/plans/PhaseDetailPanel.tsx
 msgid "answer it →"
 msgstr "відповісти →"
 
@@ -3809,6 +3810,10 @@ msgstr "цей запуск змінив модель на ходу: {trail}"
 #: src/pages/plans/PhaseLedger.tsx
 msgid "tick criteria"
 msgstr "позначити критерії"
+
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "tick criteria →"
+msgstr "позначити критерії →"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "tick this criterion in the doc"

@@ -105,7 +105,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(decision: NeedsYouDecision | null = DECISION, onChanged = vi.fn()) {
+function mount(decision: NeedsYouDecision | null = DECISION, onChanged = vi.fn(), onOpenDecision?: () => void) {
   render(
     <MemoryRouter>
       <RunOutcomeModal
@@ -118,6 +118,7 @@ function mount(decision: NeedsYouDecision | null = DECISION, onChanged = vi.fn()
         onOpenRevisions={vi.fn()}
         decision={decision}
         onChanged={onChanged}
+        onOpenDecision={onOpenDecision}
       />
     </MemoryRouter>,
   );
@@ -178,9 +179,14 @@ describe('RunOutcomeModal — blocker guidance', () => {
     });
   });
 
-  it('links out when the page has no matching decision to answer', async () => {
-    mount(null);
-    expect(await screen.findByRole('link', { name: /open Needs you/ })).toBeTruthy();
+  // The decision's form lives in the phase (Review tab), never on Needs you,
+  // whose phase rows only link back to the phase.
+  it('opens the phase when the page has no matching decision to answer', async () => {
+    const open = vi.fn();
+    mount(null, vi.fn(), open);
+    fireEvent.click(await screen.findByRole('button', { name: /answer it in the phase/ }));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('link', { name: /Needs you/ })).toBeNull();
   });
 
   it('hides the raw stop YAML the decision card already shows', async () => {

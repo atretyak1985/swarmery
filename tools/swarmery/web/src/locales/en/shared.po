@@ -904,6 +904,10 @@ msgstr "Answer"
 msgid "Answer in my own words"
 msgstr "Answer in my own words"
 
+#: src/components/RunOutcomeModal.tsx
+msgid "answer it in the phase →"
+msgstr "answer it in the phase →"
+
 #: src/api.ts
 msgid "answer planning failed: {status}"
 msgstr "answer planning failed: {status}"
@@ -3389,10 +3393,6 @@ msgstr "open in this dock"
 msgid "open login terminal"
 msgstr "open login terminal"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "open Needs you →"
-msgstr "open Needs you →"
-
 #: src/components/PlanRunCard.tsx
 msgid "open plan →"
 msgstr "open plan →"
@@ -5062,8 +5062,8 @@ msgid "The nine dispatcher admission gates in order"
 msgstr "The nine dispatcher admission gates in order"
 
 #: src/components/RunOutcomeModal.tsx
-msgid "The options of this decision are on the Needs you page."
-msgstr "The options of this decision are on the Needs you page."
+msgid "The options of this decision are in the phase's details."
+msgstr "The options of this decision are in the phase's details."
 
 #: src/components/runOutcome/blockerGuide.ts
 msgid "The phase doc has no acceptance criteria, so no run can prove progress"

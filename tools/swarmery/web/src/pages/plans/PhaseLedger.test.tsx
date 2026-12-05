@@ -248,9 +248,11 @@ describe('PhaseLedger', () => {
     );
   });
 
-  // The answer is given in the phase's own details — the same href as the phase's
-  // name — never on the needs-you queue, whose oldest item may be another phase.
-  it('sends a phase held by a decision to the phase itself, not to needs-you', () => {
+  // The answer is given in the phase's own details, on the tab that holds its
+  // form — never on the needs-you queue, whose oldest item may be another phase.
+  // A guard stop and a review decision answer on Review; a plan decision's rows
+  // (with the planning-turn link) are on Story.
+  it('sends a phase held by a decision to the phase tab that answers it, not to needs-you', () => {
     const held = {
       ...base,
       id: 17,
@@ -258,19 +260,26 @@ describe('PhaseLedger', () => {
       name: 'Guarded change',
       guardDecision: { taskId: 7, phaseId: 17, decisionId: 'D-2', question: 'Allow?', options: [], guard: {} },
     } as unknown as EpicPhase;
+    const reviewed = {
+      ...base,
+      id: 19,
+      seq: 9,
+      name: 'Reviewed change',
+      reviewDecision: { taskId: 7, phaseId: 19, decisionId: 'D-3', question: 'Accept?', options: [] },
+    } as unknown as EpicPhase;
     const holding = { ...base, id: 18, seq: 8, name: 'Plan decision', decisionHold: { decisions: ['D-1'] } } as unknown as EpicPhase;
-    mount([held, holding]);
-    for (const [name, seq] of [
-      ['Guarded change', 7],
-      ['Plan decision', 8],
+    mount([held, holding, reviewed]);
+    for (const [name, href] of [
+      ['Guarded change', '/plan/phase/7/review'],
+      ['Reviewed change', '/plan/phase/9/review'],
+      ['Plan decision', '/plan/phase/8/story'],
     ] as const) {
       const answer = within(line(name)).getByRole('link', { name: 'answer' });
-      expect(answer.getAttribute('href')).toBe(`/plan/phase/${String(seq)}/story`);
-      expect(answer.getAttribute('href')).toBe(within(line(name)).getByRole('link', { name }).getAttribute('href'));
+      expect(answer.getAttribute('href')).toBe(href);
       expect(answer.getAttribute('href')).not.toContain('needs-you');
     }
     fireEvent.click(within(line('Guarded change')).getByRole('link', { name: 'answer' }));
-    expect(at()).toBe('/plan/phase/7/story');
+    expect(at()).toBe('/plan/phase/7/review');
   });
 
   // All ticked, the verifier timed out, and the last run (a rebase) ticked nothing:
