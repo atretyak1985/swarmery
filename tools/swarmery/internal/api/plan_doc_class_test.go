@@ -73,6 +73,24 @@ func TestPatchPlanDocMarksCriterionClass(t *testing.T) {
 	if got := read(); !strings.Contains(got, "\n- [ ] [MANUAL] b\n") || strings.Contains(got, "[LAND]") {
 		t.Fatalf("doc after re-mark:\n%s", got)
 	}
+
+	// class "" removes the marker (D-4: the undo of an automatic [LAND]) and
+	// takes a backup of the marked doc first.
+	status, resp = patchDoc(t, url, `{"line":6,"class":""}`)
+	if status != http.StatusOK {
+		t.Fatalf("unmark = %d", status)
+	}
+	if got := read(); got != orig || resp.Content != got {
+		t.Fatalf("doc after unmark:\n%s\nwant the original:\n%s", got, orig)
+	}
+	if b, err := os.ReadFile(resp.Backup); err != nil || !strings.Contains(string(b), "- [ ] [MANUAL] b") {
+		t.Errorf("unmark backup = %q (%v), want the marked doc", b, err)
+	}
+	// Removing from an unmarked criterion changes nothing and takes no backup.
+	status, resp = patchDoc(t, url, `{"line":6,"class":""}`)
+	if status != http.StatusOK || resp.Backup != "" || read() != orig {
+		t.Fatalf("idempotent unmark = %d backup=%q", status, resp.Backup)
+	}
 }
 
 func TestPatchPlanDocClassErrors(t *testing.T) {
@@ -87,7 +105,8 @@ func TestPatchPlanDocClassErrors(t *testing.T) {
 		want             int
 	}{
 		{"unknown class", "phase-1-schema.md", `{"line":6,"class":"SHIP"}`, http.StatusBadRequest},
-		{"empty class", "phase-1-schema.md", `{"line":6,"class":""}`, http.StatusBadRequest},
+		{"null class", "phase-1-schema.md", `{"line":6,"class":null}`, http.StatusBadRequest},
+		{"unmark a non-criterion", "phase-1-schema.md", `{"line":0,"class":""}`, http.StatusUnprocessableEntity},
 		{"done and class", "phase-1-schema.md", `{"line":6,"done":true,"class":"LAND"}`, http.StatusBadRequest},
 		{"class without line", "phase-1-schema.md", `{"class":"LAND"}`, http.StatusBadRequest},
 		{"not a checkbox", "phase-1-schema.md", `{"line":0,"class":"LAND"}`, http.StatusUnprocessableEntity},

@@ -33,7 +33,8 @@ var criterionClassRe = regexp.MustCompile(`^\[(LAND|MANUAL)\]\s+`)
 // is not an acceptance-criteria checkbox outside a fence.
 var ErrNoCriterionAtLine = errors.New("no acceptance criterion at that line")
 
-// ErrUnknownCriterionClass is returned for a class other than LAND / MANUAL.
+// ErrUnknownCriterionClass is returned for a class other than LAND / MANUAL
+// (and, where a marker may be removed, "").
 var ErrUnknownCriterionClass = errors.New("unknown criterion class (want LAND or MANUAL)")
 
 // CriteriaCounts is what a phase doc says about its acceptance criteria: how
@@ -195,10 +196,13 @@ func tickClass(text, class string) (string, int) {
 // MarkCriterionClass prefixes the criterion on 1-based line `line` of the doc at
 // docPath with the class marker (`- [ ] push` → `- [ ] [LAND] push`). A
 // criterion that already carries a marker has it replaced; one that already
-// carries this class is left alone (no write). The line must be a checkbox
-// outside a fence, else ErrNoCriterionAtLine. Atomic like TickCriteriaByClass.
+// carries this class is left alone (no write). class "" REMOVES the marker
+// (`- [ ] [LAND] push` → `- [ ] push`) — the Criteria tab's undo, and the way
+// back from an automatic [LAND] (decision D-4); a criterion with no marker is
+// left alone. The line must be a checkbox outside a fence, else
+// ErrNoCriterionAtLine. Atomic like TickCriteriaByClass.
 func MarkCriterionClass(docPath string, line int, class string) error {
-	if class != ClassLand && class != ClassManual {
+	if class != ClassLand && class != ClassManual && class != "" {
 		return fmt.Errorf("%w: %q", ErrUnknownCriterionClass, class)
 	}
 	st, err := os.Stat(docPath)
@@ -216,6 +220,17 @@ func MarkCriterionClass(docPath string, line int, class string) error {
 	return writeFileAtomic(docPath, []byte(out), st.Mode().Perm())
 }
 
+// MarkCriterionClassText is MarkCriterionClass on text, for a caller that
+// already holds the doc's body under its own lock and writes it once (the phase
+// run's auto-[LAND] pass marks several lines and appends its decision line in
+// one write). Same contract, same errors. Pure.
+func MarkCriterionClassText(text string, line int, class string) (out string, changed bool, err error) {
+	if class != ClassLand && class != ClassManual && class != "" {
+		return text, false, fmt.Errorf("%w: %q", ErrUnknownCriterionClass, class)
+	}
+	return markClass(text, line, class)
+}
+
 // markClass is MarkCriterionClass on text. Pure; unit-tested.
 func markClass(text string, line int, class string) (out string, changed bool, err error) {
 	lines := strings.Split(text, "\n")
@@ -231,13 +246,21 @@ func markClass(text string, line int, class string) (out string, changed bool, e
 		}
 		found = true
 		rest := strings.TrimLeft(l[loc[1]:], " \t")
-		if m := criterionClassRe.FindStringSubmatch(rest); m != nil {
+		m := criterionClassRe.FindStringSubmatch(rest)
+		if m != nil {
 			if m[1] == class {
 				return
 			}
 			rest = rest[len(m[0]):]
 		}
-		lines[i] = l[:loc[1]] + "[" + class + "] " + rest
+		if class == "" {
+			if m == nil {
+				return // nothing to remove
+			}
+			lines[i] = l[:loc[1]] + rest
+		} else {
+			lines[i] = l[:loc[1]] + "[" + class + "] " + rest
+		}
 		changed = true
 	})
 	if !found {
