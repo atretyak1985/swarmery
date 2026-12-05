@@ -1,0 +1,217 @@
+// Copy for phasestate's closed vocabulary (Go internal/phasestate): one place
+// that turns a blocker/wait/action code, or a decision option the daemon
+// leaves unworded, into the sentence PhaseStateBlock and PhaseActionModal
+// show — so the block and the modal never say two different things about the
+// same code. An unknown code (a newer daemon) always falls back to the bare
+// code string rather than rendering blank.
+
+import { plural, t } from '@lingui/core/macro';
+import type {
+  PhaseStateActionId,
+  PhaseStateBlocker,
+  PhaseStateBlockerCode,
+  PhaseStateOption,
+  PhaseStateWaitCode,
+  ProviderTerms,
+} from '../../api/types';
+
+const CLASSED_LEFT_RE = /^\d+ \[(LAND|MANUAL)\] criteria left for /;
+
+/** A run's `runError` that is really just "N [LAND]/[MANUAL] criteria are
+ *  left" — informational, not a failure (relocated from the retired
+ *  RunOutcomeModal, the "why it did not move" window this phase replaces). */
+export function isRunNote(runError: string): boolean {
+  return CLASSED_LEFT_RE.test(runError);
+}
+
+export function paramStr(params: Record<string, unknown> | undefined, key: string): string | null {
+  const v = params?.[key];
+  return typeof v === 'string' && v !== '' ? v : null;
+}
+
+export function paramNum(params: Record<string, unknown> | undefined, key: string): number | null {
+  const v = params?.[key];
+  return typeof v === 'number' ? v : null;
+}
+
+function depsText(params: Record<string, unknown> | undefined): string {
+  const deps = params?.deps;
+  if (!Array.isArray(deps) || deps.length === 0) return '';
+  return deps.map(String).join(', ');
+}
+
+/** The blocker's one-line reason, in the operator's own words. */
+export function blockerTitle(blocker: PhaseStateBlocker, terms: ProviderTerms): string {
+  const p = blocker.params;
+  switch (blocker.code as PhaseStateBlockerCode) {
+    case 'running':
+      return t`The agent is running`;
+    case 'decision-open': {
+      const question = paramStr(p, 'question');
+      return question ?? t`A decision is open`;
+    }
+    case 'deps': {
+      const list = depsText(p);
+      return list === '' ? t`Waiting on other phases` : t`Waiting on phase ${list}`;
+    }
+    case 'verify-failed':
+      return t`Verification failed`;
+    case 'branch-conflict': {
+      const branch = paramStr(p, 'branch');
+      const ahead = paramNum(p, 'commitsAhead');
+      if (branch !== null && ahead !== null) {
+        const commits = plural(ahead, { one: '# unlanded commit', few: '# unlanded commits', many: '# unlanded commits', other: '# unlanded commits' });
+        return t`${branch} has ${commits}`;
+      }
+      return branch !== null ? t`${branch} has unlanded changes` : t`The run branch has unlanded changes`;
+    }
+    case 'already-landed':
+      return t`Landed — the run branch can now be closed`;
+    case 'not-pushed':
+      return paramStr(p, 'landingState') === 'pushed' ? t`Pushed — no ${terms.change} open yet` : t`Ready to push — nothing pushed yet`;
+    case 'pr-open':
+      return paramStr(p, 'state') === 'closed' ? t`The ${terms.change} was closed without merging` : t`A ${terms.change} is open`;
+    case 'manual-open': {
+      const n = paramNum(p, 'manualOpen') ?? 0;
+      return plural(n, { one: '# manual check is left', few: '# manual checks are left', many: '# manual checks are left', other: '# manual checks are left' });
+    }
+    case 'not-started':
+      return t`Not started yet`;
+    case 'done':
+      return t`Done`;
+    default:
+      return blocker.code;
+  }
+}
+
+/** A compact label for the "Others" list — the blockers that also hold, next
+ *  to the one the block leads with. */
+export function blockerShortLabel(code: string): string {
+  switch (code as PhaseStateBlockerCode) {
+    case 'running':
+      return t`running`;
+    case 'decision-open':
+      return t`decision open`;
+    case 'deps':
+      return t`dependencies`;
+    case 'verify-failed':
+      return t`verify failed`;
+    case 'branch-conflict':
+      return t`branch conflict`;
+    case 'already-landed':
+      return t`already landed`;
+    case 'not-pushed':
+      return t`not pushed`;
+    case 'pr-open':
+      return t`PR open`;
+    case 'manual-open':
+      return t`manual checks`;
+    case 'not-started':
+      return t`not started`;
+    case 'done':
+      return t`done`;
+    default:
+      return code;
+  }
+}
+
+/** What a disabled action is waiting on, named next to it — not color alone. */
+export function waitText(code: PhaseStateWaitCode | string): string {
+  switch (code) {
+    case 'executor-running':
+      return t`the agent is still working`;
+    case 'settling':
+      return t`the last run is still settling`;
+    case 'ci-pending':
+      return t`checks have not finished`;
+    default:
+      return t`waiting`;
+  }
+}
+
+/** The action's button label. */
+export function actionLabel(id: PhaseStateActionId | string, terms: ProviderTerms): string {
+  switch (id) {
+    case 'run':
+      return t`Run`;
+    case 'retry':
+      return t`Retry`;
+    case 'answer-decision':
+      return t`Answer`;
+    case 'push-pr':
+      return t`Push`;
+    case 'open-pr':
+      return t`Open ${terms.change}`;
+    case 'merge-pr':
+      return t`Merge the ${terms.change}`;
+    case 'close-phase':
+      return t`Close phase`;
+    case 'manual-tick':
+      return t`Go to criteria`;
+    case 'wait':
+      return t`Waiting…`;
+    default:
+      return id;
+  }
+}
+
+/** The modal's "what will happen" line for the five confirmable actions. */
+export function actionExplanation(id: PhaseStateActionId | string, terms: ProviderTerms): string {
+  switch (id) {
+    case 'run':
+      return t`Starts the agent on this phase.`;
+    case 'retry':
+      return t`Starts a new run to fix what the last one left failing.`;
+    case 'push-pr':
+      return t`Pushes the run's branch to the remote. No ${terms.change} is opened yet.`;
+    case 'open-pr':
+      return t`Opens a ${terms.change} for the branch already on the remote.`;
+    case 'close-phase':
+      return t`Deletes the run branch and settles the phase as merged.`;
+    default:
+      return '';
+  }
+}
+
+/** The modal's "what happens to the branch" line; null where the action does
+ *  not touch one (run starts fresh). */
+export function actionBranchNote(id: PhaseStateActionId | string): string | null {
+  switch (id) {
+    case 'retry':
+      return t`Continues on the existing run branch.`;
+    case 'push-pr':
+      return t`The branch becomes visible on the remote, unchanged otherwise.`;
+    case 'open-pr':
+      return t`The branch stays as it is; only its change request opens.`;
+    case 'close-phase':
+      return t`Deletes the run branch once the phase is settled as merged.`;
+    default:
+      return null;
+  }
+}
+
+const OPTION_LABEL_FALLBACK: Record<string, () => string> = {
+  'allow-add-to-scope': () => t`Allow · add to scope`,
+  reject: () => t`Reject`,
+  'repeat-review': () => t`Repeat the review`,
+  'accept-as-is': () => t`Accept as is`,
+};
+
+/** A decision option's label — the agent's own wording when it has one, else
+ *  the daemon's own guard/review options, worded here. */
+export function optionLabel(option: PhaseStateOption): string {
+  if (option.label !== undefined && option.label !== '') return option.label;
+  return (OPTION_LABEL_FALLBACK[option.id] ?? (() => option.id))();
+}
+
+const CONSEQUENCE_TEXT: Record<string, () => string> = {
+  'keeps-branch': () => t`keeps the run branch`,
+  'drops-branch': () => t`drops the run branch`,
+};
+
+/** What answering this option does to the run's branch, or null when the
+ *  answer does not touch one. */
+export function optionConsequence(option: PhaseStateOption): string | null {
+  if (option.consequence === undefined || option.consequence === '') return null;
+  return (CONSEQUENCE_TEXT[option.consequence] ?? (() => option.consequence as string))();
+}

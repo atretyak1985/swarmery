@@ -17,14 +17,6 @@ msgstr ""
 msgid " · {cost} so far"
 msgstr " · {cost} so far"
 
-#: src/components/RunOutcomeModal.tsx
-msgid " · {criteriaBefore} before this run"
-msgstr " · {criteriaBefore} before this run"
-
-#: src/components/RunOutcomeModal.tsx
-msgid " · baseline not measured"
-msgstr " · baseline not measured"
-
 #: src/components/ProjectPlugins.tsx
 msgid " · enabled state also reads: {overlaySources}"
 msgstr " · enabled state also reads: {overlaySources}"
@@ -111,11 +103,6 @@ msgstr "[ ] \\ panels"
 msgid "{0, plural, one {# change} few {# changes} many {# changes} other {# changes}}"
 msgstr "{0, plural, one {# change} few {# changes} many {# changes} other {# changes}}"
 
-#. placeholder {0}: b.commitsAhead ?? 0
-#: src/components/runOutcome/blockerGuide.ts
-msgid "{0, plural, one {# commit} few {# commits} many {# commits} other {# commits}}"
-msgstr "{0, plural, one {# commit} few {# commits} many {# commits} other {# commits}}"
-
 #. placeholder {0}: wt.dirtyFiles
 #: src/pages/settings/WorktreesPanel.tsx
 msgid "{0, plural, one {# dirty} few {# dirty} many {# dirty} other {# dirty}}"
@@ -198,10 +185,6 @@ msgstr "{branch} · base {base}"
 msgid "{branch} deleted — Run plan again to start a fresh run."
 msgstr "{branch} deleted — Run plan again to start a fresh run."
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "{branch} holds {commits} from an older run that matches no phase now"
-msgstr "{branch} holds {commits} from an older run that matches no phase now"
-
 #: src/workspace/task/RunConfig.tsx
 msgid "{cardModel} (card override)"
 msgstr "{cardModel} (card override)"
@@ -214,17 +197,9 @@ msgstr "{changes, plural, one {# change} few {# changes} many {# changes} other 
 msgid "{changes} · touched {ago}"
 msgstr "{changes} · touched {ago}"
 
-#: src/components/runOutcome/LandBranchAction.tsx
-msgid "{changeShort} opened"
-msgstr "{changeShort} opened"
-
 #: src/workspace/TaskDiff.tsx
 msgid "{commitCount, plural, one {# commit} few {# commits} many {# commits} other {# commits}} · {fileCount, plural, one {# file} few {# files} many {# files} other {# files}}"
 msgstr "{commitCount, plural, one {# commit} few {# commits} many {# commits} other {# commits}} · {fileCount, plural, one {# file} few {# files} many {# files} other {# files}}"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "{commits, plural, one {# commit will be lost.} few {# commits will be lost.} many {# commits will be lost.} other {# commits will be lost.}}"
-msgstr "{commits, plural, one {# commit will be lost.} few {# commits will be lost.} many {# commits will be lost.} other {# commits will be lost.}}"
 
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "{commits, plural, one {# commit} few {# commits} many {# commits} other {# commits}}"
@@ -233,10 +208,6 @@ msgstr "{commits, plural, one {# commit} few {# commits} many {# commits} other 
 #: src/components/usage/LimitsPanel.tsx
 msgid "{count} of {total}"
 msgstr "{count} of {total}"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "{criteriaAfter} of {criteriaTotal} criteria ticked"
-msgstr "{criteriaAfter} of {criteriaTotal} criteria ticked"
 
 #: src/lib/format.ts
 msgid "{d} d ago"
@@ -611,17 +582,9 @@ msgstr "A card's life: capture → queue → run → review → land"
 msgid "A decision waits for your answer"
 msgstr "A decision waits for your answer"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "A dependency is ticked, but its code is still only on {branch}"
-msgstr "A dependency is ticked, but its code is still only on {branch}"
-
 #: src/lib/docFigures.tsx
 msgid "A pause on this specific project"
 msgstr "A pause on this specific project"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "A phase this one depends on is not finished"
-msgstr "A phase this one depends on is not finished"
 
 #: src/lib/docFigures.tsx
 msgid "A plan is a README plus a phase DAG"
@@ -631,18 +594,6 @@ msgstr "A plan is a README plus a phase DAG"
 msgid "a planning run is already active for this project"
 msgstr "a planning run is already active for this project"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "A previous run left {commits} on {branch} — a retry cannot start while they are there"
-msgstr "A previous run left {commits} on {branch} — a retry cannot start while they are there"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "a read-only verifier confirmed this phase’s acceptance criteria"
-msgstr "a read-only verifier confirmed this phase’s acceptance criteria"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "a read-only verifier could NOT confirm the ticked criteria — see the verify-failed blocker"
-msgstr "a read-only verifier could NOT confirm the ticked criteria — see the verify-failed blocker"
-
 #: src/components/NotifySettings.tsx
 msgid "a request needs a decision"
 msgstr "a request needs a decision"
@@ -650,10 +601,6 @@ msgstr "a request needs a decision"
 #: src/pages/Settings.tsx
 msgid "A request needs a decision"
 msgstr "A request needs a decision"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "A revise wizard interviews you against this plan and stages its changes as a diff — nothing is written until you approve it. The reason below is prefilled from this diagnosis; edit it before starting."
-msgstr "A revise wizard interviews you against this plan and stages its changes as a diff — nothing is written until you approve it. The reason below is prefilled from this diagnosis; edit it before starting."
 
 #: src/components/OutcomePicker.tsx
 msgid "abandoned"
@@ -742,10 +689,6 @@ msgstr "active · {span}"
 msgid "actual"
 msgstr "actual"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Add \"- [ ]\" acceptance-criteria checkboxes to the phase doc, or press Revise plan."
-msgstr "Add \"- [ ]\" acceptance-criteria checkboxes to the phase doc, or press Revise plan."
-
 #: src/workspace/NewTaskModal.tsx
 msgid "add a label + Enter"
 msgstr "add a label + Enter"
@@ -802,10 +745,6 @@ msgstr "after reading the code"
 #: src/workspace/task/RunConfig.tsx
 msgid "agent"
 msgstr "agent"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "agent said"
-msgstr "agent said"
 
 #: src/main.tsx
 msgid "agents…"
@@ -868,10 +807,6 @@ msgstr "an active session ended"
 msgid "An active session ended"
 msgstr "An active session ended"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "An empty leftover branch {branch} is still there"
-msgstr "An empty leftover branch {branch} is still there"
-
 #: src/components/NotifySettings.tsx
 msgid "an error event appeared"
 msgstr "an error event appeared"
@@ -896,29 +831,9 @@ msgstr "Analytics"
 msgid "Another session holds a claim on the same file: {list}"
 msgstr "Another session holds a claim on the same file: {list}"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "Answer"
-msgstr "Answer"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Answer in my own words"
-msgstr "Answer in my own words"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "answer it in the phase →"
-msgstr "answer it in the phase →"
-
 #: src/api.ts
 msgid "answer planning failed: {status}"
 msgstr "answer planning failed: {status}"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Answer the executor's decision below, then press Retry run."
-msgstr "Answer the executor's decision below, then press Retry run."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "answer the executor's decision first — until then a retry is refused"
-msgstr "answer the executor's decision first — until then a retry is refused"
 
 #: src/components/ChannelBadge.tsx
 msgid "answered inside the session by the swarmery-link mod — no hook process"
@@ -927,14 +842,6 @@ msgstr "answered inside the session by the swarmery-link mod — no hook process
 #: src/components/ChannelBadge.tsx
 msgid "answered through the swarmery hook process"
 msgstr "answered through the swarmery hook process"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "answering…"
-msgstr "answering…"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Any answer keeps the work: a retry continues on this phase's branch."
-msgstr "Any answer keeps the work: a retry continues on this phase's branch."
 
 #: src/lib/docFigures.tsx
 msgid "API endpoints"
@@ -1156,14 +1063,6 @@ msgstr "Blocked {blocked}"
 msgid "blocked by {dep}"
 msgstr "blocked by {dep}"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "Blocker: {summary}"
-msgstr "Blocker: {summary}"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "blocks a retry"
-msgstr "blocks a retry"
-
 #: src/components/CommandPalette.tsx
 msgid "Board"
 msgstr "Board"
@@ -1239,7 +1138,6 @@ msgstr "cancel"
 
 #: src/components/KillButton.tsx
 #: src/components/PlanBranchDirtyModal.tsx
-#: src/components/RunOutcomeModal.tsx
 #: src/components/SessionControls.tsx
 #: src/components/StopButton.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
@@ -1287,10 +1185,6 @@ msgstr "cause"
 msgid "change log"
 msgstr "change log"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "change the plan — interview + staged diff, applied only on your approval"
-msgstr "change the plan — interview + staged diff, applied only on your approval"
-
 #: src/components/DashboardLockedBanner.tsx
 msgid "Changes and the terminal need an unlocked dashboard. Run <0>swarmery open</0> in a terminal, or choose <1>Open dashboard</1> in the notch menu."
 msgstr "Changes and the terminal need an unlocked dashboard. Run <0>swarmery open</0> in a terminal, or choose <1>Open dashboard</1> in the notch menu."
@@ -1307,10 +1201,6 @@ msgstr "check"
 #: src/components/AccountsSection.tsx
 msgid "check now"
 msgstr "check now"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Check what is on it: the commits are listed under the evidence line below."
-msgstr "Check what is on it: the commits are listed under the evidence line below."
 
 #: src/components/AccountsSection.tsx
 msgid "checked {ago}"
@@ -1341,10 +1231,6 @@ msgstr "choose a project to plan in"
 #: src/components/RetroImproveCard.tsx
 msgid "choose a project…"
 msgstr "choose a project…"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "choose an answer"
-msgstr "choose an answer"
 
 #: src/pages/Settings.tsx
 msgid "claude accounts"
@@ -1400,7 +1286,6 @@ msgid "close"
 msgstr "close"
 
 #: src/components/PlanBranchDirtyModal.tsx
-#: src/components/RunOutcomeModal.tsx
 #: src/components/VcsSignInDialog.tsx
 #: src/terminal/BackgroundTerminals.tsx
 #: src/terminal/TerminalDock.tsx
@@ -1415,6 +1300,10 @@ msgstr "close {0}"
 #: src/api.ts
 msgid "close failed"
 msgstr "close failed"
+
+#: src/api/phaseState.ts
+msgid "close failed ({status})"
+msgstr "close failed ({status})"
 
 #: src/components/usage/LimitsPanel.tsx
 msgid "Close limits"
@@ -1487,10 +1376,6 @@ msgstr "Compact rows"
 #: src/components/PermissionPresets.tsx
 msgid "compiled into managed auto-approve rules · manual rules on the Approvals page are untouched"
 msgstr "compiled into managed auto-approve rules · manual rules on the Approvals page are untouched"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "completed"
-msgstr "completed"
 
 #: src/components/AttachModal.tsx
 #: src/components/DetachModal.tsx
@@ -1608,7 +1493,6 @@ msgstr "cool blue, deep-sea"
 #: src/components/CopyIdBadge.tsx
 #: src/components/CreateAccountModal.tsx
 #: src/components/PlanBranchDirtyModal.tsx
-#: src/components/RunOutcomeModal.tsx
 #: src/components/usage/UsageSetupHint.tsx
 msgid "copied"
 msgstr "copied"
@@ -1619,7 +1503,6 @@ msgstr "Copied"
 
 #: src/components/CreateAccountModal.tsx
 #: src/components/PlanBranchDirtyModal.tsx
-#: src/components/RunOutcomeModal.tsx
 #: src/components/usage/UsageSetupHint.tsx
 msgid "copy"
 msgstr "copy"
@@ -1793,14 +1676,6 @@ msgstr "delete"
 msgid "Delete"
 msgstr "Delete"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "delete {branch} so a retry can recreate it"
-msgstr "delete {branch} so a retry can recreate it"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Delete {branch}?"
-msgstr "Delete {branch}?"
-
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "Delete {branch}? {commitsText} will be lost."
 msgstr "Delete {branch}? {commitsText} will be lost."
@@ -1813,12 +1688,7 @@ msgstr "Delete {externalId}?"
 msgid "delete account failed: {status}"
 msgstr "delete account failed: {status}"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "Delete branch"
-msgstr "Delete branch"
-
 #: src/components/PlanBranchDirtyModal.tsx
-#: src/components/RunOutcomeModal.tsx
 msgid "Delete permanently"
 msgstr "Delete permanently"
 
@@ -1834,10 +1704,6 @@ msgstr "delete rule failed: {status}"
 msgid "delete task failed: {status}"
 msgstr "delete task failed: {status}"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Delete the branch only to throw this work away and run the phase from scratch."
-msgstr "Delete the branch only to throw this work away and run the phase from scratch."
-
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "delete the run branch and the commits on it"
 msgstr "delete the run branch and the commits on it"
@@ -1847,7 +1713,6 @@ msgid "Deletes the branch <0>{taskBranch}</0> and every commit on it, reclaims t
 msgstr "Deletes the branch <0>{taskBranch}</0> and every commit on it, reclaims the worktree, and archives the card. The work is not recoverable."
 
 #: src/components/PlanBranchDirtyModal.tsx
-#: src/components/RunOutcomeModal.tsx
 msgid "deleting…"
 msgstr "deleting…"
 
@@ -1931,7 +1796,6 @@ msgstr "disabled"
 #: src/components/CreateAccountModal.tsx
 #: src/components/NewProjectButton.tsx
 #: src/components/PluginConfigModal.tsx
-#: src/components/RunOutcomeModal.tsx
 #: src/workspace/NewTaskModal.tsx
 #: src/workspace/task/TaskActions.tsx
 #: src/workspace/TaskModal.tsx
@@ -1969,14 +1833,6 @@ msgstr "Discard new project?"
 #: src/workspace/NewTaskModal.tsx
 msgid "Discard new task?"
 msgstr "Discard new task?"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Discard revise reason?"
-msgstr "Discard revise reason?"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Discard this work"
-msgstr "Discard this work"
 
 #: src/workspace/TaskModal.tsx
 msgid "Discard unsaved edit?"
@@ -2136,10 +1992,6 @@ msgstr "error rate"
 msgid "errors"
 msgstr "errors"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Every criterion is ticked, but nobody has graded the work yet"
-msgstr "Every criterion is ticked, but nobody has graded the work yet"
-
 #: src/components/PermissionPresets.tsx
 msgid "Every tool call waits for you. The safe default — nothing runs unattended."
 msgstr "Every tool call waits for you. The safe default — nothing runs unattended."
@@ -2155,14 +2007,6 @@ msgstr "every window has room"
 #: src/workspace/task/TaskActions.tsx
 msgid "evidence"
 msgstr "evidence"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Executor said: {said}"
-msgstr "Executor said: {said}"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "executor's reason:"
-msgstr "executor's reason:"
 
 #: src/terminal/TerminalDock.tsx
 msgid "exit full screen"
@@ -2198,7 +2042,6 @@ msgstr "fail"
 
 #: src/components/place/StateGlyph.tsx
 #: src/components/ProjectPlugins.tsx
-#: src/components/RunOutcomeModal.tsx
 #: src/components/SessionControls.tsx
 msgid "failed"
 msgstr "failed"
@@ -2248,10 +2091,6 @@ msgstr "Files"
 #: src/components/PluginConfigModal.tsx
 msgid "fill in {needs} first"
 msgstr "fill in {needs} first"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Fill the ## Completion Report section of the phase doc: what shipped, files and commits, verification output, deviations."
-msgstr "Fill the ## Completion Report section of the phase doc: what shipped, files and commits, verification output, deviations."
 
 #: src/components/PluginConfigModal.tsx
 msgid "filled by probe"
@@ -2305,10 +2144,6 @@ msgstr "filter settings"
 msgid "Finish it here: open a terminal already scoped to this account and log the CLI in."
 msgstr "Finish it here: open a terminal already scoped to this account and log the CLI in."
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "finish the phase this one depends on first — until then a retry is refused"
-msgstr "finish the phase this one depends on first — until then a retry is refused"
-
 #: src/lib/sessionsView.ts
 #: src/pages/Settings.tsx
 msgid "Finished"
@@ -2350,10 +2185,6 @@ msgstr "for {quiet} · no transcript activity, it may have died silently."
 #: src/lib/sessionsView.ts
 msgid "for {waited} · the session does nothing until you decide."
 msgstr "for {waited} · the session does nothing until you decide."
-
-#: src/components/RunOutcomeModal.tsx
-msgid "for information — does not block this phase"
-msgstr "for information — does not block this phase"
 
 #: src/components/KillButton.tsx
 msgid "Force kill"
@@ -2439,10 +2270,6 @@ msgstr "guard stop"
 msgid "Guides"
 msgstr "Guides"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "headless run in progress"
-msgstr "headless run in progress"
-
 #: src/components/CommandPalette.tsx
 #: src/lib/nav.ts
 msgid "Health"
@@ -2513,10 +2340,6 @@ msgstr "how it's used"
 msgid "How the run pool shares this machine: what is promised, what is really in use, who holds it, and the settings that size it."
 msgstr "How the run pool shares this machine: what is promised, what is really in use, who holds it, and the settings that size it."
 
-#: src/components/RunOutcomeModal.tsx
-msgid "how to resolve"
-msgstr "how to resolve"
-
 #: src/components/PermissionPresets.tsx
 msgid "I understand — apply"
 msgstr "I understand — apply"
@@ -2536,10 +2359,6 @@ msgstr "idle 9d · TTL 14d"
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "If the run produced nothing worth keeping, delete the branch. This runs <0>git branch -D</0>: the {commitsText} go, and nothing else holds them."
 msgstr "If the run produced nothing worth keeping, delete the branch. This runs <0>git branch -D</0>: the {commitsText} go, and nothing else holds them."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "If the work is wrong: Retry run. If the criteria are wrong: Revise plan."
-msgstr "If the work is wrong: Retry run. If the criteria are wrong: Revise plan."
 
 #: src/components/AccountsSection.tsx
 msgid "ignored bindings ({count}) — counted under no account"
@@ -2609,17 +2428,9 @@ msgstr "interface language"
 msgid "invalid config"
 msgstr "invalid config"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "It does not block this phase — Retry run works without touching it."
-msgstr "It does not block this phase — Retry run works without touching it."
-
 #: src/components/AccountSelector.tsx
 msgid "its CLI login is missing"
 msgstr "its CLI login is missing"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Its commits will be lost."
-msgstr "Its commits will be lost."
 
 #: src/pages/Settings.tsx
 msgid "j/k · e/x · 1–5 · t · ⌘K"
@@ -2645,21 +2456,9 @@ msgstr "jump to anything, or type a task and dispatch it"
 msgid "kebab-case only ([a-z0-9-])"
 msgstr "kebab-case only ([a-z0-9-])"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Keep it: answering the decision above lets the retry continue on these commits."
-msgstr "Keep it: answering the decision above lets the retry continue on these commits."
-
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "keep the work"
 msgstr "keep the work"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "keeps the phase from counting as done"
-msgstr "keeps the phase from counting as done"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "keeps the work — a retry continues on the branch"
-msgstr "keeps the work — a retry continues on the branch"
 
 #: src/workspace/boardModel.ts
 msgid "kept in step with a GitHub issue or pull request"
@@ -2822,10 +2621,6 @@ msgstr "live sessions"
 msgid "live worktrees"
 msgstr "live worktrees"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "loading diagnosis…"
-msgstr "loading diagnosis…"
-
 #: src/workspace/TaskDiff.tsx
 msgid "loading diff…"
 msgstr "loading diff…"
@@ -2917,10 +2712,6 @@ msgstr "Maximize the terminal over the page"
 #: src/pages/settings/PoolUsage.tsx
 msgid "memory"
 msgstr "memory"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "merge or delete the leftover branch first — until then a retry is refused"
-msgstr "merge or delete the leftover branch first — until then a retry is refused"
 
 #: src/components/AttachModal.tsx
 msgid "Merges the swarmery entries back into <0>.claude/settings.json</0> (your other settings are never overwritten), restores <1>project.json</1> from its backup, and reinstalls the hooks. Plugins install on the next fresh Claude Code session in the project."
@@ -3033,10 +2824,6 @@ msgstr "Needs you"
 msgid "Needs you →"
 msgstr "Needs you →"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "needs your decision"
-msgstr "needs your decision"
-
 #: src/pages/Settings.tsx
 msgid "needs-you · finished · failed"
 msgstr "needs-you · finished · failed"
@@ -3049,10 +2836,6 @@ msgstr "Network (web fetch/search)"
 msgid "neutral cool gray"
 msgstr "neutral cool gray"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "never run"
-msgstr "never run"
-
 #: src/workspace/TaskCard.tsx
 msgid "new comment"
 msgstr "new comment"
@@ -3064,10 +2847,6 @@ msgstr "New project"
 #: src/workspace/NewTaskModal.tsx
 msgid "New task"
 msgstr "New task"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "next step"
-msgstr "next step"
 
 #. placeholder {0}: done.path
 #: src/components/NewProjectButton.tsx
@@ -3093,10 +2872,6 @@ msgstr "No auto-approval AND the dispatcher refuses to run this project’s queu
 #: src/terminal/BackgroundTerminals.tsx
 msgid "No background terminals."
 msgstr "No background terminals."
-
-#: src/components/RunOutcomeModal.tsx
-msgid "No blockers detected — the executor exited without ticking criteria; open the session to see why."
-msgstr "No blockers detected — the executor exited without ticking criteria; open the session to see why."
 
 #: src/lib/limits.ts
 msgid "no data"
@@ -3129,10 +2904,6 @@ msgstr "no plugins in the marketplace clone"
 #: src/components/BulkPromptBar.tsx
 msgid "no polling link mod"
 msgstr "no polling link mod"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "no progress"
-msgstr "no progress"
 
 #: src/pages/settings/PoolUsage.tsx
 msgid "no refusals since the daemon started"
@@ -3230,57 +3001,17 @@ msgstr "not yet loaded"
 msgid "Note"
 msgstr "Note"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "note — recorded with the answer in the phase doc (optional)"
-msgstr "note — recorded with the answer in the phase doc (optional)"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "note for the answer"
-msgstr "note for the answer"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "note, or your own answer instead of the options — recorded in the phase doc"
-msgstr "note, or your own answer instead of the options — recorded in the phase doc"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Note: {runError}"
-msgstr "Note: {runError}"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Note: {runNote}"
-msgstr "Note: {runNote}"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Nothing blocks this phase."
-msgstr "Nothing blocks this phase."
-
 #: src/workspace/boardModel.ts
 msgid "Nothing in {laneTitle} matches “{filterLabel}”."
 msgstr "Nothing in {laneTitle} matches “{filterLabel}”."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Nothing in the repo stops a retry. Read what the executor said, then press Retry run or Revise plan."
-msgstr "Nothing in the repo stops a retry. Read what the executor said, then press Retry run or Revise plan."
 
 #: src/components/place/PageDetail.tsx
 msgid "Nothing matches."
 msgstr "Nothing matches."
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Nothing to do — Retry run deletes it automatically."
-msgstr "Nothing to do — Retry run deletes it automatically."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Nothing to do — Retry run picks that worktree up and continues the work."
-msgstr "Nothing to do — Retry run picks that worktree up and continues the work."
-
 #: src/components/DetachModal.tsx
 msgid "nothing to remove"
 msgstr "nothing to remove"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Nothing to resolve — press Retry run; the work already done is kept."
-msgstr "Nothing to resolve — press Retry run; the work already done is kept."
 
 #: src/components/AttachModal.tsx
 msgid "nothing to restore"
@@ -3369,10 +3100,6 @@ msgstr "Only hand checks are left"
 msgid "Only the landing is left — push and open a PR"
 msgstr "Only the landing is left — push and open a PR"
 
-#: src/components/runOutcome/LandBranchAction.tsx
-msgid "Open {changeShort}"
-msgstr "Open {changeShort}"
-
 #: src/workspace/TaskCard.tsx
 msgid "open {ref} on GitHub"
 msgstr "open {ref} on GitHub"
@@ -3401,17 +3128,9 @@ msgstr "open plan →"
 msgid "open Planning Mode prefilled with this card"
 msgstr "open Planning Mode prefilled with this card"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "open session"
-msgstr "open session"
-
 #: src/workspace/task/RunLog.tsx
 msgid "Open terminal in worktree"
 msgstr "Open terminal in worktree"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Open that phase and finish it first — run it, or tick its criteria if its work is already done."
-msgstr "Open that phase and finish it first — run it, or tick its criteria if its work is already done."
 
 #: src/components/RetroImproveCard.tsx
 msgid "open the active session →"
@@ -3429,17 +3148,9 @@ msgstr "open the planning session →"
 msgid "open usage"
 msgstr "open usage"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Optional: add a \"### Lesson N\" entry under ## Lessons Learned in phases/09-retrospective.md."
-msgstr "Optional: add a \"### Lesson N\" entry under ## Lessons Learned in phases/09-retrospective.md."
-
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "or discard it"
 msgstr "or discard it"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "or do it by hand in the repo"
-msgstr "or do it by hand in the repo"
 
 #: src/components/TerminalPathNote.tsx
 msgid "or export it into the current shell"
@@ -3505,10 +3216,6 @@ msgstr "Palette"
 #: src/workspace/NewTaskModal.tsx
 msgid "parked — dispatch it later from the board"
 msgstr "parked — dispatch it later from the board"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "partial"
-msgstr "partial"
 
 #: src/components/VcsSignInDialog.tsx
 msgid "Paste a {provider} personal access token. It is checked with {host} before it is stored."
@@ -3596,21 +3303,9 @@ msgstr "phase {n}"
 msgid "phase {seq} — {name}"
 msgstr "phase {seq} — {name}"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "Phase {seq} \"{name}\" run ended {outcome}: {after}/{total} acceptance criteria ticked."
-msgstr "Phase {seq} \"{name}\" run ended {outcome}: {after}/{total} acceptance criteria ticked."
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Phase {seqLabel}"
-msgstr "Phase {seqLabel}"
-
 #: src/api.ts
 msgid "phase run cancel failed ({status})"
 msgstr "phase run cancel failed ({status})"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Phase run diagnosis"
-msgstr "Phase run diagnosis"
 
 #: src/api.ts
 msgid "phase run failed ({status})"
@@ -3623,6 +3318,14 @@ msgstr "Phase running"
 #: src/lib/needsYou.ts
 msgid "Phase stalled"
 msgstr "Phase stalled"
+
+#: src/api/phaseState.ts
+msgid "phase state came back in an unexpected shape"
+msgstr "phase state came back in an unexpected shape"
+
+#: src/api/phaseState.ts
+msgid "phase state failed ({status})"
+msgstr "phase state failed ({status})"
 
 #: src/lib/docFigures.tsx
 msgid "Phases with no edge between them run in parallel; each phase document carries its own copy-paste agent prompt and acceptance criteria, so it is executable standalone."
@@ -3751,10 +3454,6 @@ msgstr "pool usage"
 msgid "Prefer the terminal? Run this yourself — swarmery never runs it for you:"
 msgstr "Prefer the terminal? Run this yourself — swarmery never runs it for you:"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Press Verify again to grade the branch as it stands."
-msgstr "Press Verify again to grade the branch as it stands."
-
 #: src/components/Sidebar.tsx
 msgid "primary"
 msgstr "primary"
@@ -3867,10 +3566,6 @@ msgstr "Protocols"
 msgid "pull request opened: {prUrl}"
 msgstr "pull request opened: {prUrl}"
 
-#: src/components/runOutcome/LandBranchAction.tsx
-msgid "push {branch} and open a {change} for it — CI and review run as usual"
-msgstr "push {branch} and open a {change} for it — CI and review run as usual"
-
 #: src/workspace/task/TaskActions.tsx
 msgid "push the branch and open a pull request"
 msgstr "push the branch and open a pull request"
@@ -3879,17 +3574,9 @@ msgstr "push the branch and open a pull request"
 msgid "Push works over SSH; opening a {change} needs a {provider} token."
 msgstr "Push works over SSH; opening a {change} needs a {provider} token."
 
-#: src/components/runOutcome/LandBranchAction.tsx
-msgid "Pushed, {change} opened:"
-msgstr "Pushed, {change} opened:"
-
 #: src/workspace/task/TaskActions.tsx
 msgid "Pushes <0>{taskBranch}</0> to <1>origin</1> and opens a pull request with <2>gh</2>, then moves the card to done. The branch is kept."
 msgstr "Pushes <0>{taskBranch}</0> to <1>origin</1> and opens a pull request with <2>gh</2>, then moves the card to done. The branch is kept."
-
-#: src/components/runOutcome/LandBranchAction.tsx
-msgid "pushing…"
-msgstr "pushing…"
 
 #: src/workspace/task/TaskActions.tsx
 msgid "put the card back in the Inbox"
@@ -3941,10 +3628,6 @@ msgstr "quiet {quiet} · it may have died silently"
 msgid "Quota connected, but the CLI still needs a login: <0>{reason}</0>"
 msgstr "Quota connected, but the CLI still needs a login: <0>{reason}</0>"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "ran {duration}"
-msgstr "ran {duration}"
-
 #: src/components/StatusStrip.tsx
 msgid "range"
 msgstr "range"
@@ -3976,14 +3659,6 @@ msgstr "Re-verify"
 #: src/components/Explain.tsx
 msgid "Read more →"
 msgstr "Read more →"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Read the executor's reason and pick one of its options below — or write your own answer."
-msgstr "Read the executor's reason and pick one of its options below — or write your own answer."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Read the verifier's reasons in the evidence below."
-msgstr "Read the verifier's reasons in the evidence below."
 
 #: src/components/ProjectPlugins.tsx
 msgid "read-only — daemon started without SWARMERY_ONBOARD_ROOTS"
@@ -4181,10 +3856,6 @@ msgstr "resets now"
 msgid "Resize split"
 msgstr "Resize split"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Resolve what blocks a retry (below), then press Retry run."
-msgstr "Resolve what blocks a retry (below), then press Retry run."
-
 #: src/pages/settings/PoolUsage.tsx
 msgid "resource"
 msgstr "resource"
@@ -4257,18 +3928,6 @@ msgstr "retry"
 msgid "retry proposal failed"
 msgstr "retry proposal failed"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "Retry run"
-msgstr "Retry run"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Retry run continues on {branch} ({commits}) with your answer to {decisionId}"
-msgstr "Retry run continues on {branch} ({commits}) with your answer to {decisionId}"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Retry run starts on top of {branch}, so it sees that code. It is refused only if several unmerged dependency branches have diverged."
-msgstr "Retry run starts on top of {branch}, so it sees that code. It is refused only if several unmerged dependency branches have diverged."
-
 #: src/workspace/task/TaskActions.tsx
 msgid "review"
 msgstr "review"
@@ -4290,25 +3949,9 @@ msgstr "Review the commits, then merge them in your own checkout. Once merged, t
 msgid "Review the commits, then merge them into {base} in your own checkout. Once merged, the branch is empty and the next run reclaims and deletes it automatically — nothing else to clean up."
 msgstr "Review the commits, then merge them into {base} in your own checkout. Once merged, the branch is empty and the next run reclaims and deletes it automatically — nothing else to clean up."
 
-#: src/components/RunOutcomeModal.tsx
-msgid "review the open revision →"
-msgstr "review the open revision →"
-
 #: src/workspace/task/TaskActions.tsx
 msgid "reviewer feedback"
 msgstr "reviewer feedback"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Revise plan"
-msgstr "Revise plan"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "revise the plan"
-msgstr "revise the plan"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Revise the plan so this phase (and its dependents) can succeed."
-msgstr "Revise the plan so this phase (and its dependents) can succeed."
 
 #: src/workspace/task/RunConfig.tsx
 msgid "route applied"
@@ -4348,22 +3991,6 @@ msgstr "run claude under it, one-off"
 msgid "run config"
 msgstr "run config"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "run diagnosis"
-msgstr "run diagnosis"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "run duration"
-msgstr "run duration"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "Run error: {runError}"
-msgstr "Run error: {runError}"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "run in the project's repo"
-msgstr "run in the project's repo"
-
 #: src/workspace/TaskModal.tsx
 msgid "run log"
 msgstr "run log"
@@ -4380,15 +4007,10 @@ msgstr "Run plan again"
 msgid "run routine failed: {status}"
 msgstr "run routine failed: {status}"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "run this phase again"
-msgstr "run this phase again"
-
 #: src/workspace/task/TaskActions.tsx
 msgid "run verification again against the worktree"
 msgstr "run verification again against the worktree"
 
-#: src/components/RunOutcomeModal.tsx
 #: src/workspace/boardModel.ts
 msgid "running"
 msgstr "running"
@@ -4763,10 +4385,6 @@ msgstr "start planning failed: {status}"
 msgid "start point"
 msgstr "start point"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "Start revision"
-msgstr "Start revision"
-
 #: src/api.ts
 msgid "start revision failed: {status}"
 msgstr "start revision failed: {status}"
@@ -4776,7 +4394,6 @@ msgid "start the plan run again"
 msgstr "start the plan run again"
 
 #: src/components/RetroImproveCard.tsx
-#: src/components/RunOutcomeModal.tsx
 #: src/components/usage/UsageConnect.tsx
 msgid "starting…"
 msgstr "starting…"
@@ -4993,25 +4610,9 @@ msgstr "the Advisor noticed…"
 msgid "the analysis failed without a recorded reason"
 msgstr "the analysis failed without a recorded reason"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "the base branch"
-msgstr "the base branch"
-
 #: src/lib/docFigures.tsx
 msgid "The board's three lanes"
 msgstr "The board's three lanes"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "The branch holds protected edits ({files}). Only \"Allow (add to scope)\" keeps them: a retry then continues on this branch. Any other answer leaves the branch to be merged or deleted before a retry."
-msgstr "The branch holds protected edits ({files}). Only \"Allow (add to scope)\" keeps them: a retry then continues on this branch. Any other answer leaves the branch to be merged or deleted before a retry."
-
-#: src/components/RunOutcomeModal.tsx
-msgid "The branch holds protected edits: only \"Allow (add to scope)\" keeps the work. Any other answer, your own words included, leaves the branch to be merged or deleted before a retry."
-msgstr "The branch holds protected edits: only \"Allow (add to scope)\" keeps the work. Any other answer, your own words included, leaves the branch to be merged or deleted before a retry."
-
-#: src/components/RunOutcomeModal.tsx
-msgid "the branch must then be merged or deleted before a retry"
-msgstr "the branch must then be merged or deleted before a retry"
 
 #: src/components/VcsSignInDialog.tsx
 msgid "The code expired before it was entered. Get a new one."
@@ -5028,10 +4629,6 @@ msgstr "The daemon could not start a shell here."
 #: src/workspace/boardModel.ts
 msgid "The dispatcher picks cards up from here in priority order."
 msgstr "The dispatcher picks cards up from here in priority order."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "The executor stopped and is waiting for your decision {decisionId}"
-msgstr "The executor stopped and is waiting for your decision {decisionId}"
 
 #: src/workspace/NewTaskModal.tsx
 msgid "the full request (empty = use the title)"
@@ -5061,18 +4658,6 @@ msgstr "the janitor is disabled by SWARMERY_WTJANITOR — the history below is h
 msgid "The nine dispatcher admission gates in order"
 msgstr "The nine dispatcher admission gates in order"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "The options of this decision are in the phase's details."
-msgstr "The options of this decision are in the phase's details."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "The phase doc has no acceptance criteria, so no run can prove progress"
-msgstr "The phase doc has no acceptance criteria, so no run can prove progress"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "The plan has no recorded lesson"
-msgstr "The plan has no recorded lesson"
-
 #: src/workspace/task/RunConfig.tsx
 msgid "The playbook sets the stages and the permission mode the run spawns under. <0>model</0> overrides the model the playbook would use. <1>agent</1> is orthogonal to both: it prefixes every stage's prompt with that persona, it does not replace the stages."
 msgstr "The playbook sets the stages and the permission mode the run spawns under. <0>model</0> overrides the model the playbook would use. <1>agent</1> is orthogonal to both: it prefixes every stage's prompt with that persona, it does not replace the stages."
@@ -5093,17 +4678,9 @@ msgstr "the previous run ended {prevStatus}"
 msgid "the previous run exited with an error"
 msgstr "the previous run exited with an error"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "The previous run's worktree is still checked out on its branch"
-msgstr "The previous run's worktree is still checked out on its branch"
-
 #: src/api.ts
 msgid "the probe needs more fields filled in first"
 msgstr "the probe needs more fields filled in first"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "The reason you wrote for revising this plan will be lost."
-msgstr "The reason you wrote for revising this plan will be lost."
 
 #: src/components/DiffView.tsx
 msgid "the run branch carries no commits ahead of its start point — the agent changed nothing"
@@ -5116,26 +4693,6 @@ msgstr "The run branch stands in the way of a retry"
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "The run branch still holds work"
 msgstr "The run branch still holds work"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "the run failed"
-msgstr "the run failed"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "the run finished but ticked no acceptance criteria"
-msgstr "the run finished but ticked no acceptance criteria"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "The run itself can go on; resolve what keeps the phase from counting as done."
-msgstr "The run itself can go on; resolve what keeps the phase from counting as done."
-
-#: src/components/RunOutcomeModal.tsx
-msgid "the run ticked every acceptance criterion"
-msgstr "the run ticked every acceptance criterion"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "the run ticked some criteria but did not finish the phase"
-msgstr "the run ticked some criteria but did not finish the phase"
 
 #: src/components/SessionControls.tsx
 msgid "The session's link mod is not polling for commands. Enable the swarmery-link \"control\" option and keep the session open."
@@ -5153,10 +4710,6 @@ msgstr "The sign-in was declined."
 msgid "The slug, path, workspace root, and pack selections you've entered will be lost."
 msgstr "The slug, path, workspace root, and pack selections you've entered will be lost."
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "The stopped run's work ({commits}) is on {branch}"
-msgstr "The stopped run's work ({commits}) is on {branch}"
-
 #: src/terminal/closeReason.ts
 msgid "The swarmery daemon stopped or restarted, and that closed this terminal."
 msgstr "The swarmery daemon stopped or restarted, and that closed this terminal."
@@ -5164,18 +4717,6 @@ msgstr "The swarmery daemon stopped or restarted, and that closed this terminal.
 #: src/workspace/NewTaskModal.tsx
 msgid "The title, prompt, and any advanced settings you've entered will be lost."
 msgstr "The title, prompt, and any advanced settings you've entered will be lost."
-
-#: src/components/RunOutcomeModal.tsx
-msgid "the verifier could not conclude (env or timeout) — this is not a failing grade"
-msgstr "the verifier could not conclude (env or timeout) — this is not a failing grade"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "The verifier could not confirm the criteria this run ticked"
-msgstr "The verifier could not confirm the criteria this run ticked"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "The work is done, but the phase doc has no Completion Report"
-msgstr "The work is done, but the phase doc has no Completion Report"
 
 #: src/lib/docFigures.tsx
 msgid "The worktree limit (default 4)"
@@ -5205,14 +4746,6 @@ msgstr "theme · t"
 #: src/theme/ThemePicker.tsx
 msgid "theme settings"
 msgstr "theme settings"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Then press Retry run: it continues on this phase's branch, so the work already done is kept."
-msgstr "Then press Retry run: it continues on this phase's branch, so the work already done is kept."
-
-#: src/components/RunOutcomeModal.tsx
-msgid "then:"
-msgstr "then:"
 
 #: src/lib/sessionsView.ts
 msgid "third"
@@ -5268,10 +4801,6 @@ msgstr "this pack's config schema is missing or malformed"
 msgid "This phase builds on a decision that is still open and expensive to change. Answer it in the plan's Decisions, or mark it cheap to change in the planning session, then run the phase."
 msgstr "This phase builds on a decision that is still open and expensive to change. Answer it in the plan's Decisions, or mark it cheap to change in the planning session, then run the phase."
 
-#: src/components/RunOutcomeModal.tsx
-msgid "this phase has not been run"
-msgstr "this phase has not been run"
-
 #: src/api.ts
 msgid "This phase is date-gated by its doc's Earliest: line. Run it on or after that date, or edit the line if the gate no longer applies."
 msgstr "This phase is date-gated by its doc's Earliest: line. Run it on or after that date, or edit the line if the gate no longer applies."
@@ -5308,10 +4837,6 @@ msgstr "This terminal was reattached from another tab or window."
 msgid "This view failed to render."
 msgstr "This view failed to render."
 
-#: src/components/RunOutcomeModal.tsx
-msgid "throw this work away and start the phase from scratch"
-msgstr "throw this work away and start the phase from scratch"
-
 #: src/pages/Settings.tsx
 msgid "Tighter rows in every list"
 msgstr "Tighter rows in every list"
@@ -5337,14 +4862,6 @@ msgstr "title is required"
 #: src/components/usage/LimitsPanel.tsx
 msgid "to {0}"
 msgstr "to {0}"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "To keep it, answer \"Allow (add to scope)\" above: it holds protected edits ({files}), and any other answer leaves the branch to be merged or deleted before a retry."
-msgstr "To keep it, answer \"Allow (add to scope)\" above: it holds protected edits ({files}), and any other answer leaves the branch to be merged or deleted before a retry."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "To land it: press Open {changeShort} — it pushes {branch} and opens a {change} into {base}."
-msgstr "To land it: press Open {changeShort} — it pushes {branch} and opens a {change} into {base}."
 
 #: src/workspace/boardModel.ts
 msgid "today"
@@ -5449,10 +4966,6 @@ msgstr "Unrestricted"
 msgid "unset"
 msgstr "unset"
 
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Until then Retry run is refused: this phase builds on that work."
-msgstr "Until then Retry run is refused: this phase builds on that work."
-
 #: src/api.ts
 msgid "update failed: {status}"
 msgstr "update failed: {status}"
@@ -5508,17 +5021,9 @@ msgstr "verdict FAIL: {clipped}"
 msgid "Verification failed — retry the phase"
 msgstr "Verification failed — retry the phase"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "Verification verdict: {verdict}{detail}"
-msgstr "Verification verdict: {verdict}{detail}"
-
 #: src/workspace/PlaybookPicker.tsx
 msgid "verification: {verify}"
 msgstr "verification: {verify}"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "verified"
-msgstr "verified"
 
 #: src/workspace/PlaybookPicker.tsx
 msgid "verify {verify}"
@@ -5529,13 +5034,8 @@ msgid "verify again failed"
 msgstr "verify again failed"
 
 #: src/api.ts
-#: src/components/RunOutcomeModal.tsx
 msgid "verify failed"
 msgstr "verify failed"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "verify inconclusive"
-msgstr "verify inconclusive"
 
 #: src/workspace/task/RunLog.tsx
 msgid "verify retries"
@@ -5679,10 +5179,6 @@ msgstr "Which service hosts this repository?"
 msgid "why it's needed"
 msgstr "why it's needed"
 
-#: src/components/RunOutcomeModal.tsx
-msgid "why the plan must change"
-msgstr "why the plan must change"
-
 #: src/components/DetachModal.tsx
 msgid "will remove"
 msgstr "will remove"
@@ -5694,18 +5190,6 @@ msgstr "will restore"
 #: src/terminal/TerminalDock.tsx
 msgid "window controls"
 msgstr "window controls"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Work you don't want: press Delete branch, and the retry recreates it from {base}."
-msgstr "Work you don't want: press Delete branch, and the retry recreates it from {base}."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Work you want: press Open {changeShort} — it pushes the branch and opens a {change} into {base}. Once that is merged, press Retry run."
-msgstr "Work you want: press Open {changeShort} — it pushes the branch and opens a {change} into {base}. Once that is merged, press Retry run."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Work you want: press Open {changeShort} to push it and open a {change} into {base}. Otherwise delete it."
-msgstr "Work you want: press Open {changeShort} to push it and open a {change} into {base}. Otherwise delete it."
 
 #: src/pages/settings/PoolUsage.tsx
 msgid "workers"
@@ -5764,14 +5248,6 @@ msgstr "Writes <0>.claude/</0> config and carves the workspace namespace. Idempo
 #: src/components/usage/UsageDisconnect.tsx
 msgid "yes, disconnect"
 msgstr "yes, disconnect"
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Your answer is recorded under ## Decisions in the phase doc and handed to the next run."
-msgstr "Your answer is recorded under ## Decisions in the phase doc and handed to the next run."
-
-#: src/components/runOutcome/blockerGuide.ts
-msgid "Your answer to {decisionId} did not accept the protected edits on {branch} — a retry cannot build on it"
-msgstr "Your answer to {decisionId} did not accept the protected edits on {branch} — a retry cannot build on it"
 
 #: src/components/PluginConfigModal.tsx
 msgid "Your edits to this plugin's configuration will be lost."

@@ -270,8 +270,8 @@ describe('PhaseLedger', () => {
     const holding = { ...base, id: 18, seq: 8, name: 'Plan decision', decisionHold: { decisions: ['D-1'] } } as unknown as EpicPhase;
     mount([held, holding, reviewed]);
     for (const [name, href] of [
-      ['Guarded change', '/plan/phase/7/review'],
-      ['Reviewed change', '/plan/phase/9/review'],
+      ['Guarded change', '/plan/phase/7/story'],
+      ['Reviewed change', '/plan/phase/9/story'],
       ['Plan decision', '/plan/phase/8/story'],
     ] as const) {
       const answer = within(line(name)).getByRole('link', { name: 'answer' });
@@ -279,7 +279,7 @@ describe('PhaseLedger', () => {
       expect(answer.getAttribute('href')).not.toContain('needs-you');
     }
     fireEvent.click(within(line('Guarded change')).getByRole('link', { name: 'answer' }));
-    expect(at()).toBe('/plan/phase/7/review');
+    expect(at()).toBe('/plan/phase/7/story');
   });
 
   // All ticked, the verifier timed out, and the last run (a rebase) ticked nothing:

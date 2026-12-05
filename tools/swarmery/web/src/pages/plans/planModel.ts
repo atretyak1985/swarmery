@@ -81,13 +81,11 @@ export function phaseNeedsYou(p: EpicPhase): boolean {
   return p.manualOpen > 0 && p.manualOpen + p.landOpen >= open;
 }
 
-/** The phase tab where what holds the phase is answered. A guard stop and a review
- *  decision answer on Review (PhaseReview's next-step card, ReviewFindings); a plan
- *  decision on Story, whose decision rows link to the planning turn that asked it;
- *  a phase only hand checks keep open on Criteria. */
+/** The phase tab where what holds the phase is answered. Decisions and landing
+ *  steps live in the state block that heads every tab, so they open on Story; a
+ *  phase only hand checks keep open opens on Criteria, where they are ticked. */
 export function phaseAnswerTab(p: EpicPhase): PhaseTab {
-  if (p.guardDecision != null || p.reviewDecision != null) return 'review';
-  if (p.decisionHold != null) return 'story';
+  if (p.guardDecision != null || p.reviewDecision != null || p.decisionHold != null) return 'story';
   return phaseNeedsYou(p) ? 'criteria' : 'story';
 }
 

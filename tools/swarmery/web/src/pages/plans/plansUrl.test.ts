@@ -64,7 +64,7 @@ const ROWS: { name: string; target: PlansTarget; href: string }[] = [
     target: { plan: EXT, detail: { kind: 'phase', seq: 3, tab: 'story' } },
     href: `/p/${SLUG}/plans/${EXT}/phase/3`,
   },
-  ...(['criteria', 'runs', 'report', 'edit'] as const).map((tab) => ({
+  ...(['plain', 'criteria', 'report', 'edit'] as const).map((tab) => ({
     name: `phase panel tab ${tab}`,
     target: { plan: EXT, detail: { kind: 'phase' as const, seq: 3, tab } },
     href: `/p/${SLUG}/plans/${EXT}/phase/3/${tab}`,
@@ -116,11 +116,20 @@ describe('externalId encoding', () => {
   });
 
   it('decodes back to the same externalId through the router matcher', () => {
-    const href = plansPath(SLUG, { plan: odd, detail: { kind: 'phase', seq: 2, tab: 'runs' } });
+    const href = plansPath(SLUG, { plan: odd, detail: { kind: 'phase', seq: 2, tab: 'plain' } });
     const parsed = parseHref(href);
     expect(parsed.plan).toBe(odd);
-    expect(parsed.detail).toEqual({ kind: 'phase', seq: 2, tab: 'runs' });
+    expect(parsed.detail).toEqual({ kind: 'phase', seq: 2, tab: 'plain' });
     expect(plansPath(SLUG, targetOf(parsed))).toBe(href);
+  });
+});
+
+describe('a retired phase tab (plan phase 5: runs/review dropped)', () => {
+  it.each(['runs', 'review'])('%s falls back to the default tab, marked invalid', (tab) => {
+    const href = `/p/${SLUG}/plans/${EXT}/phase/3/${tab}`;
+    const parsed = parseHref(href);
+    expect(parsed.invalidTab).toBe(true);
+    expect(parsed.detail).toEqual({ kind: 'phase', seq: 3, tab: 'story' });
   });
 });
 

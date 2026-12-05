@@ -469,7 +469,7 @@ describe('NeedsYou page', () => {
     expect(links).toHaveLength(1);
     expect(within(row).queryAllByRole('button')).toHaveLength(0);
     // Into the phase, on the tab that holds the action: a PR to merge is on Review.
-    expect(links[0].getAttribute('href')).toBe('/p/shop/plans/2026-10-01-line-items/phase/3/review');
+    expect(links[0].getAttribute('href')).toBe('/p/shop/plans/2026-10-01-line-items/phase/3');
     expect(within(links[0]).getByText('The PR is open — merge it')).toBeTruthy();
     expect(within(links[0]).getByText('Line items · phase 3 — Rollout')).toBeTruthy();
     expect(within(links[0]).getByText('1h')).toBeTruthy();
@@ -488,7 +488,7 @@ describe('NeedsYou page', () => {
     expect(within(screen.getByTestId('needs-you-detail')).queryAllByRole('button')).toHaveLength(0);
   });
 
-  it('opens the phase Runs tab from a stalled_phase card and offers no restart', async () => {
+  it('opens the phase from a stalled_phase card and offers no restart (plan phase 5: runs tab dropped)', async () => {
     const stalled = item({
       kind: 'stalled_phase',
       sessionId: 0,
@@ -515,7 +515,7 @@ describe('NeedsYou page', () => {
     const row = rowOf('Line items · Phase 4: Sync');
     expect(within(row).getByText('Phase stalled')).toBeTruthy();
     expect(within(row).getByText('executor — no new turn for 25 min')).toBeTruthy();
-    const want = '/p/shop/plans/2026-10-01-line-items/phase/4/runs';
+    const want = '/p/shop/plans/2026-10-01-line-items/phase/4';
     fireEvent.click(within(row).getByRole('button', { name: /^open phase/ }));
     expect(nav.to).toHaveBeenCalledWith(want);
     expect(within(row).getAllByRole('button')).toHaveLength(1);
@@ -547,7 +547,7 @@ describe('NeedsYou page', () => {
     const row = rowOf('verifier of sync');
     expect(await within(row).findByRole('button', { name: /^allow once/ })).toBeTruthy();
     const open = within(row).getByRole('link', { name: 'open phase →' });
-    expect(open.getAttribute('href')).toBe('/p/shop/plans/2026-10-01-line-items/phase/4/runs');
+    expect(open.getAttribute('href')).toBe('/p/shop/plans/2026-10-01-line-items/phase/4');
     expect(within(row).getByText('stalls Line items · Phase 4: Sync')).toBeTruthy();
     // The card still opens the session that asked, not the phase.
     fireEvent.click(within(row).getByRole('button', { name: 'open session →' }));

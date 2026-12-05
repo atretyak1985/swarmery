@@ -72,13 +72,14 @@ var Consumers = []Consumer{
 		Path:   "internal/phasestate/facts.go",
 		Symbol: "done",
 		Gated:  false,
-		Why: "Not a completion decision. It only decides whether Derive adds the " +
-			"lowest-ranked `done` blocker to a read-only display answer (phase card, " +
-			"needs-you queue); it records nothing, unblocks no dependent and starts " +
-			"nothing. A failed verdict is surfaced by its own higher-ranked blocker " +
-			"(verify-failed) and the verdict itself travels beside the answer " +
-			"(PhaseState.VerifyVerdict), so gating this on the verifier would only " +
-			"hide `done` behind grades the display already shows separately.",
+		Why: "Not a recorded completion decision. It only picks the `done` " +
+			"blocker that phasestate.Derive shows on the dashboard and the " +
+			"needs-you queue, and only as the lowest-priority answer: a " +
+			"verify-failed, open decision or landing step outranks it. It writes " +
+			"nothing, unblocks no dependent (depSatisfied is gated) and closes no " +
+			"plan (planStatus is gated); gating the label on the verifier's " +
+			"verdict would only make a phase whose doc already says done read " +
+			"as unfinished.",
 	},
 	{
 		Path:   "internal/planning/revise_seed.go",

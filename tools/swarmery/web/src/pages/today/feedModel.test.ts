@@ -128,12 +128,12 @@ describe('buildFeed', () => {
     expect(events[1]).toMatchObject({
       state: 'failed',
       summary: 'orders-api · A decision waits for your answer',
-      // A stop or review decision answers on the phase's Review tab.
-      to: expect.stringMatching(/^\/p\/[^/]+\/plans\/plan-1\/phase\/3\/review$/),
+      // A stop or review decision answers in the phase's state block, on Story.
+      to: expect.stringMatching(/^\/p\/[^/]+\/plans\/plan-1\/phase\/3$/),
     });
   });
 
-  it('tells a phase run once, as the phase, and opens its runs', () => {
+  it('tells a phase run once, as the phase, and opens the phase (plan phase 5: runs tab dropped)', () => {
     const events = buildFeed(
       inputs({
         sessions: [session(7, { sessionUuid: 'run-1', status: 'active', endedAt: iso(0.1) })],
@@ -152,7 +152,7 @@ describe('buildFeed', () => {
       ['Phase 4 of Rate limiter finished', 'done'],
       ['Phase 6 of Rate limiter stopped with nothing done', 'stopped'],
     ]);
-    expect(events[0]?.to).toBe('/p/orders-api/plans/plan-1/phase/3/runs');
+    expect(events[0]?.to).toBe('/p/orders-api/plans/plan-1/phase/3');
   });
 
   it('names what became of a session and sorts newest first', () => {

@@ -38,7 +38,6 @@ import { useLocation, useNavigate, useNavigationType, useParams } from 'react-ro
 import { cancelEpicPhaseRun, cancelEpicPlanRun, epicLifecycle, fetchEpics, runEpicPhase, runEpicPlan, type EpicLifecycleAction, type PhaseRunBranchError } from '../api';
 import type { Epic, PlanRunMode, WSMessage } from '../api/types';
 import { PlanBranchDirtyModal, type PlanBranchDirty } from '../components/PlanBranchDirtyModal';
-import { RunOutcomeModal } from '../components/RunOutcomeModal';
 import { tabParamHref } from '../components/Tabs';
 import { PlaceLayout } from '../components/place/PlaceLayout';
 import { Empty, ErrorBox, Loading } from '../components/ui';
@@ -49,10 +48,9 @@ import { useProjectWorkspace } from '../workspace/ProjectContext';
 import { EpicDetail } from './plans/EpicDetail';
 import { PHASE_RUN_EFFORT_KEY, PHASE_RUN_MODEL_KEY, type PhaseRunEffort, type PhaseRunModel, readStoredPhaseRunEffort, readStoredPhaseRunModel } from './plans/PhaseRunPickers';
 import { PlanList } from './plans/PlanList';
-import { phaseAnswerTab } from './plans/planModel';
 import { canonicalPlansTarget, FILTER_LABEL, planFilterOf, plansTitle, revisionNotFound, staleNotice, type DetailSel, type DetailTarget, type EpicFilter } from './plans/plansTarget';
 import { parsePlansRoute, plansHref, sameHref, type PlansRouteParams, type PlansTarget } from './plans/plansUrl';
-import { reverifyAction, useReverify } from './plans/useReverify';
+import { useReverify } from './plans/useReverify';
 
 export function Plans(): JSX.Element {
   const { t, i18n } = useLingui();
@@ -276,18 +274,9 @@ export function Plans(): JSX.Element {
         setRunMsg({ taskId, text: e instanceof Error ? e.message : String(e), forcePhaseId: null, branches: [] }),
     [],
   );
-  // Which phase's run diagnosis is open (phase id) — the modal is read-only, so
-  // it can be open over any state, including a live plan run.
-  const [outcomeFor, setOutcomeFor] = useState<number | null>(null);
-  // Switching plans closes the run-diagnosis modal: its phase id belongs to the
-  // old plan. (The detail panel closes by itself — the new plan's URL names none.)
-  useEffect(() => {
-    setOutcomeFor(null);
-  }, [selected]);
-
   // Which model the next phase run starts with. Lives HERE, with startRun, so the
-  // three places that can start one — the phase row's Run button, the detail
-  // panel's Retry and the diagnosis modal's Retry — cannot disagree about it.
+  // places that can start one — the phase row's Run button, the detail panel's
+  // Retry and the state block's run/retry action — cannot disagree about it.
   const [phaseRunModel, setPhaseRunModel] = useState<PhaseRunModel>(readStoredPhaseRunModel);
   // The effort twin, owned here for the same reason: the three places that can
   // start a run must not disagree about how hard it thinks either.
@@ -317,11 +306,8 @@ export function Plans(): JSX.Element {
           failRunMsg(taskId)(e);
           // Keyed off the 409's `code`, never off which fields arrived: a
           // presence sniff silently re-classifies every future case that
-          // happens to carry `branch`. The branch-holds-commits 409 is not a
-          // message to read, it is a blocker with an action, so land the user
-          // on the diagnosis (which offers Delete branch) instead of a toast.
+          // happens to carry `branch`.
           const code = e instanceof Error ? (e as PhaseRunBranchError).code : undefined;
-          if (code === 'branch-dirty') setOutcomeFor(phaseId);
           // The refusal `force` overrides: the strip offers to run it anyway.
           if (code === 'blocked-unchanged' && e instanceof Error)
             setRunMsg({ taskId, text: e.message, forcePhaseId: phaseId, branches: [] });
@@ -358,8 +344,6 @@ export function Plans(): JSX.Element {
   const clearRunMsg = useCallback((): void => setRunMsg(null), []);
   const refuseReverify = useCallback((taskId: number, e: unknown): void => failRunMsg(taskId)(e), [failRunMsg]);
   const reverify = useReverify({ onStart: clearRunMsg, onAccepted: reload, onRefused: refuseReverify });
-  // The phase the diagnosis modal is open on — its Verify again reads the same row.
-  const outcomePhase = activeEpic?.phases.find((p) => p.id === outcomeFor);
 
   // Whole-plan runs: one agent driving core's run-plan skill over every phase.
   // Same error strip as phase runs — the server re-checks every gate and its
@@ -558,59 +542,11 @@ export function Plans(): JSX.Element {
               onRunPlan={(agent, mode) => startPlanRun(activeEpic.taskId, agent, mode)}
               onCancelPlanRun={() => cancelPlanRun(activeEpic.taskId)}
               terms={vcs?.terms ?? null}
-              onOpenOutcome={setOutcomeFor}
             />
             )}
           </>
         }
       />
-
-      {/* Why a run did not move the phase. Read-only, so it opens over any
-          state — including a live plan run, where only its write actions
-          (Delete branch / Retry run) stand down. */}
-      {outcomeFor !== null && activeEpic !== null && (
-        <RunOutcomeModal
-          taskId={activeEpic.taskId}
-          phaseId={outcomeFor}
-          writesDisabled={
-            activeEpic.planRun?.runState === 'running' ||
-            activeEpic.status !== 'active' ||
-            runBusy !== null
-          }
-          writesDisabledReason={
-            activeEpic.planRun?.runState === 'running'
-              ? t`a whole-plan run is executing this plan`
-              : activeEpic.status !== 'active'
-                ? t`plan is not active`
-                : t`a phase run is already starting`
-          }
-          onClose={() => setOutcomeFor(null)}
-          onRetry={() => startRun(activeEpic.taskId, outcomeFor)}
-          reverify={
-            outcomePhase === undefined
-              ? null
-              : reverifyAction(outcomePhase, reverify, (id) => reverify.start(activeEpic.taskId, id), i18n)
-          }
-          decision={outcomePhase?.guardDecision ?? null}
-          onChanged={reload}
-          terms={vcs?.terms ?? undefined}
-          onOpenRevisions={() => {
-            setOutcomeFor(null);
-            go({ plan: activeEpic.externalId, detail: { kind: 'plan', tab: 'revisions' } });
-          }}
-          onOpenDecision={
-            outcomePhase === undefined
-              ? undefined
-              : () => {
-                  setOutcomeFor(null);
-                  go({
-                    plan: activeEpic.externalId,
-                    detail: { kind: 'phase', seq: outcomePhase.seq, tab: phaseAnswerTab(outcomePhase) },
-                  });
-                }
-          }
-        />
-      )}
 
       {/* The plan run refused to start because its branch still holds commits.
           Not an error strip: the user has to choose between merging that work and

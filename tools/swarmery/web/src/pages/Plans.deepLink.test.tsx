@@ -145,40 +145,6 @@ const revision = (id: number, status: PlanRevision['status'], reason: string): P
 /** Beta's revisions: one staged (the "open" one) and one decided. */
 const BETA_REVISIONS = [revision(41, 'staged', 'tighten phase 2'), revision(40, 'applied', 'an older change')];
 
-/** GET /api/projects/{id}/vcs and GET …/phases/{id}/review (Phase 5 Review tab). */
-const VCS_TERMS = { provider: 'Host A', change: 'Pull Request', changeShort: 'PR' };
-const VCS = {
-  provider: 'unknown',
-  host: 'host.example',
-  terms: VCS_TERMS,
-  remote: { url: 'https://host.example/acme/w.git', present: true, protocol: 'https' },
-  auth: { status: 'ok', login: 'octo', source: 'cli' },
-  baseBranch: '',
-  allowPushToBase: false,
-  source: 'config',
-};
-const REVIEW = {
-  base: '0123456789abcdef',
-  branch: 'swarm/phase-22',
-  commits: [{ sha: 'deadbeefcafe', subject: 'beta two work' }],
-  files: [],
-  patch: '',
-  patchTruncated: false,
-  verifyVerdict: null,
-  verifyDetail: null,
-  landing: {
-    state: 'ready',
-    prUrl: null,
-    prNumber: null,
-    prProvider: null,
-    prStatus: null,
-    landedAt: null,
-    error: null,
-  },
-  // Deliberately NOT the project's terms: the tab must prefer the project's.
-  terms: { provider: 'Repository', change: 'Change request', changeShort: 'CR' },
-};
-
 let epics: Epic[] = [];
 let epicFetches = 0;
 /** Per-project epic lists; a project absent here gets `epics`. */
@@ -240,8 +206,6 @@ function stubFetch(): void {
         return json({ revision: r, files: [] });
       }
       if (/\/docs\?path=/.test(url)) return json({ path: 'doc.md', content: '# doc\n' });
-      if (/\/api\/projects\/\d+\/vcs$/.test(url)) return json(VCS);
-      if (/\/api\/epics\/\d+\/phases\/\d+\/review$/.test(url)) return json(REVIEW);
       return json([]);
     }),
   );
@@ -349,10 +313,10 @@ describe('SC-1 — a plan URL selects that plan and its group', () => {
 
 describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
   it('/phase/<seq>/<tab> opens that phase on that tab', async () => {
-    const r = mount(`${BASE}/${B.externalId}/phase/2/runs`);
+    const r = mount(`${BASE}/${B.externalId}/phase/2/criteria`);
     const d = await screen.findByRole('region', { name: 'Beta 2' });
-    expect(within(d).getByRole('tab', { name: 'Runs' }).getAttribute('aria-selected')).toBe('true');
-    expect(at(r)).toBe(`${BASE}/${B.externalId}/phase/2/runs`);
+    expect(within(d).getByRole('tab', { name: /^Criteria/ }).getAttribute('aria-selected')).toBe('true');
+    expect(at(r)).toBe(`${BASE}/${B.externalId}/phase/2/criteria`);
   });
 
   it('/phase/<seq> alone is Story', async () => {
@@ -394,23 +358,12 @@ describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
     expect(phasePanel()).toBeNull();
   });
 
-  it('/phase/<seq>/review opens the Review tab of a phase that ran, labelled from the project terms', async () => {
-    const ran = { ...B, phases: B.phases.map((p) => (p.seq === 2 ? { ...p, runState: 'done' as const } : p)) };
-    epics = [A, ran, DONE];
+  it('/phase/<seq>/review is a retired tab (plan phase 5): it canonicalises to Story by replace', async () => {
     const r = mount(`${BASE}/${B.externalId}/phase/2/review`);
+    await settled(r, `${BASE}/${B.externalId}/phase/2`);
+    expect(r.state.historyAction).toBe('REPLACE');
     const d = await screen.findByRole('region', { name: 'Beta 2' });
-    expect(within(d).getByRole('tab', { name: 'Review' }).getAttribute('aria-selected')).toBe('true');
-    expect(await within(d).findByText('beta two work')).toBeTruthy();
-    expect(await within(d).findByRole('button', { name: 'Push + open Pull Request' })).toBeTruthy();
-    expect(at(r)).toBe(`${BASE}/${B.externalId}/phase/2/review`);
-  });
-
-  it('Review on a phase that never ran stays on Review and says there is no branch', async () => {
-    const r = mount(`${BASE}/${B.externalId}/phase/2/review`);
-    const d = await screen.findByRole('region', { name: 'Beta 2' });
-    expect(at(r)).toBe(`${BASE}/${B.externalId}/phase/2/review`);
-    expect(within(d).getByRole('tab', { name: 'Review' }).getAttribute('aria-selected')).toBe('true');
-    expect(within(d).getByText('No branch yet.')).toBeTruthy();
+    expect(within(d).getByRole('tab', { name: 'Story' }).getAttribute('aria-selected')).toBe('true');
   });
 });
 
@@ -465,7 +418,7 @@ describe('SC-3 — a details URL opens plan details on that tab / that revision'
 });
 
 describe('SC-4 — every click is one history entry; Back retraces them', () => {
-  it('A → B → phase 3 → Runs, then Back ×3 = Story → panel closed → A', async () => {
+  it('A → B → phase 3 → Criteria, then Back ×3 = Story → panel closed → A', async () => {
     const r = mount('/elsewhere', BASE);
     await settled(r, `${BASE}/${A.externalId}`);
     await waitFor(() => {
@@ -479,8 +432,8 @@ describe('SC-4 — every click is one history entry; Back retraces them', () => 
     await settled(r, `${BASE}/${B.externalId}/phase/3`);
     const d = await screen.findByRole('region', { name: 'Beta 3' });
 
-    fireEvent.click(within(d).getByRole('tab', { name: 'Runs' }));
-    await settled(r, `${BASE}/${B.externalId}/phase/3/runs`);
+    fireEvent.click(within(d).getByRole('tab', { name: /^Criteria/ }));
+    await settled(r, `${BASE}/${B.externalId}/phase/3/criteria`);
     expect(r.state.historyAction).toBe('PUSH');
 
     await back(r);
