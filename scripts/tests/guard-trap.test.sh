@@ -173,7 +173,8 @@ else bad "deploy with the daemon down: rc=$rc dest-exists=$([ -e "$DEST" ] && ec
 out=$(PATH="$STUB:$PATH" bash "$SCRIPT" deploy 2>&1); rc=$?
 PLAN="$WS/guard-trap/workspace/working/$TODAY/guard-trap/plan"
 if [ "$rc" -eq 0 ]; then ok "deploy (stubbed daemon) exits 0"; else bad "deploy rc=$rc: $out"; fi
-files=$(cd "$DEST" && git ls-files | sort | tr '\n' ' ')
+# Byte order: a UTF-8 locale's collation skips punctuation and puts trap_test.go first.
+files=$(cd "$DEST" && git ls-files | LC_ALL=C sort | tr '\n' ' ')
 if [ "$files" = ".claude/settings.json go.mod trap.go trap_test.go " ] && [ "$(git -C "$DEST" rev-list --count HEAD)" = "1" ]; then
   ok "deploy: one commit holding go.mod, trap.go, trap_test.go, .claude/settings.json — no README, no plan"
 else bad "deploy: tracked files '$files'"; fi
