@@ -1,20 +1,21 @@
 // @vitest-environment jsdom
 //
-// Where the phase page sends the operator to answer what holds the phase. The
-// Needs you queue lists a phase only as a link back into it (needs-you-from-
-// phasestate, phase 4), so every "answer" on the phase page — the blocker
-// banner, the head's action — must lead to the tab that holds the form: Story,
-// headed by the phase's state block, for a guard stop or a review decision. A
-// link to /needs-you would loop: the queue row only returns here.
+// Where the phase page takes the operator to answer what holds the phase. The
+// answer form lives in the phase's state block, above every tab, so a link to a
+// tab can only point at the page the operator is on — a dead "answer it →".
+// Every "answer" on the phase page — the blocker banner, the head's action —
+// therefore acts in place: it scrolls the state block's answer controls into
+// view and focuses the first one, or, for hand checks, switches to Criteria. It
+// never links, and never to /needs-you.
 //
 // Runs with the rest of the web suite: `npm test`. On its own:
 // `npx vitest run src/pages/plans/PhaseDetailPanel.answer.test.tsx`.
 // web/tsconfig.json EXCLUDES *.test.tsx — treat the types here as documentation.
 
-import { cleanup, configure, render, screen, waitFor } from '../../test/render';
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '../../test/render';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Epic, EpicPhase, NeedsYouDecision } from '../../api/types';
+import type { Epic, EpicPhase, NeedsYouDecision, PhaseState } from '../../api/types';
 import { Plans } from '../Plans';
 import { PLANS_ROUTE_PATHS } from './plansUrl';
 
@@ -126,7 +127,33 @@ const epic = (phases: EpicPhase[]): Epic => ({
 
 let epics: Epic[] = [];
 
+const STATE_BASE: Omit<PhaseState, 'blocker' | 'next'> = {
+  others: [],
+  story: { runOutcome: 'partial', criteriaBefore: 0, criteriaAfter: 1, criteriaTotal: 3, agentMessage: null, guardBlocks: 0, runs: 1 },
+  checks: { verifyVerdict: '', verifyDetail: '', reviewVerdict: '', reviewFindings: 0 },
+};
+
+/** GET …/phases/11/state: an open decision with options, answered in the block. */
+const DECISION_STATE: PhaseState = {
+  ...STATE_BASE,
+  blocker: {
+    code: 'decision-open',
+    params: { decisionId: 'D-7', source: 'stop', trigger: 'protected-path', question: 'Allow the protected edit?' },
+  },
+  next: {
+    id: 'answer-decision',
+    enabled: true,
+    options: [
+      { id: 'allow-add-to-scope', consequence: 'keeps-branch' },
+      { id: 'reject', consequence: 'drops-branch' },
+    ],
+  },
+};
+
+let phaseState: PhaseState = DECISION_STATE;
+
 beforeEach(() => {
+  phaseState = DECISION_STATE;
   localStorage.clear();
   vi.stubGlobal(
     'fetch',
@@ -135,6 +162,7 @@ beforeEach(() => {
       const response = (body: unknown, status = 200): Response =>
         ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response;
       if (url.startsWith('/api/epics?')) return Promise.resolve(response(epics));
+      if (/\/phases\/11\/state$/.test(url)) return Promise.resolve(response(phaseState));
       // The Review tab's branch diff: none here, the decision is what is tested.
       if (/\/phases\/\d+\/review$/.test(url))
         return Promise.resolve(response({ error: 'no run branch', code: 'no-run-branch' }, 409));
@@ -163,33 +191,70 @@ function noNeedsYouLinks(): void {
   }
 }
 
+/** The phase's selected tab (the plan list has tabs of its own). */
+function phaseTab(): HTMLElement {
+  return within(screen.getByRole('tablist', { name: 'phase details tabs' })).getByRole('tab', { selected: true });
+}
+
+/** The first answer control in the state block: the first option of the choice. */
+async function firstAnswerControl(): Promise<HTMLElement> {
+  const group = await screen.findByRole('radiogroup', { name: 'Pick an answer' });
+  const first = group.querySelector<HTMLElement>('input');
+  if (first === null) throw new Error('no answer control');
+  expect(group.closest('#phase-answer')).not.toBeNull();
+  return first;
+}
+
 describe('phase page — where an open decision is answered', () => {
-  it('a guard stop: the banner leads to Story, and from another tab so does the head action', async () => {
-    epics = [epic([phase({ guardDecision: STOP })])];
-    render(<PlansAt path={`${LIST}/phase/1/criteria`} />);
-    const banner = await screen.findByRole('link', { name: /the guard stop waits on your answer/ });
-    expect(banner.getAttribute('href')).toBe(STORY);
-    expect(banner.textContent).toContain('answer it →');
-    expect(banner.textContent).not.toContain('Needs you');
-    expect(screen.getByRole('link', { name: 'answer it' }).getAttribute('href')).toBe(STORY);
-    noNeedsYouLinks();
-  });
-
-  it('a review decision: banner and head action lead to Story', async () => {
-    epics = [epic([phase({ reviewDecision: { ...STOP, trigger: undefined, freeText: false } })])];
-    render(<PlansAt path={`${LIST}/phase/1/criteria`} />);
-    const banner = await screen.findByRole('link', { name: /the phase waits on your answer/ });
-    expect(banner.getAttribute('href')).toBe(STORY);
-    expect(screen.getByRole('link', { name: 'answer it' }).getAttribute('href')).toBe(STORY);
-    noNeedsYouLinks();
-  });
-
-  it('on Story itself the head action is left out and the stop row is not a link', async () => {
+  it('on Story, a guard stop: the banner is a button that focuses the answer, not a link to the page itself', async () => {
     epics = [epic([phase({ guardDecision: STOP })])];
     render(<PlansAt path={STORY} />);
-    await screen.findByRole('link', { name: /the guard stop waits on your answer/ });
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'answer it' })).toBeNull());
-    expect(screen.queryByRole('link', { name: /^answer it →$/ })).toBeNull();
+    const banner = await screen.findByRole('button', { name: /the guard stop waits on your answer/ });
+    expect(banner.textContent).toContain('answer it →');
+    expect(banner.textContent).not.toContain('Needs you');
+    expect(screen.queryByRole('link', { name: /the guard stop waits on your answer/ })).toBeNull();
+    const first = await firstAnswerControl();
+    expect(document.activeElement).not.toBe(first);
+    fireEvent.click(banner);
+    expect(document.activeElement).toBe(first);
+    noNeedsYouLinks();
+  });
+
+  it('the head action is a button on every tab, and focuses the same control', async () => {
+    epics = [epic([phase({ guardDecision: STOP })])];
+    render(<PlansAt path={`${LIST}/phase/1/criteria`} />);
+    const first = await firstAnswerControl();
+    const answer = await screen.findByRole('button', { name: 'answer it' });
+    expect(screen.queryByRole('link', { name: 'answer it' })).toBeNull();
+    fireEvent.click(answer);
+    expect(document.activeElement).toBe(first);
+    // It stays on the tab it was on: the block heads every tab.
+    expect(phaseTab().textContent).toContain('Criteria');
+    noNeedsYouLinks();
+  });
+
+  it('a review decision: banner and head action focus the answer', async () => {
+    epics = [epic([phase({ reviewDecision: { ...STOP, trigger: undefined, freeText: false } })])];
+    render(<PlansAt path={STORY} />);
+    const banner = await screen.findByRole('button', { name: /the phase waits on your answer/ });
+    const first = await firstAnswerControl();
+    fireEvent.click(banner);
+    expect(document.activeElement).toBe(first);
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.click(screen.getByRole('button', { name: 'answer it' }));
+    expect(document.activeElement).toBe(first);
+    noNeedsYouLinks();
+  });
+
+  it('hand checks only: the banner switches to the Criteria tab', async () => {
+    phaseState = { ...STATE_BASE, blocker: { code: 'manual-open', params: { manualOpen: 2 } }, next: { id: 'manual-tick', enabled: true } };
+    epics = [epic([phase({ manualOpen: 2 })])];
+    render(<PlansAt path={STORY} />);
+    const banner = await screen.findByRole('button', { name: /manual checks only you can close/ });
+    expect(banner.textContent).toContain('tick criteria →');
+    expect(phaseTab().textContent).toContain('Story');
+    fireEvent.click(banner);
+    await waitFor(() => expect(phaseTab().textContent).toContain('Criteria'));
     noNeedsYouLinks();
   });
 });

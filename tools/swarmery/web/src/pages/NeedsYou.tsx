@@ -19,12 +19,21 @@
 //   failed               a link to the session
 //   worktree_cleanup     one repository's worktrees whose content is proven in
 //                        main: a table with checkboxes, and "Remove selected"
+//   phase                the phase's one state (internal/phasestate), acted on in
+//                        the card: an open decision is its question with the
+//                        options to pick, each with what it does to the branch, a
+//                        note, and — an agent-declared stop — an answer of your own
+//                        (option `other`, the note required); push, open the PR
+//                        and close the phase run here, the card being the
+//                        confirmation. A merge opens the code host, a hand check
+//                        the phase's Criteria tab, a plan decision its planning
+//                        turn, missing access the phase; a step that waits is a
+//                        disabled button saying on what. Every phase card also
+//                        offers «open phase →», for context only
 //
-// A `phase` item is no card: its row is one link into the phase's details (the
-// same href as the phase's name in the plan's phase table), where the phase's one
-// state (internal/phasestate) offers the action. The row says the plan, the phase,
-// the reason (its blocker) and since when; it is never selected into the pane, so
-// j/k and the open card skip it.
+// A phase row says the reason (its blocker), the plan, the phase and since when;
+// it is selected like any other row (j/k, `?item=`). The ones the card finishes
+// sit in Decide here, the rest in Open & tick by hand.
 //
 // Artboard 3b on v4 (plan D-9): a row names the kind as a word (red only for a
 // phase an open decision holds), the phase or session, a one-word hint and the
@@ -50,19 +59,26 @@ import {
   applyWorktreeCleanup,
   createApprovalRule,
   fetchApprovals,
+  LandError,
+  landPhase,
   resolveApproval,
   sendSessionMessage,
 } from '../api';
+import { answerPhaseDecision } from '../api/guard';
+import { closePhase } from '../api/phaseState';
 import type {
   CleanupProofKind,
   NeedsYouCleanupCandidate,
   NeedsYouItem,
+  NeedsYouPhase,
   PermissionRequest,
+  PhaseStateBlocker,
+  PhaseStateOption,
   WorktreeCleanupPathOutcome,
 } from '../api/types';
 import { ApprovalContext } from '../components/ApprovalContext';
 import { ChannelBadge } from '../components/ChannelBadge';
-import { DecisionCard, type DecisionCardProps } from '../components/place/DecisionCard';
+import { type DecisionAction, DecisionCard, type DecisionCardProps } from '../components/place/DecisionCard';
 import { ListGroup } from '../components/place/ListGroup';
 import { ListPane } from '../components/place/ListPane';
 import { ListEmpty } from '../components/place/ListTabs';
@@ -102,8 +118,13 @@ import { compactSpan } from '../lib/sessionsView';
 import { stepKey } from '../lib/useGlobalKeys';
 import { useNeedsYou } from '../lib/useNeedsYou';
 import { gateTier } from './detail/SessionGate';
+import { NEUTRAL_TERMS } from './plans/landingModel';
+import { isSameOriginPath } from './plans/PhaseCard';
 import type { PhaseTab } from './plans/PhasePanel';
+import { conflictSentence } from './plans/PhaseReview';
+import { actionBranchNote, actionExplanation, actionLabel, blockerTitle, paramStr, waitText } from './plans/phaseStateCopy';
 import { plansPath } from './plans/plansUrl';
+import { DECISION_NOTE_MAX, isStopDecision, usePhaseDecisionAnswer } from './plans/usePhaseDecisionAnswer';
 import { Chevron } from '../components/Chevron';
 
 const COPIED_MS = 2_000;
@@ -757,6 +778,179 @@ function WorktreeCleanup({ ctx }: { ctx: CardContext }): JSX.Element | null {
   );
 }
 
+/* ----- phase: its open decision answered here, or its next step ----- */
+
+/** `open phase →`: the phase's details, for context. Never the only way on. */
+function openPhaseLink(ctx: CardContext, label: string): Pick<DecisionCardProps, 'link'> {
+  const to = phaseItemHref(ctx.item);
+  return to === null ? {} : { link: { label, onClick: () => ctx.go(to) } };
+}
+
+/** An open decision with options: pick one (or, for a stop, write your own), add a
+ *  note, answer. The form is the phase page's own (usePhaseDecisionAnswer). */
+function PhaseAnswer({
+  ctx,
+  phase,
+  blocker,
+  decisionId,
+  options,
+}: {
+  ctx: CardContext;
+  phase: NeedsYouPhase;
+  blocker: PhaseStateBlocker;
+  decisionId: string;
+  options: readonly PhaseStateOption[];
+}): JSX.Element {
+  const { t } = useLingui();
+  const { item, busy, run } = ctx;
+  const form = usePhaseDecisionAnswer(options, isStopDecision(blocker));
+  useCardKeys(ctx);
+  const trigger = paramStr(blocker.params, 'trigger');
+  const submit = (): void => {
+    const payload = form.payload;
+    if (payload === null) return;
+    // A 409 (the executor still runs, or the decision was answered elsewhere) is
+    // the page's error line; the refetch drops an item that is gone.
+    run(() => answerPhaseDecision(phase.taskId, phase.phaseId, decisionId, payload.option, payload.note));
+  };
+  return (
+    <DecisionCard
+      kind={kindLabel(item.kind)}
+      kindTone="red"
+      meta={ctx.meta}
+      title={blockerTitle(blocker, NEUTRAL_TERMS)}
+      body={
+        <Trans>The phase is stopped until you answer. Your answer is recorded on the phase, and its next run goes on from it.</Trans>
+      }
+      facts={trigger === null ? decisionId : `${decisionId} · ${trigger}`}
+      options={form.choices}
+      picked={form.picked}
+      onPick={form.pick}
+      note={{ value: form.note, onChange: form.setNote, placeholder: form.notePlaceholder, maxLength: DECISION_NOTE_MAX }}
+      primaryRef={ctx.primaryRef}
+      primary={{ label: t`Answer`, onClick: submit, disabled: busy || form.payload === null }}
+      {...openPhaseLink(ctx, t`open phase →`)}
+    />
+  );
+}
+
+/** Every other phase item: the next step, run here when the card can (push, open
+ *  the PR, close the phase), else a way to where it is done. */
+function PhaseNextStep({ ctx }: { ctx: CardContext }): JSX.Element {
+  const { t } = useLingui();
+  const { item, busy, run } = ctx;
+  useCardKeys(ctx);
+  const terms = NEUTRAL_TERMS;
+  const blocker = item.state?.blocker;
+  const next = item.state?.next ?? null;
+  const phase = item.phase;
+  const phaseTo = phaseItemHref(item);
+  const criteriaTo = phaseHref(item, 'criteria');
+  const goTo =
+    (to: string | null): DecisionAction['onClick'] =>
+    () => {
+      if (to !== null) ctx.go(to);
+    };
+  const waiting =
+    next !== null && (!next.enabled || next.id === 'wait')
+      ? next.waitingFor === undefined
+        ? t`waiting`
+        : waitText(next.waitingFor.code)
+      : null;
+
+  let body: ReactNode;
+  let primary: DecisionAction;
+  switch (next?.id) {
+    case 'push-pr':
+    case 'open-pr':
+    case 'close-phase': {
+      const id = next.id;
+      body = [actionExplanation(id, terms), actionBranchNote(id) ?? ''].join(' ').trim();
+      const work = (): Promise<unknown> => {
+        if (phase === undefined) return Promise.resolve();
+        const req: Promise<unknown> =
+          id === 'close-phase'
+            ? closePhase(phase.taskId, phase.phaseId)
+            : landPhase(phase.taskId, phase.phaseId, { action: id === 'push-pr' ? 'push' : 'pr' });
+        // A land refusal in the words the phase page gives it (PhaseActionModal).
+        return req.catch((e: unknown) => {
+          throw e instanceof LandError ? new Error(conflictSentence(e, terms) ?? e.message) : e;
+        });
+      };
+      primary = {
+        label: actionLabel(id, terms),
+        onClick: () => run(work),
+        disabled: busy || !next.enabled || phase === undefined,
+      };
+      break;
+    }
+    case 'merge-pr': {
+      const href = safeHref(next.href);
+      const change = terms.change;
+      body = t`The ${change} is merged on the code host, not here; the phase settles once it is.`;
+      primary = {
+        label: `${actionLabel(next.id, terms)} ↗`,
+        onClick: () => {
+          if (href !== null) window.open(href, '_blank', 'noopener,noreferrer');
+        },
+        disabled: href === null || !next.enabled,
+      };
+      break;
+    }
+    case 'manual-tick':
+      body = t`Only checks a person makes are left: make them, then tick each one on the phase's Criteria tab.`;
+      primary = { label: actionLabel(next.id, terms), onClick: goTo(criteriaTo), disabled: criteriaTo === null };
+      break;
+    case 'answer-decision': {
+      // A decision without options to pick is a plan decision: it is taken on its
+      // planning turn, a same-origin dashboard path (phasegate.PlanningTurnLink).
+      const to = next.href !== undefined && isSameOriginPath(next.href) ? next.href : phaseTo;
+      body = t`This decision is taken on the plan's planning turn, where its context is.`;
+      primary = { label: t`Answer on the planning page`, onClick: goTo(to), disabled: to === null };
+      break;
+    }
+    case 'restore-access':
+      body = t`The agent lacks access it cannot get itself. The steps only you can do are listed on the phase, each marked on its own.`;
+      primary = { label: actionLabel(next.id, terms), onClick: goTo(phaseTo), disabled: phaseTo === null };
+      break;
+    case 'wait':
+      body = t`There is nothing to do yet: the phase's next step waits.`;
+      primary = { label: actionLabel(next.id, terms), onClick: () => undefined, disabled: true };
+      break;
+    default:
+      body = t`This is done in the phase's details.`;
+      primary = { label: t`open phase`, onClick: goTo(phaseTo), disabled: phaseTo === null };
+  }
+  const branch = blocker === undefined ? null : paramStr(blocker.params, 'branch');
+  const facts = [branch, waiting].filter((f): f is string => f !== null).join(' · ');
+
+  return (
+    <DecisionCard
+      kind={kindLabel(item.kind)}
+      kindTone="default"
+      meta={ctx.meta}
+      title={blocker === undefined ? itemTitle(item) : blockerTitle(blocker, terms)}
+      body={body}
+      {...(facts === '' ? {} : { facts })}
+      primaryRef={ctx.primaryRef}
+      primary={primary}
+      {...openPhaseLink(ctx, t`open phase →`)}
+    />
+  );
+}
+
+/** A `phase` item: its decision answered here when it has options, else its next step. */
+function PhaseDecision({ ctx }: { ctx: CardContext }): JSX.Element {
+  const { item } = ctx;
+  const blocker = item.state?.blocker;
+  const options = item.state?.next?.options ?? [];
+  const decisionId = blocker?.code === 'decision-open' ? paramStr(blocker.params, 'decisionId') : null;
+  if (item.phase !== undefined && blocker !== undefined && decisionId !== null && options.length > 0) {
+    return <PhaseAnswer ctx={ctx} phase={item.phase} blocker={blocker} decisionId={decisionId} options={options} />;
+  }
+  return <PhaseNextStep ctx={ctx} />;
+}
+
 /* ----- one decision, whatever its kind ----- */
 
 function Decision({ ctx, request }: { ctx: CardContext; request: PermissionRequest | null }): JSX.Element | null {
@@ -807,9 +1001,7 @@ function Decision({ ctx, request }: { ctx: CardContext; request: PermissionReque
         />
       );
     case 'phase':
-      // A phase is acted on in its own details: its row is a link there, never
-      // the open card.
-      return null;
+      return <PhaseDecision ctx={ctx} />;
     case 'worktree_cleanup':
       return <WorktreeCleanup ctx={ctx} />;
   }
@@ -870,8 +1062,8 @@ export function NeedsYou(): JSX.Element {
 
   const visible = useMemo(() => filterItems(items, query), [items, query]);
   const groups = useMemo(() => groupItems(visible), [visible]);
-  // The rows the pane can open: a phase row is a link into the phase, never selected.
-  const ordered = useMemo(() => groups.flatMap((g) => g.items).filter((i) => i.kind !== 'phase'), [groups]);
+  // The rows the pane can open, in the list's order.
+  const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const orderedKeys = ordered.map(itemKey);
   // `/inbox?tab=approvals` and `/approvals` land here on a permission, where the
   // always-allow control is; a session's gate names its own with `&request=`. A
@@ -1003,8 +1195,7 @@ export function NeedsYou(): JSX.Element {
                   const key = itemKey(item);
                   const project = findProject(projects, item.projectSlug);
                   // A phase row is the reason (its kicker), the plan and phase, and
-                  // the age — one link into the phase, no summary of its own.
-                  const phaseTo = phaseItemHref(item);
+                  // the age — no summary of its own.
                   const preview = item.kind === 'phase' ? '' : itemPreview(item);
                   return (
                     <div key={key} data-testid="needs-you-row" data-kind={item.kind} data-name={item.sessionName}>
@@ -1015,11 +1206,8 @@ export function NeedsYou(): JSX.Element {
                         {...(scope === null ? { tag: projectLabel(project?.name ?? null, item.projectSlug) } : {})}
                         {...(preview === '' ? {} : { summary: preview })}
                         age={compactSpan(nowMs - Date.parse(item.blockingSince))}
-                        {...(item.kind === 'phase'
-                          ? phaseTo === null
-                            ? {}
-                            : { to: phaseTo }
-                          : { selected: key === currentKey, onSelect: () => select(key) })}
+                        selected={key === currentKey}
+                        onSelect={() => select(key)}
                       />
                     </div>
                   );
@@ -1057,11 +1245,6 @@ export function NeedsYou(): JSX.Element {
               ctx={context(selected)}
               request={selectedRequest}
             />
-          ) : visible.length > 0 ? (
-            // Only phase rows are left: each is acted on in its own phase.
-            <div className="m-auto max-w-[42ch] text-center text-[12.5px] leading-[1.55] text-ink-3">
-              <Trans>Every item left is a plan phase: open one on the left to act on it in its details.</Trans>
-            </div>
           ) : (
             !loading &&
             error === null && (

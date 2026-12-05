@@ -76,7 +76,7 @@ export function phaseHeldByDecision(item: NeedsYouItem): boolean {
   return item.kind === 'phase' && item.state?.blocker.code === 'decision-open';
 }
 
-/** The phase tab that holds the item's action. Every action — a decision, a
+/** The phase tab for the card's «open phase →». Every action — a decision, a
  *  landing step, a branch in the way — lives in the phase's state block, which
  *  heads every tab, so it opens on Story; only a hand check opens on Criteria,
  *  where its box is ticked. */
@@ -85,9 +85,9 @@ export function phaseItemTab(item: NeedsYouItem): PhaseTab {
 }
 
 /**
- * Where a `phase` item is acted on: the phase's details, on the tab that holds
- * the action (phaseItemTab). null for any other item, or a phase without a plan
- * id to address.
+ * A `phase` item's phase details, on the tab that holds the action (phaseItemTab):
+ * the card's «open phase →», and where a phase the card cannot finish is acted on.
+ * null for any other item, or a phase without a plan id to address.
  */
 export function phaseItemHref(item: NeedsYouItem): string | null {
   if (item.kind !== 'phase' || item.phase === undefined || item.phase.planExternalId === '') return null;
@@ -120,8 +120,8 @@ function phaseName(item: NeedsYouItem): string {
 }
 
 /**
- * The row's title. A `phase` item is `<plan> · phase N — <name>`: the row is the
- * whole of it, there is no detail pane to name the plan. A stalled phase is named
+ * The row's title. A `phase` item is `<plan> · phase N — <name>`: its card is
+ * titled by the question or the action, so the row names the plan and phase. A stalled phase is named
  * by its phase alone (the plan and number are in the detail's where line). Every
  * other kind is its session (or, for a cleanup, its repository).
  */
@@ -142,7 +142,33 @@ export function itemPreview(item: NeedsYouItem): string {
 /** Decide here, or open another screen and finish it there (handoff §3). */
 export type NeedsYouGroupId = 'decide' | 'open';
 
-const OPEN_ELSEWHERE: ReadonlySet<NeedsYouKind> = new Set<NeedsYouKind>(['phase', 'stalled_phase', 'failed']);
+/** Kinds always finished on another screen. A `phase` item depends on its next
+ *  action (phaseAnswerableHere). */
+const OPEN_ELSEWHERE: ReadonlySet<NeedsYouKind> = new Set<NeedsYouKind>(['stalled_phase', 'failed']);
+
+/** The phase actions the Needs you card runs itself; the card is the confirmation. */
+const LAND_HERE: ReadonlySet<string> = new Set(['push-pr', 'open-pr', 'close-phase']);
+
+/**
+ * A `phase` item the Needs you card finishes itself: an open decision with options
+ * to pick (answered inline), or a landing step it runs (push, open the PR, close
+ * the phase). Anything else — a merge on the code host, a hand check, access to
+ * restore, a plan decision taken on its planning turn — is finished elsewhere and
+ * the card links there.
+ */
+export function phaseAnswerableHere(item: NeedsYouItem): boolean {
+  if (item.kind !== 'phase' || item.state === undefined) return false;
+  const { blocker, next } = item.state;
+  if (next === null) return false;
+  if (blocker.code === 'decision-open') {
+    return next.id === 'answer-decision' && typeof blocker.params?.decisionId === 'string' && (next.options?.length ?? 0) > 0;
+  }
+  return LAND_HERE.has(next.id);
+}
+
+function finishedElsewhere(item: NeedsYouItem): boolean {
+  return item.kind === 'phase' ? !phaseAnswerableHere(item) : OPEN_ELSEWHERE.has(item.kind);
+}
 
 export interface NeedsYouGroup {
   id: NeedsYouGroupId;
@@ -152,8 +178,8 @@ export interface NeedsYouGroup {
 /** The list's groups in order; a group with nothing in it is left out. */
 export function groupItems(items: readonly NeedsYouItem[]): NeedsYouGroup[] {
   const groups: NeedsYouGroup[] = [
-    { id: 'decide', items: items.filter((i) => !OPEN_ELSEWHERE.has(i.kind)) },
-    { id: 'open', items: items.filter((i) => OPEN_ELSEWHERE.has(i.kind)) },
+    { id: 'decide', items: items.filter((i) => !finishedElsewhere(i)) },
+    { id: 'open', items: items.filter(finishedElsewhere) },
   ];
   return groups.filter((g) => g.items.length > 0);
 }

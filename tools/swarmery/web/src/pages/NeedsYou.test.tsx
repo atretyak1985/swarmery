@@ -37,6 +37,13 @@ vi.mock('../api', async (importOriginal) => ({
   fetchApprovals: vi.fn(async () => []),
   resolveApproval: vi.fn(async () => ({})),
   sendSessionMessage: vi.fn(async () => undefined),
+  landPhase: vi.fn(async () => ({})),
+}));
+
+const guard = vi.hoisted(() => ({ answerPhaseDecision: vi.fn() }));
+vi.mock('../api/guard', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/guard')>()),
+  answerPhaseDecision: guard.answerPhaseDecision,
 }));
 
 const nav = vi.hoisted(() => ({ to: vi.fn() }));
@@ -460,32 +467,38 @@ describe('NeedsYou page', () => {
     await waitFor(() => expect(rows()).toHaveLength(2));
   });
 
-  it('renders a phase row as one link to the phase, with the reason, the age and no buttons', async () => {
+  it('selects a phase row into the pane like any other row: the reason, the plan, the age, and no link out', async () => {
     serve([AWAITING, phaseRow('pr-open'), phaseRow('decision-open', { sessionName: 'other', phase: { ...PHASE, phaseId: 43, seq: 4, name: 'Phase 4 — Sync' } })]);
     await renderPage();
     expect(rows().map((r) => r.dataset.kind)).toEqual(['awaiting_reply', 'phase', 'phase']);
     const row = rows().find((r) => r.dataset.name === 'Line items · Phase 3: Rollout') as HTMLElement;
-    const links = within(row).getAllByRole('link');
-    expect(links).toHaveLength(1);
-    expect(within(row).queryAllByRole('button')).toHaveLength(0);
-    // Into the phase, on the tab that holds the action: a PR to merge is on Review.
-    expect(links[0].getAttribute('href')).toBe('/p/shop/plans/2026-10-01-line-items/phase/3');
-    expect(within(links[0]).getByText('The PR is open — merge it')).toBeTruthy();
-    expect(within(links[0]).getByText('Line items · phase 3 — Rollout')).toBeTruthy();
-    expect(within(links[0]).getByText('1h')).toBeTruthy();
-    // Never the open card: the pane keeps the session decision.
-    fireEvent.click(links[0]);
-    expect(screen.getByTestId('needs-you-detail').dataset.kind).toBe('awaiting_reply');
+    expect(within(row).queryAllByRole('link')).toHaveLength(0);
+    const button = within(row).getByRole('button');
+    expect(within(button).getByText('The PR is open — merge it')).toBeTruthy();
+    expect(within(button).getByText('Line items · phase 3 — Rollout')).toBeTruthy();
+    expect(within(button).getByText('1h')).toBeTruthy();
+    // The open card is the phase's: a merge is done on the code host, the phase is
+    // a quiet link for context.
+    const card = rowOf('Line items · Phase 3: Rollout');
+    expect(card.dataset.kind).toBe('phase');
+    expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('A Change request is open');
+    expect(within(card).getByRole('button', { name: /^Merge the Change request ↗/ })).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: 'open phase →' }));
+    expect(nav.to).toHaveBeenCalledWith('/p/shop/plans/2026-10-01-line-items/phase/3');
     const other = rows().find((r) => r.dataset.name === 'other') as HTMLElement;
     expect(within(other).getByText('A decision waits for your answer')).toBeTruthy();
     expect(within(other).getByText('Line items · phase 4 — Sync')).toBeTruthy();
   });
 
-  it('tells the pane to open a phase when only phase rows are left', async () => {
-    serve([phaseRow('manual-open')]);
+  it('sends a hand check to the phase Criteria tab when only phase rows are left', async () => {
+    const manual = phaseRow('manual-open');
+    serve([{ ...manual, state: { ...(manual.state as NonNullable<NeedsYouItem['state']>), next: { id: 'manual-tick', enabled: true } } }]);
     await renderPage();
-    expect(within(screen.getByTestId('needs-you-detail')).getByText(/open one on the left/)).toBeTruthy();
-    expect(within(screen.getByTestId('needs-you-detail')).queryAllByRole('button')).toHaveLength(0);
+    const card = screen.getByTestId('needs-you-detail');
+    expect(card.dataset.kind).toBe('phase');
+    expect(screen.queryByText(/open one on the left/)).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: /^Go to criteria/ }));
+    expect(nav.to).toHaveBeenCalledWith('/p/shop/plans/2026-10-01-line-items/phase/3/criteria');
   });
 
   it('opens the phase from a stalled_phase card and offers no restart (plan phase 5: runs tab dropped)', async () => {
@@ -665,5 +678,166 @@ describe('NeedsYou page', () => {
     });
     await new Promise((r) => setTimeout(r, 500));
     expect(api.getNeedsYou).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A phase an agent-declared stop holds (the live D-57 shape): answered right in
+// the card, never by a round trip through the phase page and back.
+describe('NeedsYou page — a phase answered here', () => {
+  const D57 = phaseRow('decision-open', {
+    sessionName: 'stopped phase',
+    blockingSince: iso(-90),
+    state: {
+      blocker: {
+        code: 'decision-open',
+        params: {
+          decisionId: 'D-57',
+          question: 'SC-52 and the 22-book db:seed need the operator',
+          source: 'stop',
+          trigger: 'criterion-impossible',
+        },
+      },
+      next: {
+        id: 'answer-decision',
+        enabled: true,
+        options: [
+          { id: 'wait-for-operator-files', label: 'Operator runs the steps', consequence: 'keeps-branch' },
+          { id: 'land-runbook-only', label: 'Land this branch now', consequence: 'keeps-branch' },
+        ],
+      },
+      others: [],
+      story: { runOutcome: '', criteriaBefore: null, criteriaAfter: 0, criteriaTotal: 0, agentMessage: null, guardBlocks: 0, runs: 1 },
+      checks: { verifyVerdict: '', verifyDetail: '', reviewVerdict: '', reviewFindings: 0 },
+    },
+  });
+
+  const NOT_PUSHED = phaseRow('not-pushed', {
+    sessionName: 'unpushed phase',
+    state: {
+      ...(D57.state as NonNullable<NeedsYouItem['state']>),
+      blocker: { code: 'not-pushed', params: { branch: 'swarm/phase-81407', landOpen: 1 } },
+      next: { id: 'push-pr', enabled: true },
+    },
+  });
+
+  function answerButton(card: HTMLElement): HTMLButtonElement {
+    return within(card).getByRole('button', { name: /^Answer/ }) as HTMLButtonElement;
+  }
+
+  it('lists the decision in Decide here and opens it on ?item=, with its question, facts and options', async () => {
+    serve([AWAITING, D57]);
+    await renderPage(`/needs-you?item=${encodeURIComponent(itemKey(D57))}`);
+    expect(screen.getByText('Decide here')).toBeTruthy();
+    expect(screen.queryByText('Open & tick by hand')).toBeNull();
+    expect(rows().map((r) => r.dataset.name)).toEqual(['stopped phase', 'orders refactor']);
+    const card = screen.getByTestId('needs-you-detail');
+    await waitFor(() => expect(card.dataset.kind).toBe('phase'));
+    expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('SC-52 and the 22-book db:seed need the operator');
+    expect(within(card).getByText('D-57 · criterion-impossible')).toBeTruthy();
+    const group = within(card).getByRole('radiogroup');
+    expect(within(group).getAllByRole('radio')).toHaveLength(3); // the two options and an answer of your own
+    expect(within(group).getAllByText('keeps the run branch')).toHaveLength(2);
+    expect(within(group).getByText('My own answer')).toBeTruthy();
+    // Nothing is picked: nothing goes out yet.
+    expect(answerButton(card).disabled).toBe(true);
+    // The phase is there for context, as a quiet link, not the only way on.
+    fireEvent.click(within(card).getByRole('button', { name: 'open phase →' }));
+    expect(nav.to).toHaveBeenCalledWith('/p/shop/plans/2026-10-01-line-items/phase/3');
+  });
+
+  it('answers the picked option with the note, then the item leaves the queue', async () => {
+    guard.answerPhaseDecision.mockResolvedValue(undefined);
+    serve([AWAITING, D57]);
+    await renderPage();
+    const card = rowOf('stopped phase');
+    fireEvent.click(within(card).getByRole('radio', { name: /^Land this branch now/ }));
+    fireEvent.change(within(card).getByRole('textbox'), { target: { value: '  the runbook is enough  ' } });
+    expect(answerButton(card).textContent).toContain('Answer: Land this branch now');
+    serve([AWAITING]);
+    fireEvent.click(answerButton(card));
+    await waitFor(() => expect(guard.answerPhaseDecision).toHaveBeenCalledTimes(1));
+    expect(guard.answerPhaseDecision).toHaveBeenCalledWith(7, 42, 'D-57', 'land-runbook-only', 'the runbook is enough');
+    await waitFor(() => expect(rows().map((r) => r.dataset.kind)).toEqual(['awaiting_reply']));
+  });
+
+  it('an answer of your own goes out as option "other", and only with its text', async () => {
+    guard.answerPhaseDecision.mockResolvedValue(undefined);
+    serve([D57]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    fireEvent.click(within(card).getByRole('radio', { name: /^My own answer/ }));
+    expect(answerButton(card).disabled).toBe(true);
+    const field = within(card).getByRole('textbox');
+    expect(field.getAttribute('placeholder')).toContain('required');
+    expect(field.getAttribute('maxlength')).toBe('2000');
+    fireEvent.change(field, { target: { value: 'Seed 3 books only, skip SC-52' } });
+    expect(answerButton(card).disabled).toBe(false);
+    fireEvent.click(answerButton(card));
+    await waitFor(() => expect(guard.answerPhaseDecision).toHaveBeenCalledTimes(1));
+    expect(guard.answerPhaseDecision).toHaveBeenCalledWith(7, 42, 'D-57', 'other', 'Seed 3 books only, skip SC-52');
+  });
+
+  it('a decision that is not a stop offers no answer of your own', async () => {
+    const base = D57.state as NonNullable<NeedsYouItem['state']>;
+    serve([
+      {
+        ...D57,
+        state: {
+          ...base,
+          blocker: { code: 'decision-open', params: { decisionId: 'D-58', source: 'guard', question: 'Allow the edit?' } },
+          next: { id: 'answer-decision', enabled: true, options: [{ id: 'allow-add-to-scope' }, { id: 'reject' }] },
+        },
+      },
+    ]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    expect(within(card).getAllByRole('radio')).toHaveLength(2);
+    expect(within(card).queryByText('My own answer')).toBeNull();
+    expect(within(card).getByRole('radio', { name: /^Allow · add to scope/ })).toBeTruthy();
+  });
+
+  it('shows the server refusal and keeps the card', async () => {
+    guard.answerPhaseDecision.mockRejectedValue(new Error('phase 42 executor is still running'));
+    serve([D57]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    fireEvent.click(within(card).getByRole('radio', { name: /^Operator runs the steps/ }));
+    fireEvent.click(answerButton(card));
+    const alert = await screen.findByTestId('needs-you-action-error');
+    expect(alert.textContent).toContain('phase 42 executor is still running');
+    await waitFor(() => expect(answerButton(card).disabled).toBe(false));
+    expect(card.dataset.kind).toBe('phase');
+  });
+
+  it('runs a push from the card: the card is the confirmation', async () => {
+    serve([NOT_PUSHED]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    expect(screen.getByText('Decide here')).toBeTruthy();
+    expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Ready to push — nothing pushed yet');
+    expect(within(card).getByText('swarm/phase-81407')).toBeTruthy();
+    expect(within(card).getByText(/Pushes the run's branch to the remote/)).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: /^Push/ }));
+    await waitFor(() => expect(api.landPhase).toHaveBeenCalledWith(7, 42, { action: 'push' }));
+  });
+
+  it('a refused push says why, in the phase page words', async () => {
+    vi.mocked(api.landPhase).mockRejectedValueOnce(
+      new api.LandError(409, { error: 'phase is running', code: 'phase-running' }, 'land failed'),
+    );
+    serve([NOT_PUSHED]);
+    await renderPage();
+    fireEvent.click(within(screen.getByTestId('needs-you-detail')).getByRole('button', { name: /^Push/ }));
+    const alert = await screen.findByTestId('needs-you-action-error');
+    expect(alert.textContent).toContain('The phase is still running — land it once the run has finished.');
+  });
+
+  it('a step that waits is a disabled button saying on what', async () => {
+    const base = NOT_PUSHED.state as NonNullable<NeedsYouItem['state']>;
+    serve([{ ...NOT_PUSHED, state: { ...base, next: { id: 'push-pr', enabled: false, waitingFor: { code: 'executor-running' } } } }]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    expect((within(card).getByRole('button', { name: /^Push/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(card).getByText(/the agent is still working/)).toBeTruthy();
   });
 });

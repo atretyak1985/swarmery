@@ -54,7 +54,7 @@ import {
   phaseStatus,
 } from './planModel';
 import type { PhaseDetailTab } from './plansTarget';
-import { plansPath } from './plansUrl';
+import { focusPhaseAnswer } from './usePhaseDecisionAnswer';
 import { usePlanDoc } from './usePlanDoc';
 import { reverifyAction, type Reverify } from './useReverify';
 import { WorkaroundHits } from './WorkaroundHits';
@@ -304,12 +304,17 @@ export function PhaseDetailPanel({
   const stage = phaseStage(phase, status);
   const needsYou = phaseNeedsYou(phase);
   const held = heldByDecision(phase);
-  // What holds the phase is answered in the phase itself — never on Needs you,
-  // whose phase rows are only links back here.
-  const hrefOfTab = (to: PhaseDetailTab): string =>
-    tabHref?.(to) ?? plansPath(projectSlug, { plan: epic.externalId, detail: { kind: 'phase', seq: phase.seq, tab: to } });
+  // What holds the phase is answered right here: a decision or a landing step in
+  // the state block above every tab, a hand check on Criteria. So "answer it" never
+  // links — a link to the tab the page is already on goes nowhere — it moves the
+  // operator onto the control: the block's first answer control, scrolled into
+  // view and focused, or the Criteria tab. (Needs you answers the same decision
+  // inline too; neither place sends the operator back to the other.)
   const answerTab = phaseAnswerTab(phase);
-  const answerHref = hrefOfTab(answerTab);
+  const goAnswer = (): void => {
+    if (answerTab === 'criteria') onTab('criteria');
+    else focusPhaseAnswer();
+  };
   const manualOpen = phase.manualOpen;
   const blocker = !needsYou
     ? null
@@ -334,14 +339,9 @@ export function PhaseDetailPanel({
     <>
       {needsYou ? (
         held ? (
-          // The answer lives on the phase's own tab (a guard stop or a review
-          // decision on Review, a plan decision's rows on Story); on that tab
-          // the link would point at itself, so it is left out there.
-          activeTab === answerTab ? null : (
-            <Link to={answerHref} className={actionClass('brand')}>
-              <Trans>answer it</Trans>
-            </Link>
-          )
+          <button type="button" onClick={goAnswer} className={actionClass('brand')}>
+            <Trans>answer it</Trans>
+          </button>
         ) : (
           <button type="button" onClick={() => onTab('criteria')} className={actionClass('brand')}>
             <Trans>tick criteria</Trans>
@@ -399,7 +399,7 @@ export function PhaseDetailPanel({
       banner={
         blocker !== null ? (
           <BlockerBanner
-            to={answerHref}
+            onClick={goAnswer}
             lead={blocker}
             cta={answerTab === 'criteria' ? t`tick criteria →` : t`answer it →`}
           />

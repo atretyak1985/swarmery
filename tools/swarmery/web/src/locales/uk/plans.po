@@ -540,6 +540,10 @@ msgstr "Урок можна вивести з абзацу «Where reality diver
 msgid "a medium"
 msgstr "середня"
 
+#: src/pages/plans/usePhaseDecisionAnswer.ts
+msgid "a note for the agent (optional)"
+msgstr "нотатка для агента (необов’язково)"
+
 #: src/pages/plans/VerifyVerdictChip.tsx
 msgid "a read-only verifier confirmed this phase’s acceptance criteria"
 msgstr "перевіряльник без права на запис підтвердив критерії приймання цієї фази"
@@ -662,6 +666,7 @@ msgstr "невиміряний час"
 msgid "answer"
 msgstr "відповідь"
 
+#: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Answer"
 msgstr "Відповісти"
@@ -691,7 +696,6 @@ msgstr "відповісти планувальнику"
 msgid "answer the planner…"
 msgstr "відповісти планувальнику…"
 
-#: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/ReviewFindings.tsx
 msgid "answering…"
 msgstr "відповідаємо…"
@@ -1965,6 +1969,10 @@ msgstr "перекрити модель (необов’язково, напр. 
 msgid "moves it to Archived; runs and history stay"
 msgstr "переносить в Архів; запуски й історія лишаються"
 
+#: src/pages/plans/usePhaseDecisionAnswer.ts
+msgid "My own answer"
+msgstr "Моя власна відповідь"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "n/a"
 msgstr "н/д"
@@ -2527,6 +2535,10 @@ msgstr "фази"
 #: src/pages/plans/PhaseLedger.tsx
 msgid "Phases"
 msgstr "Фази"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Pick an answer"
+msgstr "Оберіть відповідь"
 
 #: src/pages/planning/QuestionCard.tsx
 msgid "pick any that apply"
@@ -4120,6 +4132,10 @@ msgstr "робочий простір…"
 msgid "worktree per phase"
 msgstr "окремий worktree на фазу"
 
+#: src/pages/plans/usePhaseDecisionAnswer.ts
+msgid "write it in the field below; the agent gets your words"
+msgstr "напишіть її в полі нижче — агент отримає ваші слова"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "write report"
 msgstr "дописати звіт"
@@ -4160,6 +4176,10 @@ msgstr "Так, архівувати {amnestyMatched}"
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "Yes, write the plan"
 msgstr "Так, записати план"
+
+#: src/pages/plans/usePhaseDecisionAnswer.ts
+msgid "your answer, in your own words (required)"
+msgstr "ваша відповідь, власними словами (обов’язково)"
 
 #: src/pages/PlanningMode.tsx
 msgid "Your last reply did not reach the planner: {lastError}. The question below is the same one — answering it again is the retry."
