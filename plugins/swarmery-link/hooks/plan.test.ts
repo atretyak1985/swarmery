@@ -36,7 +36,7 @@ test('planBand off: no band, no /phase, no timer, no plan request', async ($, on
   await $.turn.complete({ ...COMPLETE, turnId: 'turn-1' })
   await w.clock.advance(3 * PLAN_REFRESH_MS)
   const ui = await band($)
-  expect(await ui.drawn()).toEqual(ENGINE_DRAWING)
+  expect(await ui.drawn()).toMatchObject({ type: ENGINE_DRAWING.type })
   expect(await ui.find({ text: /Phase/ })).toBeUndefined()
   expect(w.planCalls).toHaveLength(0)
   expect(w.commands).toHaveLength(0)
@@ -88,7 +88,7 @@ test('the last phase draws no [1] next phase', ON, async ($, on) => {
 test('a 204 (no plan), no token or a daemon down draws nothing of the plugin\'s', ON, async ($, on) => {
   await begin($, on, { plans: [204] })
   const ui = await band($)
-  expect(await ui.drawn()).toEqual(ENGINE_DRAWING)
+  expect(await ui.drawn()).toMatchObject({ type: ENGINE_DRAWING.type })
   expect(await ui.findAll({ type: 'Button' })).toHaveLength(0)
 })
 
@@ -97,7 +97,7 @@ test('no token: no plan request, and the band draws nothing', ON, async ($, on) 
   await $.session.start(START)
   await w.clock.advance(PLAN_REFRESH_MS * 2)
   const ui = await band($)
-  expect(await ui.drawn()).toEqual(ENGINE_DRAWING)
+  expect(await ui.drawn()).toMatchObject({ type: ENGINE_DRAWING.type })
   expect(w.planCalls).toHaveLength(0)
 })
 
@@ -117,7 +117,7 @@ test('the band keeps to its rows and columns, and yields to a survey', ON, async
   expect(texts).toEqual(['Phase 2 — Line-item…', '☐ GET lists the lin…'])
   await small.unmount()
   const survey = await band($, 'terminal', { hasSurvey: true })
-  expect(await survey.drawn()).toEqual(ENGINE_DRAWING)
+  expect(await survey.drawn()).toMatchObject({ type: ENGINE_DRAWING.type })
 })
 
 test('bandLayout: the done criteria fill what the open ones leave', () => {

@@ -121,8 +121,10 @@ const ENVELOPED = '<cross-session-message from="uds:/tmp/cc-socks/41881.sock" fr
 test('session.receive: the engine\'s cross-session envelope is taken off; the sender\'s pid goes as fromPid', ON, async ($, on) => {
   const w = await begin($, on)
   const peer = { kind: 'peer', from: 'uds:/tmp/cc-socks/41881.sock', verifiedPeerPid: 41881, name: 'proj-10', fromMode: 'bypass', body: 'ping-from-A' }
-  const r = await $.session.receive({ origin: peer, text: ENVELOPED })
-  await $.session.receive({ origin: { kind: 'peer' }, text: ENVELOPED.replace('41881', '41882') })
+  // The origin is the engine's raw 2.1.303 shape; newer engines type it differently
+  // (teammate, isVerified), and the module reads it as `unknown` either way.
+  const r = await $.session.receive({ origin: peer as never, text: ENVELOPED })
+  await $.session.receive({ origin: { kind: 'peer' } as never, text: ENVELOPED.replace('41881', '41882') })
   await $.session.end(END)
   expect(r).toEqual({ text: ENVELOPED })
   expect(payloads(sent(w.requests), 'session.receive')).toEqual([
