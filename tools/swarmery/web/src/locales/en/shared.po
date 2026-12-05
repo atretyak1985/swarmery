@@ -298,10 +298,6 @@ msgstr "{mod} reported by Claude Code for this process (a resumed session restar
 msgid "{n, plural, one {# file is being edited by more than one live session} few {# files are being edited by more than one live session} many {# files are being edited by more than one live session} other {# files are being edited by more than one live session}}"
 msgstr "{n, plural, one {# file is being edited by more than one live session} few {# files are being edited by more than one live session} many {# files are being edited by more than one live session} other {# files are being edited by more than one live session}}"
 
-#: src/lib/needsYou.ts
-msgid "{n, plural, one {# protected path} few {# protected paths} many {# protected paths} other {# protected paths}}"
-msgstr "{n, plural, one {# protected path} few {# protected paths} many {# protected paths} other {# protected paths}}"
-
 #: src/components/BulkPromptBar.tsx
 msgid "{n} selected of {selectableCount} with a polling link mod"
 msgstr "{n} selected of {selectableCount} with a polling link mod"
@@ -582,6 +578,10 @@ msgstr "9 gates"
 msgid "A card's life: capture → queue → run → review → land"
 msgstr "A card's life: capture → queue → run → review → land"
 
+#: src/lib/needsYou.ts
+msgid "A decision waits for your answer"
+msgstr "A decision waits for your answer"
+
 #: src/lib/docFigures.tsx
 msgid "A pause on this specific project"
 msgstr "A pause on this specific project"
@@ -790,6 +790,10 @@ msgstr "Allow {toolName}?"
 #: src/workspace/task/TaskActions.tsx
 msgid "already fixed"
 msgstr "already fixed"
+
+#: src/lib/needsYou.ts
+msgid "Already on the default branch — close the phase"
+msgstr "Already on the default branch — close the phase"
 
 #: src/pages/Settings.tsx
 msgid "Also toggled with t"
@@ -1009,10 +1013,6 @@ msgstr "Auto-approve file writes, safe git, and shell by default (never pushing)
 msgid "auto-approve presets are configured per project — open a project's Settings to set them"
 msgstr "auto-approve presets are configured per project — open a project's Settings to set them"
 
-#: src/lib/needsYou.ts
-msgid "Awaiting merge"
-msgstr "Awaiting merge"
-
 #: src/lib/sessionsView.ts
 msgid "awaiting reply"
 msgstr "awaiting reply"
@@ -1196,10 +1196,6 @@ msgstr "changing the cost failed: {status}"
 #: src/components/ProjectPlugins.tsx
 msgid "check"
 msgstr "check"
-
-#: src/lib/needsYou.ts
-msgid "Check by hand"
-msgstr "Check by hand"
 
 #: src/components/AccountReadyBanner.tsx
 #: src/components/AccountsSection.tsx
@@ -2270,10 +2266,6 @@ msgstr "Git writes (add, commit, checkout, worktree)"
 msgid "guard stop"
 msgstr "guard stop"
 
-#: src/lib/needsYou.ts
-msgid "Guard stopped the run"
-msgstr "Guard stopped the run"
-
 #: src/pages/docsRail.ts
 msgid "Guides"
 msgstr "Guides"
@@ -3100,6 +3092,14 @@ msgstr "One send reaches at most {max} sessions; select all takes the first {max
 msgid "Only a human can close the open criteria of this phase. Do the [MANUAL] checks and tick them in the Criteria tab — the phase is listed in Needs you."
 msgstr "Only a human can close the open criteria of this phase. Do the [MANUAL] checks and tick them in the Criteria tab — the phase is listed in Needs you."
 
+#: src/lib/needsYou.ts
+msgid "Only hand checks are left"
+msgstr "Only hand checks are left"
+
+#: src/lib/needsYou.ts
+msgid "Only the landing is left — push and open a PR"
+msgstr "Only the landing is left — push and open a PR"
+
 #: src/workspace/TaskCard.tsx
 msgid "open {ref} on GitHub"
 msgstr "open {ref} on GitHub"
@@ -3290,10 +3290,18 @@ msgstr "Personal access token"
 msgid "phase"
 msgstr "phase"
 
+#: src/lib/needsYou.ts
+msgid "Phase"
+msgstr "Phase"
+
 #: src/lib/docFigures.tsx
 #: src/lib/sessionsView.ts
 msgid "phase {n}"
 msgstr "phase {n}"
+
+#: src/lib/needsYou.ts
+msgid "phase {seq} — {name}"
+msgstr "phase {seq} — {name}"
 
 #: src/api.ts
 msgid "phase run cancel failed ({status})"
@@ -4654,6 +4662,10 @@ msgstr "The nine dispatcher admission gates in order"
 msgid "The playbook sets the stages and the permission mode the run spawns under. <0>model</0> overrides the model the playbook would use. <1>agent</1> is orthogonal to both: it prefixes every stage's prompt with that persona, it does not replace the stages."
 msgstr "The playbook sets the stages and the permission mode the run spawns under. <0>model</0> overrides the model the playbook would use. <1>agent</1> is orthogonal to both: it prefixes every stage's prompt with that persona, it does not replace the stages."
 
+#: src/lib/needsYou.ts
+msgid "The PR is open — merge it"
+msgstr "The PR is open — merge it"
+
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "the preset changes these values:"
 msgstr "the preset changes these values:"
@@ -4673,6 +4685,10 @@ msgstr "the probe needs more fields filled in first"
 #: src/components/DiffView.tsx
 msgid "the run branch carries no commits ahead of its start point — the agent changed nothing"
 msgstr "the run branch carries no commits ahead of its start point — the agent changed nothing"
+
+#: src/lib/needsYou.ts
+msgid "The run branch stands in the way of a retry"
+msgstr "The run branch stands in the way of a retry"
 
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "The run branch still holds work"
@@ -5001,6 +5017,10 @@ msgstr "verdict FAIL"
 msgid "verdict FAIL: {clipped}"
 msgstr "verdict FAIL: {clipped}"
 
+#: src/lib/needsYou.ts
+msgid "Verification failed — retry the phase"
+msgstr "Verification failed — retry the phase"
+
 #: src/workspace/PlaybookPicker.tsx
 msgid "verification: {verify}"
 msgstr "verification: {verify}"
@@ -5080,6 +5100,10 @@ msgstr "waiting for your reply"
 #: src/workspace/boardModel.ts
 msgid "waiting on quota: {why}"
 msgstr "waiting on quota: {why}"
+
+#: src/lib/needsYou.ts
+msgid "Waits on you in the phase"
+msgstr "Waits on you in the phase"
 
 #: src/theme/palettes.ts
 msgid "warm amber — the original"

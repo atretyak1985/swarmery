@@ -12,7 +12,8 @@
 // switches to the Criteria tab, and wait is a disabled control naming what it
 // waits on next to it, not only by color. branch-conflict additionally always
 // offers "Delete branch" (DELETE …/phases/{id}/branch) next to whatever next
-// offers, since the daemon never models a delete action.
+// offers, since the daemon never models a delete action. Run branches stranded
+// under a phase id no row has any more are listed under it (OrphanBranches).
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -29,6 +30,7 @@ import { useSessionHref } from '../../lib/sessionHref';
 import { isConfirmableAction, PhaseActionModal } from './PhaseActionModal';
 import { isSameOriginPath } from './PhaseCard';
 import { NEUTRAL_TERMS } from './landingModel';
+import { OrphanBranches } from './OrphanBranches';
 import { phaseRuns } from './phaseLedgerModel';
 import { RunRow, runSpan } from './PhaseLedger';
 import {
@@ -470,6 +472,8 @@ export function PhaseStateBlock({
           </div>
         )}
       </div>
+
+      <OrphanBranches taskId={taskId} phaseId={phaseId} />
 
       {actionOpen && next !== null && isConfirmableAction(next.id) && (
         <PhaseActionModal

@@ -58,7 +58,7 @@ vi.mock('../lib/useNeedsYou', () => ({
     items: [
       { kind: 'approval', sessionId: 7 },
       { kind: 'question', sessionId: 7 },
-      { kind: 'manual_phase', sessionId: 0 },
+      { kind: 'phase', sessionId: 0 },
     ],
     count: 3,
     loading: false,
@@ -386,7 +386,7 @@ describe('sessionsNeedingYou', () => {
   });
 
   it('leaves out phases and failures: they wait on you without being held-up sessions', () => {
-    expect(sessionsNeedingYou([item('manual_phase', 0), item('awaiting_merge', 0), item('failed', 3)])).toBe(0);
+    expect(sessionsNeedingYou([item('phase', 0), item('stalled_phase', 0), item('failed', 3)])).toBe(0);
   });
 });
 

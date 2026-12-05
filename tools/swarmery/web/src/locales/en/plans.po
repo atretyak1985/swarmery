@@ -215,6 +215,10 @@ msgstr "{changeShort} opened"
 msgid "{commitsAhead, plural, one {# commit will be lost.} few {# commits will be lost.} many {# commits will be lost.} other {# commits will be lost.}}"
 msgstr "{commitsAhead, plural, one {# commit will be lost.} few {# commits will be lost.} many {# commits will be lost.} other {# commits will be lost.}}"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "{commitsAhead, plural, one {# commit} few {# commits} many {# commits} other {# commits}}"
+msgstr "{commitsAhead, plural, one {# commit} few {# commits} many {# commits} other {# commits}}"
+
 #: src/pages/plans/TerminalBadge.tsx
 msgid "{count, plural, one {{label}: {subject} is open in # session — {listing}} few {{label}: {subject} is open in # sessions — {listing}} many {{label}: {subject} is open in # sessions — {listing}} other {{label}: {subject} is open in # sessions — {listing}}}"
 msgstr "{count, plural, one {{label}: {subject} is open in # session — {listing}} few {{label}: {subject} is open in # sessions — {listing}} many {{label}: {subject} is open in # sessions — {listing}} other {{label}: {subject} is open in # sessions — {listing}}}"
@@ -647,10 +651,11 @@ msgid "Answer"
 msgstr "Answer"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
-msgid "answer in Needs you"
-msgstr "answer in Needs you"
+msgid "answer it"
+msgstr "answer it"
 
 #: src/pages/plans/PhaseCard.tsx
+#: src/pages/plans/PhaseDetailPanel.tsx
 msgid "answer it →"
 msgstr "answer it →"
 
@@ -867,6 +872,7 @@ msgstr "cancel"
 #: src/pages/planning/RefineModal.tsx
 #: src/pages/planning/ReviseModal.tsx
 #: src/pages/planning/RevisionReview.tsx
+#: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/PlanRunControls.tsx
@@ -897,6 +903,10 @@ msgstr "caught by nobody"
 #: src/pages/plans/PhaseReview.tsx
 msgid "change request"
 msgstr "change request"
+
+#: src/pages/plans/OrphanBranches.tsx
+msgid "change request opened"
+msgstr "change request opened"
 
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "Changed the plan · {count}"
@@ -1120,10 +1130,16 @@ msgstr "delete {branch} so a retry can recreate it from {base}"
 msgid "Delete {branch}?"
 msgstr "Delete {branch}?"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "Delete {branch}? Its commits will be lost."
+msgstr "Delete {branch}? Its commits will be lost."
+
+#: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Delete branch"
 msgstr "Delete branch"
 
+#: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Delete permanently"
 msgstr "Delete permanently"
@@ -1148,6 +1164,7 @@ msgstr "Deletes the run branch and settles the phase as merged."
 msgid "Deletes the run branch once the phase is settled as merged."
 msgstr "Deletes the run branch once the phase is settled as merged."
 
+#: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "deleting…"
 msgstr "deleting…"
@@ -1703,6 +1720,10 @@ msgstr "keeps the run branch"
 msgid "label: any"
 msgstr "label: any"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "Land"
+msgstr "Land"
+
 #: src/pages/plans/phaseLedgerModel.ts
 #: src/pages/plans/planModel.ts
 msgid "landed"
@@ -1723,6 +1744,10 @@ msgstr "landed · {change}"
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Landing"
 msgstr "Landing"
+
+#: src/pages/plans/OrphanBranches.tsx
+msgid "landing…"
+msgstr "landing…"
 
 #: src/pages/Routines.tsx
 msgid "last {lastRun}"
@@ -2647,6 +2672,10 @@ msgstr "Pull request"
 msgid "Push"
 msgstr "Push"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "push {branch} and open a change request for it"
+msgstr "push {branch} and open a change request for it"
+
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "Push + open {changeShort}"
 msgstr "Push + open {changeShort}"
@@ -3377,6 +3406,10 @@ msgstr "stops new runs from starting; the run in flight keeps going"
 msgid "Story"
 msgstr "Story"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "Stranded run branches"
+msgstr "Stranded run branches"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "subagent-driven"
 msgstr "subagent-driven"
@@ -3695,6 +3728,10 @@ msgstr "the wizard finished; its staged diff is being picked up by the daemon…
 msgid "the work is confirmed; the phase doc's Completion Report is empty"
 msgstr "the work is confirmed; the phase doc's Completion Report is empty"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "These branches hold commits under a phase id no plan row has any more. Land the work you want; delete the rest."
+msgstr "These branches hold commits under a phase id no plan row has any more. Land the work you want; delete the rest."
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "this doc was changed by an applied revision {revisedAgo} — <0>see Revisions</0>"
 msgstr "this doc was changed by an applied revision {revisedAgo} — <0>see Revisions</0>"
@@ -3739,10 +3776,18 @@ msgstr "This project sets vcs.forkRemote, and landing through a fork is not supp
 msgid "this run changed model mid-flight: {trail}"
 msgstr "this run changed model mid-flight: {trail}"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "throw this work away"
+msgstr "throw this work away"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
 msgid "tick criteria"
 msgstr "tick criteria"
+
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "tick criteria →"
+msgstr "tick criteria →"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "tick this criterion in the doc"

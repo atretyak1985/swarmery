@@ -2,7 +2,6 @@ package api
 
 import (
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasestate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
@@ -41,59 +41,73 @@ func seedGuardDecision(t *testing.T, db *sql.DB, taskID, phaseID int64, created 
 	return d, doc
 }
 
-func decisionItems(items []needsYouItem) []needsYouItem {
+// decisionPlans plants one plan per project, each with one phase a run left
+// half done — the shape a guard or review decision lands on — on top of
+// needsYouServerDB's session fixture.
+func decisionPlans(t *testing.T, db *sql.DB) (alphaTask, alphaPhase, betaPhase int64) {
+	t.Helper()
+	f := phaseStateDB{t: t, db: db, now: time.Now().UTC()}
+	stubLanded(t)
+	alphaTask = f.task(1, "2026-10-01-alpha-plan", "Alpha plan", nil)
+	alphaPhase = f.phase(alphaTask, statePhase{seq: 1, total: 2, done: 1, runBranch: "swarm/phase-1", runState: "blocked", runEnded: 2 * time.Hour})
+	beta := f.task(2, "2026-10-02-beta-plan", "Beta plan", nil)
+	betaPhase = f.phase(beta, statePhase{seq: 1, total: 2, done: 1, runBranch: "swarm/phase-2", runState: "blocked", runEnded: 2 * time.Hour})
+	return alphaTask, alphaPhase, betaPhase
+}
+
+// decisionOpenItems are the queue's phase items held by an open decision.
+func decisionOpenItems(items []needsYouItem) []needsYouItem {
 	var out []needsYouItem
-	for _, it := range items {
-		if it.Kind == needsYouPhaseDecision {
+	for _, it := range phaseItems(items) {
+		if codeOf(it) == phasestate.CodeDecisionOpen {
 			out = append(out, it)
 		}
 	}
 	return out
 }
 
+// An open guard decision lists its phase ONCE, as a `phase` item whose state
+// names the decision; the answer form lives on the phase (phaseGuardDecisions),
+// not in the queue.
 func TestNeedsYouPhaseDecision(t *testing.T) {
 	srv, db := needsYouServerDB(t)
-	alphaPhase, _, betaPhase := manualPhaseFixture(t, db)
-	var alphaTask int64
-	_ = db.QueryRow(`SELECT workspace_task_id FROM epic_phases WHERE id = ?`, alphaPhase).Scan(&alphaTask)
+	alphaTask, alphaPhase, betaPhase := decisionPlans(t, db)
 	d, _ := seedGuardDecision(t, db, alphaTask, alphaPhase, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339))
 
 	resp := getNeedsYou(t, srv.URL+"/api/needs-you")
-	got := decisionItems(resp.Items)
+	got := decisionOpenItems(resp.Items)
 	if len(got) != 1 {
-		t.Fatalf("phase_decision items = %+v", got)
+		t.Fatalf("decision-open items = %+v", got)
 	}
 	it := got[0]
-	if it.Decision == nil || it.Phase == nil || it.Phase.PhaseID != alphaPhase {
-		t.Fatalf("item = %+v", it)
+	if it.Phase == nil || it.Phase.PhaseID != alphaPhase || it.State.Blocker.Params["decisionId"] != d.DecisionID ||
+		it.State.Blocker.Params["source"] != phasestate.DecisionSourceStop {
+		t.Fatalf("item = %+v / %+v", it, it.State)
 	}
-	if it.Decision.DecisionID != d.DecisionID || it.Decision.TaskID != alphaTask || it.Decision.PhaseID != alphaPhase ||
-		it.Decision.Question != d.Question {
-		t.Errorf("decision = %+v", it.Decision)
+	if next := it.State.Next; next == nil || next.ID != phasestate.ActionAnswerDecision || !next.Enabled || len(next.Options) != 2 {
+		t.Errorf("next = %+v", next)
 	}
-	if len(it.Decision.Options) != 2 || it.Decision.Options[0] != (needsYouDecisionOption{ID: "allow-add-to-scope", Label: "Allow (add to scope)"}) ||
-		it.Decision.Options[1].ID != "reject" {
-		t.Errorf("options = %+v", it.Decision.Options)
+	if it.SessionName != "Alpha plan · Phase 1: Phase name 1" || it.BlockingSeconds <= 0 {
+		t.Errorf("name/blocking = %q / %d", it.SessionName, it.BlockingSeconds)
 	}
-	var g phaserun.GuardResult
-	if err := json.Unmarshal(it.Decision.Guard, &g); err != nil || len(g.ProtectedChanged) != 1 {
-		t.Errorf("guard = %s (%v)", it.Decision.Guard, err)
-	}
-	if it.SessionName != "Alpha plan · Phase 1: Phase name 1" || !strings.HasPrefix(it.Preview, "D-1: The run touched") || it.BlockingSeconds <= 0 {
-		t.Errorf("name/preview/blocking = %q / %q / %d", it.SessionName, it.Preview, it.BlockingSeconds)
-	}
-	// One phase, one item: the decision replaces the phase's manual_phase item.
-	for _, m := range manualItems(resp.Items) {
-		if m.Phase.PhaseID == alphaPhase {
-			t.Errorf("manual_phase item for a phase with an open decision: %+v", m)
+	// One phase, one item.
+	n := 0
+	for _, p := range phaseItems(resp.Items) {
+		if p.Phase.PhaseID == alphaPhase {
+			n++
 		}
 	}
-	if n := len(manualItems(resp.Items)); n != 2 {
-		t.Errorf("manual_phase items = %d, want the other 2", n)
+	if n != 1 {
+		t.Errorf("phase %d listed %d times", alphaPhase, n)
+	}
+	// The card's payload is on the phase.
+	if card := (&Handler{DB: db}).phaseGuardDecisions(alphaTask)[alphaPhase]; card == nil || card.DecisionID != d.DecisionID ||
+		len(card.Options) != 2 || card.Options[0] != (needsYouDecisionOption{ID: "allow-add-to-scope", Label: "Allow (add to scope)"}) {
+		t.Errorf("phase card decision = %+v", card)
 	}
 
 	// ?project= scopes it like every other source.
-	if scoped := decisionItems(getNeedsYou(t, srv.URL+"/api/needs-you?project=-work-beta").Items); len(scoped) != 0 {
+	if scoped := decisionOpenItems(getNeedsYou(t, srv.URL+"/api/needs-you?project=-work-beta").Items); len(scoped) != 0 {
 		t.Errorf("beta scope lists alpha's decision: %+v", scoped)
 	}
 	_ = betaPhase
@@ -102,51 +116,31 @@ func TestNeedsYouPhaseDecision(t *testing.T) {
 	if _, err := store.DecideDecision(db, d.ID, "reject", time.Now().UTC().Format(time.RFC3339)); err != nil {
 		t.Fatal(err)
 	}
-	if left := decisionItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items); len(left) != 0 {
+	if left := decisionOpenItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items); len(left) != 0 {
 		t.Errorf("an answered decision is still listed: %+v", left)
 	}
 }
 
-func TestNeedsYouPhaseDecisionSortAndDedupe(t *testing.T) {
-	at := time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC)
-	id := func(n int64) *int64 { return &n }
+func TestNeedsYouDedupeKeepsSessionRules(t *testing.T) {
 	ph := func(n int64) *needsYouPhase { return &needsYouPhase{PhaseID: n} }
-	items := []needsYouItem{
-		{Kind: needsYouFailed, SessionID: 1, at: at},
-		{Kind: needsYouAwaitingMerge, Phase: ph(3), at: at},
-		{Kind: needsYouPhaseDecision, Phase: ph(4), at: at},
-		{Kind: needsYouQuestion, SessionID: 6, RequestID: id(2), at: at},
-		{Kind: needsYouAwaitingReply, SessionID: 2, at: at},
-	}
-	sortNeedsYou(items)
+	deduped := dedupeNeedsYou([]needsYouItem{
+		{Kind: needsYouFailed, SessionID: 1},
+		{Kind: needsYouAwaitingReply, SessionID: 1},
+		{Kind: needsYouAwaitingReply, SessionID: 2},
+		{Kind: needsYouPhaseKind, Phase: ph(4)},
+	})
 	var got []string
-	for _, it := range items {
+	for _, it := range deduped {
 		got = append(got, it.Kind)
 	}
-	if want := "question phase_decision awaiting_reply failed awaiting_merge"; strings.Join(got, " ") != want {
-		t.Errorf("order = %s\nwant    %s", strings.Join(got, " "), want)
-	}
-
-	deduped := dedupeNeedsYou([]needsYouItem{
-		{Kind: needsYouManualPhase, Phase: ph(4)},
-		{Kind: needsYouAwaitingMerge, Phase: ph(4)},
-		{Kind: needsYouPhaseDecision, Phase: ph(4)},
-		{Kind: needsYouAwaitingMerge, Phase: ph(5)},
-	})
-	got = got[:0]
-	for _, it := range deduped {
-		got = append(got, it.Kind+"#"+strconv.FormatInt(it.Phase.PhaseID, 10))
-	}
-	if want := "phase_decision#4 awaiting_merge#5"; strings.Join(got, " ") != want {
+	if want := "failed awaiting_reply phase"; strings.Join(got, " ") != want {
 		t.Errorf("dedupe = %s, want %s", strings.Join(got, " "), want)
 	}
 }
 
 func TestAnswerPhaseDecisionEndpoint(t *testing.T) {
 	srv, db := needsYouServerDB(t)
-	alphaPhase, _, betaPhase := manualPhaseFixture(t, db)
-	var alphaTask int64
-	_ = db.QueryRow(`SELECT workspace_task_id FROM epic_phases WHERE id = ?`, alphaPhase).Scan(&alphaTask)
+	alphaTask, alphaPhase, betaPhase := decisionPlans(t, db)
 	d, doc := seedGuardDecision(t, db, alphaTask, alphaPhase, time.Now().UTC().Format(time.RFC3339))
 	url := func(phase int64, decision string) string {
 		return srv.URL + "/api/epics/" + strconv.FormatInt(alphaTask, 10) + "/phases/" + strconv.FormatInt(phase, 10) +

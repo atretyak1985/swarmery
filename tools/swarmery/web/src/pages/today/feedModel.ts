@@ -19,7 +19,7 @@ import { t } from '@lingui/core/macro';
 import type { Epic, EpicPhase, NeedsYouItem, Session } from '../../api/types';
 import type { GlyphState } from '../../components/place/StateGlyph';
 import { addDays, isoDay, projectLabel } from '../../lib/format';
-import { itemGlyph, itemKey } from '../../lib/needsYou';
+import { itemGlyph, itemKey, itemPreview, phaseHeldByDecision, phaseItemHref } from '../../lib/needsYou';
 import { planRowLabel, rowState } from '../../lib/sessionsView';
 import { INBOX_TABS, type InboxItem } from '../inbox/inboxModel';
 import { plansPath } from '../plans/plansUrl';
@@ -65,9 +65,10 @@ export function feedLinks(slug: string | null, session: (id: number) => string):
   return { session, needsYou: `${root}/needs-you`, inbox: `${root}/inbox` };
 }
 
-/** Where a blocker is answered: its own decision in Needs you. */
+/** Where a blocker is answered: a phase in its own details, anything else its
+ * own decision in Needs you. */
 export function blockerHref(item: NeedsYouItem, links: FeedLinks): string {
-  return `${links.needsYou}?item=${encodeURIComponent(itemKey(item))}`;
+  return phaseItemHref(item) ?? `${links.needsYou}?item=${encodeURIComponent(itemKey(item))}`;
 }
 
 function needsTitle(item: NeedsYouItem): string {
@@ -84,16 +85,10 @@ function needsTitle(item: NeedsYouItem): string {
       return t`${name} is waiting for your reply`;
     case 'failed':
       return t`${name} failed`;
-    case 'phase_decision': {
-      const decision = item.decision?.decisionId ?? '';
-      return decision === '' ? t`Guard stopped phase ${seq}` : t`Guard stopped phase ${seq} · ${decision}`;
-    }
     case 'stalled_phase':
       return t`Phase ${seq} stalled`;
-    case 'manual_phase':
-      return t`Phase ${seq} needs a manual check`;
-    case 'awaiting_merge':
-      return t`Phase ${seq} is waiting to merge`;
+    case 'phase':
+      return t`Phase ${seq} waits on you`;
     case 'worktree_cleanup':
       return t`Worktrees to clean up in ${name}`;
   }
@@ -102,13 +97,14 @@ function needsTitle(item: NeedsYouItem): string {
 /** The feed tells what happened, so a blocker's own kind glyph gives way: a
  * session asking reads as `needs`, a guard stop as the failure it was. */
 function needsState(item: NeedsYouItem): GlyphState {
-  if (item.kind === 'phase_decision') return 'failed';
-  const glyph = itemGlyph(item.kind);
+  if (phaseHeldByDecision(item)) return 'failed';
+  const glyph = itemGlyph(item);
   return glyph === 'permission' || glyph === 'question' ? 'needs' : glyph;
 }
 
 function needsEvent(item: NeedsYouItem, project: ProjectLabel, links: FeedLinks): FeedEvent {
-  const detail = item.decision?.trigger ?? (item.preview !== '' ? item.preview : item.question);
+  const preview = itemPreview(item);
+  const detail = preview !== '' ? preview : item.question;
   return {
     key: `needs:${itemKey(item)}`,
     at: item.blockingSince,

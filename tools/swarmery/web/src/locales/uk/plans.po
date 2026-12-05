@@ -215,6 +215,10 @@ msgstr "{changeShort} відкрито"
 msgid "{commitsAhead, plural, one {# commit will be lost.} few {# commits will be lost.} many {# commits will be lost.} other {# commits will be lost.}}"
 msgstr "{commitsAhead, plural, one {# коміт буде втрачено.} few {# коміти буде втрачено.} many {# комітів буде втрачено.} other {# коміта буде втрачено.}}"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "{commitsAhead, plural, one {# commit} few {# commits} many {# commits} other {# commits}}"
+msgstr "{commitsAhead, plural, one {# коміт} few {# коміти} many {# комітів} other {# коміта}}"
+
 #: src/pages/plans/TerminalBadge.tsx
 msgid "{count, plural, one {{label}: {subject} is open in # session — {listing}} few {{label}: {subject} is open in # sessions — {listing}} many {{label}: {subject} is open in # sessions — {listing}} other {{label}: {subject} is open in # sessions — {listing}}}"
 msgstr "{count, plural, one {{label}: {subject} відкрито у # сесії — {listing}} few {{label}: {subject} відкрито у # сесіях — {listing}} many {{label}: {subject} відкрито у # сесіях — {listing}} other {{label}: {subject} відкрито у # сесії — {listing}}}"
@@ -647,10 +651,11 @@ msgid "Answer"
 msgstr "Відповісти"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
-msgid "answer in Needs you"
-msgstr "відповісти в «Потребує вас»"
+msgid "answer it"
+msgstr "відповісти"
 
 #: src/pages/plans/PhaseCard.tsx
+#: src/pages/plans/PhaseDetailPanel.tsx
 msgid "answer it →"
 msgstr "відповісти →"
 
@@ -867,6 +872,7 @@ msgstr "скасувати"
 #: src/pages/planning/RefineModal.tsx
 #: src/pages/planning/ReviseModal.tsx
 #: src/pages/planning/RevisionReview.tsx
+#: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/PlanRunControls.tsx
@@ -897,6 +903,10 @@ msgstr "ніхто не впіймав"
 #: src/pages/plans/PhaseReview.tsx
 msgid "change request"
 msgstr "пул-реквест"
+
+#: src/pages/plans/OrphanBranches.tsx
+msgid "change request opened"
+msgstr "пул-реквест відкрито"
 
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "Changed the plan · {count}"
@@ -1120,10 +1130,16 @@ msgstr "видалити {branch}, щоб повтор міг відтворит
 msgid "Delete {branch}?"
 msgstr "Видалити {branch}?"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "Delete {branch}? Its commits will be lost."
+msgstr "Видалити {branch}? Її коміти буде втрачено."
+
+#: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Delete branch"
 msgstr "Видалити гілку"
 
+#: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Delete permanently"
 msgstr "Видалити назавжди"
@@ -1148,6 +1164,7 @@ msgstr "Видаляє гілку запуску та позначає фазу 
 msgid "Deletes the run branch once the phase is settled as merged."
 msgstr "Видаляє гілку запуску, щойно фазу позначено як злиту."
 
+#: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "deleting…"
 msgstr "видаляємо…"
@@ -1703,6 +1720,10 @@ msgstr "залишає гілку запуску"
 msgid "label: any"
 msgstr "мітка: будь-яка"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "Land"
+msgstr "Влити"
+
 #: src/pages/plans/phaseLedgerModel.ts
 #: src/pages/plans/planModel.ts
 msgid "landed"
@@ -1723,6 +1744,10 @@ msgstr "злито · {change}"
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Landing"
 msgstr "Приземлення"
+
+#: src/pages/plans/OrphanBranches.tsx
+msgid "landing…"
+msgstr "вливаю…"
 
 #: src/pages/Routines.tsx
 msgid "last {lastRun}"
@@ -2647,6 +2672,10 @@ msgstr "Pull request"
 msgid "Push"
 msgstr "Запушити"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "push {branch} and open a change request for it"
+msgstr "запушити {branch} і відкрити для неї пул-реквест"
+
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "Push + open {changeShort}"
 msgstr "Запушити + відкрити {changeShort}"
@@ -3377,6 +3406,10 @@ msgstr "забороняє нові запуски; поточний запус�
 msgid "Story"
 msgstr "Розповідь"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "Stranded run branches"
+msgstr "Покинуті гілки запусків"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "subagent-driven"
 msgstr "через субагентів"
@@ -3695,6 +3728,10 @@ msgstr "майстер завершив роботу; демон підхопл�
 msgid "the work is confirmed; the phase doc's Completion Report is empty"
 msgstr "робота підтверджена; розділ Completion Report у документі фази порожній"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "These branches hold commits under a phase id no plan row has any more. Land the work you want; delete the rest."
+msgstr "Ці гілки містять коміти під ідентифікатором фази, якого в плані вже немає. Влийте роботу, яку хочете зберегти; решту видаліть."
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "this doc was changed by an applied revision {revisedAgo} — <0>see Revisions</0>"
 msgstr "цей документ змінила застосована ревізія {revisedAgo} — <0>див. Ревізії</0>"
@@ -3739,10 +3776,18 @@ msgstr "У цьому проєкті задано vcs.forkRemote, а здача 
 msgid "this run changed model mid-flight: {trail}"
 msgstr "цей запуск змінив модель на ходу: {trail}"
 
+#: src/pages/plans/OrphanBranches.tsx
+msgid "throw this work away"
+msgstr "викинути цю роботу"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
 msgid "tick criteria"
 msgstr "позначити критерії"
+
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "tick criteria →"
+msgstr "позначити критерії →"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "tick this criterion in the doc"

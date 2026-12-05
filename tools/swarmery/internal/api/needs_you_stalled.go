@@ -61,7 +61,7 @@ func queryNeedsYouStalledPhases(db *sql.DB, scope string, projArgs []any, now ti
 			it.RequestID = &reqID.Int64
 		}
 		it.Kind = needsYouStalledPhase
-		it.SessionName = manualPhaseTitle(ph)
+		it.SessionName = phaseItemTitle(ph)
 		it.Preview = st.Stage + " — " + stall.Describe(stall.Stage(st.Stage), stall.Reason(st.Reason), st.SinceMinutes)
 		it.Phase = &ph
 		it.Stall = &st

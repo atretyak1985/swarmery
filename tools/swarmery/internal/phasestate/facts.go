@@ -134,11 +134,18 @@ func (f Facts) landingIs(states ...string) bool {
 }
 
 // closable: the run branch's work is already on the default branch and close
-// can finish — landpoll's settle qualification (settleWhere): a finished run
-// (done, or blocked by its own checks), no change request recorded, nothing
-// landed past a push, and no executable criterion open.
+// can finish.
 func (f Facts) closable() bool {
-	return f.AlreadyLanded && f.RunBranch != "" && f.CriteriaTotal > 0 && f.autoOpen() == 0 &&
+	return f.AlreadyLanded && f.CloseShaped()
+}
+
+// CloseShaped reports whether close could finish once git says the work landed —
+// landpoll's settle qualification (settleWhere): a run branch, a finished run
+// (done, or blocked by its own checks), no change request recorded, nothing
+// landed past a push, and no executable criterion open. A caller that cannot
+// afford git for every phase (the needs-you queue) asks git only when this holds.
+func (f Facts) CloseShaped() bool {
+	return f.RunBranch != "" && f.CriteriaTotal > 0 && f.autoOpen() == 0 &&
 		f.landingIs(landingNone, landingPushed) && f.PRURL == "" && f.PRNumber == 0 &&
 		(f.RunState == "done" || f.RunState == "blocked")
 }

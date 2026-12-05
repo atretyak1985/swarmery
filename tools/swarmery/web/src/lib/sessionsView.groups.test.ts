@@ -97,7 +97,7 @@ describe('gatesBySession', () => {
       item('approval', 1, 7),
       item('question', 1, 8),
       item('failed', 2, 0),
-      item('manual_phase', 0, 0),
+      item('phase', 0, 0),
     ]);
     expect([...gates.keys()]).toEqual([1]);
     expect(gates.get(1)?.requestId).toBe(7);

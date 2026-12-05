@@ -1,25 +1,26 @@
 // "Waiting on you" (handoff §3): the first four blockers of the needs-you queue:
-// sessions asking first, then guard stops, then the rest. A row opens its own decision
-// in Needs you (`?item=`). A plain permission can still be approved in place, as
-// the old home did: the action shows over the age on hover or keyboard focus, so at
-// rest the row is the design's one link.
+// sessions asking first, then phases held by a decision, then the rest. A row opens
+// its own decision in Needs you (`?item=`), a phase row the phase itself. A plain
+// permission can still be approved in place, as the old home did: the action shows
+// over the age on hover or keyboard focus, so at rest the row is the design's one
+// link.
 
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 import { resolveApproval } from '../../api';
 import type { NeedsYouItem } from '../../api/types';
 import { StateGlyph } from '../../components/place/StateGlyph';
-import { itemGlyph, itemKey } from '../../lib/needsYou';
+import { itemGlyph, itemKey, itemPreview, phaseHeldByDecision } from '../../lib/needsYou';
 import { compactSpan } from '../../lib/sessionsView';
 import { blockerHref, type FeedLinks } from './feedModel';
 import { PanelEmpty, PanelList, PanelRow, SectionHead, SectionLink } from './panel';
 
 export const WAITING_ROWS = 4;
 
-/** A session stands idle until answered, a stopped phase next, the rest can wait. */
+/** A session stands idle until answered, a phase held by a decision next, the rest can wait. */
 function urgency(item: NeedsYouItem): number {
   if (item.sessionId > 0) return 0;
-  return item.kind === 'phase_decision' ? 1 : 2;
+  return phaseHeldByDecision(item) ? 1 : 2;
 }
 
 function ApproveButton({ requestId, onResolved }: { requestId: number; onResolved: () => void }): JSX.Element {
@@ -61,9 +62,9 @@ function Row({
     <PanelRow
       testId="waiting-row"
       to={blockerHref(item, links)}
-      glyph={<StateGlyph state={itemGlyph(item.kind)} size={11} className="animate-none!" />}
+      glyph={<StateGlyph state={itemGlyph(item)} size={11} className="animate-none!" />}
       title={item.phase?.name ?? item.sessionName}
-      summary={item.preview !== '' ? item.preview : item.question}
+      summary={itemPreview(item) !== '' ? itemPreview(item) : item.question}
       age={compactSpan(now - Date.parse(item.blockingSince))}
       action={requestId === null ? undefined : <ApproveButton requestId={requestId} onResolved={onResolved} />}
     />

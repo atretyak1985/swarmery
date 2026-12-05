@@ -44,8 +44,17 @@ import {
 import { PhaseStateBlock } from './PhaseStateBlock';
 import { PlainSummary } from './PlainSummary';
 import { type Check, DocEditor, extractChecks } from './planDetailShell';
-import { computeResolvedSeqs, extractSection, fmtSpent, phaseGoal, phaseNeedsYou, phaseStatus } from './planModel';
+import {
+  computeResolvedSeqs,
+  extractSection,
+  fmtSpent,
+  phaseAnswerTab,
+  phaseGoal,
+  phaseNeedsYou,
+  phaseStatus,
+} from './planModel';
 import type { PhaseDetailTab } from './plansTarget';
+import { plansPath } from './plansUrl';
 import { usePlanDoc } from './usePlanDoc';
 import { reverifyAction, type Reverify } from './useReverify';
 import { WorkaroundHits } from './WorkaroundHits';
@@ -295,7 +304,12 @@ export function PhaseDetailPanel({
   const stage = phaseStage(phase, status);
   const needsYou = phaseNeedsYou(phase);
   const held = heldByDecision(phase);
-  const needsHref = `/p/${encodeURIComponent(projectSlug)}/needs-you`;
+  // What holds the phase is answered in the phase itself — never on Needs you,
+  // whose phase rows are only links back here.
+  const hrefOfTab = (to: PhaseDetailTab): string =>
+    tabHref?.(to) ?? plansPath(projectSlug, { plan: epic.externalId, detail: { kind: 'phase', seq: phase.seq, tab: to } });
+  const answerTab = phaseAnswerTab(phase);
+  const answerHref = hrefOfTab(answerTab);
   const manualOpen = phase.manualOpen;
   const blocker = !needsYou
     ? null
@@ -320,13 +334,12 @@ export function PhaseDetailPanel({
     <>
       {needsYou ? (
         held ? (
-          // A guard decision now answers in place on the Review tab's
-          // next-step card (plan D24/D25) — this link would duplicate that
-          // action, so it is omitted for exactly that case; a plain
-          // decisionHold or reviewDecision still points at Needs you.
-          phase.guardDecision != null ? null : (
-            <Link to={needsHref} className={actionClass('brand')}>
-              <Trans>answer in Needs you</Trans>
+          // The answer lives on the phase's own tab (a guard stop or a review
+          // decision on Review, a plan decision's rows on Story); on that tab
+          // the link would point at itself, so it is left out there.
+          activeTab === answerTab ? null : (
+            <Link to={answerHref} className={actionClass('brand')}>
+              <Trans>answer it</Trans>
             </Link>
           )
         ) : (
@@ -383,7 +396,15 @@ export function PhaseDetailPanel({
       onBack={onBack}
       stage={{ label: stageLabel(stage), tone: STAGE_TONE[stage] }}
       hrefFor={tabHref}
-      banner={blocker !== null ? <BlockerBanner to={needsHref} lead={blocker} /> : undefined}
+      banner={
+        blocker !== null ? (
+          <BlockerBanner
+            to={answerHref}
+            lead={blocker}
+            cta={answerTab === 'criteria' ? t`tick criteria →` : t`answer it →`}
+          />
+        ) : undefined
+      }
       stateLine={stateLine}
       stats={stats}
       tabCounts={tabCounts}
@@ -458,7 +479,7 @@ export function PhaseDetailPanel({
             {...(phase.completionReport !== null ? { report: <Markdown text={phase.completionReport} /> } : {})}
             terms={terms}
             decisionHref={(d) => decisionTurnHref(projectSlug, d)}
-            stopHref={`/p/${encodeURIComponent(projectSlug)}/needs-you`}
+            stopHref={null}
           />
           <WorkaroundHits
             phaseId={phase.id}

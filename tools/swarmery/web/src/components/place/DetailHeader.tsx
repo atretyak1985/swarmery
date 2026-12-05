@@ -64,11 +64,14 @@ export function BlockerBanner({
   to,
   lead,
   detail,
+  cta,
 }: {
   to: string;
   lead: string;
   /** Grey, after the lead: `2 guard stops, 1 manual check`. */
   detail?: string | undefined;
+  /** The right-hand call to action; `Needs you →` when absent (the queue). */
+  cta?: string | undefined;
 }): JSX.Element {
   return (
     <Link
@@ -81,7 +84,7 @@ export function BlockerBanner({
         {detail !== undefined && detail !== '' && <span className="text-ink-dim"> · {detail}</span>}
       </span>
       <span className="ml-auto font-mono text-[10.5px] whitespace-nowrap text-brand">
-        <Trans>Needs you →</Trans>
+        {cta ?? <Trans>Needs you →</Trans>}
       </span>
     </Link>
   );

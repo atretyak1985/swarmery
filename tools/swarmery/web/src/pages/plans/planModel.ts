@@ -8,6 +8,7 @@
 import { plural, t } from '@lingui/core/macro';
 import type { BoardColumn, Epic, EpicPhase } from '../../api/types';
 import type { GlyphState } from '../../components/place/StateGlyph';
+import type { PhaseTab } from './PhasePanel';
 
 /** A board column that counts as "resolved" for the dependency gate. */
 function isResolvedColumn(col: BoardColumn | null): boolean {
@@ -78,6 +79,14 @@ export function phaseNeedsYou(p: EpicPhase): boolean {
   if (p.decisionHold != null || p.guardDecision != null || p.reviewDecision != null) return true;
   const open = p.checkboxesTotal - p.checkboxesDone;
   return p.manualOpen > 0 && p.manualOpen + p.landOpen >= open;
+}
+
+/** The phase tab where what holds the phase is answered. Decisions and landing
+ *  steps live in the state block that heads every tab, so they open on Story; a
+ *  phase only hand checks keep open opens on Criteria, where they are ticked. */
+export function phaseAnswerTab(p: EpicPhase): PhaseTab {
+  if (p.guardDecision != null || p.reviewDecision != null || p.decisionHold != null) return 'story';
+  return phaseNeedsYou(p) ? 'criteria' : 'story';
 }
 
 export function needYouCount(epic: Epic): number {

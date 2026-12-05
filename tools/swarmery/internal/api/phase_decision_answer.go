@@ -25,7 +25,7 @@ const maxDecisionNoteLen = 2000
 // background; accept-as-is records it and lifts the review-incomplete hold. Both
 // append `- **D-n** (review) — … → …` to the phase doc (phaserun.AnswerReviewDecision).
 //
-// Answers a guard decision (the needs-you phase_decision item): appends
+// Answers a guard decision (a phase's open decision, shown on the phase): appends
 // `- **D-n** (stop) — … → …` to the phase doc's `## Decisions` and, for
 // allow-add-to-scope, the decision's paths to the guard block's `allow:` list so
 // the next run may edit them; then stamps the row decided (phaserun.AnswerGuardDecision).

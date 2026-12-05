@@ -11,7 +11,7 @@ import { cleanup, fireEvent, render, screen } from '../../test/render';
 import type { EpicPhase, PhaseState, Session } from '../../api/types';
 import { PhaseStateBlock, type PhaseStateBlockProps } from './PhaseStateBlock';
 
-const mocks = vi.hoisted(() => ({ usePhaseState: vi.fn(), answerPhaseDecision: vi.fn(), deletePhaseRunBranch: vi.fn() }));
+const mocks = vi.hoisted(() => ({ usePhaseState: vi.fn(), answerPhaseDecision: vi.fn(), deletePhaseRunBranch: vi.fn(), fetchPhaseDiagnosis: vi.fn() }));
 
 vi.mock('../../api/phaseState', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/phaseState')>();
@@ -23,7 +23,7 @@ vi.mock('../../api/guard', async (importOriginal) => {
 });
 vi.mock('../../api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api')>();
-  return { ...real, deletePhaseRunBranch: mocks.deletePhaseRunBranch };
+  return { ...real, deletePhaseRunBranch: mocks.deletePhaseRunBranch, fetchPhaseDiagnosis: mocks.fetchPhaseDiagnosis };
 });
 
 afterEach(cleanup);
@@ -31,6 +31,8 @@ beforeEach(() => {
   mocks.usePhaseState.mockReset();
   mocks.answerPhaseDecision.mockReset();
   mocks.deletePhaseRunBranch.mockReset();
+  // No stranded branches: OrphanBranches renders nothing.
+  mocks.fetchPhaseDiagnosis.mockReset().mockResolvedValue({ blockers: [] });
 });
 
 const story: PhaseState['story'] = {
