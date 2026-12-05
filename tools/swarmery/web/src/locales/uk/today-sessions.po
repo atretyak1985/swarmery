@@ -509,10 +509,18 @@ msgctxt "verb: the button that opens the question"
 msgid "answer"
 msgstr "відповідь"
 
+#: src/pages/NeedsYou.tsx
+msgid "Answer"
+msgstr "Відповісти"
+
 #: src/pages/Approvals.tsx
 #: src/pages/NeedsYou.tsx
 msgid "answer in terminal →"
 msgstr "відповісти в терміналі →"
+
+#: src/pages/NeedsYou.tsx
+msgid "Answer on the planning page"
+msgstr "Відповісти на сторінці планування"
 
 #: src/pages/Overview.tsx
 msgid "answer required"
@@ -949,10 +957,6 @@ msgstr "оцінка (~байти/4)"
 #: src/pages/projects/FirstRequestCard.tsx
 msgid "estimated split: {barLabel}"
 msgstr "оцінений розподіл: {barLabel}"
-
-#: src/pages/NeedsYou.tsx
-msgid "Every item left is a plan phase: open one on the left to act on it in its details."
-msgstr "Усе, що лишилося, — фази планів: відкрийте фазу ліворуч і дійте в її деталях."
 
 #: src/pages/Overview.tsx
 msgid "Every rule you add here removes a stop from tomorrow. Rules stay per-tool and per-project — narrow or revoke them in Approvals."
@@ -1642,6 +1646,10 @@ msgstr "увімк."
 #: src/pages/Projects.tsx
 msgid "onboarded only"
 msgstr "лише підключені"
+
+#: src/pages/NeedsYou.tsx
+msgid "Only checks a person makes are left: make them, then tick each one on the phase's Criteria tab."
+msgstr "Лишилися тільки перевірки, які робить людина: виконайте їх, а тоді позначте кожну на вкладці «Критерії» фази."
 
 #: src/pages/Overview.tsx
 msgid "open {laneName}"
@@ -2423,6 +2431,10 @@ msgstr "лише телеметрія — немає .claude/settings.json, пл
 msgid "Tests"
 msgstr "Тести"
 
+#: src/pages/NeedsYou.tsx
+msgid "The {change} is merged on the code host, not here; the phase settles once it is."
+msgstr "{change} зливають на хостингу коду, не тут; фаза закриється, щойно це станеться."
+
 #: src/pages/sessions/CacheColdBadge.tsx
 msgid "The {channel} prompt cache of this {k}k-token session expired at {at}: the next message re-writes the whole context. Continue from the handoff brief in a fresh session instead."
 msgstr "Кеш промптів ({channel}) цієї сесії на {k}k токенів сплив о {at}: наступне повідомлення перезапише весь контекст. Краще продовжте з брифу передачі в новій сесії."
@@ -2434,6 +2446,10 @@ msgstr "{kind} «{label}» завершено без запису транскр
 #: src/pages/detail/PendingRunNotice.tsx
 msgid "the {kind} “{label}” ended without writing a transcript ({started}) — the session never started or its transcript is gone"
 msgstr "{kind} «{label}» завершено без запису транскрипту ({started}) — сесія так і не стартувала або її транскрипт зник"
+
+#: src/pages/NeedsYou.tsx
+msgid "The agent lacks access it cannot get itself. The steps only you can do are listed on the phase, each marked on its own."
+msgstr "Агентові бракує доступу, якого він не може отримати сам. Кроки, які можете зробити лише ви, перелічено у фазі; кожен позначається окремо."
 
 #: src/pages/NeedsYou.tsx
 msgid "The answer did not go through:"
@@ -2458,6 +2474,10 @@ msgstr "Цикл цього тижня"
 #: src/pages/detail/LiveActivity.tsx
 msgid "the OS process is alive (procwatch, 30s resolution); nothing written to the transcript during this stretch — typical for long builds/tests"
 msgstr "процес ОС живий (procwatch, крок 30 с); за цей час у транскрипт нічого не записано — типово для довгих збірок і тестів"
+
+#: src/pages/NeedsYou.tsx
+msgid "The phase is stopped until you answer. Your answer is recorded on the phase, and its next run goes on from it."
+msgstr "Фазу зупинено, доки ви не відповісте. Вашу відповідь буде записано у фазі, і наступний запуск продовжить із неї."
 
 #: src/pages/detail/SessionPane.tsx
 msgid "the process already exited"
@@ -2502,14 +2522,26 @@ msgstr "Хребет дня · сьогодні"
 msgid "the swarmery plugin is not enabled for this project"
 msgstr "плагін swarmery не увімкнено для цього проєкту"
 
+#: src/pages/NeedsYou.tsx
+msgid "There is nothing to do yet: the phase's next step waits."
+msgstr "Поки що робити нічого: наступний крок фази чекає."
+
 #: src/pages/detail/LiveActivity.tsx
 msgid "Thinking"
 msgstr "Думає"
+
+#: src/pages/NeedsYou.tsx
+msgid "This decision is taken on the plan's planning turn, where its context is."
+msgstr "Це рішення ухвалюють на кроці планування плану, де є його контекст."
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 msgid "This is a production deploy: confirm it in the session's own terminal"
 msgstr "Це розгортання в продакшн: підтвердьте його в терміналі самої сесії"
+
+#: src/pages/NeedsYou.tsx
+msgid "This is done in the phase's details."
+msgstr "Це робиться в деталях фази."
 
 #: src/pages/detail/SessionRail.tsx
 msgid "this session {spent}"
@@ -2644,6 +2676,7 @@ msgstr "проти попередніх 7 д"
 msgid "waited today"
 msgstr "очікування сьогодні"
 
+#: src/pages/NeedsYou.tsx
 #: src/pages/Overview.tsx
 msgid "waiting"
 msgstr "чекає"

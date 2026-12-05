@@ -540,6 +540,10 @@ msgstr "A lesson can be drawn from the report’s Where reality diverged paragra
 msgid "a medium"
 msgstr "a medium"
 
+#: src/pages/plans/usePhaseDecisionAnswer.ts
+msgid "a note for the agent (optional)"
+msgstr "a note for the agent (optional)"
+
 #: src/pages/plans/VerifyVerdictChip.tsx
 msgid "a read-only verifier confirmed this phase’s acceptance criteria"
 msgstr "a read-only verifier confirmed this phase’s acceptance criteria"
@@ -662,6 +666,7 @@ msgstr "an unmeasured time"
 msgid "answer"
 msgstr "answer"
 
+#: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Answer"
 msgstr "Answer"
@@ -691,7 +696,6 @@ msgstr "answer the planner"
 msgid "answer the planner…"
 msgstr "answer the planner…"
 
-#: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/ReviewFindings.tsx
 msgid "answering…"
 msgstr "answering…"
@@ -1965,6 +1969,10 @@ msgstr "model override (optional, e.g. sonnet)"
 msgid "moves it to Archived; runs and history stay"
 msgstr "moves it to Archived; runs and history stay"
 
+#: src/pages/plans/usePhaseDecisionAnswer.ts
+msgid "My own answer"
+msgstr "My own answer"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "n/a"
 msgstr "n/a"
@@ -2527,6 +2535,10 @@ msgstr "phases"
 #: src/pages/plans/PhaseLedger.tsx
 msgid "Phases"
 msgstr "Phases"
+
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Pick an answer"
+msgstr "Pick an answer"
 
 #: src/pages/planning/QuestionCard.tsx
 msgid "pick any that apply"
@@ -4120,6 +4132,10 @@ msgstr "workspace…"
 msgid "worktree per phase"
 msgstr "worktree per phase"
 
+#: src/pages/plans/usePhaseDecisionAnswer.ts
+msgid "write it in the field below; the agent gets your words"
+msgstr "write it in the field below; the agent gets your words"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "write report"
 msgstr "write report"
@@ -4160,6 +4176,10 @@ msgstr "Yes, archive {amnestyMatched}"
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "Yes, write the plan"
 msgstr "Yes, write the plan"
+
+#: src/pages/plans/usePhaseDecisionAnswer.ts
+msgid "your answer, in your own words (required)"
+msgstr "your answer, in your own words (required)"
 
 #: src/pages/PlanningMode.tsx
 msgid "Your last reply did not reach the planner: {lastError}. The question below is the same one — answering it again is the retry."

@@ -256,8 +256,12 @@ describe('PhaseStateBlock — access-missing', () => {
   it('"Answer otherwise" offers the stop’s own options, answered inline', async () => {
     renderBlock(accessState([LOGIN]));
     fireEvent.click(screen.getByRole('button', { name: 'Answer otherwise' }));
+    // The same choice as any decision: pick, then the one submit.
+    fireEvent.click(screen.getByRole('radio', { name: /^Skip the database step/ }));
+    // An access stop is an agent-declared stop: an answer of its own is offered too.
+    expect(screen.getByRole('radio', { name: /^My own answer/ })).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Skip the database step' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Answer: Skip the database step/ }));
     });
     expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-3', 'skip-db', '');
   });

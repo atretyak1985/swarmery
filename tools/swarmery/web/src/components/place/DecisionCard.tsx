@@ -14,7 +14,7 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import type { ReactNode, Ref } from 'react';
+import { type ReactNode, type Ref, useId } from 'react';
 import { DetailHeader } from './DetailHeader';
 
 export type DecisionTier = 'destructive' | 'write' | 'question';
@@ -89,10 +89,12 @@ export interface DecisionCardProps {
   pickLimit?: number;
   /** Inline links under the options that open a field: `+ note`, `own answer…`. */
   tools?: ReactNode;
-  note?: { value: string; onChange: (next: string) => void; placeholder: string };
+  note?: { value: string; onChange: (next: string) => void; placeholder: string; maxLength?: number };
   primary: DecisionAction;
   /** The primary button, for a key that must only move focus onto it. */
   primaryRef?: Ref<HTMLButtonElement>;
+  /** Whether `e` reaches the primary button, so it carries the key's hint. Default true. */
+  primaryKey?: boolean;
   secondary?: DecisionAction;
   /** Whether `x` runs the secondary button, so it carries the key's hint. Default true. */
   secondaryKey?: boolean;
@@ -138,6 +140,7 @@ export function DecisionCard({
   note,
   primary,
   primaryRef,
+  primaryKey = true,
   secondary,
   secondaryKey = true,
   extra,
@@ -146,6 +149,8 @@ export function DecisionCard({
   gate = false,
 }: DecisionCardProps): JSX.Element {
   const { i18n } = useLingui();
+  // One radio group per card, whatever its title: two cards on a page never share one.
+  const group = useId();
   const tierDef = tier === undefined ? undefined : TIERS[tier];
   const chosen = options?.find((o) => o.id === picked);
   // `reply: <pick>` — the button says exactly what will go out.
@@ -230,13 +235,13 @@ export function DecisionCard({
             return (
               <label
                 key={o.id}
-                className={`grid cursor-pointer grid-cols-[14px_minmax(0,1fr)] items-start gap-[10px] rounded-[8px] border px-3 py-[9px] ${
+                className={`grid cursor-pointer grid-cols-[14px_minmax(0,1fr)] items-start gap-[10px] rounded-[8px] border px-3 py-[9px] has-[:focus]:outline has-[:focus]:outline-2 has-[:focus]:outline-brand ${
                   on ? 'border-brand bg-brand-bg' : 'border-line bg-transparent'
                 }`}
               >
                 <input
                   type="radio"
-                  name={title}
+                  name={group}
                   checked={on}
                   onChange={() => onPick?.(o.id)}
                   className="sr-only"
@@ -271,7 +276,8 @@ export function DecisionCard({
           onChange={(e) => note.onChange(e.target.value)}
           placeholder={note.placeholder}
           aria-label={note.placeholder}
-          className="mt-[10px] w-full rounded-[7px] border border-line bg-bg px-[10px] py-[7px] text-[12.5px] leading-[normal] text-ink outline-none"
+          {...(note.maxLength === undefined ? {} : { maxLength: note.maxLength })}
+          className="mt-[10px] w-full rounded-[7px] border border-line bg-bg px-[10px] py-[7px] text-[12.5px] leading-[normal] text-ink outline-none focus:border-brand"
         />
       )}
 
@@ -285,7 +291,8 @@ export function DecisionCard({
             gate ? 'px-3 py-1.5' : 'px-[13px] py-[7px]'
           } ${primaryTone}`}
         >
-          {primaryLabel} <span className="font-normal opacity-55">e</span>
+          {primaryLabel}
+          {primaryKey && <span className="font-normal opacity-55"> e</span>}
         </button>
         {extra !== undefined && (
           <button type="button" onClick={extra.onClick} disabled={extra.disabled} className={quietButton(gate)}>

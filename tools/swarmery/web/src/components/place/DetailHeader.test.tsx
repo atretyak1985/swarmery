@@ -5,13 +5,14 @@
 //   1. The band: page colour, a line under it, 18px above the content, 16px below it
 //      unless tabs close it, and the design's negative margin when it bleeds.
 //   2. A banner stands inside the band, above the content.
-//   3. The blocker banner leads to Needs you and leaves out what it was not given.
+//   3. The blocker banner leads to Needs you and leaves out what it was not given;
+//      given onClick instead of `to`, it is a button that acts on the page.
 //
 // Runs with the rest of the web suite: `npm test`.
 
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '../../test/render';
+import { cleanup, fireEvent, render, screen } from '../../test/render';
 import { BlockerBanner, DetailHeader, NoticeBand } from './DetailHeader';
 
 afterEach(cleanup);
@@ -100,5 +101,20 @@ describe('BlockerBanner', () => {
   it('leaves the grey part out when there is none', () => {
     banner();
     expect(screen.getByRole('link').textContent).toBe('2 phases wait on a decision from youNeeds you →');
+  });
+
+  it('with onClick it is a button on this page, not a link', () => {
+    const onClick = vi.fn();
+    render(
+      <MemoryRouter>
+        <BlockerBanner onClick={onClick} lead="the phase waits on your answer" cta="answer it →" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    const button = screen.getByRole('button', { name: /the phase waits on your answer/ });
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.textContent).toBe('the phase waits on your answeranswer it →');
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

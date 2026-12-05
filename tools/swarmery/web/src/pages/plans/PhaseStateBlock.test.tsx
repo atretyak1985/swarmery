@@ -3,11 +3,12 @@
 // The state block above a phase's tabs (plan phase 5, SC-6): the forms
 // phasestate.Derive can hand back — a waiting merge (Phase 7 shape), a
 // landed phase ready to close (Phase 1 shape), an open decision answered
-// inline, and done with no action.
+// inline as a choice (pick, note or an own answer for a stop, one submit), and
+// done with no action.
 
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '../../test/render';
+import { act, cleanup, fireEvent, render, screen, within } from '../../test/render';
 import type { EpicPhase, PhaseState, Session } from '../../api/types';
 import { PhaseStateBlock, type PhaseStateBlockProps } from './PhaseStateBlock';
 
@@ -113,32 +114,84 @@ describe('PhaseStateBlock', () => {
     expect(btn.disabled).toBe(false);
   });
 
-  it('decision-open renders the question and one button per option, and answers inline', () => {
-    mocks.answerPhaseDecision.mockResolvedValue(undefined);
-    renderBlock({
-      blocker: {
-        code: 'decision-open',
-        params: { decisionId: 'D-1', source: 'stop', question: 'Add dependency X to scope?' },
-      },
-      next: {
-        id: 'answer-decision',
-        enabled: true,
-        options: [
-          { id: 'allow-add-to-scope', consequence: 'keeps-branch' },
-          { id: 'reject', consequence: 'drops-branch' },
-        ],
-      },
-      others: [],
-      story,
-      checks,
-    });
+  const stopDecision = (source = 'stop'): PhaseState => ({
+    blocker: {
+      code: 'decision-open',
+      params: { decisionId: 'D-1', source, trigger: 'protected-path', question: 'Add dependency X to scope?' },
+    },
+    next: {
+      id: 'answer-decision',
+      enabled: true,
+      options: [
+        { id: 'allow-add-to-scope', consequence: 'keeps-branch' },
+        { id: 'reject', consequence: 'drops-branch' },
+      ],
+    },
+    others: [],
+    story,
+    checks,
+  });
+
+  const submit = (): HTMLButtonElement => screen.getByRole('button', { name: /^Answer/ }) as HTMLButtonElement;
+
+  it('decision-open renders the question and a choice under a prompt, each option with its consequence', () => {
+    renderBlock(stopDecision());
     expect(screen.getByText('Add dependency X to scope?')).toBeTruthy();
-    const allow = screen.getByRole('button', { name: 'Allow · add to scope' });
-    const reject = screen.getByRole('button', { name: 'Reject' });
-    expect(allow).toBeTruthy();
-    expect(reject).toBeTruthy();
-    fireEvent.click(allow);
-    expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-1', 'allow-add-to-scope', '');
+    const group = screen.getByRole('radiogroup', { name: 'Pick an answer' });
+    // The answer controls carry the id the banner and "answer it" move focus to.
+    expect(group.closest('#phase-answer')).not.toBeNull();
+    const radios = within(group).getAllByRole('radio');
+    expect(radios).toHaveLength(3); // both options and, for a stop, an answer of your own
+    expect(within(group).getByText('keeps the run branch')).toBeTruthy();
+    expect(within(group).getByText('drops the run branch')).toBeTruthy();
+    expect(screen.getByText('D-1')).toBeTruthy();
+    expect(screen.getByText('protected-path')).toBeTruthy();
+    // One submit, off until something is picked; no `e` key hint on the phase page.
+    expect(submit().disabled).toBe(true);
+    expect(submit().textContent).toBe('Answer');
+    expect(mocks.answerPhaseDecision).not.toHaveBeenCalled();
+  });
+
+  it('answers the picked option with the note in one submit', async () => {
+    mocks.answerPhaseDecision.mockResolvedValue(undefined);
+    const props = renderBlock(stopDecision());
+    fireEvent.click(screen.getByRole('radio', { name: /^Allow · add to scope/ }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: ' only this one ' } });
+    expect(submit().textContent).toBe('Answer: Allow · add to scope');
+    await act(async () => {
+      fireEvent.click(submit());
+    });
+    expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-1', 'allow-add-to-scope', 'only this one');
+    expect(props.onDocChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('a stop takes an answer of your own as option "other", never without its text', async () => {
+    mocks.answerPhaseDecision.mockResolvedValue(undefined);
+    renderBlock(stopDecision());
+    fireEvent.click(screen.getByRole('radio', { name: /^My own answer/ }));
+    expect(submit().disabled).toBe(true);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Vendor it instead' } });
+    await act(async () => {
+      fireEvent.click(submit());
+    });
+    expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-1', 'other', 'Vendor it instead');
+  });
+
+  it('a guard decision offers only its own options', () => {
+    renderBlock(stopDecision('guard'));
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.queryByText('My own answer')).toBeNull();
+  });
+
+  it('shows the server refusal under the form', async () => {
+    mocks.answerPhaseDecision.mockRejectedValue(new Error('already answered'));
+    renderBlock(stopDecision());
+    fireEvent.click(screen.getByRole('radio', { name: /^Reject/ }));
+    await act(async () => {
+      fireEvent.click(submit());
+    });
+    expect(screen.getByRole('alert').textContent).toBe('already answered');
+    expect(submit().disabled).toBe(false);
   });
 
   it('plan-source decision-open with no options renders a link to its planning turn, not an empty button row', () => {

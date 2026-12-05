@@ -59,25 +59,29 @@ export function DetailHeader({
   );
 }
 
+/** Where the banner's call to action goes: another page (`to`), or a control on
+ *  this one (`onClick` — e.g. the phase's own answer form, which a link to the
+ *  current URL would never reach). */
+type BlockerTarget = { to: string; onClick?: undefined } | { onClick: () => void; to?: undefined };
+
+const BANNER_CLASS =
+  'flex w-full items-center gap-2.5 border-b border-brand bg-brand-bg px-4 py-[9px] text-left text-[12.5px] leading-[normal] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand desk:px-7';
+
 /** What blocks on the operator, above everything else on a plan or a phase. */
 export function BlockerBanner({
-  to,
   lead,
   detail,
   cta,
-}: {
-  to: string;
+  ...target
+}: BlockerTarget & {
   lead: string;
   /** Grey, after the lead: `2 guard stops, 1 manual check`. */
   detail?: string | undefined;
   /** The right-hand call to action; `Needs you →` when absent (the queue). */
   cta?: string | undefined;
 }): JSX.Element {
-  return (
-    <Link
-      to={to}
-      className="flex items-center gap-2.5 border-b border-brand bg-brand-bg px-4 py-[9px] text-[12.5px] leading-[normal] text-ink desk:px-7"
-    >
+  const body = (
+    <>
       <span aria-hidden="true" className="h-2 w-2 shrink-0 animate-blink-dot rounded-full bg-brand" />
       <span className="min-w-0">
         <b className="font-semibold">{lead}</b>
@@ -86,6 +90,18 @@ export function BlockerBanner({
       <span className="ml-auto font-mono text-[10.5px] whitespace-nowrap text-brand">
         {cta ?? <Trans>Needs you →</Trans>}
       </span>
+    </>
+  );
+  if (target.onClick !== undefined) {
+    return (
+      <button type="button" onClick={target.onClick} className={BANNER_CLASS}>
+        {body}
+      </button>
+    );
+  }
+  return (
+    <Link to={target.to} className={BANNER_CLASS}>
+      {body}
     </Link>
   );
 }

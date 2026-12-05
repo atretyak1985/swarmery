@@ -4,8 +4,11 @@
 // "why it did not move" diagnosis window — with the one answer
 // GET …/phases/{id}/state already derives (Go internal/phasestate).
 //
-// A decision-open blocker renders its question and one button per option
-// right here (no modal — picking an option IS the confirmation), or — a plan
+// A decision-open blocker renders its question as the reason and the options as
+// a choice under a "Pick an answer" prompt, each with what it does to the
+// branch, a note (an agent-declared stop's own answer), and one submit — right
+// here, no modal: answering IS the confirmation (usePhaseDecisionAnswer, the
+// same form Needs you answers with). Or — a plan
 // decision, which carries no options — a link to its planning turn; every
 // other confirmable action (run, retry, push-pr, open-pr, close-phase) opens
 // PhaseActionModal. merge-pr is a link off the dashboard, manual-tick just
@@ -26,6 +29,7 @@ import { deletePhaseRunBranch } from '../../api';
 import { answerPhaseDecision } from '../../api/guard';
 import type { EpicPhase, PhaseStateOption, PhaseVerifyVerdict, ProviderTerms, Session } from '../../api/types';
 import { usePhaseState } from '../../api/phaseState';
+import { DecisionCard } from '../../components/place/DecisionCard';
 import { Loading } from '../../components/ui';
 import { fmtAgo } from '../../lib/format';
 import { safeHref } from '../../lib/safeHref';
@@ -42,14 +46,13 @@ import {
   blockerShortLabel,
   blockerTitle,
   isRunNote,
-  optionConsequence,
-  optionLabel,
   paramNum,
   paramStr,
   waitText,
 } from './phaseStateCopy';
 import type { PhaseDetailTab } from './plansTarget';
 import { ReviewFindings } from './ReviewFindings';
+import { DECISION_NOTE_MAX, isStopDecision, PHASE_ANSWER_ID, usePhaseDecisionAnswer } from './usePhaseDecisionAnswer';
 import { DOT, Row, type RowTone } from './ReviewStateLedger';
 import { VerifyVerdictChip } from './VerifyVerdictChip';
 
@@ -74,51 +77,59 @@ function verdictStatus(v: PhaseVerifyVerdict | '', detail: string): JSX.Element 
   return <VerifyVerdictChip verdict={v === '' ? null : v} detail={detail === '' ? null : detail} />;
 }
 
-/** The decision's question and one button per option — answering IS the
- *  confirmation, so this never opens a modal. */
+/** The decision as a choice: a prompt, its options with what each does to the
+ *  branch, a note (an agent-declared stop's own answer goes there), and one
+ *  submit. Picking IS the confirmation, so this never opens a modal. The form is
+ *  usePhaseDecisionAnswer's, the same one Needs you answers with. */
 function DecisionAnswer({
   taskId,
   phaseId,
   decisionId,
   options,
+  allowOwn,
+  trigger,
   onAnswered,
 }: {
   taskId: number;
   phaseId: number;
   decisionId: string;
   options: readonly PhaseStateOption[];
+  /** An agent-declared stop: offer an answer of the operator's own. */
+  allowOwn: boolean;
+  /** The stop's trigger, beside the decision id. */
+  trigger: string | null;
   onAnswered: () => void;
 }): JSX.Element {
   const { t } = useLingui();
-  const [busy, setBusy] = useState<string | null>(null);
+  const form = usePhaseDecisionAnswer(options, allowOwn);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const answer = (optionId: string): void => {
-    setBusy(optionId);
+  const submit = (): void => {
+    const payload = form.payload;
+    if (payload === null) return;
+    setBusy(true);
     setError(null);
-    answerPhaseDecision(taskId, phaseId, decisionId, optionId, '')
+    answerPhaseDecision(taskId, phaseId, decisionId, payload.option, payload.note)
       .then(() => onAnswered())
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setBusy(null));
+      .finally(() => setBusy(false));
   };
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-      {options.map((o) => {
-        const consequence = optionConsequence(o);
-        return (
-          <button
-            key={o.id}
-            type="button"
-            disabled={busy !== null}
-            onClick={() => answer(o.id)}
-            data-tip={consequence ?? undefined}
-            className="rounded border border-line bg-surface px-2.5 py-1 font-mono text-[11px] text-ink-2 hover:border-brand/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50"
-          >
-            {busy === o.id ? t`answering…` : optionLabel(o)}
-          </button>
-        );
-      })}
+    <div className="w-full [&>div:first-child]:mt-0">
+      <DecisionCard
+        gate
+        kind={decisionId}
+        {...(trigger === null ? {} : { meta: trigger })}
+        title={t`Pick an answer`}
+        options={form.choices}
+        picked={form.picked}
+        onPick={form.pick}
+        note={{ value: form.note, onChange: form.setNote, placeholder: form.notePlaceholder, maxLength: DECISION_NOTE_MAX }}
+        primary={{ label: t`Answer`, onClick: submit, disabled: busy || form.payload === null }}
+        primaryKey={false}
+      />
       {error !== null && (
-        <p role="alert" className="w-full font-mono text-[10.5px] text-red">
+        <p role="alert" className="mt-1.5 font-mono text-[10.5px] text-red">
           {error}
         </p>
       )}
@@ -278,6 +289,8 @@ export function PhaseStateBlock({
   const tone = BLOCKER_TONE[blocker.code] ?? 'neutral';
   const decisionId = blocker.code === 'decision-open' ? paramStr(blocker.params, 'decisionId') : null;
   const accessDecisionId = blocker.code === 'access-missing' ? paramStr(blocker.params, 'decisionId') : null;
+  const ownAnswer = isStopDecision(blocker);
+  const trigger = paramStr(blocker.params, 'trigger');
   const runs = phaseRuns(sessions, phase.id);
   const lastRun = runs.at(-1);
   const hasReviewDetail =
@@ -296,7 +309,15 @@ export function PhaseStateBlock({
           terms={terms}
           answerOtherwise={
             options.length > 0 ? (
-              <DecisionAnswer taskId={taskId} phaseId={phaseId} decisionId={accessDecisionId} options={options} onAnswered={changed} />
+              <DecisionAnswer
+                taskId={taskId}
+                phaseId={phaseId}
+                decisionId={accessDecisionId}
+                options={options}
+                allowOwn={ownAnswer}
+                trigger={trigger}
+                onAnswered={changed}
+              />
             ) : null
           }
           onChanged={changed}
@@ -306,7 +327,17 @@ export function PhaseStateBlock({
     if (decisionId !== null) {
       const options = next?.options ?? [];
       if (options.length > 0) {
-        return <DecisionAnswer taskId={taskId} phaseId={phaseId} decisionId={decisionId} options={options} onAnswered={changed} />;
+        return (
+          <DecisionAnswer
+            taskId={taskId}
+            phaseId={phaseId}
+            decisionId={decisionId}
+            options={options}
+            allowOwn={ownAnswer}
+            trigger={trigger}
+            onAnswered={changed}
+          />
+        );
       }
       // A plan decision carries no inline options — it is taken on its
       // planning turn, not answered here. `href` is a same-origin dashboard
@@ -418,7 +449,9 @@ export function PhaseStateBlock({
           ))}
         </div>
         {(nextControl !== null || deleteBranchControl !== null) && (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          // The banner and the head's "answer it" scroll here and focus the first
+          // control (focusPhaseAnswer).
+          <div id={PHASE_ANSWER_ID} className="mt-2 flex flex-wrap items-center gap-2">
             {nextControl}
             {deleteBranchControl}
           </div>

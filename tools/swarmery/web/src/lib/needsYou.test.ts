@@ -17,6 +17,7 @@ import {
   itemTitle,
   kindLabel,
   oldestFirst,
+  phaseAnswerableHere,
   phaseItemHref,
   phaseReason,
   phaseWaits,
@@ -148,9 +149,9 @@ describe('phase items', () => {
     );
   });
 
-  // The row opens the phase on the tab that holds the action: every decision and
-  // landing step lives in the state block that heads Story (never on Needs you
-  // itself); a hand check opens on Criteria.
+  // The card's «open phase →» opens the phase on the tab that holds the action:
+  // every decision and landing step lives in the state block that heads Story; a
+  // hand check opens on Criteria.
   it('link to the phase tab that holds the action', () => {
     const decision = (source: string): NeedsYouItem =>
       phaseItem('decision-open', {
@@ -167,6 +168,26 @@ describe('phase items', () => {
     expect(phaseItemHref(phaseItem('pr-open'))).not.toContain('needs-you');
     expect(phaseItemHref(phaseItem('pr-open', { phase: { ...PHASE, planExternalId: '' } }))).toBeNull();
     expect(phaseItemHref(item({ kind: 'stalled_phase', phase: PHASE }))).toBeNull();
+  });
+
+  // What the Needs you card finishes itself: a decision with options to pick, and
+  // the landing steps it runs. Everything else is finished elsewhere.
+  it('are answerable here for a decision with options and a push / PR / close', () => {
+    const withNext = (code: PhaseStateCode, next: PhaseState['next'], params?: Record<string, unknown>): NeedsYouItem =>
+      phaseItem(code, { state: { ...state(code), blocker: params === undefined ? { code } : { code, params }, next } });
+    const options = [{ id: 'a' }, { id: 'b' }];
+    expect(phaseAnswerableHere(withNext('decision-open', { id: 'answer-decision', enabled: true, options }, { decisionId: 'D-1' }))).toBe(true);
+    // A plan decision carries no options: it is taken on its planning turn.
+    expect(phaseAnswerableHere(withNext('decision-open', { id: 'answer-decision', enabled: true, options: [] }, { decisionId: 'D-2' }))).toBe(false);
+    expect(phaseAnswerableHere(withNext('decision-open', { id: 'answer-decision', enabled: true, options }))).toBe(false);
+    for (const id of ['push-pr', 'open-pr', 'close-phase'] as const) {
+      expect(phaseAnswerableHere(withNext('not-pushed', { id, enabled: true })), id).toBe(true);
+    }
+    for (const id of ['merge-pr', 'manual-tick', 'retry', 'restore-access', 'wait'] as const) {
+      expect(phaseAnswerableHere(withNext('pr-open', { id, enabled: true })), id).toBe(false);
+    }
+    expect(phaseAnswerableHere(withNext('done', null))).toBe(false);
+    expect(phaseAnswerableHere(item({ kind: 'approval' }))).toBe(false);
   });
 
   it('keep red for a phase an open decision holds alone', () => {
@@ -234,6 +255,16 @@ describe('groupItems', () => {
       ['open', ['phase', 'failed']],
     ]);
     expect(groupItems([item({ kind: 'approval' })]).map((g) => g.id)).toEqual(['decide']);
+  });
+
+  it('puts a phase the card finishes in Decide here, the rest in Open & tick by hand', () => {
+    const push = phaseItem('not-pushed', { sessionName: 'push', state: { ...state('not-pushed'), next: { id: 'push-pr', enabled: true } } });
+    const merge = phaseItem('pr-open', { sessionName: 'merge' });
+    const groups = groupItems([merge, push]);
+    expect(groups.map((g) => [g.id, g.items.map((i) => i.sessionName)])).toEqual([
+      ['decide', ['push']],
+      ['open', ['merge']],
+    ]);
   });
 });
 
