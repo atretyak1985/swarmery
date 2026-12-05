@@ -34,8 +34,7 @@ type needsYouDecisionOption struct {
 }
 
 // needsYouDecision is a phase card's open decision (epics.go guardDecision /
-// reviewDecision). Mirrors
-// NeedsYouDecision in web/src/api/types.ts.
+// reviewDecision). Mirrors NeedsYouDecision in web/src/api/types.ts.
 type needsYouDecision struct {
 	TaskID     int64  `json:"taskId"`
 	PhaseID    int64  `json:"phaseId"`

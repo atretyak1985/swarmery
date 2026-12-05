@@ -248,6 +248,31 @@ describe('PhaseLedger', () => {
     );
   });
 
+  // The answer is given in the phase's own details — the same href as the phase's
+  // name — never on the needs-you queue, whose oldest item may be another phase.
+  it('sends a phase held by a decision to the phase itself, not to needs-you', () => {
+    const held = {
+      ...base,
+      id: 17,
+      seq: 7,
+      name: 'Guarded change',
+      guardDecision: { taskId: 7, phaseId: 17, decisionId: 'D-2', question: 'Allow?', options: [], guard: {} },
+    } as unknown as EpicPhase;
+    const holding = { ...base, id: 18, seq: 8, name: 'Plan decision', decisionHold: { decisions: ['D-1'] } } as unknown as EpicPhase;
+    mount([held, holding]);
+    for (const [name, seq] of [
+      ['Guarded change', 7],
+      ['Plan decision', 8],
+    ] as const) {
+      const answer = within(line(name)).getByRole('link', { name: 'answer' });
+      expect(answer.getAttribute('href')).toBe(`/plan/phase/${String(seq)}/story`);
+      expect(answer.getAttribute('href')).toBe(within(line(name)).getByRole('link', { name }).getAttribute('href'));
+      expect(answer.getAttribute('href')).not.toContain('needs-you');
+    }
+    fireEvent.click(within(line('Guarded change')).getByRole('link', { name: 'answer' }));
+    expect(at()).toBe('/plan/phase/7/story');
+  });
+
   // All ticked, the verifier timed out, and the last run (a rebase) ticked nothing:
   // the line offered "↻ retry", which would re-run a finished phase.
   const unverified = {

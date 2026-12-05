@@ -1931,30 +1931,23 @@ export type ApprovalChannel = 'shim' | 'mod';
 /**
  * What blocks on the operator: a pending approval, a pending AskUserQuestion,
  * a production deploy handed to the session's own terminal, a session that
- * ended its turn waiting for a typed reply, a recently failed session, a
- * plan phase whose every open criterion is `[MANUAL]` (only a human closes it),
- * one whose every open criterion is `[LAND]` with its run branch ready,
- * pushed or under an open PR (only the merge is left), a phase whose run
- * touched protected paths (`phase_decision`: allow them into scope or reject),
- * or a plan phase whose active stage stopped working (`stalled_phase`, ranked
- * just below approval).
+ * ended its turn waiting for a typed reply, a recently failed session, a plan
+ * phase whose one state (`PhaseState`) waits on the operator (`phase`: an open
+ * decision, a failed verification, a landing step, a hand check — answered in
+ * the phase's own details), or a plan phase whose active stage stopped working
+ * (`stalled_phase`, ranked just below approval).
  */
 export type NeedsYouKind =
   | 'approval'
   | 'stalled_phase'
   | 'question'
-  | 'phase_decision'
   | 'prod_deploy_local'
   | 'awaiting_reply'
   | 'failed'
-  | 'manual_phase'
-  | 'awaiting_merge'
+  | 'phase'
   | 'worktree_cleanup';
 
-/** Where an `awaiting_merge` phase's landing stands (`ready` is derived). */
-export type NeedsYouLandingState = 'ready' | 'pushed' | 'pr_open';
-
-/** The plan phase behind a `manual_phase` / `awaiting_merge` item (Go needsYouPhase). */
+/** The plan phase behind a `phase` / `stalled_phase` item (Go needsYouPhase). */
 export interface NeedsYouPhase {
   taskId: number;
   /** tasks.external_id — what the Plans deep link addresses. */
@@ -1963,14 +1956,86 @@ export interface NeedsYouPhase {
   phaseId: number;
   seq: number;
   name: string;
-  /** Unticked [MANUAL] criteria — every open criterion of a `manual_phase` item. */
-  manualOpen: number;
-  /** `awaiting_merge` only: unticked [LAND] criteria — every open criterion of the phase. */
-  landOpen?: number;
-  /** `awaiting_merge` only. */
-  landingState?: NeedsYouLandingState;
-  /** `awaiting_merge` only, once a PR is open. */
-  prUrl?: string;
+}
+
+// --- phase state (internal/phasestate; GET /api/epics/{id}/phases/{id}/state) --
+
+/** Why a phase is not moving, in priority order (Go phasestate.Code*). */
+export type PhaseStateCode =
+  | 'running'
+  | 'decision-open'
+  | 'deps'
+  | 'verify-failed'
+  | 'branch-conflict'
+  | 'already-landed'
+  | 'not-pushed'
+  | 'pr-open'
+  | 'manual-open'
+  | 'not-started'
+  | 'done';
+
+/** What the operator does next (Go phasestate.Action*). */
+export type PhaseActionId =
+  | 'run'
+  | 'retry'
+  | 'answer-decision'
+  | 'push-pr'
+  | 'open-pr'
+  | 'merge-pr'
+  | 'close-phase'
+  | 'manual-tick'
+  | 'wait';
+
+/** What a disabled action waits on (Go phasestate.Wait*). */
+export type PhaseWaitCode = 'executor-running' | 'settling' | 'ci-pending';
+
+/** One reason the phase is not moving (Go phasestate.Blocker). */
+export interface PhaseStateBlocker {
+  code: PhaseStateCode;
+  /** The data a surface needs to say it: a branch, a decision id, the dependencies. */
+  params?: Record<string, unknown>;
+  /** When it started to hold, when known. */
+  since?: string;
+}
+
+/** One answer of an answer-decision action (Go phasestate.Option). */
+export interface PhaseActionOption {
+  id: string;
+  label?: string;
+  consequence?: 'keeps-branch' | 'drops-branch';
+}
+
+/** The action that moves the phase (Go phasestate.Action). */
+export interface PhaseAction {
+  id: PhaseActionId;
+  enabled: boolean;
+  waitingFor?: { code: PhaseWaitCode };
+  /** Where the action happens off the dashboard: the change request, a planning turn. */
+  href?: string;
+  options?: PhaseActionOption[];
+}
+
+/** The one answer for one phase (Go phasestate.PhaseState). */
+export interface PhaseState {
+  blocker: PhaseStateBlocker;
+  /** null ⇔ blocker.code === 'done'. */
+  next: PhaseAction | null;
+  others: PhaseStateBlocker[];
+  story: {
+    runOutcome: string;
+    criteriaBefore: number | null;
+    criteriaAfter: number;
+    criteriaTotal: number;
+    agentMessage: PhaseAgentMessage | null;
+    guardBlocks: number;
+    runs: number;
+  };
+  checks: {
+    verifyVerdict: string;
+    verifyDetail: string;
+    reviewVerdict: string;
+    reviewFindings: number;
+  };
 }
 
 /** A `stalled_phase` item's diagnosis — also on the approval item a
@@ -2030,8 +2095,9 @@ export interface DecisionOption {
 }
 
 /**
- * An open guard decision (Go needsYouDecision): the run touched protected
- * paths, and the operator allows them into scope or rejects. Answered through
+ * A phase's open guard decision, as its card carries it (Go needsYouDecision):
+ * the run touched protected paths, and the operator allows them into scope or
+ * rejects. Answered through
  * POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}.
  */
 export interface NeedsYouDecision {
@@ -2125,7 +2191,7 @@ export interface ReplySuggestion {
 /** One blocker in the needs-you queue. */
 export interface NeedsYouItem {
   kind: NeedsYouKind;
-  /** 0 for a phase item — `manual_phase`, `awaiting_merge` (a plan phase blocks, not a session). */
+  /** 0 for a `phase` item (a plan phase blocks, not a session). */
   sessionId: number;
   sessionUuid: string;
   /** COALESCE(custom_title, title, first 8 chars of the session uuid); for a
@@ -2146,8 +2212,8 @@ export interface NeedsYouItem {
   /** The session's terminal deep link (WARP_FOCUS_URL), when known. */
   termFocusUrl: string | null;
   suggestion: ReplySuggestion | null;
-  /** `manual_phase` / `awaiting_merge` / `stalled_phase`: the phase to open — and on an
-   *  approval item a permission-pending stall was folded into. Absent on every other item. */
+  /** `phase` / `stalled_phase`: the phase to open — and on an approval item a
+   *  permission-pending stall was folded into. Absent on every other item. */
   phase?: NeedsYouPhase;
   /** `stalled_phase`, and an approval a permission-pending stall was folded into. */
   stall?: NeedsYouStall;
@@ -2155,8 +2221,8 @@ export interface NeedsYouItem {
   cleanup?: NeedsYouCleanup;
   /** approval items only: the transport of the permission request. Absent on an older daemon. */
   channel?: ApprovalChannel;
-  /** `phase_decision` only: the question, its options and the run's guard check. */
-  decision?: NeedsYouDecision;
+  /** `phase` only: the phase's one state — its blocker is why it is listed. */
+  state?: PhaseState;
 }
 
 /** GET /api/needs-you — items sorted oldest blocker first. */

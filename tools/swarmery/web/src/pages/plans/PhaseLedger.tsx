@@ -17,7 +17,6 @@ import { fmtElapsed } from '../../lib/format';
 import { useSessionHref } from '../../lib/sessionHref';
 import { modelShortName } from '../../lib/sessionModelChip';
 import { compactSpan } from '../../lib/sessionsView';
-import { useProjectWorkspace } from '../../workspace/ProjectContext';
 import { isUnresolvedOutcome } from './phaseChips';
 import {
   executorBlocked,
@@ -195,7 +194,6 @@ function LedgerAction({
   active,
   controls,
   phaseHref,
-  needsHref,
 }: {
   phase: EpicPhase;
   status: PhaseStatus;
@@ -203,14 +201,19 @@ function LedgerAction({
   active: boolean;
   controls: LedgerRunControls;
   phaseHref: (seq: number, tab: PhaseDetailTab) => string;
-  needsHref: string;
 }): JSX.Element | null {
   const { t, i18n } = useLingui();
   const { runBusy, planRunning, onRun, onCancelRun, reverify, onReverify } = controls;
   const stop = (e: { stopPropagation: () => void }): void => e.stopPropagation();
   if (phaseNeedsYou(phase)) {
+    // A decision is answered in the phase's own details (its state's next
+    // action), the same place the phase's name opens — never the queue.
     return heldByDecision(phase) || phase.guardDecision != null ? (
-      <Link to={needsHref} onClick={stop} className={`${PILL} border-brand/60 bg-brand-bg text-brand hover:border-brand`}>
+      <Link
+        to={phaseHref(phase.seq, 'story')}
+        onClick={stop}
+        className={`${PILL} border-brand/60 bg-brand-bg text-brand hover:border-brand`}
+      >
         <Trans>answer</Trans>
       </Link>
     ) : (
@@ -392,8 +395,6 @@ export function PhaseLedger({
 }): JSX.Element {
   const { t } = useLingui();
   const navigate = useNavigate();
-  const { slug } = useProjectWorkspace();
-  const needsHref = `/p/${encodeURIComponent(slug)}/needs-you`;
 
   const costs = epic.phases.map((p) => phaseCost(phaseRuns(sessions, p.id)));
   const maxCost = Math.max(0, ...costs.flatMap((c) => (c === null ? [] : [c])));
@@ -485,7 +486,6 @@ export function PhaseLedger({
                     active={epic.status === 'active'}
                     controls={controls}
                     phaseHref={phaseHref}
-                    needsHref={needsHref}
                   />
                 </span>
               </div>

@@ -106,14 +106,14 @@ describe('buildFeed', () => {
     });
   });
 
-  it('marks a production deploy destructive and a guard stop a failure on its phase', () => {
+  it('marks a production deploy destructive and a phase held by a decision a failure, opening the phase', () => {
     const stop = blocker({
-      kind: 'phase_decision',
+      kind: 'phase',
       sessionId: 0,
       requestId: null,
-      preview: 'stopped',
-      phase: { taskId: 2, planExternalId: 'plan-1', planTitle: 'Rate limiter', phaseId: 5, seq: 3, name: 'x', manualOpen: 0 },
-      decision: { decisionId: 'D-9', trigger: 'criterion-impossible' } as NeedsYouItem['decision'],
+      preview: 'A decision is waiting for your answer',
+      phase: { taskId: 2, planExternalId: 'plan-1', planTitle: 'Rate limiter', phaseId: 5, seq: 3, name: 'x' },
+      state: { blocker: { code: 'decision-open' }, next: { id: 'answer-decision', enabled: true } } as NeedsYouItem['state'],
     });
     const events = buildFeed(
       inputs({
@@ -123,12 +123,12 @@ describe('buildFeed', () => {
     );
     expect(events.map((e) => e.title)).toEqual([
       'Session 1 asked for a destructive permission',
-      'Guard stopped phase 3 · D-9',
+      'Phase 3 waits on you',
     ]);
     expect(events[1]).toMatchObject({
       state: 'failed',
-      summary: 'orders-api · criterion-impossible',
-      to: expect.stringMatching(/^\/needs-you\?item=/),
+      summary: 'orders-api · A decision waits for your answer',
+      to: expect.stringMatching(/^\/p\/[^/]+\/plans\/plan-1\/phase\/3$/),
     });
   });
 

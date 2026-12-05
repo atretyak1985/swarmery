@@ -194,10 +194,6 @@ msgstr "{lessonCandidates, plural, one {{count} lesson candidate} few {{count} l
 msgid "{list}. Nothing changes until you say so."
 msgstr "{list}. Nothing changes until you say so."
 
-#: src/pages/NeedsYou.tsx
-msgid "{n, plural, one {# criterion marked [MANUAL] — only you can close it} few {# criteria marked [MANUAL] — only you can close them} many {# criteria marked [MANUAL] — only you can close them} other {# criteria marked [MANUAL] — only you can close them}}"
-msgstr "{n, plural, one {# criterion marked [MANUAL] — only you can close it} few {# criteria marked [MANUAL] — only you can close them} many {# criteria marked [MANUAL] — only you can close them} other {# criteria marked [MANUAL] — only you can close them}}"
-
 #: src/pages/today/loopModel.ts
 msgid "{n, plural, one {proposal} few {proposals} many {proposals} other {proposals}}"
 msgstr "{n, plural, one {proposal} few {proposals} many {proposals} other {proposals}}"
@@ -363,10 +359,6 @@ msgstr "→ fell back to"
 msgid "+ add rule"
 msgstr "+ add rule"
 
-#: src/pages/NeedsYou.tsx
-msgid "+ note"
-msgstr "+ note"
-
 #. placeholder {0}: swarm.hidden
 #: src/pages/detail/SessionRail.tsx
 msgid "+{0} earlier"
@@ -486,18 +478,10 @@ msgstr "all recommendations in Retro →"
 msgid "all sessions →"
 msgstr "all sessions →"
 
-#: src/pages/NeedsYou.tsx
-msgid "Allow · add to scope"
-msgstr "Allow · add to scope"
-
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 msgid "allow once"
 msgstr "allow once"
-
-#: src/pages/NeedsYou.tsx
-msgid "allow releases: {pathList}"
-msgstr "allow releases: {pathList}"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "already running"
@@ -520,10 +504,6 @@ msgstr "analyzing transcript…"
 msgid "analyzing…"
 msgstr "analyzing…"
 
-#: src/pages/NeedsYou.tsx
-msgid "answer"
-msgstr "answer"
-
 #: src/pages/Overview.tsx
 msgctxt "verb: the button that opens the question"
 msgid "answer"
@@ -537,10 +517,6 @@ msgstr "answer in terminal →"
 #: src/pages/Overview.tsx
 msgid "answer required"
 msgstr "answer required"
-
-#: src/pages/NeedsYou.tsx
-msgid "answer: {typed}"
-msgstr "answer: {typed}"
 
 #: src/pages/sessions/CacheColdBadge.tsx
 msgid "API-key"
@@ -812,10 +788,6 @@ msgid "continue phase…"
 msgstr "continue phase…"
 
 #: src/pages/NeedsYou.tsx
-msgid "contract broken: {flagList}"
-msgstr "contract broken: {flagList}"
-
-#: src/pages/NeedsYou.tsx
 msgid "Copied — paste it into the session"
 msgstr "Copied — paste it into the session"
 
@@ -907,10 +879,6 @@ msgstr "diff →"
 msgid "dismiss"
 msgstr "dismiss"
 
-#: src/pages/NeedsYou.tsx
-msgid "Dismiss · nothing to allow"
-msgstr "Dismiss · nothing to allow"
-
 #: src/pages/detail/PendingRunNotice.tsx
 msgid "dispatched task"
 msgstr "dispatched task"
@@ -983,8 +951,8 @@ msgid "estimated split: {barLabel}"
 msgstr "estimated split: {barLabel}"
 
 #: src/pages/NeedsYou.tsx
-msgid "Every automatic criterion of this phase is green. What remains was declared as a human check when the plan was written; tick it on the phase's Criteria tab once you have verified it by hand."
-msgstr "Every automatic criterion of this phase is green. What remains was declared as a human check when the plan was written; tick it on the phase's Criteria tab once you have verified it by hand."
+msgid "Every item left is a plan phase: open one on the left to act on it in its details."
+msgstr "Every item left is a plan phase: open one on the left to act on it in its details."
 
 #: src/pages/Overview.tsx
 msgid "Every rule you add here removes a stop from tomorrow. Rules stay per-tool and per-project — narrow or revoke them in Approvals."
@@ -1125,14 +1093,6 @@ msgstr "for {waited} · {tool}: {command}"
 #: src/pages/ProjectOverview.tsx
 msgid "generate insights"
 msgstr "generate insights"
-
-#: src/pages/today/feedModel.ts
-msgid "Guard stopped phase {seq}"
-msgstr "Guard stopped phase {seq}"
-
-#: src/pages/today/feedModel.ts
-msgid "Guard stopped phase {seq} · {decision}"
-msgstr "Guard stopped phase {seq} · {decision}"
 
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "handed to the session's mod"
@@ -1541,10 +1501,6 @@ msgstr "No swarmery link mod reports on this session, so it cannot be steered fr
 msgid "no tool activity recorded"
 msgstr "no tool activity recorded"
 
-#: src/pages/NeedsYou.tsx
-msgid "no trigger"
-msgstr "no trigger"
-
 #: src/pages/Overview.tsx
 msgid "no waiting"
 msgstr "no waiting"
@@ -1586,10 +1542,6 @@ msgstr "not sent: {msg}"
 msgid "not sent: this terminal session takes no messages from here. Turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
 msgstr "not sent: this terminal session takes no messages from here. Turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
 
-#: src/pages/NeedsYou.tsx
-msgid "note — recorded with the answer in the phase doc (optional)"
-msgstr "note — recorded with the answer in the phase doc (optional)"
-
 #: src/pages/Approvals.tsx
 msgid "note (optional)"
 msgstr "note (optional)"
@@ -1609,10 +1561,6 @@ msgstr "Nothing happened yet. Sessions, plan runs and decisions land here."
 #: src/pages/Sessions.tsx
 msgid "Nothing has finished yet."
 msgstr "Nothing has finished yet."
-
-#: src/pages/NeedsYou.tsx
-msgid "Nothing here can be added to the scope: the guard only refused files no allow entry can open — the run's copy of its own plan doc and guard.log under .swarmery. The hook already kept them safe. Dismiss records the answer in the phase doc; then re-run the phase."
-msgstr "Nothing here can be added to the scope: the guard only refused files no allow entry can open — the run's copy of its own plan doc and guard.log under .swarmery. The hook already kept them safe. Dismiss records the answer in the phase doc; then re-run the phase."
 
 #: src/pages/Sessions.tsx
 msgid "Nothing here. Dispatch a task with + new, or widen the project scope."
@@ -1715,10 +1663,6 @@ msgstr "Open & tick by hand"
 msgid "open board →"
 msgstr "open board →"
 
-#: src/pages/NeedsYou.tsx
-msgid "open criteria"
-msgstr "open criteria"
-
 #: src/pages/detail/CallTree.tsx
 msgid "open in System"
 msgstr "open in System"
@@ -1734,14 +1678,6 @@ msgstr "open phase"
 #: src/pages/NeedsYou.tsx
 msgid "open phase →"
 msgstr "open phase →"
-
-#: src/pages/NeedsYou.tsx
-msgid "open PR ↗"
-msgstr "open PR ↗"
-
-#: src/pages/NeedsYou.tsx
-msgid "open review"
-msgstr "open review"
 
 #: src/pages/NeedsYou.tsx
 #: src/pages/Sessions.tsx
@@ -1778,14 +1714,6 @@ msgstr "outcome ▾"
 #: src/pages/NeedsYou.tsx
 msgid "own answer — overrides the selection"
 msgstr "own answer — overrides the selection"
-
-#: src/pages/NeedsYou.tsx
-msgid "own answer — sent instead of an option"
-msgstr "own answer — sent instead of an option"
-
-#: src/pages/NeedsYou.tsx
-msgid "own answer…"
-msgstr "own answer…"
 
 #: src/pages/NeedsYou.tsx
 msgid "own reply — overrides the selection"
@@ -1829,14 +1757,6 @@ msgid "phase {seq}"
 msgstr "phase {seq}"
 
 #: src/pages/today/feedModel.ts
-msgid "Phase {seq} is waiting to merge"
-msgstr "Phase {seq} is waiting to merge"
-
-#: src/pages/today/feedModel.ts
-msgid "Phase {seq} needs a manual check"
-msgstr "Phase {seq} needs a manual check"
-
-#: src/pages/today/feedModel.ts
 msgid "Phase {seq} of {plan} failed"
 msgstr "Phase {seq} of {plan} failed"
 
@@ -1860,22 +1780,21 @@ msgstr "Phase {seq} of {plan} stopped with nothing done"
 msgid "Phase {seq} stalled"
 msgstr "Phase {seq} stalled"
 
+#: src/pages/today/feedModel.ts
+msgid "Phase {seq} waits on you"
+msgstr "Phase {seq} waits on you"
+
 #: src/pages/NeedsYou.tsx
 msgid "Phase / card"
 msgstr "Phase / card"
 
 #: src/pages/detail/SessionRail.tsx
-#: src/pages/NeedsYou.tsx
 msgid "phase →"
 msgstr "phase →"
 
 #: src/pages/detail/PendingRunNotice.tsx
 msgid "phase review"
 msgstr "phase review"
-
-#: src/pages/NeedsYou.tsx
-msgid "phase review →"
-msgstr "phase review →"
 
 #: src/pages/detail/PendingRunNotice.tsx
 msgid "phase run"
@@ -2057,14 +1976,6 @@ msgstr "Recipient"
 #: src/pages/detail/SessionPane.tsx
 msgid "recovered"
 msgstr "recovered"
-
-#: src/pages/NeedsYou.tsx
-msgid "refused: {refused}"
-msgstr "refused: {refused}"
-
-#: src/pages/NeedsYou.tsx
-msgid "Reject"
-msgstr "Reject"
 
 #: src/pages/Approvals.tsx
 msgid "release with no decision — the native selector renders in the terminal (E12d/E12e)"
