@@ -2697,6 +2697,10 @@ msgstr "позначити готовим, не відправляючи гіл�
 msgid "marketplace v{marketplaceVersion} · repairs and toggles take effect in the next Claude Code session"
 msgstr "маркетплейс v{marketplaceVersion} · ремонти й перемикачі діють з наступної сесії Claude Code"
 
+#: src/api/phaseState.ts
+msgid "marking the step failed ({status})"
+msgstr "не вдалося позначити крок ({status})"
+
 #: src/lib/glossary.ts
 msgid "matches you"
 msgstr "збігається з вами"

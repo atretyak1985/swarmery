@@ -4327,6 +4327,7 @@ export interface PhaseDiagnosis {
  *  an unknown string (a newer daemon) renders through phaseStateCopy's fallback. */
 export type PhaseStateBlockerCode =
   | 'running'
+  | 'access-missing'
   | 'decision-open'
   | 'deps'
   | 'verify-failed'
@@ -4342,6 +4343,7 @@ export type PhaseStateActionId =
   | 'run'
   | 'retry'
   | 'answer-decision'
+  | 'restore-access'
   | 'push-pr'
   | 'open-pr'
   | 'merge-pr'
@@ -4365,6 +4367,32 @@ export interface PhaseStateWait {
   code: PhaseStateWaitCode;
 }
 
+/** What kind of thing an access-error stop asks a human to do. */
+export type PhaseStateNeedKind = 'login' | 'operator-check' | 'external';
+
+/** One thing an access-error stop says a human has to do (phasestate.Need) —
+ *  `restore-access` lists them. The agent never gets the operator's
+ *  credentials: the operator does each need and marks it here. */
+export interface PhaseStateNeed {
+  /** What POST …/decisions/{decisionId}/needs/{index} addresses. */
+  index: number;
+  /** An unknown string is a newer daemon's kind — rendered as a plain row. */
+  kind: PhaseStateNeedKind | string;
+  label: string;
+  /** login: the command the operator runs themself — the daemon never does. */
+  command?: string;
+  /** external: the change request's URL. */
+  ref?: string;
+  done: boolean;
+  /** `operator` | `provider` once done. */
+  doneBy?: string;
+  /** RFC3339 — when it was marked done. The mark endpoint returns it; /state
+   *  does not carry it yet, so it is optional. */
+  doneAt?: string;
+  /** operator-check: what the operator saw. */
+  note?: string;
+}
+
 /** The one action the operator does next (phasestate.Action); absent ⇔ the
  *  phase is done. */
 export interface PhaseStateAction {
@@ -4374,7 +4402,11 @@ export interface PhaseStateAction {
   /** Where the action happens off the dashboard: `merge-pr`'s change request,
    *  or a plan decision's planning turn. */
   href?: string;
+  /** answer-decision's answers — and, on restore-access, the agent's options
+   *  for answering the stop otherwise. */
   options?: PhaseStateOption[];
+  /** restore-access: what the operator has to do, with each one's done state. */
+  needs?: PhaseStateNeed[];
 }
 
 /** One reason the phase is not moving (phasestate.Blocker). */
