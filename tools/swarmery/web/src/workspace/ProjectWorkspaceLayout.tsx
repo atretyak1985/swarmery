@@ -20,6 +20,7 @@ import {
   TerminalDock,
   dockCoversPage,
   emptyDock,
+  openProjectTerminalWithInput,
   openWorktreeTerminal,
   toggleDock,
   type DockState,
@@ -47,6 +48,16 @@ const WorkspaceTerminalContext = createContext<((taskLabel: string, worktreePath
 /** The "open a worktree terminal" callback, or null when unavailable. */
 export function useWorkspaceTerminal(): ((taskLabel: string, worktreePath: string) => void) | null {
   return useContext(WorkspaceTerminalContext);
+}
+
+/** Lets deep children (the plan phase's restore-access list) open a new
+ * project-root terminal with a command typed but not run (TermTab.input). Null
+ * outside a workspace layout or before the project path resolves. */
+const WorkspaceTerminalInputContext = createContext<((input: string) => void) | null>(null);
+
+/** The "open a project terminal with this command typed" callback, or null. */
+export function useWorkspaceTerminalInput(): ((input: string) => void) | null {
+  return useContext(WorkspaceTerminalInputContext);
 }
 
 // Per-project persistence of the dock (open + tabs + split layout, with each
@@ -124,10 +135,17 @@ function WorkspaceInner(): JSX.Element {
   const openWorktree = useCallback((taskLabel: string, worktreePath: string) => {
     setDock((prev) => openWorktreeTerminal(prev, taskLabel, worktreePath));
   }, []);
+  const openWithInput = useCallback(
+    (input: string) => {
+      setDock((prev) => openProjectTerminalWithInput(prev, projectPath, input));
+    },
+    [projectPath],
+  );
 
   return (
     <WorkspaceBoardContext.Provider value={board}>
     <WorkspaceTerminalContext.Provider value={openWorktree}>
+    <WorkspaceTerminalInputContext.Provider value={projectPath === '' ? null : openWithInput}>
       {/* The sidebar runs the full height (Swarmery v4); the dock and the status
           bar sit under the page, beside it. */}
       <div className="app-shell flex min-h-0 flex-1 desk:gap-2 desk:p-2 desk:pb-0">
@@ -182,6 +200,7 @@ function WorkspaceInner(): JSX.Element {
           />
         </div>
       </div>
+    </WorkspaceTerminalInputContext.Provider>
     </WorkspaceTerminalContext.Provider>
     </WorkspaceBoardContext.Provider>
   );

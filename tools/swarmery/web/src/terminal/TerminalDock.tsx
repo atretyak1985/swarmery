@@ -89,6 +89,14 @@ export interface TermTab {
    * tab saved before this phase.
    */
   ptyId?: string | undefined;
+  /**
+   * Text typed into the tab's FIRST PTY once it connects, WITHOUT a line ending
+   * — it waits at the prompt for the person to press Enter (the restore-access
+   * login command: the daemon never runs it, the operator does). Written once:
+   * only into a fresh PTY (never on a reattach), and dropped from the tab as soon
+   * as that PTY opens, so a reload, a remount or a Restart never types it again.
+   */
+  input?: string | undefined;
 }
 
 /** Tab label for a Claude Code tab — a product name, never translated. */
@@ -251,6 +259,10 @@ export function TerminalDock({
   // setStatus is a stable callback; it reads the current arms through this.
   const armedRef = useRef(armed);
   armedRef.current = armed;
+  // The latest dock state, for writes from socket callbacks (open, hello) that
+  // can land before the render that follows the previous write.
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const termRefs = useRef<Map<string, XTermHandle | null>>(new Map());
   const dragRef = useRef<{ startY: number; startH: number } | null>(null);
   // The dock root: the element that goes full screen.
@@ -473,9 +485,27 @@ export function TerminalDock({
     setGenById((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
   };
 
+  /** Apply `edit` to one tab of the LATEST state (see stateRef). */
+  const editTab = (id: string, edit: (tab: TermTab) => TermTab): void => {
+    const cur = stateRef.current;
+    const next = { ...cur, tabs: cur.tabs.map((t) => (t.id === id ? edit(t) : t)) };
+    stateRef.current = next;
+    onChange(next);
+  };
+
   /** This tab's PTY id, once its `hello` frame named one. */
   const handleHello = (id: string, ptyId: string): void => {
-    onChange({ ...state, tabs: state.tabs.map((t) => (t.id === id ? { ...t, ptyId } : t)) });
+    editTab(id, (t) => ({ ...t, ptyId }));
+  };
+
+  /** A tab's PTY reported a status; once open, its one-shot `input` was typed
+   *  (XTerm captured it before reporting) — drop it from the tab. */
+  const handleStatus = (id: string, s: TermStatus, why?: TermCloseKind): void => {
+    setStatus(id, s, why);
+    if (s !== 'open') return;
+    const tab = stateRef.current.tabs.find((t) => t.id === id);
+    if (tab?.input === undefined) return;
+    editTab(id, ({ input: _typed, ...rest }) => rest);
   };
 
   /** Type a restored tab's command into its live shell (the Start strip). */
@@ -995,8 +1025,9 @@ export function TerminalDock({
                       cwd={tab.cwd}
                       ptyId={tab.ptyId}
                       initialInput={armed.has(tab.id) ? commandFor(tab) : undefined}
+                      initialText={tab.ptyId === undefined ? tab.input : undefined}
                       fontSize={fontSize}
-                      onStatus={(s, why) => setStatus(tab.id, s, why)}
+                      onStatus={(s, why) => handleStatus(tab.id, s, why)}
                       onHello={(id) => handleHello(tab.id, id)}
                     />
                     {closed === 'attached-elsewhere' && (
@@ -1246,6 +1277,16 @@ export function dockCoversPage(state: DockState, maximized: boolean): boolean {
 export function openProjectTerminal(state: DockState, projectPath: string): DockState {
   const label = `shell ${state.tabs.length + 1}`;
   return addTab(state, { id: newTabId(state.tabs), label, cwd: projectPath });
+}
+
+/**
+ * Open a fresh terminal in `cwd` with `input` typed at its first prompt but NOT
+ * run (no line ending — TermTab.input): the person reads it and presses Enter.
+ * Always a new tab, so the text never lands in a shell already in use.
+ */
+export function openProjectTerminalWithInput(state: DockState, cwd: string, input: string): DockState {
+  const label = `shell ${state.tabs.length + 1}`;
+  return addTab(state, { id: newTabId(state.tabs), label, cwd, input });
 }
 
 /**

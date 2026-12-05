@@ -17,6 +17,7 @@ import {
   emptyDock,
   openClaudeTerminal,
   openProjectTerminal,
+  openProjectTerminalWithInput,
   openWorktreeTerminal,
   toggleDock,
 } from './TerminalDock';
@@ -105,5 +106,20 @@ describe('openClaudeTerminal', () => {
     const next = openClaudeTerminal(shell, PATH);
     expect(next.open).toBe(true);
     expect(next.tabs[0]).toBe(shell.tabs[0]);
+  });
+});
+
+describe('openProjectTerminalWithInput', () => {
+  it('opens a new focused project tab carrying the text to type, verbatim and without a newline', () => {
+    const shell = openProjectTerminal(emptyDock(), PATH);
+    const next = openProjectTerminalWithInput({ ...shell, open: false }, PATH, 'aws sso login --profile dev');
+    expect(next.open).toBe(true);
+    expect(next.tabs).toHaveLength(2);
+    expect(next.tabs[1]).toMatchObject({ cwd: PATH, input: 'aws sso login --profile dev' });
+    expect(next.tabs[1].input).not.toMatch(/[\r\n]/);
+    expect(next.tabs[1].run).toBeUndefined();
+    // The shell already in use is untouched — the text never lands in it.
+    expect(next.tabs[0]).toBe(shell.tabs[0]);
+    expect(activeTabId(next)).toBe(next.tabs[1].id);
   });
 });

@@ -59,6 +59,12 @@ export const XTerm = forwardRef<
     ptyId?: string | undefined;
     /** A command typed into the shell (followed by Enter) once the PTY connects. */
     initialInput?: string | undefined;
+    /**
+     * Text typed into the shell once the PTY connects, WITHOUT Enter — it sits
+     * at the prompt until the person presses it (a login command the operator
+     * runs themself). Written after `initialInput` when both are set.
+     */
+    initialText?: string | undefined;
     fontSize: number;
     /** `closed` comes with why the socket closed (closeReason.ts). */
     onStatus?: (s: TermStatus, closed?: TermCloseKind) => void;
@@ -71,7 +77,7 @@ export const XTerm = forwardRef<
     onHello?: (id: string) => void;
   }
 >(
-  function XTerm({ cwd, account, ptyId, initialInput, fontSize, onStatus, onHello }, ref): JSX.Element {
+  function XTerm({ cwd, account, ptyId, initialInput, initialText, fontSize, onStatus, onHello }, ref): JSX.Element {
     const { t } = useLingui();
     // Read at close time, so the line follows the current locale.
     const tRef = useRef(t);
@@ -87,6 +93,8 @@ export const XTerm = forwardRef<
     // Read once at connect time; a later prop change must not recreate the PTY.
     const initialInputRef = useRef(initialInput);
     initialInputRef.current = initialInput;
+    const initialTextRef = useRef(initialText);
+    initialTextRef.current = initialText;
     const onHelloRef = useRef(onHello);
     onHelloRef.current = onHello;
 
@@ -146,12 +154,17 @@ export const XTerm = forwardRef<
         // Read before reporting `open`: the dock disarms a one-shot command on
         // that status, so it must already be captured here.
         const run = initialInputRef.current;
+        const text = initialTextRef.current;
         statusRef.current?.('open');
         sendResize(); // tell the PTY our initial window size
         // The PTY buffers the bytes until the shell finishes its rc files and
         // reads stdin, so the command runs as if typed at the first prompt.
         if (run !== undefined && run !== '') {
           ws.send(new TextEncoder().encode(`${run}\r`));
+        }
+        // Typed, never run: no line ending, so Enter stays the person's.
+        if (text !== undefined && text !== '') {
+          ws.send(new TextEncoder().encode(text));
         }
         term.focus();
       };

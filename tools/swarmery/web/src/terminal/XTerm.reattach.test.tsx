@@ -54,7 +54,10 @@ class FakeSocket {
     this.url = url;
     FakeSocket.last = this;
   }
-  send(): void {}
+  sent: string[] = [];
+  send(data: Uint8Array | string): void {
+    this.sent.push(typeof data === 'string' ? data : new TextDecoder().decode(data));
+  }
   close(): void {}
 }
 
@@ -104,5 +107,39 @@ describe('XTerm reattach', () => {
 
     expect(onHello).not.toHaveBeenCalled();
     expect(written.join('')).toContain('{"not":"hello"}');
+  });
+});
+
+describe('XTerm initialText', () => {
+  beforeEach(() => {
+    written.length = 0;
+    FakeSocket.last = null;
+    vi.stubGlobal('WebSocket', FakeSocket);
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // Only the keystroke frames: the resize control frame is a JSON text frame.
+  const typed = (s: FakeSocket | null): string[] => (s?.sent ?? []).filter((f) => !f.startsWith('{'));
+
+  it('types the text once on connect, with no line ending — Enter stays the person’s', () => {
+    render(<XTerm cwd="/tmp/project" initialText="aws sso login --profile dev" fontSize={14} />);
+    const sock = FakeSocket.last;
+    if (sock === null) throw new Error('no socket');
+    sock.readyState = FakeSocket.OPEN;
+    sock.onopen?.();
+    expect(typed(sock)).toEqual(['aws sso login --profile dev']);
+    expect(typed(sock).join('')).not.toMatch(/[\r\n]/);
+  });
+
+  it('still runs initialInput with Enter, and types initialText after it unrun', () => {
+    render(<XTerm cwd="/tmp/project" initialInput="cd app" initialText="make" fontSize={14} />);
+    const sock = FakeSocket.last;
+    if (sock === null) throw new Error('no socket');
+    sock.readyState = FakeSocket.OPEN;
+    sock.onopen?.();
+    expect(typed(sock)).toEqual(['cd app\r', 'make']);
   });
 });
