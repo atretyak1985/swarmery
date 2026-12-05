@@ -96,7 +96,11 @@ type Criterion struct {
 	// Text is the label with its checkbox and class marker removed, trimmed and
 	// capped like UntickedCheckboxes' labels.
 	Text string
-	Done bool
+	// Label is the whole label exactly as the doc writes it — uncapped, emphasis
+	// and code marks kept — without the checkbox and class marker and the
+	// surrounding space: what an exact-text match compares against.
+	Label string
+	Done  bool
 	// Class is ClassLand, ClassManual or "" — reported whether or not the
 	// criterion is ticked (CountCriteria counts only the open ones).
 	Class string
@@ -122,6 +126,7 @@ func ListCriteria(text string) []Criterion {
 		out = append(out, Criterion{
 			Line:  i,
 			Text:  criterionLabel(rest),
+			Label: strings.TrimSpace(rest),
 			Done:  strings.EqualFold(line[loc[2]:loc[3]], "x"),
 			Class: class,
 		})
@@ -214,6 +219,17 @@ func MarkCriterionClass(docPath string, line int, class string) error {
 		return err
 	}
 	return writeFileAtomic(docPath, []byte(out), st.Mode().Perm())
+}
+
+// MarkCriterionClassText is MarkCriterionClass on a doc body already read: for
+// a caller that holds the doc's lock and writes the body once with its other
+// edits (phaserun's hand-over answer). changed=false when the criterion already
+// carried the class. Pure.
+func MarkCriterionClassText(text string, line int, class string) (out string, changed bool, err error) {
+	if class != ClassLand && class != ClassManual {
+		return text, false, fmt.Errorf("%w: %q", ErrUnknownCriterionClass, class)
+	}
+	return markClass(text, line, class)
 }
 
 // markClass is MarkCriterionClass on text. Pure; unit-tested.

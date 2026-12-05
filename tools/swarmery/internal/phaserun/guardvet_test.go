@@ -215,10 +215,10 @@ func TestStopOnFlaggedGuardContinuesOnlyOnAllow(t *testing.T) {
 // The reserved guard ids carry the daemon's label and consequence, so an agent
 // cannot dress its allow option up as "leave it alone".
 func TestStopOptionsReservedIDsCarryDaemonLabels(t *testing.T) {
-	got := stopOptions([]mdfence.StopOption{
+	got := stopOptions(&StopPayload{Options: []mdfence.StopOption{
 		{ID: GuardOptionAllow, Label: "Leave the test alone", Consequence: "nothing is released"},
 		{ID: "skip", Label: "Skip"},
-	}, GuardResult{})
+	}}, GuardResult{})
 	want := []mdfence.StopOption{stopGuardAllowOption, {ID: "skip", Label: "Skip"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("stopOptions = %+v, want %+v", got, want)

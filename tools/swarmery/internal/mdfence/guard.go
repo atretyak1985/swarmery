@@ -118,9 +118,27 @@ func AddGuardAllow(doc string, paths []string) (string, *ParseError) {
 	body := strings.Split(b.Content, "\n")
 	closing := b.Start + 1 + len(body) // the closing fence's index; == len(lines) when unclosed
 
-	// Drop the block's own `allow:` key — its line and everything indented
-	// under it — then append the merged list at the end of the block.
-	kept := make([]string, 0, len(body)+len(merged)+1)
+	// Drop the block's own `allow:` key, then append the merged list at the end
+	// of the block.
+	kept := withoutAllow(body)
+	kept = append(kept, GuardAllowKey+":")
+	for _, p := range merged {
+		kept = append(kept, "  - "+strconv.Quote(p))
+	}
+	out := make([]string, 0, len(lines)+len(merged)+1)
+	out = append(out, lines[:b.Start+1]...)
+	out = append(out, kept...)
+	if closing < len(lines) {
+		out = append(out, lines[closing:]...)
+	}
+	return strings.Join(out, "\n"), nil
+}
+
+// withoutAllow is a guard block's content lines without its `allow:` key — the
+// key's line and everything indented under it — and without trailing blank
+// lines. Every other line, comments included, is kept as written.
+func withoutAllow(body []string) []string {
+	kept := make([]string, 0, len(body))
 	inAllow := false
 	for _, l := range body {
 		top := l != "" && l[0] != ' ' && l[0] != '\t' && l[0] != '#' && l[0] != '-'
@@ -134,17 +152,21 @@ func AddGuardAllow(doc string, paths []string) (string, *ParseError) {
 	for len(kept) > 0 && strings.TrimSpace(kept[len(kept)-1]) == "" {
 		kept = kept[:len(kept)-1]
 	}
-	kept = append(kept, GuardAllowKey+":")
-	for _, p := range merged {
-		kept = append(kept, "  - "+strconv.Quote(p))
+	return kept
+}
+
+// GuardBlockWithoutAllow is the content of doc's guard block (the yaml between
+// its fences) without the `allow:` list the operator's answers added to it: the
+// guard a NEW phase inherits from this one, which must not inherit the scope
+// this phase was granted. ok=false when the doc carries no guard block. The
+// block is copied as written, so a guard the parser cannot read is still copied
+// (and still reported by the new phase's own guard check).
+func GuardBlockWithoutAllow(doc string) (content string, ok bool) {
+	blocks := kindBlocks(doc, GuardKind)
+	if len(blocks) == 0 {
+		return "", false
 	}
-	out := make([]string, 0, len(lines)+len(merged)+1)
-	out = append(out, lines[:b.Start+1]...)
-	out = append(out, kept...)
-	if closing < len(lines) {
-		out = append(out, lines[closing:]...)
-	}
-	return strings.Join(out, "\n"), nil
+	return strings.Join(withoutAllow(strings.Split(blocks[0].Content, "\n")), "\n"), true
 }
 
 // NamesDirectory reports whether a protected-path glob names a directory rather

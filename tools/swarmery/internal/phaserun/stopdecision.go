@@ -51,6 +51,18 @@ type StopPayload struct {
 	// (access_needs.go). Marking the last one answers the decision
 	// access-restored.
 	Needs []AccessNeed `json:"needs,omitempty"`
+	// Criteria are what a criterion-impossible stop is about, as the phase doc
+	// writes them (vetStopCriteria): the agent's `criteria:` that named an open,
+	// unclassed criterion of the doc when the stop was raised — or, when none
+	// did, every open executable criterion of the doc then. They are what a
+	// hand-over marks [MANUAL] and a split-off moves into a new phase.
+	Criteria []string `json:"criteria,omitempty"`
+}
+
+// offersPlanAnswers reports whether the stop takes the daemon's hand-over and
+// split-off answers: a criterion-impossible stop with criteria to act on.
+func (p *StopPayload) offersPlanAnswers() bool {
+	return p != nil && p.Trigger == mdfence.StopTriggerCriterionImpossible && len(p.Criteria) > 0
 }
 
 // AccessNeed is one `needs:` entry of an access-error stop as stored on its
@@ -179,30 +191,57 @@ var (
 	}
 )
 
-// stopOptions are the options a stop decision offers: the agent's, with the
-// daemon's label and consequence on the reserved guard ids, plus — when the
-// run's guard check flagged it — the guard's allow and reject choices the agent
-// did not already offer. A stop never hides the guard's own question: an
-// access-error stop on a run that edited a protected file still lets the
-// operator reject that edit.
-func stopOptions(agent []mdfence.StopOption, guard GuardResult) []mdfence.StopOption {
-	out := make([]mdfence.StopOption, 0, len(agent)+2)
-	for _, o := range agent {
-		switch o.ID {
-		case GuardOptionAllow:
+// The daemon's own answers to a criterion-impossible stop. They rewrite the
+// plan, so — like the guard's choices — their label and consequence are the
+// daemon's: an agent cannot offer them (mdfence renames the ids) nor relabel
+// them.
+var (
+	stopHandOverOption = mdfence.StopOption{
+		ID: mdfence.StopOptionHandOver, Label: "Передати мені ці пункти",
+		Consequence: "пункти стають [MANUAL]; фаза доливає решту без нового запуску",
+	}
+	stopSplitOffOption = mdfence.StopOption{
+		ID: mdfence.StopOptionSplitOff, Label: "Винести в нову фазу",
+		Consequence: "пункти переїжджають у нову фазу в кінці плану, що залежить від цієї",
+	}
+)
+
+// stopOptions are the options stop st offers: the agent's, with the daemon's
+// label and consequence on the reserved ids; then — for a criterion-impossible
+// stop with criteria to act on — the daemon's hand-over and split-off; then —
+// when the run's guard check flagged it — the guard's allow and reject choices
+// the agent did not already offer. A stop never hides the guard's own question:
+// an access-error stop on a run that edited a protected file still lets the
+// operator reject that edit. Idempotent: the stored, merged list rebuilds to
+// itself (StopOptionsOf).
+func stopOptions(st *StopPayload, guard GuardResult) []mdfence.StopOption {
+	plan := st.offersPlanAnswers()
+	out := make([]mdfence.StopOption, 0, len(st.Options)+4)
+	for _, o := range st.Options {
+		switch {
+		case o.ID == GuardOptionAllow:
 			o = stopGuardAllowOption
-		case GuardOptionReject:
+		case o.ID == GuardOptionReject:
 			o = stopGuardRejectOption
+		case plan && o.ID == mdfence.StopOptionHandOver:
+			o = stopHandOverOption
+		case plan && o.ID == mdfence.StopOptionSplitOff:
+			o = stopSplitOffOption
 		}
 		out = append(out, o)
 	}
-	if !guard.Actionable() {
-		return out
-	}
-	for _, o := range []mdfence.StopOption{stopGuardAllowOption, stopGuardRejectOption} {
-		if !slices.ContainsFunc(out, func(x mdfence.StopOption) bool { return x.ID == o.ID }) {
-			out = append(out, o)
+	add := func(opts ...mdfence.StopOption) {
+		for _, o := range opts {
+			if !slices.ContainsFunc(out, func(x mdfence.StopOption) bool { return x.ID == o.ID }) {
+				out = append(out, o)
+			}
 		}
+	}
+	if plan {
+		add(stopHandOverOption, stopSplitOffOption)
+	}
+	if guard.Actionable() {
+		add(stopGuardAllowOption, stopGuardRejectOption)
 	}
 	return out
 }
@@ -216,7 +255,7 @@ func StopOptionsOf(guardJSON string) []mdfence.StopOption {
 	if rec.Stop == nil {
 		return nil
 	}
-	return stopOptions(rec.Stop.Options, rec.GuardResult)
+	return stopOptions(rec.Stop, rec.GuardResult)
 }
 
 // raiseStopDecision writes (or refreshes) the phase's open stop decision from an
@@ -231,10 +270,22 @@ func (s *Service) raiseStopDecision(phaseID int64, info phaseInfo, st *mdfence.S
 	if rejected && !slices.Contains(flags, mdfence.LintStopPathsRejected) {
 		flags = append(flags, mdfence.LintStopPathsRejected)
 	}
-	rec := stopRecord{GuardResult: guard, Stop: &StopPayload{
-		Trigger: st.Trigger, Reason: st.Reason, Options: stopOptions(st.Options, guard), Paths: paths, Flags: flags,
+	payload := &StopPayload{
+		Trigger: st.Trigger, Reason: st.Reason, Options: st.Options, Paths: paths, Flags: flags,
 		Needs: s.carryNeeds(info.WorkspaceTaskID, phaseID, st.Needs),
-	}}
+	}
+	if st.Trigger == mdfence.StopTriggerCriterionImpossible {
+		// The run has handed its doc back (runAndHandle returns it before the
+		// stop stage): the criteria are vetted against what the executor left.
+		var unmatched bool
+		payload.Criteria, unmatched = vetStopCriteria(st.Criteria, info.DocPath)
+		if unmatched && !slices.Contains(payload.Flags, mdfence.LintStopCriteriaUnmatched) {
+			payload.Flags = append(payload.Flags, mdfence.LintStopCriteriaUnmatched)
+		}
+	}
+	flags = payload.Flags
+	payload.Options = stopOptions(payload, guard)
+	rec := stopRecord{GuardResult: guard, Stop: payload}
 	raw, err := json.Marshal(rec)
 	if err != nil {
 		log.Printf("error: phaserun: phase=%d stop decision not recorded: %v", phaseID, err)
@@ -294,7 +345,7 @@ func answerStopDecision(db *sql.DB, d store.Decision, rec stopRecord, docPath st
 	st := rec.Stop
 	// What the card offered: the stored options with the guard's own choices
 	// merged in (a row raised before they were stored still offers them).
-	offered := &StopPayload{Options: stopOptions(st.Options, rec.GuardResult)}
+	offered := &StopPayload{Options: stopOptions(st, rec.GuardResult)}
 	opt := strings.ToLower(strings.TrimSpace(ans.Option))
 	note := flatten(ans.Note)
 	if opt == "" && note != "" {
@@ -302,6 +353,12 @@ func answerStopDecision(db *sql.DB, d store.Decision, rec stopRecord, docPath st
 	}
 	var answer string
 	switch {
+	// The daemon's plan answers act on the doc themselves (handover.go,
+	// splitoff.go) and write their own D-n line.
+	case opt == mdfence.StopOptionHandOver && st.offersPlanAnswers():
+		return answerHandOver(db, d, rec, docPath, note, now)
+	case opt == mdfence.StopOptionSplitOff && st.offersPlanAnswers():
+		return answerSplitOff(db, d, rec, docPath, note, now)
 	case opt == mdfence.StopOptionOther:
 		if note == "" {
 			return store.Decision{}, fmt.Errorf("%w: %q needs the operator's text in note", ErrDecisionBadOption, mdfence.StopOptionOther)
@@ -328,28 +385,40 @@ func answerStopDecision(db *sql.DB, d store.Decision, rec stopRecord, docPath st
 // list), written under the doc's own lock BEFORE the row is stamped decided, so a
 // failed doc write leaves the decision open. The caller holds answerMu.
 func writeStopAnswer(db *sql.DB, d store.Decision, rec stopRecord, docPath, opt, answer string, now time.Time) (store.Decision, error) {
-	st := rec.Stop
 	if err := rewriteDoc(docPath, func(body string) (string, error) {
-		doc := wsingest.AppendPhaseDecision(body,
-			wsingest.FormatPhaseDecisionLine(d.Seq, stopSource(st.Trigger), d.Question, answer))
-		if opt == GuardOptionAllow {
-			if paths := stopAllowPaths(rec); len(paths) > 0 {
-				widened, perr := mdfence.AddGuardAllow(doc, paths)
-				switch {
-				case perr == nil:
-					doc = widened
-				case perr.Kind == mdfence.ErrAbsent:
-					// No guard to widen: nothing protected the paths, so nothing to allow.
-					log.Printf("warning: phaserun: decision %s allows %v but the phase doc has no guard block", d.DecisionID, paths)
-				default:
-					return "", fmt.Errorf("the guard block cannot take an allow list: %v", perr)
-				}
-			}
-		}
-		return doc, nil
+		return stopAnswerDoc(body, d, rec, opt, answer)
 	}); err != nil {
 		return store.Decision{}, err
 	}
+	return decideStop(db, d, answer, now)
+}
+
+// stopAnswerDoc is the doc edit of an answer to stop decision d: the `D-n` line
+// appended under `## Decisions` and, for allow-add-to-scope, the released paths
+// added to the guard's `allow:` list. Pure; the caller holds the doc's lock.
+func stopAnswerDoc(body string, d store.Decision, rec stopRecord, opt, answer string) (string, error) {
+	doc := wsingest.AppendPhaseDecision(body,
+		wsingest.FormatPhaseDecisionLine(d.Seq, stopSource(rec.Stop.Trigger), d.Question, answer))
+	if opt == GuardOptionAllow {
+		if paths := stopAllowPaths(rec); len(paths) > 0 {
+			widened, perr := mdfence.AddGuardAllow(doc, paths)
+			switch {
+			case perr == nil:
+				doc = widened
+			case perr.Kind == mdfence.ErrAbsent:
+				// No guard to widen: nothing protected the paths, so nothing to allow.
+				log.Printf("warning: phaserun: decision %s allows %v but the phase doc has no guard block", d.DecisionID, paths)
+			default:
+				return "", fmt.Errorf("the guard block cannot take an allow list: %v", perr)
+			}
+		}
+	}
+	return doc, nil
+}
+
+// decideStop stamps stop decision d decided with answer, after its doc write,
+// and returns the row as decided.
+func decideStop(db *sql.DB, d store.Decision, answer string, now time.Time) (store.Decision, error) {
 	ok, err := store.DecideDecision(db, d.ID, answer, now.UTC().Format(time.RFC3339))
 	if err != nil {
 		return store.Decision{}, err
