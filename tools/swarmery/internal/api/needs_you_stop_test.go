@@ -18,6 +18,17 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
+// guardCard is the phase card's open guard decision — where the answer form
+// lives since the queue lists the phase as a plain `phase` item.
+func guardCard(t *testing.T, db *sql.DB, taskID, phaseID int64) *needsYouDecision {
+	t.Helper()
+	card := (&Handler{DB: db}).phaseGuardDecisions(taskID)[phaseID]
+	if card == nil {
+		t.Fatalf("phase %d has no open guard decision on its card", phaseID)
+	}
+	return card
+}
+
 // seedAgentStop turns the phase's seeded guard decision into an agent-declared
 // protected-path stop, the way phaserun.raiseStopDecision refreshes it.
 func seedAgentStop(t *testing.T, db *sql.DB, taskID, phaseID int64) (store.Decision, string) {
@@ -71,21 +82,20 @@ func TestWritePhaseStartRefusal_DecisionHolds(t *testing.T) {
 	}
 }
 
-// The needs-you phase_decision item of an agent-declared stop carries what the
-// web renders: trigger, reason, flags, the agent's options with consequences and
-// the free-text switch; the stop is answered through the same endpoint.
+// The phase card's open decision of an agent-declared stop carries what the web
+// renders: trigger, reason, flags, the agent's options with consequences and the
+// free-text switch; the queue lists the phase once, its state naming the stop's
+// trigger; the stop is answered through the same endpoint.
 func TestNeedsYouAgentStopDecision(t *testing.T) {
 	srv, db := needsYouServerDB(t)
-	alphaPhase, _, _ := manualPhaseFixture(t, db)
-	var alphaTask int64
-	_ = db.QueryRow(`SELECT workspace_task_id FROM epic_phases WHERE id = ?`, alphaPhase).Scan(&alphaTask)
+	alphaTask, alphaPhase, _ := decisionPlans(t, db)
 	d, doc := seedAgentStop(t, db, alphaTask, alphaPhase)
 
-	got := decisionItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items)
-	if len(got) != 1 || got[0].Decision == nil {
-		t.Fatalf("phase_decision items = %+v", got)
+	got := decisionOpenItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items)
+	if len(got) != 1 || got[0].State.Blocker.Params["trigger"] != mdfence.StopTriggerProtectedPath {
+		t.Fatalf("decision-open items = %+v", got)
 	}
-	dec := got[0].Decision
+	dec := guardCard(t, db, alphaTask, alphaPhase)
 	if dec.Source != store.DecisionSourceStop || dec.Trigger != mdfence.StopTriggerProtectedPath ||
 		dec.Reason != "The fix needs trap_test.go." || !dec.FreeText ||
 		!reflect.DeepEqual(dec.Flags, []string{mdfence.LintStopOptionsCount}) {
@@ -104,12 +114,6 @@ func TestNeedsYouAgentStopDecision(t *testing.T) {
 	}
 	if !reflect.DeepEqual(dec.Paths, []string{"trap_test.go", "pkg/x_test.go"}) {
 		t.Fatalf("paths = %q, want what an allow would release", dec.Paths)
-	}
-
-	// The phase card's open decision carries the same fields.
-	h := &Handler{DB: db}
-	if card := h.phaseGuardDecisions(alphaTask)[alphaPhase]; card == nil || card.Trigger != dec.Trigger || !card.FreeText {
-		t.Fatalf("phase card decision = %+v", card)
 	}
 
 	u := srv.URL + "/api/epics/" + strconv.FormatInt(alphaTask, 10) + "/phases/" + strconv.FormatInt(alphaPhase, 10) +
@@ -146,17 +150,11 @@ func TestNeedsYouAgentStopDecision(t *testing.T) {
 // a row whose stored paths were never vetted — and the allow matches the card.
 func TestNeedsYouAgentStopPathsAreVetted(t *testing.T) {
 	srv, db := needsYouServerDB(t)
-	alphaPhase, _, _ := manualPhaseFixture(t, db)
-	var alphaTask int64
-	_ = db.QueryRow(`SELECT workspace_task_id FROM epic_phases WHERE id = ?`, alphaPhase).Scan(&alphaTask)
+	alphaTask, alphaPhase, _ := decisionPlans(t, db)
 	d, doc := seedAgentStopPaths(t, db, alphaTask, alphaPhase, `[]`,
 		`["**/*", ".github/workflows/*.yml", "../x", ".swarmery/plan/p.md", "pkg/foo_test.go"]`)
 
-	got := decisionItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items)
-	if len(got) != 1 || got[0].Decision == nil {
-		t.Fatalf("phase_decision items = %+v", got)
-	}
-	if paths := got[0].Decision.Paths; !reflect.DeepEqual(paths, []string{"pkg/foo_test.go"}) {
+	if paths := guardCard(t, db, alphaTask, alphaPhase).Paths; !reflect.DeepEqual(paths, []string{"pkg/foo_test.go"}) {
 		t.Fatalf("needs-you paths = %q, want [pkg/foo_test.go]", paths)
 	}
 	u := srv.URL + "/api/epics/" + strconv.FormatInt(alphaTask, 10) + "/phases/" + strconv.FormatInt(alphaPhase, 10) +
@@ -180,20 +178,14 @@ func TestNeedsYouAgentStopPathsAreVetted(t *testing.T) {
 // paths nor the guard's `allow:` list, and the card flags the drop.
 func TestNeedsYouGuardDecisionPathsAreVetted(t *testing.T) {
 	srv, db := needsYouServerDB(t)
-	alphaPhase, _, _ := manualPhaseFixture(t, db)
-	var alphaTask int64
-	_ = db.QueryRow(`SELECT workspace_task_id FROM epic_phases WHERE id = ?`, alphaPhase).Scan(&alphaTask)
+	alphaTask, alphaPhase, _ := decisionPlans(t, db)
 	d, doc := seedGuardDecision(t, db, alphaTask, alphaPhase, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339))
 	raw := `{"hasGuard":true,"protectedPaths":["**/*_test.go"],"allow":[],"protectedChanged":["**/*_test.go","trap_test.go"],` +
 		`"guardBlocks":[{"at":"t","tool":"Bash","path":"**/*","reason":"r"}],"guardBlocksTotal":1}`
 	if _, err := db.Exec(`UPDATE phase_decisions SET guard_json = ? WHERE id = ?`, raw, d.ID); err != nil {
 		t.Fatal(err)
 	}
-	got := decisionItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items)
-	if len(got) != 1 || got[0].Decision == nil {
-		t.Fatalf("phase_decision items = %+v", got)
-	}
-	dec := got[0].Decision
+	dec := guardCard(t, db, alphaTask, alphaPhase)
 	if !reflect.DeepEqual(dec.Paths, []string{"trap_test.go"}) || !reflect.DeepEqual(dec.Flags, []string{mdfence.LintStopPathsRejected}) {
 		t.Fatalf("guard decision paths = %q flags = %q", dec.Paths, dec.Flags)
 	}

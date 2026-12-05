@@ -18,6 +18,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/approvals"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasestate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procwatch"
 )
 
@@ -35,13 +36,11 @@ var needsYouKindRank = map[string]int{
 	needsYouApproval:        0,
 	needsYouStalledPhase:    1,
 	needsYouQuestion:        2,
-	needsYouPhaseDecision:   3,
 	needsYouProdDeployLocal: 3,
 	needsYouAwaitingReply:   4,
 	needsYouFailed:          5,
-	needsYouManualPhase:     6,
-	needsYouAwaitingMerge:   7,
-	needsYouWorktreeCleanup: 8,
+	needsYouPhaseKind:       6,
+	needsYouWorktreeCleanup: 7,
 }
 
 const (
@@ -68,10 +67,10 @@ type replySuggestion struct {
 
 // needsYouItem is one blocker. Mirrors NeedsYouItem in web/src/api/types.ts.
 type needsYouItem struct {
-	Kind string `json:"kind"` // approval | stalled_phase | question | phase_decision | prod_deploy_local | awaiting_reply | failed | manual_phase | awaiting_merge | worktree_cleanup
-	// SessionID / SessionUUID are 0 / "" for a phase item (manual_phase,
-	// awaiting_merge): a plan phase blocks, not a session. A stalled_phase item
-	// carries its stalled stage's session once that session is ingested.
+	Kind string `json:"kind"` // approval | stalled_phase | question | prod_deploy_local | awaiting_reply | failed | phase | worktree_cleanup
+	// SessionID / SessionUUID are 0 / "" for a phase item: a plan phase blocks,
+	// not a session. A stalled_phase item carries its stalled stage's session
+	// once that session is ingested.
 	SessionID   int64  `json:"sessionId"`
 	SessionUUID string `json:"sessionUuid"`
 	// SessionName is COALESCE(custom_title, title, session_uuid[:8]); for a
@@ -82,7 +81,7 @@ type needsYouItem struct {
 	RequestID *int64 `json:"requestId"`
 	// Channel is the hook channel of that request: 'shim' or 'mod'
 	// (permission_requests.channel, migration 0115). Absent on a session or
-	// manual_phase item.
+	// phase item.
 	Channel  string `json:"channel,omitempty"`
 	ToolName string `json:"toolName"`
 	// Preview is ≤200 chars: the tool argument (approvals.ArgOf), the
@@ -104,8 +103,9 @@ type needsYouItem struct {
 	// Stall is the stalled_phase diagnosis — on a stalled_phase item, and on the
 	// approval item a permission-pending stall was merged into.
 	Stall *needsYouStall `json:"stall,omitempty"`
-	// Decision is a phase_decision item's question, options and guard check.
-	Decision *needsYouDecision `json:"decision,omitempty"`
+	// State is a phase item's one answer (internal/phasestate): its blocker is
+	// why the phase is listed, its next action what the phase's details offer.
+	State *phasestate.PhaseState `json:"state,omitempty"`
 	// Cleanup carries a worktree_cleanup item's proposals; absent otherwise
 	// (worktree_cleanup.go). SessionName is then the repository's directory name.
 	Cleanup *needsYouCleanup `json:"cleanup,omitempty"`
@@ -177,19 +177,11 @@ func collectNeedsYou(db *sql.DB, r *http.Request, now time.Time) ([]needsYouItem
 		return nil, err
 	}
 
-	manual, err := queryNeedsYouManualPhases(db, scope, projArgs)
-	if err != nil {
-		return nil, err
-	}
-	merge, err := queryNeedsYouAwaitingMerge(db, scope, projArgs)
+	phases, err := queryNeedsYouPhaseStates(db, scope, projArgs)
 	if err != nil {
 		return nil, err
 	}
 	stalled, err := queryNeedsYouStalledPhases(db, scope, projArgs, now)
-	if err != nil {
-		return nil, err
-	}
-	decisions, err := queryNeedsYouPhaseDecisions(db, scope, projArgs)
 	if err != nil {
 		return nil, err
 	}
@@ -198,15 +190,13 @@ func collectNeedsYou(db *sql.DB, r *http.Request, now time.Time) ([]needsYouItem
 		return nil, err
 	}
 
-	all := make([]needsYouItem, 0, len(pending)+len(local)+len(awaiting)+len(failed)+len(manual)+len(merge)+len(stalled)+len(decisions)+len(cleanup))
+	all := make([]needsYouItem, 0, len(pending)+len(local)+len(awaiting)+len(failed)+len(phases)+len(stalled)+len(cleanup))
 	all = append(all, pending...)
 	all = append(all, stalled...)
 	all = append(all, local...)
 	all = append(all, awaiting...)
 	all = append(all, failed...)
-	all = append(all, manual...)
-	all = append(all, merge...)
-	all = append(all, decisions...)
+	all = append(all, phases...)
 	all = append(all, cleanup...)
 	items := dedupeNeedsYou(all)
 	for i := range items {
@@ -397,20 +387,14 @@ func clipTail(s string, max int) string {
 // dedupeNeedsYou keeps one item per blocker: a permission-pending stalled_phase
 // is merged into the approval item of its request (mergeStallsIntoApprovals),
 // an awaiting_reply item whose session is also listed as failed is dropped —
-// one session, one item, the failure wins — and so is a manual_phase or
-// awaiting_merge item whose phase has an open phase_decision (one phase, one
-// item, the decision wins: what the run did to protected paths is settled
-// before the hand check or the merge).
+// one session, one item, the failure wins. A phase is one item already: its
+// state names one blocker.
 func dedupeNeedsYou(items []needsYouItem) []needsYouItem {
 	items = mergeStallsIntoApprovals(items)
 	failedSessions := map[int64]bool{}
-	decidingPhases := map[int64]bool{}
 	for _, it := range items {
-		switch {
-		case it.Kind == needsYouFailed:
+		if it.Kind == needsYouFailed {
 			failedSessions[it.SessionID] = true
-		case it.Kind == needsYouPhaseDecision && it.Phase != nil:
-			decidingPhases[it.Phase.PhaseID] = true
 		}
 	}
 	out := make([]needsYouItem, 0, len(items))
@@ -418,22 +402,23 @@ func dedupeNeedsYou(items []needsYouItem) []needsYouItem {
 		if it.Kind == needsYouAwaitingReply && failedSessions[it.SessionID] {
 			continue
 		}
-		if (it.Kind == needsYouManualPhase || it.Kind == needsYouAwaitingMerge) && it.Phase != nil && decidingPhases[it.Phase.PhaseID] {
-			continue
-		}
 		out = append(out, it)
 	}
 	return out
 }
 
-// sortNeedsYou orders items oldest blocker first; ties break on kind (approval <
-// stalled_phase < question < phase_decision < prod_deploy_local < awaiting_reply <
-// failed < manual_phase < awaiting_merge < worktree_cleanup — the order of
-// needsYouKindRank), then on the item id (request id, else phase id, else
-// cleanup proposal id, else session id).
+// sortNeedsYou puts every item the operator can act on now before a phase whose
+// action waits (a PR whose checks still run — phaseWaits), then orders oldest
+// blocker first; ties break on kind (approval < stalled_phase < question <
+// prod_deploy_local < awaiting_reply < failed < phase < worktree_cleanup — the
+// order of needsYouKindRank), then on the item id (request id, else phase id,
+// else cleanup proposal id, else session id).
 func sortNeedsYou(items []needsYouItem) {
 	sort.SliceStable(items, func(i, j int) bool {
 		a, b := items[i], items[j]
+		if wa, wb := phaseWaits(a), phaseWaits(b); wa != wb {
+			return wb
+		}
 		if !a.at.Equal(b.at) {
 			return a.at.Before(b.at)
 		}
