@@ -34,12 +34,16 @@ const maxDecisionNoteLen = 2000
 // `trigger` is set) with {option: <one of the stop's option ids>, note?} or
 // {option: "other", note: <the operator's text>}: appends
 // `- **D-n** (stop: <trigger>) — <reason> → <option id | other: text>` and, for a
-// protected-path stop answered allow-add-to-scope, the paths to `allow:`.
+// protected-path stop answered allow-add-to-scope, the paths to `allow:`. A
+// criterion-impossible stop also takes the daemon's {option: "hand-over"} (its
+// criteria become [MANUAL] in place) and {option: "split-off"} (they move into a
+// new phase at the end of the plan that depends on this one).
 //
-// 200 the decided row; 400 a bad body or an unknown option; 404 an unknown
-// phase or decision; 409 a decision already answered (or not a guard decision),
-// or a phase whose executor is still running — it edits its own doc. A run that
-// is past its executor (settled; review/verify still in flight) accepts answers.
+// 200 the decided row; 400 a bad body, an unknown option, or a hand-over /
+// split-off with nothing left to act on; 404 an unknown phase or decision; 409 a
+// decision already answered (or not a guard decision), or — code phase-running —
+// a phase whose executor is still running: it edits its own doc. A run that is
+// past its executor (settled; review/verify still in flight) accepts answers.
 func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 	phaseID, ok := h.parsePhaseRunParams(w, r)
 	if !ok {
@@ -64,8 +68,11 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 	// the review/verify stages still hold the run slot for minutes, and refusing
 	// then locked the operator out of the very decision the run raised
 	// (2026-12-04); the daemon's own doc writes are serialized by the doc lock.
+	// Coded phase-running so a client tells it apart from an already-answered
+	// decision — it matters most for hand-over and split-off, which rewrite the
+	// very doc (and plan) the executor holds.
 	if phaserunSvc != nil && phaserunSvc.ExecutorInFlight(phaseID) {
-		writeClientErr(w, http.StatusConflict, "the phase is running — answer once its run has finished")
+		writeConflict(w, codePhaseRunning, "the phase is running — answer once its run has finished")
 		return
 	}
 	ans := phaserun.GuardAnswer{Option: body.Option, Note: body.Note}
