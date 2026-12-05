@@ -21,7 +21,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -171,15 +170,6 @@ func newWindow(from, to time.Time) window {
 		hi: to.UTC().Truncate(time.Second).Add(time.Second).Format(boundLayout),
 	}
 }
-
-// landRe / manualRe are the estimated split of a noop run: an unticked
-// criterion that names a landing step (the run cannot push or open a PR) or a
-// step only a person can take. The spec's single pattern, split in two. Go's
-// \b is ASCII-only, so the Cyrillic words get a Unicode letter boundary instead.
-var (
-	landRe   = regexp.MustCompile(`(?i)\b(push|pull request|PR|merge|gh pr)\b`)
-	manualRe = regexp.MustCompile(`(?i)(?:\b(?:production|manually|console)\b|(?:^|[^\p{L}\p{N}_])(?:прод|вручну)(?:$|[^\p{L}\p{N}_]))`)
-)
 
 // actualRun is one phase_actuals row, reduced to what the report reads.
 type actualRun struct {
@@ -346,7 +336,7 @@ func (b builder) actualRuns() ([]actualRun, error) {
 //
 // When epic_phases carries criteria_land_open / criteria_manual_open (a later
 // phase of this plan), those recorded counts decide. Until then it is an
-// ESTIMATE: landRe / manualRe over the run's own evidence —
+// ESTIMATE: wsingest.LandWorded / ManualWorded over the run's own evidence —
 //
 //   - the run session's last assistant message (the executor's PHASE BLOCKED
 //     line names what it could not do),
@@ -506,13 +496,17 @@ func (ev *evidenceReader) of(r actualRun) ([]string, error) {
 	return texts, nil
 }
 
-// classify reports whether any text names a landing step, and any a manual one.
+// classify reports whether any text names a landing step, and any a manual one:
+// the estimated split of a noop run — an unticked criterion that names a landing
+// step (the run cannot push or open a PR) or a step only a person can take. The
+// two raw halves of wsingest.ClassHint, weighed separately on purpose: a whole
+// transcript may name both, and the run-level rule above (landing wins) decides.
 func classify(texts []string) (land, manual bool) {
 	for _, l := range texts {
-		if landRe.MatchString(l) {
+		if wsingest.LandWorded(l) {
 			land = true
 		}
-		if manualRe.MatchString(l) {
+		if wsingest.ManualWorded(l) {
 			manual = true
 		}
 	}
