@@ -1,7 +1,7 @@
 // Shared view model for a phase's open guard/stop decision (NeedsYouDecision):
 // what kind it is, the mono facts line, and the option list `DecisionCard`
-// renders — the one place this gets turned into words, read by both the Needs
-// You queue (pages/NeedsYou.tsx) and the Review tab's in-place reply (plan D24).
+// renders — the one place this gets turned into words, read by the Review tab's
+// in-place reply (plan D24). The Needs you queue only links to the phase.
 // Nothing here answers a decision; that stays answerGuardDecision (api/guard.ts).
 
 import { plural, t } from '@lingui/core/macro';

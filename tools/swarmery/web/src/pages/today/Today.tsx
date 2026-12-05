@@ -23,6 +23,7 @@ import { DetailHeader } from '../../components/place/DetailHeader';
 import { PlaceLayout } from '../../components/place/PlaceLayout';
 import { fmtEyebrowClock } from '../../lib/format';
 import { loadLastProject } from '../../lib/lastProject';
+import { phaseHeldByDecision } from '../../lib/needsYou';
 import { useSessionHref } from '../../lib/sessionHref';
 import { gatesBySession, rowState } from '../../lib/sessionsView';
 import { useNowMs } from '../../lib/sessionState';
@@ -153,7 +154,7 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
         liveSessions: running.length,
         ...sessionOutcomes(sessions, now),
         askingSessions: gates.size,
-        phaseDecisions: needs.items.filter((i) => i.kind === 'phase_decision').length,
+        phaseDecisions: needs.items.filter(phaseHeldByDecision).length,
         stoppedPhases: counts.stoppedPhases,
         scoredRuns: counts.scoredRuns,
         farOffPlan: counts.farOffPlan,

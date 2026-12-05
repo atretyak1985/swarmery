@@ -194,10 +194,6 @@ msgstr "{lessonCandidates, plural, one {{count} кандидат в уроки} 
 msgid "{list}. Nothing changes until you say so."
 msgstr "{list}. Нічого не зміниться без вашого слова."
 
-#: src/pages/NeedsYou.tsx
-msgid "{n, plural, one {# criterion marked [MANUAL] — only you can close it} few {# criteria marked [MANUAL] — only you can close them} many {# criteria marked [MANUAL] — only you can close them} other {# criteria marked [MANUAL] — only you can close them}}"
-msgstr "{n, plural, one {# критерій позначено [MANUAL] — закрити його можете лише ви} few {# критерії позначено [MANUAL] — закрити їх можете лише ви} many {# критеріїв позначено [MANUAL] — закрити їх можете лише ви} other {# критеріїв позначено [MANUAL] — закрити їх можете лише ви}}"
-
 #: src/pages/today/loopModel.ts
 msgid "{n, plural, one {proposal} few {proposals} many {proposals} other {proposals}}"
 msgstr "{n, plural, one {пропозиція} few {пропозиції} many {пропозицій} other {пропозиції}}"
@@ -363,10 +359,6 @@ msgstr "→ відкат на"
 msgid "+ add rule"
 msgstr "+ додати правило"
 
-#: src/pages/NeedsYou.tsx
-msgid "+ note"
-msgstr "+ нотатка"
-
 #. placeholder {0}: swarm.hidden
 #: src/pages/detail/SessionRail.tsx
 msgid "+{0} earlier"
@@ -486,18 +478,10 @@ msgstr "усі рекомендації в ретро →"
 msgid "all sessions →"
 msgstr "усі сесії →"
 
-#: src/pages/NeedsYou.tsx
-msgid "Allow · add to scope"
-msgstr "Дозволити · додати до обсягу"
-
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 msgid "allow once"
 msgstr "дозволити раз"
-
-#: src/pages/NeedsYou.tsx
-msgid "allow releases: {pathList}"
-msgstr "дозвіл відкриває: {pathList}"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "already running"
@@ -520,10 +504,6 @@ msgstr "аналізуємо транскрипт…"
 msgid "analyzing…"
 msgstr "аналізуємо…"
 
-#: src/pages/NeedsYou.tsx
-msgid "answer"
-msgstr "відповідь"
-
 #: src/pages/Overview.tsx
 msgctxt "verb: the button that opens the question"
 msgid "answer"
@@ -537,10 +517,6 @@ msgstr "відповісти в терміналі →"
 #: src/pages/Overview.tsx
 msgid "answer required"
 msgstr "потрібна відповідь"
-
-#: src/pages/NeedsYou.tsx
-msgid "answer: {typed}"
-msgstr "відповісти: {typed}"
 
 #: src/pages/sessions/CacheColdBadge.tsx
 msgid "API-key"
@@ -812,10 +788,6 @@ msgid "continue phase…"
 msgstr "продовжити фазу…"
 
 #: src/pages/NeedsYou.tsx
-msgid "contract broken: {flagList}"
-msgstr "контракт порушено: {flagList}"
-
-#: src/pages/NeedsYou.tsx
 msgid "Copied — paste it into the session"
 msgstr "Скопійовано — вставте в сесію"
 
@@ -907,10 +879,6 @@ msgstr "зміни →"
 msgid "dismiss"
 msgstr "прибрати"
 
-#: src/pages/NeedsYou.tsx
-msgid "Dismiss · nothing to allow"
-msgstr "Закрити · дозволяти нічого"
-
 #: src/pages/detail/PendingRunNotice.tsx
 msgid "dispatched task"
 msgstr "відправлена задача"
@@ -983,8 +951,8 @@ msgid "estimated split: {barLabel}"
 msgstr "оцінений розподіл: {barLabel}"
 
 #: src/pages/NeedsYou.tsx
-msgid "Every automatic criterion of this phase is green. What remains was declared as a human check when the plan was written; tick it on the phase's Criteria tab once you have verified it by hand."
-msgstr "Усі автоматичні критерії цієї фази зелені. Решту під час написання плану оголошено ручною перевіркою; позначте її на вкладці критеріїв фази, щойно перевірите власноруч."
+msgid "Every item left is a plan phase: open one on the left to act on it in its details."
+msgstr "Усе, що лишилося, — фази планів: відкрийте фазу ліворуч і дійте в її деталях."
 
 #: src/pages/Overview.tsx
 msgid "Every rule you add here removes a stop from tomorrow. Rules stay per-tool and per-project — narrow or revoke them in Approvals."
@@ -1125,14 +1093,6 @@ msgstr "вже {waited} · {tool}: {command}"
 #: src/pages/ProjectOverview.tsx
 msgid "generate insights"
 msgstr "згенерувати інсайти"
-
-#: src/pages/today/feedModel.ts
-msgid "Guard stopped phase {seq}"
-msgstr "Guard зупинив фазу {seq}"
-
-#: src/pages/today/feedModel.ts
-msgid "Guard stopped phase {seq} · {decision}"
-msgstr "Guard зупинив фазу {seq} · {decision}"
 
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "handed to the session's mod"
@@ -1541,10 +1501,6 @@ msgstr "У цій сесії немає мода swarmery link, тож керу�
 msgid "no tool activity recorded"
 msgstr "активності інструментів не зафіксовано"
 
-#: src/pages/NeedsYou.tsx
-msgid "no trigger"
-msgstr "без тригера"
-
 #: src/pages/Overview.tsx
 msgid "no waiting"
 msgstr "без очікування"
@@ -1586,10 +1542,6 @@ msgstr "не надіслано: {msg}"
 msgid "not sent: this terminal session takes no messages from here. Turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
 msgstr "не надіслано: ця термінальна сесія не приймає повідомлень звідси. Увімкніть опцію «control» у swarmery-link (її підхоплюють нові сесії) або зупиніть процес через меню ⋯ вгорі, щоб перейняти сесію."
 
-#: src/pages/NeedsYou.tsx
-msgid "note — recorded with the answer in the phase doc (optional)"
-msgstr "нотатка — запишеться з відповіддю в документ фази (необов'язково)"
-
 #: src/pages/Approvals.tsx
 msgid "note (optional)"
 msgstr "нотатка (необов’язково)"
@@ -1609,10 +1561,6 @@ msgstr "Поки нічого не сталося. Сесії, запуски п
 #: src/pages/Sessions.tsx
 msgid "Nothing has finished yet."
 msgstr "Ще нічого не завершено."
-
-#: src/pages/NeedsYou.tsx
-msgid "Nothing here can be added to the scope: the guard only refused files no allow entry can open — the run's copy of its own plan doc and guard.log under .swarmery. The hook already kept them safe. Dismiss records the answer in the phase doc; then re-run the phase."
-msgstr "Тут нічого не можна додати до обсягу: guard відмовив лише на файлах, які жоден запис allow не відкриває, — копії власного доку фази й guard.log у .swarmery. Хук їх уже вберіг. «Закрити» запише відповідь у док фази; далі перезапустіть фазу."
 
 #: src/pages/Sessions.tsx
 msgid "Nothing here. Dispatch a task with + new, or widen the project scope."
@@ -1715,10 +1663,6 @@ msgstr "Відкрийте й позначте вручну"
 msgid "open board →"
 msgstr "відкрити дошку →"
 
-#: src/pages/NeedsYou.tsx
-msgid "open criteria"
-msgstr "відкрити критерії"
-
 #: src/pages/detail/CallTree.tsx
 msgid "open in System"
 msgstr "відкрити у Системі"
@@ -1734,14 +1678,6 @@ msgstr "відкрити фазу"
 #: src/pages/NeedsYou.tsx
 msgid "open phase →"
 msgstr "відкрити фазу →"
-
-#: src/pages/NeedsYou.tsx
-msgid "open PR ↗"
-msgstr "відкрити PR ↗"
-
-#: src/pages/NeedsYou.tsx
-msgid "open review"
-msgstr "відкрити рев'ю"
 
 #: src/pages/NeedsYou.tsx
 #: src/pages/Sessions.tsx
@@ -1778,14 +1714,6 @@ msgstr "результат ▾"
 #: src/pages/NeedsYou.tsx
 msgid "own answer — overrides the selection"
 msgstr "власна відповідь — замінює вибране"
-
-#: src/pages/NeedsYou.tsx
-msgid "own answer — sent instead of an option"
-msgstr "власна відповідь — замість варіанта"
-
-#: src/pages/NeedsYou.tsx
-msgid "own answer…"
-msgstr "власна відповідь…"
 
 #: src/pages/NeedsYou.tsx
 msgid "own reply — overrides the selection"
@@ -1829,14 +1757,6 @@ msgid "phase {seq}"
 msgstr "фаза {seq}"
 
 #: src/pages/today/feedModel.ts
-msgid "Phase {seq} is waiting to merge"
-msgstr "Фаза {seq} чекає на злиття"
-
-#: src/pages/today/feedModel.ts
-msgid "Phase {seq} needs a manual check"
-msgstr "Фаза {seq} потребує ручної перевірки"
-
-#: src/pages/today/feedModel.ts
 msgid "Phase {seq} of {plan} failed"
 msgstr "Фаза {seq} плану {plan}: збій"
 
@@ -1860,22 +1780,21 @@ msgstr "Фаза {seq} плану {plan}: зупинилась, нічого н�
 msgid "Phase {seq} stalled"
 msgstr "Фаза {seq} застрягла"
 
+#: src/pages/today/feedModel.ts
+msgid "Phase {seq} waits on you"
+msgstr "Фаза {seq} чекає на вас"
+
 #: src/pages/NeedsYou.tsx
 msgid "Phase / card"
 msgstr "Фаза / картка"
 
 #: src/pages/detail/SessionRail.tsx
-#: src/pages/NeedsYou.tsx
 msgid "phase →"
 msgstr "фаза →"
 
 #: src/pages/detail/PendingRunNotice.tsx
 msgid "phase review"
 msgstr "рев’ю фази"
-
-#: src/pages/NeedsYou.tsx
-msgid "phase review →"
-msgstr "рев'ю фази →"
 
 #: src/pages/detail/PendingRunNotice.tsx
 msgid "phase run"
@@ -2057,14 +1976,6 @@ msgstr "Отримувач"
 #: src/pages/detail/SessionPane.tsx
 msgid "recovered"
 msgstr "відновлено"
-
-#: src/pages/NeedsYou.tsx
-msgid "refused: {refused}"
-msgstr "відмовлено: {refused}"
-
-#: src/pages/NeedsYou.tsx
-msgid "Reject"
-msgstr "Відхилити"
 
 #: src/pages/Approvals.tsx
 msgid "release with no decision — the native selector renders in the terminal (E12d/E12e)"

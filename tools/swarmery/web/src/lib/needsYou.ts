@@ -2,9 +2,11 @@
 // No React, no storage, no network — the page and useNeedsYou own those.
 
 import { i18n, type MessageDescriptor } from '@lingui/core';
-import { msg, plural } from '@lingui/core/macro';
-import type { NeedsYouItem, NeedsYouKind } from '../api/types';
+import { msg, t } from '@lingui/core/macro';
+import type { NeedsYouItem, NeedsYouKind, PhaseStateCode } from '../api/types';
 import type { GlyphState } from '../components/place/StateGlyph';
+import type { PhaseTab } from '../pages/plans/PhasePanel';
+import { plansPath } from '../pages/plans/plansUrl';
 
 /** The quoted question is clipped so a pasted reply stays readable. */
 export const REPLY_QUOTE_MAX = 300;
@@ -25,17 +27,15 @@ export function replyWithOption(item: NeedsYouItem, option: string): string {
 }
 
 // The kind as a word (artboard 3b): the row's first line and the pane's eyebrow.
-// No badge and no colour of its own; only a guard stop is red, and the page owns that.
+// No badge and no colour of its own; only a phase held by a decision is red.
 const KIND_LABELS: Record<NeedsYouKind, MessageDescriptor> = {
   approval: msg`Permission`,
   stalled_phase: msg`Phase stalled`,
   question: msg`Question`,
-  phase_decision: msg`Guard stopped the run`,
   prod_deploy_local: msg`Confirm in terminal`,
   awaiting_reply: msg`Awaiting reply`,
   failed: msg`Session failed`,
-  manual_phase: msg`Check by hand`,
-  awaiting_merge: msg`Awaiting merge`,
+  phase: msg`Phase`,
   worktree_cleanup: msg`Worktree cleanup`,
 };
 
@@ -44,18 +44,73 @@ export function kindLabel(k: NeedsYouKind): string {
   return i18n._(KIND_LABELS[k]);
 }
 
-/** The one kind whose word is red: a run the guard stopped. */
-export function isAlarmKind(k: NeedsYouKind): boolean {
-  return k === 'phase_decision';
+// Why a `phase` item is listed: its state's blocker, in the operator's words.
+// Only the codes the queue lists (internal/api needsYouPhaseCodes) are written
+// out; any other reads as the generic line.
+const PHASE_REASONS: Partial<Record<PhaseStateCode, MessageDescriptor>> = {
+  'decision-open': msg`A decision waits for your answer`,
+  'verify-failed': msg`Verification failed — retry the phase`,
+  'branch-conflict': msg`The run branch stands in the way of a retry`,
+  'already-landed': msg`Already on the default branch — close the phase`,
+  'not-pushed': msg`Only the landing is left — push and open a PR`,
+  'pr-open': msg`The PR is open — merge it`,
+  'manual-open': msg`Only hand checks are left`,
+};
+
+/** The reason a `phase` item is listed; '' for every other kind. */
+export function phaseReason(item: NeedsYouItem): string {
+  if (item.kind !== 'phase') return '';
+  const code = item.state?.blocker.code;
+  const reason = code === undefined ? undefined : PHASE_REASONS[code];
+  return reason === undefined ? i18n._(msg`Waits on you in the phase`) : i18n._(reason);
+}
+
+/** The row's mono first line: the reason for a phase, else the kind as a word. */
+export function itemKicker(item: NeedsYouItem): string {
+  return item.kind === 'phase' ? phaseReason(item) : kindLabel(item.kind);
+}
+
+/** A phase an open decision holds (a guard stop among them): the one row whose
+ *  word is red, the most urgent phase on Today and a failure in its feed. */
+export function phaseHeldByDecision(item: NeedsYouItem): boolean {
+  return item.kind === 'phase' && item.state?.blocker.code === 'decision-open';
+}
+
+// Landing steps (push, PR, merge, close, a branch in the way) are taken on the
+// phase's Review tab, a hand check on Criteria.
+const PHASE_TABS: Partial<Record<PhaseStateCode, PhaseTab>> = {
+  'branch-conflict': 'review',
+  'already-landed': 'review',
+  'not-pushed': 'review',
+  'pr-open': 'review',
+  'manual-open': 'criteria',
+};
+
+/** The phase tab that holds the item's action. A decision answers on Review
+ *  (guard stop, review decision) or on Story, whose decision rows link to the
+ *  planning turn of a plan decision; any other blocker opens on Story. */
+export function phaseItemTab(item: NeedsYouItem): PhaseTab {
+  const blocker = item.state?.blocker;
+  if (blocker === undefined) return 'story';
+  if (blocker.code === 'decision-open') return blocker.params?.source === 'plan' ? 'story' : 'review';
+  return PHASE_TABS[blocker.code] ?? 'story';
+}
+
+/**
+ * Where a `phase` item is acted on: the phase's details, on the tab that holds
+ * the action (phaseItemTab). null for any other item, or a phase without a plan
+ * id to address.
+ */
+export function phaseItemHref(item: NeedsYouItem): string | null {
+  if (item.kind !== 'phase' || item.phase === undefined || item.phase.planExternalId === '') return null;
+  return plansPath(item.projectSlug, {
+    plan: item.phase.planExternalId,
+    detail: { kind: 'phase', seq: item.phase.seq, tab: phaseItemTab(item) },
+  });
 }
 
 /** Kinds that are about a plan phase, so the phase names the row. */
-const PHASE_KINDS: ReadonlySet<NeedsYouKind> = new Set<NeedsYouKind>([
-  'stalled_phase',
-  'manual_phase',
-  'awaiting_merge',
-  'phase_decision',
-]);
+const PHASE_KINDS: ReadonlySet<NeedsYouKind> = new Set<NeedsYouKind>(['stalled_phase', 'phase']);
 
 const PHASE_PREFIX = /^\s*phase\s+\d+\s*[—–:.-]\s*/i;
 
@@ -66,14 +121,9 @@ export function stripPhasePrefix(name: string): string {
   return rest === '' ? name.trim() : rest;
 }
 
-/**
- * The row's title. A phase kind is named by its phase, without the `Phase N —`
- * prefix: the plan and the phase number are in the detail's where line. Without a
- * phase block it falls back to the `<plan> · Phase N: <name>` tail of the session
- * name. Every other kind is its session (or, for a cleanup, its repository).
- */
-export function itemTitle(item: NeedsYouItem): string {
-  if (!PHASE_KINDS.has(item.kind)) return item.sessionName;
+/** A phase's name without the `Phase N —` prefix, else the `<plan> · Phase N: <name>`
+ * tail of the session name. */
+function phaseName(item: NeedsYouItem): string {
   const name = item.phase?.name ?? '';
   if (name.trim() !== '') return stripPhasePrefix(name);
   const cut = item.sessionName.lastIndexOf(' · ');
@@ -82,35 +132,29 @@ export function itemTitle(item: NeedsYouItem): string {
 }
 
 /**
- * The row's grey hint. A guard decision says what stopped it in one word: the
- * stop's trigger, or how many protected paths the run touched; the reason waits in
- * the detail. Every other kind shows the queue's own preview.
+ * The row's title. A `phase` item is `<plan> · phase N — <name>`: the row is the
+ * whole of it, there is no detail pane to name the plan. A stalled phase is named
+ * by its phase alone (the plan and number are in the detail's where line). Every
+ * other kind is its session (or, for a cleanup, its repository).
  */
+export function itemTitle(item: NeedsYouItem): string {
+  if (!PHASE_KINDS.has(item.kind)) return item.sessionName;
+  const name = phaseName(item);
+  if (item.kind !== 'phase' || item.phase === undefined) return name;
+  const seq = String(item.phase.seq);
+  const head = t`phase ${seq} — ${name}`;
+  return item.phase.planTitle === '' ? head : `${item.phase.planTitle} · ${head}`;
+}
+
+/** The row's grey hint: a phase's reason, else the queue's own preview. */
 export function itemPreview(item: NeedsYouItem): string {
-  const d = item.decision;
-  if (item.kind !== 'phase_decision' || d === undefined) return item.preview;
-  if (d.trigger !== undefined && d.trigger !== '') return d.trigger;
-  const n = d.guard.protectedChanged?.length || d.paths?.length || 0;
-  if (n > 0) {
-    return plural(n, {
-      one: '# protected path',
-      few: '# protected paths',
-      many: '# protected paths',
-      other: '# protected paths',
-    });
-  }
-  return item.preview;
+  return item.kind === 'phase' ? phaseReason(item) : item.preview;
 }
 
 /** Decide here, or open another screen and finish it there (handoff §3). */
 export type NeedsYouGroupId = 'decide' | 'open';
 
-const OPEN_ELSEWHERE: ReadonlySet<NeedsYouKind> = new Set<NeedsYouKind>([
-  'manual_phase',
-  'awaiting_merge',
-  'stalled_phase',
-  'failed',
-]);
+const OPEN_ELSEWHERE: ReadonlySet<NeedsYouKind> = new Set<NeedsYouKind>(['phase', 'stalled_phase', 'failed']);
 
 export interface NeedsYouGroup {
   id: NeedsYouGroupId;
@@ -130,18 +174,28 @@ const GLYPHS: Record<NeedsYouKind, GlyphState> = {
   approval: 'permission',
   stalled_phase: 'stopped',
   question: 'question',
-  phase_decision: 'guard',
   prod_deploy_local: 'permission',
   awaiting_reply: 'question',
   failed: 'failed',
-  manual_phase: 'manual',
-  awaiting_merge: 'pending',
+  phase: 'pending',
   worktree_cleanup: 'pending',
 };
 
+/** A phase item's glyph follows its blocker: a decision is a guard stop, a hand
+ *  check is manual, a failed verification failed, the rest wait on a landing. */
+const PHASE_GLYPHS: Partial<Record<PhaseStateCode, GlyphState>> = {
+  'decision-open': 'guard',
+  'verify-failed': 'failed',
+  'manual-open': 'manual',
+};
+
 /** The list row's state glyph. */
-export function itemGlyph(k: NeedsYouKind): GlyphState {
-  return GLYPHS[k];
+export function itemGlyph(item: NeedsYouItem): GlyphState {
+  if (item.kind === 'phase') {
+    const code = item.state?.blocker.code;
+    return (code === undefined ? undefined : PHASE_GLYPHS[code]) ?? GLYPHS.phase;
+  }
+  return GLYPHS[item.kind];
 }
 
 /** A row's identity in the list; one session can hold several requests at once. */
@@ -161,8 +215,8 @@ export function filterItems(items: readonly NeedsYouItem[], query: string): Need
 /**
  * Identity of one blocking episode. A dismissed item comes back when the same
  * session blocks again: a new episode carries a new `blockingSince`. A
- * `manual_phase` item is keyed by its phase and a `worktree_cleanup` item by
- * its proposal (the sessionId of both is always 0).
+ * `phase` item is keyed by its phase and a `worktree_cleanup` item by its
+ * proposal (the sessionId of both is always 0).
  */
 export function dismissKey(item: NeedsYouItem): string {
   const who =
@@ -182,15 +236,21 @@ export function visibleItems(
   return items.filter((it) => !dismissed.has(dismissKey(it)));
 }
 
+/** A phase whose action cannot be taken yet (a PR whose checks still run). */
+export function phaseWaits(item: NeedsYouItem): boolean {
+  return item.kind === 'phase' && item.state?.next != null && !item.state.next.enabled;
+}
+
 /**
- * Oldest blocker first. Stable, so the server's same-instant tie-break
+ * Oldest blocker first, every phase whose action waits after the rest — the
+ * server's order (sortNeedsYou). Stable, so the server's same-instant tie-break
  * (approval < stalled_phase < question < prod_deploy_local < awaiting_reply <
- * failed < …) holds.
+ * failed < phase < …) holds.
  */
 export function oldestFirst(items: readonly NeedsYouItem[]): NeedsYouItem[] {
   const at = (it: NeedsYouItem): number => {
     const t = Date.parse(it.blockingSince);
     return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
   };
-  return [...items].sort((a, b) => at(a) - at(b));
+  return [...items].sort((a, b) => Number(phaseWaits(a)) - Number(phaseWaits(b)) || at(a) - at(b));
 }

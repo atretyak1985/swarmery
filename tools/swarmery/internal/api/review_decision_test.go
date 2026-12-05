@@ -36,22 +36,24 @@ func seedReviewDecision(t *testing.T, db *sql.DB, taskID, phaseID int64) (store.
 	return d, doc
 }
 
-// A review decision is a needs-you phase_decision with the two review options,
-// answered through the same endpoint: repeat-review without a phase runner is
+// A review decision lists its phase in needs-you (decision-open, source review)
+// and rides on the phase card with the two review options, answered through the
+// same endpoint: repeat-review without a phase runner is
 // refused and leaves it open; accept-as-is appends the (review) D-n line and
 // closes it.
 func TestReviewDecisionNeedsYouAndAnswer(t *testing.T) {
 	srv, db := needsYouServerDB(t)
-	alphaPhase, _, _ := manualPhaseFixture(t, db)
-	var alphaTask int64
-	_ = db.QueryRow(`SELECT workspace_task_id FROM epic_phases WHERE id = ?`, alphaPhase).Scan(&alphaTask)
+	alphaTask, alphaPhase, _ := decisionPlans(t, db)
 	d, doc := seedReviewDecision(t, db, alphaTask, alphaPhase)
 
-	got := decisionItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items)
-	if len(got) != 1 || got[0].Decision == nil {
-		t.Fatalf("phase_decision items = %+v", got)
+	got := decisionOpenItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items)
+	if len(got) != 1 || got[0].State.Blocker.Params["source"] != store.DecisionSourceReview {
+		t.Fatalf("decision-open items = %+v", got)
 	}
-	dec := got[0].Decision
+	dec := (&Handler{DB: db}).phaseReviewDecisions(alphaTask)[alphaPhase]
+	if dec == nil {
+		t.Fatal("no review decision on the phase card")
+	}
 	if dec.Source != store.DecisionSourceReview || dec.DecisionID != d.DecisionID || len(dec.Options) != 2 ||
 		dec.Options[0] != (needsYouDecisionOption{ID: phaserun.ReviewOptionRepeat, Label: "Repeat the review"}) ||
 		dec.Options[1] != (needsYouDecisionOption{ID: phaserun.ReviewOptionAccept, Label: "Accept as is"}) {
@@ -76,7 +78,7 @@ func TestReviewDecisionNeedsYouAndAnswer(t *testing.T) {
 	if c, _ := post(`{"option":"repeat-review"}`); c != http.StatusServiceUnavailable {
 		t.Errorf("repeat-review without a phase runner: %d, want 503", c)
 	}
-	if open := decisionItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items); len(open) != 1 {
+	if open := decisionOpenItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items); len(open) != 1 {
 		t.Fatalf("a refused repeat review closed the decision: %+v", open)
 	}
 	c, body := post(`{"option":"accept-as-is","note":"reviewed by hand"}`)
@@ -93,7 +95,7 @@ func TestReviewDecisionNeedsYouAndAnswer(t *testing.T) {
 		!strings.Contains(string(b), "→ accept as is — reviewed by hand\n") {
 		t.Errorf("doc lacks the review D-n line:\n%s", b)
 	}
-	if left := decisionItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items); len(left) != 0 {
+	if left := decisionOpenItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items); len(left) != 0 {
 		t.Errorf("an answered review decision is still listed: %+v", left)
 	}
 	if c, _ := post(`{"option":"accept-as-is"}`); c != http.StatusConflict {

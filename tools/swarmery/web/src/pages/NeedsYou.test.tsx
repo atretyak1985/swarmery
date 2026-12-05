@@ -27,7 +27,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../tes
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../api';
-import type { NeedsYouItem, PermissionRequest, WSMessage } from '../api/types';
+import type { NeedsYouItem, PermissionRequest, PhaseStateCode, WSMessage } from '../api/types';
 import { itemKey } from '../lib/needsYou';
 import { NeedsYou } from './NeedsYou';
 
@@ -107,6 +107,38 @@ const PROD = item({
   termFocusUrl: 'warp://action/focus_tab?id=7',
 });
 
+const PHASE = {
+  taskId: 7,
+  planExternalId: '2026-10-01-line-items',
+  planTitle: 'Line items',
+  phaseId: 42,
+  seq: 3,
+  name: 'Rollout',
+};
+
+/** A `phase` item whose state's blocker is code. */
+function phaseRow(code: PhaseStateCode, patch: Partial<NeedsYouItem> = {}): NeedsYouItem {
+  return item({
+    kind: 'phase',
+    sessionId: 0,
+    sessionUuid: '',
+    sessionName: 'Line items · Phase 3: Rollout',
+    question: '',
+    asksQuestion: false,
+    preview: 'English reason from the daemon',
+    blockingSince: iso(-60),
+    phase: PHASE,
+    state: {
+      blocker: { code },
+      next: { id: 'merge-pr', enabled: true },
+      others: [],
+      story: { runOutcome: '', criteriaBefore: null, criteriaAfter: 0, criteriaTotal: 0, agentMessage: null, guardBlocks: 0, runs: 1 },
+      checks: { verifyVerdict: '', verifyDetail: '', reviewVerdict: '', reviewFindings: 0 },
+    },
+    ...patch,
+  });
+}
+
 function serve(items: NeedsYouItem[]): void {
   vi.mocked(api.getNeedsYou).mockResolvedValue({ items, generatedAt: new Date(NOW).toISOString() });
 }
@@ -155,15 +187,7 @@ describe('NeedsYou page', () => {
   });
 
   it('renders every kind as a decision: an eyebrow, a heading and a main action with its key', async () => {
-    const phase = { taskId: 7, planExternalId: 'p', planTitle: 'Plan', phaseId: 4, seq: 1, name: 'One', manualOpen: 1 };
-    const decision = {
-      taskId: 7,
-      phaseId: 4,
-      decisionId: 'D-1',
-      question: 'Allow it?',
-      options: [{ id: 'reject', label: 'Reject' }],
-      guard: {},
-    };
+    const phase = { taskId: 7, planExternalId: 'p', planTitle: 'Plan', phaseId: 4, seq: 1, name: 'One' };
     const all = [
       item({ kind: 'approval', sessionName: 'k1', requestId: 1, toolName: 'Bash' }),
       item({ kind: 'question', sessionName: 'k2', requestId: 2, preview: 'Which?' }),
@@ -171,22 +195,21 @@ describe('NeedsYou page', () => {
       item({ kind: 'awaiting_reply', sessionName: 'k4' }),
       item({ kind: 'failed', sessionName: 'k5' }),
       item({ kind: 'stalled_phase', sessionName: 'k6', phase }),
-      item({ kind: 'manual_phase', sessionName: 'k7', phase }),
-      item({ kind: 'awaiting_merge', sessionName: 'k8', phase }),
-      item({ kind: 'phase_decision', sessionName: 'k9', phase, decision }),
       item({
         kind: 'worktree_cleanup',
         sessionName: 'k10',
         cleanup: { id: 1, repoRoot: '/r', candidates: [], withoutProof: 0 },
       }),
     ];
-    serve(all);
+    const held = phaseRow('decision-open', { sessionName: 'k9' });
+    serve([...all, held]);
     await renderPage();
-    expect(new Set(all.map((i) => i.kind)).size).toBe(10);
-    expect(rows()).toHaveLength(10);
+    expect(new Set(all.map((i) => i.kind)).size).toBe(7);
+    expect(rows()).toHaveLength(8);
     for (const r of rows()) {
       const kicker = within(r).getByTestId('row-kicker');
-      expect(kicker.className.includes('text-red'), r.dataset.kind).toBe(r.dataset.kind === 'phase_decision');
+      // Red is a phase an open decision holds, and nothing else.
+      expect(kicker.className.includes('text-red'), r.dataset.kind).toBe(r.dataset.kind === 'phase');
       expect(r.querySelector('[role="img"]'), r.dataset.kind).toBeNull(); // no glyph or badge
     }
     for (const it of all) {
@@ -437,81 +460,32 @@ describe('NeedsYou page', () => {
     await waitFor(() => expect(rows()).toHaveLength(2));
   });
 
-  it('opens the phase Criteria tab from a manual_phase card, not a session', async () => {
-    const manual = item({
-      kind: 'manual_phase',
-      sessionId: 0,
-      sessionUuid: '',
-      sessionName: 'Line items · Phase 3: Rollout',
-      question: '',
-      asksQuestion: false,
-      preview: '2 [MANUAL] criteria left — only you can close them',
-      blockingSince: iso(-90),
-      phase: {
-        taskId: 7,
-        planExternalId: '2026-10-01-line-items',
-        planTitle: 'Line items',
-        phaseId: 42,
-        seq: 3,
-        name: 'Rollout',
-        manualOpen: 2,
-      },
-    });
-    serve([AWAITING, manual]);
+  it('renders a phase row as one link to the phase, with the reason, the age and no buttons', async () => {
+    serve([AWAITING, phaseRow('pr-open'), phaseRow('decision-open', { sessionName: 'other', phase: { ...PHASE, phaseId: 43, seq: 4, name: 'Phase 4 — Sync' } })]);
     await renderPage();
-    expect(rows().map((r) => r.dataset.kind)).toEqual(['awaiting_reply', 'manual_phase']);
-    const row = rowOf('Line items · Phase 3: Rollout');
-    expect(within(row).getByText('Check by hand')).toBeTruthy();
-    expect(within(row).getByRole('heading', { level: 2 }).textContent).not.toContain('Phase 3');
-    expect(within(row).getByText('2 [MANUAL] criteria left — only you can close them')).toBeTruthy();
-    const want = '/p/shop/plans/2026-10-01-line-items/phase/3/criteria';
-    fireEvent.click(within(row).getByRole('button', { name: /^open criteria/ }));
-    expect(nav.to).toHaveBeenCalledWith(want);
-    expect(within(row).queryByRole('button', { name: /copy reply|dismiss/i })).toBeNull();
+    expect(rows().map((r) => r.dataset.kind)).toEqual(['awaiting_reply', 'phase', 'phase']);
+    const row = rows().find((r) => r.dataset.name === 'Line items · Phase 3: Rollout') as HTMLElement;
+    const links = within(row).getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(within(row).queryAllByRole('button')).toHaveLength(0);
+    // Into the phase, on the tab that holds the action: a PR to merge is on Review.
+    expect(links[0].getAttribute('href')).toBe('/p/shop/plans/2026-10-01-line-items/phase/3/review');
+    expect(within(links[0]).getByText('The PR is open — merge it')).toBeTruthy();
+    expect(within(links[0]).getByText('Line items · phase 3 — Rollout')).toBeTruthy();
+    expect(within(links[0]).getByText('1h')).toBeTruthy();
+    // Never the open card: the pane keeps the session decision.
+    fireEvent.click(links[0]);
+    expect(screen.getByTestId('needs-you-detail').dataset.kind).toBe('awaiting_reply');
+    const other = rows().find((r) => r.dataset.name === 'other') as HTMLElement;
+    expect(within(other).getByText('A decision waits for your answer')).toBeTruthy();
+    expect(within(other).getByText('Line items · phase 4 — Sync')).toBeTruthy();
   });
 
-  it('opens the phase Review tab from awaiting_merge, and the PR once one is open', async () => {
-    const mergeItem = (seq: number, landingState: 'ready' | 'pushed' | 'pr_open', prUrl?: string): NeedsYouItem =>
-      item({
-        kind: 'awaiting_merge',
-        sessionId: 0,
-        sessionUuid: '',
-        sessionName: `Line items · Phase ${String(seq)}: Land ${String(seq)}`,
-        question: '',
-        asksQuestion: false,
-        preview: `1 [LAND] criterion left — ${landingState}`,
-        blockingSince: iso(-90 + seq),
-        phase: {
-          taskId: 7,
-          planExternalId: '2026-10-01-line-items',
-          planTitle: 'Line items',
-          phaseId: 40 + seq,
-          seq,
-          name: `Land ${String(seq)}`,
-          manualOpen: 0,
-          landOpen: 1,
-          landingState,
-          ...(prUrl !== undefined ? { prUrl } : {}),
-        },
-      });
-    serve([AWAITING, mergeItem(1, 'ready'), mergeItem(2, 'pr_open', 'https://example.test/pr/2')]);
+  it('tells the pane to open a phase when only phase rows are left', async () => {
+    serve([phaseRow('manual-open')]);
     await renderPage();
-    expect(rows().map((r) => r.dataset.kind)).toEqual(['awaiting_reply', 'awaiting_merge', 'awaiting_merge']);
-
-    const ready = rowOf('Line items · Phase 1: Land 1');
-    expect(within(ready).getByText('Awaiting merge')).toBeTruthy();
-    expect(within(ready).getByRole('heading', { name: 'Land 1' })).toBeTruthy();
-    expect(within(ready).getByText('1 [LAND] criterion left — ready')).toBeTruthy();
-    const reviewHref = '/p/shop/plans/2026-10-01-line-items/phase/1/review';
-    fireEvent.click(within(ready).getByRole('button', { name: /^open review/ }));
-    expect(nav.to).toHaveBeenCalledWith(reviewHref);
-    expect(within(ready).queryByRole('button', { name: 'open PR ↗' })).toBeNull();
-
-    const prOpen = rowOf('Line items · Phase 2: Land 2');
-    const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    fireEvent.click(within(prOpen).getByRole('button', { name: 'open PR ↗' }));
-    expect(open).toHaveBeenCalledWith('https://example.test/pr/2', '_blank', 'noopener,noreferrer');
-    expect(within(prOpen).queryByRole('button', { name: /copy reply|dismiss/i })).toBeNull();
+    expect(within(screen.getByTestId('needs-you-detail')).getByText(/open one on the left/)).toBeTruthy();
+    expect(within(screen.getByTestId('needs-you-detail')).queryAllByRole('button')).toHaveLength(0);
   });
 
   it('opens the phase Runs tab from a stalled_phase card and offers no restart', async () => {

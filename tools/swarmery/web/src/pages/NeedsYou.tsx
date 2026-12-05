@@ -17,17 +17,18 @@
 //                        `[<session>] Re: <question>`; Dismiss hides this blocking
 //                        episode in this browser
 //   failed               a link to the session
-//   manual_phase         a link to the phase's Criteria tab
-//   awaiting_merge       a link to the phase's Review tab and, once open, the PR
-//   phase_decision       a guard decision or an agent-declared stop: the options
-//                        as a radio list, a note, and for a stop the operator's
-//                        own words as answer `other`
 //   worktree_cleanup     one repository's worktrees whose content is proven in
 //                        main: a table with checkboxes, and "Remove selected"
 //
+// A `phase` item is no card: its row is one link into the phase's details (the
+// same href as the phase's name in the plan's phase table), where the phase's one
+// state (internal/phasestate) offers the action. The row says the plan, the phase,
+// the reason (its blocker) and since when; it is never selected into the pane, so
+// j/k and the open card skip it.
+//
 // Artboard 3b on v4 (plan D-9): a row names the kind as a word (red only for a
-// guard stop), the phase or session, a one-word hint and the age; the detail pane
-// stays the one DecisionCard. `e` only moves focus onto the card's main action
+// phase an open decision holds), the phase or session, a one-word hint and the
+// age; the detail pane stays the one DecisionCard. `e` only moves focus onto the card's main action
 // (D-4), so a stray key never allows or answers anything; `x` runs the card's
 // secondary button where it carries the key; `o`/→ go into the pane, ← back.
 
@@ -52,11 +53,9 @@ import {
   resolveApproval,
   sendSessionMessage,
 } from '../api';
-import { answerGuardDecision } from '../api/guard';
 import type {
   CleanupProofKind,
   NeedsYouCleanupCandidate,
-  NeedsYouDecision,
   NeedsYouItem,
   PermissionRequest,
   WorktreeCleanupPathOutcome,
@@ -84,11 +83,13 @@ import { projectLabel } from '../lib/format';
 import {
   filterItems,
   groupItems,
-  isAlarmKind,
+  phaseHeldByDecision,
   itemKey,
+  itemKicker,
   itemPreview,
   itemTitle,
   kindLabel,
+  phaseItemHref,
   replyPrefix,
   replyWithOption,
 } from '../lib/needsYou';
@@ -101,13 +102,6 @@ import { compactSpan } from '../lib/sessionsView';
 import { stepKey } from '../lib/useGlobalKeys';
 import { useNeedsYou } from '../lib/useNeedsYou';
 import { gateTier } from './detail/SessionGate';
-import {
-  guardCheckFacts,
-  guardDecisionOptions,
-  guardDecisionTitle,
-  isStopDecision,
-  isTwoWayGuardDecision,
-} from './plans/guardDecisionView';
 import type { PhaseTab } from './plans/PhasePanel';
 import { plansPath } from './plans/plansUrl';
 import { Chevron } from '../components/Chevron';
@@ -115,8 +109,6 @@ import { Chevron } from '../components/Chevron';
 const COPIED_MS = 2_000;
 /** The deep-link schemes a terminal's focus URL may use (Warp's WARP_FOCUS_URL). */
 const TERM_FOCUS_SCHEMES: readonly string[] = ['warp:'];
-/** The option id that lets a protected-path stop's run edit its paths. */
-const ALLOW_OPTION = 'allow-add-to-scope';
 const INLINE = 'font-mono text-[10.5px] text-ink-faint transition-colors hover:text-brand';
 
 async function copyText(text: string): Promise<boolean> {
@@ -556,171 +548,6 @@ function ConfirmLocally({ ctx }: { ctx: CardContext }): JSX.Element {
   );
 }
 
-/* ----- phase_decision: a guard decision or an agent-declared stop ----- */
-
-/** What the guard found, as one part of the card's mono facts line — the same
- *  words the Review tab's in-place reply shows for the same decision
- *  (guardDecisionView.ts, plan D24). */
-function guardFacts(decision: NeedsYouDecision): string {
-  return guardCheckFacts(decision)
-    .map((f) => f.text)
-    .join(' · ');
-}
-
-/** One part of the facts line; the stop's parts keep their test ids. */
-interface Fact {
-  key: string;
-  text: string;
-  testId?: string;
-}
-
-/** The facts as one grey mono line: the parts joined by ` · `. */
-function FactsLine({ facts }: { facts: readonly Fact[] }): JSX.Element {
-  return (
-    <>
-      {facts.map((f, i) => (
-        <span key={f.key}>
-          {i > 0 && ' · '}
-          <span {...(f.testId === undefined ? {} : { 'data-testid': f.testId })}>{f.text}</span>
-        </span>
-      ))}
-    </>
-  );
-}
-
-type PhaseField = 'none' | 'note' | 'own';
-
-/**
- * A guard decision or an agent-declared stop. A stop lists its options as a radio
- * group, and one button repeats the pick; `own answer…` opens a field whose text,
- * once typed, the button sends as `other` instead. A plain guard decision (allow
- * or reject) is two buttons. Either way `+ note` opens the note sent with the
- * answer. `x` does nothing here: a stray key must not answer a guard.
- */
-function PhaseDecision({ ctx }: { ctx: CardContext }): JSX.Element | null {
-  const { t } = useLingui();
-  const { item, busy, run } = ctx;
-  const [field, setField] = useState<PhaseField>('none');
-  const [text, setText] = useState('');
-  const [pick, setPick] = useState(0);
-  useCardKeys(ctx);
-  const decision = item.decision;
-  if (decision === undefined) return null;
-
-  const reviewTo = phaseHref(item, 'review');
-  const typed = text.trim();
-  const isStop = isStopDecision(decision);
-  const options = decision.options;
-  // A guard decision is allow-or-reject: two buttons, nothing to pick from.
-  const twoWay = isTwoWayGuardDecision(decision);
-  // An allow that would release nothing: no protected file changed and no path
-  // survived vetting — the guard only refused files no `allow:` can open (the
-  // plan-doc copy under .swarmery). One button dismisses it; "allow" would lie.
-  const nothingToAllow =
-    twoWay && (decision.paths ?? []).length === 0 && (decision.guard?.protectedChanged ?? []).length === 0;
-  const refused = [
-    ...new Set(
-      (decision.guard?.guardBlocks ?? []).map((b) => b.path.trim()).filter((p) => p !== '' && p !== '-'),
-    ),
-  ].join(', ');
-  const owning = field === 'own' && typed !== '';
-  const picked = owning ? undefined : options[pick];
-  const note = field === 'note' ? typed : '';
-
-  const answer = (option: string, withNote: string): void => {
-    run(() => answerGuardDecision(decision.taskId, decision.phaseId, decision.decisionId, option, withNote));
-  };
-  const primary = (): void => {
-    if (owning) answer('other', typed);
-    else if (nothingToAllow) answer('reject', note);
-    else if (twoWay) answer(ALLOW_OPTION, note);
-    else if (picked !== undefined) answer(picked.id, note);
-  };
-  const openField = (next: Exclude<PhaseField, 'none'>): void => {
-    setField((prev) => (prev === next ? 'none' : next));
-    setText('');
-  };
-
-  const trigger = decision.trigger !== undefined && decision.trigger !== '' ? decision.trigger : t`no trigger`;
-  const pathList = (decision.paths ?? []).join(', ');
-  const flagList = (decision.flags ?? []).join(', ');
-  const found = guardFacts(decision);
-  const facts: Fact[] = [
-    ...(isStop ? [{ key: 'trigger', text: trigger, testId: 'stop-trigger' }] : []),
-    ...(found === '' ? [] : [{ key: 'guard', text: found }]),
-    ...(flagList === '' ? [] : [{ key: 'flags', text: t`contract broken: ${flagList}`, testId: 'stop-flags' }]),
-    ...(pathList === '' ? [] : [{ key: 'paths', text: t`allow releases: ${pathList}`, testId: 'stop-paths' }]),
-    ...(refused === '' ? [] : [{ key: 'refused', text: t`refused: ${refused}`, testId: 'guard-refused' }]),
-  ];
-  const linkClass = `${INLINE} aria-expanded:text-brand`;
-
-  return (
-    <DecisionCard
-      kind={`${kindLabel(item.kind)} · ${decision.decisionId}`}
-      kindTone="red"
-      meta={ctx.meta}
-      title={guardDecisionTitle(decision)}
-      {...(nothingToAllow
-        ? {
-            body: t`Nothing here can be added to the scope: the guard only refused files no allow entry can open — the run's copy of its own plan doc and guard.log under .swarmery. The hook already kept them safe. Dismiss records the answer in the phase doc; then re-run the phase.`,
-          }
-        : {})}
-      {...(facts.length === 0 ? {} : { facts: <FactsLine facts={facts} /> })}
-      {...(twoWay
-        ? {}
-        : {
-            options: guardDecisionOptions(decision),
-            picked: picked?.id ?? null,
-            onPick: (id: string) => {
-              setPick(options.findIndex((o) => o.id === id));
-              if (field === 'own') setText('');
-            },
-            pickLimit: 34,
-          })}
-      tools={
-        <>
-          <button type="button" onClick={() => openField('note')} aria-expanded={field === 'note'} className={linkClass}>
-            {t`+ note`}
-          </button>
-          {isStop && (
-            <button type="button" onClick={() => openField('own')} aria-expanded={field === 'own'} className={linkClass}>
-              {t`own answer…`}
-            </button>
-          )}
-        </>
-      }
-      {...(field === 'none'
-        ? {}
-        : {
-            note: {
-              value: text,
-              onChange: setText,
-              placeholder:
-                field === 'note'
-                  ? t`note — recorded with the answer in the phase doc (optional)`
-                  : t`own answer — sent instead of an option`,
-            },
-          })}
-      primaryRef={ctx.primaryRef}
-      primary={{
-        label: nothingToAllow
-          ? t`Dismiss · nothing to allow`
-          : twoWay
-            ? t`Allow · add to scope`
-            : owning
-              ? t`answer: ${typed}`
-              : t`answer`,
-        onClick: primary,
-        disabled: busy || (!twoWay && !owning && picked === undefined),
-      }}
-      {...(twoWay && !nothingToAllow
-        ? { secondary: { label: t`Reject`, onClick: () => answer('reject', note), disabled: busy }, secondaryKey: false }
-        : {})}
-      {...(reviewTo === null ? {} : { link: { label: t`phase review →`, onClick: () => ctx.go(reviewTo) } })}
-    />
-  );
-}
-
 /* ----- the kinds that are finished somewhere else ----- */
 
 function OpenDecision({
@@ -757,52 +584,6 @@ function OpenDecision({
       primaryRef={ctx.primaryRef}
       primary={{ label, onClick: primary, disabled: to === null }}
       {...(link === undefined ? {} : { link })}
-    />
-  );
-}
-
-function ManualPhase({ ctx }: { ctx: CardContext }): JSX.Element {
-  const { t } = useLingui();
-  const { item } = ctx;
-  const to = phaseHref(item, 'criteria');
-  const n = item.phase?.manualOpen ?? 0;
-  return (
-    <OpenDecision
-      ctx={ctx}
-      title={plural(n, {
-        one: '# criterion marked [MANUAL] — only you can close it',
-        few: '# criteria marked [MANUAL] — only you can close them',
-        many: '# criteria marked [MANUAL] — only you can close them',
-        other: '# criteria marked [MANUAL] — only you can close them',
-      })}
-      body={
-        <Trans>
-          Every automatic criterion of this phase is green. What remains was declared as a human check when the plan
-          was written; tick it on the phase's Criteria tab once you have verified it by hand.
-        </Trans>
-      }
-      facts={item.preview}
-      label={t`open criteria`}
-      to={to}
-      {...(to === null ? {} : { link: { label: t`phase →`, onClick: () => ctx.go(to) } })}
-    />
-  );
-}
-
-function AwaitingMerge({ ctx }: { ctx: CardContext }): JSX.Element {
-  const { t } = useLingui();
-  const { item } = ctx;
-  const prUrl = item.phase?.landingState === 'pr_open' ? safeHref(item.phase.prUrl) : null;
-  return (
-    <OpenDecision
-      ctx={ctx}
-      title={itemTitle(item)}
-      body={item.preview}
-      label={t`open review`}
-      to={phaseHref(item, 'review')}
-      {...(prUrl === null
-        ? {}
-        : { link: { label: t`open PR ↗`, onClick: () => window.open(prUrl, '_blank', 'noopener,noreferrer') } })}
     />
   );
 }
@@ -1015,10 +796,6 @@ function Decision({ ctx, request }: { ctx: CardContext; request: PermissionReque
           to={ctx.sessionTo}
         />
       );
-    case 'manual_phase':
-      return <ManualPhase ctx={ctx} />;
-    case 'awaiting_merge':
-      return <AwaitingMerge ctx={ctx} />;
     case 'stalled_phase':
       return (
         <OpenDecision
@@ -1029,8 +806,10 @@ function Decision({ ctx, request }: { ctx: CardContext; request: PermissionReque
           to={phaseHref(item, 'runs')}
         />
       );
-    case 'phase_decision':
-      return <PhaseDecision ctx={ctx} />;
+    case 'phase':
+      // A phase is acted on in its own details: its row is a link there, never
+      // the open card.
+      return null;
     case 'worktree_cleanup':
       return <WorktreeCleanup ctx={ctx} />;
   }
@@ -1091,7 +870,8 @@ export function NeedsYou(): JSX.Element {
 
   const visible = useMemo(() => filterItems(items, query), [items, query]);
   const groups = useMemo(() => groupItems(visible), [visible]);
-  const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+  // The rows the pane can open: a phase row is a link into the phase, never selected.
+  const ordered = useMemo(() => groups.flatMap((g) => g.items).filter((i) => i.kind !== 'phase'), [groups]);
   const orderedKeys = ordered.map(itemKey);
   // `/inbox?tab=approvals` and `/approvals` land here on a permission, where the
   // always-allow control is; a session's gate names its own with `&request=`. A
@@ -1222,18 +1002,24 @@ export function NeedsYou(): JSX.Element {
                 {g.items.map((item) => {
                   const key = itemKey(item);
                   const project = findProject(projects, item.projectSlug);
-                  const preview = itemPreview(item);
+                  // A phase row is the reason (its kicker), the plan and phase, and
+                  // the age — one link into the phase, no summary of its own.
+                  const phaseTo = phaseItemHref(item);
+                  const preview = item.kind === 'phase' ? '' : itemPreview(item);
                   return (
                     <div key={key} data-testid="needs-you-row" data-kind={item.kind} data-name={item.sessionName}>
                       <ListRow
-                        kicker={kindLabel(item.kind)}
-                        kickerTone={isAlarmKind(item.kind) ? 'alarm' : 'default'}
+                        kicker={itemKicker(item)}
+                        kickerTone={phaseHeldByDecision(item) ? 'alarm' : 'default'}
                         title={itemTitle(item)}
                         {...(scope === null ? { tag: projectLabel(project?.name ?? null, item.projectSlug) } : {})}
                         {...(preview === '' ? {} : { summary: preview })}
                         age={compactSpan(nowMs - Date.parse(item.blockingSince))}
-                        selected={key === currentKey}
-                        onSelect={() => select(key)}
+                        {...(item.kind === 'phase'
+                          ? phaseTo === null
+                            ? {}
+                            : { to: phaseTo }
+                          : { selected: key === currentKey, onSelect: () => select(key) })}
                       />
                     </div>
                   );
@@ -1271,6 +1057,11 @@ export function NeedsYou(): JSX.Element {
               ctx={context(selected)}
               request={selectedRequest}
             />
+          ) : visible.length > 0 ? (
+            // Only phase rows are left: each is acted on in its own phase.
+            <div className="m-auto max-w-[42ch] text-center text-[12.5px] leading-[1.55] text-ink-3">
+              <Trans>Every item left is a plan phase: open one on the left to act on it in its details.</Trans>
+            </div>
           ) : (
             !loading &&
             error === null && (

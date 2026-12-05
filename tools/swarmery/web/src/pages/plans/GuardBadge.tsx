@@ -5,8 +5,7 @@
 // run's "done" is not the whole story. Renders nothing for a clean check, for a
 // review written before the check existed (`{}`), and for an older daemon.
 //
-// Shown inline on the phase card, in the phase panel's Review tab and in the
-// needs-you phase_decision card.
+// Shown inline on the phase card and in the phase panel's Review tab.
 
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';

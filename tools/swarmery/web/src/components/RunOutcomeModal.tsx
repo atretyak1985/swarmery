@@ -179,6 +179,7 @@ export function RunOutcomeModal({
   onRetry,
   reverify = null,
   onOpenRevisions,
+  onOpenDecision,
   decision = null,
   onChanged,
   terms = NEUTRAL_TERMS,
@@ -197,6 +198,9 @@ export function RunOutcomeModal({
   reverify?: { label: string; onClick: () => void; disabled?: boolean; tip?: string } | null;
   /** Jump to the plan's Revisions tab (the "revision already open" 409 path). */
   onOpenRevisions: () => void;
+  /** Open the phase on the tab that answers its decision — the decision-open
+   *  blocker's way out when the modal cannot answer it in place. */
+  onOpenDecision?: (() => void) | undefined;
   /** The phase's open stop/guard decision (EpicPhase.guardDecision), answered in
    *  place on the decision-open blocker; null/absent ⇒ the blocker links out. */
   decision?: NeedsYouDecision | null;
@@ -579,6 +583,7 @@ export function RunOutcomeModal({
                             decision={decision}
                             disabled={writesDisabled}
                             disabledReason={writesDisabledReason}
+                            onOpenDecision={onOpenDecision}
                             onAnswer={(option, note) => {
                               if (decision === null) return Promise.resolve();
                               return answerPhaseDecision(
@@ -832,12 +837,16 @@ function DecisionPanel({
   disabled,
   disabledReason,
   onAnswer,
+  onOpenDecision,
 }: {
   blocker: PhaseBlocker;
   decision: NeedsYouDecision | null;
   disabled: boolean;
   disabledReason: string;
   onAnswer: (option: string, note: string) => Promise<void>;
+  /** Opens the phase on the tab that answers this decision (a review or plan
+   *  decision, which this panel cannot answer in place). */
+  onOpenDecision?: (() => void) | undefined;
 }): JSX.Element {
   const { t } = useLingui();
   const [pick, setPick] = useState<string | null>(null);
@@ -850,10 +859,12 @@ function DecisionPanel({
   if (decision === null || decision.decisionId !== (blocker.decisionId ?? '')) {
     return (
       <div className="mt-2 font-mono text-[10.5px] text-ink-dim">
-        <Trans>The options of this decision are on the Needs you page.</Trans>{' '}
-        <Link to="/needs-you" className="text-brand underline-offset-2 hover:underline">
-          <Trans>open Needs you →</Trans>
-        </Link>
+        <Trans>The options of this decision are in the phase's details.</Trans>{' '}
+        {onOpenDecision !== undefined && (
+          <button type="button" onClick={onOpenDecision} className="text-brand underline-offset-2 hover:underline">
+            <Trans>answer it in the phase →</Trans>
+          </button>
+        )}
       </div>
     );
   }

@@ -327,10 +327,6 @@ msgstr "{mod} — за даними Claude Code для цього процесу
 msgid "{n, plural, one {# file is being edited by more than one live session} few {# files are being edited by more than one live session} many {# files are being edited by more than one live session} other {# files are being edited by more than one live session}}"
 msgstr "{n, plural, one {# файл редагує більше однієї живої сесії} few {# файли редагує більше однієї живої сесії} many {# файлів редагує більше однієї живої сесії} other {# файла редагує більше однієї живої сесії}}"
 
-#: src/lib/needsYou.ts
-msgid "{n, plural, one {# protected path} few {# protected paths} many {# protected paths} other {# protected paths}}"
-msgstr "{n, plural, one {# захищений шлях} few {# захищені шляхи} many {# захищених шляхів} other {# захищеного шляху}}"
-
 #: src/components/BulkPromptBar.tsx
 msgid "{n} selected of {selectableCount} with a polling link mod"
 msgstr "вибрано {n} з {selectableCount} з активним модом swarmery link"
@@ -611,6 +607,10 @@ msgstr "9 гейтів"
 msgid "A card's life: capture → queue → run → review → land"
 msgstr "Життя картки: фіксація → черга → запуск → рев’ю → влиття"
 
+#: src/lib/needsYou.ts
+msgid "A decision waits for your answer"
+msgstr "Рішення чекає на вашу відповідь"
+
 #: src/components/runOutcome/blockerGuide.ts
 msgid "A dependency is ticked, but its code is still only on {branch}"
 msgstr "Залежність відмічена, але її код досі лише на {branch}"
@@ -852,6 +852,10 @@ msgstr "Дозволити {toolName}?"
 msgid "already fixed"
 msgstr "вже виправлено"
 
+#: src/lib/needsYou.ts
+msgid "Already on the default branch — close the phase"
+msgstr "Уже в основній гілці — закрийте фазу"
+
 #: src/pages/Settings.tsx
 msgid "Also toggled with t"
 msgstr "Також перемикається клавішею t"
@@ -899,6 +903,10 @@ msgstr "Відповісти"
 #: src/components/RunOutcomeModal.tsx
 msgid "Answer in my own words"
 msgstr "Відповісти своїми словами"
+
+#: src/components/RunOutcomeModal.tsx
+msgid "answer it in the phase →"
+msgstr "відповісти у фазі →"
 
 #: src/api.ts
 msgid "answer planning failed: {status}"
@@ -1098,10 +1106,6 @@ msgstr "Автопогодження записів у файли, безпеч�
 msgid "auto-approve presets are configured per project — open a project's Settings to set them"
 msgstr "пресети автопогодження задаються для кожного проєкту окремо — відкрийте Налаштування проєкту, щоб їх налаштувати"
 
-#: src/lib/needsYou.ts
-msgid "Awaiting merge"
-msgstr "Чекає на злиття"
-
 #: src/lib/sessionsView.ts
 msgid "awaiting reply"
 msgstr "чекає відповіді"
@@ -1298,10 +1302,6 @@ msgstr "не вдалося змінити вартість: {status}"
 #: src/components/ProjectPlugins.tsx
 msgid "check"
 msgstr "перевірити"
-
-#: src/lib/needsYou.ts
-msgid "Check by hand"
-msgstr "Перевірити вручну"
 
 #: src/components/AccountReadyBanner.tsx
 #: src/components/AccountsSection.tsx
@@ -2435,10 +2435,6 @@ msgstr "Записи git (add, commit, checkout, worktree)"
 msgid "guard stop"
 msgstr "зупинка guard"
 
-#: src/lib/needsYou.ts
-msgid "Guard stopped the run"
-msgstr "Guard зупинив запуск"
-
 #: src/pages/docsRail.ts
 msgid "Guides"
 msgstr "Посібники"
@@ -3365,6 +3361,14 @@ msgstr "Одне надсилання охоплює щонайбільше {max
 msgid "Only a human can close the open criteria of this phase. Do the [MANUAL] checks and tick them in the Criteria tab — the phase is listed in Needs you."
 msgstr "Відкриті критерії цієї фази може закрити лише людина. Виконайте перевірки [MANUAL] і відмітьте їх у вкладці Criteria — фаза є у «Потребує вас»."
 
+#: src/lib/needsYou.ts
+msgid "Only hand checks are left"
+msgstr "Лишилися тільки ручні перевірки"
+
+#: src/lib/needsYou.ts
+msgid "Only the landing is left — push and open a PR"
+msgstr "Лишилося тільки злиття — надішліть гілку й відкрийте PR"
+
 #: src/components/runOutcome/LandBranchAction.tsx
 msgid "Open {changeShort}"
 msgstr "Відкрити {changeShort}"
@@ -3388,10 +3392,6 @@ msgstr "відкрито в цьому доці"
 #: src/components/usage/UsageConnect.tsx
 msgid "open login terminal"
 msgstr "відкрити термінал входу"
-
-#: src/components/RunOutcomeModal.tsx
-msgid "open Needs you →"
-msgstr "відкрити «Потребує вас» →"
 
 #: src/components/PlanRunCard.tsx
 msgid "open plan →"
@@ -3583,10 +3583,18 @@ msgstr "Персональний токен доступу"
 msgid "phase"
 msgstr "фаза"
 
+#: src/lib/needsYou.ts
+msgid "Phase"
+msgstr "Фаза"
+
 #: src/lib/docFigures.tsx
 #: src/lib/sessionsView.ts
 msgid "phase {n}"
 msgstr "фаза {n}"
+
+#: src/lib/needsYou.ts
+msgid "phase {seq} — {name}"
+msgstr "фаза {seq} — {name}"
 
 #: src/components/RunOutcomeModal.tsx
 msgid "Phase {seq} \"{name}\" run ended {outcome}: {after}/{total} acceptance criteria ticked."
@@ -5054,8 +5062,8 @@ msgid "The nine dispatcher admission gates in order"
 msgstr "Дев’ять вхідних гейтів диспетчера по порядку"
 
 #: src/components/RunOutcomeModal.tsx
-msgid "The options of this decision are on the Needs you page."
-msgstr "Варіанти цього рішення — на сторінці «Потребує вас»."
+msgid "The options of this decision are in the phase's details."
+msgstr "Варіанти цього рішення — у деталях фази."
 
 #: src/components/runOutcome/blockerGuide.ts
 msgid "The phase doc has no acceptance criteria, so no run can prove progress"
@@ -5068,6 +5076,10 @@ msgstr "У плані немає записаного уроку"
 #: src/workspace/task/RunConfig.tsx
 msgid "The playbook sets the stages and the permission mode the run spawns under. <0>model</0> overrides the model the playbook would use. <1>agent</1> is orthogonal to both: it prefixes every stage's prompt with that persona, it does not replace the stages."
 msgstr "Плейбук задає етапи й режим дозволів, з яким стартує запуск. <0>model</0> перевизначає модель, яку взяв би плейбук. <1>agent</1> незалежний від обох: він додає цю персону на початок промпта кожного етапу, а не замінює етапи."
+
+#: src/lib/needsYou.ts
+msgid "The PR is open — merge it"
+msgstr "PR відкрито — злийте його"
 
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "the preset changes these values:"
@@ -5096,6 +5108,10 @@ msgstr "Причина ревізії плану, яку ви написали, 
 #: src/components/DiffView.tsx
 msgid "the run branch carries no commits ahead of its start point — the agent changed nothing"
 msgstr "гілка запуску не має комітів після точки старту — агент нічого не змінив"
+
+#: src/lib/needsYou.ts
+msgid "The run branch stands in the way of a retry"
+msgstr "Гілка запуску заважає повторному запуску"
 
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "The run branch still holds work"
@@ -5488,6 +5504,10 @@ msgstr "вердикт FAIL"
 msgid "verdict FAIL: {clipped}"
 msgstr "вердикт FAIL: {clipped}"
 
+#: src/lib/needsYou.ts
+msgid "Verification failed — retry the phase"
+msgstr "Перевірка не пройшла — повторіть фазу"
+
 #: src/components/RunOutcomeModal.tsx
 msgid "Verification verdict: {verdict}{detail}"
 msgstr "Вердикт перевірки: {verdict}{detail}"
@@ -5580,6 +5600,10 @@ msgstr "чекає на вашу відповідь"
 #: src/workspace/boardModel.ts
 msgid "waiting on quota: {why}"
 msgstr "очікує квоти: {why}"
+
+#: src/lib/needsYou.ts
+msgid "Waits on you in the phase"
+msgstr "Чекає на вас у фазі"
 
 #: src/theme/palettes.ts
 msgid "warm amber — the original"

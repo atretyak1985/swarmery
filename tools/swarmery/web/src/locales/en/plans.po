@@ -673,10 +673,11 @@ msgid "answer"
 msgstr "answer"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
-msgid "answer in Needs you"
-msgstr "answer in Needs you"
+msgid "answer it"
+msgstr "answer it"
 
 #: src/pages/plans/PhaseCard.tsx
+#: src/pages/plans/PhaseDetailPanel.tsx
 msgid "answer it →"
 msgstr "answer it →"
 
@@ -3809,6 +3810,10 @@ msgstr "this run changed model mid-flight: {trail}"
 #: src/pages/plans/PhaseLedger.tsx
 msgid "tick criteria"
 msgstr "tick criteria"
+
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "tick criteria →"
+msgstr "tick criteria →"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "tick this criterion in the doc"

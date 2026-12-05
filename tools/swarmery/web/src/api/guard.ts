@@ -1,5 +1,5 @@
 // Typed client for guard decisions (verify-not-trust phase 4): a phase run that
-// touched protected paths raises a `phase_decision` the operator answers —
+// touched protected paths raises a phase decision the operator answers —
 // allow the paths into scope (they join the guard block's `allow:` list) or
 // reject. Go: internal/api/phase_decision_answer.go → phaserun.AnswerGuardDecision.
 
