@@ -151,6 +151,57 @@ func TestGuardCheck_NoDefault_FallsBackToBase(t *testing.T) {
 	}
 }
 
+// A stacked phase starts from its dependency's tip, which is not in main yet.
+// The merge-base with origin/main is then the dependency's fork point, so a diff
+// from it would charge the dependency's protected edits to this run. The run's
+// own start point stays the base whenever it is not behind that merge-base.
+func TestGuardCheck_StackedOnDependency_DependencyEditsNotCharged(t *testing.T) {
+	r := newTempRepo(t)
+	if err := os.WriteFile(filepath.Join(r.dir, ".gitignore"), []byte(".swarmery/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.run("add", ".gitignore")
+	r.run("commit", "-q", "-m", "A")
+	a := r.tip("HEAD")
+	r.run("update-ref", "refs/remotes/origin/main", a)
+	r.run("checkout", "-q", "-b", "swarm/dep", a)
+	d := &defaultMoved{tempRepo: r, a: a}
+	d.editWorkflow("dependency edits the workflow")
+	depTip := r.tip("HEAD")
+	r.run("checkout", "-q", "-b", "swarm/phase-2", depTip)
+	if err := os.WriteFile(filepath.Join(r.dir, "own.txt"), []byte("own\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.run("add", "own.txt")
+	r.run("commit", "-q", "-m", "the run's own unprotected work")
+
+	res := GuardCheck(worktree.ExecGit{}, GuardInput{LentDoc: baseGuardDoc, Worktree: r.dir, Base: depTip, Default: "origin/main"})
+	if len(res.ProtectedChanged) != 0 || res.DiffError != "" {
+		t.Fatalf("ProtectedChanged = %q (diff error %q), want none: the dependency's edit is not this run's", res.ProtectedChanged, res.DiffError)
+	}
+	if res.Actionable() {
+		t.Fatalf("a stacked run with no protected edit of its own is actionable: %+v", res)
+	}
+	if res.Base != depTip {
+		t.Fatalf("Base = %q, want the dependency tip %q", res.Base, depTip)
+	}
+
+	// Its own protected edit on top of the dependency is still caught.
+	d.editWorkflow("the run's own workflow edit")
+	res = GuardCheck(worktree.ExecGit{}, GuardInput{LentDoc: baseGuardDoc, Worktree: r.dir, Base: depTip, Default: "origin/main"})
+	if want := []string{protectedWorkflow}; !reflect.DeepEqual(res.ProtectedChanged, want) {
+		t.Fatalf("ProtectedChanged = %q, want %q (diff error %q)", res.ProtectedChanged, want, res.DiffError)
+	}
+}
+
+func TestGuardCheck_EmptyBase_UsesMergeBase(t *testing.T) {
+	d := newDefaultMoved(t)
+	res := GuardCheck(worktree.ExecGit{}, GuardInput{LentDoc: baseGuardDoc, Worktree: d.dir, Default: "origin/main"})
+	if res.Base != d.c || len(res.ProtectedChanged) != 0 {
+		t.Fatalf("Base = %q, ProtectedChanged = %q; want the merge-base %q and no changes", res.Base, res.ProtectedChanged, d.c)
+	}
+}
+
 func TestDefaultRef(t *testing.T) {
 	r := newTempRepo(t)
 	s := &Service{Git: worktree.ExecGit{}}
