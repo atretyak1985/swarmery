@@ -343,3 +343,88 @@ func TestReviewDecisionOpenHolds(t *testing.T) {
 		}
 	}
 }
+
+// D-3: the dependency gate counts only what a run can close. Open [MANUAL] hand
+// checks do not hold a dependent back; an open [LAND] (the merge) does; and the
+// verification and review conditions are Check's own, unchanged.
+func TestDependencySatisfied(t *testing.T) {
+	ticked := func(mut func(*Input)) Input {
+		in := Input{CriteriaDone: 3, CriteriaTotal: 3}
+		if mut != nil {
+			mut(&in)
+		}
+		return in
+	}
+	cases := []struct {
+		name string
+		in   Input
+		want bool
+	}{
+		{"all ticked", ticked(nil), true},
+		{"only [MANUAL] open", ticked(func(in *Input) { in.CriteriaDone, in.ManualOpen = 1, 2 }), true},
+		// The doc carries 1 [LAND] + 1 [MANUAL] open: the LAND is not counted.
+		{"[LAND] open beside [MANUAL]", ticked(func(in *Input) { in.CriteriaDone, in.ManualOpen = 1, 1 }), false},
+		// [LAND] and executable criteria are both "not [MANUAL]" here.
+		{"[LAND] or executable open", ticked(func(in *Input) { in.CriteriaDone = 2 }), false},
+		{"no criteria", Input{}, false},
+		{"no criteria, manual count garbage", Input{ManualOpen: 3}, false},
+		{"legacy board task", Input{LegacyDone: true}, true},
+		// The verification half is Check's: owed and absent or inconclusive ⇒ no.
+		{"verify owed, no verdict", ticked(func(in *Input) {
+			in.CriteriaDone, in.ManualOpen = 2, 1
+			in.VerifyMode, in.Dispatched = "normal", true
+		}), false},
+		{"verify owed, inconclusive", ticked(func(in *Input) {
+			in.CriteriaDone, in.ManualOpen = 2, 1
+			in.VerifyMode, in.VerifyVerdict, in.Dispatched = "strict", VerdictInconclusive, true
+		}), false},
+		{"verify owed, pass", ticked(func(in *Input) {
+			in.CriteriaDone, in.ManualOpen = 2, 1
+			in.VerifyMode, in.VerifyVerdict, in.Dispatched = "normal", VerdictPass, true
+		}), true},
+		// D5: a graded FAIL is completed work with a blocker beside it.
+		{"verify owed, graded fail", ticked(func(in *Input) {
+			in.CriteriaDone, in.ManualOpen = 2, 1
+			in.VerifyMode, in.VerifyVerdict, in.Dispatched = "normal", VerdictFail, true
+		}), true},
+		{"verify asked, never dispatched", ticked(func(in *Input) {
+			in.CriteriaDone, in.ManualOpen = 2, 1
+			in.VerifyMode = "normal"
+		}), true},
+		{"review held", ticked(func(in *Input) {
+			in.ManualOpen, in.CriteriaDone = 1, 2
+			in.ReviewHold = "round 1: complete: false"
+		}), false},
+		{"review decision open", ticked(func(in *Input) { in.ReviewDecisionOpen = "D-4" }), false},
+		// The closure conditions never apply to the START question.
+		{"report empty, closure on, ran", ticked(func(in *Input) {
+			in.ClosureRequired, in.Ran, in.CompletionReport = true, true, ""
+		}), true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := DependencySatisfied(c.in); got != c.want {
+				t.Errorf("DependencySatisfied(%+v) = %v, want %v", c.in, got, c.want)
+			}
+		})
+	}
+
+	// Check itself is untouched by ManualOpen: a hand check open is not complete.
+	if Check(Input{CriteriaDone: 2, CriteriaTotal: 3, ManualOpen: 1}).Complete() {
+		t.Error("Check called a phase with an open [MANUAL] criterion complete")
+	}
+}
+
+func TestDependencyCriteriaMet(t *testing.T) {
+	for _, c := range []struct {
+		done, manual, total int
+		want                bool
+	}{
+		{3, 0, 3, true}, {1, 2, 3, true}, {2, 0, 3, false}, {1, 1, 3, false},
+		{0, 0, 0, false}, {0, 2, 0, false}, {3, -1, 3, true}, {2, -1, 3, false},
+	} {
+		if got := DependencyCriteriaMet(c.done, c.manual, c.total); got != c.want {
+			t.Errorf("DependencyCriteriaMet(%d, %d, %d) = %v, want %v", c.done, c.manual, c.total, got, c.want)
+		}
+	}
+}

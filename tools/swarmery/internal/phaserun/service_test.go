@@ -945,6 +945,44 @@ func TestStart_DepsGate(t *testing.T) {
 		}
 	})
 
+	// D-3: a dependency whose only open criteria are [MANUAL] hand checks does
+	// not hold its dependent back — the hand check follows the merge, and the
+	// chain must not stand still for days over it.
+	t.Run("only [MANUAL] open satisfies", func(t *testing.T) {
+		db, _, p1, p2 := fixture(t)
+		mustExec(t, db, `UPDATE epic_phases
+			SET checkboxes_total=3, checkboxes_done=2, criteria_manual_open=1 WHERE id=?`, p1)
+		s := newTestService(db, &stubRunner{}, &stubWt{})
+		if _, err := s.Start(p2, "", ""); err != nil {
+			t.Fatalf("Start: %v — a dep with only [MANUAL] open must not hold its dependent", err)
+		}
+	})
+
+	// …while an open [LAND] still does: the dependency's code is not merged.
+	t.Run("[LAND] open does not satisfy", func(t *testing.T) {
+		db, _, p1, p2 := fixture(t)
+		mustExec(t, db, `UPDATE epic_phases
+			SET checkboxes_total=3, checkboxes_done=1, criteria_land_open=1, criteria_manual_open=1 WHERE id=?`, p1)
+		s := newTestService(db, &stubRunner{}, &stubWt{})
+		_, err := s.Start(p2, "", "")
+		var de *DepsUnmetError
+		if !errors.As(err, &de) || len(de.Unmet) != 1 || de.Unmet[0] != 1 {
+			t.Fatalf("err = %v, want DepsUnmetError{[1]} (an open [LAND] holds the dependent)", err)
+		}
+	})
+
+	// The verification half still applies to a [MANUAL]-only dependency.
+	t.Run("only [MANUAL] open but unverified does not satisfy", func(t *testing.T) {
+		db, _, p1, p2 := fixture(t)
+		mustExec(t, db, `UPDATE epic_phases
+			SET checkboxes_total=3, checkboxes_done=2, criteria_manual_open=1,
+			    verify_mode='normal', verify_verdict=NULL, run_started_at='2026-10-19T10:00:00Z' WHERE id=?`, p1)
+		s := newTestService(db, &stubRunner{}, &stubWt{})
+		if _, err := s.Start(p2, "", ""); !errors.Is(err, ErrDepsUnmet) {
+			t.Fatalf("err = %v, want ErrDepsUnmet", err)
+		}
+	})
+
 	t.Run("met via full checkboxes", func(t *testing.T) {
 		db, _, p1, p2 := fixture(t)
 		mustExec(t, db, `UPDATE epic_phases SET checkboxes_done=2 WHERE id=?`, p1)

@@ -27,10 +27,16 @@ package phasegate
 // unverified until the operator repeats the review or accepts it as is. D21
 // legacy phases are excluded. This is a review fact, not a landing one — D2's
 // separation from the landing lifecycle stands.
+//
+// ManualOpen (2026-12-06, D-3) does not touch Check at all: only
+// DependencySatisfied reads it, so open [MANUAL] hand checks stop holding a
+// DEPENDENT back while a phase with one open still reads incomplete. An open
+// [LAND] is not counted, so landing still gates a dependent exactly as before.
 
 var _ = Input{
 	CriteriaDone:       0,
 	CriteriaTotal:      0,
+	ManualOpen:         0,
 	VerifyMode:         "",
 	VerifyVerdict:      "",
 	LegacyDone:         false,
@@ -52,6 +58,7 @@ var _ = Result{
 var _ = struct {
 	CriteriaDone       int
 	CriteriaTotal      int
+	ManualOpen         int
 	VerifyMode         string
 	VerifyVerdict      string
 	LegacyDone         bool
