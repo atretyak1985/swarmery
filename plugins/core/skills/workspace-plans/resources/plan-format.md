@@ -545,15 +545,18 @@ options:                     # exactly two
   survived, and choosing `allow-add-to-scope` appends that list, and nothing
   else, to the guard block's `allow:` list. A path in `allow:` without glob
   characters releases exactly that one file, never what lies under it.
-- A slip is shown, never swallowed. A block can raise five flags, and each one
+- A slip is shown, never swallowed. A block can raise six flags, and each one
   still raises the decision with the flag beside it:
   - `stop_trigger_unknown`: a trigger outside the set.
   - `stop_options_count`: other than two options.
   - `stop_reason_missing`: no reason.
   - `stop_option_invalid`: an option with no id, an id that is not a bare
-    token, a repeated id or the id `other`; it is renamed `option-<n>`.
+    token, a repeated id, or one of the daemon's ids `other` and
+    `access-restored`; it is renamed `option-<n>`.
   - `stop_paths_rejected`: vetting dropped one or more `paths` (or one of the
     run's own changed or refused paths); the dropped entries are never offered.
+  - `stop_needs_invalid`: vetting dropped one or more `needs` entries, or the
+    block carried `needs` under a trigger other than `access-error`.
 
   A reply with no block is a plain `PHASE BLOCKED:`.
 - When the run's guard check flagged it (it changed a protected file, or the
@@ -574,6 +577,62 @@ the stop's partial work survives, except when the guard check flagged the
 stopped run. Then it continues only after an `allow-add-to-scope` answer. Any
 other answer leaves the protected edits unaccepted, and the branch is refused
 as dirty instead of built on.
+
+### `needs:` on an `access-error` stop
+
+A stop for missing access (an expired SSO session, a production database the
+sandbox cannot reach, a change in another repository that has not merged) also
+lists what a HUMAN has to do before a re-run can get further. The executor never
+asks for credentials and never proposes a workaround: the operator acts, and the
+next run's prompt says what changed.
+
+````markdown
+```yaml
+kind: stop
+trigger: access-error
+reason: the SSO session expired and the orders database is not reachable from the sandbox
+needs:                       # access-error only; at most 8
+  - kind: login
+    label: SSO login for the orders account
+    command: <cli> sso login --profile orders   # optional, login only
+  - kind: operator-check
+    label: Confirm max_connections and the engine version on the orders database
+  - kind: external
+    label: The client-flags change request must merge first
+    ref: https://<code-host>/<owner>/<repo>/pull/114
+options:
+  - id: wait-for-access
+    label: I will restore the access
+    consequence: the next run repeats the checks with the access in place
+  - id: drop-checks
+    label: Skip these checks
+    consequence: the four criteria stay open
+```
+````
+
+- `kind` is one of `login`, `operator-check`, `external`; `label` is required.
+  `command` is allowed on `login` only: one line, at most 300 characters,
+  nothing unprintable or invisible. `ref` is required on `external` and must be
+  an `https://` URL; no other kind carries one. An entry that fails is dropped
+  and the block is flagged `stop_needs_invalid`.
+- The platform NEVER runs `command`: it is text the operator runs themself.
+- While a need is open the phase's state is `access-missing` and its next
+  action `restore-access`, listing the needs. The operator marks each one done
+  (`POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}/needs/{index}`,
+  body `{"note": "…"}`); an `operator-check` needs a note saying what they saw.
+  An `external` need whose `ref` is a change request on the project's configured
+  code host is marked done by the platform once that change request merges.
+- The mark that closes the last need answers the stop with the daemon's own id
+  `access-restored`, which an executor can never offer:
+
+  ```
+  - **D-n** (stop: access-error) — <reason> → access-restored: login «…» done; check «…»: <note>; external «…» merged
+  ```
+
+  Nothing starts on its own: retry becomes the phase's next action, and the
+  re-run's prompt carries that line as `Decision D-n: …`. The operator can still
+  answer the stop with one of its options instead.
+- An `access-error` stop without `needs` stays an ordinary decision.
 
 ## `## Review` (appended per review round, never by the planner)
 

@@ -2,7 +2,9 @@ package mdfence
 
 import (
 	"fmt"
+	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -48,6 +50,17 @@ var StopTriggers = []string{
 // executor cannot offer it: it is the operator's "neither of these".
 const StopOptionOther = "other"
 
+// StopOptionAccessRestored is the option id the daemon answers an access-error
+// stop with once the operator has marked every one of its `needs:` done
+// (phaserun.MarkNeed). It belongs to the daemon, like `other`: an executor that
+// offers it has the option renamed and the block flagged stop_option_invalid.
+const StopOptionAccessRestored = "access-restored"
+
+// reservedStopOption reports whether id belongs to the daemon, never to an agent.
+func reservedStopOption(id string) bool {
+	return id == StopOptionOther || id == StopOptionAccessRestored
+}
+
 // Stop-block lints. A flagged block is still a stop: the run did stop and the
 // operator still has to answer, so a contract slip is shown, never swallowed.
 const (
@@ -66,11 +79,56 @@ const (
 	// checks it against the guard, under no protected glob. The executor is
 	// untrusted: only what survives may reach the guard's `allow:` list.
 	LintStopPathsRejected = "stop_paths_rejected"
+	// LintStopNeedsInvalid: one or more `needs:` entries were dropped — a kind
+	// outside StopNeedKinds, no label, a `command` on a kind other than login or
+	// one that is too long, multi-line or carries a non-printable or format rune,
+	// an external need without an https `ref`, an entry past MaxStopNeeds — or the
+	// block carried `needs:` under a trigger other than access-error.
+	LintStopNeedsInvalid = "stop_needs_invalid"
 )
 
 // stopLintOrder is the stable order Stop.Flags are reported in.
 var stopLintOrder = []string{
 	LintStopTriggerUnknown, LintStopOptionsCount, LintStopReasonMissing, LintStopOptionInvalid, LintStopPathsRejected,
+	LintStopNeedsInvalid,
+}
+
+// The kinds of thing an access-error stop may say the operator has to do.
+const (
+	// StopNeedLogin: the operator logs in somewhere (an SSO session, a CLI);
+	// `command` may say how. The daemon never runs it.
+	StopNeedLogin = "login"
+	// StopNeedOperatorCheck: the operator checks something the executor cannot
+	// reach (a production database, a console) and writes down what they saw.
+	StopNeedOperatorCheck = "operator-check"
+	// StopNeedExternal: something outside this phase has to happen first — a
+	// change request elsewhere merged; `ref` is its https URL.
+	StopNeedExternal = "external"
+)
+
+// StopNeedKinds is the closed `needs:` kind vocabulary.
+var StopNeedKinds = []string{StopNeedLogin, StopNeedOperatorCheck, StopNeedExternal}
+
+// Bounds of a stop's `needs:` list.
+const (
+	// MaxStopNeeds is how many needs one stop may list; the rest are dropped.
+	MaxStopNeeds = 8
+	// MaxStopNeedCommand bounds a login need's command, in characters.
+	MaxStopNeedCommand = 300
+)
+
+// StopNeed is one thing an access-error stop says a human has to do before a
+// re-run can get further: log in, check something by hand, or wait for an
+// external change. The executor never receives the operator's credentials —
+// the operator acts, and the next run learns what changed.
+type StopNeed struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	// Command is how to log in (kind login only): text for the operator to run
+	// themself — the daemon never executes it.
+	Command string `json:"command,omitempty"`
+	// Ref is the external change's https URL (kind external only, required).
+	Ref string `json:"ref,omitempty"`
 }
 
 // StopOption is one answer a stop block offers the operator.
@@ -90,6 +148,11 @@ type Stop struct {
 	// repo-relative file paths are kept (LiteralRepoPath); the rest are dropped
 	// and flagged stop_paths_rejected.
 	Paths []string
+	// Needs are what an access-error stop says the operator has to do (optional,
+	// at most MaxStopNeeds). Only valid entries are kept (vetStopNeed); the rest,
+	// and any `needs:` under another trigger, are dropped and flagged
+	// stop_needs_invalid.
+	Needs []StopNeed
 	// Flags are the lints the block raised (Lint* constants), in a stable order.
 	Flags []string
 	// Line is the 1-based line of the block's opening fence in the output.
@@ -117,7 +180,9 @@ func KnownStopTrigger(trigger string) bool {
 // missing reason (stop_reason_missing), an option without an id, with an id that
 // is not a bare token, with a repeated id or with the reserved id `other`
 // (stop_option_invalid — renamed option-<n>), a `paths:` entry that is not a
-// literal repo-relative file path as written (stop_paths_rejected — dropped).
+// literal repo-relative file path as written (stop_paths_rejected — dropped), a
+// `needs:` entry that fails vetStopNeed or any `needs:` under a trigger other
+// than access-error (stop_needs_invalid — dropped).
 //
 // The block is written by the executor, which is untrusted, and its scalars end
 // up in the phase doc and in the next run's prompt: every scalar returned is
@@ -161,6 +226,23 @@ func ParseStop(output string) (*Stop, error) {
 		}
 	}
 
+	needs, perr := mapList(b, "needs", keys["needs"])
+	if perr != nil {
+		return nil, perr
+	}
+	if len(needs) > 0 && st.Trigger != StopTriggerAccessError {
+		flags[LintStopNeedsInvalid] = true
+		needs = nil
+	}
+	for _, it := range needs {
+		n, ok := vetStopNeed(it)
+		if !ok || len(st.Needs) == MaxStopNeeds {
+			flags[LintStopNeedsInvalid] = true
+			continue
+		}
+		st.Needs = append(st.Needs, n)
+	}
+
 	items, perr := mapList(b, "options", keys["options"])
 	if perr != nil {
 		return nil, perr
@@ -172,7 +254,7 @@ func ParseStop(output string) (*Stop, error) {
 			Label:       flatScalar(it.str("label")),
 			Consequence: flatScalar(it.str("consequence")),
 		}
-		if !ValidOptionID(o.ID) || o.ID == StopOptionOther || seen[o.ID] {
+		if !ValidOptionID(o.ID) || reservedStopOption(o.ID) || seen[o.ID] {
 			flags[LintStopOptionInvalid] = true
 			o.ID = fmt.Sprintf("option-%d", i+1)
 			for seen[o.ID] {
@@ -194,6 +276,66 @@ func ParseStop(output string) (*Stop, error) {
 		}
 	}
 	return st, nil
+}
+
+// vetStopNeed reads one `needs:` entry. The executor is untrusted and every
+// field ends up in the phase doc, the dashboard and the next prompt: the kind is
+// a bare token from StopNeedKinds, the label is required, and every scalar is
+// flattened onto one line. A command is allowed on a login need only and is
+// vetted as written — one line, at most MaxStopNeedCommand characters, every
+// rune printable and none a format rune (Cf: zero-width, bidi overrides) — so
+// what the operator reads is exactly what they would run. An external need
+// requires an https URL ref; any other kind carrying a ref is invalid too.
+func vetStopNeed(it mapItem) (StopNeed, bool) {
+	n := StopNeed{
+		Kind:  strings.ToLower(token(it.str("kind"))),
+		Label: flatScalar(it.str("label")),
+	}
+	if !slices.Contains(StopNeedKinds, n.Kind) || n.Label == "" {
+		return StopNeed{}, false
+	}
+	command, ref := it.str("command"), it.str("ref")
+	if command != "" {
+		if n.Kind != StopNeedLogin || !oneLinePrintable(command) || utf8.RuneCountInString(command) > MaxStopNeedCommand {
+			return StopNeed{}, false
+		}
+		n.Command = strings.TrimSpace(command)
+	}
+	switch {
+	case n.Kind == StopNeedExternal:
+		if !httpsURL(ref) {
+			return StopNeed{}, false
+		}
+		n.Ref = ref
+	case ref != "":
+		return StopNeed{}, false
+	}
+	return n, true
+}
+
+// oneLinePrintable reports whether s is valid UTF-8 on one line with every rune
+// printable (unicode.IsPrint, which also rejects tabs and the line separators)
+// and none a format rune.
+func oneLinePrintable(s string) bool {
+	if !utf8.ValidString(s) {
+		return false
+	}
+	for _, r := range s {
+		if !unicode.IsPrint(r) || unicode.Is(unicode.Cf, r) {
+			return false
+		}
+	}
+	return true
+}
+
+// httpsURL reports whether s is an absolute https URL with a host, written as
+// one printable line without spaces or backticks (it is printed as a link).
+func httpsURL(s string) bool {
+	if !oneLinePrintable(s) || strings.ContainsAny(s, " `<>\"") || len(s) > 2048 {
+		return false
+	}
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil
 }
 
 // maxOptionIDLen bounds an option id; ids are short tokens, not sentences.

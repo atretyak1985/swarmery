@@ -45,8 +45,9 @@
 // (the plan_updated WS event, the project's auth-expired mark) arrive as funcs,
 // the repo a phase ran in arrives through RepoDir (production:
 // phaserun.Service.RunRoot) and the plan review through the PlanReviewHook
-// interface (production: *phaserun.Service), so this package imports neither
-// internal/api nor internal/phaserun.
+// interface (production: *phaserun.Service), and the external needs of
+// access-error stops through the AccessNeeds interface (access_needs.go), so
+// this package imports neither internal/api nor internal/phaserun.
 package landpoll
 
 import (
@@ -58,6 +59,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
@@ -157,6 +159,13 @@ type Poller struct {
 	// SettleMax caps the phases one RunOnce probes for a gone run branch.
 	// ≤0 ⇒ DefaultSettleMax.
 	SettleMax int
+	// AccessNeeds lists and resolves the external needs of access-error stops
+	// (access_needs.go). nil ⇒ the needs pass does not run.
+	AccessNeeds AccessNeeds
+
+	// needLogged rate-limits a failing need's log line (needErr).
+	needLogMu  sync.Mutex
+	needLogged map[string]time.Time
 }
 
 // phaseRow is what one poll needs to know about a phase.
@@ -263,6 +272,12 @@ func (p *Poller) RunOnce(ctx context.Context) (checked, changed int, err error) 
 	}
 	settled, err := p.settlePass(ctx)
 	changed += settled
+	if err != nil {
+		return checked, changed, err
+	}
+	needsChecked, needsChanged, err := p.needsPass(ctx, dets)
+	checked += needsChecked
+	changed += needsChanged
 	if err != nil {
 		return checked, changed, err
 	}

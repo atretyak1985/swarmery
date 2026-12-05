@@ -47,6 +47,10 @@ func TestDerive_Table(t *testing.T) {
 			f.RunState, f.CriteriaDone = "blocked", 1
 			f.Decision = &Decision{ID: "D-4", Source: DecisionSourceStop, Options: []Option{{ID: "allow-add-to-scope"}, {ID: "reject"}}}
 		}, CodeDecisionOpen, ActionAnswerDecision, true, ""},
+		{"access-missing", func(f *Facts) {
+			f.RunState, f.CriteriaDone = "blocked", 1
+			f.Decision = accessDecision(Need{Index: 0, Kind: "login", Label: "AWS SSO", Done: true}, Need{Index: 1, Kind: "operator-check", Label: "prod DB"})
+		}, CodeAccessMissing, ActionRestoreAccess, true, ""},
 		{"deps", func(f *Facts) {
 			f.RunState, f.RunBranch, f.CriteriaDone, f.RunStartedAt, f.RunEndedAt = "idle", "", 0, "", ""
 			f.Deps = []Dep{{Kind: "dep-incomplete", Summary: "Phase 1 is only 1/3 complete"}}
@@ -104,7 +108,7 @@ func TestDerive_Table(t *testing.T) {
 			}
 		})
 	}
-	all := []string{CodeRunning, CodeDecisionOpen, CodeDeps, CodeVerifyFailed, CodeBranchConflict,
+	all := []string{CodeRunning, CodeAccessMissing, CodeDecisionOpen, CodeDeps, CodeVerifyFailed, CodeBranchConflict,
 		CodeAlreadyLanded, CodeNotPushed, CodePROpen, CodeManualOpen, CodeNotStarted, CodeDone}
 	for _, c := range all {
 		if !seen[c] {
@@ -418,5 +422,79 @@ func TestDerive_StoryAndChecksCarryTheFacts(t *testing.T) {
 	}
 	if others, ok := back["others"].([]any); !ok || len(others) != 0 {
 		t.Errorf("others = %#v, want []", back["others"])
+	}
+}
+
+// accessDecision is an open access-error stop with needs.
+func accessDecision(needs ...Need) *Decision {
+	return &Decision{ID: "D-3", Source: DecisionSourceStop, Trigger: "access-error", Question: "prod DB unreachable",
+		Since: "2026-12-01T10:31:00Z", Options: []Option{{ID: "wait-for-access"}, {ID: "drop-checks"}}, Needs: needs}
+}
+
+// The access-error stop's lifecycle (SC-15): access-missing with restore-access
+// while needs are open; decision-open never doubles it; an access-error stop
+// without needs is an ordinary decision; once the last need closed the stop is
+// answered (no open decision) and the next action is retry.
+func TestDerive_AccessMissing(t *testing.T) {
+	blocked := func() Facts {
+		f := finished()
+		f.RunState, f.CriteriaDone = "blocked", 1
+		return f
+	}
+
+	f := blocked()
+	f.Decision = accessDecision(Need{Index: 0, Kind: "login", Label: "AWS SSO", Command: "aws sso login"},
+		Need{Index: 1, Kind: "external", Label: "PR 114", Ref: "https://github.com/acme/widgets/pull/114"})
+	f.BranchContinues, f.BranchAhead = true, 2
+	st := Derive(f)
+	if st.Blocker.Code != CodeAccessMissing || st.Next.ID != ActionRestoreAccess || !st.Next.Enabled {
+		t.Fatalf("open needs: %q/%+v, want access-missing/restore-access", st.Blocker.Code, st.Next)
+	}
+	if len(st.Next.Needs) != 2 || st.Next.Needs[0].Command != "aws sso login" || len(st.Next.Options) != 2 {
+		t.Errorf("restore-access = %+v", st.Next)
+	}
+	if p := st.Blocker.Params; p["decisionId"] != "D-3" || p["trigger"] != "access-error" || p["needsOpen"] != 2 || p["question"] != "prod DB unreachable" {
+		t.Errorf("params = %v", p)
+	}
+	if st.Blocker.Since != "2026-12-01T10:31:00Z" {
+		t.Errorf("since = %q", st.Blocker.Since)
+	}
+	for _, o := range st.Others {
+		if o.Code == CodeDecisionOpen || o.Code == CodeAccessMissing {
+			t.Errorf("the access stop is reported twice: %v", st.Others)
+		}
+	}
+	// Answering waits for nothing, as answering a decision does.
+	f.InFlight = true
+	if st := Derive(f); !st.Next.Enabled || st.Next.WaitingFor != nil {
+		t.Errorf("restore-access waits for the settle: %+v", st.Next)
+	}
+
+	// No needs listed: an ordinary decision.
+	f = blocked()
+	f.Decision = accessDecision()
+	if st := Derive(f); st.Blocker.Code != CodeDecisionOpen || st.Next.ID != ActionAnswerDecision {
+		t.Errorf("access-error without needs: %q/%+v, want decision-open", st.Blocker.Code, st.Next)
+	}
+	// Needs on another trigger (a stored row cannot carry them, but the rule is
+	// the trigger's): an ordinary decision too.
+	f.Decision = accessDecision(Need{Index: 0, Kind: "login", Label: "x"})
+	f.Decision.Trigger = "out-of-scope"
+	if st := Derive(f); st.Blocker.Code != CodeDecisionOpen {
+		t.Errorf("needs on out-of-scope: %q, want decision-open", st.Blocker.Code)
+	}
+
+	// Every need closed: the stop was answered access-restored, no decision is
+	// open, and the retry continues on the stopped run's branch...
+	f = blocked()
+	f.BranchContinues, f.BranchAhead = true, 2
+	if st := Derive(f); st.Blocker.Code != CodeNotStarted || st.Next.ID != ActionRetry || !st.Next.Enabled {
+		t.Errorf("after access-restored: %q/%+v, want not-started/retry", st.Blocker.Code, st.Next)
+	}
+	// ...or reclaims the empty branch the stopped run left.
+	f = blocked()
+	f.BranchBlocksRetry = true
+	if st := Derive(f); st.Blocker.Code != CodeBranchConflict || st.Next.ID != ActionRetry || !st.Next.Enabled {
+		t.Errorf("after access-restored, empty branch: %q/%+v, want branch-conflict/retry", st.Blocker.Code, st.Next)
 	}
 }

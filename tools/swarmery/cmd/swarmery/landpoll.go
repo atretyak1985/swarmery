@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/api"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/credstore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/landpoll"
@@ -78,7 +79,30 @@ func newLandPoller(db *sql.DB, runRoot func(phaseID int64) (string, error), revi
 		OnAuthExpired: api.MarkVcsAuthExpired,
 		Logf:          log.Printf,
 		PlanReview:    review,
+		AccessNeeds:   phaseAccessNeeds{db: db},
 	}
+}
+
+// phaseAccessNeeds is the poller's AccessNeeds over phaserun: the open external
+// needs of access-error stops, and the provider's mark — which answers the stop
+// access-restored when it closes the last need.
+type phaseAccessNeeds struct{ db *sql.DB }
+
+func (a phaseAccessNeeds) OpenExternalNeeds() ([]landpoll.ExternalNeed, error) {
+	open, err := phaserun.OpenExternalNeeds(a.db)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]landpoll.ExternalNeed, 0, len(open))
+	for _, n := range open {
+		out = append(out, landpoll.ExternalNeed{DecisionRowID: n.DecisionRowID, TaskID: n.TaskID, PhaseID: n.PhaseID,
+			Index: n.Index, Ref: n.Ref})
+	}
+	return out, nil
+}
+
+func (a phaseAccessNeeds) ResolveExternalNeed(n landpoll.ExternalNeed, at time.Time) (bool, error) {
+	return phaserun.MarkNeedByProvider(a.db, n.DecisionRowID, n.Index, n.Ref, at)
 }
 
 // runLandpoll runs pass first after start, then every interval, until ctx ends.

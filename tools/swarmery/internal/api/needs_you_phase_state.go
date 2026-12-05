@@ -32,6 +32,7 @@ const needsYouPhaseKind = "phase"
 // waits on the operator. running, deps and not-started wait on a run (or its
 // dependencies), done on nothing.
 var needsYouPhaseCodes = map[string]bool{
+	phasestate.CodeAccessMissing:  true,
 	phasestate.CodeDecisionOpen:   true,
 	phasestate.CodeVerifyFailed:   true,
 	phasestate.CodeBranchConflict: true,
@@ -45,6 +46,7 @@ var needsYouPhaseCodes = map[string]bool{
 // item's preview for a client that does not render the code (and the filter's
 // text); the web says the reason itself, from the code, in the active locale.
 var needsYouPhaseReasons = map[string]string{
+	phasestate.CodeAccessMissing:  "The run needs access only you can restore",
 	phasestate.CodeDecisionOpen:   "A decision is waiting for your answer",
 	phasestate.CodeVerifyFailed:   "Verification failed — retry the phase",
 	phasestate.CodeBranchConflict: "The run branch stands in the way of a retry",

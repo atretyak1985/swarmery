@@ -45,6 +45,9 @@ func TestPromptStopGolden(t *testing.T) {
 		"When a trigger fires, STOP: write the kind: stop block with exactly two options, then end with PHASE BLOCKED: <trigger>.",
 		"`trigger` is one of out-of-scope, protected-path, access-error, criterion-impossible",
 		"the id `allow-add-to-scope`",
+		"For access-error, also list under `needs:` every action a human has to take",
+		"  - kind: external\n    label: <what must merge first>\n    ref: <https URL of the change request>\n",
+		"Never ask for credentials and never propose a workaround",
 		"- D-2 (recommended, no operator answer): Which backoff? → exponential\n",
 		"- Decision D-5: allow-add-to-scope (Let me edit the writer test) — answers your earlier stop (protected-path): The retry criterion needs pkg/export/writer_test.go, which the guard protects.\n",
 	} {
@@ -103,5 +106,17 @@ func TestDecisionsNoteWithoutRecommendation(t *testing.T) {
 	guard := DecisionsNote(nil, []store.Decision{{DecisionID: "D-4", Source: "stop", Status: "decided", Question: "Allow or reject?", Answer: "reject", GuardJSON: "{}"}})
 	if !strings.Contains(guard, "- Decision D-4: reject — answers: Allow or reject?") {
 		t.Fatalf("guard decision note = %q", guard)
+	}
+}
+
+// An access-restored answer reaches the next run's prompt whole: what the
+// operator did, with the operator-check's note.
+func TestDecisionsNoteCarriesAccessRestoredNotes(t *testing.T) {
+	answer := "access-restored: login «AWS SSO» done; check «max_connections on prod»: 500, engine 16.4; external «PR 114» merged"
+	got := DecisionsNote(nil, []store.Decision{{DecisionID: "D-3", Source: store.DecisionSourceStop, Status: store.DecisionDecided,
+		Question: "prod DB unreachable", Answer: answer,
+		GuardJSON: `{"stop":{"trigger":"access-error","reason":"prod DB unreachable","options":[]}}`}})
+	if want := "- Decision D-3: " + answer + " — answers your earlier stop (access-error): prod DB unreachable\n"; !strings.Contains(got, want) {
+		t.Fatalf("DecisionsNote = %q, want it to carry %q", got, want)
 	}
 }

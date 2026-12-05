@@ -46,7 +46,31 @@ type StopPayload struct {
 	Paths []string `json:"paths,omitempty"`
 	// Flags are the block's lints (mdfence.LintStop*), shown to the operator.
 	Flags []string `json:"flags,omitempty"`
+	// Needs are what an access-error stop says the operator has to do (the
+	// block's vetted `needs:`), each with whether — and how — it was done
+	// (access_needs.go). Marking the last one answers the decision
+	// access-restored.
+	Needs []AccessNeed `json:"needs,omitempty"`
 }
+
+// AccessNeed is one `needs:` entry of an access-error stop as stored on its
+// decision: the agent's vetted entry plus its done state. Command is text the
+// operator runs themself — the daemon never executes it.
+type AccessNeed struct {
+	Kind    string `json:"kind"` // mdfence.StopNeedLogin | StopNeedOperatorCheck | StopNeedExternal
+	Label   string `json:"label"`
+	Command string `json:"command,omitempty"`
+	Ref     string `json:"ref,omitempty"`
+	// DoneAt is when the need was marked done (RFC3339); "" while it is open.
+	DoneAt string `json:"doneAt,omitempty"`
+	// DoneBy is who closed it: NeedDoneByOperator or NeedDoneByProvider.
+	DoneBy string `json:"doneBy,omitempty"`
+	// Note is what the operator saw — required for an operator-check.
+	Note string `json:"note,omitempty"`
+}
+
+// Done reports whether the need was marked done.
+func (n AccessNeed) Done() bool { return n.DoneAt != "" }
 
 // HasOption reports whether the stop offers option id.
 func (p *StopPayload) HasOption(id string) bool {
@@ -209,6 +233,7 @@ func (s *Service) raiseStopDecision(phaseID int64, info phaseInfo, st *mdfence.S
 	}
 	rec := stopRecord{GuardResult: guard, Stop: &StopPayload{
 		Trigger: st.Trigger, Reason: st.Reason, Options: stopOptions(st.Options, guard), Paths: paths, Flags: flags,
+		Needs: s.carryNeeds(info.WorkspaceTaskID, phaseID, st.Needs),
 	}}
 	raw, err := json.Marshal(rec)
 	if err != nil {
@@ -294,6 +319,16 @@ func answerStopDecision(db *sql.DB, d store.Decision, rec stopRecord, docPath st
 		return store.Decision{}, fmt.Errorf("%w %q (want one of %s)", ErrDecisionBadOption, ans.Option, strings.Join(want, ", "))
 	}
 
+	return writeStopAnswer(db, d, rec, docPath, opt, answer, now)
+}
+
+// writeStopAnswer records answer to the stop decision d — the operator's (opt is
+// the chosen option id) or the daemon's access-restored one: the `D-n` line under
+// the doc's `## Decisions` (and, for allow-add-to-scope, the guard's `allow:`
+// list), written under the doc's own lock BEFORE the row is stamped decided, so a
+// failed doc write leaves the decision open. The caller holds answerMu.
+func writeStopAnswer(db *sql.DB, d store.Decision, rec stopRecord, docPath, opt, answer string, now time.Time) (store.Decision, error) {
+	st := rec.Stop
 	if err := rewriteDoc(docPath, func(body string) (string, error) {
 		doc := wsingest.AppendPhaseDecision(body,
 			wsingest.FormatPhaseDecisionLine(d.Seq, stopSource(st.Trigger), d.Question, answer))

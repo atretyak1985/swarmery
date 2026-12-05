@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
@@ -206,6 +207,42 @@ func TestLoadFacts_StopDecision(t *testing.T) {
 	}
 	if st.Blocker.Params["trigger"] != "protected-path" || st.Blocker.Params["question"] != "needs a/x.go" {
 		t.Errorf("params = %v", st.Blocker.Params)
+	}
+}
+
+// An access-error stop with needs loads them in order, done state included, and
+// derives access-missing with restore-access; the agent's options ride along.
+func TestLoadFacts_AccessStopNeeds(t *testing.T) {
+	f := newFixture(t, "/repo")
+	id := f.phase(t, 1, "[]", 3, 1)
+	f.ran(t, id, "blocked", "")
+	guard := `{"stop":{"trigger":"access-error","reason":"prod DB unreachable","options":[
+			{"id":"wait-for-access","label":"I will restore it","consequence":"c"},
+			{"id":"drop-checks","label":"Skip","consequence":"c"}],
+		"needs":[{"kind":"login","label":"AWS SSO","command":"aws sso login","doneAt":"2026-12-01T11:00:00Z","doneBy":"operator"},
+			{"kind":"operator-check","label":"max_connections"}]}}`
+	mustExec(t, f.db, `INSERT INTO phase_decisions (workspace_task_id, decision_id, seq, source, question, status,
+		option_ids_json, phase_id, created_at, guard_json)
+		VALUES (?, 'D-2', 2, 'stop', 'prod DB unreachable', 'undecided', '["wait-for-access","drop-checks"]', ?, '2026-12-01T10:30:00Z', ?)`,
+		f.taskID, id, guard)
+
+	got, err := LoadFacts(f.db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Need{
+		{Index: 0, Kind: "login", Label: "AWS SSO", Command: "aws sso login", Done: true, DoneBy: "operator"},
+		{Index: 1, Kind: "operator-check", Label: "max_connections"},
+	}
+	if d := got.Decision; d == nil || d.Trigger != "access-error" || !reflect.DeepEqual(d.Needs, want) {
+		t.Fatalf("decision = %+v", got.Decision)
+	}
+	st := Derive(got)
+	if st.Blocker.Code != CodeAccessMissing || st.Next.ID != ActionRestoreAccess || !st.Next.Enabled {
+		t.Fatalf("state = %q/%+v", st.Blocker.Code, st.Next)
+	}
+	if !reflect.DeepEqual(st.Next.Needs, want) || len(st.Next.Options) != 2 || st.Blocker.Params["needsOpen"] != 1 {
+		t.Errorf("next = %+v, params %v", st.Next, st.Blocker.Params)
 	}
 }
 
