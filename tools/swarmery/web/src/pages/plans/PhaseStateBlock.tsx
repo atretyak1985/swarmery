@@ -329,6 +329,7 @@ export function PhaseStateBlock({
       if (options.length > 0) {
         return (
           <DecisionAnswer
+            key={decisionId}
             taskId={taskId}
             phaseId={phaseId}
             decisionId={decisionId}

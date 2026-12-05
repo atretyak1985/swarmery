@@ -79,13 +79,16 @@ export function usePhaseDecisionAnswer(
     });
   }
 
-  const own = picked === OWN_ANSWER;
+  // A pick that is no longer one of the choices (the options changed under a
+  // mounted form) counts as no pick, so it can never be sent.
+  const current = picked !== null && choices.some((c) => c.id === picked) ? picked : null;
+  const own = current === OWN_ANSWER;
   const text = note.trim();
-  const payload = picked === null || (own && text === '') ? null : { option: picked, note: text };
+  const payload = current === null || (own && text === '') ? null : { option: current, note: text };
 
   return {
     choices,
-    picked,
+    picked: current,
     pick: setPicked,
     note,
     setNote: (next) => setNoteRaw(next.slice(0, DECISION_NOTE_MAX)),
