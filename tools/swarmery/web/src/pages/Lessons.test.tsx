@@ -134,7 +134,7 @@ describe('Lessons — review-sourced candidates', () => {
     const review = card(reviewLesson.title);
     expect(within(review).getByText('review')).toBeTruthy();
     const link = within(review).getByRole('link', { name: 'R1-3 · Phase 5 — Plans review UI' });
-    expect(link.getAttribute('href')).toBe('/p/swarmery/plans/2026-10-09-phase-landing-repo-provider/phase/5/review');
+    expect(link.getAttribute('href')).toBe('/p/swarmery/plans/2026-10-09-phase-landing-repo-provider/phase/5');
     expect(link.getAttribute('title')).toContain('tools/swarmery/internal/api/vcs.go:84');
     // An id the API could not resolve stays text.
     expect(within(review).getByText('finding:99', { exact: false })).toBeTruthy();

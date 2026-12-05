@@ -4333,6 +4333,102 @@ export interface PhaseDiagnosis {
   agentMessage: PhaseAgentMessage | null;
 }
 
+/** The one blocker/action codes (Go internal/phasestate) — a closed vocabulary;
+ *  an unknown string (a newer daemon) renders through phaseStateCopy's fallback. */
+export type PhaseStateBlockerCode =
+  | 'running'
+  | 'decision-open'
+  | 'deps'
+  | 'verify-failed'
+  | 'branch-conflict'
+  | 'already-landed'
+  | 'not-pushed'
+  | 'pr-open'
+  | 'manual-open'
+  | 'not-started'
+  | 'done';
+
+export type PhaseStateActionId =
+  | 'run'
+  | 'retry'
+  | 'answer-decision'
+  | 'push-pr'
+  | 'open-pr'
+  | 'merge-pr'
+  | 'close-phase'
+  | 'manual-tick'
+  | 'wait';
+
+export type PhaseStateWaitCode = 'executor-running' | 'settling' | 'ci-pending';
+
+/** One answer `answer-decision` offers (phasestate.Option). `label` is "" for
+ *  the daemon's own guard/review options (the UI labels them); non-empty for
+ *  an agent-declared stop's own wording. */
+export interface PhaseStateOption {
+  id: string;
+  label?: string;
+  /** `keeps-branch` | `drops-branch`, "" when the answer does not touch one. */
+  consequence?: string;
+}
+
+export interface PhaseStateWait {
+  code: PhaseStateWaitCode | string;
+}
+
+/** The one action the operator does next (phasestate.Action); absent ⇔ the
+ *  phase is done. */
+export interface PhaseStateAction {
+  id: PhaseStateActionId | string;
+  enabled: boolean;
+  waitingFor?: PhaseStateWait;
+  /** Where the action happens off the dashboard: `merge-pr`'s change request,
+   *  or a plan decision's planning turn. */
+  href?: string;
+  options?: PhaseStateOption[];
+}
+
+/** One reason the phase is not moving (phasestate.Blocker). */
+export interface PhaseStateBlocker {
+  code: PhaseStateBlockerCode | string;
+  params?: Record<string, unknown>;
+  /** ISO timestamp this blocker started to hold, when known. */
+  since?: string;
+}
+
+/** What the last run did, for the phase's narrative (phasestate.Story). */
+export interface PhaseStateStory {
+  runOutcome: PhaseRunOutcome;
+  /** null when the run's baseline was never measured. */
+  criteriaBefore: number | null;
+  criteriaAfter: number;
+  criteriaTotal: number;
+  agentMessage: PhaseAgentMessage | null;
+  /** How many attempts the phase guard refused during the run. */
+  guardBlocks: number;
+  /** How many runs the phase has had. */
+  runs: number;
+}
+
+/** The graders' answers about the work (phasestate.Checks). `''` ⇔ never graded. */
+export interface PhaseStateChecks {
+  verifyVerdict: PhaseVerifyVerdict | '';
+  verifyDetail: string;
+  reviewVerdict: PhaseVerifyVerdict | '';
+  /** Review findings no later round resolved. */
+  reviewFindings: number;
+}
+
+/** The one answer per phase — GET/POST …/phases/{id}/state|close (Go
+ *  internal/phasestate.PhaseState). Replaces the per-surface derivations
+ *  (reviewNextStep.ts, the run-outcome diagnosis modal's blockerGuide.ts). */
+export interface PhaseState {
+  blocker: PhaseStateBlocker;
+  next: PhaseStateAction | null;
+  others: PhaseStateBlocker[];
+  story: PhaseStateStory;
+  checks: PhaseStateChecks;
+}
+
 /** One epic phase — mirrors epicPhaseDTO in internal/api/epics.go. */
 /** Go: phaseModelUseDTO — one model a phase run actually used, and how many
  * assistant turns it carried. The count is what makes the list readable: "42

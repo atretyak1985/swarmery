@@ -132,7 +132,7 @@ describe('buildFeed', () => {
     });
   });
 
-  it('tells a phase run once, as the phase, and opens its runs', () => {
+  it('tells a phase run once, as the phase, and opens the phase (plan phase 5: runs tab dropped)', () => {
     const events = buildFeed(
       inputs({
         sessions: [session(7, { sessionUuid: 'run-1', status: 'active', endedAt: iso(0.1) })],
@@ -151,7 +151,7 @@ describe('buildFeed', () => {
       ['Phase 4 of Rate limiter finished', 'done'],
       ['Phase 6 of Rate limiter stopped with nothing done', 'stopped'],
     ]);
-    expect(events[0]?.to).toBe('/p/orders-api/plans/plan-1/phase/3/runs');
+    expect(events[0]?.to).toBe('/p/orders-api/plans/plan-1/phase/3');
   });
 
   it('names what became of a session and sorts newest first', () => {

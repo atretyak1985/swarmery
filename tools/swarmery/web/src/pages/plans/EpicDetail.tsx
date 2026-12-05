@@ -61,7 +61,6 @@ export function EpicDetail({
   planRunBusy,
   onRunPlan,
   onCancelPlanRun,
-  onOpenOutcome,
   terms,
 }: {
   epic: Epic;
@@ -106,10 +105,8 @@ export function EpicDetail({
   planRunBusy: boolean;
   onRunPlan: (agent: string, mode: PlanRunMode) => void;
   onCancelPlanRun: () => void;
-  /** Open the run-diagnosis modal for a phase id. */
-  onOpenOutcome: (phaseId: number) => void;
   /** The project's code-host vocabulary (GET /api/projects/{id}/vcs), null
-   * until it loads — the Review tab then uses the terms its own response carries. */
+   * until it loads — the state block then uses the terms its own response carries. */
   terms: ProviderTerms | null;
 }): JSX.Element {
   const { t } = useLingui();
@@ -321,7 +318,6 @@ export function EpicDetail({
               onCancelRun={() => onCancelRun(detail.phase.id)}
               reverify={reverify}
               onReverify={onReverify}
-              onOpenOutcome={() => onOpenOutcome(detail.phase.id)}
               onDocChanged={onDocChanged}
               revisions={revisions}
               onOpenRevisions={() => onOpenPlan('revisions')}
@@ -361,29 +357,28 @@ export function EpicDetail({
               phaseHref={phaseHref}
             />
           )}
-          {/* Mounted through a phase's other tabs: the operator's pick of the slice
-              belongs to the plan and has to outlive them. */}
-          <div hidden={onPhasePage && detail.tab !== 'runs'}>
+          {/* The plan's own session list: a phase's state block (plan phase 5)
+              now carries its own runs, so this stays plan-level only. */}
+          <div hidden={onPhasePage}>
             <PlanSessions
               epic={epic}
               activePhaseId={detail?.kind === 'phase' ? detail.phase.id : null}
               sessions={sessions}
               err={sessionsErr}
             />
-            {/* "Перевідкрити…" (D-31): one action at the bottom of the Runs tab,
-                below the cards it reopens — not inside the panel above them. */}
-            {detail?.kind === 'phase' && (
-              <PhaseReopens
-                taskId={epic.taskId}
-                phaseId={detail.phase.id}
-                reopens={detail.phase.reopens ?? []}
-                canReopen={
-                  phaseStatus(detail.phase, resolvedSeqs) === 'done' && detail.phase.runState !== 'running'
-                }
-                onReopened={onDocChanged}
-              />
-            )}
           </div>
+          {/* "Перевідкрити…" (D-31): always reachable on a phase page, below
+              whichever tab is open — not gated to a tab the phase page no
+              longer has. */}
+          {detail?.kind === 'phase' && (
+            <PhaseReopens
+              taskId={epic.taskId}
+              phaseId={detail.phase.id}
+              reopens={detail.phase.reopens ?? []}
+              canReopen={phaseStatus(detail.phase, resolvedSeqs) === 'done' && detail.phase.runState !== 'running'}
+              onReopened={onDocChanged}
+            />
+          )}
         </div>
       </div>
 

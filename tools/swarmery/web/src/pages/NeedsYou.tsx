@@ -199,7 +199,7 @@ function PermissionDecision({ ctx, request }: { ctx: CardContext; request: Permi
   const tool = item.toolName;
   const tier = gateTier(item, request);
   const localOnly = tier === 'destructive';
-  const stallTo = item.stall !== undefined ? phaseHref(item, 'runs') : null;
+  const stallTo = item.stall !== undefined ? phaseHref(item, 'story') : null;
   const projectId = ctx.projectId;
   const canRule = !localOnly && request !== null && projectId !== undefined;
 
@@ -607,7 +607,7 @@ function PhaseDecision({ ctx }: { ctx: CardContext }): JSX.Element | null {
   const decision = item.decision;
   if (decision === undefined) return null;
 
-  const reviewTo = phaseHref(item, 'review');
+  const reviewTo = phaseHref(item, 'story');
   const typed = text.trim();
   const isStop = isStopDecision(decision);
   const options = decision.options;
@@ -799,7 +799,7 @@ function AwaitingMerge({ ctx }: { ctx: CardContext }): JSX.Element {
       title={itemTitle(item)}
       body={item.preview}
       label={t`open review`}
-      to={phaseHref(item, 'review')}
+      to={phaseHref(item, 'story')}
       {...(prUrl === null
         ? {}
         : { link: { label: t`open PR ↗`, onClick: () => window.open(prUrl, '_blank', 'noopener,noreferrer') } })}
@@ -1026,7 +1026,7 @@ function Decision({ ctx, request }: { ctx: CardContext; request: PermissionReque
           title={itemTitle(item)}
           body={item.preview}
           label={t`open phase`}
-          to={phaseHref(item, 'runs')}
+          to={phaseHref(item, 'story')}
         />
       );
     case 'phase_decision':

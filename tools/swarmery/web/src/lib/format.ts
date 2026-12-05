@@ -100,7 +100,7 @@ export function fmtSpan(startIso: string, endIso: string | null): string {
 /** Compact elapsed time since `fromIso` as of `now` → "42s" / "7m 03s" / "2h 14m".
  * Denser than fmtSpan (no spaces around the unit) because it rides inside the
  * run chips, and it takes `now` explicitly so a ticking clock drives re-renders.
- * Lives here rather than in Plans.tsx so RunOutcomeModal can reuse it without
+ * Lives here rather than in Plans.tsx so any component can reuse it without
  * importing a page (which would close an import cycle). */
 export function fmtElapsed(fromIso: string, now: number): string {
   const s = Math.max(0, Math.floor((now - Date.parse(fromIso)) / 1000));

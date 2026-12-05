@@ -7,11 +7,11 @@
 // nothing else holds. The daemon refuses (409) and names the branch, the commit
 // count and the base the count was measured against.
 //
-// Why a sibling of RunOutcomeModal rather than a prop on it: that modal is a
-// PHASE diagnosis, built around GET /phases/{id}/diagnosis. A plan has no
-// diagnosis endpoint, so reusing it would mean making its only data source
-// optional and every section conditional. This modal has one input — the
-// structured 409 — and no fetch on open.
+// Why its own modal rather than a prop on the phase state block: that block is
+// a PHASE answer, built around GET /phases/{id}/state. A plan has no such
+// endpoint, so reusing it would mean making its only data source optional and
+// every section conditional. This modal has one input — the structured 409 —
+// and no fetch on open.
 //
 // Two things it deliberately does NOT do:
 //   • run git. "Keep the work" prints the exact commands and stops. A merge is a
