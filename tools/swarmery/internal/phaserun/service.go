@@ -1671,7 +1671,29 @@ const blockedSentinel = "PHASE BLOCKED"
 //
 // Returns the run_state to stamp; the caller stamps it, because stamping is also
 // what every other exit path does and the two must stay in one place.
+//
+// A run that ends `blocked` or `partial` gets one more look (decision D-4,
+// autoland.go): when every criterion it left open and unmarked is worded as a
+// landing step it could never take, those criteria are marked `[LAND]` with an
+// `(auto: land)` D-n and the run settles `done`. The doc is copied back once more
+// first — a continuation that failed to start or timed out returns here without
+// the loop's own copy-back, and the pass must judge what the executor wrote.
 func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func()) (state, detail string) {
+	state, detail = s.settleLoop(ctx, phaseID, info, spec, budget, returnDocNow)
+	if state != "blocked" && state != "partial" {
+		return state, detail
+	}
+	returnDocNow()
+	if st, d, ok := s.settleAutoLand(phaseID, info, spec.SessionUUID); ok {
+		log.Printf("phaserun: phase=%d uuid=%s %s → done after the auto-[LAND] pass (was: %s)",
+			phaseID, spec.SessionUUID, state, detail)
+		return st, d
+	}
+	return state, detail
+}
+
+// settleLoop is settle's completion loop proper (see settle).
+func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func()) (state, detail string) {
 	// D1 ground truth (phase 9.3): what a continuation achieved, recorded
 	// against the decision taken just before it. No-op without a classifier.
 	d1 := s.Decide.Tracker()

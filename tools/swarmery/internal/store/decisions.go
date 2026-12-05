@@ -266,6 +266,43 @@ func upsertPhaseDecision(q Querier, source string, taskID, phaseID int64, questi
 	return got, true, err
 }
 
+// InsertAutoDecision records a decision the DAEMON took on its own for one
+// phase — the run's auto-[LAND] pass (phaserun/autoland.go, decision D-4): a new
+// row continuing the task's D-n sequence (MAX(seq)+1), source 'stop' (the
+// closed set migration 0122 CHECKs has no 'auto'; the doc line says `(auto:
+// land)`), cheap to change and ALREADY decided with answer — it never holds a
+// phase and never waits for the operator, who reverts it from the Criteria tab.
+func InsertAutoDecision(q Querier, taskID, phaseID int64, question, answer, now string) (Decision, error) {
+	var seq int
+	if err := q.QueryRow(`SELECT COALESCE(MAX(seq), 0) + 1 FROM phase_decisions WHERE workspace_task_id = ?`,
+		taskID).Scan(&seq); err != nil {
+		return Decision{}, err
+	}
+	res, err := q.Exec(`
+		INSERT INTO phase_decisions
+			(workspace_task_id, decision_id, seq, source, question, cost, status,
+			 answer, option_ids_json, phase_id, created_at, decided_at, guard_json)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, '{}')`,
+		taskID, DecisionID(seq), seq, DecisionSourceStop, question, DecisionCostCheap,
+		DecisionDecided, answer, phaseID, now, now)
+	if err != nil {
+		return Decision{}, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return Decision{}, err
+	}
+	return GetDecision(q, id)
+}
+
+// DeleteDecision removes one phase_decisions row by its primary key: the undo
+// of InsertAutoDecision when the doc write it was minted for failed, so no D-n
+// exists that the doc never names.
+func DeleteDecision(q Querier, id int64) error {
+	_, err := q.Exec(`DELETE FROM phase_decisions WHERE id = ?`, id)
+	return err
+}
+
 // GetDecision reads one phase_decisions row by its primary key.
 func GetDecision(q Querier, id int64) (Decision, error) {
 	return scanDecision(q.QueryRow(`SELECT `+decisionCols+` FROM phase_decisions WHERE id = ?`, id).Scan)
