@@ -76,24 +76,12 @@ export function phaseHeldByDecision(item: NeedsYouItem): boolean {
   return item.kind === 'phase' && item.state?.blocker.code === 'decision-open';
 }
 
-// Landing steps (push, PR, merge, close, a branch in the way) are taken on the
-// phase's Review tab, a hand check on Criteria.
-const PHASE_TABS: Partial<Record<PhaseStateCode, PhaseTab>> = {
-  'branch-conflict': 'review',
-  'already-landed': 'review',
-  'not-pushed': 'review',
-  'pr-open': 'review',
-  'manual-open': 'criteria',
-};
-
-/** The phase tab that holds the item's action. A decision answers on Review
- *  (guard stop, review decision) or on Story, whose decision rows link to the
- *  planning turn of a plan decision; any other blocker opens on Story. */
+/** The phase tab that holds the item's action. Every action — a decision, a
+ *  landing step, a branch in the way — lives in the phase's state block, which
+ *  heads every tab, so it opens on Story; only a hand check opens on Criteria,
+ *  where its box is ticked. */
 export function phaseItemTab(item: NeedsYouItem): PhaseTab {
-  const blocker = item.state?.blocker;
-  if (blocker === undefined) return 'story';
-  if (blocker.code === 'decision-open') return blocker.params?.source === 'plan' ? 'story' : 'review';
-  return PHASE_TABS[blocker.code] ?? 'story';
+  return item.state?.blocker.code === 'manual-open' ? 'criteria' : 'story';
 }
 
 /**

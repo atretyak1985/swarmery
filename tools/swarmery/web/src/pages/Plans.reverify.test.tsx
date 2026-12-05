@@ -10,13 +10,14 @@
 //   - it reads `verifying…` and is disabled while the POST is in flight and
 //     while the server reports `verifyRunning`;
 //   - a refusal's message lands in the page's run-error strip, verbatim;
-//   - the detail panel's Story card and Runs tab offer the same action.
+//   - the detail panel offers the same action on every tab, the actions bar
+//     being outside the tab-dependent body (plan phase 5).
 //
 // Runs with the rest of the web suite: `npm test`. On its own:
 // `npx vitest run src/pages/Plans.reverify.test.tsx`. web/tsconfig.json
 // EXCLUDES *.test.tsx — treat the types here as documentation.
 
-import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '../test/render';
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '../test/render';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Epic, EpicPhase } from '../api/types';
@@ -260,29 +261,9 @@ describe('Verify again — phase row', () => {
   });
 });
 
-describe('Verify again — run diagnosis modal', () => {
-  // The modal gets the page's action, not a second implementation: pressing it
-  // there is the same POST the row makes.
-  it('the unverified blocker fires the page hook and the modal closes', async () => {
-    epics = [epic([phase({ runOutcome: 'partial' })])];
-    render(<PlansAt path={LIST} />);
-    await openRow();
-    fireEvent.click(await screen.findByRole('tab', { name: /^Runs/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'ran · 3/3' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Phase run diagnosis' });
-    await within(dialog).findByText('the grade never landed');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Verify again' }));
-    await waitFor(() => {
-      expect(verifyCalls()).toHaveLength(1);
-    });
-    expect(verifyCalls()[0]?.url).toBe('/api/epics/77/phases/11/verify');
-    expect(screen.queryByRole('dialog', { name: 'Phase run diagnosis' })).toBeNull();
-  });
-});
-
 describe('Verify again — detail panel', () => {
-  it('Runs tab offers it beside the primary and POSTs …/verify', async () => {
-    render(<PlansAt path={`${LIST}/phase/1/runs`} />);
+  it('offers it beside the primary and POSTs …/verify', async () => {
+    render(<PlansAt path={`${LIST}/phase/1/criteria`} />);
     const btn = await screen.findByRole('button', { name: 'Verify again' });
     fireEvent.click(btn);
     await waitFor(() => {
@@ -296,9 +277,9 @@ describe('Verify again — detail panel', () => {
     expect(await screen.findByRole('button', { name: 'Verify again' })).toBeTruthy();
   });
 
-  it('Runs tab offers nothing when canReverify is false', async () => {
+  it('offers nothing when canReverify is false', async () => {
     epics = [epic([phase({ canReverify: false })])];
-    render(<PlansAt path={`${LIST}/phase/1/runs`} />);
+    render(<PlansAt path={`${LIST}/phase/1/criteria`} />);
     await screen.findByRole('button', { name: /run this phase now|Run phase|Retry run/ });
     expect(screen.queryByRole('button', { name: 'Verify again' })).toBeNull();
   });

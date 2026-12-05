@@ -403,14 +403,12 @@ describe('SC-9 — every selection is a real anchor with its canonical href', ()
   });
 
   it('PhasePanel tabs link to their panel URLs', async () => {
-    mount(`${BASE}/${B.externalId}/phase/2/runs?scope=swarmery`);
+    mount(`${BASE}/${B.externalId}/phase/2?scope=swarmery`);
     const d = await screen.findByRole('region', { name: 'Beta 2' });
     const href = (name: RegExp): string | null => within(d).getByRole('tab', { name }).getAttribute('href');
     expect(href(/^Story/)).toBe(`${BASE}/${B.externalId}/phase/2?scope=swarmery`);
     expect(href(/^Criteria/)).toBe(`${BASE}/${B.externalId}/phase/2/criteria?scope=swarmery`);
-    expect(href(/^Runs/)).toBe(`${BASE}/${B.externalId}/phase/2/runs?scope=swarmery`);
     expect(href(/^Plain words/)).toBe(`${BASE}/${B.externalId}/phase/2/plain?scope=swarmery`);
-    expect(href(/^Review/)).toBe(`${BASE}/${B.externalId}/phase/2/review?scope=swarmery`);
     expect(href(/^Report/)).toBe(`${BASE}/${B.externalId}/phase/2/report?scope=swarmery`);
     // Edit is an action on the tabs line; its URL stays.
     expect(within(d).queryByRole('tab', { name: /^Edit/ })).toBeNull();
@@ -581,10 +579,11 @@ describe('SC-11 — document.title names the open state', () => {
     });
 
     await act(async () => {
+      // `runs` is a retired tab (plan phase 5); it falls back to the default.
       await r.navigate(`${BASE}/${B.externalId}/phase/3/runs`);
     });
     await waitFor(() => {
-      expect(document.title).toBe('Runs · Phase 3 — Beta · swarmery project — Swarmery');
+      expect(document.title).toBe('Story · Phase 3 — Beta · swarmery project — Swarmery');
     });
 
     await act(async () => {

@@ -3,9 +3,9 @@
 // Where the phase page sends the operator to answer what holds the phase. The
 // Needs you queue lists a phase only as a link back into it (needs-you-from-
 // phasestate, phase 4), so every "answer" on the phase page — the blocker
-// banner, the head's action, the Story tab's decision row — must lead to the
-// tab that holds the form: Review for a guard stop or a review decision. A link
-// to /needs-you would loop: the queue row only returns here.
+// banner, the head's action — must lead to the tab that holds the form: Story,
+// headed by the phase's state block, for a guard stop or a review decision. A
+// link to /needs-you would loop: the queue row only returns here.
 //
 // Runs with the rest of the web suite: `npm test`. On its own:
 // `npx vitest run src/pages/plans/PhaseDetailPanel.answer.test.tsx`.
@@ -150,7 +150,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const REVIEW = `${LIST}/phase/1/review`;
+const STORY = `${LIST}/phase/1`;
 
 /** No "answer" link on the page leads to the Needs you queue. (The plan head's
  *  "N phases wait on a decision" banner may: it lists several phases.) */
@@ -164,33 +164,32 @@ function noNeedsYouLinks(): void {
 }
 
 describe('phase page — where an open decision is answered', () => {
-  it('a guard stop: banner, head action and Story row all lead to the Review tab', async () => {
+  it('a guard stop: the banner leads to Story, and from another tab so does the head action', async () => {
     epics = [epic([phase({ guardDecision: STOP })])];
-    render(<PlansAt path={`${LIST}/phase/1/story`} />);
+    render(<PlansAt path={`${LIST}/phase/1/criteria`} />);
     const banner = await screen.findByRole('link', { name: /the guard stop waits on your answer/ });
-    expect(banner.getAttribute('href')).toBe(REVIEW);
+    expect(banner.getAttribute('href')).toBe(STORY);
     expect(banner.textContent).toContain('answer it →');
     expect(banner.textContent).not.toContain('Needs you');
-    expect(screen.getByRole('link', { name: 'answer it' }).getAttribute('href')).toBe(REVIEW);
-    // The Story tab's decision row.
-    expect(screen.getByRole('link', { name: /^answer it →$/ }).getAttribute('href')).toBe(REVIEW);
+    expect(screen.getByRole('link', { name: 'answer it' }).getAttribute('href')).toBe(STORY);
     noNeedsYouLinks();
   });
 
-  it('a review decision: banner and head action lead to the Review tab', async () => {
+  it('a review decision: banner and head action lead to Story', async () => {
     epics = [epic([phase({ reviewDecision: { ...STOP, trigger: undefined, freeText: false } })])];
-    render(<PlansAt path={`${LIST}/phase/1/story`} />);
+    render(<PlansAt path={`${LIST}/phase/1/criteria`} />);
     const banner = await screen.findByRole('link', { name: /the phase waits on your answer/ });
-    expect(banner.getAttribute('href')).toBe(REVIEW);
-    expect(screen.getByRole('link', { name: 'answer it' }).getAttribute('href')).toBe(REVIEW);
+    expect(banner.getAttribute('href')).toBe(STORY);
+    expect(screen.getByRole('link', { name: 'answer it' }).getAttribute('href')).toBe(STORY);
     noNeedsYouLinks();
   });
 
-  it('on the Review tab itself the head action is left out', async () => {
+  it('on Story itself the head action is left out and the stop row is not a link', async () => {
     epics = [epic([phase({ guardDecision: STOP })])];
-    render(<PlansAt path={REVIEW} />);
+    render(<PlansAt path={STORY} />);
     await screen.findByRole('link', { name: /the guard stop waits on your answer/ });
     await waitFor(() => expect(screen.queryByRole('link', { name: 'answer it' })).toBeNull());
+    expect(screen.queryByRole('link', { name: /^answer it →$/ })).toBeNull();
     noNeedsYouLinks();
   });
 });

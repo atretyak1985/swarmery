@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { markPlanCriterion, RUN_CONFLICT_HINTS, runEpicPhase, type PhaseRunBranchError } from './api';
-import { isRunNote } from './components/RunOutcomeModal';
+import { isRunNote } from './pages/plans/phaseStateCopy';
 
 function respond(status: number, body: unknown): void {
   vi.stubGlobal(

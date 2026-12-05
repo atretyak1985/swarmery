@@ -6,7 +6,6 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { togglePlanCheckbox } from '../../api';
-import { phaseGuard } from '../../api/guard';
 import type { DecisionHoldRef, Epic, EpicPhase, PlanRevision, ProviderTerms, Session } from '../../api/types';
 import { BlockerBanner } from '../../components/place/DetailHeader';
 import { actionClass } from '../../components/place/PageDetail';
@@ -17,13 +16,10 @@ import { Markdown } from '../../lib/markdown';
 import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
 import { useProjectWorkspace } from '../../workspace/ProjectContext';
-import { REVIEW_VERDICT_UI } from '../inbox/inboxModel';
 import { CriterionLint } from './CriterionLint';
 import { ForecastStory } from './ForecastStory';
 import { ForecastSection, forecastsOf, RailSection } from './ForecastVsActual';
-import { graderInputsSummary, sameGraderModel } from './graderInputs';
 import { LandCriterionAction } from './LandCriterionAction';
-import { hasReviewTab, showsReviewTab } from './landingModel';
 import { runSpan, STAGE_TONE } from './PhaseLedger';
 import {
   phaseCost,
@@ -35,15 +31,8 @@ import {
   stageLabel,
 } from './phaseLedgerModel';
 import { PhaseCard } from './PhaseCard';
-import {
-  isUnresolvedOutcome,
-  phaseChip,
-  ReverifyButton,
-  RunCompletedChip,
-  RunOutcomeChip,
-} from './phaseChips';
+import { isUnresolvedOutcome, ReverifyButton } from './phaseChips';
 import { PhasePanel } from './PhasePanel';
-import { PhaseReview } from './PhaseReview';
 import {
   DocModelChip,
   type PhaseRunEffort,
@@ -52,6 +41,7 @@ import {
   PhaseRunModelPicker,
   RunModelChip,
 } from './PhaseRunPickers';
+import { PhaseStateBlock } from './PhaseStateBlock';
 import { PlainSummary } from './PlainSummary';
 import { type Check, DocEditor, extractChecks } from './planDetailShell';
 import {
@@ -65,9 +55,6 @@ import {
 } from './planModel';
 import type { PhaseDetailTab } from './plansTarget';
 import { plansPath } from './plansUrl';
-import { ReviewFindings } from './ReviewFindings';
-import { DOT, guardRowView, Row, type RowTone } from './ReviewStateLedger';
-import { runsVerdict } from './runsModel';
 import { usePlanDoc } from './usePlanDoc';
 import { reverifyAction, type Reverify } from './useReverify';
 import { WorkaroundHits } from './WorkaroundHits';
@@ -179,7 +166,6 @@ export function PhaseDetailPanel({
   reverify,
   onReverify,
   now,
-  onOpenOutcome,
   onDocChanged,
   revisions,
   onOpenRevisions,
@@ -208,8 +194,6 @@ export function PhaseDetailPanel({
   onCancelRun: () => void;
   reverify: Reverify;
   onReverify: (phaseId: number) => void;
-  /** Open the run-diagnosis modal for this phase. */
-  onOpenOutcome: () => void;
   onDocChanged: () => void;
   /** The plan's revisions (fetched by EpicDetail) — feeds the "revised" note. */
   revisions: PlanRevision[] | null;
@@ -228,7 +212,6 @@ export function PhaseDetailPanel({
   // `phaseStatus` reads the doc, `running` reads the process; only the second
   // may put the word `running` on screen.
   const running = phase.runState === 'running';
-  const chip = phaseChip(status, running);
   const [doc, setDoc] = usePlanDoc(epic.taskId, phase.docRelPath, phase.docUpdatedAt);
   const checks = useMemo(() => (doc !== null ? extractChecks(doc) : null), [doc]);
   // A done phase retires its Edit tab (the doc is the record of shipped work); a
@@ -240,6 +223,7 @@ export function PhaseDetailPanel({
   const next = epic.phases[at + 1];
   const [busyLine, setBusyLine] = useState<number | null>(null);
   const [toggleErr, setToggleErr] = useState<string | null>(null);
+  const [checksOpen, setChecksOpen] = useState(false);
 
   // The newest APPLIED revision that touched this phase's doc (by its current
   // path or as a rename source) — the one-line provenance note on Runs.
@@ -317,74 +301,6 @@ export function PhaseDetailPanel({
   const note = phaseNote(phase, status, depsUnmet, elapsed, terms?.changeShort ?? null);
   const stateLine = phaseStateLine(phase, status, depsUnmet, note);
 
-  // Runs tab (plan D-27…D-31): the verdict sentence and the "last result"
-  // rows, one per stage of the pipeline — never the badge strip they replace.
-  const verdict = runsVerdict(phase, status, running);
-  const executorRow: { tone: RowTone; status: ReactNode } = {
-    tone: running
-      ? 'neutral'
-      : phase.runOutcome === 'completed'
-        ? 'success'
-        : phase.runOutcome === 'failed'
-          ? 'danger'
-          : phase.runOutcome === 'noop' || phase.runOutcome === 'partial'
-            ? 'warn'
-            : 'neutral',
-    status:
-      running
-        ? t`running`
-        : phase.runOutcome === 'completed'
-          ? <RunCompletedChip phase={phase} />
-          : isUnresolvedOutcome(phase.runOutcome)
-            ? <RunOutcomeChip phase={phase} outcome={phase.runOutcome} onOpen={onOpenOutcome} />
-            : t`not run yet`,
-  };
-  const guardRow = guardRowView(phaseGuard(phase));
-  const verifierRow: { tone: RowTone; status: string; detail: string } = {
-    tone:
-      phase.verifyVerdict === 'pass'
-        ? 'success'
-        : phase.verifyVerdict === 'fail'
-          ? 'danger'
-          : phase.verifyVerdict === 'inconclusive'
-            ? 'warn'
-            : 'neutral',
-    status:
-      phase.verifyVerdict === 'pass'
-        ? t`verified`
-        : phase.verifyVerdict === 'fail'
-          ? t`verify failed`
-          : phase.verifyVerdict === 'inconclusive'
-            ? t`verify inconclusive`
-            : t`not graded yet`,
-    // What the verifier was shown; only a graded phase has anything to say, and the
-    // same-model note is the independence signal the operator reads next to it.
-    detail:
-      phase.verifyVerdict === null
-        ? ''
-        : sameGraderModel(phase.verifyInputs, phase.reviews?.[0]?.inputs)
-          ? `${graderInputsSummary(phase.verifyInputs)} · ${t`same model as the reviewer`}`
-          : graderInputsSummary(phase.verifyInputs),
-  };
-  const latestReview = phase.reviews?.[0] ?? null;
-  const reviewRow: { tone: RowTone; status: string; detail: string } = {
-    tone:
-      latestReview === null
-        ? 'neutral'
-        : latestReview.verdict === 'pass'
-          ? 'success'
-          : latestReview.verdict === 'fail'
-            ? 'danger'
-            : 'warn',
-    status: latestReview === null ? t`not reviewed yet` : t`review ${REVIEW_VERDICT_UI[latestReview.verdict] ?? latestReview.verdict}`,
-    detail: latestReview === null ? '' : graderInputsSummary(latestReview.inputs),
-  };
-  const complianceRow: { tone: RowTone; status: string; detail: string } = {
-    tone: status === 'done' ? 'success' : status === 'blocked' ? 'danger' : status === 'unverified' || status === 'unreported' ? 'warn' : 'neutral',
-    status: i18n._(chip.label),
-    detail: phase.completionBlockers.join(' · '),
-  };
-
   const stage = phaseStage(phase, status);
   const needsYou = phaseNeedsYou(phase);
   const held = heldByDecision(phase);
@@ -410,12 +326,9 @@ export function PhaseDetailPanel({
   const prUrl = phase.landing?.prUrl ?? null;
   const change = terms?.changeShort ?? '';
   const heldCount = (phase.decisionHold?.decisions.length ?? 0) + (phase.guardDecision != null ? 1 : 0);
-  const findings = phase.reviewBlocks?.reduce((n, block) => n + block.findings.length, 0) ?? 0;
   const tabCounts: Partial<Record<PhaseDetailTab, string>> = {
     ...(heldCount > 0 ? { story: String(heldCount) } : {}),
     ...(total > 0 ? { criteria: `${String(done)}/${String(total)}` } : {}),
-    ...(runs.length > 0 ? { runs: String(runs.length) } : {}),
-    ...(findings > 0 ? { review: String(findings) } : {}),
   };
   const actions = (
     <>
@@ -456,11 +369,6 @@ export function PhaseDetailPanel({
           {runBusy === phase.id ? '…' : isUnresolvedOutcome(phase.runOutcome) ? t`Retry run` : t`▶ run this phase now`}
         </button>
       ) : null}
-      {isUnresolvedOutcome(phase.runOutcome) && !running && (
-        <button type="button" onClick={onOpenOutcome} className={actionClass(undefined)}>
-          <Trans>why it did not move</Trans>
-        </button>
-      )}
       <ReverifyButton action={again} size="panel" />
       {status === 'done' && prUrl !== null && safeHref(prUrl) !== null && (
         <a href={safeHref(prUrl) ?? undefined} target="_blank" rel="noreferrer" className={actionClass(undefined)}>
@@ -502,6 +410,39 @@ export function PhaseDetailPanel({
       tabCounts={tabCounts}
       actions={actions}
     >
+      <PhaseStateBlock
+        taskId={epic.taskId}
+        phaseId={phase.id}
+        phase={phase}
+        sessions={sessions}
+        now={now}
+        terms={terms}
+        checksOpen={checksOpen}
+        onChecksOpenChange={setChecksOpen}
+        onTab={onTab}
+        onRun={onRetry}
+        onDocChanged={onDocChanged}
+      />
+      <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        {status !== 'done' && !running && (
+          <>
+            <PhaseRunModelPicker value={phaseRunModel} onChange={onPhaseRunModel} disabled={runBusy !== null || planRunning} />
+            <PhaseRunEffortPicker value={phaseRunEffort} onChange={onPhaseRunEffort} disabled={runBusy !== null || planRunning} />
+            <DocModelChip phase={phase} picked={phaseRunModel} />
+          </>
+        )}
+        <RunModelChip phase={phase} />
+      </div>
+      {appliedRevision !== undefined && (
+        <div className="mb-3 font-mono text-[10px] text-ink-faint">
+          <Trans>
+            this doc was changed by an applied revision {revisedAgo} —{' '}
+            <button type="button" onClick={onOpenRevisions} className="text-brand hover:underline">
+              see Revisions
+            </button>
+          </Trans>
+        </div>
+      )}
       {activeTab === 'edit' ? (
         <DocEditor
           taskId={epic.taskId}
@@ -538,7 +479,7 @@ export function PhaseDetailPanel({
             {...(phase.completionReport !== null ? { report: <Markdown text={phase.completionReport} /> } : {})}
             terms={terms}
             decisionHref={(d) => decisionTurnHref(projectSlug, d)}
-            stopHref={hrefOfTab('review')}
+            stopHref={null}
           />
           <WorkaroundHits
             phaseId={phase.id}
@@ -547,102 +488,6 @@ export function PhaseDetailPanel({
             total={phase.workaroundTotal ?? 0}
           />
         </div>
-      ) : activeTab === 'review' ? (
-        <div className="space-y-4">
-          {/* Keyed by phase: ↑/↓ step navigation keeps the tab, and a land still in
-              flight for the previous phase must not render onto this one. A phase
-              the daemon never ran has nothing to land — only its findings. */}
-          {hasReviewTab(phase) && (
-            <PhaseReview key={phase.id} epic={epic} phase={phase} terms={terms} onLanded={onDocChanged} />
-          )}
-          {showsReviewTab(phase) ? (
-            <ReviewFindings
-              blocks={phase.reviewBlocks ?? []}
-              legacy={phase.legacyReview === true}
-              hold={phase.reviewHold ?? ''}
-              decision={phase.reviewDecision ?? null}
-              onAnswered={onDocChanged}
-            />
-          ) : (
-            <div className="py-4 text-[12.5px] text-ink-dim">
-              <Trans>No branch yet.</Trans>
-            </div>
-          )}
-        </div>
-      ) : activeTab === 'runs' ? (
-        <>
-          <div className="text-[13px] leading-[1.5]">
-            <span className={`font-semibold ${DOT[verdict.tone]}`}>{verdict.lead}</span>{' '}
-            <span className="text-ink-dim">{verdict.rest}</span>
-          </div>
-          {/* A phase that never ran has nothing to report yet — the verdict
-              sentence alone says why, with no empty "last result" block under it. */}
-          {phase.runOutcome !== 'idle' && (
-            <section aria-label={t`last result`} className="mt-3 rounded-lg border border-line bg-surface/40 px-2.5 py-2">
-              <h3 className="mb-1 font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
-                <Trans>Last result</Trans>
-              </h3>
-              <Row label={t`Executor`} tone={executorRow.tone} status={executorRow.status} testId="runs-last-executor" />
-              <Row label={t`Guard check`} tone={guardRow.tone} status={guardRow.status} testId="runs-last-guard" />
-              <Row
-                label={t`Verifier`}
-                tone={verifierRow.tone}
-                status={verifierRow.status}
-                detail={verifierRow.detail}
-                testId="runs-last-verifier"
-              />
-              <Row
-                label={t`Review`}
-                tone={reviewRow.tone}
-                status={reviewRow.status}
-                detail={reviewRow.detail}
-                {...(latestReview !== null ? { link: { onClick: () => onTab('review'), text: t`open →` } } : {})}
-                testId="runs-last-review"
-              />
-              <Row
-                label={t`Plan compliance`}
-                tone={complianceRow.tone}
-                status={complianceRow.status}
-                detail={complianceRow.detail}
-                link={{ onClick: () => onTab('report'), text: t`open →` }}
-                testId="runs-last-compliance"
-              />
-            </section>
-          )}
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            {status !== 'done' && !running && (
-              <>
-                <PhaseRunModelPicker
-                  value={phaseRunModel}
-                  onChange={onPhaseRunModel}
-                  disabled={runBusy !== null || planRunning}
-                />
-                <PhaseRunEffortPicker
-                  value={phaseRunEffort}
-                  onChange={onPhaseRunEffort}
-                  disabled={runBusy !== null || planRunning}
-                />
-                <DocModelChip phase={phase} picked={phaseRunModel} />
-              </>
-            )}
-            <RunModelChip phase={phase} />
-          </div>
-          {appliedRevision !== undefined && (
-            <div className="mt-2 font-mono text-[10px] text-ink-faint">
-              <Trans>
-                this doc was changed by an applied revision {revisedAgo} —{' '}
-                <button type="button" onClick={onOpenRevisions} className="text-brand hover:underline">
-                  see Revisions
-                </button>
-              </Trans>
-            </div>
-          )}
-          {phase.runState === 'failed' && (
-            <div className="mt-3 rounded-md border border-red/40 bg-red/10 px-2.5 py-2 font-mono text-[10.5px] break-words text-red">
-              {phase.runError ?? t`run failed`}
-            </div>
-          )}
-        </>
       ) : (
         <>
           {toggleErr !== null && (
@@ -687,7 +532,7 @@ export function PhaseDetailPanel({
                     text={c.text}
                     done={c.done}
                     terms={terms}
-                    onOpenReview={() => onTab('review')}
+                    onOpenReview={() => setChecksOpen(true)}
                     onDocChanged={onDocChanged}
                   />
                 )}

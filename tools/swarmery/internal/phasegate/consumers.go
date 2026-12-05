@@ -69,6 +69,19 @@ var Consumers = []Consumer{
 		Gated:  true,
 	},
 	{
+		Path:   "internal/phasestate/facts.go",
+		Symbol: "done",
+		Gated:  false,
+		Why: "Not a recorded completion decision. It only picks the `done` " +
+			"blocker that phasestate.Derive shows on the dashboard and the " +
+			"needs-you queue, and only as the lowest-priority answer: a " +
+			"verify-failed, open decision or landing step outranks it. It writes " +
+			"nothing, unblocks no dependent (depSatisfied is gated) and closes no " +
+			"plan (planStatus is gated); gating the label on the verifier's " +
+			"verdict would only make a phase whose doc already says done read " +
+			"as unfinished.",
+	},
+	{
 		Path:   "internal/planning/revise_seed.go",
 		Symbol: "BuildEvidence",
 		Gated:  false,
