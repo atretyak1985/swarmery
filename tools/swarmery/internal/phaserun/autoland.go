@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
@@ -104,6 +105,34 @@ func (s *Service) autoLand(phaseID, taskID int64, docPath string) (int, error) {
 	log.Printf("phaserun: phase=%d auto-marked %d landing-worded criteria [LAND] as %s: %s",
 		phaseID, len(cs), d.DecisionID, question)
 	return len(cs), nil
+}
+
+// endingOwnedByAgent reports whether the run's ending carries something the
+// auto-[LAND] pass must not overrule, and names it:
+//
+//   - a `kind: stop` block (readable or not): the executor raised a structured
+//     question for the operator. stopStage turns it into a decision only for a
+//     run stamped `blocked`, so re-settling such a run `done` would swallow the
+//     question — and the run stopped for a reason of its own, not for the PR it
+//     may not open.
+//   - a safeguard refusal (stop_reason=refusal): the platform declined the
+//     request mid-work; ClassifyRunEnd ranks it above any tick count, and so
+//     does this pass.
+//
+// A plain `PHASE BLOCKED: <reason>` line is NOT owned: "I may not open the PR" is
+// exactly the ending the pass exists to answer.
+func (s *Service) endingOwnedByAgent(uuid string) (why string, owned bool) {
+	if uuid == "" || s.DB == nil {
+		return "", false
+	}
+	st, err := mdfence.ParseStop(runcore.LastAssistantText(s.DB, uuid))
+	if err != nil || st != nil {
+		return "the run ended with a kind: stop block for the operator", true
+	}
+	if reason, refused := runcore.RefusalDetail(runcore.LastStopReason(s.DB, uuid), runcore.RefusalCategory(s.DB, uuid)); refused {
+		return "the run ended on a " + reason, true
+	}
+	return "", false
 }
 
 // settleAutoLand is settle's last word on a run that ended blocked or partial:

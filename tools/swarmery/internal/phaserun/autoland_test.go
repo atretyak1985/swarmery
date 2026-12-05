@@ -189,3 +189,71 @@ func TestSettle_AutoLand_VetoLeftAlone(t *testing.T) {
 		t.Errorf("doc changed:\n%s", got)
 	}
 }
+
+// TestSettle_AutoLand_StopBlockWins (review R1-1): the doc qualifies — the only
+// open criterion is "PR відкрито в main" — but the executor ended with a
+// `kind: stop` block. That is the agent's question to the operator; the pass
+// must leave the run blocked, the doc untouched, and stopStage must raise the
+// stop decision.
+func TestSettle_AutoLand_StopBlockWins(t *testing.T) {
+	s, r, _, taskID, p1, doc := stopService(t)
+	const body = "# Phase 1 — Schema\n\n- [x] a\n- [ ] PR відкрито в main\n\n## Completion Report\n"
+
+	r.mu.Lock()
+	r.runFn = func(spec RunSpec) (*Run, error) {
+		mustWriteDoc(t, doc, body)
+		seedTranscript(t, s.DB, spec.SessionUUID, stopOutput(protectedPathStop))
+		return &Run{SessionUUID: spec.SessionUUID, ExitCode: 0}, nil
+	}
+	r.mu.Unlock()
+	if _, err := s.Start(p1, "", ""); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	state, _, _, runErr := phaseRow(t, s.DB, p1)
+	if state != "blocked" || runErr.String != "protected-path" {
+		t.Errorf("run = %q / %q, want blocked / protected-path", state, runErr.String)
+	}
+	if got := readDoc(t, doc); got != body {
+		t.Errorf("doc changed:\n%s", got)
+	}
+	ds, err := store.ListTaskDecisions(s.DB, taskID)
+	if err != nil || len(ds) != 1 {
+		t.Fatalf("decisions = %+v, %v; want the one stop decision", ds, err)
+	}
+	if d := ds[0]; d.Source != store.DecisionSourceStop || d.Status != store.DecisionUndecided || d.Question != stopReason {
+		t.Errorf("decision = %+v, want the undecided stop decision", d)
+	}
+}
+
+// TestSettle_AutoLand_RefusalWins: a safeguard refusal outranks any tick count
+// (runcore.ClassifyRunEnd), so the pass does not settle a refused run done.
+func TestSettle_AutoLand_RefusalWins(t *testing.T) {
+	db, taskID, p1, _ := fixture(t)
+	doc := phaseDocPath(t, db, p1)
+	const body = "# Phase 1 — Schema\n\n- [x] a\n- [ ] PR відкрито в main\n"
+
+	r := &stubRunner{}
+	r.runFn = func(spec RunSpec) (*Run, error) {
+		mustWriteDoc(t, doc, body)
+		seedTranscript(t, db, spec.SessionUUID, "Working on it.")
+		if _, err := db.Exec(`UPDATE turns SET stop_reason='refusal'
+			WHERE session_id=(SELECT id FROM sessions WHERE session_uuid=?)`, spec.SessionUUID); err != nil {
+			t.Fatalf("stop_reason: %v", err)
+		}
+		return &Run{SessionUUID: spec.SessionUUID, ExitCode: 0}, nil
+	}
+	s := newTestService(db, r, &stubWt{})
+	if _, err := s.Start(p1, "", ""); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	state, _, _, runErr := phaseRow(t, db, p1)
+	if state != "blocked" || !strings.HasPrefix(runErr.String, "safeguard refusal") {
+		t.Errorf("run = %q / %q, want blocked on the refusal", state, runErr.String)
+	}
+	if got := readDoc(t, doc); got != body {
+		t.Errorf("doc changed:\n%s", got)
+	}
+	if ds, err := store.ListTaskDecisions(db, taskID); err != nil || len(ds) != 0 {
+		t.Errorf("decisions = %+v, %v; want none", ds, err)
+	}
+}

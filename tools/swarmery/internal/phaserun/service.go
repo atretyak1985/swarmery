@@ -1683,6 +1683,10 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 	if state != "blocked" && state != "partial" {
 		return state, detail
 	}
+	if why, owned := s.endingOwnedByAgent(spec.SessionUUID); owned {
+		log.Printf("phaserun: phase=%d uuid=%s auto-[LAND] skipped: %s", phaseID, spec.SessionUUID, why)
+		return state, detail
+	}
 	returnDocNow()
 	if st, d, ok := s.settleAutoLand(phaseID, info, spec.SessionUUID); ok {
 		log.Printf("phaserun: phase=%d uuid=%s %s → done after the auto-[LAND] pass (was: %s)",
