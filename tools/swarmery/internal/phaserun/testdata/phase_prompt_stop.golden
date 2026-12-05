@@ -32,6 +32,19 @@ options:
     label: <the alternative>
     consequence: <what follows from it>
 ```
+For access-error, also list under `needs:` every action a human has to take before a re-run can get further (at most 8, each with a `label`): `kind: login` with an optional one-line `command` the operator runs themself, `kind: operator-check` for what they must check where you cannot reach, `kind: external` with `ref:` the https URL of the change that must merge first:
+```yaml
+needs:
+  - kind: login
+    label: <where to log in>
+    command: <the login command>
+  - kind: operator-check
+    label: <what to check>
+  - kind: external
+    label: <what must merge first>
+    ref: <https URL of the change request>
+```
+Never ask for credentials and never propose a workaround: the operator restores the access, and the next run's prompt says what changed. `access-restored` is the daemon's answer, never one of your options.
 For protected-path, the option that lets you edit those paths has the id `allow-add-to-scope`. Never offer `other`: the operator can always answer in their own words. Their answer comes back as a `D-n` line under the doc's `## Decisions` and in the next run's prompt.
 
 DECISIONS this run builds on:

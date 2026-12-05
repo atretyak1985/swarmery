@@ -3,6 +3,7 @@ package phaserun
 import (
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -231,6 +232,14 @@ func stopNote(doc string) string {
 		"paths:\n  - <protected-path only: each file you need to edit>\n" +
 		"options:\n  - id: <short-kebab-id>\n    label: <what the operator lets you do>\n    consequence: <what follows from it>\n" +
 		"  - id: <short-kebab-id>\n    label: <the alternative>\n    consequence: <what follows from it>\n```\n")
+	b.WriteString("For access-error, also list under `needs:` every action a human has to take before a re-run can get further " +
+		"(at most " + strconv.Itoa(mdfence.MaxStopNeeds) + ", each with a `label`): `kind: login` with an optional one-line `command` the operator runs themself, " +
+		"`kind: operator-check` for what they must check where you cannot reach, `kind: external` with `ref:` the https URL of the change that must merge first:\n")
+	b.WriteString("```yaml\nneeds:\n  - kind: login\n    label: <where to log in>\n    command: <the login command>\n" +
+		"  - kind: operator-check\n    label: <what to check>\n" +
+		"  - kind: external\n    label: <what must merge first>\n    ref: <https URL of the change request>\n```\n")
+	b.WriteString("Never ask for credentials and never propose a workaround: the operator restores the access, and the next run's prompt says what changed. " +
+		"`" + mdfence.StopOptionAccessRestored + "` is the daemon's answer, never one of your options.\n")
 	b.WriteString("For protected-path, the option that lets you edit those paths has the id `" + GuardOptionAllow + "`. " +
 		"Never offer `" + mdfence.StopOptionOther + "`: the operator can always answer in their own words. " +
 		"Their answer comes back as a `D-n` line under the doc's `## Decisions` and in the next run's prompt.\n\n")
