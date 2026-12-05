@@ -2189,6 +2189,10 @@ func (s *Service) HealStale() error {
 	if n > 0 {
 		log.Printf("swarmery phaserun: healed %d orphaned running phase(s) to failed", n)
 	}
+	// A `blocked` whose criteria were all ticked or whose branch was merged after
+	// the run is stale (D-7, heal_blocked.go). After the orphan heal: a row it
+	// just moved to `failed` is not `blocked`, and adopted survivors hold a slot.
+	s.HealResolvedBlocked(0)
 	return nil
 }
 

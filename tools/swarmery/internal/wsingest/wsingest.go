@@ -77,6 +77,13 @@ type Config struct {
 	// subcommand leaves it nil (no publishing). Kept as a plain callback so
 	// wsingest stays free of api/bus imports (pattern: api/dispatch.go Notify).
 	NotifyPlan func(taskID int64)
+	// HealPlan, when non-nil, is called with the tasks.id of every task whose
+	// plan/ change was committed by a scan pass, AFTER the commit — so the
+	// re-derived checkbox counts are what it reads. The serve path wires it to
+	// the phase-run service's stale-blocked heal (phaserun.HealResolvedBlocked,
+	// decision D-7); a callback for the same reason NotifyPlan is one: wsingest
+	// must not import phaserun (phaserun imports wsingest).
+	HealPlan func(taskID int64)
 }
 
 func (c Config) withDefaults() Config {
