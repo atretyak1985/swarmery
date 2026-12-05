@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"gopkg.in/yaml.v3"
 )
 
 // StopKind is the `kind:` value of the block an executor writes when one of its
@@ -56,10 +58,28 @@ const StopOptionOther = "other"
 // offers it has the option renamed and the block flagged stop_option_invalid.
 const StopOptionAccessRestored = "access-restored"
 
+// The daemon's own answers to a criterion-impossible stop (phaserun stopOptions):
+// hand-over makes the stop's criteria [MANUAL] in place, split-off moves them
+// into a new phase at the end of the plan. They act on the plan, so their label
+// and consequence are the daemon's, and an executor that offers either id has
+// the option renamed and the block flagged stop_option_invalid.
+const (
+	StopOptionHandOver = "hand-over"
+	StopOptionSplitOff = "split-off"
+)
+
 // reservedStopOption reports whether id belongs to the daemon, never to an agent.
 func reservedStopOption(id string) bool {
-	return id == StopOptionOther || id == StopOptionAccessRestored
+	switch id {
+	case StopOptionOther, StopOptionAccessRestored, StopOptionHandOver, StopOptionSplitOff:
+		return true
+	}
+	return false
 }
+
+// MaxStopCriteria is how many `criteria:` entries one stop may list; the rest
+// are dropped and the block flagged stop_criteria_unmatched.
+const MaxStopCriteria = 20
 
 // Stop-block lints. A flagged block is still a stop: the run did stop and the
 // operator still has to answer, so a contract slip is shown, never swallowed.
@@ -71,8 +91,9 @@ const (
 	// LintStopReasonMissing: the block gives no reason.
 	LintStopReasonMissing = "stop_reason_missing"
 	// LintStopOptionInvalid: an option has no id, an id that is not a bare token
-	// (ValidOptionID), repeats an id, or uses the reserved id `other`; it was
-	// renamed so every option stays answerable.
+	// (ValidOptionID), repeats an id, or uses a reserved id (reservedStopOption:
+	// other, access-restored, hand-over, split-off); it was renamed so every
+	// option stays answerable.
 	LintStopOptionInvalid = "stop_option_invalid"
 	// LintStopPathsRejected: one or more `paths:` entries were dropped — not a
 	// literal repo-relative file path (LiteralRepoPath), or, once the daemon
@@ -85,12 +106,17 @@ const (
 	// an external need without an https `ref`, an entry past MaxStopNeeds — or the
 	// block carried `needs:` under a trigger other than access-error.
 	LintStopNeedsInvalid = "stop_needs_invalid"
+	// LintStopCriteriaUnmatched: one or more `criteria:` entries were dropped —
+	// an entry past MaxStopCriteria, a list of the wrong shape, `criteria:` under
+	// a trigger other than criterion-impossible, or (once the daemon checks it
+	// against the phase doc) a text that names no open, unclassed criterion.
+	LintStopCriteriaUnmatched = "stop_criteria_unmatched"
 )
 
 // stopLintOrder is the stable order Stop.Flags are reported in.
 var stopLintOrder = []string{
 	LintStopTriggerUnknown, LintStopOptionsCount, LintStopReasonMissing, LintStopOptionInvalid, LintStopPathsRejected,
-	LintStopNeedsInvalid,
+	LintStopNeedsInvalid, LintStopCriteriaUnmatched,
 }
 
 // The kinds of thing an access-error stop may say the operator has to do.
@@ -153,6 +179,14 @@ type Stop struct {
 	// and any `needs:` under another trigger, are dropped and flagged
 	// stop_needs_invalid.
 	Needs []StopNeed
+	// Criteria are the acceptance criteria a criterion-impossible stop says it
+	// cannot close (optional, at most MaxStopCriteria): each the criterion's text
+	// as the doc writes it, without the `- [ ] ` box, flattened onto one line.
+	// The daemon matches them against the phase doc when it raises the decision
+	// (phaserun.vetStopCriteria); entries past the cap, a list of the wrong shape
+	// and `criteria:` under any other trigger are dropped and flagged
+	// stop_criteria_unmatched.
+	Criteria []string
 	// Flags are the lints the block raised (Lint* constants), in a stable order.
 	Flags []string
 	// Line is the 1-based line of the block's opening fence in the output.
@@ -178,11 +212,14 @@ func KnownStopTrigger(trigger string) bool {
 // block: an unknown or missing trigger (stop_trigger_unknown — the trigger is
 // kept, flattened), a count of options other than two (stop_options_count), a
 // missing reason (stop_reason_missing), an option without an id, with an id that
-// is not a bare token, with a repeated id or with the reserved id `other`
-// (stop_option_invalid — renamed option-<n>), a `paths:` entry that is not a
-// literal repo-relative file path as written (stop_paths_rejected — dropped), a
-// `needs:` entry that fails vetStopNeed or any `needs:` under a trigger other
-// than access-error (stop_needs_invalid — dropped).
+// is not a bare token, with a repeated id or with a reserved id — `other`,
+// `access-restored`, `hand-over`, `split-off` (stop_option_invalid — renamed
+// option-<n>), a `paths:` entry that is not a literal repo-relative file path as
+// written (stop_paths_rejected — dropped), a `needs:` entry that fails
+// vetStopNeed or any `needs:` under a trigger other than access-error
+// (stop_needs_invalid — dropped), a `criteria:` entry past MaxStopCriteria, a
+// `criteria:` list of the wrong shape or under a trigger other than
+// criterion-impossible (stop_criteria_unmatched — dropped).
 //
 // The block is written by the executor, which is untrusted, and its scalars end
 // up in the phase doc and in the next run's prompt: every scalar returned is
@@ -243,6 +280,8 @@ func ParseStop(output string) (*Stop, error) {
 		st.Needs = append(st.Needs, n)
 	}
 
+	st.Criteria, flags[LintStopCriteriaUnmatched] = stopCriteria(b, keys["criteria"], st.Trigger)
+
 	items, perr := mapList(b, "options", keys["options"])
 	if perr != nil {
 		return nil, perr
@@ -276,6 +315,37 @@ func ParseStop(output string) (*Stop, error) {
 		}
 	}
 	return st, nil
+}
+
+// stopCriteria reads a stop's optional `criteria:` list: every entry flattened
+// onto one line, at most MaxStopCriteria of them, repeats dropped. Unlike
+// `paths:` and `options:`, a list of the wrong shape does not make the block
+// unparsable — the criteria only narrow what a hand-over or split-off acts on,
+// and without them the daemon falls back to every open executable criterion —
+// so it is dropped and reported as dropped=true, as are entries past the cap and
+// a list under any trigger other than criterion-impossible.
+func stopCriteria(b Block, n *yaml.Node, trigger string) (criteria []string, dropped bool) {
+	list, perr := stringList(b, "criteria", n)
+	if perr != nil {
+		return nil, true
+	}
+	if len(list) > 0 && trigger != StopTriggerCriterionImpossible {
+		return nil, true
+	}
+	seen := map[string]bool{}
+	for _, c := range list {
+		c = flatScalar(c)
+		if c == "" || seen[c] {
+			continue
+		}
+		if len(criteria) == MaxStopCriteria {
+			dropped = true
+			break
+		}
+		seen[c] = true
+		criteria = append(criteria, c)
+	}
+	return criteria, dropped
 }
 
 // vetStopNeed reads one `needs:` entry. The executor is untrusted and every
