@@ -27,17 +27,17 @@ const cancelUrl = (id: number): string => `http://127.0.0.1:7777/api/link/permis
 /** A real call the engine asks about: it carries its tool_use_id. */
 const CALL = { tool: 'Bash', input: { command: 'rm -rf build' }, tool_use_id: 'toolu_01' } as const
 
-const QUESTIONS = [
-  {
-    question: 'Which color do you prefer?',
-    header: 'Color',
-    multiSelect: false,
-    options: [
-      { label: 'Red', description: 'warm' },
-      { label: 'Blue', description: 'cool' },
-    ],
-  },
-]
+const COLOR_QUESTION = {
+  question: 'Which color do you prefer?',
+  header: 'Color',
+  multiSelect: false,
+  options: [
+    { label: 'Red', description: 'warm' },
+    { label: 'Blue', description: 'cool' },
+  ],
+}
+
+const QUESTIONS = [COLOR_QUESTION]
 const QUESTION_CALL = { tool: 'AskUserQuestion', questions: QUESTIONS } as const
 
 const decided = (body: Readonly<Record<string, unknown>>): PermissionReply => ({ status: 200, body: { id: 7, ...body } })
@@ -457,7 +457,7 @@ test('AskUserQuestion: an answer without the questions is given the questions as
 })
 
 test('AskUserQuestion multi-select answered in Swarmery: the labels the dashboard lists are comma-joined (M4)', ON, async ($, on) => {
-  const multi = [{ ...QUESTIONS[0], question: 'Which colors?', multiSelect: true }]
+  const multi = [{ ...COLOR_QUESTION, question: 'Which colors?', multiSelect: true }]
   await begin($, on, {
     permissionReplies: [decided({ decision: 'allow', answer: { questions: multi, answers: { 'Which colors?': ['Red', 'Blue'] } } })],
   })

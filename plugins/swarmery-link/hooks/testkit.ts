@@ -243,9 +243,27 @@ const PLAN = '/api/link/plan'
 type FetchEvent = Args<'http.fetch'>
 
 /**
+ * A request body as text. Newer engines type `init.body` as `string | { base64 }`;
+ * the module only ever sends strings, a base64 body is decoded for completeness.
+ */
+const bodyText = (body: unknown): string | undefined => {
+  if (typeof body === 'string') return body
+  if (typeof body === 'object' && body !== null && typeof (body as { base64?: unknown }).base64 === 'string') return atob((body as { base64: string }).base64)
+  return undefined
+}
+
+/** A request body parsed as JSON, or undefined when there is none. */
+const parseBody = (body: unknown): Readonly<Record<string, unknown>> | undefined => {
+  const text = bodyText(body)
+  return text === undefined ? undefined : (JSON.parse(text) as Readonly<Record<string, unknown>>)
+}
+
+/**
  * What `next(e)` resolves to on `ui.render` beneath the plugins: the engine's
  * own component, drawn with the original props. An AskUserQuestion tree must
  * hold exactly one such node, or the engine refuses it and draws its own.
+ * From Claude Code 2.1.337 the engine assigns `ref` itself (an opaque handle),
+ * so tests match the node by `type` only, never by `ref`.
  */
 export const ENGINE_DRAWING = { type: 'engine', ref: 0 } as const
 
@@ -317,7 +335,7 @@ export const world = (on: On, w: World = {}): Recorded => {
     if (p === undefined) return undefined
     const keys = [...new Set((w.tokens ?? []).map(parseToken).filter((k): k is string => k !== undefined))]
     const target = requestTarget(e.url)
-    return keys.find(k => signRequest(k, e.init?.method ?? 'GET', target, p.ts, p.nonce, e.init?.body ?? '') === p.sig)
+    return keys.find(k => signRequest(k, e.init?.method ?? 'GET', target, p.ts, p.nonce, bodyText(e.init?.body) ?? '') === p.sig)
   }
   /** The daemon's signature on an answer, as `responseSig` stages it. */
   const signed = (e: FetchEvent, result: unknown): unknown => {
@@ -345,7 +363,7 @@ export const world = (on: On, w: World = {}): Recorded => {
         method: e.init?.method,
         authorization: e.init?.headers?.authorization,
         signedWith: keyOf(e),
-        body: e.init?.body === undefined ? undefined : JSON.parse(e.init.body),
+        body: parseBody(e.init?.body),
         at: clock.now(),
       })
       if (reply === 'hang') return new Promise<never>(() => undefined)
@@ -356,7 +374,7 @@ export const world = (on: On, w: World = {}): Recorded => {
     }
     if (e.url.includes(`${COMMANDS}/`)) {
       const status = pick(w.ackReplies, acks.length, 204)
-      acks.push({ url: e.url, body: JSON.parse(e.init?.body ?? '{}') })
+      acks.push({ url: e.url, body: JSON.parse(bodyText(e.init?.body) ?? '{}') })
       if (status === 'throw') return { deny: 'connect ECONNREFUSED 127.0.0.1:7777' }
       return { value: { status, ok: status >= 200 && status < 300, headers: {}, text: '' } }
     }
@@ -369,7 +387,7 @@ export const world = (on: On, w: World = {}): Recorded => {
       return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify(reply.command) } }
     }
     if (e.url.includes(PLAN)) {
-      const body = e.init?.body === undefined ? undefined : (JSON.parse(e.init.body) as Readonly<Record<string, unknown>>)
+      const body = parseBody(e.init?.body)
       planCalls.push({ url: e.url, method: e.init?.method, authorization: e.init?.headers?.authorization, signedWith: keyOf(e), body })
       const respond = (status: number, json?: unknown) => ({
         value: { status, ok: status >= 200 && status < 300, headers: {}, text: json === undefined ? '' : JSON.stringify(json) },
@@ -399,7 +417,7 @@ export const world = (on: On, w: World = {}): Recorded => {
       method: e.init?.method,
       headers: e.init?.headers ?? {},
       signedWith: keyOf(e),
-      body: JSON.parse(e.init?.body ?? '{"events":[]}'),
+      body: JSON.parse(bodyText(e.init?.body) ?? '{"events":[]}'),
     })
     if (reply === 'hang') return new Promise<never>(() => undefined)
     if (reply === 'throw') return { deny: 'connect ECONNREFUSED 127.0.0.1:7777' }
@@ -609,6 +627,7 @@ export const PLAN_VIEW = {
 /** The AbovePrompt props of an idle terminal band with room to spare. */
 export const BAND_PROPS = {
   hasSurvey: false,
+  isCollapsed: false,
   isWorking: false,
   maxRows: 10,
   bodyColumns: 80,
