@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
 // TestExecutorInFlight_FalseAfterDocReturned: the run slot is held for the whole
@@ -172,5 +174,58 @@ func TestRewriteDoc_EditErrorLeavesDoc(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(doc); string(b) != "# Phase 1\n" {
 		t.Fatalf("doc changed: %q", b)
+	}
+}
+
+// TestLockDoc_ReviewRoundWaitsForAnswer (R1-1): the review stage writes its round
+// after the run's exit is stamped, the window in which an answer to a phase
+// decision is accepted. Its write must wait for an answer's read-modify-write in
+// flight, or the answer's write (of the body it read before the round) drops the
+// round — or the round's write drops the answer's D-n line.
+func TestLockDoc_ReviewRoundWaitsForAnswer(t *testing.T) {
+	doc := filepath.Join(t.TempDir(), "phase-1.md")
+	if err := os.WriteFile(doc, []byte("# Phase 1\n\n## Decisions\n\n## Completion Report\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const answer = "- D-1 — allow: yes\n"
+
+	read := make(chan struct{})
+	proceed := make(chan struct{})
+	answerDone := make(chan error, 1)
+	go func() {
+		answerDone <- rewriteDoc(doc, func(body string) (string, error) {
+			close(read)
+			<-proceed
+			return strings.Replace(body, "## Decisions\n\n", "## Decisions\n\n"+answer, 1), nil
+		})
+	}()
+	<-read
+
+	reviewDone := make(chan error, 1)
+	go func() {
+		reviewDone <- appendReviewRound(doc, wsingest.ReviewBlock{Verdict: "PASS"}, 1, time.Now())
+	}()
+	select {
+	case err := <-reviewDone:
+		t.Fatalf("the review round was written (err %v) while an answer held the doc", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(proceed)
+	if err := <-answerDone; err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	if err := <-reviewDone; err != nil {
+		t.Fatalf("review round: %v", err)
+	}
+	b, err := os.ReadFile(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(b)
+	if !strings.Contains(got, answer) {
+		t.Errorf("the answer's D-1 line was lost:\n%s", got)
+	}
+	if !strings.Contains(got, "kind: review") {
+		t.Errorf("the review round was lost:\n%s", got)
 	}
 }

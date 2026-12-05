@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
@@ -32,6 +33,16 @@ func lockDoc(path string) (unlock func()) {
 	docLocksMu.Unlock()
 	mu.Lock()
 	return mu.Unlock
+}
+
+// appendReviewRound writes one review round into the workspace phase doc under
+// the doc's lock. The review stage runs after the run's exit is stamped — the
+// window in which an operator's answer to a phase decision is accepted — so its
+// read-modify-write must not interleave with that answer's (R1-1).
+func appendReviewRound(path string, block wsingest.ReviewBlock, round int, now time.Time) error {
+	unlock := lockDoc(path)
+	defer unlock()
+	return wsingest.AppendReviewFindings(path, block, round, now)
 }
 
 // rewriteDoc is the one read-modify-write of a workspace phase doc: under
