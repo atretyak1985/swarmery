@@ -215,6 +215,23 @@ the run either stalls on them or fakes them:
 - The marker is upper-case and comes right after `- [ ] `; anywhere else it
   is ordinary text. Everything without a marker is the executor's.
 
+Before you write each phase doc, walk its criteria and its guard through these
+three rules and fix what fails — never leave it to the dashboard's lint
+(`workspace-plans/resources/plan-format.md` → "Criterion classes", "`## Guard`"):
+
+1. **Operator inputs.** A criterion that needs something only the operator
+   has — production or console access, credentials, a paid or billable run,
+   files the operator supplies, a physical device, a visual check against a
+   private design — is `[MANUAL]`, or moves into its own operator phase whose
+   criteria are all `[MANUAL]` and which later phases depend on. Never leave it
+   unmarked (lint `criterion_operator_unmarked`).
+2. **Landing words.** A criterion about a push, a pull request, CI on the pull
+   request or a merge is `[LAND]` (lint `criterion_operator_unmarked`).
+3. **The guard spares the phase's own files.** No `protected_paths` glob covers
+   a file listed under Files to Create / Files to Modify or in the Forecast
+   `files:` (lint `guard_protects_own_files`). The final phase may write
+   `plan/SUMMARY.md` from a daemon run — the guard lends it.
+
 Each phase doc's header carries `**Verify:**` (off | normal | strict) and
 `**Review:**` (on | off) on their own lines, directly after the
 `**Repo:** …` line and before the first `## ` section. Defaults by the

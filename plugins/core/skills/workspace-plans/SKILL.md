@@ -34,6 +34,15 @@ deviates from the format ships work the operator cannot see.
 - A `## Forecast` section in each phase doc, immediately before that stub,
   holding one `kind: prior` yaml block (see `resources/plan-format.md`).
   It is a prediction, not a limit: do whatever the phase actually needs.
+- Operator work is classed in the plan, not discovered by a stopped run: a
+  criterion needing operator-only inputs (production or console access,
+  credentials, a paid run, operator-supplied files, a device, a visual check)
+  is `[MANUAL]` or sits in its own all-`[MANUAL]` operator phase; push / pull
+  request / CI-on-the-PR / merge criteria are `[LAND]`
+  (`criterion_operator_unmarked`); the `## Guard` never protects a file the
+  phase itself creates or modifies (`guard_protects_own_files`); the final
+  phase may write `plan/SUMMARY.md` from a daemon run — see
+  `resources/plan-format.md` ("Criterion classes", "`## Guard`").
 - `plan/manifest.json` — machine-readable phase DAG (must pass
   `python3 -m json.tool`).
 - Optional `plan/spec.md` with `- [ ] **SC-n** — <criterion>` lines; then

@@ -185,6 +185,18 @@ Unmarked criteria belong to the executor.
 | `[LAND]` | Landing the work: a push, a pull request, a merge. Names no branch (see "The header's `**Branch:**` is informational"). | `- [ ] [LAND] phase PR merged into main` (Ukrainian plan: `- [ ] [LAND] PR фази злито в main`) |
 | `[MANUAL]` | A human only: a production check, a console action, a manual look. | `- [ ] [MANUAL] line-item totals checked by hand in the production console` |
 
+Two rules decide the class while the plan is written, because a stop the plan
+prevents is the cheapest one:
+
+- **Operator inputs.** A criterion that needs something only the operator has —
+  production or console access, credentials, a paid or billable run, files the
+  operator supplies, a physical device, a visual check against a private
+  design — is `[MANUAL]`, or lives in its own operator phase whose criteria are
+  all `[MANUAL]` and which later phases depend on. Never an unmarked criterion:
+  the run cannot close it and stops (lint `criterion_operator_unmarked`).
+- **Landing words.** Any criterion about a push, a pull request, CI on the pull
+  request or a merge is `[LAND]` (lint `criterion_operator_unmarked`).
+
 How the daemon treats them:
 
 - **Effective total at settle.** A phase run is measured against every
@@ -488,6 +500,15 @@ stop_if:
 - The defaults above protect CI workflows, hook manifests and tests. A phase
   that must edit a protected file (it writes or fixes tests) removes or narrows
   that glob, lists the files it will edit, and says why in `## Notes`.
+- **The guard never protects the phase's own files.** `protected_paths` never
+  cover a file the phase lists under Files to Create / Files to Modify or in its
+  Forecast `files:` (lint `guard_protects_own_files`). A glob that does stops
+  the run on its first planned edit.
+- **The final phase may write `plan/SUMMARY.md` from a daemon run: the guard
+  lends it.** The executor writes `.swarmery/plan/SUMMARY.md` in its worktree
+  with Write or Edit (never Bash), and the daemon copies it into the plan
+  directory after the run, keeping any earlier `SUMMARY.md` beside it as
+  `SUMMARY.md.bak-<unix>`.
 - `stop_if` keeps the four defaults; add phase-specific conditions after them.
   The run prompt lists `stop_if` verbatim. Each default is one stop trigger
   from a closed set — `out-of-scope change` → `out-of-scope`,
