@@ -112,9 +112,19 @@ func RefusalDetail(stopReason, category string) (string, bool) {
 		return "", false
 	}
 	if c := strings.TrimSpace(category); c != "" {
-		return fmt.Sprintf("safeguard refusal (%s)", c), true
+		return fmt.Sprintf("%s (%s)", refusalDetailPrefix, c), true
 	}
-	return "safeguard refusal (no category reported)", true
+	return refusalDetailPrefix + " (no category reported)", true
+}
+
+// refusalDetailPrefix opens every reason RefusalDetail renders.
+const refusalDetailPrefix = "safeguard refusal"
+
+// IsRefusalDetail reports whether a recorded blocked reason is one RefusalDetail
+// rendered — how a reader that has only the run's stamped reason (phaserun's
+// stop stage) tells a refused run from one that said it was blocked.
+func IsRefusalDetail(detail string) bool {
+	return strings.HasPrefix(strings.TrimSpace(detail), refusalDetailPrefix+" (")
 }
 
 // BlockedOrRefused is the blocked test used where there is no tick count to

@@ -413,18 +413,21 @@ func guardJSONWithStop(t *testing.T, g GuardResult, st *StopPayload) string {
 	return string(b)
 }
 
-// A blocked run without a stop block, and a done run whose reply quotes one,
-// raise nothing.
-func TestStopStageIgnoresPlainBlocksAndDoneRuns(t *testing.T) {
+// A done run whose reply quotes a stop block, and a partial run D1 did not read
+// as asking a question, raise nothing. (A blocked run without a block raises an
+// unstructured stop: stopsynth_test.go.) The guard glob matcher's own test
+// lives with it in mdfence/glob_test.go.
+func TestStopStageIgnoresDoneAndUnaskedPartialRuns(t *testing.T) {
 	s, _, _, taskID, p1, _ := stopService(t)
 	info, err := s.loadPhase(p1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedTranscript(t, s.DB, "plain", "PHASE BLOCKED: the dependency is not merged")
-	s.stopStage(p1, info, "blocked", "plain", "", GuardResult{})
 	seedTranscript(t, s.DB, "done", stopOutput(protectedPathStop)+"\n\nPHASE DONE")
-	s.stopStage(p1, info, "done", "done", "", GuardResult{})
+	s.stopStage(p1, info, runEnd{State: "done"}, "done", "", GuardResult{})
+	seedTranscript(t, s.DB, "partial", "I ticked a. Next I will do b.")
+	s.stopStage(p1, info, runEnd{State: "partial", Detail: "1 of 2 criteria ticked after 2 continuations"}, "partial", "", GuardResult{})
+	s.stopStage(p1, info, runEnd{State: "failed", Detail: "timeout"}, "partial", "", GuardResult{})
 	if ds, _ := store.ListTaskDecisions(s.DB, taskID); len(ds) != 0 {
 		t.Fatalf("decisions = %+v, want none", ds)
 	}

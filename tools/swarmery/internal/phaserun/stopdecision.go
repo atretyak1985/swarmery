@@ -148,32 +148,117 @@ func stopSource(trigger string) string {
 	return "stop: " + trigger
 }
 
-// stopStage turns a blocked run's `kind: stop` block into its decision. Called
-// from runAndHandle's defer right after the guard check, so a protected-path stop
-// and the guard's own finding on the same run land on ONE open decision: the
-// stop refreshes the row the guard check may just have raised, keeping the guard
-// result beside it. Nothing happens for a run that did not end blocked, or ended
-// blocked without a block — the plain `PHASE BLOCKED:` path is untouched. A panic
-// is logged and swallowed: the review, the verifier and the worktree removal
-// after it still run.
-func (s *Service) stopStage(phaseID int64, info phaseInfo, endState, sessionUUID, worktreePath string, guard GuardResult) {
+// runEnd is how a run settled, as the stop stage reads it.
+type runEnd struct {
+	// State is the run_state the run was stamped with ("" when it never settled).
+	State string
+	// Detail is the reason it was stamped with (epic_phases.run_error): the
+	// sentinel's reason, a safeguard refusal (runcore.RefusalDetail) or D1's
+	// verdict.
+	Detail string
+	// Asked: D1 handed the run to the operator because it asked a question
+	// (decide.D1Outcome.Asked) — a `partial` run that still waits on an answer.
+	Asked bool
+}
+
+// raisesStop reports whether the run ended waiting on the operator: blocked
+// (by its own sentinel, a refusal or D1), or partial with a question D1 read
+// as one.
+func (e runEnd) raisesStop() bool {
+	return e.State == "blocked" || (e.State == "partial" && e.Asked)
+}
+
+// stopStage turns a stopped run into its decision. Called from runAndHandle's
+// defer right after the guard check, so a protected-path stop and the guard's
+// own finding on the same run land on ONE open decision: the stop refreshes the
+// row the guard check may just have raised, keeping the guard result beside it.
+//
+// Every stop is a decision (SC-4): the run's `kind: stop` block when it wrote a
+// readable one; otherwise — a bare `PHASE BLOCKED:` line, a safeguard refusal, a
+// D1 blocked verdict, a block that does not parse, or a `partial` run D1 read as
+// asking the operator a question — a stop synthesizeStop builds, with the
+// daemon's own answers only. Nothing happens for a run that ended any other way.
+// A panic is logged and swallowed: the review, the verifier and the worktree
+// removal after it still run.
+func (s *Service) stopStage(phaseID int64, info phaseInfo, end runEnd, sessionUUID, worktreePath string, guard GuardResult) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("error: phaserun: phase=%d stop stage panicked: %v", phaseID, r)
 		}
 	}()
-	if endState != "blocked" || sessionUUID == "" {
+	if !end.raisesStop() || sessionUUID == "" {
 		return
 	}
-	st, err := mdfence.ParseStop(runcore.LastAssistantText(s.DB, sessionUUID))
-	if err != nil {
-		log.Printf("warning: phaserun: phase=%d the run's stop block is unreadable, no decision raised: %v", phaseID, err)
-		return
-	}
-	if st == nil {
-		return
+	text := runcore.LastAssistantText(s.DB, sessionUUID)
+	st, err := mdfence.ParseStop(text)
+	switch {
+	case err != nil:
+		log.Printf("warning: phaserun: phase=%d the run's stop block is unreadable, raising an unstructured stop: %v", phaseID, err)
+		st = synthesizeStop(text, end.State, end.Detail)
+		st.Reason = clipRunes(st.Reason+" (блок kind: stop не читається: "+flatten(err.Error())+")", maxSynthReason+maxSynthParseError)
+	case st == nil:
+		st = synthesizeStop(text, end.State, end.Detail)
 	}
 	s.raiseStopDecision(phaseID, info, st, guard, worktreeDirProbe(s.reviewGit(), worktreePath))
+}
+
+// Bounds of a synthesized stop's reason, in runes.
+const (
+	maxSynthReason     = 300
+	maxSynthParseError = 200
+)
+
+// synthesizeStop is the stop of a run that stopped without a readable `kind:
+// stop` block. lastText is the run's final assistant message, endState its
+// run_state, reason the reason it was stamped with. The stop is
+// criterion-impossible with no agent options and no criteria, so
+// raiseStopDecision pins it to every open executable criterion of the doc and
+// offers the daemon's hand-over and split-off — and `other`, which is always
+// open, answers a question the run asked. Flagged stop_unstructured: the agent
+// gave no options.
+//
+// Its reason is, in order: the sentinel's reason (the `PHASE BLOCKED:` line's
+// first line); for a refused run, that the model refused, with the refusal's
+// detail; else the start of the run's last message — the question it asked, or
+// what it said before D1 read it as blocked; else the stamped reason; else a
+// sentence naming the state. Every reason is one line of at most maxSynthReason
+// runes: it becomes the decision's question, the doc's D-n line and the next
+// run's prompt.
+func synthesizeStop(lastText, endState, reason string) *mdfence.Stop {
+	st := &mdfence.Stop{
+		Trigger: mdfence.StopTriggerCriterionImpossible,
+		Flags:   []string{mdfence.LintStopUnstructured},
+	}
+	if r, ok := runcore.BlockedReason(lastText); ok {
+		st.Reason = flatten(firstLine(r))
+	}
+	if st.Reason == "" && runcore.IsRefusalDetail(reason) {
+		st.Reason = "модель відмовилась продовжувати: " + flatten(reason)
+	}
+	if st.Reason == "" {
+		st.Reason = flatten(lastText)
+	}
+	if st.Reason == "" {
+		st.Reason = flatten(reason)
+	}
+	if st.Reason == "" {
+		state := endState
+		if state == "" {
+			state = "stopped"
+		}
+		st.Reason = "Запуск зупинився (" + state + ") і не сказав чому."
+	}
+	st.Reason = clipRunes(st.Reason, maxSynthReason)
+	return st
+}
+
+// clipRunes cuts s to at most n runes, marking a cut with an ellipsis.
+func clipRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return strings.TrimSpace(string(r[:n-1])) + "…"
 }
 
 // The guard's own choices, as a stop decision offers them. Their ids are what

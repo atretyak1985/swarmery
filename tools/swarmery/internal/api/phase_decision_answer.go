@@ -4,19 +4,30 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasestate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
 // maxDecisionNoteLen bounds the operator's free-text note on an answer.
 const maxDecisionNoteLen = 2000
 
 // answerPhaseDecision — POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}
-// {option: "allow-add-to-scope"|"reject", note?}. requireLocalOrigin.
+// {option: "allow-add-to-scope"|"reject", note?, rerun?}. requireLocalOrigin.
+//
+// rerun (D-1, "answer and rerun"): once the answer is recorded, the phase's
+// state is derived again and, when its next action is run or retry, the run is
+// started through the Run button's gates. The body is then {decision, rerun:
+// {started, sessionUuid?, code?, message?}} — code not-needed when the answer
+// left no run to make (a hand-over leaves the phase to be pushed), or the run
+// endpoint's refusal code (no-free-run-slot, low_quota, …). The decision is
+// decided either way. Without rerun the body is the bare decided row.
 //
 // Answers a review decision (source 'review', verify-not-trust phase 9) with
 // {option: "repeat-review"|"accept-as-is"}: repeat-review admits one more review
@@ -54,9 +65,10 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Option string `json:"option"`
 		Note   string `json:"note"`
+		Rerun  bool   `json:"rerun"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body); err != nil {
-		writeClientErr(w, http.StatusBadRequest, "body must be {option, note?}")
+		writeClientErr(w, http.StatusBadRequest, "body must be {option, note?, rerun?}")
 		return
 	}
 	if len(body.Note) > maxDecisionNoteLen {
@@ -104,7 +116,81 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	publishPlanUpdated(taskID)
-	writeJSON(w, d, nil)
+	if !body.Rerun {
+		writeJSON(w, d, nil)
+		return
+	}
+	rerun := h.rerunAfterAnswer(phaseID)
+	if rerun.Started {
+		publishPlanUpdated(taskID)
+	}
+	writeJSON(w, decisionAnswerWithRerun{Decision: d, Rerun: rerun}, nil)
+}
+
+// Rerun codes the answer itself produces; a refused start carries the run
+// endpoint's own code instead (phaseStartRefusal: no-free-run-slot, low_quota, …).
+const (
+	// codeRerunNotNeeded: the phase's next action after the answer is not a run —
+	// a hand-over leaves it to be pushed, a split-off may leave it done.
+	codeRerunNotNeeded = "not-needed"
+	// codeRerunNotAttached: no phase-run service, so nothing can be started.
+	codeRerunNotAttached = "not-attached"
+	// codeRerunStateUnreadable: the phase's state could not be derived, so the
+	// daemon cannot tell whether a run is the next step.
+	codeRerunStateUnreadable = "state-unreadable"
+)
+
+// decisionAnswerWithRerun is the answer's body when the operator asked to rerun
+// (D-1 "Відповісти й перезапустити"): the decided row plus what the rerun did.
+// Without rerun the body stays the bare decided row it always was.
+type decisionAnswerWithRerun struct {
+	Decision store.Decision `json:"decision"`
+	Rerun    rerunResult    `json:"rerun"`
+}
+
+// rerunResult is what an answer's rerun did: started with the run's session, or
+// not, with a code and a sentence saying why. A refusal never undoes the answer.
+type rerunResult struct {
+	Started     bool   `json:"started"`
+	SessionUUID string `json:"sessionUuid,omitempty"`
+	Code        string `json:"code,omitempty"`
+	Message     string `json:"message,omitempty"`
+}
+
+// rerunAfterAnswer starts the phase's run once its decision is answered — only
+// when the state the answer left names a run or a retry as the next step, and
+// through the same gates as the Run button (StartWith, force false: the answer
+// rewrote the doc, so blocked-unchanged lifts on its own).
+func (h *Handler) rerunAfterAnswer(phaseID int64) rerunResult {
+	svc := phaserunSvc
+	if svc == nil {
+		return rerunResult{Code: codeRerunNotAttached, Message: "phase runs are not attached — the answer is recorded, run the phase by hand"}
+	}
+	f, _, err := h.phaseFacts(phaseID)
+	if err != nil {
+		return rerunResult{Code: codeRerunStateUnreadable, Message: "the answer is recorded, but the phase's state could not be read: " + err.Error()}
+	}
+	// The answer rewrote the doc a moment ago (a hand-over marks criteria
+	// [MANUAL], a split-off moves them out) and the row's counts are re-ingested
+	// only later: count them from the doc itself, as the start gates do.
+	if b, rerr := os.ReadFile(f.DocPath); rerr == nil {
+		c := wsingest.CountCriteria(string(b))
+		f.CriteriaTotal, f.CriteriaDone, f.LandOpen, f.ManualOpen = c.Total, c.Done, c.LandOpen, c.ManualOpen
+	}
+	st := phasestate.Derive(f)
+	if st.Next == nil || (st.Next.ID != phasestate.ActionRun && st.Next.ID != phasestate.ActionRetry) {
+		msg := "the answer leaves nothing to run"
+		if st.Next != nil {
+			msg = "the answer leaves the phase at " + st.Blocker.Code + " — its next step is " + st.Next.ID + ", not a run"
+		}
+		return rerunResult{Code: codeRerunNotNeeded, Message: msg}
+	}
+	uuid, err := svc.StartWith(phaseID, phaserun.StartOptions{})
+	if err != nil {
+		code, msg := phaseStartRefusal(err)
+		return rerunResult{Code: code, Message: msg}
+	}
+	return rerunResult{Started: true, SessionUUID: uuid}
 }
 
 // answerReviewDecision answers one review decision. For repeat-review the review
