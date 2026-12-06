@@ -60,6 +60,9 @@ type Facts struct {
 	Decision *Decision
 	// Deps are the dependencies a run of this phase is waiting on.
 	Deps []Dep
+	// depStates caches each expanded dependency's own state by phase id, so a
+	// second apply (WithGit) refills Code/Next without querying again.
+	depStates map[int64]depState
 
 	// InFlight: the run service holds the phase's slot (executing or tearing
 	// down). ExecutorInFlight: the executor itself is still working. LoadFacts
@@ -99,12 +102,30 @@ func (d *Decision) accessMissing() bool {
 	return d != nil && d.Source == DecisionSourceStop && d.Trigger == mdfence.StopTriggerAccessError && len(d.Needs) > 0
 }
 
-// Dep is one dependency blocker, as phasediag reported it.
+// Dep is one dependency blocker, as phasediag reported it, with the
+// dependency's own state beside it: what holds THAT phase (Code) and the action
+// that moves it (Next), so the waiting phase can say whom it waits on and what
+// to press there instead of only "waiting".
 type Dep struct {
 	Kind         string `json:"kind"` // dep-incomplete | dep-unmerged
 	Summary      string `json:"summary"`
 	Branch       string `json:"branch,omitempty"`
 	CommitsAhead int    `json:"commitsAhead,omitempty"`
+	// PhaseID is the dependency's epic_phases id (the link target).
+	PhaseID int64  `json:"phaseId,omitempty"`
+	Seq     int    `json:"seq"`
+	Name    string `json:"name"`
+	// Code is the dependency's own blocker code (a Code* constant) and Next its
+	// next action id (an Action* constant), from a database-only Derive of it —
+	// depth 1, its own dependencies are not expanded. "" when it could not be
+	// expanded (no phase id).
+	Code string `json:"code"`
+	Next string `json:"next"`
+}
+
+// depState is one expanded dependency's answer.
+type depState struct {
+	code, next string
 }
 
 // autoOpen counts the open criteria a run closes — neither [LAND] nor [MANUAL].
@@ -172,7 +193,53 @@ func (f Facts) CloseShaped() bool {
 // LoadFacts reads one phase's facts from the database alone — no git, no
 // filesystem beyond what phasediag reads — which is what the needs-you queue
 // can afford per row. ErrPhaseNotFound when the phase (or its plan) is gone.
+//
+// Each dependency the phase waits on is expanded one level (ExpandDeps): its own
+// blocker and next action, read the same database-only way.
 func LoadFacts(db *sql.DB, phaseID int64) (Facts, error) {
+	f, err := loadFacts(db, phaseID)
+	if err != nil {
+		return Facts{}, err
+	}
+	return ExpandDeps(db, f)
+}
+
+// ExpandDeps fills each dependency's Code and Next from a database-only Derive of
+// that dependency (LoadFacts without its own expansion — depth 1, one query set
+// per dependency). A dependency already expanded is not read again, so calling it
+// after WithGit costs only the dependencies git added (dep-unmerged).
+func ExpandDeps(db *sql.DB, f Facts) (Facts, error) {
+	for i := range f.Deps {
+		id := f.Deps[i].PhaseID
+		if id == 0 {
+			continue
+		}
+		st, ok := f.depStates[id]
+		if !ok {
+			dep, err := loadFacts(db, id)
+			switch {
+			case errors.Is(err, ErrPhaseNotFound):
+				continue // gone since the diagnosis read it; the summary still says why
+			case err != nil:
+				return Facts{}, fmt.Errorf("phasestate: dependency %d of phase %d: %w", id, f.PhaseID, err)
+			}
+			ds := Derive(dep)
+			st = depState{code: ds.Blocker.Code}
+			if ds.Next != nil {
+				st.next = ds.Next.ID
+			}
+			if f.depStates == nil {
+				f.depStates = map[int64]depState{}
+			}
+			f.depStates[id] = st
+		}
+		f.Deps[i].Code, f.Deps[i].Next = st.code, st.next
+	}
+	return f, nil
+}
+
+// loadFacts is LoadFacts without the dependency expansion.
+func loadFacts(db *sql.DB, phaseID int64) (Facts, error) {
 	f := Facts{PhaseID: phaseID}
 	var (
 		runUUID  string
@@ -253,7 +320,12 @@ func (f *Facts) apply(d phasediag.Diagnosis) {
 	for _, b := range d.Blockers {
 		switch b.Kind {
 		case phasediag.KindDepIncomplete, phasediag.KindDepUnmerged:
-			f.Deps = append(f.Deps, Dep{Kind: b.Kind, Summary: b.Summary, Branch: b.Branch, CommitsAhead: b.CommitsAhead})
+			dep := Dep{Kind: b.Kind, Summary: b.Summary, Branch: b.Branch, CommitsAhead: b.CommitsAhead,
+				PhaseID: b.PhaseID, Seq: b.PhaseSeq, Name: b.PhaseName}
+			if st, ok := f.depStates[b.PhaseID]; ok && b.PhaseID != 0 {
+				dep.Code, dep.Next = st.code, st.next
+			}
+			f.Deps = append(f.Deps, dep)
 		case phasediag.KindVerifyFailed:
 			f.VerifyFailed = true
 		case phasediag.KindBranchDirty:

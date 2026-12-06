@@ -141,6 +141,12 @@ type Blocker struct {
 	DecisionID       string   `json:"decisionId,omitempty"`
 	Trigger          string   `json:"trigger,omitempty"`
 	ProtectedChanged []string `json:"protectedChanged,omitempty"`
+	// PhaseID / PhaseSeq / PhaseName identify the DEPENDENCY a dep-incomplete or
+	// dep-unmerged blocker is about, so a surface can link to that phase and ask
+	// for its own state (phasestate expands it). Unset on every other kind.
+	PhaseID   int64  `json:"phaseId,omitempty"`
+	PhaseSeq  int    `json:"phaseSeq,omitempty"`
+	PhaseName string `json:"phaseName,omitempty"`
 }
 
 // AgentMessage is the executor's own last word, for the cases the daemon cannot
@@ -201,13 +207,18 @@ const maxSubjects = 20
 // phaseRow is one epic_phases row joined to its project, as both the subject of a
 // diagnosis and (partially) its dependencies.
 type phaseRow struct {
-	ID       int64
-	Seq      int
-	Name     string
-	DocPath  string
-	Total    int
-	Done     int
-	Complete bool // ticked criteria are the ONLY completion proof (see phaserun.depSatisfied)
+	ID      int64
+	Seq     int
+	Name    string
+	DocPath string
+	Total   int
+	Done    int
+	// ManualOpen is the dependency's unticked [MANUAL] criteria.
+	ManualOpen int
+	// Complete: ticked criteria are the ONLY completion proof, with open
+	// [MANUAL] hand checks not holding a dependent (D-3) — the criteria half of
+	// phaserun.depSatisfied (phasegate.DependencyCriteriaMet).
+	Complete bool
 }
 
 // branchName is the deterministic run branch for a phase id — the same name
@@ -339,9 +350,12 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 				"Phase %d has no acceptance-criteria checkboxes, so its completion cannot be proven", dep.Seq)
 		}
 		d.Blockers = append(d.Blockers, Blocker{
-			Kind:    KindDepIncomplete,
-			Summary: summary,
-			Detail:  fmt.Sprintf("phase %d — %s", dep.Seq, filepath.Base(dep.DocPath)),
+			Kind:      KindDepIncomplete,
+			Summary:   summary,
+			Detail:    fmt.Sprintf("phase %d — %s", dep.Seq, filepath.Base(dep.DocPath)),
+			PhaseID:   dep.ID,
+			PhaseSeq:  dep.Seq,
+			PhaseName: dep.Name,
 		})
 	}
 
@@ -368,6 +382,9 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 					Branch:       branch,
 					CommitsAhead: ahead,
 					Base:         base,
+					PhaseID:      dep.ID,
+					PhaseSeq:     dep.Seq,
+					PhaseName:    dep.Name,
 				})
 			}
 		}
@@ -775,11 +792,12 @@ func loadDeps(db *sql.DB, taskID int64, depsJSON string) ([]phaseRow, error) {
 	for _, seq := range seqs {
 		var r phaseRow
 		err := db.QueryRow(`
-			SELECT id, seq, name, doc_path, checkboxes_total, checkboxes_done
+			SELECT id, seq, name, doc_path, checkboxes_total, checkboxes_done,
+			       COALESCE(criteria_manual_open, 0)
 			  FROM epic_phases
 			 WHERE workspace_task_id = ? AND seq = ?
 			 ORDER BY id LIMIT 1`, taskID, seq).Scan(
-			&r.ID, &r.Seq, &r.Name, &r.DocPath, &r.Total, &r.Done)
+			&r.ID, &r.Seq, &r.Name, &r.DocPath, &r.Total, &r.Done, &r.ManualOpen)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -788,7 +806,10 @@ func loadDeps(db *sql.DB, taskID int64, depsJSON string) ([]phaseRow, error) {
 		}
 		// Completion is proven by ticked criteria only — never by run_state. A
 		// zero-criteria dependency can never prove it, so it counts as incomplete.
-		r.Complete = r.Total > 0 && r.Done >= r.Total
+		// Open [MANUAL] hand checks do not hold a dependent (D-3), by the same
+		// rule the phase runner admits on, so the diagnosis never says "waiting
+		// on phase N" while a run of this phase would start.
+		r.Complete = phasegate.DependencyCriteriaMet(r.Done, r.ManualOpen, r.Total)
 		out = append(out, r)
 	}
 	return out, nil
