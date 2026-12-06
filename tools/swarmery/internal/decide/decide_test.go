@@ -333,6 +333,7 @@ func TestD1_Branches(t *testing.T) {
 		{"active done trusts the checkboxes", ModeActive, Answer{Value: D1Done, Confidence: 0.95, Calibrated: true}, nil, Keep, 0, false},
 		{"active below threshold is the safe default", ModeActive, Answer{Value: D1Report, Confidence: 0.5, Calibrated: true}, nil, NotifyOperator, 1, true},
 		{"active uncalibrated is the safe default", ModeActive, Answer{Value: D1Report, Confidence: 0.99}, nil, NotifyOperator, 1, true},
+		{"active unsure question is not asked", ModeActive, Answer{Value: D1Question, Confidence: 0.5, Calibrated: true}, nil, NotifyOperator, 1, true},
 		{"active classifier error keeps the rules", ModeActive, Answer{}, errors.New("down"), Keep, 0, false},
 	}
 	for _, tc := range cases {
@@ -348,6 +349,11 @@ func TestD1_Branches(t *testing.T) {
 			}
 			if notified != tc.wantNotify {
 				t.Errorf("notified = %v", notified)
+			}
+			// Only a confident question is one the operator can answer; an
+			// unsure hand-over is not.
+			if wantAsked := tc.mode == ModeActive && tc.answer.Value == D1Question && tc.answer.Calibrated && tc.answer.Confidence >= 0.85; o.Asked != wantAsked {
+				t.Errorf("asked = %v, want %v", o.Asked, wantAsked)
 			}
 			rows := decisionRows(t, db)
 			if len(rows) != 1 || rows[0]["acted"] != tc.wantActed || rows[0]["subject"] != "phaserun:7" || rows[0]["mode"] != string(tc.mode) {

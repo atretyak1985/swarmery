@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasestate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
@@ -205,5 +207,71 @@ func TestNeedsYouGuardDecisionPathsAreVetted(t *testing.T) {
 	body, _ := os.ReadFile(doc)
 	if g, perr := mdfence.ParseGuard(string(body)); perr != nil || !reflect.DeepEqual(g.Allow, []string{"trap_test.go"}) {
 		t.Errorf("guard after allow = %+v, %v; want allow [trap_test.go]", g, perr)
+	}
+}
+
+// blockingRunner is a phaserun.Runner whose run writes text as the executor's
+// final reply and exits 0 — no stop block, so the run settles blocked on its
+// bare sentinel.
+type blockingRunner struct {
+	t    *testing.T
+	db   *sql.DB
+	text string
+}
+
+func (r blockingRunner) Start(_ context.Context, spec phaserun.RunSpec) (*phaserun.Run, error) {
+	r.t.Helper()
+	res, err := r.db.Exec(`INSERT INTO sessions (project_id, session_uuid, started_at) VALUES (1, ?, '2026-07-28T12:00:00Z')`, spec.SessionUUID)
+	if err != nil {
+		r.t.Fatalf("seed session: %v", err)
+	}
+	sid, _ := res.LastInsertId()
+	if _, err := r.db.Exec(`INSERT INTO turns (session_id, seq, role, text, started_at)
+		VALUES (?, 1, 'assistant', ?, '2026-07-28T12:00:00Z')`, sid, r.text); err != nil {
+		r.t.Fatalf("seed turn: %v", err)
+	}
+	return &phaserun.Run{SessionUUID: spec.SessionUUID, ExitCode: 0}, nil
+}
+
+// SC-5: a run that ends on a bare `PHASE BLOCKED:` line (no `kind: stop` block)
+// leaves its phase decision-open — not not-started — and the phase is in GET
+// /api/needs-you, its state naming the synthesized criterion-impossible stop.
+func TestNeedsYouUnstructuredStop(t *testing.T) {
+	srv, db, taskID, _ := epicFixture(t)
+	stubLanded(t)
+	p1, _ := fixturePhaseIDs(t, db, taskID)
+	attachPhaseRun(t, db, blockingRunner{t: t, db: db, text: "I read the schema.\n\nPHASE BLOCKED: the vendor sandbox is down"}, true)
+
+	if resp := postPhase(t, phaseRunURL(srv, taskID, p1)); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("run: status %d, want 202", resp.StatusCode)
+	}
+	var state string
+	if err := db.QueryRow(`SELECT run_state FROM epic_phases WHERE id=?`, p1).Scan(&state); err != nil || state != "blocked" {
+		t.Fatalf("run_state = %q (%v), want blocked (premise)", state, err)
+	}
+
+	items := phaseItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items)
+	if len(items) != 1 || items[0].Phase == nil || items[0].Phase.PhaseID != p1 {
+		t.Fatalf("phase items = %+v, want phase %d alone", items, p1)
+	}
+	st := items[0].State
+	if codeOf(items[0]) != phasestate.CodeDecisionOpen || st.Blocker.Params["decisionId"] != "D-1" ||
+		st.Blocker.Params["source"] != phasestate.DecisionSourceStop ||
+		st.Blocker.Params["trigger"] != mdfence.StopTriggerCriterionImpossible {
+		t.Fatalf("state = %+v, want decision-open on the synthesized stop D-1", st)
+	}
+
+	// The phase card offers the daemon's answers and the free-text switch.
+	dec := guardCard(t, db, taskID, p1)
+	if dec.Reason != "the vendor sandbox is down" || !dec.FreeText ||
+		!reflect.DeepEqual(dec.Flags, []string{mdfence.LintStopUnstructured}) {
+		t.Fatalf("decision = %+v", dec)
+	}
+	var ids []string
+	for _, o := range dec.Options {
+		ids = append(ids, o.ID)
+	}
+	if want := []string{mdfence.StopOptionHandOver, mdfence.StopOptionSplitOff}; !reflect.DeepEqual(ids, want) {
+		t.Fatalf("options = %q, want %q", ids, want)
 	}
 }
