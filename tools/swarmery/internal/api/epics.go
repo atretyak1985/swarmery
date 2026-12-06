@@ -325,20 +325,18 @@ type phaseResourceGrantDTO struct {
 	AdmittedAt string `json:"admittedAt"` // RFC3339
 }
 
-// phaseResources builds a phase's Resources from its doc and the reservation
-// ledger. A doc that cannot be read shows no declaration; a ledger read that
-// fails shows no grant (logged) — advisory fields, never a reason to fail the
-// plan read.
-func (h *Handler) phaseResources(phaseID int64, docPath string) phaseResourcesDTO {
+// phaseResources builds a phase's Resources from its doc body and the
+// reservation ledger. A doc that cannot be read ("" body) shows no declaration;
+// a ledger read that fails shows no grant (logged) — advisory fields, never a
+// reason to fail the plan read.
+func (h *Handler) phaseResources(phaseID int64, body string) phaseResourcesDTO {
 	var out phaseResourcesDTO
-	if body, err := os.ReadFile(docPath); err == nil {
-		if declared := wsingest.ParseResources(string(body)); declared != "" {
-			out.Declared = &declared
-			if l := wsingest.ResourcesLint(declared); l != nil {
-				out.Lint = &l.Message
-			} else if asked, err := wsingest.ParseResourcesValue(declared); err == nil && !asked.Empty() {
-				out.Requested = &asked
-			}
+	if declared := wsingest.ParseResources(body); declared != "" {
+		out.Declared = &declared
+		if l := wsingest.ResourcesLint(declared); l != nil {
+			out.Lint = &l.Message
+		} else if asked, err := wsingest.ParseResourcesValue(declared); err == nil && !asked.Empty() {
+			out.Requested = &asked
 		}
 	}
 	g, ok, err := runcore.NewLedger(h.rdb()).ByKeyLatest(runcore.SlotKey(phaserun.Engine, phaseID), poolcfg.KindPhase)
@@ -1140,8 +1138,19 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		only := forecastsOnly(fs)
 		// The blast-radius lint rides the forecast channel: it judges the forecast's
 		// files against the doc's `Blast radius:` line, and is as advisory.
+		// The doc is read once per phase, here: the plan-side lints below and the
+		// Resources declaration both judge its body. Unreadable ⇒ "" ⇒ neither.
+		docBody := ""
+		if b, err := os.ReadFile(phases[i].DocPath); err == nil {
+			docBody = string(b)
+		}
 		phases[i].ForecastLints = append(wsingest.LintForecasts(only),
 			wsingest.LintBlastRadius(only, blastRadii[phases[i].ID])...)
+		// Plan-authoring lints on the same advisory channel: an operator-worded
+		// criterion with no [LAND]/[MANUAL] marker, and a guard that protects the
+		// phase's own files (D-6: a lint, never an automatic allow).
+		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintOperatorUnmarked(docBody)...)
+		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintGuardOwnFiles(docBody)...)
 		phases[i].Surprise = surprises[phases[i].ID]
 		phases[i].Reopens = reopens[phases[i].ID]
 		if phases[i].Reopens == nil {
@@ -1162,7 +1171,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		}
 		phases[i].GuardDecision = guards[phases[i].ID]
 		phases[i].ReviewDecision = reviewDecs[phases[i].ID]
-		phases[i].Resources = h.phaseResources(phases[i].ID, phases[i].DocPath)
+		phases[i].Resources = h.phaseResources(phases[i].ID, docBody)
 	}
 	if rollup.Total > 0 {
 		rollup.Pct = float64(rollup.Done) / float64(rollup.Total) * 100
