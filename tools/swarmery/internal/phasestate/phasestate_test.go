@@ -392,6 +392,31 @@ func TestDerive_DoneShapes(t *testing.T) {
 	}
 }
 
+// TestDerive_Skipped: `Status: Skipped` is the only blocker — whatever else
+// would hold (a failed verify, an open decision, an open PR) — and it offers
+// no action.
+func TestDerive_Skipped(t *testing.T) {
+	f := finished()
+	f.DocStatus = "skipped"
+	f.CriteriaDone = 1
+	f.VerifyFailed, f.VerifyVerdict = true, "fail"
+	f.Decision = &Decision{ID: "D-4", Source: DecisionSourceStop, Options: []Option{{ID: "reject"}}}
+	f.LandingState, f.PRURL = "pr_open", testPRURL
+	st := Derive(f)
+	if st.Blocker.Code != CodeSkipped {
+		t.Errorf("blocker %q, want skipped", st.Blocker.Code)
+	}
+	if st.Next != nil {
+		t.Errorf("next %+v, want nil", st.Next)
+	}
+	if st.Others == nil || len(st.Others) != 0 {
+		t.Errorf("others %+v, want an empty list", st.Others)
+	}
+	if st.Story.CriteriaTotal != 3 {
+		t.Errorf("story criteria total %d, want the facts' 3", st.Story.CriteriaTotal)
+	}
+}
+
 // TestDerive_FallbackOnDisagreeingCounters: counters no rule can read (an
 // unknown landing state with only [LAND] open) still produce one blocker and an
 // action, never an empty state.

@@ -528,6 +528,7 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// work already reached the default branch by another road.
 	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/state", h.getPhaseState)
 	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/close", requireLocalOrigin(h.closePhase))
+	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/skip", requireLocalOrigin(h.skipPhase))
 	mux.HandleFunc("DELETE /api/epics/{taskId}/phases/{phaseId}/branch", requireLocalOrigin(h.deletePhaseRunBranch))
 	// Phase landing (phase_landing.go): the Review screen's evidence for a finished
 	// run, and the push / push+PR exit. Land is the only one that mutates.

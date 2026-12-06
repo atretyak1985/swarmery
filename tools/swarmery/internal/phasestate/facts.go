@@ -23,7 +23,7 @@ type Facts struct {
 	TaskID  int64
 	DocPath string
 	// DocStatus is the doc's own `Status:` marker as wsingest normalises it
-	// (pending | in_progress | blocked | done), "" when absent.
+	// (pending | in_progress | blocked | done | skipped), "" when absent.
 	DocStatus string
 
 	RunState     string // epic_phases.run_state

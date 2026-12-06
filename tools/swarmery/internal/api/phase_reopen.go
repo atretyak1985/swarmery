@@ -1,6 +1,7 @@
 package api
 
 // Reopen a finished phase (phase-run outcomes plan, phase 1, decision D1):
+// (A skipped phase is reopened here too, to Pending: see phase_skip.go.)
 //
 //	POST /api/epics/{taskId}/phases/{phaseId}/reopen  {reason, fixUrl?, caughtBy, criteria: [label]}
 //	     → 201 {reopen, unticked}
@@ -109,6 +110,11 @@ func (h *Handler) reopenPhase(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		writeClientErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	// A skipped phase reopens to Pending (phase_skip.go): only the reason applies.
+	if h.phaseDocSkipped(taskID, phaseID) {
+		h.reopenSkipped(w, taskID, phaseID, body.Reason)
 		return
 	}
 	reason := strings.TrimSpace(body.Reason)
