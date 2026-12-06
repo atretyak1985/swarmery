@@ -144,13 +144,13 @@ func TestMarkCriterionClass(t *testing.T) {
 func TestListCriteria(t *testing.T) {
 	got := ListCriteria(classedDoc)
 	want := []Criterion{
-		{Line: 2, Text: "parser lands", Done: true},
-		{Line: 3, Text: "settle uses the effective total"},
-		{Line: 4, Text: "push the branch and open the PR", Class: ClassLand},
-		{Line: 5, Text: "an already-landed one", Done: true, Class: ClassLand},
-		{Line: 6, Text: "check the production console", Class: ClassManual},
-		{Line: 7, Text: "[LAND]** emphasis is not a marker"},
-		{Line: 8, Text: "the word [LAND] mid-label is not a marker"},
+		{Line: 2, Text: "parser lands", Label: "parser lands", Done: true},
+		{Line: 3, Text: "settle uses the effective total", Label: "settle uses the effective total"},
+		{Line: 4, Text: "push the branch and open the PR", Label: "push the branch and open the PR", Class: ClassLand},
+		{Line: 5, Text: "an already-landed one", Label: "an already-landed one", Done: true, Class: ClassLand},
+		{Line: 6, Text: "check the production console", Label: "check the production console", Class: ClassManual},
+		{Line: 7, Text: "[LAND]** emphasis is not a marker", Label: "**[LAND]** emphasis is not a marker"},
+		{Line: 8, Text: "the word [LAND] mid-label is not a marker", Label: "the word [LAND] mid-label is not a marker"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("ListCriteria =\n%+v\nwant\n%+v", got, want)
@@ -174,5 +174,37 @@ func TestListCriteria(t *testing.T) {
 	}
 	if got := ListCriteria("# no criteria\n"); got == nil || len(got) != 0 {
 		t.Errorf("empty doc = %#v, want []", got)
+	}
+}
+
+// Text is capped and trimmed for display; Label keeps the whole label exactly
+// as written, for an exact match.
+func TestListCriteria_LabelUncapped(t *testing.T) {
+	long := strings.Repeat("я", untickedLabelCap+20)
+	got := ListCriteria("- [ ] [MANUAL] **" + long + "**  \n")
+	if len(got) != 1 || got[0].Label != "**"+long+"**" || got[0].Class != ClassManual {
+		t.Fatalf("ListCriteria = %+v", got)
+	}
+	if got[0].Text == long || !strings.HasSuffix(got[0].Text, "…") {
+		t.Errorf("Text = %q, want the capped label", got[0].Text)
+	}
+}
+
+// MarkCriterionClassText is MarkCriterionClass without the file: same line
+// addressing, same replace-not-stack rule, changed=false on a no-op.
+func TestMarkCriterionClassText(t *testing.T) {
+	body := "# P\n\n- [ ] push the branch\n- [ ] [LAND] check prod\n"
+	out, changed, err := MarkCriterionClassText(body, 4, ClassManual)
+	if err != nil || !changed || out != "# P\n\n- [ ] push the branch\n- [ ] [MANUAL] check prod\n" {
+		t.Fatalf("mark = %q, %v, %v", out, changed, err)
+	}
+	if again, changed, err := MarkCriterionClassText(out, 4, ClassManual); err != nil || changed || again != out {
+		t.Errorf("idempotent mark = %q, %v, %v", again, changed, err)
+	}
+	if _, _, err := MarkCriterionClassText(body, 1, ClassManual); !errors.Is(err, ErrNoCriterionAtLine) {
+		t.Errorf("heading line: err = %v", err)
+	}
+	if _, _, err := MarkCriterionClassText(body, 3, "SHIP"); !errors.Is(err, ErrUnknownCriterionClass) {
+		t.Errorf("unknown class: err = %v", err)
 	}
 }
