@@ -1310,6 +1310,12 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		unlock := lockDoc(info.DocPath)
 		defer unlock()
 		worktree.ReturnPlanDocLogged(fmt.Sprintf("phaserun phase=%d", phaseID), acq.Path, docRel, info.DocPath)
+		// The final phase may also write the plan's SUMMARY.md beside its lent
+		// doc (phase-guard.sh lends exactly that path); carry it into the plan
+		// directory. A no-op for every phase that wrote none.
+		if info.DocPath != "" {
+			worktree.ReturnPlanSummaryLogged(fmt.Sprintf("phaserun phase=%d", phaseID), acq.Path, filepath.Dir(info.DocPath))
+		}
 	}
 	returnDoc := func() {
 		if docReturned {

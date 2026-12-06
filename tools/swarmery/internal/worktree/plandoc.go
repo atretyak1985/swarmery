@@ -34,6 +34,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // PlanDocDir is where a lent document lands, relative to the worktree root.
@@ -250,5 +251,117 @@ func ReturnPlanDocLogged(what, worktreePath, relPath, docPath string) {
 		log.Printf("worktree: %s: returned the edited plan doc to %s", what, docPath)
 	default:
 		log.Printf("worktree: %s: plan doc unchanged in the worktree, %s left alone", what, docPath)
+	}
+}
+
+// PlanSummaryName is the plan's closing summary. The plan contract asks the
+// final phase to write plan/SUMMARY.md; a daemon run can only reach its own
+// worktree, so it writes PlanDocDir/PlanSummaryName there (phase-guard.sh lends
+// exactly that path to Write/Edit) and ReturnPlanSummary carries it into the
+// plan directory. Before this, the contract demanded the file and the guard
+// refused it, and one phase stopped five times in a row on that contradiction.
+const PlanSummaryName = "SUMMARY.md"
+
+// ReturnPlanSummary copies the worktree's PlanDocDir/SUMMARY.md into planDir
+// when the run wrote one that differs from what is there, and reports whether
+// it wrote. An existing planDir/SUMMARY.md is kept beside it as
+// SUMMARY.md.bak-<unix> first, so a re-run never silently replaces a summary a
+// human may have edited.
+//
+// No file, no plan dir or no worktree is (false, nil): most phases are not the
+// final one. A source that resolves through a symlink, or a destination that is
+// one, is ignored with an error — the bytes of a file outside the worktree must
+// never reach the workspace, which is pushed to a remote.
+func ReturnPlanSummary(worktreePath, planDir string) (bool, error) {
+	if worktreePath == "" || planDir == "" {
+		return false, nil
+	}
+	rel := filepath.Join(PlanDocDir, PlanSummaryName)
+	src := filepath.Join(worktreePath, rel)
+	if err := checkNoSymlink(worktreePath, rel); err != nil {
+		return false, fmt.Errorf("plan summary %s ignored: %w", src, err)
+	}
+	updated, err := readRegular(src, maxPlanDocBytes)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return false, fmt.Errorf("plan summary %s ignored: %w", src, err)
+	}
+	if len(updated) > maxPlanDocBytes {
+		return false, fmt.Errorf("plan summary %s exceeds %d bytes; refusing to copy it", src, maxPlanDocBytes)
+	}
+	if len(bytes.TrimSpace(updated)) == 0 {
+		return false, fmt.Errorf("plan summary %s is empty; refusing to copy it", src)
+	}
+	dst := filepath.Join(planDir, PlanSummaryName)
+	fi, err := os.Lstat(dst)
+	switch {
+	case err == nil && fi.Mode()&fs.ModeSymlink != 0:
+		return false, fmt.Errorf("%w: %s", ErrSymlinkInWorktree, dst)
+	case err == nil && !fi.Mode().IsRegular():
+		return false, fmt.Errorf("plan summary destination %s is not a regular file", dst)
+	case err != nil && !errors.Is(err, fs.ErrNotExist):
+		return false, fmt.Errorf("stat plan summary %s: %w", dst, err)
+	}
+	if err == nil {
+		current, rerr := os.ReadFile(dst)
+		if rerr != nil {
+			return false, fmt.Errorf("read plan summary %s: %w", dst, rerr)
+		}
+		if bytes.Equal(current, updated) {
+			return false, nil
+		}
+		if berr := backupFile(dst, current, time.Now()); berr != nil {
+			return false, berr
+		}
+	}
+	if err := os.WriteFile(dst, updated, 0o644); err != nil {
+		return false, fmt.Errorf("write plan summary to %s: %w", dst, err)
+	}
+	return true, nil
+}
+
+// backupFile writes data to <path>.bak-<unix>, never over an existing file:
+// two returns within one second get -1, -2, … appended.
+func backupFile(path string, data []byte, now time.Time) error {
+	base := fmt.Sprintf("%s.bak-%d", path, now.Unix())
+	for i := 0; i < 100; i++ {
+		name := base
+		if i > 0 {
+			name = fmt.Sprintf("%s-%d", base, i)
+		}
+		f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("back up %s: %w", path, err)
+		}
+		if _, err := f.Write(data); err != nil {
+			f.Close()
+			return fmt.Errorf("back up %s: %w", path, err)
+		}
+		if err := f.Close(); err != nil {
+			return fmt.Errorf("back up %s: %w", path, err)
+		}
+		return nil
+	}
+	return fmt.Errorf("back up %s: no free name after %s", path, base)
+}
+
+// ReturnPlanSummaryLogged is ReturnPlanSummary with the house logging of
+// ReturnPlanDocLogged. Best-effort: a failed return is logged, never fatal.
+// Silent when the run wrote no summary — that is every phase but the last.
+func ReturnPlanSummaryLogged(what, worktreePath, planDir string) {
+	if worktreePath == "" || planDir == "" {
+		return
+	}
+	wrote, err := ReturnPlanSummary(worktreePath, planDir)
+	switch {
+	case err != nil:
+		log.Printf("warning: worktree: %s: plan summary not returned to %s: %v", what, planDir, err)
+	case wrote:
+		log.Printf("worktree: %s: returned the plan summary to %s", what, filepath.Join(planDir, PlanSummaryName))
 	}
 }

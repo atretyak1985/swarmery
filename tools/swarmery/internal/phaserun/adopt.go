@@ -15,6 +15,7 @@ package phaserun
 import (
 	"fmt"
 	"log"
+	"path/filepath"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procgroup"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
@@ -173,6 +174,8 @@ func (s *Service) returnAdoptedDoc(phaseID int64, info phaseInfo) bool {
 	}
 	worktree.ReturnPlanDocLogged(fmt.Sprintf("phaserun adopted phase=%d", phaseID),
 		wtPath, worktree.LentPlanDocRel(info.DocPath), info.DocPath)
+	worktree.ReturnPlanSummaryLogged(fmt.Sprintf("phaserun adopted phase=%d", phaseID),
+		wtPath, filepath.Dir(info.DocPath))
 	return true
 }
 

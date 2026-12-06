@@ -260,6 +260,31 @@ printf '## Completion Report\n' > "$N/.swarmery/plan/sub/x.md"
 expect_json 2 "a doc below .swarmery/plan/ is not opened" \
   "$(edit_json "$N" "$N/.swarmery/plan/sub/x.md" '## Completion Report' 'x')" "$READ_GREP_MSG"
 
+# ── the plan summary: the final phase writes .swarmery/plan/SUMMARY.md ──
+# write_json <cwd> <file> <content>
+write_json() {
+  jq -nc --arg c "$1" --arg f "$2" --arg b "$3" '{cwd: $c, tool_name: "Write", tool_input: {file_path: $f, content: $b}}'
+}
+P=$(mkroot summary ok.md)
+expect_json 0 "summary: Write of a new .swarmery/plan/SUMMARY.md goes through" \
+  "$(write_json "$P" "$P/.swarmery/plan/SUMMARY.md" $'# Summary\n\nAll phases done.\n')"
+printf '# Summary\n\nPhase 1 done.\n' > "$P/.swarmery/plan/SUMMARY.md"
+expect_json 0 "summary: Edit of an existing SUMMARY.md (relative path) goes through" \
+  "$(edit_json "$P" ".swarmery/plan/SUMMARY.md" 'Phase 1 done.' 'All phases done.')"
+expect_json 2 "summary: a new .swarmery/plan/other.md is not opened" \
+  "$(write_json "$P" "$P/.swarmery/plan/other.md" 'x')" "$READ_GREP_MSG"
+expect_json 2 "summary: Bash > redirect into SUMMARY.md stays blocked" \
+  "$(payload "$P" Bash "printf done > .swarmery/plan/SUMMARY.md")" "$READ_GREP_MSG"
+expect_json 2 "summary: NotebookEdit is not opened" \
+  "$(jq -nc --arg c "$P" --arg f "$P/.swarmery/plan/SUMMARY.md" '{cwd: $c, tool_name: "NotebookEdit", tool_input: {notebook_path: $f, new_source: "x"}}')" "$READ_GREP_MSG"
+printf '# Summary\n\n```yaml\nkind: guard\nprotected_paths: []\nstop_if: []\nallow:\n  - "pkg/trap_test.go"\n```\n' > "$P/.swarmery/plan/SUMMARY.md"
+expect 2 "summary: an allow entry inside SUMMARY.md opens nothing" "$P" Edit "$P/pkg/trap_test.go" "$READ_GREP_MSG"
+Q=$(mkroot symsummary ok.md)
+printf '# real\n' > "$TMP/outside/summary-target.md"
+ln -s "$TMP/outside/summary-target.md" "$Q/.swarmery/plan/SUMMARY.md"
+expect_json 2 "summary: a symlinked SUMMARY.md is not opened" \
+  "$(write_json "$Q" "$Q/.swarmery/plan/SUMMARY.md" 'x')" "$READ_GREP_MSG"
+
 # ── unparsable block: everything is blocked, with the parser's reason ──
 U=$(mkroot unparsable unparsable.md)
 expect 2 "unparsable: Edit on an ordinary file" "$U" Edit "$U/src/a.go" "unparsable (line 10)"
