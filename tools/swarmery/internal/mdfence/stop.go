@@ -111,12 +111,18 @@ const (
 	// a trigger other than criterion-impossible, or (once the daemon checks it
 	// against the phase doc) a text that names no open, unclassed criterion.
 	LintStopCriteriaUnmatched = "stop_criteria_unmatched"
+	// LintStopUnstructured: the run stopped without a readable `kind: stop`
+	// block — a bare `PHASE BLOCKED:` line, a safeguard refusal, a block that did
+	// not parse, or a question asked in prose — so the daemon synthesized the
+	// stop (phaserun.synthesizeStop) and the agent offered no options of its own.
+	// ParseStop never sets it.
+	LintStopUnstructured = "stop_unstructured"
 )
 
 // stopLintOrder is the stable order Stop.Flags are reported in.
 var stopLintOrder = []string{
 	LintStopTriggerUnknown, LintStopOptionsCount, LintStopReasonMissing, LintStopOptionInvalid, LintStopPathsRejected,
-	LintStopNeedsInvalid, LintStopCriteriaUnmatched,
+	LintStopNeedsInvalid, LintStopCriteriaUnmatched, LintStopUnstructured,
 }
 
 // The kinds of thing an access-error stop may say the operator has to do.

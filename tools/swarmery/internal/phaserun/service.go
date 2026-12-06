@@ -1277,6 +1277,10 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 	// worth grading: a cancelled or crashed executor may have left the tree mid-edit,
 	// and a verdict on that measures the interruption, not the work.
 	endState := ""
+	// How the run settled, beyond its state: the stamped reason and whether D1
+	// read a `partial` run as asking the operator a question. The stop stage
+	// turns every run that ends waiting on the operator into a decision.
+	endDetail, endAsked := "", false
 	// The executor ticks and writes its report in the LENT copy inside the
 	// worktree; returnDoc copies that back over the workspace document. It runs
 	// once, as early as the run's exit allows, because two readers downstream
@@ -1356,7 +1360,7 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// An agent-declared stop (a blocked run's `kind: stop` block) becomes its
 		// decision right after the guard check, so a protected-path stop and the
 		// guard's own finding on the same run share one open decision.
-		s.stopStage(phaseID, info, endState, spec.SessionUUID, acq.Path, guard)
+		s.stopStage(phaseID, info, runEnd{State: endState, Detail: endDetail, Asked: endAsked}, spec.SessionUUID, acq.Path, guard)
 		_, reviewFix := s.guardedReviewRun(phaseID, info, acq, endState, guard)
 		// Verify BEFORE the worktree goes away — the worktree IS the thing being
 		// graded, and removeWorktree below deletes the only copy of it. This is the
@@ -1436,8 +1440,8 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// reads the doc and the transcript, may resume the session, and hands back
 		// the state that is actually true: done, blocked, or partial.
 		log.Printf("phaserun: phase=%d uuid=%s exited 0 in %s, settling", phaseID, spec.SessionUUID, res.Duration)
-		state, detail := s.settle(ctx, phaseID, info, spec, budget, returnDocNow)
-		endState = state
+		state, detail, asked := s.settle(ctx, phaseID, info, spec, budget, returnDocNow)
+		endState, endDetail, endAsked = state, detail, asked
 		stampRun(state, detail)
 	}
 }
@@ -1670,8 +1674,11 @@ const blockedSentinel = "PHASE BLOCKED"
 //  3. Classify, and either settle or resume.
 //
 // Returns the run_state to stamp; the caller stamps it, because stamping is also
-// what every other exit path does and the two must stay in one place.
-func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func()) (state, detail string) {
+// what every other exit path does and the two must stay in one place. asked is
+// true only for a `partial` run D1 handed to the operator because it asked a
+// question (decide.D1Outcome.Asked): the stop stage raises it as a decision so
+// the question is not lost.
+func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func()) (state, detail string, asked bool) {
 	// D1 ground truth (phase 9.3): what a continuation achieved, recorded
 	// against the decision taken just before it. No-op without a classifier.
 	d1 := s.Decide.Tracker()
@@ -1701,7 +1708,7 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 				s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, 0, reason)
 				log.Printf("phaserun: phase=%d uuid=%s blocked (doc %q unreadable): %s",
 					phaseID, spec.SessionUUID, info.DocPath, reason)
-				return "blocked", reason
+				return "blocked", reason, false
 			}
 			// No doc and no blocked line: the tick count is UNKNOWN, and an unknown
 			// tick count is not evidence of completion. Continuing is impossible too
@@ -1711,7 +1718,7 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 			detail := fmt.Sprintf("phase doc unreadable at exit: %s", info.DocPath)
 			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, detail)
 			log.Printf("warning: phaserun: phase=%d uuid=%s partial: %s", phaseID, spec.SessionUUID, detail)
-			return "partial", detail
+			return "partial", detail, false
 		}
 
 		// The EFFECTIVE total: open [LAND] / [MANUAL] criteria are not the run's to
@@ -1722,7 +1729,7 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 		case runcore.EndBlocked:
 			s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, 0, reason)
 			log.Printf("phaserun: phase=%d uuid=%s blocked: %s", phaseID, spec.SessionUUID, reason)
-			return "blocked", reason
+			return "blocked", reason, false
 		case runcore.EndDone:
 			// Recorded only when the loop actually intervened. A run that finished
 			// on its first turn has no timeline worth showing, and writing one event
@@ -1731,7 +1738,7 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 			if attempt > 0 {
 				s.event(phaseID, spec.SessionUUID, runcore.EventDone, attempt, fmt.Sprintf("%d/%d criteria ticked after %d continuations", c.Done, c.Total, attempt))
 			}
-			return "done", c.classDetail()
+			return "done", c.classDetail(), false
 		}
 
 		// Measured BEFORE the classifier: its latency (up to the local backend's
@@ -1748,11 +1755,11 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 		case decide.StampBlocked:
 			s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, 0, o.Detail)
 			log.Printf("phaserun: phase=%d uuid=%s blocked by classifier: %s", phaseID, spec.SessionUUID, o.Detail)
-			return "blocked", o.Detail
+			return "blocked", o.Detail, false
 		case decide.NotifyOperator:
 			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, o.Detail)
 			log.Printf("phaserun: phase=%d uuid=%s handed to operator by classifier: %s", phaseID, spec.SessionUUID, o.Detail)
-			return "partial", o.Detail
+			return "partial", o.Detail, o.Asked
 		}
 
 		// From here the run stopped with work left. Three things can stop us
@@ -1762,7 +1769,7 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 			detail := fmt.Sprintf("%d of %d criteria ticked after %d continuations", c.Done, c.Total, attempt)
 			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, detail)
 			log.Printf("phaserun: phase=%d uuid=%s partial: %s", phaseID, spec.SessionUUID, detail)
-			return "partial", detail
+			return "partial", detail, false
 		case budget.Timeout > 0 && budget.Timeout-elapsed < runcore.MinContinuationWindow:
 			// Not enough wall clock left to be worth a billed turn. The guard used to
 			// be `elapsed >= budget.Timeout`, which let a run with seconds left spawn
@@ -1771,7 +1778,7 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 			detail := fmt.Sprintf("%d of %d criteria ticked with less than %s left of the %s budget",
 				c.Done, c.Total, runcore.MinContinuationWindow, budget.Timeout)
 			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, detail)
-			return "partial", detail
+			return "partial", detail, false
 		}
 
 		msg := runcore.ContinuationMessage(c.Unticked, blockedSentinel, elapsed, budget.Timeout)
@@ -1796,16 +1803,16 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 		ccancel()
 		switch {
 		case errors.Is(ctx.Err(), context.Canceled):
-			return "failed", "cancelled"
+			return "failed", "cancelled", false
 		case err != nil:
 			log.Printf("error: phaserun: phase=%d uuid=%s continuation could not start: %v", phaseID, spec.SessionUUID, err)
-			return "partial", "continuation could not start: " + err.Error()
+			return "partial", "continuation could not start: " + err.Error(), false
 		case res == nil:
-			return "partial", "continuation returned no result"
+			return "partial", "continuation returned no result", false
 		case res.TimedOut:
-			return "partial", "continuation timed out"
+			return "partial", "continuation timed out", false
 		case res.ExitCode != 0:
-			return "partial", fmt.Sprintf("continuation exited %d: %s", res.ExitCode, runcore.Tail(res.Stderr, 512))
+			return "partial", fmt.Sprintf("continuation exited %d: %s", res.ExitCode, runcore.Tail(res.Stderr, 512)), false
 		}
 	}
 }
