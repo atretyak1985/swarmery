@@ -109,6 +109,28 @@ final class ModelsTests: XCTestCase {
         XCTAssertEqual(pending.toolName, "Bash")
     }
 
+    func testPlanUpdatedWSFrameDecodesToPlanUpdatedCase() throws {
+        let data = Data(#"{"type":"plan_updated","payload":{"taskId":812}}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(WSMessage.self, from: data), .planUpdated)
+    }
+
+    func testSnapshotCarriesNeedsYouItemsAndToleratesTheirAbsence() async throws {
+        StubURLProtocol.responses = [
+            "/api/sessions": (200, try Fixture.data("sessions.json")),
+            "/api/approvals": (200, try Fixture.data("approvals.json")),
+            "/api/usage": (200, try Fixture.data("usage.json")),
+            "/api/needs-you": (200, try Fixture.data("needs-you.json")),
+        ]
+        let client = DaemonClient(baseURL: URL(string: "http://127.0.0.1:7777")!, session: StubURLProtocol.makeSession())
+        let withItems = try await client.snapshot()
+        XCTAssertEqual(withItems.needsYou.count, 3)
+
+        StubURLProtocol.responses["/api/needs-you"] = (404, Data())
+        let without = try await client.snapshot()
+        XCTAssertEqual(without.needsYou, [], "an older daemon without /api/needs-you must not fail the snapshot")
+        XCTAssertEqual(without.sessions.count, 2)
+    }
+
     func testUsageFixtureDecodes() throws {
         let usage = try JSONDecoder().decode(UsageReport.self, from: Fixture.data("usage.json"))
         XCTAssertEqual(usage.accounts.count, 2)

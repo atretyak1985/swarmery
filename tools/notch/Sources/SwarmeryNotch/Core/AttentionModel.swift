@@ -10,6 +10,9 @@ public struct AttentionState: Equatable, Sendable {
     public var sessions: [Int: Session]
     public var pendingApprovals: [Int: PermissionRequest]
     public var usage: UsageReport?
+    /// The latest `GET /api/needs-you` list, as the daemon ordered it (oldest
+    /// blocker first). Every kind is kept; `phaseItems` picks the phase ones.
+    public var needsYouItems: [NeedsYouItem]
     public var isConnected: Bool
     /// Wall-clock instant (always caller-supplied, never `Date()` from inside
     /// this type) the most recent approval left `pending` — the anchor
@@ -22,12 +25,14 @@ public struct AttentionState: Equatable, Sendable {
         sessions: [Int: Session] = [:],
         pendingApprovals: [Int: PermissionRequest] = [:],
         usage: UsageReport? = nil,
+        needsYouItems: [NeedsYouItem] = [],
         isConnected: Bool = false,
         lastResolvedAt: Date? = nil
     ) {
         self.sessions = sessions
         self.pendingApprovals = pendingApprovals
         self.usage = usage
+        self.needsYouItems = needsYouItems
         self.isConnected = isConnected
         self.lastResolvedAt = lastResolvedAt
     }
@@ -51,6 +56,9 @@ public enum AttentionEvent: Sendable {
     /// A fresh `GET /api/usage` — the only part of the snapshot that has no
     /// WS frame of its own, so it is re-fetched on a timer and on demand.
     case usageUpdated(UsageReport?)
+    /// A fresh `GET /api/needs-you` — with every snapshot and on every
+    /// `plan_updated` frame. REPLACES the previous list.
+    case needsYouUpdated([NeedsYouItem])
 }
 
 /// A stateless reducer: `reduce(state, event) -> newState`. No singletons, no
@@ -77,6 +85,8 @@ public enum AttentionModel {
             var next = state
             next.usage = usage
             return next
+        case let .needsYouUpdated(items):
+            next.needsYouItems = items
         case let .connectionChanged(isConnected):
             next.isConnected = isConnected
         }
@@ -112,8 +122,16 @@ extension AttentionState {
         sessions.values.filter(Self.isAwaitingReply)
     }
 
+    /// Plan phases waiting on the operator (needs-you items of kind `phase`),
+    /// in the daemon's order — oldest blocker first, so `first` is the one the
+    /// row names.
+    public var phaseItems: [NeedsYouItem] {
+        needsYouItems.filter(\.isPhase)
+    }
+
     public var needsAttention: Bool {
         !pendingApprovals.isEmpty || !erroredSessions.isEmpty || !awaitingReplySessions.isEmpty
+            || !phaseItems.isEmpty
     }
 
     private static func isErrored(_ session: Session) -> Bool {
@@ -174,6 +192,9 @@ extension AttentionState {
                 items.insert(.awaitingReply(session.id))
             }
         }
+        for item in phaseItems {
+            items.insert(.phase(item.identity))
+        }
         return items
     }
 
@@ -206,6 +227,8 @@ public enum AttentionItem: Hashable, Sendable {
     case approval(Int)
     case awaitingReply(Int)
     case errored(Int)
+    /// A plan phase on the needs-you queue, by `NeedsYouItem.identity`.
+    case phase(String)
 }
 
 /// What the operator closed the panel on. A session can wait for a reply for

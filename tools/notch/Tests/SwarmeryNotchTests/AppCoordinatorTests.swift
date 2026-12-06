@@ -26,6 +26,16 @@ private actor RecordingDaemonClient: DaemonClientProtocol {
         return usageResult
     }
 
+    private(set) var needsYouCallCount = 0
+    var needsYouResult: [NeedsYouItem] = []
+
+    func fetchNeedsYou() async throws -> [NeedsYouItem] {
+        needsYouCallCount += 1
+        return needsYouResult
+    }
+
+    func setNeedsYouResult(_ items: [NeedsYouItem]) { needsYouResult = items }
+
     func approve(id: Int, decision: ApprovalDecision, reason: String?) async throws {}
     func stop(sessionId: Int) async throws {}
     func kill(sessionId: Int, force: Bool) async throws {}
@@ -54,6 +64,7 @@ private actor FailingDaemonClient: DaemonClientProtocol {
     }
 
     func usage(fresh: Bool) async throws -> UsageReport { throw FakeDaemonError.boom }
+    func fetchNeedsYou() async throws -> [NeedsYouItem] { throw FakeDaemonError.boom }
 
     func approve(id: Int, decision: ApprovalDecision, reason: String?) async throws {}
     func stop(sessionId: Int) async throws {}
@@ -187,5 +198,25 @@ final class AppCoordinatorConfigTests: XCTestCase {
         XCTAssertEqual(AppCoordinatorConfig.fromEnvironment(environment: ["SWARMERY_NOTCH_USAGE_REFRESH": "5"]).usageRefreshInterval, 300)
         XCTAssertEqual(AppCoordinatorConfig.fromEnvironment(environment: ["SWARMERY_NOTCH_USAGE_REFRESH": "abc"]).usageRefreshInterval, 300)
         XCTAssertEqual(AppCoordinatorConfig(linger: 6, usageRefreshInterval: 1).usageRefreshInterval, 30)
+    }
+
+    @MainActor
+    func testAPlanUpdatedFrameRereadsNeedsYou() async {
+        let client = RecordingDaemonClient()
+        let item = NeedsYouItem(
+            kind: "phase", projectSlug: "orders",
+            phase: NeedsYouPhase(planExternalId: "p1", seq: 2, name: "Ship")
+        )
+        await client.setNeedsYouResult([item])
+        let coordinator = AppCoordinator(
+            client: client,
+            stream: WSStream(connect: { UnusedConnection() }, sleep: { _ in })
+        )
+
+        await coordinator.handle(.message(.planUpdated))
+
+        let calls = await client.needsYouCallCount
+        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(coordinator.state.phaseItems, [item])
     }
 }
