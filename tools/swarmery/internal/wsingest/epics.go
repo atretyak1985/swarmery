@@ -155,8 +155,12 @@ var docStatusLeadCut = regexp.MustCompile(`\s+[-—–]\s|[—–.(:·;,]`)
 
 // parseDocStatus extracts the phase doc's own `Status:` marker from its header
 // block (first docStatusHeaderLines lines, stopping at the first `##` section)
-// and normalizes it to pending|in_progress|blocked|done. "" when absent or
-// unrecognized. Pure; unit-tested.
+// and normalizes it to pending|in_progress|blocked|done|skipped. "" when absent
+// or unrecognized. Pure; unit-tested.
+//
+// `skipped` is the operator's "this phase is no longer needed" (POST …/skip,
+// phaserun.SkipPhase): the phase stops being offered a run and leaves the
+// needs-you queue; reopen puts it back to `Status: Pending`.
 func parseDocStatus(text string) string {
 	lines := strings.Split(text, "\n")
 	if len(lines) > docStatusHeaderLines {
@@ -184,10 +188,45 @@ func parseDocStatus(text string) string {
 			return "pending"
 		case "blocked":
 			return "blocked"
+		case "skipped", "skip":
+			return DocStatusSkipped
 		}
 		return "" // an explicit but unrecognized marker — ignore
 	}
 	return ""
+}
+
+// DocStatusSkipped is parseDocStatus's value for `Status: Skipped`.
+const DocStatusSkipped = "skipped"
+
+// DocStatusOf is the phase doc's normalised `Status:` marker (parseDocStatus).
+func DocStatusOf(doc string) string { return parseDocStatus(doc) }
+
+// SetDocStatus returns doc with its header `Status:` marker replaced by
+// `Status: <label>` — the line parseDocStatus reads (same header bound, same
+// bold forms). When the header carries none, the line is inserted right under
+// the `# ` title (at the very top when there is no title). Pure.
+func SetDocStatus(doc, label string) string {
+	line := "Status: " + label
+	lines := strings.Split(doc, "\n")
+	title := -1
+	for i, l := range lines {
+		if i >= docStatusHeaderLines || strings.HasPrefix(l, "## ") {
+			break
+		}
+		if title < 0 && strings.HasPrefix(l, "# ") {
+			title = i
+		}
+		if docStatusRe.MatchString(l) {
+			lines[i] = line
+			return strings.Join(lines, "\n")
+		}
+	}
+	out := make([]string, 0, len(lines)+1)
+	out = append(out, lines[:title+1]...)
+	out = append(out, line)
+	out = append(out, lines[title+1:]...)
+	return strings.Join(out, "\n")
 }
 
 var (

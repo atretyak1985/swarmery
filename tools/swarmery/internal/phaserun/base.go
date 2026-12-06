@@ -740,7 +740,8 @@ func (s *Service) depRunBranches(info phaseInfo) ([]string, error) {
 	for _, seq := range info.DependsOn {
 		rows, err := s.DB.Query(`
 			SELECT COALESCE(run_branch, ''), COALESCE(repo, '') FROM epic_phases
-			 WHERE workspace_task_id = ? AND seq = ?`, info.WorkspaceTaskID, seq)
+			 WHERE workspace_task_id = ? AND seq = ?
+			   AND COALESCE(doc_status, '') <> 'skipped'`, info.WorkspaceTaskID, seq)
 		if err != nil {
 			return nil, err
 		}

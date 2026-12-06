@@ -32,11 +32,16 @@ package phasegate
 // DependencySatisfied reads it, so open [MANUAL] hand checks stop holding a
 // DEPENDENT back while a phase with one open still reads incomplete. An open
 // [LAND] is not counted, so landing still gates a dependent exactly as before.
+//
+// SkipReleased (2026-12-06, D-5 `release`) likewise touches only
+// DependencySatisfied: a skipped phase whose operator released its dependents
+// lets them start. Check never reads it — a skipped phase is not complete.
 
 var _ = Input{
 	CriteriaDone:       0,
 	CriteriaTotal:      0,
 	ManualOpen:         0,
+	SkipReleased:       false,
 	VerifyMode:         "",
 	VerifyVerdict:      "",
 	LegacyDone:         false,
@@ -59,6 +64,7 @@ var _ = struct {
 	CriteriaDone       int
 	CriteriaTotal      int
 	ManualOpen         int
+	SkipReleased       bool
 	VerifyMode         string
 	VerifyVerdict      string
 	LegacyDone         bool

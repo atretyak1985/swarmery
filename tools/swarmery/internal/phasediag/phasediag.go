@@ -219,6 +219,11 @@ type phaseRow struct {
 	// [MANUAL] hand checks not holding a dependent (D-3) — the criteria half of
 	// phaserun.depSatisfied (phasegate.DependencyCriteriaMet).
 	Complete bool
+	// Skipped: the dependency's doc reads `Status: Skipped`. Its run branch is
+	// never something a dependent builds on, so it reports no dep-unmerged.
+	Skipped bool
+	// SkipReleased: skipped, and the operator released its dependents (D-5).
+	SkipReleased bool
 }
 
 // branchName is the deterministic run branch for a phase id — the same name
@@ -364,7 +369,7 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 	// found none of its code in the tree it was given.
 	if branchesKnown {
 		for _, dep := range deps {
-			if !dep.Complete {
+			if !dep.Complete || dep.Skipped {
 				continue
 			}
 			branch := branchName(dep.ID)
@@ -792,12 +797,13 @@ func loadDeps(db *sql.DB, taskID int64, depsJSON string) ([]phaseRow, error) {
 	for _, seq := range seqs {
 		var r phaseRow
 		err := db.QueryRow(`
-			SELECT id, seq, name, doc_path, checkboxes_total, checkboxes_done,
-			       COALESCE(criteria_manual_open, 0)
-			  FROM epic_phases
-			 WHERE workspace_task_id = ? AND seq = ?
-			 ORDER BY id LIMIT 1`, taskID, seq).Scan(
-			&r.ID, &r.Seq, &r.Name, &r.DocPath, &r.Total, &r.Done, &r.ManualOpen)
+			SELECT e.id, e.seq, e.name, e.doc_path, e.checkboxes_total, e.checkboxes_done,
+			       COALESCE(e.criteria_manual_open, 0), COALESCE(e.doc_status, '') = 'skipped',
+			       `+phasegate.SkipReleasedSQL+`
+			  FROM epic_phases e
+			 WHERE e.workspace_task_id = ? AND e.seq = ?
+			 ORDER BY e.id LIMIT 1`, taskID, seq).Scan(
+			&r.ID, &r.Seq, &r.Name, &r.DocPath, &r.Total, &r.Done, &r.ManualOpen, &r.Skipped, &r.SkipReleased)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -809,7 +815,9 @@ func loadDeps(db *sql.DB, taskID int64, depsJSON string) ([]phaseRow, error) {
 		// Open [MANUAL] hand checks do not hold a dependent (D-3), by the same
 		// rule the phase runner admits on, so the diagnosis never says "waiting
 		// on phase N" while a run of this phase would start.
-		r.Complete = phasegate.DependencyCriteriaMet(r.Done, r.ManualOpen, r.Total)
+		// A skipped dependency whose dependents were released (D-5) holds
+		// nothing back, by phasegate.DependencySatisfied's rule.
+		r.Complete = r.SkipReleased || phasegate.DependencyCriteriaMet(r.Done, r.ManualOpen, r.Total)
 		out = append(out, r)
 	}
 	return out, nil

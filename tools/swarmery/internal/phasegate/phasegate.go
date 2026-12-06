@@ -82,6 +82,10 @@ type Input struct {
 	// DependencySatisfied reads it (D-3): a hand check does not hold the next
 	// phase back.
 	ManualOpen int
+	// SkipReleased: the phase was skipped (`Status: Skipped`) and the operator
+	// answered D-5 for its dependents with `release` — they may start without
+	// it. Only DependencySatisfied reads it; callers select SkipReleasedSQL.
+	SkipReleased bool
 	// VerifyMode is the doc's `**Verify:**` opt-in: off | normal | strict. Empty
 	// is treated as off, matching wsingest's own normalisation.
 	VerifyMode string
@@ -183,6 +187,26 @@ const ReviewDecisionSQL = `COALESCE((
 	  FROM phase_decisions d
 	 WHERE d.phase_id = e.id AND d.source = 'review'
 	 ORDER BY d.seq DESC LIMIT 1), '')`
+
+// Skip vocabulary (D-5): what a skip did to the skipped phase's dependents, as
+// phaserun.SkipPhase records it in the skip decision's guard_json
+// (`{"skip":true,"dependents":"release"|"skip-too"}`).
+const (
+	DocStatusSkipped      = "skipped"
+	SkipDependentsRelease = "release"
+	SkipDependentsSkipToo = "skip-too"
+)
+
+// SkipReleasedSQL is the SQL expression a caller selects as Input.SkipReleased,
+// for a query whose epic_phases alias is `e`: 1 when the doc reads `Status:
+// Skipped` AND the phase's latest skip decision (phase_decisions rows whose
+// guard_json carries `"skip": true`; a reopen writes one too, without
+// dependents) released its dependents, else 0.
+const SkipReleasedSQL = `(COALESCE(e.doc_status, '') = 'skipped' AND COALESCE((
+	SELECT json_extract(d.guard_json, '$.dependents')
+	  FROM phase_decisions d
+	 WHERE d.phase_id = e.id AND json_valid(d.guard_json) AND json_extract(d.guard_json, '$.skip') = 1
+	 ORDER BY d.seq DESC LIMIT 1), '') = 'release')`
 
 // ParseReviewDecision decodes a ReviewDecisionSQL value into Input's fields.
 func ParseReviewDecision(v string) (open string, accepted bool) {
@@ -299,8 +323,13 @@ func DependencyCriteriaMet(done, manualOpen, total int) bool {
 // a legacy board task — is Check's own rule, applied unchanged. A graded FAIL
 // therefore still satisfies (decision D5), and a missing or inconclusive grade
 // on a dispatched phase still does not.
+//
+// A skipped phase whose operator released its dependents (D-5 `release`)
+// satisfies them outright: it will never be done, and the operator said the
+// work on top of it does not need it. A skipped phase whose dependents were not
+// released (`skip-too` skips them with it) falls through to the rule above.
 func DependencySatisfied(in Input) bool {
-	if in.LegacyDone {
+	if in.LegacyDone || in.SkipReleased {
 		return true
 	}
 	if !DependencyCriteriaMet(in.CriteriaDone, in.ManualOpen, in.CriteriaTotal) {
