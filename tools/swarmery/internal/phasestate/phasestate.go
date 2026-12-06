@@ -47,11 +47,15 @@ const (
 	// mark answers the stop access-restored, and retry follows.
 	ActionRestoreAccess = "restore-access"
 	ActionPushPR        = "push-pr"
-	ActionOpenPR        = "open-pr"
-	ActionMergePR       = "merge-pr"
-	ActionClosePhase    = "close-phase"
-	ActionManualTick    = "manual-tick"
-	ActionWait          = "wait"
+	// ActionReturnCI: the open change request's checks failed — return the phase
+	// to its agent with what failed (land {action:"return", reason:"ci-failure"});
+	// the agent fixes it on the same branch and the push updates the same PR.
+	ActionReturnCI   = "return-ci"
+	ActionOpenPR     = "open-pr"
+	ActionMergePR    = "merge-pr"
+	ActionClosePhase = "close-phase"
+	ActionManualTick = "manual-tick"
+	ActionWait       = "wait"
 )
 
 // Wait codes — what a disabled action waits on.
@@ -265,7 +269,7 @@ func Derive(f Facts) PhaseState {
 // NEXT run), and a merge happens on the host.
 func waitsForSettle(id string) bool {
 	switch id {
-	case ActionRun, ActionRetry, ActionPushPR, ActionOpenPR, ActionClosePhase, ActionManualTick:
+	case ActionRun, ActionRetry, ActionPushPR, ActionOpenPR, ActionClosePhase, ActionManualTick, ActionReturnCI:
 		return true
 	}
 	return false
@@ -400,10 +404,12 @@ func candidates(f Facts) []candidate {
 	return out
 }
 
-// prOpen is the pr-open blocker and its merge action. The merge is enabled once
-// the change request's checks are green — or when it has none, since a repo
-// without CI would otherwise wait forever. Failed checks disable it without a
-// wait: nothing will finish on its own, the change request needs a fix.
+// prOpen is the pr-open blocker and its action. The merge is enabled once the
+// change request's checks are green — or when it has none, since a repo without
+// CI would otherwise wait forever. Neither dead end leaves the operator without a
+// move: failed checks offer return-ci (the agent fixes the branch, the push
+// updates the same change request), and a change request closed without merging
+// offers push-pr (push again and open a new one; params.state says closed).
 func prOpen(f Facts) (Blocker, *Action) {
 	params := map[string]any{}
 	if f.PRURL != "" {
@@ -427,10 +433,13 @@ func prOpen(f Facts) (Blocker, *Action) {
 		}
 		switch {
 		case st.State == repoprovider.StateClosed:
-			// Closed without merging: only the operator decides what that means.
+			// Closed without merging: the host will not reopen it on a push, so
+			// the way on is a fresh push and a new change request.
+			next = &Action{ID: ActionPushPR, Enabled: f.RunBranch != ""}
 		case st.CI == repoprovider.CISuccess || st.CI == repoprovider.CINone:
 			next.Enabled = true
 		case st.CI == repoprovider.CIFailure:
+			next = &Action{ID: ActionReturnCI, Enabled: true, Href: f.PRURL}
 		default:
 			next.WaitingFor = &Wait{Code: WaitCIPending}
 		}

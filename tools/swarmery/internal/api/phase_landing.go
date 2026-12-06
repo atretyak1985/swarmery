@@ -5,7 +5,7 @@ package api
 //
 //	GET  /api/epics/{taskId}/phases/{phaseId}/review → 200 phaseReviewDTO
 //	POST /api/epics/{taskId}/phases/{phaseId}/land   {action:"push"|"pr", draft?} → 200 {branch, base, action, landing}
-//	POST /api/epics/{taskId}/phases/{phaseId}/land   {action:"return", feedback} → 202 {status, sessionUuid, action, landing}
+//	POST /api/epics/{taskId}/phases/{phaseId}/land   {action:"return", feedback, reason?} → 202 {status, sessionUuid, action, landing}
 //
 // The review is the evidence the operator lands on — the commits the run branch
 // carries, the files and the patch (collectBranchDiff, the same reader the board
@@ -475,7 +475,10 @@ func writeLandingUnprocessable(w http.ResponseWriter, code, msg, hint, detail st
 // pushed); action "pr" pushes it and opens a change request (→ pr_open, with its
 // URL, number and provider). 200 {branch, base, action, landing}. Action
 // "return" {feedback} sends the phase back to its agent (returnPhase): 202, or
-// 400 when feedback is empty or over wsingest.ReviewFeedbackMax.
+// 400 when feedback is empty or over wsingest.ReviewFeedbackMax. "return"
+// {reason:"ci-failure"} may leave feedback empty: the standard red-CI note
+// naming the phase's PR is written instead (ciFailureFeedback). Any other
+// reason, or a reason on push/pr, is a 400.
 // 400 unknown action / bad body; 404 unknown phase; 409 phase-running,
 // no-run-branch, fork-workflow-unsupported, push-to-base-refused, no repo root;
 // 422 {error, code, hint, detail} for every machine problem (no-remote,
@@ -491,6 +494,7 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 		Action   string `json:"action"`
 		Draft    bool   `json:"draft"`
 		Feedback string `json:"feedback"`
+		Reason   string `json:"reason"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
 		writeClientErr(w, http.StatusBadRequest, "invalid JSON body")
@@ -502,8 +506,15 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	feedback := strings.TrimSpace(body.Feedback)
+	reason := strings.TrimSpace(body.Reason)
+	if reason != "" && (action != landActionReturn || reason != landReturnReasonCIFailure) {
+		writeClientErr(w, http.StatusBadRequest, `unknown reason: only action "return" takes one, and it is "`+landReturnReasonCIFailure+`"`)
+		return
+	}
 	if action == landActionReturn {
-		if feedback == "" {
+		// A return for red CI (the state's return-ci action) needs no note of the
+		// operator's: the daemon writes the standard one once it knows the PR.
+		if feedback == "" && reason != landReturnReasonCIFailure {
 			writeClientErr(w, http.StatusBadRequest,
 				"feedback is required — returning a phase with no note would repeat the same work")
 			return
@@ -532,6 +543,9 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 				"this phase's change request is already merged — returning it would continue a branch that is already landed. "+
 					"Put the follow-up work in a new phase (or a follow-up task) instead")
 			return
+		}
+		if feedback == "" {
+			feedback = ciFailureFeedback(t.Landing.PrURL)
 		}
 		h.returnPhase(w, t, feedback)
 		return
@@ -656,10 +670,14 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 		if ref.Number > 0 {
 			prNumber = ref.Number
 		}
+		// A different change request (the old one was closed unmerged) drops the
+		// old one's polled status: left in place, its "closed" would keep offering
+		// push-pr until the next poll. SET reads the row's old pr_url.
 		if _, err := h.DB.Exec(`
 			UPDATE epic_phases
-			   SET landing_state = ?, pr_url = ?, pr_number = ?, pr_provider = ?, landing_error = NULL
-			 WHERE id = ?`, landingPROpen, ref.URL, prNumber, string(ref.Provider), phaseID); err != nil {
+			   SET landing_state = ?, pr_url = ?, pr_number = ?, pr_provider = ?, landing_error = NULL,
+			       pr_status = CASE WHEN pr_url IS ? THEN pr_status ELSE NULL END
+			 WHERE id = ?`, landingPROpen, ref.URL, prNumber, string(ref.Provider), ref.URL, phaseID); err != nil {
 			writeErr(w, err)
 			return
 		}
@@ -844,6 +862,23 @@ func (h *Handler) returnPhase(w http.ResponseWriter, t landingTarget, feedback s
 	writeJSONStatus(w, http.StatusAccepted, map[string]any{
 		"status": "running", "sessionUuid": uuid, "action": landActionReturn, "landing": landing,
 	})
+}
+
+// landReturnReasonCIFailure is the one `reason` a return takes: the phase's
+// change request has failed checks (phasestate's return-ci). With it the
+// feedback may be empty — ciFailureFeedback stands in for it.
+const landReturnReasonCIFailure = "ci-failure"
+
+// ciFailureFeedback is the note a ci-failure return writes when the operator
+// wrote none: what failed, how to reproduce it, and that the same PR stays open
+// (the next push moves the phase from returned back to pr_open).
+func ciFailureFeedback(prURL *string) string {
+	pr := "PR"
+	if prURL != nil && strings.TrimSpace(*prURL) != "" {
+		pr = "PR " + strings.TrimSpace(*prURL)
+	}
+	return pr + " має червоний CI. Відтвори впалі перевірки командами з Verify цього документа, " +
+		"виправ на цій гілці; PR лишається відкритим."
 }
 
 // jsonCapture buffers one JSON response so a caller can extend the body a shared
