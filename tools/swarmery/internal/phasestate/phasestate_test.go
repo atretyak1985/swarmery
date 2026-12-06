@@ -498,3 +498,61 @@ func TestDerive_AccessMissing(t *testing.T) {
 		t.Errorf("after access-restored, empty branch: %q/%+v, want branch-conflict/retry", st.Blocker.Code, st.Next)
 	}
 }
+
+// done() and the dependency gate give one answer: a merge does not make a phase
+// done while a criterion a run closes is still open (D-3 / SC-8). Each row is the
+// merged phase with a different set of criteria left.
+func TestDerive_DoneRequiresExecutableClosed(t *testing.T) {
+	cases := []struct {
+		name     string
+		facts    func(f *Facts)
+		done     bool
+		code     string
+		next     string
+		openLeft int // params.open on not-started
+	}{
+		{"merged with executable open", func(f *Facts) {
+			f.LandingState, f.CriteriaDone = "merged", 1
+		}, false, CodeNotStarted, ActionRun, 2},
+		{"doc says done with executable open", func(f *Facts) {
+			f.DocStatus, f.CriteriaDone = "done", 2
+		}, false, CodeNotStarted, ActionRun, 1},
+		{"merged with only [MANUAL] open", func(f *Facts) {
+			f.LandingState, f.CriteriaDone, f.ManualOpen = "merged", 1, 2
+		}, true, CodeManualOpen, ActionManualTick, 0},
+		{"all ticked", func(f *Facts) {}, true, CodeDone, "", 0},
+		{"merged, all ticked", func(f *Facts) { f.LandingState = "merged" }, true, CodeDone, "", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := finished()
+			tc.facts(&f)
+			if got := f.done(); got != tc.done {
+				t.Errorf("done() = %v, want %v", got, tc.done)
+			}
+			st := Derive(f)
+			if st.Blocker.Code != tc.code {
+				t.Fatalf("Blocker = %q, want %q (others %v)", st.Blocker.Code, tc.code, st.Others)
+			}
+			switch {
+			case tc.next == "" && st.Next != nil:
+				t.Errorf("Next = %+v, want nil", st.Next)
+			case tc.next != "" && (st.Next == nil || st.Next.ID != tc.next || !st.Next.Enabled):
+				t.Errorf("Next = %+v, want %s enabled", st.Next, tc.next)
+			}
+			if tc.openLeft > 0 && st.Blocker.Params["open"] != tc.openLeft {
+				t.Errorf("params = %v, want open %d", st.Blocker.Params, tc.openLeft)
+			}
+		})
+	}
+
+	// While the executor works on the rest, the merged phase is running — done is
+	// not in the ranking at all.
+	f := finished()
+	f.LandingState, f.CriteriaDone, f.InFlight, f.ExecutorInFlight = "merged", 1, true, true
+	for _, c := range candidates(f) {
+		if c.blocker.Code == CodeDone {
+			t.Errorf("a merged phase with executable criteria open ranked done: %+v", candidates(f))
+		}
+	}
+}

@@ -122,9 +122,18 @@ func (f Facts) needsRun() bool {
 	return f.autoOpen() > 0 || (f.CriteriaTotal == 0 && !f.done())
 }
 
-// done: the doc says so, the work merged, or every criterion is ticked — the
-// one completion proof the rest of the daemon accepts (phasediag.CriteriaMet).
+// done: no criterion a run closes is open, AND the doc says so, the work merged,
+// or every criterion is ticked (phasediag.CriteriaMet).
+//
+// The autoOpen guard is what keeps this in step with the dependency gate
+// (phasegate.DependencySatisfied): a merged phase whose executable criteria are
+// still open would otherwise read done here while its dependents are refused
+// deps-unmet. It is not done — the merge removed the run branch
+// (landpoll's settle), so the rest of its work is a fresh run.
 func (f Facts) done() bool {
+	if f.autoOpen() > 0 {
+		return false
+	}
 	return f.DocStatus == "done" || f.landingIs(landingMerged) || phasediag.CriteriaMet(f.CriteriaDone, f.CriteriaTotal)
 }
 
