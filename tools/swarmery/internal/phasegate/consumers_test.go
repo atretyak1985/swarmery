@@ -39,6 +39,23 @@ func TestConsumersMatchTheCode(t *testing.T) {
 				t.Fatalf("%s is not in %s any more — the row is stale", c.Symbol, c.Path)
 			}
 			calls := strings.Contains(body, "phasegate.Check(") || strings.Contains(body, "Check(Input{")
+			callsDep := strings.Contains(body, "phasegate.DependencySatisfied(")
+			switch c.Gate {
+			case "":
+			case GateDependency:
+				// A dependency gate goes through DependencySatisfied and nothing
+				// else: calling Check beside it would answer the START question
+				// twice, by two rules.
+				if !callsDep {
+					t.Errorf("%s is registered on %s but never calls phasegate.DependencySatisfied", c.Symbol, c.Gate)
+				}
+				if calls {
+					t.Errorf("%s is registered on %s but also calls phasegate.Check", c.Symbol, c.Gate)
+				}
+				calls = callsDep
+			default:
+				t.Errorf("%s names an unknown gate %q", c.Symbol, c.Gate)
+			}
 			switch {
 			case c.Gated && c.Via != "":
 				// A forwarding consumer: it must take the verdict through Via, and

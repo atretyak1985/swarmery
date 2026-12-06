@@ -136,6 +136,41 @@ func TestMarkCriterionClass(t *testing.T) {
 	if err := MarkCriterionClass(p, 3, "land"); !errors.Is(err, ErrUnknownCriterionClass) {
 		t.Errorf("lower-case class err = %v", err)
 	}
+
+	// Class "" removes the marker (the undo of an auto-[LAND], decision D-4)…
+	if err := MarkCriterionClass(p, 3, ""); err != nil {
+		t.Fatalf("unmark line 3: %v", err)
+	}
+	unmarked := "# P\n\n- [ ] push the branch\n- [ ] [MANUAL] check prod\nprose\n```\n- [ ] fenced\n```\n"
+	if got := readFile(t, p); got != unmarked {
+		t.Errorf("doc after unmark =\n%q\nwant\n%q", got, unmarked)
+	}
+	// …and on an unmarked criterion is a no-op, still refusing a non-criterion.
+	if err := MarkCriterionClass(p, 3, ""); err != nil {
+		t.Errorf("idempotent unmark: %v", err)
+	}
+	if got := readFile(t, p); got != unmarked {
+		t.Errorf("idempotent unmark rewrote the doc:\n%q", got)
+	}
+	if err := MarkCriterionClass(p, 5, ""); !errors.Is(err, ErrNoCriterionAtLine) {
+		t.Errorf("unmark prose: err = %v, want ErrNoCriterionAtLine", err)
+	}
+}
+
+func TestMarkCriterionClassText(t *testing.T) {
+	body := "# P\n\n- [x] [LAND] pushed\n- [ ] open the PR\n"
+	out, changed, err := MarkCriterionClassText(body, 4, ClassLand)
+	if err != nil || !changed || out != "# P\n\n- [x] [LAND] pushed\n- [ ] [LAND] open the PR\n" {
+		t.Fatalf("mark = %q, %v, %v", out, changed, err)
+	}
+	// A ticked criterion keeps its tick when its marker is removed.
+	out, changed, err = MarkCriterionClassText(out, 3, "")
+	if err != nil || !changed || out != "# P\n\n- [x] pushed\n- [ ] [LAND] open the PR\n" {
+		t.Fatalf("unmark = %q, %v, %v", out, changed, err)
+	}
+	if _, _, err := MarkCriterionClassText(body, 4, "SHIP"); !errors.Is(err, ErrUnknownCriterionClass) {
+		t.Errorf("unknown class err = %v", err)
+	}
 }
 
 // ListCriteria walks the same lines the counts do: classedDoc's seven criteria
@@ -192,7 +227,7 @@ func TestListCriteria_LabelUncapped(t *testing.T) {
 
 // MarkCriterionClassText is MarkCriterionClass without the file: same line
 // addressing, same replace-not-stack rule, changed=false on a no-op.
-func TestMarkCriterionClassText(t *testing.T) {
+func TestMarkCriterionClassTextNoOpAndErrors(t *testing.T) {
 	body := "# P\n\n- [ ] push the branch\n- [ ] [LAND] check prod\n"
 	out, changed, err := MarkCriterionClassText(body, 4, ClassManual)
 	if err != nil || !changed || out != "# P\n\n- [ ] push the branch\n- [ ] [MANUAL] check prod\n" {

@@ -256,6 +256,112 @@ public struct UsageReport: Decodable, Equatable, Sendable {
     }
 }
 
+/// Mirrors `NeedsYouPhase` (web/src/api/types.ts / Go: needsYouPhase) — the
+/// plan phase a `phase` / `stalled_phase` item names. Every field but `seq`
+/// and `name` is optional here: the notch only needs enough to title the row
+/// and build the deep link, and a missing `planExternalId` means "no link".
+public struct NeedsYouPhase: Decodable, Equatable, Sendable {
+    public let taskId: Int?
+    public let planExternalId: String?
+    public let planTitle: String?
+    public let phaseId: Int?
+    public let seq: Int
+    public let name: String
+
+    public init(
+        taskId: Int? = nil,
+        planExternalId: String?,
+        planTitle: String? = nil,
+        phaseId: Int? = nil,
+        seq: Int,
+        name: String
+    ) {
+        self.taskId = taskId
+        self.planExternalId = planExternalId
+        self.planTitle = planTitle
+        self.phaseId = phaseId
+        self.seq = seq
+        self.name = name
+    }
+}
+
+/// Mirrors `NeedsYouItem` (web/src/api/types.ts / Go: needsYouItem), trimmed
+/// to the fields the notch renders. Only `kind == "phase"` items are shown —
+/// approvals and sessions already reach the notch through their own endpoints.
+public struct NeedsYouItem: Decodable, Equatable, Sendable {
+    /// approval | stalled_phase | question | prod_deploy_local |
+    /// awaiting_reply | failed | phase | worktree_cleanup
+    public let kind: String
+    public let sessionName: String?
+    public let projectSlug: String?
+    /// ≤200 chars; for a phase item, the English one-liner of its blocker.
+    public let preview: String?
+    public let blockingSince: String?
+    public let phase: NeedsYouPhase?
+
+    public init(
+        kind: String,
+        sessionName: String? = nil,
+        projectSlug: String?,
+        preview: String? = nil,
+        blockingSince: String? = nil,
+        phase: NeedsYouPhase?
+    ) {
+        self.kind = kind
+        self.sessionName = sessionName
+        self.projectSlug = projectSlug
+        self.preview = preview
+        self.blockingSince = blockingSince
+        self.phase = phase
+    }
+
+    /// The daemon's phase item kind (Go: needsYouPhaseKind).
+    public static let phaseKind = "phase"
+
+    public var isPhase: Bool { kind == Self.phaseKind }
+
+    /// A stable identity across polls: the phase id when the daemon sends it,
+    /// else the project/plan/seq triple the deep link is built from.
+    public var identity: String {
+        if let phaseId = phase?.phaseId { return "phase:\(phaseId)" }
+        return "phase:\(projectSlug ?? "")/\(phase?.planExternalId ?? "")/\(phase?.seq ?? 0)"
+    }
+
+    /// The dashboard page of this item's phase —
+    /// `<base>/p/<projectSlug>/plans/<planExternalId>/phase/<seq>` — where the
+    /// one action the blocker asks for lives. Nil when the item names no plan
+    /// (empty or absent `planExternalId`) or no project: the row is then text
+    /// only.
+    public func dashboardURL(base: URL) -> URL? {
+        guard let link = linkParts else { return nil }
+        return base
+            .appendingPathComponent("p")
+            .appendingPathComponent(link.slug)
+            .appendingPathComponent("plans")
+            .appendingPathComponent(link.ext)
+            .appendingPathComponent("phase")
+            .appendingPathComponent(String(link.seq))
+    }
+
+    /// Whether `dashboardURL(base:)` yields a link — what decides between a
+    /// clickable row and plain text.
+    public var hasDashboardLink: Bool { linkParts != nil }
+
+    private var linkParts: (slug: String, ext: String, seq: Int)? {
+        guard let phase,
+              let ext = phase.planExternalId, !ext.isEmpty,
+              let slug = projectSlug, !slug.isEmpty
+        else { return nil }
+        return (slug, ext, phase.seq)
+    }
+}
+
+/// Mirrors `NeedsYouResponse` (web/src/api/types.ts) — GET /api/needs-you.
+public struct NeedsYouResponse: Decodable, Equatable, Sendable {
+    public let items: [NeedsYouItem]
+    public let generatedAt: String?
+}
+
 /// Mirrors the `WSMessage` union (web/src/api/types.ts, docs/ws-protocol.md),
 /// keyed on `type`. `event_appended` is deliberately ignored (no payload
 /// decode is even attempted — the notch companion has no use for individual
@@ -269,6 +375,10 @@ public enum WSMessage: Decodable, Equatable, Sendable {
     case eventAppended
     case permissionRequested(PermissionRequest)
     case permissionResolved(PermissionRequest)
+    /// A plan or one of its phases changed (Go: ingest.NotePlanUpdated) — the
+    /// same frame that refreshes the web's Needs-you list. The payload is not
+    /// decoded: the notch re-reads `GET /api/needs-you` instead.
+    case planUpdated
     case unknown(type: String)
 
     private enum CodingKeys: String, CodingKey {
@@ -289,6 +399,8 @@ public enum WSMessage: Decodable, Equatable, Sendable {
             self = .permissionRequested(try c.decode(PermissionRequest.self, forKey: .payload))
         case "permission_resolved":
             self = .permissionResolved(try c.decode(PermissionRequest.self, forKey: .payload))
+        case "plan_updated":
+            self = .planUpdated
         default:
             self = .unknown(type: type)
         }

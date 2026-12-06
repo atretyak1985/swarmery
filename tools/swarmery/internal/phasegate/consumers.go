@@ -27,7 +27,17 @@ type Consumer struct {
 	// Why documents an exemption. Required when Gated is false, and it must state
 	// what makes the path legitimately different — not merely that it was skipped.
 	Why string
+	// Gate names the gate function a gated path calls: "" means Check (the
+	// completion gate), GateDependency means DependencySatisfied — the START
+	// question a dependency gate asks, which is Check with open [MANUAL]
+	// criteria not holding (D-3). A path may not switch gates silently: the
+	// sweep test holds each row to the one it names.
+	Gate string
 }
+
+// GateDependency is Consumer.Gate for a path that goes through
+// DependencySatisfied instead of Check.
+const GateDependency = "DependencySatisfied"
 
 // Consumers lists them all. Keep it alphabetical by Path.
 var Consumers = []Consumer{
@@ -52,6 +62,18 @@ var Consumers = []Consumer{
 		Gated:  true,
 	},
 	{
+		Path:   "internal/phaserun/heal_blocked.go",
+		Symbol: "HealResolvedBlocked",
+		Gated:  false,
+		Why: "Not a completion decision for an open phase. It only heals the " +
+			"display field run_state from a stale `blocked` to `done` for phases " +
+			"whose branch is already merged or whose every criterion is already " +
+			"ticked — facts recorded elsewhere before it runs. The gate never reads " +
+			"run_state, so the heal unblocks no dependent (depSatisfied is gated) " +
+			"and closes no plan (planStatus is gated); gating it on the verifier's " +
+			"verdict would only keep a merged phase reading `blocked` on the board.",
+	},
+	{
 		Path:   "internal/phaserun/plan_review.go",
 		Symbol: "planComplete",
 		Gated:  false,
@@ -67,6 +89,9 @@ var Consumers = []Consumer{
 		Path:   "internal/phaserun/service.go",
 		Symbol: "depSatisfied",
 		Gated:  true,
+		// May a dependent START? A dependency whose only open criteria are
+		// [MANUAL] hand checks unblocks it (D-3); an open [LAND] does not.
+		Gate: GateDependency,
 	},
 	{
 		Path:   "internal/phasestate/facts.go",

@@ -259,4 +259,86 @@ final class AttentionModelTests: XCTestCase {
 
         XCTAssertEqual(state.rows.map(\.bucket), [.needsYou, .error, .working, .idle])
     }
+
+    // MARK: - phase items (GET /api/needs-you, kind == "phase")
+
+    private func needsYouFixture() throws -> [NeedsYouItem] {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Fixtures")
+            .appendingPathComponent("needs-you.json")
+        return try JSONDecoder().decode(NeedsYouResponse.self, from: Data(contentsOf: url)).items
+    }
+
+    private let dashboard = URL(string: "http://localhost:7777")!
+
+    func testPhaseItemsCountsOnlyPhaseKindItems() throws {
+        let items = try needsYouFixture()
+        let state = AttentionModel.reduce(AttentionState(), .needsYouUpdated(items))
+
+        XCTAssertEqual(items.count, 3)
+        XCTAssertEqual(state.phaseItems.count, 2)
+        XCTAssertTrue(state.needsAttention)
+    }
+
+    func testPhaseItemsFirstIsTheOldestBlocker() throws {
+        let state = AttentionModel.reduce(AttentionState(), .needsYouUpdated(try needsYouFixture()))
+
+        let first = try XCTUnwrap(state.phaseItems.first)
+        XCTAssertEqual(first.phase?.name, "Ship the API")
+        XCTAssertEqual(first.phase?.seq, 3)
+        XCTAssertEqual(first.preview, "A decision is waiting for your answer")
+        XCTAssertEqual(PhaseItemsRow.title(of: first), "Line items rollout · Phase 3: Ship the API")
+    }
+
+    func testPhaseItemURLIsBuiltFromSlugPlanAndSeq() throws {
+        let state = AttentionModel.reduce(AttentionState(), .needsYouUpdated(try needsYouFixture()))
+
+        let first = try XCTUnwrap(state.phaseItems.first)
+        XCTAssertTrue(first.hasDashboardLink)
+        XCTAssertEqual(
+            first.dashboardURL(base: dashboard)?.absoluteString,
+            "http://localhost:7777/p/orders/plans/2026-12-01-line-items-rollout/phase/3"
+        )
+    }
+
+    func testPhaseItemWithoutPlanExternalIdHasNoURL() throws {
+        let state = AttentionModel.reduce(AttentionState(), .needsYouUpdated(try needsYouFixture()))
+
+        let second = try XCTUnwrap(state.phaseItems.last)
+        XCTAssertEqual(second.phase?.planExternalId, "")
+        XCTAssertFalse(second.hasDashboardLink)
+        XCTAssertNil(second.dashboardURL(base: dashboard))
+
+        let absent = NeedsYouItem(
+            kind: "phase", projectSlug: "orders",
+            phase: NeedsYouPhase(planExternalId: nil, seq: 2, name: "x")
+        )
+        XCTAssertNil(absent.dashboardURL(base: dashboard))
+        XCTAssertFalse(absent.hasDashboardLink)
+    }
+
+    func testANewPhaseItemExpandsThePanelLikeANewApproval() throws {
+        let items = try needsYouFixture()
+        var state = AttentionModel.reduce(AttentionState(), .needsYouUpdated(Array(items.prefix(2))))
+        var dismissal = AttentionDismissal()
+        XCTAssertTrue(state.shouldExpand(now: Date(), linger: 3, dismissal: dismissal))
+
+        dismissal.dismiss(state)
+        XCTAssertFalse(state.shouldExpand(now: Date(), linger: 3, dismissal: dismissal))
+
+        state = AttentionModel.reduce(state, .needsYouUpdated(items))
+        dismissal.observe(state)
+        XCTAssertTrue(state.shouldExpand(now: Date(), linger: 3, dismissal: dismissal),
+                      "a phase item the operator has not seen reopens the panel")
+    }
+
+    func testANeedsYouUpdateReplacesThePreviousList() throws {
+        var state = AttentionModel.reduce(AttentionState(), .needsYouUpdated(try needsYouFixture()))
+        state = AttentionModel.reduce(state, .needsYouUpdated([]))
+
+        XCTAssertTrue(state.phaseItems.isEmpty)
+        XCTAssertFalse(state.needsAttention)
+    }
 }

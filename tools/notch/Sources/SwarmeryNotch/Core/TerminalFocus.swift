@@ -155,6 +155,14 @@ public enum TerminalFocus {
         return false
     }
 
+    /// Opens a needs-you phase item's page on the dashboard, unlocked. A no-op
+    /// for an item without a plan link (the row renders it as text only).
+    @MainActor
+    public static func openPhase(_ item: NeedsYouItem, dashboardBaseURL: URL = DaemonClient.resolveBaseURL()) {
+        guard let url = item.dashboardURL(base: dashboardBaseURL) else { return }
+        perform(.openDashboard(url))
+    }
+
     /// Opens the dashboard root (the menu-bar "Open dashboard" item), unlocked.
     @MainActor
     public static func openDashboardHome(dashboardBaseURL: URL = DaemonClient.resolveBaseURL()) {

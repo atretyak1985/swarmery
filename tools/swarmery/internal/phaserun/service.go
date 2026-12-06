@@ -1671,7 +1671,33 @@ const blockedSentinel = "PHASE BLOCKED"
 //
 // Returns the run_state to stamp; the caller stamps it, because stamping is also
 // what every other exit path does and the two must stay in one place.
+//
+// A run that ends `blocked` or `partial` gets one more look (decision D-4,
+// autoland.go): when every criterion it left open and unmarked is worded as a
+// landing step it could never take, those criteria are marked `[LAND]` with an
+// `(auto: land)` D-n and the run settles `done`. The doc is copied back once more
+// first — a continuation that failed to start or timed out returns here without
+// the loop's own copy-back, and the pass must judge what the executor wrote.
 func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func()) (state, detail string) {
+	state, detail = s.settleLoop(ctx, phaseID, info, spec, budget, returnDocNow)
+	if state != "blocked" && state != "partial" {
+		return state, detail
+	}
+	if why, owned := s.endingOwnedByAgent(spec.SessionUUID); owned {
+		log.Printf("phaserun: phase=%d uuid=%s auto-[LAND] skipped: %s", phaseID, spec.SessionUUID, why)
+		return state, detail
+	}
+	returnDocNow()
+	if st, d, ok := s.settleAutoLand(phaseID, info, spec.SessionUUID); ok {
+		log.Printf("phaserun: phase=%d uuid=%s %s → done after the auto-[LAND] pass (was: %s)",
+			phaseID, spec.SessionUUID, state, detail)
+		return st, d
+	}
+	return state, detail
+}
+
+// settleLoop is settle's completion loop proper (see settle).
+func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func()) (state, detail string) {
 	// D1 ground truth (phase 9.3): what a continuation achieved, recorded
 	// against the decision taken just before it. No-op without a classifier.
 	d1 := s.Decide.Tracker()
@@ -2167,6 +2193,10 @@ func (s *Service) HealStale() error {
 	if n > 0 {
 		log.Printf("swarmery phaserun: healed %d orphaned running phase(s) to failed", n)
 	}
+	// A `blocked` whose criteria were all ticked or whose branch was merged after
+	// the run is stale (D-7, heal_blocked.go). After the orphan heal: a row it
+	// just moved to `failed` is not `blocked`, and adopted survivors hold a slot.
+	s.HealResolvedBlocked(0)
 	return nil
 }
 
@@ -2242,9 +2272,10 @@ func (s *Service) loadPhase(phaseID int64) (phaseInfo, error) {
 }
 
 // unmetDeps returns the dependency seqs of info that are NOT yet satisfied. A
-// dep seq is satisfied when a sibling phase row with that seq is complete via
-// one of the two paths: all checkboxes ticked (total>0); or a legacy activated
-// board task that is done/archived.
+// dep seq is satisfied when a sibling phase row with that seq passes
+// phasegate.DependencySatisfied: every checkbox a run can close is ticked
+// (total>0, open [MANUAL] hand checks allowed — D-3) and its grade is not owed;
+// or it is a legacy activated board task that is done/archived.
 func (s *Service) unmetDeps(info phaseInfo) ([]int, error) {
 	var unmet []int
 	for _, dep := range info.DependsOn {
@@ -2259,21 +2290,24 @@ func (s *Service) unmetDeps(info phaseInfo) ([]int, error) {
 	return unmet, nil
 }
 
-// depSatisfied reports whether the sibling phase at seq is complete. Completion is
-// proven by TICKED ACCEPTANCE CRITERIA, never by run_state: a headless run that
+// depSatisfied reports whether the sibling phase at seq is far enough along for
+// a dependent to start on top of it. That is proven by TICKED ACCEPTANCE
+// CRITERIA — every one a run can close, with only [MANUAL] hand checks allowed to
+// stay open (D-3) — never by run_state: a headless run that
 // exits 0 without ticking anything (failed precondition, refused work) is not a
 // completed phase, and treating it as one let phases start on top of empty
 // dependencies. Legacy activated board tasks still count via their column.
 //
-// The completion question itself is phasegate.Check's, not this function's — the
-// same gate the Plans page and the diagnosis modal go through, so a dependency
+// The question itself is phasegate.DependencySatisfied's, not this function's —
+// Check's verification and review rules, the same gate the Plans page and the
+// diagnosis modal go through, so a dependency
 // cannot read as satisfied here while reading as unverified there. Concretely: a
 // phase that ASKED to be graded and carries no verdict (the verifier never
 // started; the store holds such rows) no longer unblocks its dependents. A phase
 // that never opted into verification is unaffected.
 func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 	rows, err := s.DB.Query(`
-		SELECT e.checkboxes_done, e.checkboxes_total,
+		SELECT e.checkboxes_done, e.checkboxes_total, COALESCE(e.criteria_manual_open, 0),
 		       COALESCE(e.verify_mode,''), COALESCE(e.verify_verdict,''),
 		       COALESCE(e.completion_report,''), e.run_started_at IS NOT NULL,
 		       COALESCE(bt.board_column,''), bt.archived_at IS NOT NULL,
@@ -2294,13 +2328,14 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 			verifyMode, verdict string
 			report              string
 			done, total         int
+			manualOpen          int
 			dispatched          bool
 			archived, lesson    bool
 			reviewHold          string
 			legacyReview        bool
 			reviewDecision      string
 		)
-		if err := rows.Scan(&done, &total, &verifyMode, &verdict, &report, &dispatched,
+		if err := rows.Scan(&done, &total, &manualOpen, &verifyMode, &verdict, &report, &dispatched,
 			&boardCol, &archived, &lesson, &reviewHold, &legacyReview, &reviewDecision); err != nil {
 			return false, err
 		}
@@ -2320,9 +2355,12 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 		// beside the data it declines to use, rather than hidden as an absent column.
 		_, _ = report, lesson
 		openDecision, accepted := phasegate.ParseReviewDecision(reviewDecision)
-		gate := phasegate.Check(phasegate.Input{
+		// D-3: the dependency's open [MANUAL] hand checks do not hold this
+		// phase back; an open [LAND] still does (DependencySatisfied).
+		satisfied := phasegate.DependencySatisfied(phasegate.Input{
 			CriteriaDone:    done,
 			CriteriaTotal:   total,
+			ManualOpen:      manualOpen,
 			VerifyMode:      verifyMode,
 			VerifyVerdict:   verdict,
 			Dispatched:      dispatched,
@@ -2335,7 +2373,7 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 			ReviewDecisionOpen: openDecision,
 			LegacyReview:       legacyReview,
 		})
-		if gate.Complete() {
+		if satisfied {
 			return true, nil
 		}
 	}

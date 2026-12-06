@@ -1512,8 +1512,10 @@ var checkboxLineRe = regexp.MustCompile(`^(\s*[-*]\s+\[)( |x|X)(\]\s.*)$`)
 //   - {line, done}  flip it (the exact `- [ ]`↔`- [x]` line);
 //   - {line, class} mark it `[LAND]` or `[MANUAL]` (phase-run outcomes plan,
 //     phase 3, D3 — the Criteria tab's lint button): `- [ ] push` becomes
-//     `- [ ] [LAND] push`. The class is case-insensitive on the wire; 400 for
-//     any other class, 422 when the line is not a criterion outside a fence.
+//     `- [ ] [LAND] push`. class "" removes the marker — the undo of a mark,
+//     and the operator's way back from a run's automatic [LAND] (D-4). The
+//     class is case-insensitive on the wire; 400 for any other class, 422 when
+//     the line is not a criterion outside a fence.
 //
 // Takes a backup first; the next wsingest rescan folds the new counts into the
 // rollup. A tick that closes the doc's last open criterion also hands the phase
@@ -1544,8 +1546,8 @@ func (h *Handler) patchPlanDoc(w http.ResponseWriter, r *http.Request) {
 	}
 	if reqBody.Class != nil {
 		class := strings.ToUpper(strings.TrimSpace(*reqBody.Class))
-		if class != wsingest.ClassLand && class != wsingest.ClassManual {
-			writeClientErr(w, http.StatusBadRequest, `class must be "LAND" or "MANUAL"`)
+		if class != wsingest.ClassLand && class != wsingest.ClassManual && class != "" {
+			writeClientErr(w, http.StatusBadRequest, `class must be "LAND", "MANUAL" or "" (remove the marker)`)
 			return
 		}
 		h.markPlanDocCriterion(w, taskID, rel, *reqBody.Line, class)
