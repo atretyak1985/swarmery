@@ -131,6 +131,8 @@ public final class AppCoordinator {
         case .disconnected:
             state = AttentionModel.reduce(state, .connectionChanged(false))
             publish()
+        case .message(.planUpdated):
+            await refreshNeedsYou()
         case let .message(message):
             apply(message)
             publish()
@@ -144,12 +146,27 @@ public final class AppCoordinator {
                 state,
                 .snapshot(sessions: snapshot.sessions, approvals: snapshot.approvals, usage: snapshot.usage)
             )
+            state = AttentionModel.reduce(state, .needsYouUpdated(snapshot.needsYou))
         } catch {
             // Best-effort: keep whatever state we had. The stream's own
             // backoff loop guarantees another `.connected` will arrive, and
             // that one tries again.
         }
         publish()
+    }
+
+    /// `plan_updated` — the frame that refreshes the web's Needs-you list —
+    /// re-reads `GET /api/needs-you`, so a phase that starts (or stops)
+    /// waiting on the operator shows up without a new timer. A failed read
+    /// keeps the last list: the offline badge is the dead-daemon signal.
+    private func refreshNeedsYou() async {
+        do {
+            let items = try await client.fetchNeedsYou()
+            state = AttentionModel.reduce(state, .needsYouUpdated(items))
+            publish()
+        } catch {
+            // Best-effort, like refreshUsage.
+        }
     }
 
     private func apply(_ message: WSMessage) {
@@ -162,7 +179,7 @@ public final class AppCoordinator {
             state = AttentionModel.reduce(state, .permissionRequested(request))
         case let .permissionResolved(request):
             state = AttentionModel.reduce(state, .permissionResolved(request, at: Date()))
-        case .unknown:
+        case .planUpdated, .unknown:
             break
         }
     }
