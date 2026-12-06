@@ -25,7 +25,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -155,7 +154,7 @@ func (r GuardResult) releasable(extra ...string) (kept []string, rejected bool) 
 //   - a literal repo-relative path (mdfence.LiteralRepoPath: no glob character,
 //     no `..`, no leading `/`, nothing unprintable, nothing under .swarmery);
 //   - under one of the guard's protected globs, matched as the guard check
-//     matches them (guardGlobMatch) — no protected globs keeps nothing;
+//     matches them (mdfence.GuardGlobMatch) — no protected globs keeps nothing;
 //   - a FILE: not the parent directory of another candidate or of any path in
 //     others (letter case ignored), and not a directory per isDir (the worktree,
 //     when it is still on disk; nil skips that probe).
@@ -182,7 +181,7 @@ func vetAllowPaths(cands, protected, others []string, isDir func(string) bool) (
 
 func underProtectedGlob(protected []string, p string) bool {
 	for _, g := range protected {
-		if guardGlobMatch(g, p) {
+		if mdfence.GuardGlobMatch(g, p) {
 			return true
 		}
 	}
@@ -452,7 +451,7 @@ func readGuardLog(path string) (lines []GuardLogLine, total, malformed int) {
 // differently from base: `git diff --name-only <base>` (committed and uncommitted
 // tracked changes, deletions included) and `git ls-files --others` (new untracked
 // files), both restricted to the globs, then with the allow entries filtered out
-// in Go (allowedBy). The globs are matched the way the hook matches them: `**`
+// in Go (mdfence.GuardAllowed). The globs are matched the way the hook matches them: `**`
 // across directories and zero of them, a directory glob as everything under it,
 // letter case ignored.
 //
@@ -476,7 +475,7 @@ func protectedChanges(g worktree.Git, wt, base string, globs, allow []string) ([
 	seen := map[string]bool{}
 	out := []string{}
 	for _, l := range strings.Split(diff+"\n"+others, "\n") {
-		if l = strings.TrimSpace(l); l != "" && !seen[l] && !allowedBy(allow, l) {
+		if l = strings.TrimSpace(l); l != "" && !seen[l] && !mdfence.GuardAllowed(allow, l) {
 			seen[l] = true
 			out = append(out, l)
 		}
@@ -486,91 +485,13 @@ func protectedChanges(g worktree.Git, wt, base string, globs, allow []string) ([
 }
 
 // guardPathspecs renders protected globs as git pathspecs. Allow entries are
-// not pathspecs (see protectedChanges): allowedBy filters them in Go.
+// not pathspecs (see protectedChanges): mdfence.GuardAllowed filters them in Go.
 func guardPathspecs(globs []string) []string {
 	spec := make([]string, 0, len(globs))
 	for _, gl := range globs {
-		spec = append(spec, ":(glob,icase)"+gitGlob(gl))
+		spec = append(spec, ":(glob,icase)"+mdfence.GitGlob(gl))
 	}
 	return spec
-}
-
-// globMeta are the characters that make an allow entry a glob.
-const globMeta = "*?[]{}"
-
-// allowedBy reports whether the changed file p is released by an `allow:` entry.
-// An entry without glob characters — every entry the daemon writes, since it
-// writes only vetted literal file paths (vetAllowPaths) — releases exactly that
-// one path (letter case ignored, as the hook's nocasematch does), never what lies
-// under it. An entry with glob characters or a trailing `/` can only have been
-// written into the doc by hand; it keeps the glob reading guardGlobMatch gives a
-// protected glob.
-func allowedBy(allow []string, p string) bool {
-	for _, a := range allow {
-		a = strings.TrimPrefix(strings.TrimSpace(a), "./")
-		if a == "" {
-			continue
-		}
-		if !strings.ContainsAny(a, globMeta) && !strings.HasSuffix(a, "/") {
-			if strings.EqualFold(a, p) {
-				return true
-			}
-			continue
-		}
-		if guardGlobMatch(a, p) {
-			return true
-		}
-	}
-	return false
-}
-
-// gitGlob is a protected glob in git's `:(glob)` dialect: a directory glob
-// (`dir/`, `dir/**`) protects everything under it, as the hook reads it.
-func gitGlob(g string) string {
-	g = strings.TrimPrefix(strings.TrimSpace(g), "./")
-	if strings.HasSuffix(g, "/") {
-		return g + "**"
-	}
-	return g
-}
-
-// guardGlobMatch reports whether the repo-relative path p falls under the
-// protected glob — the matching protectedChanges asks git for, done in Go for a
-// path that need not exist: the glob in gitGlob's spelling, read in git's
-// `:(glob,icase)` dialect. `*`, `?` and `[…]` stay inside one path segment, a
-// `**` segment matches zero or more whole segments (a trailing one at least
-// one: `dir/**` is everything under dir), and letter case is ignored. A
-// malformed glob matches nothing.
-func guardGlobMatch(glob, p string) bool {
-	g := strings.ToLower(gitGlob(glob))
-	if g == "" || p == "" {
-		return false
-	}
-	return globSegsMatch(strings.Split(g, "/"), strings.Split(strings.ToLower(p), "/"))
-}
-
-func globSegsMatch(g, p []string) bool {
-	for len(g) > 0 {
-		if g[0] == "**" {
-			if len(g) == 1 {
-				return len(p) > 0
-			}
-			for i := 0; i <= len(p); i++ {
-				if globSegsMatch(g[1:], p[i:]) {
-					return true
-				}
-			}
-			return false
-		}
-		if len(p) == 0 {
-			return false
-		}
-		if ok, err := path.Match(g[0], p[0]); err != nil || !ok {
-			return false
-		}
-		g, p = g[1:], p[1:]
-	}
-	return len(p) == 0
 }
 
 // guardJSON is r as stored in a guard_json column.

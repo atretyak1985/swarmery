@@ -1,6 +1,7 @@
 package phaserun
 
 import (
+	"database/sql"
 	"os"
 	"strings"
 	"testing"
@@ -160,9 +161,7 @@ func TestSettle_AutoLand_MixedLeftAlone(t *testing.T) {
 	if got := readDoc(t, doc); got != body {
 		t.Errorf("doc changed:\n%s", got)
 	}
-	if ds, err := store.ListTaskDecisions(db, taskID); err != nil || len(ds) != 0 {
-		t.Errorf("decisions = %+v, %v; want none", ds, err)
-	}
+	assertOnlyStopDecision(t, db, taskID)
 }
 
 // TestSettle_AutoLand_VetoLeftAlone: "PR description includes screenshots" says
@@ -253,7 +252,20 @@ func TestSettle_AutoLand_RefusalWins(t *testing.T) {
 	if got := readDoc(t, doc); got != body {
 		t.Errorf("doc changed:\n%s", got)
 	}
-	if ds, err := store.ListTaskDecisions(db, taskID); err != nil || len(ds) != 0 {
-		t.Errorf("decisions = %+v, %v; want none", ds, err)
+	assertOnlyStopDecision(t, db, taskID)
+}
+
+// assertOnlyStopDecision: the auto-[LAND] pass left the run alone, so no
+// decided `(auto: land)` D-n exists; the block itself is still raised as the one
+// undecided stop decision (phase-block-resolution phase 2: every block is a
+// decision).
+func assertOnlyStopDecision(t *testing.T, db *sql.DB, taskID int64) {
+	t.Helper()
+	ds, err := store.ListTaskDecisions(db, taskID)
+	if err != nil || len(ds) != 1 {
+		t.Fatalf("decisions = %+v, %v; want exactly the stop decision", ds, err)
+	}
+	if d := ds[0]; d.Source != store.DecisionSourceStop || d.Status != store.DecisionUndecided {
+		t.Errorf("decision = %+v, want an undecided stop decision, no auto-[LAND]", d)
 	}
 }

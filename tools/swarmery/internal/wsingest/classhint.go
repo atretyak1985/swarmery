@@ -26,6 +26,19 @@ var (
 // label this matches; ClassHint itself still reports LAND for it.
 var autoLandVeto = regexp.MustCompile(`(?i)(?:screenshot|design|скріншот|дизайн)`)
 
+// operatorRe names wording that puts a criterion in the operator's hands for a
+// reason ClassHint does not cover: money (a paid or billable call), access (an
+// API key, credentials), a person's eyes or hands (a screenshot, a physical
+// device) or material only the operator supplies (translation files). Read ONLY
+// by the plan lint LintOperatorUnmarked — it is too broad for ClassHint, whose
+// answer the run's auto-[LAND] pass and the baseline report act on.
+var operatorRe = regexp.MustCompile(`(?i)(?:paid|billable|API key|credential|ключ API|облікові|screenshot|скріншот|` +
+	`physical device|фізичн|translation files|файли перекладу|оператор надає|operator provides)`)
+
+// OperatorWorded reports whether text names a step that needs the operator's
+// money, access, eyes or material (operatorRe). Pure.
+func OperatorWorded(text string) bool { return operatorRe.MatchString(text) }
+
 // LandWorded reports whether text names a landing step (push, PR, merge).
 // ClassHint's raw half, for callers that weigh many texts at once (the baseline
 // report reads a whole transcript, where both halves may match).

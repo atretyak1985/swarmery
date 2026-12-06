@@ -116,6 +116,21 @@ func TestRefusalDetailMatching(t *testing.T) {
 	}
 }
 
+// IsRefusalDetail recognises exactly what RefusalDetail renders.
+func TestIsRefusalDetail(t *testing.T) {
+	for _, cat := range []string{"", "cyber"} {
+		d, _ := RefusalDetail(StopReasonRefusal, cat)
+		if !IsRefusalDetail(d) {
+			t.Errorf("IsRefusalDetail(%q) = false", d)
+		}
+	}
+	for _, s := range []string{"", "the migration slot is taken", "safeguard refusal", "a safeguard refusal (cyber)"} {
+		if IsRefusalDetail(s) {
+			t.Errorf("IsRefusalDetail(%q) = true", s)
+		}
+	}
+}
+
 // LastStopReason reads the NEWEST assistant turn and must not require prose:
 // a refused turn very often has no text block at all, which is exactly the
 // restriction LastAssistantText carries and this query must not.

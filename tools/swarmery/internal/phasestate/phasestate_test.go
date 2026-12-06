@@ -73,6 +73,16 @@ func TestDerive_Table(t *testing.T) {
 			f.LandingState, f.PRURL, f.PRNumber = "pr_open", testPRURL, 9
 			f.PRStatus = &repoprovider.ChangeStatus{State: "open", CI: "success", Review: "approved"}
 		}, CodePROpen, ActionMergePR, true, ""},
+		{"pr-open ci failure", func(f *Facts) {
+			f.CriteriaDone, f.LandOpen = 2, 1
+			f.LandingState, f.PRURL, f.PRNumber = "pr_open", testPRURL, 9
+			f.PRStatus = &repoprovider.ChangeStatus{State: "open", CI: "failure"}
+		}, CodePROpen, ActionReturnCI, true, ""},
+		{"pr-open closed", func(f *Facts) {
+			f.CriteriaDone, f.LandOpen = 2, 1
+			f.LandingState, f.PRURL, f.PRNumber = "pr_open", testPRURL, 9
+			f.PRStatus = &repoprovider.ChangeStatus{State: "closed", CI: "failure"}
+		}, CodePROpen, ActionPushPR, true, ""},
 		{"manual-open", func(f *Facts) {
 			f.CriteriaDone, f.ManualOpen, f.LandingState = 2, 1, "merged"
 		}, CodeManualOpen, ActionManualTick, true, ""},
@@ -291,21 +301,22 @@ func TestDerive_PROpenChecks(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		status  *repoprovider.ChangeStatus
+		next    string
 		enabled bool
 		wait    string
 	}{
-		{"never polled", nil, false, WaitCIPending},
-		{"no checks at all", &repoprovider.ChangeStatus{State: "open", CI: "none"}, true, ""},
-		{"checks failed", &repoprovider.ChangeStatus{State: "open", CI: "failure"}, false, ""},
-		{"closed unmerged", &repoprovider.ChangeStatus{State: "closed", CI: "success"}, false, ""},
-		{"pending", &repoprovider.ChangeStatus{State: "open", CI: "pending"}, false, WaitCIPending},
+		{"never polled", nil, ActionMergePR, false, WaitCIPending},
+		{"no checks at all", &repoprovider.ChangeStatus{State: "open", CI: "none"}, ActionMergePR, true, ""},
+		{"checks failed", &repoprovider.ChangeStatus{State: "open", CI: "failure"}, ActionReturnCI, true, ""},
+		{"closed unmerged", &repoprovider.ChangeStatus{State: "closed", CI: "success"}, ActionPushPR, true, ""},
+		{"pending", &repoprovider.ChangeStatus{State: "open", CI: "pending"}, ActionMergePR, false, WaitCIPending},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := finished()
 			f.LandingState, f.PRURL, f.PRStatus = "pr_open", testPRURL, tc.status
 			st := Derive(f)
-			if st.Blocker.Code != CodePROpen || st.Next.ID != ActionMergePR {
-				t.Fatalf("got %q/%+v", st.Blocker.Code, st.Next)
+			if st.Blocker.Code != CodePROpen || st.Next.ID != tc.next {
+				t.Fatalf("got %q/%+v, want pr-open/%s", st.Blocker.Code, st.Next, tc.next)
 			}
 			if st.Next.Enabled != tc.enabled || waitCode(st.Next) != tc.wait {
 				t.Errorf("Next = {enabled=%v wait=%q}, want {%v %q}", st.Next.Enabled, waitCode(st.Next), tc.enabled, tc.wait)
@@ -496,6 +507,38 @@ func TestDerive_AccessMissing(t *testing.T) {
 	f.BranchBlocksRetry = true
 	if st := Derive(f); st.Blocker.Code != CodeBranchConflict || st.Next.ID != ActionRetry || !st.Next.Enabled {
 		t.Errorf("after access-restored, empty branch: %q/%+v, want branch-conflict/retry", st.Blocker.Code, st.Next)
+	}
+}
+
+// TestDerive_PROpenDeadEndsCarryWhatTheUINeeds (SC-12): failed checks return the
+// phase with the change request's link; a closed one is re-pushed, its params
+// saying closed, and only while there is a branch to push.
+func TestDerive_PROpenDeadEndsCarryWhatTheUINeeds(t *testing.T) {
+	f := finished()
+	f.LandingState, f.PRURL = "pr_open", testPRURL
+	f.PRStatus = &repoprovider.ChangeStatus{State: "open", CI: "failure"}
+	st := Derive(f)
+	if st.Next.Href != testPRURL || st.Blocker.Params["ci"] != "failure" {
+		t.Errorf("ci failure: next %+v params %v", st.Next, st.Blocker.Params)
+	}
+
+	f.PRStatus = &repoprovider.ChangeStatus{State: "closed", CI: "success"}
+	st = Derive(f)
+	if st.Blocker.Params["state"] != "closed" {
+		t.Errorf("closed: params %v, want state closed", st.Blocker.Params)
+	}
+	f.RunBranch = ""
+	if st = Derive(f); st.Next.ID != ActionPushPR || st.Next.Enabled {
+		t.Errorf("closed without a branch: %+v, want a disabled push-pr", st.Next)
+	}
+
+	// The settle holds return-ci like every action that restarts the run.
+	f = finished()
+	f.LandingState, f.PRURL = "pr_open", testPRURL
+	f.PRStatus = &repoprovider.ChangeStatus{State: "open", CI: "failure"}
+	f.InFlight = true
+	if st = Derive(f); st.Next.Enabled || waitCode(st.Next) != WaitSettling {
+		t.Errorf("settling: %+v, want return-ci waiting on the settle", st.Next)
 	}
 }
 

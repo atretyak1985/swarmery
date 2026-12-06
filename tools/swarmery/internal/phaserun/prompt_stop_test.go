@@ -120,3 +120,34 @@ func TestDecisionsNoteCarriesAccessRestoredNotes(t *testing.T) {
 		t.Fatalf("DecisionsNote = %q, want it to carry %q", got, want)
 	}
 }
+
+// TestPromptStopShapeSentences (SC-13): every phase prompt carries the four
+// stop-shape bullets exactly once, ahead of the PHASE BLOCKED rule; a doc with
+// a guard also carries the criterion-impossible `criteria:` sentence in its
+// stop note, and a doc without one does not.
+func TestPromptStopShapeSentences(t *testing.T) {
+	plain := BuildPrompt("d", "d", "# Phase 1\n\n- [ ] a\n")
+	guarded := buildPromptNoted("plan/phase-3-export.md", "phase-3-export.md", stopGuardDoc, "", "", "", "", "", "", runcore.Budget{})
+	for _, s := range []string{
+		"FINISH, THEN STOP. Do every criterion you can first, commit, and write the Completion Report. Only then stop, and only for the criteria you could not do.",
+		"Never end your turn with a question in prose. Anything you need from the operator — a choice, files, credentials, a paid call, a manual check — is a `kind: stop` block (trigger criterion-impossible, or access-error with `needs:`).",
+		"A paid or billable call (model APIs, cloud resources) is never yours unless a Decisions line in this document allows it; stop with the estimate in `reason`.",
+		"A gate that fails the same way on the untouched start point is not your regression: put the command, the start-point SHA and the identical failure in `reason`.",
+	} {
+		for name, got := range map[string]string{"plain": plain, "guarded": guarded} {
+			if n := strings.Count(got, s); n != 1 {
+				t.Errorf("%s prompt carries %q %d times, want once", name, s, n)
+			}
+			if i, j := strings.Index(got, s), strings.Index(got, "If the document's premises"); i < 0 || j < i {
+				t.Errorf("%s prompt: %q at %d, premises rule at %d — the bullet belongs before it", name, s, i, j)
+			}
+		}
+	}
+	criteria := "list the exact labels of the criteria you cannot close under `criteria:`. The operator can hand them over or split them off — do not offer those two yourself."
+	if !strings.Contains(guarded, criteria) {
+		t.Errorf("guarded prompt lacks the criteria sentence %q", criteria)
+	}
+	if strings.Contains(plain, criteria) {
+		t.Error("a doc without a guard carries the stop note's criteria sentence")
+	}
+}

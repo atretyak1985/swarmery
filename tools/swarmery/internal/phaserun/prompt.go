@@ -40,6 +40,13 @@ import (
 //
 // text/template so the doc path/content interpolate without any prompt-side
 // format bug (idiom of planning/prompt.go).
+//
+// THE STOP-SHAPE BULLETS (PromptFinishThenStop … PromptRedBase) keep a stop
+// from happening too early or in the wrong shape: a run that stopped on its
+// first hard criterion left the easy ones undone, a question asked in prose
+// reached no dashboard button, a paid call was made without anyone's say, and a
+// gate red before the run started was reported as the run's regression. Each is
+// one sentence; a test pins every one of them (TestPromptStopShapeSentences).
 var promptTemplate = template.Must(template.New("phaserun").Parse(
 	`You are executing ONE phase of an approved implementation plan, headlessly, in an isolated git worktree of the project repo (your cwd). This worktree is your ONE root: every path you read or write must be inside it. An absolute path pointing outside this root will be refused by the sandbox, so reaching for one costs you the turn — everything you need has been placed inside.
 
@@ -54,6 +61,10 @@ var promptTemplate = template.Must(template.New("phaserun").Parse(
 - WRITE THE PHASE SUMMARY INTO THE PHASE DOCUMENT before you finish: fill the doc's ` + "`## Completion Report`" + ` section, or append it at the end of the doc when the section does not exist yet. Cover what shipped, the files and commits, the verification output, and every deviation or deferral. That section is the ONLY summary the operator's dashboard shows for this phase — a report left in your reply, in a scratchpad, or in a reports/ file is invisible there — editing the lent document IS how it reaches them. Write it on the blocked path too, describing how far you got and what stopped you.
 - Cite the IDs you satisfy (D-n, SC-n) in the Completion Report; a decision you deliberately do not implement is written as ` + "`not implemented: D-n — <why>`" + `.
 - ENDING YOUR TURN ENDS THIS PROCESS, and any subagent still running dies with it — while the exit code stays 0, so the run is recorded as a clean success that landed nothing. Never dispatch helpers and then reply that you are waiting on them: that reply IS the kill. Await anything you dispatch inside the same turn, or do the work yourself.
+- ` + PromptFinishThenStop + `
+- ` + PromptNoProseQuestions + `
+- ` + PromptPaidCalls + `
+- ` + PromptRedBase + `
 - If the document's premises don't match the code you find, STOP and end your reply with: PHASE BLOCKED: <one-line reason>. Otherwise end with: PHASE DONE.
 
 {{.StopNote}}{{.TurnContract}}
@@ -62,6 +73,26 @@ var promptTemplate = template.Must(template.New("phaserun").Parse(
 ----------------------------------------
 {{.DocContent}}
 ----------------------------------------`))
+
+// The stop-shape bullets of the contract (see promptTemplate).
+const (
+	// PromptFinishThenStop: do everything closable before stopping on the rest.
+	PromptFinishThenStop = "FINISH, THEN STOP. Do every criterion you can first, commit, and write the Completion Report. " +
+		"Only then stop, and only for the criteria you could not do."
+	// PromptNoProseQuestions: every ask of the operator is a stop block.
+	PromptNoProseQuestions = "Never end your turn with a question in prose. Anything you need from the operator — " +
+		"a choice, files, credentials, a paid call, a manual check — is a `kind: stop` block " +
+		"(trigger criterion-impossible, or access-error with `needs:`)."
+	// PromptPaidCalls: billable calls need a Decisions line.
+	PromptPaidCalls = "A paid or billable call (model APIs, cloud resources) is never yours unless a Decisions line " +
+		"in this document allows it; stop with the estimate in `reason`."
+	// PromptRedBase: a gate already red at the start point is evidence, not a regression.
+	PromptRedBase = "A gate that fails the same way on the untouched start point is not your regression: " +
+		"put the command, the start-point SHA and the identical failure in `reason`."
+	// PromptStopCriteria: the stopNote sentence for criterion-impossible stops.
+	PromptStopCriteria = "For criterion-impossible, list the exact labels of the criteria you cannot close under `criteria:`. " +
+		"The operator can hand them over or split them off — do not offer those two yourself."
+)
 
 // BuildPrompt renders the phase-run prompt for one phase doc. Template
 // execution on a fixed template with string data cannot fail, so the
@@ -232,6 +263,7 @@ func stopNote(doc string) string {
 		"paths:\n  - <protected-path only: each file you need to edit>\n" +
 		"options:\n  - id: <short-kebab-id>\n    label: <what the operator lets you do>\n    consequence: <what follows from it>\n" +
 		"  - id: <short-kebab-id>\n    label: <the alternative>\n    consequence: <what follows from it>\n```\n")
+	b.WriteString(PromptStopCriteria + "\n")
 	b.WriteString("For access-error, also list under `needs:` every action a human has to take before a re-run can get further " +
 		"(at most " + strconv.Itoa(mdfence.MaxStopNeeds) + ", each with a `label`): `kind: login` with an optional one-line `command` the operator runs themself, " +
 		"`kind: operator-check` for what they must check where you cannot reach, `kind: external` with `ref:` the https URL of the change that must merge first:\n")
