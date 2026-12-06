@@ -171,6 +171,51 @@ func startPhaseRun(w http.ResponseWriter, phaseID int64, opts phaserun.StartOpti
 	})
 }
 
+// Codes a refusal carries when writePhaseStartRefusal's answer names none of its
+// own (a 400/404 {error} or a 500): the HTTP status class, so a caller that only
+// reads {code, message} still tells a bad request from a daemon failure.
+const (
+	codeStartBadRequest = "bad-request"
+	codeStartNotFound   = "not-found"
+	codeStartFailed     = "start-failed"
+)
+
+// phaseStartRefusal is writePhaseStartRefusal reduced to {code, message} for a
+// surface that reports a refused start inside its own answer instead of as the
+// HTTP response (answerPhaseDecision's rerun). It renders through the very same
+// mapping into a buffer, so the two can never drift apart: code is the body's
+// `code` (or the status class when the arm wrote none), message its sentence —
+// `message` where the body has one (low_quota, account-breaker put the code in
+// `error`), else `error`.
+func phaseStartRefusal(err error) (code, message string) {
+	rec := &jsonCapture{header: http.Header{}}
+	writePhaseStartRefusal(rec, err)
+	var body struct {
+		Code    string `json:"code"`
+		Error   string `json:"error"`
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(rec.body.Bytes(), &body)
+	code, message = body.Code, body.Message
+	if message == "" {
+		message = body.Error
+	}
+	if message == "" {
+		message = err.Error()
+	}
+	if code == "" {
+		switch {
+		case rec.status == http.StatusNotFound:
+			code = codeStartNotFound
+		case rec.status >= 400 && rec.status < 500:
+			code = codeStartBadRequest
+		default:
+			code = codeStartFailed
+		}
+	}
+	return code, message
+}
+
 // writePhaseStartRefusal renders a non-nil phaserun.StartWith error — the ONE
 // mapping of a refused phase start onto its HTTP answer, shared by every surface
 // that starts a phase run (runPhase, and landPhase's action "return") so the two
