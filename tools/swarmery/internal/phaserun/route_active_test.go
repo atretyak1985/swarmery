@@ -283,8 +283,11 @@ func TestRouteOffGolden(t *testing.T) {
 	//
 	// Both re-pinned when the prompt gained the D-n/SC-n citation bullet
 	// (verify-not-trust phase 12): the prompt text changed, the flag tail did not.
-	const golden = "af0c256ae16de94914a873e6b245a34d6d051dbce8a683e9547abe1fe301ea69"
-	const legacyGolden = "878ecef70bdde1efeae91217266d33436a05202cbf4cb4d547258508cff9920f"
+	//
+	// And again when the prompt gained the four stop-shape bullets (finish then
+	// stop, no prose questions, paid calls, red base): prompt text only.
+	const golden = "c6084b07889d8b2c585eede706632128271fb86f52fbc301f08ed8a1e0d8e0c4"
+	const legacyGolden = "194cb3ed2718fede795ac7ef994e4beee0d4e39348abdc4c093f0dc5b325f984"
 	wantTail := []string{"--session-id", "uuid-1", "--model", "claude-opus-5-5", "--effort", "high"}
 	specs, db, _ := startOnce(t, "off", "", "")
 	if len(specs) != 1 {
