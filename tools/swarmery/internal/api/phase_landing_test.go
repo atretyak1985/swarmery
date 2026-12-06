@@ -1244,3 +1244,106 @@ func TestLandPhasePushFromReturnedKeepsOpenPR(t *testing.T) {
 		t.Errorf("landing_state = %q, want pr_open", got)
 	}
 }
+
+// TestLandPhaseReturnCIFailureWritesStandardText (SC-12): the return-ci action
+// sends {action:"return", reason:"ci-failure"} with no note. The daemon writes
+// the standard red-CI feedback naming the phase's PR and restarts the run; the
+// same PR stays recorded for the next push to update.
+func TestLandPhaseReturnCIFailureWritesStandardText(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	fake := useFakePhaseLand(t, phaseLandOK())
+	if _, err := f.db.Exec(`UPDATE epic_phases SET landing_state = 'pr_open', pr_url = ?, pr_number = 77,
+		pr_provider = 'github', pr_status = '{"state":"open","ci":"failure"}' WHERE id = ?`, landTestPRURL, f.phaseID); err != nil {
+		t.Fatal(err)
+	}
+	r, _ := attachReturnRun(t, f)
+
+	resp, body := f.land(t, `{"action":"return","reason":"ci-failure"}`)
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("status = %d, want 202 (body %v)", resp.StatusCode, body)
+	}
+	want := "PR " + landTestPRURL + " має червоний CI. Відтвори впалі перевірки командами з Verify цього документа, " +
+		"виправ на цій гілці; PR лишається відкритим."
+	doc := readDoc(t, f.docPath)
+	if !strings.Contains(doc, "## Operator feedback (") || !strings.Contains(doc, want) {
+		t.Errorf("doc does not carry the standard red-CI feedback:\n%s", doc)
+	}
+	specs := waitSpecs(t, r, 1)
+	if !specs[0].Returned || !strings.Contains(specs[0].Prompt, want) {
+		t.Errorf("the returned run did not get the red-CI note (returned=%v)", specs[0].Returned)
+	}
+	if l := landingOf(t, body); l["state"] != landingReturned || l["prUrl"] != landTestPRURL {
+		t.Errorf("landing = %v, want returned with the PR kept", l)
+	}
+	if len(fake.Calls) != 0 {
+		t.Errorf("a return ran code-host tools: %v", fake.Calls)
+	}
+}
+
+// TestLandPhaseReturnReasonValidated: a reason other than ci-failure, or one on
+// a push, is a 400 that writes nothing and starts nothing; ci-failure with the
+// operator's own note keeps that note.
+func TestLandPhaseReturnReasonValidated(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	useFakePhaseLand(t, phaseLandOK())
+	r, _ := attachReturnRun(t, f)
+	for _, b := range []string{
+		`{"action":"return","reason":"flaky"}`,
+		`{"action":"push","reason":"ci-failure"}`,
+	} {
+		resp, body := f.land(t, b)
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: status = %d, want 400 (body %v)", b, resp.StatusCode, body)
+		}
+	}
+	if got := readDoc(t, f.docPath); got != landTestDoc {
+		t.Errorf("a refused return changed the doc:\n%s", got)
+	}
+	if n := specCount(r); n != 0 {
+		t.Errorf("a refused return started %d run(s)", n)
+	}
+
+	resp, body := f.land(t, `{"action":"return","reason":"ci-failure","feedback":"`+landTestFeedback+`"}`)
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("status = %d, want 202 (body %v)", resp.StatusCode, body)
+	}
+	doc := readDoc(t, f.docPath)
+	if !strings.Contains(doc, landTestFeedback) || strings.Contains(doc, "має червоний CI") {
+		t.Errorf("the operator's note was replaced by the standard text:\n%s", doc)
+	}
+}
+
+// TestLandPhasePRAfterClosedOpensNew (SC-12): the phase's PR was closed without
+// merging (pr_open, status closed — the state's push-pr). Landing "pr" again
+// pushes and opens a NEW change request: gh does not report a closed PR as
+// "already exists", so nothing adopts it, and the new URL replaces the old.
+func TestLandPhasePRAfterClosedOpensNew(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	const closedURL = "https://github.com/acme/widgets/pull/70"
+	if _, err := f.db.Exec(`UPDATE epic_phases SET landing_state = 'pr_open', pr_url = ?, pr_number = 70,
+		pr_provider = 'github', pr_status = '{"state":"closed","ci":"failure"}' WHERE id = ?`, closedURL, f.phaseID); err != nil {
+		t.Fatal(err)
+	}
+	fake := useFakePhaseLand(t, phaseLandOK())
+
+	resp, body := f.land(t, `{"action":"pr"}`)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %v)", resp.StatusCode, body)
+	}
+	if !fake.Ran("git push -u origin "+landTestBranch) || !fake.Ran("gh pr create --head "+landTestBranch) {
+		t.Errorf("not re-pushed and re-opened; calls = %v", fake.Calls)
+	}
+	if fake.Ran("gh pr list") {
+		t.Errorf("a fresh open looked up an existing PR; calls = %v", fake.Calls)
+	}
+	l := landingOf(t, body)
+	if l["state"] != landingPROpen || l["prUrl"] != landTestPRURL || l["prNumber"] != float64(77) {
+		t.Errorf("landing = %v, want pr_open with the new PR %s #77", l, landTestPRURL)
+	}
+	if got := phaseCol(t, f.db, f.phaseID, "pr_url"); got != landTestPRURL {
+		t.Errorf("pr_url = %q, want the new %q", got, landTestPRURL)
+	}
+	if got := phaseCol(t, f.db, f.phaseID, "pr_status"); got != "" {
+		t.Errorf("pr_status = %q, want the closed PR's status dropped until the new one is polled", got)
+	}
+}
