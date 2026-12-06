@@ -25,7 +25,10 @@
 # lent doc (.swarmery/plan/<doc>.md, named directly, no symlink) goes through
 # when the doc's guard parses to the same globs and allow entries after the
 # edit as before. Bash on the doc, and any edit that changes the guard, stay
-# blocked.
+# blocked. A second opening for the final phase: a Write, Edit or MultiEdit of
+# exactly .swarmery/plan/SUMMARY.md (named directly, no symlink) goes through,
+# and the daemon copies it into the plan directory after the run; the hook
+# never reads guard rules from that file.
 #
 # Exit codes (house protocol, see protect-sensitive-files.sh): 2 blocks the
 # call and the reason goes to STDERR, which is the only stream that reaches the
@@ -146,6 +149,9 @@ allows=()
 
 for doc in "$root/.swarmery/plan"/*.md; do
   [ -f "$doc" ] || continue
+  # The plan summary is written by the run (see _plan_summary_write_ok), so it
+  # is never a source of guard rules — an `allow:` in it would open the guard.
+  [ "${doc##*/}" = "SUMMARY.md" ] && continue
   out=$(guard_parse "$doc")
   rc=$?
   case "$rc" in
@@ -261,6 +267,23 @@ _protected() {
   return 1
 }
 
+# _plan_summary_write_ok <rel> — whether this Write / Edit / MultiEdit is of the
+# plan summary the final phase may write: exactly .swarmery/plan/SUMMARY.md,
+# named directly, not a symlink (new, or an existing plain file), with
+# .swarmery/plan physically under the run root. The daemon copies it into the
+# plan directory after the run. Bash on it stays blocked, as does any other new
+# file under .swarmery/plan/.
+_plan_summary_write_ok() {
+  local rel="$1" f
+  case "$tool" in Edit|MultiEdit|Write) ;; *) return 1 ;; esac
+  # `[ = ]` is exact: nocasematch only bends `case` and `[[ == ]]`.
+  [ "$rel" = ".swarmery/plan/SUMMARY.md" ] || return 1
+  f="$root/$rel"
+  [ ! -L "$f" ] || return 1
+  [ ! -e "$f" ] || [ -f "$f" ] || return 1
+  [ "$(cd -P "$root/.swarmery/plan" 2>/dev/null && pwd -P)" = "${root_phys%/}/.swarmery/plan" ] || return 1
+}
+
 # _plan_doc_edit_ok <rel> — whether this Edit / MultiEdit / Write of a lent
 # phase doc (.swarmery/plan/<doc>.md, no symlink on the way) leaves the doc's
 # guard exactly as it was: the edit is applied to a copy and the guard parser
@@ -324,6 +347,10 @@ if [ "$tool" != "Bash" ]; then
         # The lent doc itself, named directly: ticks and the report go through
         # when the guard parses the same after the edit.
         if [ "$hops" -eq 0 ] && [ "$HIT_GLOB" = ".swarmery/plan/**" ] && _plan_doc_edit_ok "$REL"; then
+          break
+        fi
+        # The plan summary the final phase writes: one exact path, no symlink.
+        if [ "$hops" -eq 0 ] && [ "$HIT_GLOB" = ".swarmery/plan/**" ] && _plan_summary_write_ok "$REL"; then
           break
         fi
         refuse "$REL"
