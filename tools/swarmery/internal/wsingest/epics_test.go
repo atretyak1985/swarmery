@@ -84,6 +84,9 @@ func TestParseDocStatus(t *testing.T) {
 		{"spaced hyphen note", "# P\nStatus: blocked - waiting on review\n", "blocked"},
 		{"hyphenated word kept", "# P\nStatus: not-started\n", "pending"},
 		{"unrecognized lead with a note", "# P\nStatus: analysis done, decision = no guard\n", ""},
+		{"skipped", "# P\nStatus: Skipped\n", "skipped"},
+		{"skipped with a note", "# P\nStatus: skipped — superseded by phase 9\n", "skipped"},
+		{"bold skipped", "# P\n**Status:** Skipped\n", "skipped"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1525,5 +1528,27 @@ func TestScanHealsPlanAfterCommit(t *testing.T) {
 	}
 	if len(doneAtHeal) != 2 || doneAtHeal[1] != doneAtHeal[0]+1 {
 		t.Errorf("checkboxes_done seen by the heal = %v, want the flip already committed", doneAtHeal)
+	}
+}
+
+func TestSetDocStatus(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"replaces the header marker", "# P\nStatus: Pending\n**Repo:** x\n## Goal\nStatus: Pending\n",
+			"# P\nStatus: Skipped\n**Repo:** x\n## Goal\nStatus: Pending\n"},
+		{"replaces the bold form", "# P\n**Status:** In progress\n", "# P\nStatus: Skipped\n"},
+		{"inserts under the title", "# P\n**Repo:** x\n## Goal\n", "# P\nStatus: Skipped\n**Repo:** x\n## Goal\n"},
+		{"inserts at the top without a title", "**Repo:** x\n", "Status: Skipped\n**Repo:** x\n"},
+		{"a marker below a section is not the header's", "# P\n## T\nStatus: Done\n", "# P\nStatus: Skipped\n## T\nStatus: Done\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := SetDocStatus(c.in, "Skipped")
+			if got != c.want {
+				t.Fatalf("SetDocStatus =\n%q\nwant\n%q", got, c.want)
+			}
+			if DocStatusOf(got) != DocStatusSkipped {
+				t.Fatalf("DocStatusOf(result) = %q, want skipped", DocStatusOf(got))
+			}
+		})
 	}
 }

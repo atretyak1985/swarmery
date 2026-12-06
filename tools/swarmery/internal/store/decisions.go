@@ -273,6 +273,17 @@ func upsertPhaseDecision(q Querier, source string, taskID, phaseID int64, questi
 // land)`), cheap to change and ALREADY decided with answer — it never holds a
 // phase and never waits for the operator, who reverts it from the Criteria tab.
 func InsertAutoDecision(q Querier, taskID, phaseID int64, question, answer, now string) (Decision, error) {
+	return InsertDecidedDecision(q, taskID, phaseID, question, answer, "{}", now)
+}
+
+// InsertDecidedDecision is InsertAutoDecision with the row's guard_json: an
+// operator action recorded as an already-decided D-n of the phase (source
+// 'stop', cheap) — the skip of a phase and its reopen (phaserun/skip.go) mark
+// themselves `{"skip":true,…}` so phasegate.SkipReleasedSQL can find them.
+func InsertDecidedDecision(q Querier, taskID, phaseID int64, question, answer, guardJSON, now string) (Decision, error) {
+	if strings.TrimSpace(guardJSON) == "" {
+		guardJSON = "{}"
+	}
 	var seq int
 	if err := q.QueryRow(`SELECT COALESCE(MAX(seq), 0) + 1 FROM phase_decisions WHERE workspace_task_id = ?`,
 		taskID).Scan(&seq); err != nil {
@@ -282,9 +293,9 @@ func InsertAutoDecision(q Querier, taskID, phaseID int64, question, answer, now 
 		INSERT INTO phase_decisions
 			(workspace_task_id, decision_id, seq, source, question, cost, status,
 			 answer, option_ids_json, phase_id, created_at, decided_at, guard_json)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, '{}')`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?)`,
 		taskID, DecisionID(seq), seq, DecisionSourceStop, question, DecisionCostCheap,
-		DecisionDecided, answer, phaseID, now, now)
+		DecisionDecided, answer, phaseID, now, now, guardJSON)
 	if err != nil {
 		return Decision{}, err
 	}

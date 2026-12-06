@@ -17,6 +17,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
 // Blocker codes, in priority order: Derive reports the FIRST that holds as the
@@ -35,6 +36,9 @@ const (
 	CodeManualOpen     = "manual-open"
 	CodeNotStarted     = "not-started"
 	CodeDone           = "done"
+	// CodeSkipped: the operator skipped the phase (`Status: Skipped`). It is
+	// the only blocker and asks for nothing — reopen undoes it.
+	CodeSkipped = "skipped"
 )
 
 // Action ids — what Next asks the operator to do.
@@ -99,7 +103,8 @@ const (
 // PhaseState is the one answer for one phase.
 type PhaseState struct {
 	Blocker Blocker `json:"blocker"`
-	// Next is the action that moves the phase; nil ⇔ Blocker.Code == "done".
+	// Next is the action that moves the phase; nil ⇔ Blocker.Code is "done" or
+	// "skipped".
 	Next   *Action   `json:"next"`
 	Others []Blocker `json:"others"`
 	Story  Story     `json:"story"`
@@ -218,6 +223,23 @@ type candidate struct {
 //     landing none or pushed) — so the state never offers a close that would
 //     delete the branch and then fail to settle.
 func Derive(f Facts) PhaseState {
+	if f.DocStatus == wsingest.DocStatusSkipped {
+		// A skipped phase is settled by the operator's word: no run, landing
+		// or decision is offered, and nothing else is reported beside it.
+		return PhaseState{
+			Blocker: Blocker{Code: CodeSkipped},
+			Others:  []Blocker{},
+			Story: Story{
+				RunOutcome:     f.RunOutcome,
+				CriteriaBefore: f.CriteriaBefore,
+				CriteriaAfter:  f.CriteriaAfter,
+				CriteriaTotal:  f.CriteriaTotal,
+				AgentMessage:   f.AgentMessage,
+				GuardBlocks:    f.GuardBlocks,
+				Runs:           f.Runs,
+			},
+		}
+	}
 	found := candidates(f)
 	if len(found) == 0 {
 		// Unreachable while the counters agree (done holds for every phase

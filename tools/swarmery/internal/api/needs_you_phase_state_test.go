@@ -333,3 +333,25 @@ func TestSortNeedsYouPhaseWaitsLast(t *testing.T) {
 		t.Fatalf("order = %s\nwant    %s", strings.Join(order, " "), want)
 	}
 }
+
+// A skipped phase is settled by the operator: whatever its counters still say
+// (here [MANUAL] open, which queues the same shape un-skipped), it is not listed.
+func TestNeedsYouPhaseStatesSkippedIsNotListed(t *testing.T) {
+	srv, db := needsYouServerDB(t)
+	stubLanded(t)
+	f := phaseStateDB{t: t, db: db, now: time.Now().UTC()}
+	plan := f.task(1, "2026-12-06-skip", "Skip", nil)
+	listed := f.phase(plan, statePhase{seq: 1, total: 3, done: 2, manualOpen: 1, runBranch: "swarm/phase-41", runState: "done", runEnded: 2 * time.Hour})
+	skipped := f.phase(plan, statePhase{seq: 2, total: 3, done: 2, manualOpen: 1, runBranch: "swarm/phase-42", runState: "done", docStatus: "skipped", runEnded: 2 * time.Hour})
+
+	ids := map[int64]bool{}
+	for _, it := range phaseItems(getNeedsYou(t, srv.URL+"/api/needs-you").Items) {
+		ids[it.Phase.PhaseID] = true
+	}
+	if !ids[listed] {
+		t.Errorf("the un-skipped control phase %d is not listed", listed)
+	}
+	if ids[skipped] {
+		t.Errorf("skipped phase %d is listed", skipped)
+	}
+}

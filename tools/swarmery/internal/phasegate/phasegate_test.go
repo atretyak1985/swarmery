@@ -400,6 +400,13 @@ func TestDependencySatisfied(t *testing.T) {
 		{"report empty, closure on, ran", ticked(func(in *Input) {
 			in.ClosureRequired, in.Ran, in.CompletionReport = true, true, ""
 		}), true},
+		// D-5 `release`: a skipped phase whose dependents were released satisfies
+		// them whatever its criteria, verdict or review say.
+		{"skipped, dependents released", Input{CriteriaDone: 0, CriteriaTotal: 4, SkipReleased: true}, true},
+		{"skipped, released, verify owed and absent", Input{
+			CriteriaTotal: 2, SkipReleased: true, VerifyMode: "normal", Dispatched: true,
+		}, true},
+		{"skipped without release is the plain rule", Input{CriteriaDone: 1, CriteriaTotal: 4}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -407,6 +414,11 @@ func TestDependencySatisfied(t *testing.T) {
 				t.Errorf("DependencySatisfied(%+v) = %v, want %v", c.in, got, c.want)
 			}
 		})
+	}
+
+	// Check never reads SkipReleased: a skipped phase is not complete.
+	if Check(Input{CriteriaTotal: 4, SkipReleased: true}).Complete() {
+		t.Error("Check called a skipped phase complete")
 	}
 
 	// Check itself is untouched by ManualOpen: a hand check open is not complete.

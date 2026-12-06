@@ -2323,7 +2323,8 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 		       EXISTS (SELECT 1 FROM retro_lessons l
 		                 JOIN task_retros r ON r.id = l.retro_id
 		                WHERE r.task_id = e.workspace_task_id),
-		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`
+		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`,
+		       `+phasegate.SkipReleasedSQL+`
 		  FROM epic_phases e
 		  LEFT JOIN tasks bt ON bt.id = e.activated_board_task_id
 		 WHERE e.workspace_task_id = ? AND e.seq = ?`, taskID, seq)
@@ -2343,9 +2344,10 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 			reviewHold          string
 			legacyReview        bool
 			reviewDecision      string
+			skipReleased        bool
 		)
 		if err := rows.Scan(&done, &total, &manualOpen, &verifyMode, &verdict, &report, &dispatched,
-			&boardCol, &archived, &lesson, &reviewHold, &legacyReview, &reviewDecision); err != nil {
+			&boardCol, &archived, &lesson, &reviewHold, &legacyReview, &reviewDecision, &skipReleased); err != nil {
 			return false, err
 		}
 		// ClosureRequired is deliberately FALSE here, and this is the one place
@@ -2367,9 +2369,11 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 		// D-3: the dependency's open [MANUAL] hand checks do not hold this
 		// phase back; an open [LAND] still does (DependencySatisfied).
 		satisfied := phasegate.DependencySatisfied(phasegate.Input{
-			CriteriaDone:    done,
-			CriteriaTotal:   total,
-			ManualOpen:      manualOpen,
+			CriteriaDone:  done,
+			CriteriaTotal: total,
+			ManualOpen:    manualOpen,
+			// D-5: a skipped dependency whose dependents were released.
+			SkipReleased:    skipReleased,
 			VerifyMode:      verifyMode,
 			VerifyVerdict:   verdict,
 			Dispatched:      dispatched,
