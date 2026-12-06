@@ -321,3 +321,102 @@ options:
 		t.Fatalf("flags = %q, want %q", st.Flags, want)
 	}
 }
+
+// criteriaStop is a criterion-impossible stop block whose `criteria:` list is
+// the given yaml (already indented under the key), with two valid options.
+func criteriaStop(trigger, criteria string) string {
+	return "```yaml\nkind: stop\ntrigger: " + trigger + "\nreason: the check needs a production console\n" +
+		"criteria:\n" + criteria +
+		"options:\n  - id: wait\n    label: Wait\n    consequence: c\n  - id: drop\n    label: Drop\n    consequence: c\n```\n"
+}
+
+func TestParseStopCriteria(t *testing.T) {
+	t.Run("parsed, flattened, repeats dropped", func(t *testing.T) {
+		st, err := ParseStop(criteriaStop(StopTriggerCriterionImpossible,
+			"  - \"`go vet ./...` is clean\"\n  - \"[MANUAL] check the\\n   console\"\n  - \"`go vet ./...` is clean\"\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"`go vet ./...` is clean", "[MANUAL] check the console"}
+		if !reflect.DeepEqual(st.Criteria, want) {
+			t.Fatalf("criteria = %q, want %q", st.Criteria, want)
+		}
+		if len(st.Flags) != 0 {
+			t.Errorf("flags = %q, want none", st.Flags)
+		}
+	})
+	t.Run("absent is nil and unflagged", func(t *testing.T) {
+		st, err := ParseStop("```yaml\nkind: stop\ntrigger: criterion-impossible\nreason: r\n" +
+			"options:\n  - id: a\n  - id: b\n```\n")
+		if err != nil || st.Criteria != nil || len(st.Flags) != 0 {
+			t.Fatalf("stop = %+v, %v", st, err)
+		}
+	})
+	t.Run("capped at MaxStopCriteria", func(t *testing.T) {
+		var b strings.Builder
+		for i := 1; i <= MaxStopCriteria+3; i++ {
+			b.WriteString("  - criterion " + strconv.Itoa(i) + "\n")
+		}
+		st, err := ParseStop(criteriaStop(StopTriggerCriterionImpossible, b.String()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(st.Criteria) != MaxStopCriteria || st.Criteria[MaxStopCriteria-1] != "criterion "+strconv.Itoa(MaxStopCriteria) {
+			t.Fatalf("criteria = %q, want the first %d", st.Criteria, MaxStopCriteria)
+		}
+		if want := []string{LintStopCriteriaUnmatched}; !reflect.DeepEqual(st.Flags, want) {
+			t.Errorf("flags = %q, want %q", st.Flags, want)
+		}
+	})
+	t.Run("exactly MaxStopCriteria is not flagged", func(t *testing.T) {
+		var b strings.Builder
+		for i := 1; i <= MaxStopCriteria; i++ {
+			b.WriteString("  - criterion " + strconv.Itoa(i) + "\n")
+		}
+		st, err := ParseStop(criteriaStop(StopTriggerCriterionImpossible, b.String()))
+		if err != nil || len(st.Criteria) != MaxStopCriteria || len(st.Flags) != 0 {
+			t.Fatalf("stop = %+v, %v", st, err)
+		}
+	})
+	t.Run("another trigger drops them", func(t *testing.T) {
+		st, err := ParseStop(criteriaStop(StopTriggerProtectedPath, "  - a\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Criteria != nil || !reflect.DeepEqual(st.Flags, []string{LintStopCriteriaUnmatched}) {
+			t.Fatalf("stop = %+v, want criteria dropped and flagged", st)
+		}
+	})
+	t.Run("a wrong shape is dropped, the stop survives", func(t *testing.T) {
+		st, err := ParseStop(criteriaStop(StopTriggerCriterionImpossible, "  - text: nested\n"))
+		if err != nil {
+			t.Fatalf("a malformed criteria list made the stop unparsable: %v", err)
+		}
+		if st.Criteria != nil || !reflect.DeepEqual(st.Flags, []string{LintStopCriteriaUnmatched}) || len(st.Options) != 2 {
+			t.Fatalf("stop = %+v", st)
+		}
+	})
+}
+
+// The daemon's own answers are not the agent's to offer: an agent option with
+// a reserved id is renamed and flagged, like `other`.
+func TestParseStopReservedDaemonIDs(t *testing.T) {
+	for _, id := range []string{StopOptionHandOver, StopOptionSplitOff, StopOptionAccessRestored, StopOptionOther} {
+		t.Run(id, func(t *testing.T) {
+			st, err := ParseStop("```yaml\nkind: stop\ntrigger: criterion-impossible\nreason: r\noptions:\n" +
+				"  - id: " + strings.ToUpper(id) + "\n    label: Mine\n    consequence: c\n  - id: keep\n```\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := st.OptionIDs(); !reflect.DeepEqual(got, []string{"option-1", "keep"}) {
+				t.Errorf("ids = %q, want the reserved id renamed", got)
+			}
+			if st.Options[0].Label != "Mine" {
+				t.Errorf("label = %q, want the agent's label kept on the renamed option", st.Options[0].Label)
+			}
+			if want := []string{LintStopOptionInvalid}; !reflect.DeepEqual(st.Flags, want) {
+				t.Errorf("flags = %q, want %q", st.Flags, want)
+			}
+		})
+	}
+}

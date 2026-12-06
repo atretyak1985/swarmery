@@ -518,3 +518,152 @@ func TestStopOnRefusalsOnlyContinuesOnAnyAnswer(t *testing.T) {
 		t.Fatal("an agent option on a refusals-only stop must let the re-run continue on its branch")
 	}
 }
+
+// ciPhaseDoc is phase 1's doc for the criterion-impossible stops: one ticked
+// criterion, three open executable ones, one [LAND], and a guard that already
+// carries an allow list.
+const ciPhaseDoc = "# Phase 1 — Payment callbacks\nStatus: In progress\n" +
+	"**Repo:** `/repo/p` · **Branch:** `feat/cb` · **Depends on:** — · **Estimate:** M\n" +
+	"**Verify:** normal\n**Review:** on\n**Effort:** high\n\n" +
+	"## Acceptance Criteria\n\n" +
+	"- [x] parser lands\n" +
+	"- [ ] `go vet ./...` is clean\n" +
+	"- [ ] check the production console by hand\n" +
+	"- [ ] confirm the vendor sandbox accepts the callback\n" +
+	"- [ ] [LAND] PR merged\n\n" +
+	"## Guard\n\n```yaml\nkind: guard\nprotected_paths:\n  - \"**/*_test.go\"\nstop_if:\n  - criterion impossible\n" +
+	"allow:\n  - \"pkg/a_test.go\"\n```\n\n## Completion Report\n"
+
+const ciReason = "Two criteria need a production console and a vendor sandbox this run cannot reach."
+
+// ciStop is a criterion-impossible block naming two of ciPhaseDoc's open
+// criteria (one with a copied class marker), one text the doc does not have and
+// one ticked criterion — the last two are dropped and flagged.
+const ciStop = "kind: stop\ntrigger: criterion-impossible\nreason: " + ciReason + "\n" +
+	"criteria:\n" +
+	"  - \"check the production console by hand\"\n" +
+	"  - \"[MANUAL] confirm the vendor sandbox accepts the callback\"\n" +
+	"  - \"a criterion that is not in the doc\"\n" +
+	"  - \"parser lands\"\n" +
+	"options:\n  - id: wait-for-access\n    label: I will get access\n    consequence: the phase waits\n" +
+	"  - id: drop-criteria\n    label: Drop them\n    consequence: the criteria are deleted\n"
+
+// ciService is stopService with ciPhaseDoc as phase 1's doc.
+func ciService(t *testing.T) (s *Service, r *stubRunner, taskID, p1 int64, docPath string) {
+	t.Helper()
+	s, r, _, taskID, p1, docPath = stopService(t)
+	mustWriteDoc(t, docPath, ciPhaseDoc)
+	return s, r, taskID, p1, docPath
+}
+
+// blockWithCriterionStop runs p1 once; the executor replies with block and ends
+// `PHASE BLOCKED: criterion-impossible`.
+func blockWithCriterionStop(t *testing.T, s *Service, r *stubRunner, p1 int64, block string) {
+	t.Helper()
+	r.mu.Lock()
+	r.runFn = func(spec RunSpec) (*Run, error) {
+		seedTranscript(t, s.DB, spec.SessionUUID,
+			"I could not close two criteria.\n\n```yaml\n"+block+"```\n\nPHASE BLOCKED: criterion-impossible")
+		return &Run{SessionUUID: spec.SessionUUID, ExitCode: 0}, nil
+	}
+	r.mu.Unlock()
+	if _, err := s.Start(p1, "", ""); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if state, _, _, runErr := phaseRow(t, s.DB, p1); state != "blocked" || runErr.String != "criterion-impossible" {
+		t.Fatalf("run_state/run_error = %q/%q, want blocked/criterion-impossible (premise)", state, runErr.String)
+	}
+}
+
+// SC-1: a criterion-impossible stop offers the agent's two options, then the
+// daemon's hand-over and split-off — with the daemon's labels — and stores the
+// criteria it pinned to the doc; the texts that named nothing open are flagged.
+func TestStopDecisionCriterionImpossibleOffersPlanAnswers(t *testing.T) {
+	s, r, taskID, p1, _ := ciService(t)
+	blockWithCriterionStop(t, s, r, p1, ciStop)
+
+	d, err := store.GetTaskDecision(s.DB, taskID, "D-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIDs := []string{"wait-for-access", "drop-criteria", mdfence.StopOptionHandOver, mdfence.StopOptionSplitOff}
+	if !reflect.DeepEqual(d.OptionIDs, wantIDs) {
+		t.Fatalf("option ids = %q, want %q", d.OptionIDs, wantIDs)
+	}
+	st := StopOf(d)
+	if st == nil {
+		t.Fatal("no stop payload")
+	}
+	wantCrit := []string{"check the production console by hand", "confirm the vendor sandbox accepts the callback"}
+	if !reflect.DeepEqual(st.Criteria, wantCrit) {
+		t.Errorf("criteria = %q, want %q", st.Criteria, wantCrit)
+	}
+	if !reflect.DeepEqual(st.Flags, []string{mdfence.LintStopCriteriaUnmatched}) {
+		t.Errorf("flags = %q, want stop_criteria_unmatched", st.Flags)
+	}
+	opts := StopOptionsOf(d.GuardJSON)
+	if got := (&mdfence.Stop{Options: opts}).OptionIDs(); !reflect.DeepEqual(got, wantIDs) {
+		t.Fatalf("StopOptionsOf ids = %q, want the stored four (idempotent)", got)
+	}
+	if opts[2] != stopHandOverOption || opts[3] != stopSplitOffOption {
+		t.Errorf("daemon options = %+v / %+v, want the daemon's labels", opts[2], opts[3])
+	}
+	if opts[2].Label != "Передати мені ці пункти" || opts[3].Label != "Винести в нову фазу" {
+		t.Errorf("labels = %q / %q", opts[2].Label, opts[3].Label)
+	}
+}
+
+// Without `criteria:` the stop is about every open executable criterion; the
+// daemon still offers its two answers, and nothing is flagged.
+func TestStopDecisionCriterionImpossibleFallsBackToOpenCriteria(t *testing.T) {
+	s, r, taskID, p1, _ := ciService(t)
+	blockWithCriterionStop(t, s, r, p1, "kind: stop\ntrigger: criterion-impossible\nreason: "+ciReason+"\n"+
+		"options:\n  - id: wait\n  - id: drop\n")
+	d, err := store.GetTaskDecision(s.DB, taskID, "D-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := StopOf(d)
+	want := []string{"`go vet ./...` is clean", "check the production console by hand", "confirm the vendor sandbox accepts the callback"}
+	if st == nil || !reflect.DeepEqual(st.Criteria, want) || len(st.Flags) != 0 {
+		t.Fatalf("stop = %+v, want criteria %q and no flags", st, want)
+	}
+	if len(d.OptionIDs) != 4 {
+		t.Errorf("option ids = %q, want 4", d.OptionIDs)
+	}
+}
+
+// Every other trigger gets no hand-over or split-off — not from the run, and not
+// from a stored record that somehow carries criteria.
+func TestStopDecisionOtherTriggersGetNoPlanAnswers(t *testing.T) {
+	s, r, _, taskID, p1, _ := stopService(t)
+	blockWithStop(t, s, r, p1, protectedPathStop)
+	d, err := store.GetTaskDecision(s.DB, taskID, "D-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range StopOptionsOf(d.GuardJSON) {
+		if o.ID == mdfence.StopOptionHandOver || o.ID == mdfence.StopOptionSplitOff {
+			t.Fatalf("a protected-path stop offers %s", o.ID)
+		}
+	}
+	if st := StopOf(d); st == nil || len(st.Criteria) != 0 {
+		t.Fatalf("protected-path stop stored criteria: %+v", st)
+	}
+	for _, trigger := range []string{mdfence.StopTriggerProtectedPath, mdfence.StopTriggerAccessError, mdfence.StopTriggerOutOfScope, ""} {
+		p := &StopPayload{Trigger: trigger, Options: []mdfence.StopOption{{ID: "a"}, {ID: "b"}}, Criteria: []string{"x"}}
+		if got := (&mdfence.Stop{Options: stopOptions(p, GuardResult{})}).OptionIDs(); !reflect.DeepEqual(got, []string{"a", "b"}) {
+			t.Errorf("trigger %q: options = %q, want only the agent's", trigger, got)
+		}
+		// Not answerable either: the plan answers route only where they are offered.
+		rec := stopRecord{Stop: p}
+		if _, err := answerStopDecision(s.DB, store.Decision{}, rec, "", GuardAnswer{Option: mdfence.StopOptionHandOver}, answerAt(t)); !errors.Is(err, ErrDecisionBadOption) {
+			t.Errorf("trigger %q: hand-over answer err = %v, want ErrDecisionBadOption", trigger, err)
+		}
+	}
+	// A criterion-impossible stop with nothing left to act on offers neither.
+	empty := &StopPayload{Trigger: mdfence.StopTriggerCriterionImpossible, Options: []mdfence.StopOption{{ID: "a"}, {ID: "b"}}}
+	if got := len(stopOptions(empty, GuardResult{})); got != 2 {
+		t.Errorf("criterion-impossible without criteria: %d options, want 2", got)
+	}
+}
