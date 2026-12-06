@@ -62,6 +62,18 @@ var Consumers = []Consumer{
 		Gated:  true,
 	},
 	{
+		Path:   "internal/phaserun/heal_blocked.go",
+		Symbol: "HealResolvedBlocked",
+		Gated:  false,
+		Why: "Not a completion decision for an open phase. It only heals the " +
+			"display field run_state from a stale `blocked` to `done` for phases " +
+			"whose branch is already merged or whose every criterion is already " +
+			"ticked — facts recorded elsewhere before it runs. The gate never reads " +
+			"run_state, so the heal unblocks no dependent (depSatisfied is gated) " +
+			"and closes no plan (planStatus is gated); gating it on the verifier's " +
+			"verdict would only keep a merged phase reading `blocked` on the board.",
+	},
+	{
 		Path:   "internal/phaserun/plan_review.go",
 		Symbol: "planComplete",
 		Gated:  false,

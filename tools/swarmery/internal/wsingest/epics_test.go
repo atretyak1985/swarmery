@@ -1479,3 +1479,51 @@ func TestScanEpicsNoSpecUnchanged(t *testing.T) {
 		t.Errorf("warnings = %v, want none — the spec is optional", *msgs)
 	}
 }
+
+// TestScanHealsPlanAfterCommit: Config.HealPlan (the stale-blocked heal, D-7)
+// fires for a task whose plan changed, AFTER the commit — the counts it reads
+// are already the re-derived ones — before NotifyPlan, and not on an unchanged
+// rescan.
+func TestScanHealsPlanAfterCommit(t *testing.T) {
+	db := testDB(t)
+	root, phaseDoc := demoWorkspace(t)
+
+	var order []string
+	var doneAtHeal []int
+	s := New(db, Config{
+		WorkspaceRoot: root,
+		HealPlan: func(taskID int64) {
+			order = append(order, "heal")
+			var done int
+			if err := db.QueryRow(`SELECT COALESCE(SUM(checkboxes_done), 0) FROM epic_phases WHERE workspace_task_id = ?`,
+				taskID).Scan(&done); err != nil {
+				t.Errorf("heal read: %v", err)
+			}
+			doneAtHeal = append(doneAtHeal, done)
+		},
+		NotifyPlan: func(int64) { order = append(order, "notify") },
+	})
+	if _, err := s.Scan(); err != nil {
+		t.Fatalf("scan 1: %v", err)
+	}
+	if _, err := s.Scan(); err != nil {
+		t.Fatalf("scan 2: %v", err)
+	}
+	if strings.Join(order, ",") != "heal,notify" {
+		t.Fatalf("after first + unchanged scan = %v, want [heal notify]", order)
+	}
+
+	raw, err := os.ReadFile(phaseDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(phaseDoc, []byte(strings.Replace(string(raw), "- [ ] a", "- [x] a", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Scan(); err != nil {
+		t.Fatalf("scan 3: %v", err)
+	}
+	if len(doneAtHeal) != 2 || doneAtHeal[1] != doneAtHeal[0]+1 {
+		t.Errorf("checkboxes_done seen by the heal = %v, want the flip already committed", doneAtHeal)
+	}
+}

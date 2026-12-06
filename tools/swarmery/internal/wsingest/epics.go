@@ -1150,6 +1150,13 @@ func (s *Scanner) scanEpics(taskID int64, dir string, warn func(string, ...any))
 	// plans-page-lifecycle phase 1: the plan really changed (hash/path gate
 	// passed AND the upsert committed) — let the serve path publish
 	// plan_updated. Nil on the one-shot scan subcommand.
+	// A ticked doc may have resolved a phase that is still `blocked` (its last
+	// criterion, or the [LAND] ones the land action closes): heal it now that the
+	// counts are committed (D-7). Before NotifyPlan, so the refetch it triggers
+	// already sees the healed state.
+	if s.cfg.HealPlan != nil {
+		s.cfg.HealPlan(taskID)
+	}
 	if s.cfg.NotifyPlan != nil {
 		s.cfg.NotifyPlan(taskID)
 	}

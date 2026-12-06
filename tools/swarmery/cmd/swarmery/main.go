@@ -42,6 +42,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -2078,6 +2079,11 @@ func cmdServe(args []string) error {
 
 	var bus *ingest.Bus
 	var sys *sysscan.Scanner
+	// The plan scan's stale-blocked heal (phaserun.HealResolvedBlocked, D-7). The
+	// scanner starts here, the phase-run service further down (it needs the
+	// daemon-wide run slots, created later), so the hook reads the service through
+	// a pointer that is nil — a no-op — until the service exists.
+	var phaseHeal atomic.Pointer[phaserun.Service]
 	if !*noIngest {
 		bus = ingest.NewBus()
 		api.AttachBus(bus)
@@ -2098,6 +2104,11 @@ func cmdServe(args []string) error {
 		// subcommand leaves NotifyPlan nil = no publishing).
 		wsCfg.NotifyPlan = func(taskID int64) {
 			bus.Publish(ingest.Notification{Type: ingest.NotePlanUpdated, TaskID: taskID})
+		}
+		wsCfg.HealPlan = func(taskID int64) {
+			if svc := phaseHeal.Load(); svc != nil {
+				svc.HealResolvedBlocked(taskID)
+			}
 		}
 		scanner := wsingest.New(db, *wsCfg)
 		go func() {
@@ -2854,6 +2865,7 @@ func cmdServe(args []string) error {
 	if err := phaserunSvc.HealStale(); err != nil {
 		log.Printf("warning: phaserun heal on startup: %v", err)
 	}
+	phaseHeal.Store(phaserunSvc)
 	api.AttachPhaseRun(phaserunSvc)
 	// verify-not-trust phase 4: an applied plan revision re-lends the docs it
 	// wrote into any phase worktree that still holds a copy.
