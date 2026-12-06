@@ -413,32 +413,10 @@ func guardJSONWithStop(t *testing.T, g GuardResult, st *StopPayload) string {
 	return string(b)
 }
 
-func TestGuardGlobMatch(t *testing.T) {
-	for _, c := range []struct {
-		glob, path string
-		want       bool
-	}{
-		{"**/*_test.go", "pkg/foo_test.go", true},
-		{"**/*_test.go", "foo_test.go", true},
-		{"**/*_test.go", "pkg/a/b/Foo_TEST.go", true},
-		{"**/*_test.go", "pkg/foo.go", false},
-		{".github/workflows/*.yml", ".github/workflows/ci.yml", true},
-		{".github/workflows/*.yml", ".github/workflows/sub/ci.yml", false},
-		{"scripts/tests/", "scripts/tests/a/b.sh", true},
-		{"scripts/tests/**", "scripts/tests", false},
-		{"./docs/*.md", "docs/a.md", true},
-		{"**", "anything/at/all", true},
-		{"pkg/[", "pkg/[", false},
-	} {
-		if got := guardGlobMatch(c.glob, c.path); got != c.want {
-			t.Errorf("guardGlobMatch(%q, %q) = %v, want %v", c.glob, c.path, got, c.want)
-		}
-	}
-}
-
 // A done run whose reply quotes a stop block, and a partial run D1 did not read
 // as asking a question, raise nothing. (A blocked run without a block raises an
-// unstructured stop: stopsynth_test.go.)
+// unstructured stop: stopsynth_test.go.) The guard glob matcher's own test
+// lives with it in mdfence/glob_test.go.
 func TestStopStageIgnoresDoneAndUnaskedPartialRuns(t *testing.T) {
 	s, _, _, taskID, p1, _ := stopService(t)
 	info, err := s.loadPhase(p1)

@@ -7,6 +7,10 @@ package wsingest
 import (
 	"fmt"
 	"log"
+	"regexp"
+	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 )
 
 // PhaseDocLint is one thing wrong with a phase doc's header. Code is stable
@@ -82,4 +86,139 @@ func logDocLints(planDir string, phases []epicPhase) {
 			log.Printf("lint: epics plan %s: phase doc %s: %s — %s", planDir, p.docPath, l.Code, l.Message)
 		}
 	}
+}
+
+// LintCriterionOperatorUnmarked: an open acceptance criterion with no
+// `[LAND]` / `[MANUAL]` marker whose wording says it is a landing step or the
+// operator's (ClassHint, OperatorWorded). Unmarked, the run is sent to close it
+// and can only stop on it.
+const LintCriterionOperatorUnmarked = "criterion_operator_unmarked"
+
+// LintGuardProtectsOwnFiles: the phase's guard protects a file the phase itself
+// names as its work (its Files section or its prior forecast's `files:`), and no
+// `allow:` entry releases it — the run will stop on its own work.
+const LintGuardProtectsOwnFiles = "guard_protects_own_files"
+
+// LintOperatorUnmarked reports every OPEN criterion that carries no class marker
+// but reads as a landing step or a step only the operator can take: one lint per
+// criterion, quoting it. Ticked and marked criteria are skipped, and so is a doc
+// whose Completion Report is filled — it is history, as LintPhaseDoc treats it.
+//
+// Advice only, like every lint on the forecast channel: nothing refuses an
+// ingest or a run over it. Pure; unit-tested.
+func LintOperatorUnmarked(md string) []ForecastLint {
+	out := []ForecastLint{}
+	if ParseCompletionReport(md) != "" {
+		return out
+	}
+	for _, c := range ListCriteria(md) {
+		if c.Done || c.Class != "" {
+			continue
+		}
+		if ClassHint(c.Label) == "" && !OperatorWorded(c.Label) {
+			continue
+		}
+		out = append(out, ForecastLint{
+			Code: LintCriterionOperatorUnmarked,
+			Message: fmt.Sprintf("criterion %q reads as a landing step or the operator's, but carries no marker — "+
+				"mark it [LAND]/[MANUAL] or move it to an operator phase", c.Text),
+		})
+	}
+	return out
+}
+
+// LintGuardOwnFiles reports a phase whose guard protects files the phase itself
+// has to change: every path the doc names as its own work — backticked path
+// tokens in its `## Files…` section(s) and the prior forecast's `files:` — that
+// falls under a `protected_paths` glob (mdfence.GuardGlobMatch) and is not
+// released by `allow:` (mdfence.GuardAllowed, the post-run check's reading). One
+// lint listing every path/glob pair; nil when nothing collides, or the doc has no
+// readable guard, or its Completion Report is filled.
+//
+// Lint only (decision D-6): it never adds an `allow:` entry or narrows a glob —
+// the author decides which of the two the phase needs. Pure; unit-tested.
+func LintGuardOwnFiles(md string) []ForecastLint {
+	g, perr := mdfence.ParseGuard(md)
+	if perr != nil || len(g.ProtectedPaths) == 0 || ParseCompletionReport(md) != "" {
+		return nil
+	}
+	var pairs []string
+	for _, p := range ownWorkPaths(md) {
+		if mdfence.GuardAllowed(g.Allow, p) {
+			continue
+		}
+		for _, glob := range g.ProtectedPaths {
+			if mdfence.GuardGlobMatch(glob, p) {
+				pairs = append(pairs, fmt.Sprintf("`%s` (protected by `%s`)", p, glob))
+				break
+			}
+		}
+	}
+	if len(pairs) == 0 {
+		return nil
+	}
+	return []ForecastLint{{
+		Code: LintGuardProtectsOwnFiles,
+		Message: fmt.Sprintf("the guard protects %d file(s) this phase names as its own work: %s — "+
+			"the run will stop on them; narrow the glob or list the path under `allow:`",
+			len(pairs), strings.Join(pairs, ", ")),
+	}}
+}
+
+// backtickTokenRe is one inline-code span on a line.
+var backtickTokenRe = regexp.MustCompile("`([^`\n]+)`")
+
+// lineSuffixRe is a `:<line>` or `:<from>-<to>` suffix on a path token.
+var lineSuffixRe = regexp.MustCompile(`:\d+(?:-\d+)?$`)
+
+// ownWorkPaths lists, deduplicated in document order, the repo paths a phase doc
+// names as its own work: backticked path-like tokens in every level-2 section
+// whose title starts with "Files" (`## Files to Create / Files to Modify`,
+// `## Files to Modify`), then the prior forecast's `files:` entries.
+func ownWorkPaths(md string) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(tok string) {
+		p := strings.TrimPrefix(lineSuffixRe.ReplaceAllString(strings.TrimSpace(tok), ""), "./")
+		if !looksLikeRepoPath(p) || seen[strings.ToLower(p)] {
+			return
+		}
+		seen[strings.ToLower(p)] = true
+		out = append(out, p)
+	}
+	for _, title := range filesSectionTitles(md) {
+		for _, m := range backtickTokenRe.FindAllStringSubmatch(Section(md, title), -1) {
+			add(m[1])
+		}
+	}
+	for _, f := range ParseForecasts(md, false) {
+		if f.Kind != "prior" {
+			continue
+		}
+		for _, p := range f.Files {
+			add(p)
+		}
+	}
+	return out
+}
+
+// filesSectionTitles is the title of every level-2 heading outside fences that
+// starts with "Files" (case ignored).
+func filesSectionTitles(md string) []string {
+	var titles []string
+	forEachLineOutsideFences(md, func(_ int, line string) {
+		if level, title, ok := atxHeading(line); ok && level == 2 &&
+			strings.HasPrefix(strings.ToLower(title), "files") {
+			titles = append(titles, title)
+		}
+	})
+	return titles
+}
+
+// looksLikeRepoPath: a token that names one file or directory in the repo — at
+// least one `/`, no whitespace, not a URL, not a glob (a glob against a glob is
+// not something GuardGlobMatch can answer) and not an absolute path.
+func looksLikeRepoPath(tok string) bool {
+	return tok != "" && strings.Contains(tok, "/") && !strings.ContainsAny(tok, " \t*?[]{}()") &&
+		!strings.Contains(tok, "://") && !strings.HasPrefix(tok, "/")
 }
