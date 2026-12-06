@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "kind": "approval",
+      "sessionId": 2307,
+      "sessionUuid": "5b0c6f1e-2d4a-4c1b-9b8e-3f6a1d2c7e90",
+      "sessionName": "refactor ingest",
+      "projectSlug": "orders",
+      "requestId": 41,
+      "channel": "shim",
+      "toolName": "Bash",
+      "preview": "git push origin feat/line-items",
+      "question": "",
+      "asksQuestion": false,
+      "blockingSince": "2026-12-05T21:00:00.000Z",
+      "blockingSeconds": 600,
+      "termFocusUrl": null,
+      "suggestion": null
+    },
+    {
+      "kind": "phase",
+      "sessionId": 0,
+      "sessionUuid": "",
+      "sessionName": "Line items rollout · Phase 3: Ship the API",
+      "projectSlug": "orders",
+      "requestId": null,
+      "toolName": "",
+      "preview": "A decision is waiting for your answer",
+      "question": "",
+      "asksQuestion": false,
+      "blockingSince": "2026-12-05T21:05:00.000Z",
+      "blockingSeconds": 300,
+      "termFocusUrl": null,
+      "suggestion": null,
+      "phase": {
+        "taskId": 812,
+        "planExternalId": "2026-12-01-line-items-rollout",
+        "planTitle": "Line items rollout",
+        "phaseId": 4401,
+        "seq": 3,
+        "name": "Ship the API"
+      }
+    },
+    {
+      "kind": "phase",
+      "sessionId": 0,
+      "sessionUuid": "",
+      "sessionName": "Imported plan · Phase 1: Draft",
+      "projectSlug": "orders",
+      "requestId": null,
+      "toolName": "",
+      "preview": "The PR is open — merge it",
+      "question": "",
+      "asksQuestion": false,
+      "blockingSince": "2026-12-05T21:10:00.000Z",
+      "blockingSeconds": 0,
+      "termFocusUrl": null,
+      "suggestion": null,
+      "phase": {
+        "taskId": 813,
+        "planExternalId": "",
+        "planTitle": "Imported plan",
+        "phaseId": 4402,
+        "seq": 1,
+        "name": "Draft"
+      }
+    }
+  ],
+  "generatedAt": "2026-12-05T21:10:00.000Z"
+}

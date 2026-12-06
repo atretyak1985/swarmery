@@ -53,7 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let coordinator = self?.coordinator else { return }
                 Task { @MainActor in await coordinator.refreshUsage(fresh: true) }
             },
-            dismissAttention: { [weak self] in self?.dismissAttention() }
+            dismissAttention: { [weak self] in self?.dismissAttention() },
+            openPhase: { item in TerminalFocus.openPhase(item, dashboardBaseURL: client.baseURL) }
         )
 
         setUpMenuBar()

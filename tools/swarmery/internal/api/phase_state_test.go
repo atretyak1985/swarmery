@@ -267,3 +267,50 @@ func TestPhaseClose_409RefusalsLeaveTheBranch(t *testing.T) {
 		}
 	})
 }
+
+// SC-9: a waiting phase names each dependency it waits on together with that
+// dependency's own blocker and next action — params.deps[] of the deps blocker.
+// D-3: a dependency with only [MANUAL] left open is not waited on at all.
+func TestPhaseState_DepsCarryTheirOwnNextAction(t *testing.T) {
+	srv, db, taskID, _ := epicFixture(t)
+	p1, p2 := fixturePhaseIDs(t, db, taskID)
+	url := fmt.Sprintf("%s/api/epics/%d/phases/%d/state", srv.URL, taskID, p2)
+
+	// epicFixture's phase 1 is 1/2 ticked and never ran.
+	resp, body := landingJSON(t, http.MethodGet, url, "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d (body %v)", resp.StatusCode, body)
+	}
+	code, next, enabled := blockerAndNext(t, body)
+	if code != "deps" || next != "wait" || enabled {
+		t.Fatalf("state = %s/%s enabled=%v, want deps/wait disabled", code, next, enabled)
+	}
+	params, _ := body["blocker"].(map[string]any)["params"].(map[string]any)
+	deps, ok := params["deps"].([]any)
+	if !ok || len(deps) != 1 {
+		t.Fatalf("params.deps = %#v, want one dependency", params["deps"])
+	}
+	dep, _ := deps[0].(map[string]any)
+	want := map[string]any{
+		"seq":     float64(1),
+		"name":    "Phase 1 — Schema",
+		"code":    "not-started",
+		"next":    "run",
+		"kind":    "dep-incomplete",
+		"phaseId": float64(p1),
+	}
+	for k, v := range want {
+		if dep[k] != v {
+			t.Errorf("deps[0].%s = %#v, want %#v (dep %v)", k, dep[k], v, dep)
+		}
+	}
+
+	// Only a [MANUAL] hand check left on phase 1: phase 2 no longer waits.
+	if _, err := db.Exec(`UPDATE epic_phases SET criteria_manual_open = 1 WHERE id = ?`, p1); err != nil {
+		t.Fatal(err)
+	}
+	_, body = landingJSON(t, http.MethodGet, url, "")
+	if code, next, enabled := blockerAndNext(t, body); code != "not-started" || next != "run" || !enabled {
+		t.Errorf("only [MANUAL] open on the dependency: %s/%s enabled=%v, want not-started/run", code, next, enabled)
+	}
+}

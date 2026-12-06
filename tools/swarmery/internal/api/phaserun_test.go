@@ -346,6 +346,43 @@ func TestPhaseRun_DepsUnmet_409(t *testing.T) {
 	}
 }
 
+// D-3 over HTTP: a dependency whose open criteria are a [LAND] (and a [MANUAL])
+// refuses its dependent with 409 deps-unmet; once the merge is ticked and only the
+// [MANUAL] hand check is left, the dependent starts.
+func TestPhaseRun_DepsUnmet_ManualOnlyStarts(t *testing.T) {
+	srv, db, taskID, _ := epicFixture(t)
+	p1, p2 := fixturePhaseIDs(t, db, taskID)
+	attachPhaseRun(t, db, &phaseStubRunner{}, true)
+
+	if _, err := db.Exec(`UPDATE epic_phases SET checkboxes_total = 3, checkboxes_done = 1,
+		criteria_land_open = 1, criteria_manual_open = 1 WHERE id = ?`, p1); err != nil {
+		t.Fatal(err)
+	}
+	resp := postPhase(t, phaseRunURL(srv, taskID, p2))
+	var body struct {
+		Code      string `json:"code"`
+		UnmetDeps []int  `json:"unmetDeps"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusConflict || body.Code != codeDepsUnmet || len(body.UnmetDeps) != 1 {
+		t.Fatalf("[LAND] open: status = %d body = %+v, want 409 %s [1]", resp.StatusCode, body, codeDepsUnmet)
+	}
+
+	if _, err := db.Exec(`UPDATE epic_phases SET checkboxes_done = 2, criteria_land_open = 0 WHERE id = ?`, p1); err != nil {
+		t.Fatal(err)
+	}
+	resp = postPhase(t, phaseRunURL(srv, taskID, p2))
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusOK {
+		var raw map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&raw)
+		t.Fatalf("only [MANUAL] open: status = %d body = %v, want the run to start", resp.StatusCode, raw)
+	}
+}
+
 func TestPhaseRun_AlreadyRunning_409(t *testing.T) {
 	srv, db, taskID, _ := epicFixture(t)
 	p1, _ := fixturePhaseIDs(t, db, taskID)

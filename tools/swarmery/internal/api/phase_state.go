@@ -80,7 +80,13 @@ func (h *Handler) phaseFacts(phaseID int64) (phasestate.Facts, landedCheck, erro
 		return phasestate.Facts{}, landedCheck{}, err
 	}
 	lc := h.checkLanded(phaseID, f.RunBranch)
-	return phasestate.WithGit(f, d, lc.landed), lc, nil
+	// git may add dependencies the database half did not see (dep-unmerged);
+	// expand those too — the ones LoadFacts expanded are not read again.
+	f, err = phasestate.ExpandDeps(h.DB, phasestate.WithGit(f, d, lc.landed))
+	if err != nil {
+		return phasestate.Facts{}, landedCheck{}, err
+	}
+	return f, lc, nil
 }
 
 // checkLanded compares the phase's run branch with the default branch in the

@@ -76,6 +76,12 @@ const VerifyOff = "off"
 type Input struct {
 	CriteriaDone  int
 	CriteriaTotal int
+	// ManualOpen is the unticked `[MANUAL]` criteria (epic_phases.
+	// criteria_manual_open) — hand checks only an operator can close. Check
+	// ignores it: a phase with a hand check open is not complete. Only
+	// DependencySatisfied reads it (D-3): a hand check does not hold the next
+	// phase back.
+	ManualOpen int
 	// VerifyMode is the doc's `**Verify:**` opt-in: off | normal | strict. Empty
 	// is treated as off, matching wsingest's own normalisation.
 	VerifyMode string
@@ -258,6 +264,53 @@ func criteriaMet(done, total int) bool { return total > 0 && done >= total }
 // "has this phase's work landed?" answer WITHOUT running the whole gate — an
 // advisory blocker, for instance, that should only speak about finished work.
 func CriteriaMetForDisplay(done, total int) bool { return criteriaMet(done, total) }
+
+// DependencyCriteriaMet is the criteria half of DependencySatisfied: every
+// criterion a run can close is ticked, and what is left open is only `[MANUAL]`
+// hand checks (D-3). An open `[LAND]` still counts against it — the dependency's
+// code is not merged, and that wait is the point of the class. Zero criteria is
+// unprovable, as in criteriaMet.
+//
+// Exported for the diagnosis (phasediag), which reports a dependency as
+// incomplete by the same rule the phase runner admits on, so the dashboard
+// never shows "waiting on phase N" while a run would start.
+func DependencyCriteriaMet(done, manualOpen, total int) bool {
+	if manualOpen < 0 {
+		manualOpen = 0
+	}
+	return total > 0 && done+manualOpen >= total
+}
+
+// DependencySatisfied answers "may a dependent phase START on top of this one?"
+// — the dependency gate, not the completion gate.
+//
+// It is Check with two differences, both deliberate:
+//
+//   - open `[MANUAL]` criteria do not hold it (D-3). A hand check such as "look
+//     at it in production" is done by a human after the code shipped; holding
+//     the next phase back on it stalled whole plan chains for days over work
+//     that was finished. An open `[LAND]` does hold it: the merge is what puts
+//     the dependency's code under its dependents (or the run stacks on the
+//     unmerged branch — phaserun's deps-unmerged handles that, not this gate).
+//   - the closure conditions never apply: a predecessor's unwritten Completion
+//     Report is paperwork, and the DAG must not stall on paperwork.
+//
+// Everything else — the owed verdict, the review hold, an open review decision,
+// a legacy board task — is Check's own rule, applied unchanged. A graded FAIL
+// therefore still satisfies (decision D5), and a missing or inconclusive grade
+// on a dispatched phase still does not.
+func DependencySatisfied(in Input) bool {
+	if in.LegacyDone {
+		return true
+	}
+	if !DependencyCriteriaMet(in.CriteriaDone, in.ManualOpen, in.CriteriaTotal) {
+		return false
+	}
+	// The hand checks count as met for the rest of the gate.
+	in.CriteriaDone = in.CriteriaTotal
+	in.ClosureRequired = false
+	return Check(in).Complete()
+}
 
 // Check runs the gate.
 func Check(in Input) Result {

@@ -47,6 +47,7 @@ struct ExpandedPanel: View {
             if showsUsage {
                 UsageStrip(usage: state.usage)
             }
+            PhaseItemsRow(items: state.phaseItems, actions: actions)
             ForEach(layout.rows) { row in
                 switch row {
                 case let .approval(request):

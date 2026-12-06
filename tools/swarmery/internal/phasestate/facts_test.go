@@ -322,7 +322,6 @@ func TestLoadFacts_PlanDecisionHold(t *testing.T) {
 func TestLoadFacts_DepsAndVerifyFailed(t *testing.T) {
 	f := newFixture(t, "/repo")
 	dep := f.phase(t, 1, "[]", 3, 1)
-	_ = dep
 	id := f.phase(t, 2, "[1]", 2, 1)
 	f.ran(t, id, "done", "uuid-v")
 	mustExec(t, f.db, `UPDATE epic_phases SET verify_mode = 'strict', verify_verdict = 'fail', verify_detail = 'missing test' WHERE id = ?`, id)
@@ -332,6 +331,10 @@ func TestLoadFacts_DepsAndVerifyFailed(t *testing.T) {
 	}
 	if len(got.Deps) != 1 || got.Deps[0].Kind != phasediag.KindDepIncomplete || got.Deps[0].Summary == "" {
 		t.Errorf("deps = %+v", got.Deps)
+	}
+	// SC-9: the dependency's identity and its own next step travel with it.
+	if d := got.Deps[0]; d.PhaseID != dep || d.Seq != 1 || d.Name != "Phase" || d.Code != CodeNotStarted || d.Next != ActionRun {
+		t.Errorf("dep = %+v, want phase %d seq 1 not-started/run", d, dep)
 	}
 	if !got.VerifyFailed || got.VerifyDetail != "missing test" {
 		t.Errorf("verify = %v %q", got.VerifyFailed, got.VerifyDetail)
@@ -396,5 +399,63 @@ func TestWithGit(t *testing.T) {
 		{Kind: phasediag.KindOwnWorktree}, {Kind: phasediag.KindDepUnmerged, Branch: "swarm/phase-1", CommitsAhead: 1}}}, false)
 	if !got.BranchContinues || len(got.Deps) != 1 || got.Deps[0].Branch != "swarm/phase-1" {
 		t.Errorf("continues/dep-unmerged facts = %+v", got)
+	}
+}
+
+// The expansion is depth 1 and database-only: a dependency that itself waits
+// reads deps/wait, and its own dependency is not listed under this phase. A
+// dependency with only [MANUAL] open is not waited on (D-3).
+func TestLoadFacts_ExpandDeps(t *testing.T) {
+	f := newFixture(t, "/repo")
+	p1 := f.phase(t, 1, "[]", 2, 0)
+	p2 := f.phase(t, 2, "[1]", 2, 0)
+	p3 := f.phase(t, 3, "[2]", 1, 0)
+
+	got, err := LoadFacts(f.db, p3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Deps) != 1 {
+		t.Fatalf("deps = %+v, want only phase 2 (depth 1)", got.Deps)
+	}
+	if d := got.Deps[0]; d.PhaseID != p2 || d.Seq != 2 || d.Code != CodeDeps || d.Next != ActionWait {
+		t.Errorf("dep = %+v, want phase 2 deps/wait", d)
+	}
+
+	// WithGit re-applies a diagnosis: the expanded state survives it, and a
+	// dependency git added (dep-unmerged) is expanded by ExpandDeps.
+	again := WithGit(got, phasediag.Diagnosis{Blockers: []phasediag.Blocker{
+		{Kind: phasediag.KindDepIncomplete, PhaseID: p2, PhaseSeq: 2, PhaseName: "Phase"},
+		{Kind: phasediag.KindDepUnmerged, PhaseID: p1, PhaseSeq: 1, PhaseName: "Phase", Branch: "swarm/phase-1"},
+	}}, false)
+	if again.Deps[0].Code != CodeDeps || again.Deps[1].Code != "" {
+		t.Fatalf("after WithGit = %+v, want phase 2 kept and phase 1 not yet expanded", again.Deps)
+	}
+	again, err = ExpandDeps(f.db, again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := again.Deps[1]; d.Code != CodeNotStarted || d.Next != ActionRun {
+		t.Errorf("dep-unmerged dependency = %+v, want not-started/run", d)
+	}
+
+	// A gone dependency is skipped, not an error.
+	gone := WithGit(got, phasediag.Diagnosis{Blockers: []phasediag.Blocker{
+		{Kind: phasediag.KindDepIncomplete, PhaseID: 9999, PhaseSeq: 9}}}, false)
+	if gone, err = ExpandDeps(f.db, gone); err != nil || gone.Deps[0].Code != "" {
+		t.Errorf("gone dependency = %+v, %v", gone.Deps, err)
+	}
+
+	// Phase 2 with only a [MANUAL] hand check left: phase 3 does not wait.
+	mustExec(t, f.db, `UPDATE epic_phases SET checkboxes_done = 1, criteria_manual_open = 1 WHERE id = ?`, p2)
+	got, err = LoadFacts(f.db, p3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Deps) != 0 {
+		t.Errorf("deps = %+v, want none — [MANUAL] does not hold a dependent", got.Deps)
+	}
+	if st := Derive(got); st.Blocker.Code != CodeNotStarted || st.Next.ID != ActionRun {
+		t.Errorf("state = %q/%+v, want not-started/run", st.Blocker.Code, st.Next)
 	}
 }

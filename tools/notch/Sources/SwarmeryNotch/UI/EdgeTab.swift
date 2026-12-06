@@ -54,6 +54,7 @@ extension AttentionState {
         guard isConnected else { return .secondary }
         if pendingApprovalCount > 0 { return .red }
         if rows.contains(where: { $0.bucket == .needsYou || $0.bucket == .error }) { return .orange }
+        if !phaseItems.isEmpty { return .orange }
         return WidgetPalette.accent
     }
 
