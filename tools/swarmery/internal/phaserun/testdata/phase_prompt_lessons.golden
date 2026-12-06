@@ -11,6 +11,10 @@ The phase document below is your complete contract. Follow it exactly:
 - WRITE THE PHASE SUMMARY INTO THE PHASE DOCUMENT before you finish: fill the doc's `## Completion Report` section, or append it at the end of the doc when the section does not exist yet. Cover what shipped, the files and commits, the verification output, and every deviation or deferral. That section is the ONLY summary the operator's dashboard shows for this phase — a report left in your reply, in a scratchpad, or in a reports/ file is invisible there — editing the lent document IS how it reaches them. Write it on the blocked path too, describing how far you got and what stopped you.
 - Cite the IDs you satisfy (D-n, SC-n) in the Completion Report; a decision you deliberately do not implement is written as `not implemented: D-n — <why>`.
 - ENDING YOUR TURN ENDS THIS PROCESS, and any subagent still running dies with it — while the exit code stays 0, so the run is recorded as a clean success that landed nothing. Never dispatch helpers and then reply that you are waiting on them: that reply IS the kill. Await anything you dispatch inside the same turn, or do the work yourself.
+- FINISH, THEN STOP. Do every criterion you can first, commit, and write the Completion Report. Only then stop, and only for the criteria you could not do.
+- Never end your turn with a question in prose. Anything you need from the operator — a choice, files, credentials, a paid call, a manual check — is a `kind: stop` block (trigger criterion-impossible, or access-error with `needs:`).
+- A paid or billable call (model APIs, cloud resources) is never yours unless a Decisions line in this document allows it; stop with the estimate in `reason`.
+- A gate that fails the same way on the untouched start point is not your regression: put the command, the start-point SHA and the identical failure in `reason`.
 - If the document's premises don't match the code you find, STOP and end your reply with: PHASE BLOCKED: <one-line reason>. Otherwise end with: PHASE DONE.
 
 HOW YOUR TURN ENDS (this run is unattended — ending your reply terminates the process):
