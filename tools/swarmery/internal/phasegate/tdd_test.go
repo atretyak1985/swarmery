@@ -38,6 +38,12 @@ func TestCheckTDDCondition(t *testing.T) {
 		{"on and failed", TDDOn, TDDVerdictFail, true, StateUnverified},
 		{"on and never checked", TDDOn, "", true, StateUnverified},
 		{"on but never dispatched", TDDOn, "", false, StateComplete},
+		// Round-2 review finding R1-2: a check that could not RUN (an unreadable
+		// history, no temp root, no git boundary) is its own verdict and it HOLDS.
+		// It used to arrive here as `not-applicable`, which closed the phase with
+		// no suite ever executed.
+		{"on and the check could not run", TDDOn, TDDVerdictError, true, StateUnverified},
+		{"off with an error verdict is not held", TDDOff, TDDVerdictError, true, StateComplete},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			in := ticked()
@@ -59,6 +65,25 @@ func TestCheckTDDCondition(t *testing.T) {
 				t.Fatalf("reason %q does not name the rule it enforces", got.Reasons)
 			}
 		})
+	}
+}
+
+// An `error` verdict holds for a different reason than a `fail`, and the hold
+// has to say which: a failure is about the phase's history, an error is about
+// the check never reaching an answer, and the operator's next move differs.
+func TestCheckTDDErrorReasonNamesTheCheckThatCouldNotRun(t *testing.T) {
+	in := ticked()
+	in.TDDMode, in.TDDVerdict = TDDOn, TDDVerdictError
+	got := Check(in)
+	if got.State != StateUnverified {
+		t.Fatalf("State = %q, want %q", got.State, StateUnverified)
+	}
+	reason := strings.Join(got.Reasons, "\n")
+	if !strings.Contains(reason, "could not run") {
+		t.Fatalf("reason %q does not say the check could not run", reason)
+	}
+	if DependencySatisfied(in) {
+		t.Fatal("an error verdict must not satisfy a dependent")
 	}
 }
 
