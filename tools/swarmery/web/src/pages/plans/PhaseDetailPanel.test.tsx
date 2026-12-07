@@ -106,9 +106,11 @@ const epic = (p: EpicPhase): Epic =>
 
 const REVERIFY: Reverify = { busy: new Set(), start: vi.fn() };
 
-function renderPanel(doc: string) {
-  api.fetchPlanDoc.mockResolvedValue({ path: 'phase-7.md', content: doc } as PlanDoc);
-  const p = phase();
+/** `doc: null` leaves the doc fetch pending — the panel before its doc loads. */
+function renderPanel(doc: string | null, over: Partial<EpicPhase> = {}) {
+  if (doc === null) api.fetchPlanDoc.mockReturnValue(new Promise(() => undefined));
+  else api.fetchPlanDoc.mockResolvedValue({ path: 'phase-7.md', content: doc } as PlanDoc);
+  const p = phase(over);
   render(
     <MemoryRouter>
       <PhaseDetailPanel
@@ -164,5 +166,21 @@ describe('PhaseDetailPanel', () => {
     const mark = row?.querySelector('button[aria-pressed]');
     expect(mark?.getAttribute('aria-pressed')).toBe('true');
     expect(mark?.className).toContain('text-green');
+  });
+
+  // The header's count and the Criteria list must read the same source: the
+  // daemon's index trails the doc by one scan pass, and a header still showing
+  // the indexed 1/2 over a list of two ticked boxes reads as a lost tick.
+  it('the header criteria count follows the loaded doc, not the stale index', async () => {
+    renderPanel(DOC_LAND_DONE, { checkboxesDone: 1, checkboxesTotal: 2 });
+    await screen.findByText('PR merged into main.');
+    const label = screen.getAllByText('criteria').find((el) => el.previousElementSibling !== null);
+    expect(label?.previousElementSibling?.textContent).toBe('2/2');
+  });
+
+  it('falls back to the indexed count until the doc loads', () => {
+    renderPanel(null, { checkboxesDone: 1, checkboxesTotal: 2 });
+    const label = screen.getAllByText('criteria').find((el) => el.previousElementSibling !== null);
+    expect(label?.previousElementSibling?.textContent).toBe('1/2');
   });
 });

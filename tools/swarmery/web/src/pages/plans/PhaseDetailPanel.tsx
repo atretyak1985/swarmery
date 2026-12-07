@@ -292,8 +292,12 @@ export function PhaseDetailPanel({
     appliedRevision !== undefined ? fmtAgo(appliedRevision.decidedAt ?? appliedRevision.createdAt) : '';
 
   const runs = phaseRuns(sessions, phase.id);
-  const done = phase.checkboxesDone;
-  const total = phase.checkboxesTotal;
+  // The loaded doc is the truth the Criteria list shows; the index trails it by
+  // a scan pass (a tick landed by hand, by a run, or by the land poller). Read
+  // the counts from the doc once it is here so the header and the list never
+  // disagree, and fall back to the index only until it loads.
+  const done = checks !== null ? checks.filter((c) => c.done).length : phase.checkboxesDone;
+  const total = checks !== null ? checks.length : phase.checkboxesTotal;
 
   // The header's own state sentence and numbers (D-16) — the same facts the
   // Runs tab's chips and the ledger row already carry, surfaced where every tab
