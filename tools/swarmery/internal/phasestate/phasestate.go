@@ -72,6 +72,11 @@ const (
 	WaitSettling = "settling"
 	// WaitCIPending: the change request's checks have not finished.
 	WaitCIPending = "ci-pending"
+	// WaitStatusUnread: the change request's status was never read from the
+	// host — nothing is known about its checks, and it may already be merged.
+	// Distinct from ci-pending so the dashboard never claims checks are running
+	// on a change request nobody has asked about yet.
+	WaitStatusUnread = "status-unread"
 )
 
 // Option consequence codes (answer-decision): what an answer does to the stopped
@@ -444,7 +449,7 @@ func prOpen(f Facts) (Blocker, *Action) {
 	st := f.PRStatus
 	switch {
 	case st == nil:
-		next.WaitingFor = &Wait{Code: WaitCIPending}
+		next.WaitingFor = &Wait{Code: WaitStatusUnread}
 	default:
 		params["ci"] = st.CI
 		if st.State != "" {

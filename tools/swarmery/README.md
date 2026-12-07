@@ -703,7 +703,7 @@ redaction, so a token a CLI echoes (`ghp_…`, `glpat-…`) never reaches the
 browser.
 
 **Status and merge.** Once a phase's PR/MR is open, the daemon reads its
-status every 10 minutes (first pass 30 s after boot; up to 20 change requests
+status every 3 minutes (first pass 30 s after boot; up to 20 change requests
 per tick, the longest-unread first) with `gh pr view` / `glab mr view`, and the
 Review tab shows it as chips — CI, review, state — with a **Refresh** button
 (`POST /api/epics/{taskId}/phases/{phaseId}/landing/refresh`) for an
@@ -716,7 +716,7 @@ a fresh login.
 
 | Env | Values | Default | What it does |
 |---|---|---|---|
-| `SWARMERY_LANDPOLL_INTERVAL` | Go duration (`5m`, `1h`) \| `0` | `10m` | How often the daemon reads open PR/MR status. `0` disables the poller (the Refresh button still works); an invalid value falls back to `10m` with a boot warning. The boot log says `landpoll: every 10m0s` or `landpoll: disabled`. |
+| `SWARMERY_LANDPOLL_INTERVAL` | Go duration (`5m`, `1h`) \| `0` | `3m` | How often the daemon reads open PR/MR status. `0` disables the poller (the Refresh button still works); an invalid value falls back to `3m` with a boot warning. The boot log says `landpoll: every 3m0s` or `landpoll: disabled`. |
 
 ## Resource pool
 

@@ -133,12 +133,32 @@ func (p *Poller) settle(r phaseRow) (bool, error) {
 	return true, nil
 }
 
+// MergedCheckoutReleaser is the optional part of RunBranches the merge cleanup
+// uses first (production: *phaserun.Service): it removes the phase run's own
+// leftover checkout when nothing in it can be lost, so the branch it holds can be
+// deleted — git refuses `branch -D` on a branch a worktree has checked out.
+// removed is false with a nil error when there is no such checkout; an error
+// means the checkout was left in place (it holds work, unpushed commits, …).
+type MergedCheckoutReleaser interface {
+	ReleaseMergedCheckout(phaseID int64) (path string, removed bool, err error)
+}
+
 // cleanupMerged deletes the run branch of a phase whose change request was just
-// seen merged. Best effort: the merge is stored; a branch git refuses to delete
-// (checked out somewhere, a lock) is logged and left for the operator.
+// seen merged, after releasing the run's own leftover checkout (when Branches is
+// a MergedCheckoutReleaser). Best effort: the merge is stored; a checkout that
+// holds work and a branch git refuses to delete (checked out somewhere else, a
+// lock) are logged and left for the operator.
 func (p *Poller) cleanupMerged(r phaseRow) {
 	if p.Branches == nil || r.runBranch == "" {
 		return
+	}
+	if rel, ok := p.Branches.(MergedCheckoutReleaser); ok {
+		switch path, removed, err := rel.ReleaseMergedCheckout(r.phaseID); {
+		case err != nil:
+			p.logf("landpoll: phase %d (task %d) merged, but its checkout %s was left in place: %v", r.phaseID, r.taskID, path, err)
+		case removed:
+			p.logf("landpoll: phase %d (task %d) merged: removed its checkout %s", r.phaseID, r.taskID, path)
+		}
 	}
 	branch, existed, err := p.Branches.DeleteRunBranch(r.phaseID)
 	switch {
