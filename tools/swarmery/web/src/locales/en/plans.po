@@ -438,6 +438,7 @@ msgid "← all phases"
 msgstr "← all phases"
 
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/phaseStateCopy.ts
 msgid "↻ retry"
 msgstr "↻ retry"
 
@@ -467,6 +468,7 @@ msgid "▶ retry plan"
 msgstr "▶ retry plan"
 
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/PlanHeader.tsx
 msgid "▶ run"
 msgstr "▶ run"
@@ -663,13 +665,25 @@ msgid "an unmeasured time"
 msgstr "an unmeasured time"
 
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/phaseStateCopy.ts
 msgid "answer"
 msgstr "answer"
 
-#: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Answer"
 msgstr "Answer"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "Answer and rerun"
+msgstr "Answer and rerun"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "answer in planning"
+msgstr "answer in planning"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "Answer in planning"
+msgstr "Answer in planning"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "answer it"
@@ -680,9 +694,9 @@ msgstr "answer it"
 msgid "answer it →"
 msgstr "answer it →"
 
-#: src/pages/plans/PhaseStateBlock.tsx
-msgid "Answer on the planning page"
-msgstr "Answer on the planning page"
+#: src/pages/plans/PhaseCard.tsx
+msgid "answer it ↑"
+msgstr "answer it ↑"
 
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Answer otherwise"
@@ -695,6 +709,42 @@ msgstr "answer the planner"
 #: src/pages/PlanningMode.tsx
 msgid "answer the planner…"
 msgstr "answer the planner…"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — no free run slot right now, run it later."
+msgstr "Answered — no free run slot right now, run it later."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — nothing to rerun: the answer leaves no run to make."
+msgstr "Answered — nothing to rerun: the answer leaves no run to make."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — phase runs are not attached here; run it by hand."
+msgstr "Answered — phase runs are not attached here; run it by hand."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the account's quota is low, run it later."
+msgstr "Answered — the account's quota is low, run it later."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the doc has not changed since the run stopped, so no run started."
+msgstr "Answered — the doc has not changed since the run stopped, so no run started."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the phase still waits on another phase, so no run started."
+msgstr "Answered — the phase still waits on another phase, so no run started."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the phase's state could not be read; run it by hand."
+msgstr "Answered — the phase's state could not be read; run it by hand."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the run did not start: {why}"
+msgstr "Answered — the run did not start: {why}"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the run did not start."
+msgstr "Answered — the run did not start."
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "answering…"
@@ -782,6 +832,10 @@ msgstr "as {outcome}"
 msgid "as forecast"
 msgstr "as forecast"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "ask the code host now for this branch's {changeShort}"
+msgstr "ask the code host now for this branch's {changeShort}"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "at phase {blockedAt}"
 msgstr "at phase {blockedAt}"
@@ -811,6 +865,10 @@ msgstr "Back"
 #: src/pages/plans/PlanHeader.tsx
 msgid "back in the list; runs and history stayed"
 msgstr "back in the list; runs and history stayed"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "back to agent"
+msgstr "back to agent"
 
 #: src/pages/plans/PlanBar.tsx
 msgid "back to the phase list"
@@ -900,6 +958,7 @@ msgstr "cancel"
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/PlanRunControls.tsx
+#: src/pages/plans/SkipPhaseButton.tsx
 #: src/pages/Routines.tsx
 msgid "Cancel"
 msgstr "Cancel"
@@ -924,7 +983,7 @@ msgstr "caught by {gate}"
 msgid "caught by nobody"
 msgstr "caught by nobody"
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "change request"
 msgstr "change request"
 
@@ -964,6 +1023,14 @@ msgstr "Checks"
 msgid "checks have not finished"
 msgstr "checks have not finished"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "checks running"
+msgstr "checks running"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "checks running ↗"
+msgstr "checks running ↗"
+
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "CI"
 msgstr "CI"
@@ -1000,6 +1067,10 @@ msgstr "close"
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Close · allow nothing"
 msgstr "Close · allow nothing"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "close phase"
+msgstr "close phase"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Close phase"
@@ -1522,6 +1593,10 @@ msgstr "filter by state"
 msgid "filter plans"
 msgstr "filter plans"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "Find {changeShort}"
+msgstr "Find {changeShort}"
+
 #: src/pages/plans/ReviewFindings.tsx
 msgid "finished before review findings were recorded — nothing is missing and nothing is required"
 msgstr "finished before review findings were recorded — nothing is missing and nothing is required"
@@ -1624,6 +1699,10 @@ msgstr "Guard summary"
 #: src/pages/plans/PlanHeader.tsx
 msgid "hand the whole plan to one agent, headlessly, in an isolated worktree"
 msgstr "hand the whole plan to one agent, headlessly, in an isolated worktree"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Hand these criteria to me"
+msgstr "Hand these criteria to me"
 
 #: src/pages/plans/ForecastStory.tsx
 msgid "happened"
@@ -1818,6 +1897,10 @@ msgstr "legacy review"
 msgid "let the run-plan skill triage the route from the phase DAG"
 msgstr "let the run-plan skill triage the route from the phase DAG"
 
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Let them start without it"
+msgstr "Let them start without it"
+
 #: src/pages/plans/PlanSessions.tsx
 msgid "linked session"
 msgstr "linked session"
@@ -1844,6 +1927,10 @@ msgstr "loading…"
 msgid "Look first"
 msgstr "Look first"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "looking…"
+msgstr "looking…"
+
 #: src/pages/plans/CriterionLint.tsx
 msgid "looks like a landing/manual criterion — a run cannot close it"
 msgstr "looks like a landing/manual criterion — a run cannot close it"
@@ -1857,6 +1944,10 @@ msgstr "low — mechanical work"
 msgid "major miss"
 msgstr "major miss"
 
+#: src/pages/plans/ManualChecklist.tsx
+msgid "Make each check yourself, then tick it here."
+msgstr "Make each check yourself, then tick it here."
+
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "manual"
 msgstr "manual"
@@ -1869,9 +1960,14 @@ msgstr "manual / webhook only"
 msgid "manual check"
 msgstr "manual check"
 
+#: src/pages/plans/ManualChecklist.tsx
 #: src/pages/plans/phaseStateCopy.ts
 msgid "manual checks"
 msgstr "manual checks"
+
+#: src/pages/plans/ManualChecklist.tsx
+msgid "manual checks…"
+msgstr "manual checks…"
 
 #: src/pages/plans/graderInputs.ts
 msgid "manual repeat"
@@ -1922,6 +2018,11 @@ msgstr "max — no ceiling"
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "medium — scoped work"
 msgstr "medium — scoped work"
+
+#. placeholder {0}: terms.changeShort
+#: src/pages/plans/phaseStateCopy.ts
+msgid "merge {0}"
+msgstr "merge {0}"
 
 #. placeholder {0}: terms.change
 #: src/pages/plans/phaseStateCopy.ts
@@ -2029,6 +2130,10 @@ msgstr "next run"
 msgid "nightly advisor re-run"
 msgstr "nightly advisor re-run"
 
+#: src/pages/plans/ManualChecklist.tsx
+msgid "No [MANUAL] criterion is left in the doc — the state re-reads on its next refresh."
+msgstr "No [MANUAL] criterion is left in the doc — the state re-reads on its next refresh."
+
 #: src/pages/Plans.tsx
 msgid "no {filterLabel} plans"
 msgstr "no {filterLabel} plans"
@@ -2081,11 +2186,11 @@ msgstr "No lesson was proposed: the report has no Where reality diverged paragra
 msgid "no next run"
 msgstr "no next run"
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "No open or merged {changeShort} found for {branch} — push and open one here, or open it on the host and look again."
 msgstr "No open or merged {changeShort} found for {branch} — push and open one here, or open it on the host and look again."
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "No open or merged {changeShort} found for this phase's run branch — push and open one here, or open it on the host and look again."
 msgstr "No open or merged {changeShort} found for this phase's run branch — push and open one here, or open it on the host and look again."
 
@@ -2300,10 +2405,19 @@ msgstr "on plan"
 msgid "only a human can close it — you tick it after checking by hand"
 msgstr "only a human can close it — you tick it after checking by hand"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "Only answer"
+msgstr "Only answer"
+
 #: src/pages/plans/LandingStatus.tsx
 #: src/pages/plans/ReviewFindings.tsx
 msgid "open"
 msgstr "open"
+
+#. placeholder {0}: terms.changeShort
+#: src/pages/plans/phaseStateCopy.ts
+msgid "open {0}"
+msgstr "open {0}"
 
 #. placeholder {0}: terms.change
 #: src/pages/plans/phaseStateCopy.ts
@@ -2362,6 +2476,19 @@ msgstr "open run"
 #: src/pages/PlanningMode.tsx
 msgid "open session →"
 msgstr "open session →"
+
+#. placeholder {0}: t2.changeShort
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "open the {0} ↗"
+msgstr "open the {0} ↗"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "open the last run →"
+msgstr "open the last run →"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "open the live run →"
+msgstr "open the live run →"
 
 #: src/pages/plans/PhaseCard.tsx
 msgid "open the question →"
@@ -2536,7 +2663,15 @@ msgstr "phases"
 msgid "Phases"
 msgstr "Phases"
 
-#: src/pages/plans/PhaseStateBlock.tsx
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Phases depend on this one: {dependentList}. What happens to them?"
+msgstr "Phases depend on this one: {dependentList}. What happens to them?"
+
+#: src/pages/plans/DepsList.tsx
+msgid "phases this one waits on"
+msgstr "phases this one waits on"
+
+#: src/pages/plans/PhaseNextAction.tsx
 msgid "Pick an answer"
 msgstr "Pick an answer"
 
@@ -2749,17 +2884,23 @@ msgstr "Pros / Cons"
 msgid "Pull request"
 msgstr "Pull request"
 
-#: src/pages/plans/phaseStateCopy.ts
-msgid "Push"
-msgstr "Push"
-
 #: src/pages/plans/OrphanBranches.tsx
 msgid "push {branch} and open a change request for it"
 msgstr "push {branch} and open a change request for it"
 
+#. placeholder {0}: terms.changeShort
+#: src/pages/plans/phaseStateCopy.ts
+msgid "push + {0}"
+msgstr "push + {0}"
+
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "Push + open {changeShort}"
 msgstr "Push + open {changeShort}"
+
+#. placeholder {0}: terms.changeShort
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Push and open a {0}"
+msgstr "Push and open a {0}"
 
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "push the run branch {runBranch} and open a {changeShort}"
@@ -2776,8 +2917,12 @@ msgstr "Pushed — no {0} open yet"
 
 #. placeholder {0}: terms.change
 #: src/pages/plans/phaseStateCopy.ts
-msgid "Pushes the run's branch to the remote. No {0} is opened yet."
-msgstr "Pushes the run's branch to the remote. No {0} is opened yet."
+msgid "Pushes the run's branch and opens a {0} for it, in one step."
+msgstr "Pushes the run's branch and opens a {0} for it, in one step."
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "pushing…"
+msgstr "pushing…"
 
 #: src/pages/planning/HistoryDrawer.tsx
 msgid "Questions, answers, and AI reasoning for each plan update."
@@ -2855,7 +3000,7 @@ msgstr "Refresh"
 msgid "Refreshing…"
 msgstr "Refreshing…"
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "Refused: the run branch {branch} is the base branch{base}, so landing would push straight onto it. Set swarmery.vcs.allowPushToBase=true in .claude/settings.local.json to allow it."
 msgstr "Refused: the run branch {branch} is the base branch{base}, so landing would push straight onto it. Set swarmery.vcs.allowPushToBase=true in .claude/settings.local.json to allow it."
 
@@ -2892,9 +3037,25 @@ msgstr "remaining"
 msgid "remove step"
 msgstr "remove step"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "reopen"
+msgstr "reopen"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Reopen"
+msgstr "Reopen"
+
 #: src/pages/plans/PhaseReopens.tsx
 msgid "Reopen and untick"
 msgstr "Reopen and untick"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "reopen the phase"
+msgstr "reopen the phase"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Reopen the phase"
+msgstr "Reopen the phase"
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "reopen this phase"
@@ -2917,6 +3078,7 @@ msgid "Reopened · {count}"
 msgstr "Reopened · {count}"
 
 #: src/pages/plans/PhaseReopens.tsx
+#: src/pages/plans/SkipPhaseButton.tsx
 msgid "reopening…"
 msgstr "reopening…"
 
@@ -2945,6 +3107,10 @@ msgid "resolved in the plan round"
 msgstr "resolved in the plan round"
 
 #: src/pages/plans/phaseStateCopy.ts
+msgid "restore access"
+msgstr "restore access"
+
+#: src/pages/plans/phaseStateCopy.ts
 msgid "Restore access"
 msgstr "Restore access"
 
@@ -2959,6 +3125,10 @@ msgstr "Retry"
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "Retry run"
 msgstr "Retry run"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Return to the agent"
+msgstr "Return to the agent"
 
 #: src/pages/plans/landingModel.ts
 msgid "returned to agent"
@@ -3254,6 +3424,11 @@ msgstr "Selectable execution recipes. A task picks one on the board; the dispatc
 msgid "sending…"
 msgstr "sending…"
 
+#. placeholder {0}: terms.change
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Sends the phase back to its agent with the failed checks; its push updates the same {0}."
+msgstr "Sends the phase back to its agent with the failed checks; its push updates the same {0}."
+
 #: src/pages/plans/PhaseReopens.tsx
 msgid "Sends this phase back for another attempt — untick what slipped through and say why."
 msgstr "Sends this phase back for another attempt — untick what slipped through and say why."
@@ -3266,6 +3441,10 @@ msgstr "session"
 #: src/pages/plans/PlanSessions.tsx
 msgid "sessions"
 msgstr "sessions"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "settle this phase without doing it — the plan goes on; reopen undoes it"
+msgstr "settle this phase without doing it — the plan goes on; reopen undoes it"
 
 #: src/pages/Routines.tsx
 msgid "shell command (e.g. swarmery api POST /api/… --data @body.json)"
@@ -3324,6 +3503,34 @@ msgstr "size"
 msgid "skip (drop missed)"
 msgstr "skip (drop missed)"
 
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Skip phase"
+msgstr "Skip phase"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "skip the phase"
+msgstr "skip the phase"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Skip the phase"
+msgstr "Skip the phase"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Skip them too"
+msgstr "Skip them too"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "skipped"
+msgstr "skipped"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Skipped — the plan goes on without it"
+msgstr "Skipped — the plan goes on without it"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "skipping…"
+msgstr "skipping…"
+
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "sonnet 5 — faster, cheaper"
@@ -3353,6 +3560,10 @@ msgstr "spec…"
 #: src/pages/plans/PlanBar.tsx
 msgid "spent"
 msgstr "spent"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Split them off into a new phase"
+msgstr "Split them off into a new phase"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "stage"
@@ -3476,6 +3687,10 @@ msgstr "stop"
 msgid "stop phase"
 msgstr "stop phase"
 
+#: src/pages/plans/PhaseLedger.tsx
+msgid "stop this phase's run"
+msgstr "stop this phase's run"
+
 #: src/pages/plans/PhaseCard.tsx
 msgid "stop: {trigger}"
 msgstr "stop: {trigger}"
@@ -3574,6 +3789,14 @@ msgstr "The agent is running"
 msgid "the agent is still working"
 msgstr "the agent is still working"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "the agent is working — open its live run"
+msgstr "the agent is working — open its live run"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "The agent is working."
+msgstr "The agent is working."
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The agent lacks access"
 msgstr "The agent lacks access"
@@ -3583,8 +3806,8 @@ msgid "The agent's own words where it went around something. Read these first; e
 msgstr "The agent's own words where it went around something. Read these first; each is a place to check, not a verdict."
 
 #: src/pages/plans/phaseStateCopy.ts
-msgid "The branch becomes visible on the remote, unchanged otherwise."
-msgstr "The branch becomes visible on the remote, unchanged otherwise."
+msgid "The branch goes to the remote unchanged, and its change request opens with it."
+msgstr "The branch goes to the remote unchanged, and its change request opens with it."
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The branch stays as it is; only its change request opens."
@@ -3597,6 +3820,10 @@ msgstr "the Completion Report carries no “Where reality diverged” paragraph"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "the controller implements the phases itself, no dispatch"
 msgstr "the controller implements the phases itself, no dispatch"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
+msgstr "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
 
 #: src/pages/plans/forecastStoryModel.ts
 msgid "The diff was not measured, so we can't say which areas it touched."
@@ -3702,7 +3929,7 @@ msgstr "The phase is held until the operator decides: repeat the review, or acce
 msgid "The phase is running — mark this step once its run has finished."
 msgstr "The phase is running — mark this step once its run has finished."
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "The phase is still running — land it once the run has finished."
 msgstr "The phase is still running — land it once the run has finished."
 
@@ -3758,11 +3985,11 @@ msgstr "the review waits on you · {id}"
 msgid "the reviewer wrote no readable kind: review block — its own words are in the doc"
 msgstr "the reviewer wrote no readable kind: review block — its own words are in the doc"
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "The run branch {branch} no longer exists, so there is nothing to push — the phase is counted as landed (its work reached the base another way)."
 msgstr "The run branch {branch} no longer exists, so there is nothing to push — the phase is counted as landed (its work reached the base another way)."
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "The run branch {branch} no longer exists, so there is nothing to push. The phase is not finished, so it is not counted as landed — run it again for a new branch."
 msgstr "The run branch {branch} no longer exists, so there is nothing to push. The phase is not finished, so it is not counted as landed — run it again for a new branch."
 
@@ -3854,7 +4081,7 @@ msgstr "this phase"
 msgid "this phase declares no ## Forecast, so its run has nothing to be scored against"
 msgstr "this phase declares no ## Forecast, so its run has nothing to be scored against"
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "This phase has no run branch yet — run it first; there is nothing to push."
 msgstr "This phase has no run branch yet — run it first; there is nothing to push."
 
@@ -3874,7 +4101,7 @@ msgstr "this plan"
 msgid "This plan declares no decisions and no spec criteria in the machine shape — there is nothing to trace to evidence."
 msgstr "This plan declares no decisions and no spec criteria in the machine shape — there is nothing to trace to evidence."
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."
 msgstr "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."
 
@@ -3882,12 +4109,17 @@ msgstr "This project sets vcs.forkRemote, and landing through a fork is not supp
 msgid "this run changed model mid-flight: {trail}"
 msgstr "this run changed model mid-flight: {trail}"
 
+#: src/pages/plans/phaseStateCopy.ts
+msgid "those criteria move into a new phase at the end of the plan; this phase goes on without them"
+msgstr "those criteria move into a new phase at the end of the plan; this phase goes on without them"
+
 #: src/pages/plans/OrphanBranches.tsx
 msgid "throw this work away"
 msgstr "throw this work away"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/phaseStateCopy.ts
 msgid "tick criteria"
 msgstr "tick criteria"
 
@@ -4001,6 +4233,7 @@ msgstr "verifying"
 msgid "verifying…"
 msgstr "verifying…"
 
+#: src/pages/plans/PhaseNextAction.tsx
 #: src/pages/plans/phaseStateCopy.ts
 msgid "waiting"
 msgstr "waiting"
@@ -4033,6 +4266,15 @@ msgstr "waiting on phase {waitingOn}"
 msgid "Waiting…"
 msgstr "Waiting…"
 
+#: src/pages/plans/DepsList.tsx
+msgid "waits on"
+msgstr "waits on"
+
+#. placeholder {0}: String(first.seq)
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "waits on #{0}"
+msgstr "waits on #{0}"
+
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "waits on decision {held}"
 msgstr "waits on decision {held}"
@@ -4040,6 +4282,10 @@ msgstr "waits on decision {held}"
 #: src/pages/plans/PhaseCard.tsx
 msgid "waits on decision {id}"
 msgstr "waits on decision {id}"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "waits on other phases"
+msgstr "waits on other phases"
 
 #: src/pages/Routines.tsx
 msgid "webhook"
@@ -4102,9 +4348,25 @@ msgstr "where reality diverged"
 msgid "why"
 msgstr "why"
 
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "why it is needed after all (required)"
+msgstr "why it is needed after all (required)"
+
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Why it is stuck"
 msgstr "Why it is stuck"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "why the phase is reopened"
+msgstr "why the phase is reopened"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "why the phase is skipped"
+msgstr "why the phase is skipped"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "why the plan no longer needs it (required)"
+msgstr "why the plan no longer needs it (required)"
 
 #: src/pages/planning/RevisionReview.tsx
 msgid "Why this proposal does not fit…"
@@ -4121,6 +4383,14 @@ msgstr "with only part of the work done"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "with the work done"
 msgstr "with the work done"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "working ↗"
+msgstr "working ↗"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "working…"
+msgstr "working…"
 
 #: src/pages/Board.tsx
 #: src/pages/Plans.tsx

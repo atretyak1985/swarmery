@@ -438,6 +438,7 @@ msgid "← all phases"
 msgstr "← усі фази"
 
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/phaseStateCopy.ts
 msgid "↻ retry"
 msgstr "↻ повторити"
 
@@ -467,6 +468,7 @@ msgid "▶ retry plan"
 msgstr "▶ повторити план"
 
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/PlanHeader.tsx
 msgid "▶ run"
 msgstr "▶ запустити"
@@ -663,13 +665,25 @@ msgid "an unmeasured time"
 msgstr "невиміряний час"
 
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/phaseStateCopy.ts
 msgid "answer"
 msgstr "відповідь"
 
-#: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Answer"
 msgstr "Відповісти"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "Answer and rerun"
+msgstr "Відповісти й перезапустити"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "answer in planning"
+msgstr "відповісти в плануванні"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "Answer in planning"
+msgstr "Відповісти в плануванні"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "answer it"
@@ -680,9 +694,9 @@ msgstr "відповісти"
 msgid "answer it →"
 msgstr "відповісти →"
 
-#: src/pages/plans/PhaseStateBlock.tsx
-msgid "Answer on the planning page"
-msgstr "Відповісти на сторінці планування"
+#: src/pages/plans/PhaseCard.tsx
+msgid "answer it ↑"
+msgstr "відповісти ↑"
 
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Answer otherwise"
@@ -695,6 +709,42 @@ msgstr "відповісти планувальнику"
 #: src/pages/PlanningMode.tsx
 msgid "answer the planner…"
 msgstr "відповісти планувальнику…"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — no free run slot right now, run it later."
+msgstr "Відповідь збережено — вільного слота для запуску зараз немає, запустіть пізніше."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — nothing to rerun: the answer leaves no run to make."
+msgstr "Відповідь збережено — перезапускати нічого: після цієї відповіді запуск не потрібен."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — phase runs are not attached here; run it by hand."
+msgstr "Відповідь збережено — запуски фаз тут не підключено; запустіть вручну."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the account's quota is low, run it later."
+msgstr "Відповідь збережено — квота облікового запису майже вичерпана, запустіть пізніше."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the doc has not changed since the run stopped, so no run started."
+msgstr "Відповідь збережено — документ не змінився відтоді, як запуск зупинився, тож новий запуск не почався."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the phase still waits on another phase, so no run started."
+msgstr "Відповідь збережено — фаза досі чекає на іншу фазу, тож запуск не почався."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the phase's state could not be read; run it by hand."
+msgstr "Відповідь збережено — стан фази не вдалося прочитати; запустіть вручну."
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the run did not start: {why}"
+msgstr "Відповідь збережено — запуск не почався: {why}"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Answered — the run did not start."
+msgstr "Відповідь збережено — запуск не почався."
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "answering…"
@@ -782,6 +832,10 @@ msgstr "зі статусом {outcome}"
 msgid "as forecast"
 msgstr "за прогнозом"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "ask the code host now for this branch's {changeShort}"
+msgstr "запитати хост коду про {changeShort} цієї гілки зараз"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "at phase {blockedAt}"
 msgstr "на фазі {blockedAt}"
@@ -811,6 +865,10 @@ msgstr "Назад"
 #: src/pages/plans/PlanHeader.tsx
 msgid "back in the list; runs and history stayed"
 msgstr "знову в списку; запуски й історія збереглися"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "back to agent"
+msgstr "назад агентові"
 
 #: src/pages/plans/PlanBar.tsx
 msgid "back to the phase list"
@@ -900,6 +958,7 @@ msgstr "скасувати"
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/PlanRunControls.tsx
+#: src/pages/plans/SkipPhaseButton.tsx
 #: src/pages/Routines.tsx
 msgid "Cancel"
 msgstr "Скасувати"
@@ -924,7 +983,7 @@ msgstr "впіймав: {gate}"
 msgid "caught by nobody"
 msgstr "ніхто не впіймав"
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "change request"
 msgstr "пул-реквест"
 
@@ -964,6 +1023,14 @@ msgstr "Перевірки"
 msgid "checks have not finished"
 msgstr "перевірки ще не завершились"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "checks running"
+msgstr "перевірки тривають"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "checks running ↗"
+msgstr "перевірки тривають ↗"
+
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "CI"
 msgstr "CI"
@@ -1000,6 +1067,10 @@ msgstr "закрити"
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Close · allow nothing"
 msgstr "Закрити · дозволяти нічого"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "close phase"
+msgstr "закрити фазу"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Close phase"
@@ -1522,6 +1593,10 @@ msgstr "фільтр за станом"
 msgid "filter plans"
 msgstr "фільтр планів"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "Find {changeShort}"
+msgstr "Знайти {changeShort}"
+
 #: src/pages/plans/ReviewFindings.tsx
 msgid "finished before review findings were recorded — nothing is missing and nothing is required"
 msgstr "завершено до того, як знахідки рев’ю почали записуватися — нічого не бракує й нічого не вимагається"
@@ -1624,6 +1699,10 @@ msgstr "Підсумок guard"
 #: src/pages/plans/PlanHeader.tsx
 msgid "hand the whole plan to one agent, headlessly, in an isolated worktree"
 msgstr "віддати весь план одному фоновому агенту в ізольованому worktree"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Hand these criteria to me"
+msgstr "Передати мені ці пункти"
 
 #: src/pages/plans/ForecastStory.tsx
 msgid "happened"
@@ -1818,6 +1897,10 @@ msgstr "рев’ю до запису знахідок"
 msgid "let the run-plan skill triage the route from the phase DAG"
 msgstr "нехай скіл run-plan сам обере маршрут за DAG фаз"
 
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Let them start without it"
+msgstr "Нехай запускаються без неї"
+
 #: src/pages/plans/PlanSessions.tsx
 msgid "linked session"
 msgstr "пов’язана сесія"
@@ -1844,6 +1927,10 @@ msgstr "завантаження…"
 msgid "Look first"
 msgstr "Дивитися спершу"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "looking…"
+msgstr "шукаємо…"
+
 #: src/pages/plans/CriterionLint.tsx
 msgid "looks like a landing/manual criterion — a run cannot close it"
 msgstr "схоже на критерій здачі або ручний — запуск його не закриє"
@@ -1857,6 +1944,10 @@ msgstr "low — механічна робота"
 msgid "major miss"
 msgstr "великий промах"
 
+#: src/pages/plans/ManualChecklist.tsx
+msgid "Make each check yourself, then tick it here."
+msgstr "Виконайте кожну перевірку самі, потім позначте її тут."
+
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "manual"
 msgstr "вручну"
@@ -1869,9 +1960,14 @@ msgstr "лише вручну / вебхук"
 msgid "manual check"
 msgstr "ручна перевірка"
 
+#: src/pages/plans/ManualChecklist.tsx
 #: src/pages/plans/phaseStateCopy.ts
 msgid "manual checks"
 msgstr "ручні перевірки"
+
+#: src/pages/plans/ManualChecklist.tsx
+msgid "manual checks…"
+msgstr "ручні перевірки…"
 
 #: src/pages/plans/graderInputs.ts
 msgid "manual repeat"
@@ -1922,6 +2018,11 @@ msgstr "max — без стелі"
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "medium — scoped work"
 msgstr "medium — окреслена робота"
+
+#. placeholder {0}: terms.changeShort
+#: src/pages/plans/phaseStateCopy.ts
+msgid "merge {0}"
+msgstr "злити {0}"
 
 #. placeholder {0}: terms.change
 #: src/pages/plans/phaseStateCopy.ts
@@ -2029,6 +2130,10 @@ msgstr "наступний запуск"
 msgid "nightly advisor re-run"
 msgstr "нічний перезапуск радника"
 
+#: src/pages/plans/ManualChecklist.tsx
+msgid "No [MANUAL] criterion is left in the doc — the state re-reads on its next refresh."
+msgstr "У документі не лишилося жодного критерію [MANUAL] — стан перечитається під час наступного оновлення."
+
 #: src/pages/Plans.tsx
 msgid "no {filterLabel} plans"
 msgstr "немає планів ({filterLabel})"
@@ -2081,11 +2186,11 @@ msgstr "Урок не пропонується: у звіті немає абз�
 msgid "no next run"
 msgstr "наступного запуску немає"
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "No open or merged {changeShort} found for {branch} — push and open one here, or open it on the host and look again."
 msgstr "Для {branch} не знайдено відкритого чи злитого {changeShort} — запуште й відкрийте його тут або відкрийте на хості й пошукайте знову."
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "No open or merged {changeShort} found for this phase's run branch — push and open one here, or open it on the host and look again."
 msgstr "Для гілки запуску цієї фази не знайдено відкритого чи злитого {changeShort} — запуште й відкрийте його тут або відкрийте на хості й пошукайте знову."
 
@@ -2300,10 +2405,19 @@ msgstr "за планом"
 msgid "only a human can close it — you tick it after checking by hand"
 msgstr "закрити може лише людина — ви відмічаєте після ручної перевірки"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "Only answer"
+msgstr "Лише відповісти"
+
 #: src/pages/plans/LandingStatus.tsx
 #: src/pages/plans/ReviewFindings.tsx
 msgid "open"
 msgstr "відкрито"
+
+#. placeholder {0}: terms.changeShort
+#: src/pages/plans/phaseStateCopy.ts
+msgid "open {0}"
+msgstr "відкрити {0}"
 
 #. placeholder {0}: terms.change
 #: src/pages/plans/phaseStateCopy.ts
@@ -2362,6 +2476,19 @@ msgstr "відкрити запуск"
 #: src/pages/PlanningMode.tsx
 msgid "open session →"
 msgstr "відкрити сесію →"
+
+#. placeholder {0}: t2.changeShort
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "open the {0} ↗"
+msgstr "відкрити {0} ↗"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "open the last run →"
+msgstr "відкрити останній запуск →"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "open the live run →"
+msgstr "відкрити запуск наживо →"
 
 #: src/pages/plans/PhaseCard.tsx
 msgid "open the question →"
@@ -2536,7 +2663,15 @@ msgstr "фази"
 msgid "Phases"
 msgstr "Фази"
 
-#: src/pages/plans/PhaseStateBlock.tsx
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Phases depend on this one: {dependentList}. What happens to them?"
+msgstr "Від цієї фази залежать інші: {dependentList}. Що з ними робити?"
+
+#: src/pages/plans/DepsList.tsx
+msgid "phases this one waits on"
+msgstr "фази, на які чекає ця"
+
+#: src/pages/plans/PhaseNextAction.tsx
 msgid "Pick an answer"
 msgstr "Оберіть відповідь"
 
@@ -2749,17 +2884,23 @@ msgstr "Плюси / мінуси"
 msgid "Pull request"
 msgstr "Pull request"
 
-#: src/pages/plans/phaseStateCopy.ts
-msgid "Push"
-msgstr "Запушити"
-
 #: src/pages/plans/OrphanBranches.tsx
 msgid "push {branch} and open a change request for it"
 msgstr "запушити {branch} і відкрити для неї пул-реквест"
 
+#. placeholder {0}: terms.changeShort
+#: src/pages/plans/phaseStateCopy.ts
+msgid "push + {0}"
+msgstr "запушити + {0}"
+
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "Push + open {changeShort}"
 msgstr "Запушити + відкрити {changeShort}"
+
+#. placeholder {0}: terms.changeShort
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Push and open a {0}"
+msgstr "Запушити й відкрити {0}"
 
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "push the run branch {runBranch} and open a {changeShort}"
@@ -2776,8 +2917,12 @@ msgstr "Відправлено — {0} ще не відкрито"
 
 #. placeholder {0}: terms.change
 #: src/pages/plans/phaseStateCopy.ts
-msgid "Pushes the run's branch to the remote. No {0} is opened yet."
-msgstr "Відправляє гілку запуску на віддалений репозиторій. {0} ще не відкривається."
+msgid "Pushes the run's branch and opens a {0} for it, in one step."
+msgstr "Пушить гілку запуску й відкриває для неї {0} — за один крок."
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "pushing…"
+msgstr "пушимо…"
 
 #: src/pages/planning/HistoryDrawer.tsx
 msgid "Questions, answers, and AI reasoning for each plan update."
@@ -2855,7 +3000,7 @@ msgstr "Оновити"
 msgid "Refreshing…"
 msgstr "Оновлення…"
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "Refused: the run branch {branch} is the base branch{base}, so landing would push straight onto it. Set swarmery.vcs.allowPushToBase=true in .claude/settings.local.json to allow it."
 msgstr "Відхилено: гілка запуску {branch} — це базова гілка{base}, тож здача запушила б прямо в неї. Щоб дозволити це, задайте swarmery.vcs.allowPushToBase=true у .claude/settings.local.json."
 
@@ -2892,9 +3037,25 @@ msgstr "залишилось"
 msgid "remove step"
 msgstr "прибрати крок"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "reopen"
+msgstr "відновити"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Reopen"
+msgstr "Відновити"
+
 #: src/pages/plans/PhaseReopens.tsx
 msgid "Reopen and untick"
 msgstr "Перевідкрити і зняти"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "reopen the phase"
+msgstr "відновити фазу"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Reopen the phase"
+msgstr "Відновити фазу"
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "reopen this phase"
@@ -2917,6 +3078,7 @@ msgid "Reopened · {count}"
 msgstr "Перевідкрито · {count}"
 
 #: src/pages/plans/PhaseReopens.tsx
+#: src/pages/plans/SkipPhaseButton.tsx
 msgid "reopening…"
 msgstr "перевідкриваємо…"
 
@@ -2945,6 +3107,10 @@ msgid "resolved in the plan round"
 msgstr "виправлено в раунді плану"
 
 #: src/pages/plans/phaseStateCopy.ts
+msgid "restore access"
+msgstr "відновити доступ"
+
+#: src/pages/plans/phaseStateCopy.ts
 msgid "Restore access"
 msgstr "Відновити доступ"
 
@@ -2959,6 +3125,10 @@ msgstr "Повторити"
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "Retry run"
 msgstr "Повторити запуск"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Return to the agent"
+msgstr "Повернути агентові"
 
 #: src/pages/plans/landingModel.ts
 msgid "returned to agent"
@@ -3254,6 +3424,11 @@ msgstr "Рецепти виконання на вибір. Задача обир
 msgid "sending…"
 msgstr "надсилаємо…"
 
+#. placeholder {0}: terms.change
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Sends the phase back to its agent with the failed checks; its push updates the same {0}."
+msgstr "Повертає фазу її агентові разом із перевірками, що впали; його пуш оновить той самий {0}."
+
 #: src/pages/plans/PhaseReopens.tsx
 msgid "Sends this phase back for another attempt — untick what slipped through and say why."
 msgstr "Повертає цю фазу на ще одну спробу — знімте позначки з того, що не вдалося, і поясніть чому."
@@ -3266,6 +3441,10 @@ msgstr "сесія"
 #: src/pages/plans/PlanSessions.tsx
 msgid "sessions"
 msgstr "сесії"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "settle this phase without doing it — the plan goes on; reopen undoes it"
+msgstr "закрити цю фазу, не виконуючи її — план іде далі; відновлення це скасовує"
 
 #: src/pages/Routines.tsx
 msgid "shell command (e.g. swarmery api POST /api/… --data @body.json)"
@@ -3324,6 +3503,34 @@ msgstr "розмір"
 msgid "skip (drop missed)"
 msgstr "skip (пропущені відкинути)"
 
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Skip phase"
+msgstr "Пропустити фазу"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "skip the phase"
+msgstr "пропустити фазу"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Skip the phase"
+msgstr "Пропустити цю фазу"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "Skip them too"
+msgstr "Пропустити й їх"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "skipped"
+msgstr "пропущено"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Skipped — the plan goes on without it"
+msgstr "Пропущено — план іде далі без неї"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "skipping…"
+msgstr "пропускаємо…"
+
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "sonnet 5 — faster, cheaper"
@@ -3353,6 +3560,10 @@ msgstr "специфікація…"
 #: src/pages/plans/PlanBar.tsx
 msgid "spent"
 msgstr "витрачено"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Split them off into a new phase"
+msgstr "Винести їх у нову фазу"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "stage"
@@ -3476,6 +3687,10 @@ msgstr "зупинити"
 msgid "stop phase"
 msgstr "зупинити фазу"
 
+#: src/pages/plans/PhaseLedger.tsx
+msgid "stop this phase's run"
+msgstr "зупинити запуск цієї фази"
+
 #: src/pages/plans/PhaseCard.tsx
 msgid "stop: {trigger}"
 msgstr "зупинка: {trigger}"
@@ -3574,6 +3789,14 @@ msgstr "Агент працює"
 msgid "the agent is still working"
 msgstr "агент ще працює"
 
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "the agent is working — open its live run"
+msgstr "агент працює — відкрити його запуск наживо"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "The agent is working."
+msgstr "Агент працює."
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The agent lacks access"
 msgstr "Агенту бракує доступу"
@@ -3583,8 +3806,8 @@ msgid "The agent's own words where it went around something. Read these first; e
 msgstr "Власні слова агента там, де він щось обійшов. Прочитайте їх першими: кожне — місце для перевірки, а не вирок."
 
 #: src/pages/plans/phaseStateCopy.ts
-msgid "The branch becomes visible on the remote, unchanged otherwise."
-msgstr "Гілка стає видимою на віддаленому репозиторії, інакше нічого не змінюється."
+msgid "The branch goes to the remote unchanged, and its change request opens with it."
+msgstr "Гілка потрапляє на віддалений репозиторій без змін, і разом із нею відкривається її пул-реквест."
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The branch stays as it is; only its change request opens."
@@ -3597,6 +3820,10 @@ msgstr "у Completion Report немає абзацу «Where reality diverged»"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "the controller implements the phases itself, no dispatch"
 msgstr "контролер реалізує фази сам, без диспетчеризації"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
+msgstr "критерії, які агент не може закрити, стають [MANUAL] — ви закриваєте їх вручну; решта роботи зливається як завжди"
 
 #: src/pages/plans/forecastStoryModel.ts
 msgid "The diff was not measured, so we can't say which areas it touched."
@@ -3702,7 +3929,7 @@ msgstr "Фаза утримується, доки оператор не вирі
 msgid "The phase is running — mark this step once its run has finished."
 msgstr "Фаза виконується — позначте цей крок, коли запуск завершиться."
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "The phase is still running — land it once the run has finished."
 msgstr "Фаза ще виконується — здайте її, коли запуск завершиться."
 
@@ -3758,11 +3985,11 @@ msgstr "рев’ю чекає на вас · {id}"
 msgid "the reviewer wrote no readable kind: review block — its own words are in the doc"
 msgstr "рецензент не написав читабельного блоку kind: review — його власні слова є в документі"
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "The run branch {branch} no longer exists, so there is nothing to push — the phase is counted as landed (its work reached the base another way)."
 msgstr "Гілки запуску {branch} більше немає, тож пушити нічого — фазу зараховано як приземлену (її робота потрапила в базу іншим шляхом)."
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "The run branch {branch} no longer exists, so there is nothing to push. The phase is not finished, so it is not counted as landed — run it again for a new branch."
 msgstr "Гілки запуску {branch} більше немає, тож пушити нічого. Фаза не завершена, тому її не зараховано як приземлену — запустіть її ще раз, щоб отримати нову гілку."
 
@@ -3854,7 +4081,7 @@ msgstr "ця фаза"
 msgid "this phase declares no ## Forecast, so its run has nothing to be scored against"
 msgstr "ця фаза не має розділу ## Forecast, тож її запуск ні з чим порівнювати"
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "This phase has no run branch yet — run it first; there is nothing to push."
 msgstr "У цієї фази ще немає гілки запуску — спершу запустіть її; пушити нічого."
 
@@ -3874,7 +4101,7 @@ msgstr "цей план"
 msgid "This plan declares no decisions and no spec criteria in the machine shape — there is nothing to trace to evidence."
 msgstr "Цей план не оголошує ні рішень, ні критеріїв специфікації в машинному форматі — немає чого простежувати до доказів."
 
-#: src/pages/plans/PhaseReview.tsx
+#: src/pages/plans/LandFailure.tsx
 msgid "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."
 msgstr "У цьому проєкті задано vcs.forkRemote, а здача через форк ще не підтримується — приберіть його, щоб здавати в origin, або запушіть і відкрийте {change} вручну."
 
@@ -3882,12 +4109,17 @@ msgstr "У цьому проєкті задано vcs.forkRemote, а здача 
 msgid "this run changed model mid-flight: {trail}"
 msgstr "цей запуск змінив модель на ходу: {trail}"
 
+#: src/pages/plans/phaseStateCopy.ts
+msgid "those criteria move into a new phase at the end of the plan; this phase goes on without them"
+msgstr "ці критерії переходять у нову фазу в кінці плану; ця фаза продовжується без них"
+
 #: src/pages/plans/OrphanBranches.tsx
 msgid "throw this work away"
 msgstr "викинути цю роботу"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/phaseStateCopy.ts
 msgid "tick criteria"
 msgstr "позначити критерії"
 
@@ -4001,6 +4233,7 @@ msgstr "перевіряється"
 msgid "verifying…"
 msgstr "перевіряється…"
 
+#: src/pages/plans/PhaseNextAction.tsx
 #: src/pages/plans/phaseStateCopy.ts
 msgid "waiting"
 msgstr "чекає"
@@ -4033,6 +4266,15 @@ msgstr "чекає на фазу {waitingOn}"
 msgid "Waiting…"
 msgstr "Очікування…"
 
+#: src/pages/plans/DepsList.tsx
+msgid "waits on"
+msgstr "чекає на"
+
+#. placeholder {0}: String(first.seq)
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "waits on #{0}"
+msgstr "чекає на #{0}"
+
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "waits on decision {held}"
 msgstr "чекає на рішення {held}"
@@ -4040,6 +4282,10 @@ msgstr "чекає на рішення {held}"
 #: src/pages/plans/PhaseCard.tsx
 msgid "waits on decision {id}"
 msgstr "чекає на рішення {id}"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "waits on other phases"
+msgstr "чекає на інші фази"
 
 #: src/pages/Routines.tsx
 msgid "webhook"
@@ -4102,9 +4348,25 @@ msgstr "де реальність розійшлася з планом"
 msgid "why"
 msgstr "чому"
 
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "why it is needed after all (required)"
+msgstr "чому вона все ж потрібна (обов’язково)"
+
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Why it is stuck"
 msgstr "Чому застрягло"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "why the phase is reopened"
+msgstr "чому фазу відновлено"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "why the phase is skipped"
+msgstr "чому фазу пропущено"
+
+#: src/pages/plans/SkipPhaseButton.tsx
+msgid "why the plan no longer needs it (required)"
+msgstr "чому вона більше не потрібна плану (обов’язково)"
 
 #: src/pages/planning/RevisionReview.tsx
 msgid "Why this proposal does not fit…"
@@ -4121,6 +4383,14 @@ msgstr "з частково виконаною роботою"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "with the work done"
 msgstr "з виконаною роботою"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "working ↗"
+msgstr "виконується ↗"
+
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "working…"
+msgstr "виконується…"
 
 #: src/pages/Board.tsx
 #: src/pages/Plans.tsx

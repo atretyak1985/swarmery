@@ -3807,6 +3807,10 @@ msgstr "перейменування не вдалося: {status}"
 msgid "reopen failed"
 msgstr "перевідкрити не вдалося"
 
+#: src/api/phaseState.ts
+msgid "reopen failed ({status})"
+msgstr "відновити не вдалося ({status})"
+
 #: src/components/ProjectPlugins.tsx
 msgid "repair"
 msgstr "полагодити"
@@ -4344,6 +4348,10 @@ msgstr "шоста"
 #: src/components/PluginConfigModal.tsx
 msgid "skip"
 msgstr "пропустити"
+
+#: src/api/phaseState.ts
+msgid "skip failed ({status})"
+msgstr "пропустити не вдалося ({status})"
 
 #: src/components/BulkPromptBar.tsx
 msgid "skipped: {skippedCount}"
