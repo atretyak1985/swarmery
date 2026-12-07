@@ -1007,6 +1007,10 @@ msgstr "дешево змінити"
 msgid "Check first"
 msgstr "Перевірити спершу"
 
+#: src/pages/plans/MergeCheck.tsx
+msgid "Check now"
+msgstr "Перевірити зараз"
+
 #: src/pages/plans/LandingStatus.tsx
 msgid "checked {checkedAgo}"
 msgstr "перевірено {checkedAgo}"
@@ -1014,6 +1018,10 @@ msgstr "перевірено {checkedAgo}"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Checked automatically"
 msgstr "Перевірено автоматично"
+
+#: src/pages/plans/MergeCheck.tsx
+msgid "Checking…"
+msgstr "Перевіряю…"
 
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Checks"
@@ -2949,6 +2957,7 @@ msgid "read from each phase doc's Status line, which the run sets when it starts
 msgstr "з рядка Status кожного документа фази, який запуск ставить, коли починає фазу"
 
 #: src/pages/plans/LandingStatus.tsx
+#: src/pages/plans/MergeCheck.tsx
 msgid "read the change request's status from the code host now"
 msgstr "зчитати статус пул-реквеста з хостингу коду зараз"
 
@@ -3668,6 +3677,7 @@ msgid "status"
 msgstr "статус"
 
 #: src/pages/plans/LandingStatus.tsx
+#: src/pages/plans/phaseStateCopy.ts
 msgid "status not read yet"
 msgstr "статус ще не зчитано"
 

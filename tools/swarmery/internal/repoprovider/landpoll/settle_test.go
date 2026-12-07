@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -179,5 +180,64 @@ func TestMergedDeleteFailureIsLogged(t *testing.T) {
 	}
 	if len(h.logs) != 1 {
 		t.Fatalf("logs = %q, want one delete warning", h.logs)
+	}
+}
+
+// releasingBranches is a RunBranches that is also a MergedCheckoutReleaser; it
+// records the order of the two calls.
+type releasingBranches struct {
+	fakeBranches
+	releaseErr error
+	calls      []string
+}
+
+func (r *releasingBranches) ReleaseMergedCheckout(id int64) (string, bool, error) {
+	r.calls = append(r.calls, "release")
+	if r.releaseErr != nil {
+		return "/wts/phase-1", false, r.releaseErr
+	}
+	return "/wts/phase-1", true, nil
+}
+
+func (r *releasingBranches) DeleteRunBranch(id int64) (string, bool, error) {
+	r.calls = append(r.calls, "delete")
+	return r.fakeBranches.DeleteRunBranch(id)
+}
+
+// A merge releases the run's own checkout BEFORE deleting the branch it holds
+// — git refuses to delete a checked-out branch.
+func TestMergedReleasesCheckoutBeforeDeletingBranch(t *testing.T) {
+	h := newHarness(t)
+	id := h.phase(1, StatePROpen, "github", 23, "")
+	h.exec(`UPDATE epic_phases SET run_branch = 'swarm/phase-1' WHERE id = ?`, id)
+	rb := &releasingBranches{}
+	h.poller.Branches = rb
+
+	h.reply(23, reply{out: prJSON("MERGED", "2026-10-09T12:00:30Z", "APPROVED", runOK)})
+	h.runOnce()
+	if got := strings.Join(rb.calls, ","); got != "release,delete" {
+		t.Fatalf("calls = %q, want release,delete", got)
+	}
+}
+
+// A checkout the releaser refuses (it holds work) is logged; the merge is
+// stored and the branch delete is still attempted.
+func TestMergedReleaseRefusalIsLogged(t *testing.T) {
+	h := newHarness(t)
+	id := h.phase(1, StatePROpen, "github", 24, "")
+	h.exec(`UPDATE epic_phases SET run_branch = 'swarm/phase-1' WHERE id = ?`, id)
+	rb := &releasingBranches{releaseErr: errors.New("the run's checkout holds uncommitted work")}
+	h.poller.Branches = rb
+
+	h.reply(24, reply{out: prJSON("MERGED", "2026-10-09T12:00:30Z", "APPROVED", runOK)})
+	h.runOnce()
+	if got := h.landing(id).state; got != StateMerged {
+		t.Fatalf("landing_state = %q, want merged", got)
+	}
+	if got := strings.Join(rb.calls, ","); got != "release,delete" {
+		t.Fatalf("calls = %q, want release,delete", got)
+	}
+	if len(h.logs) == 0 || !strings.Contains(h.logs[0], "left in place") {
+		t.Fatalf("logs = %q, want the refusal logged", h.logs)
 	}
 }

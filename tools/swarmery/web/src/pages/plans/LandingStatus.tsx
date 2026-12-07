@@ -72,7 +72,7 @@ export function ChipView({ chip, testId }: { chip: Chip; testId: string }): JSX.
 
 /** The failure text of a refused refresh: the server's sentence, plus the
  *  manual hint a 422 carries. */
-function refreshFailureText(err: unknown): string {
+export function refreshFailureText(err: unknown): string {
   if (err instanceof LandError) {
     const code = err.code as PhaseLandingRefreshErrorCode | undefined;
     if (code === 'no-change-request') return t`Nothing to refresh: this phase has no open change request.`;

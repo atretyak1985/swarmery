@@ -5,6 +5,7 @@ import {
   canLand,
   canReturn,
   hasReviewTab,
+  isLandingInFlight,
   landCriterionAction,
   type LandCriterionPhase,
   type LandingPhase,
@@ -176,5 +177,36 @@ describe('landCriterionAction', () => {
     expect(landCriterionAction(lp({ landing: { state: 'pr_open', prUrl: null, prNumber: null } }), PR)).toEqual({
       kind: 'review-only',
     });
+  });
+});
+
+describe('isLandingInFlight', () => {
+  const ph = (state: PhaseLandingState, done: number, total: number, landOpen = 0, manualOpen = 0) => ({
+    runState: 'done' as const,
+    runSessionUuid: null,
+    landing: { state },
+    checkboxesDone: done,
+    checkboxesTotal: total,
+    landOpen,
+    manualOpen,
+  });
+
+  it('holds for finished work whose change request is open or merged', () => {
+    expect(isLandingInFlight(ph('pr_open', 4, 5, 1))).toBe(true);
+    expect(isLandingInFlight(ph('merged', 3, 5, 1, 1))).toBe(true);
+  });
+
+  it('does not hold while a run still has criteria to close', () => {
+    expect(isLandingInFlight(ph('pr_open', 3, 5, 1))).toBe(false);
+  });
+
+  it('does not hold before a change request exists', () => {
+    for (const s of ['none', 'ready', 'pushed', 'returned'] as const) {
+      expect(isLandingInFlight(ph(s, 4, 5, 1))).toBe(false);
+    }
+  });
+
+  it('does not hold for a phase with no criteria', () => {
+    expect(isLandingInFlight(ph('pr_open', 0, 0))).toBe(false);
   });
 });

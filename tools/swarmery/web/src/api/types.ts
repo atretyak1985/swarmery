@@ -4396,7 +4396,7 @@ export interface PhaseSkipRef {
   name: string;
 }
 
-export type PhaseStateWaitCode = 'executor-running' | 'settling' | 'ci-pending';
+export type PhaseStateWaitCode = 'executor-running' | 'settling' | 'ci-pending' | 'status-unread';
 
 /** One answer `answer-decision` offers (phasestate.Option). `label` is "" for
  *  the daemon's own guard/review options (the UI labels them); non-empty for

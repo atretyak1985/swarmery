@@ -137,6 +137,8 @@ export function waitText(code: PhaseStateWaitCode | string): string {
       return t`the last run is still settling`;
     case 'ci-pending':
       return t`checks have not finished`;
+    case 'status-unread':
+      return t`status not read yet`;
     default:
       return t`waiting`;
   }

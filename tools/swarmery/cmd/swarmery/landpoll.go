@@ -26,7 +26,7 @@ const (
 	// landpollEnv is the knob: a Go duration, `0` disables the poller.
 	landpollEnv = "SWARMERY_LANDPOLL_INTERVAL"
 	// landpollDefaultInterval is the tick when the knob is unset or invalid.
-	landpollDefaultInterval = 10 * time.Minute
+	landpollDefaultInterval = 3 * time.Minute
 	// landpollFirstPass is how long after boot the first read runs: late enough
 	// to stay out of the boot's own I/O, early enough that a PR merged while the
 	// daemon was down shows up within the first minute.

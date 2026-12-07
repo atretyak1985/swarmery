@@ -152,7 +152,7 @@ key.**
 
 | Variable | Values | Default | Effect |
 |---|---|---|---|
-| `SWARMERY_LANDPOLL_INTERVAL` | Go duration (`5m`, `1h`) \| `0` | `10m` | How often the daemon reads the status of open PRs/MRs: up to 20 per tick, least recently checked first, with the first pass 30 s after boot. `0` disables the poller (Refresh still works). An invalid value falls back to `10m` with a warning. The boot log prints `landpoll: every 10m0s` or `landpoll: disabled`. |
+| `SWARMERY_LANDPOLL_INTERVAL` | Go duration (`5m`, `1h`) \| `0` | `3m` | How often the daemon reads the status of open PRs/MRs: up to 20 per tick, least recently checked first, with the first pass 30 s after boot. `0` disables the poller (Refresh still works). An invalid value falls back to `3m` with a warning. The boot log prints `landpoll: every 3m0s` or `landpoll: disabled`. |
 | `SWARMERY_GITHUB_CLIENT_ID` | client id | unset | Enables the device-code sign-in for GitHub hosts (an OAuth App with Device Flow enabled). |
 | `SWARMERY_GITLAB_CLIENT_ID` | application id | unset | Enables the device-code sign-in for GitLab hosts (a non-confidential application with scope `api`). |
 | `SWARMERY_AGENT_SCRUB_VCS_TOKENS` | `1` \| unset | unset | See below. |

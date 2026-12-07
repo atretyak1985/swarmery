@@ -45,6 +45,7 @@ import { useSessionHref } from '../../lib/sessionHref';
 import { DepsList } from './DepsList';
 import { LandFailure, findMissSentence } from './LandFailure';
 import { ManualChecklist } from './ManualChecklist';
+import { MergeCheck } from './MergeCheck';
 import { type ConfirmableActionId, landRequestOf, PhaseActionModal } from './PhaseActionModal';
 import { isSameOriginPath } from './PhaseCard';
 import { NEUTRAL_TERMS } from './landingModel';
@@ -373,11 +374,23 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
     }
     if (next.id === 'merge-pr') {
       const href = safeHref(next.href);
+      // Beside the merge control (never in the ledger's pill): read the change
+      // request now, and again when the operator comes back from the host — a
+      // merge done there otherwise waits for the daemon's next poll.
+      const check = compact ? null : <MergeCheck taskId={taskId} phaseId={phase.id} onChanged={onChanged} />;
       if (next.enabled && href !== null) {
-        return (
+        const link = (
           <a data-primary="action" href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className={btn}>
             {label('merge-pr')} ↗
           </a>
+        );
+        return check === null ? (
+          link
+        ) : (
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            {link}
+            {check}
+          </span>
         );
       }
       // Not mergeable yet: a real disabled button, never an `<a aria-disabled>`
@@ -402,7 +415,10 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
       }
       return wait(
         next.waitingFor !== undefined ? waitText(next.waitingFor.code) : t`waiting`,
-        prLink,
+        <>
+          {prLink}
+          {check}
+        </>,
         <button type="button" disabled className={BTN}>
           {label('merge-pr')}
         </button>,

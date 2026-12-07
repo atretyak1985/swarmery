@@ -305,7 +305,7 @@ func TestDerive_PROpenChecks(t *testing.T) {
 		enabled bool
 		wait    string
 	}{
-		{"never polled", nil, ActionMergePR, false, WaitCIPending},
+		{"never polled", nil, ActionMergePR, false, WaitStatusUnread},
 		{"no checks at all", &repoprovider.ChangeStatus{State: "open", CI: "none"}, ActionMergePR, true, ""},
 		{"checks failed", &repoprovider.ChangeStatus{State: "open", CI: "failure"}, ActionReturnCI, true, ""},
 		{"closed unmerged", &repoprovider.ChangeStatus{State: "closed", CI: "success"}, ActionPushPR, true, ""},

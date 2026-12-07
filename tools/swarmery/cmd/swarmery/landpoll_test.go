@@ -21,13 +21,13 @@ func TestLandpollInterval(t *testing.T) {
 		on, warn bool
 		line     string
 	}{
-		{"", 10 * time.Minute, true, false, "landpoll: every 10m0s"},
+		{"", 3 * time.Minute, true, false, "landpoll: every 3m0s"},
 		{"0", 0, false, false, "landpoll: disabled"},
 		{"0s", 0, false, false, "landpoll: disabled"},
 		{"5m", 5 * time.Minute, true, false, "landpoll: every 5m0s"},
 		{" 90s ", 90 * time.Second, true, false, "landpoll: every 1m30s"},
-		{"soon", 10 * time.Minute, true, true, "landpoll: every 10m0s"},
-		{"-5m", 10 * time.Minute, true, true, "landpoll: every 10m0s"},
+		{"soon", 3 * time.Minute, true, true, "landpoll: every 3m0s"},
+		{"-5m", 3 * time.Minute, true, true, "landpoll: every 3m0s"},
 	} {
 		t.Run(fmt.Sprintf("%q", tc.env), func(t *testing.T) {
 			getenv := func(k string) string {
