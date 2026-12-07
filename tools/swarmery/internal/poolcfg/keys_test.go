@@ -48,6 +48,7 @@ func TestKeysClosedSet(t *testing.T) {
 		"profile.orchestrator.workers", "profile.orchestrator.mem_mb",
 		"profile.verify.workers", "profile.verify.mem_mb",
 		"profile.planning.workers", "profile.planning.mem_mb",
+		"profile.tdd.workers", "profile.tdd.mem_mb",
 	}
 	got := poolcfg.Keys()
 	if len(got) != len(want) {

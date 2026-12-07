@@ -325,6 +325,15 @@ func Resolve(m Machine, stored map[string]string, getenv func(string) string) Sn
 		p := snap.Profiles[KindDefault]
 		wk, mk := ProfileWorkersKey(k), ProfileMemKey(k)
 		w, mm := pick(wk), pick(mk)
+		// A kind with a BUILT-IN worker default (kindWorkerDefaults: tdd) takes it
+		// instead of the inherited share — but only while the worker rule is on,
+		// because a rule that is off reserves nothing for anybody, and only when the
+		// kind stores no value of its own, so the operator always outranks the
+		// built-in. Memory is not special-cased: the check runs real tests, so it
+		// needs the same memory a test-running session does.
+		if d, ok := kindWorkerDefaults[k]; ok && !w.set() && !snap.WorkersOff {
+			p.Workers = d
+		}
 		if w.set() {
 			p.Workers = w.p.n
 		}

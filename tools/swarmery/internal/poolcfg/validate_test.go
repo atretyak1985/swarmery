@@ -30,6 +30,8 @@ var boundsTable = []boundsRow{
 	{"profile.verify.mem_mb", "256", "49152", "255", "49153", "MB"},
 	{"profile.planning.workers", "0", "16", "-1", "17", "workers"},
 	{"profile.planning.mem_mb", "256", "49152", "255", "49153", "MB"},
+	{"profile.tdd.workers", "1", "16", "0", "17", "workers"},
+	{"profile.tdd.mem_mb", "256", "49152", "255", "49153", "MB"},
 }
 
 func asBounds(t *testing.T, err error) *poolcfg.BoundsError {

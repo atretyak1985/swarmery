@@ -67,6 +67,28 @@ const (
 	VerdictInconclusive = "inconclusive"
 )
 
+// TDD vocabulary, mirrored from wsingest / tddcheck without importing either:
+// phasegate must stay leaf-level so both api and phaserun can depend on it.
+const (
+	// TDDOn / TDDOff are the epic_phases.tdd_mode values — the doc's `**TDD:**`
+	// opt-in. Empty is TDDOff, matching wsingest's own normalisation.
+	TDDOn  = "on"
+	TDDOff = "off"
+	// TDDVerdictPass / TDDVerdictFail are the deterministic check's answer
+	// (internal/tddcheck).
+	TDDVerdictPass = "pass"
+	TDDVerdictFail = "fail"
+	// TDDVerdictNotApplicable: the project declares no `tdd.suites`, so there was
+	// nothing to check. It is a PASSING verdict here, and that is the whole of
+	// SC-7: a project that has not configured its suites behaves exactly as it did
+	// before the check existed, even for a doc that asks for `**TDD:** on`.
+	//
+	// The daemon never stamps it for a run that merely made no commits — that case
+	// is `fail`, because "nothing to prove" and "nothing was proven" must not
+	// arrive here as the same word (see tddcheck.VerdictNotApplicable).
+	TDDVerdictNotApplicable = "not-applicable"
+)
+
 // VerifyOff is the verify_mode value meaning "this doc never asked to be graded".
 // A phase that did not opt in cannot be held to a verdict it never requested —
 // gating those would stall every plan that does not use verification.
@@ -160,6 +182,28 @@ type Input struct {
 	// LegacyReview: D21 — the phase finished before review blocks existed
 	// (epic_phases.legacy_review). Excluded from the review-incomplete rule.
 	LegacyReview bool
+	// TDDMode is the doc's `**TDD:**` opt-in (epic_phases.tdd_mode): on | off.
+	// Empty is off — a plan that never asked keeps today's behaviour exactly.
+	TDDMode string
+	// TDDVerdict is the DETERMINISTIC test-first check's stamped answer
+	// (epic_phases.tdd_verdict): "" (never checked) | pass | fail |
+	// not-applicable.
+	//
+	// It sits beside VerifyVerdict rather than inside it because the two answer
+	// different questions and are produced by different things. VerifyVerdict is
+	// an agent's judgement of whether the work met its criteria; this is git's
+	// answer to whether the branch was written test-first — four questions about a
+	// history and two exit codes, with no judgement in them. Folding a `fail` of
+	// one into the other would make the operator's next action unguessable: one
+	// says "the work may be wrong", the other says "the work may be fine and the
+	// process was not".
+	//
+	// Keyed on Dispatched for the reason VerificationOwed is: the check runs only
+	// behind a phaserun run (it needs that run's base and branch), so a phase
+	// worked through by hand can never carry a verdict, whatever its doc asks for
+	// — and holding it on one forever would be a debt with no action that clears
+	// it.
+	TDDVerdict string
 }
 
 // ReviewHoldSQL is the SQL expression a caller selects as Input.ReviewHold, for
@@ -261,7 +305,7 @@ func (r Result) Complete() bool { return r.State == StateComplete }
 // stricter rule (a 0/0 dependency cannot unblock a dependent), because there the
 // question is "may work START on top of this", where unprovable must mean no.
 func (r Result) HoldsPlanBack(in Input) bool {
-	if in.CriteriaTotal == 0 && !in.VerificationOwed() {
+	if in.CriteriaTotal == 0 && !in.VerificationOwed() && !in.TDDOwed() {
 		return false
 	}
 	return !r.Complete()
@@ -277,6 +321,39 @@ func (in Input) VerificationRequired() bool {
 // Input.Dispatched.
 func (in Input) VerificationOwed() bool {
 	return in.VerificationRequired() && in.Dispatched
+}
+
+// TDDRequired reports whether this phase's doc opted into the test-first check.
+func (in Input) TDDRequired() bool {
+	return in.TDDMode != "" && in.TDDMode != TDDOff
+}
+
+// TDDOwed reports whether the gate holds this phase to a TDD verdict: it asked
+// for the check AND the daemon dispatched it, so a verdict can land. See
+// Input.TDDVerdict.
+func (in Input) TDDOwed() bool { return in.TDDRequired() && in.Dispatched }
+
+// tddUnmet reports whether the TDD condition is unsatisfied, and why.
+//
+// `pass` and `not-applicable` are the two met answers (see
+// TDDVerdictNotApplicable). Everything else — a `fail`, or no verdict at all —
+// holds, and the reason names the rule rather than the grade, because the
+// operator's next move depends on which check failed and that detail lives in
+// epic_phases.tdd_detail, not here.
+func (in Input) tddUnmet() (string, bool) {
+	if !in.TDDOwed() {
+		return "", false
+	}
+	switch in.TDDVerdict {
+	case TDDVerdictPass, TDDVerdictNotApplicable:
+		return "", false
+	case "":
+		return "this phase asked for the test-first check (TDD: " + in.TDDMode +
+			") and carries no verdict — the check never ran, so nothing confirms the tests came first", true
+	default:
+		return "the test-first check did not pass (TDD verdict: " + in.TDDVerdict +
+			") — see the phase's TDD detail for which check failed, on which files, and what the suite printed", true
+	}
 }
 
 // criteriaMet is the pre-existing derivation, inlined here so this package stays
@@ -378,6 +455,19 @@ func Check(in Input) Result {
 				"verification could not conclude, so the ticked criteria are unconfirmed — "+
 					"see the verify detail for whether the verifier ran at all")
 		}
+	}
+
+	// The deterministic test-first check. Collected with the verification
+	// condition rather than short-circuiting, for the reason given above: one
+	// gate, every reason it has.
+	//
+	// It lands in StateUnverified, not a state of its own. The operator question
+	// both answer is the same one — "the criteria are ticked and something still
+	// says they are not confirmed" — and a fourth state would split that question
+	// without changing the action.
+	if why, unmet := in.tddUnmet(); unmet {
+		verificationUnmet = true
+		reasons = append(reasons, why)
 	}
 
 	// D20: a review that stopped early is incomplete, never passed — the ticked

@@ -210,6 +210,12 @@ type Service struct {
 	// reviewRun). nil ⇒ the review stage is not wired: every unit test's state, and
 	// a valid production state. Runs BEFORE verifyRun, both before removeWorktree.
 	Review verify.Runner
+	// TDD is the DETERMINISTIC test-first check of a finished run whose doc opted
+	// in (`**TDD:** on`) — git and the project's own test suites, no agent
+	// (internal/tddcheck; NewTDDRunner is the production one). nil ⇒ not wired:
+	// every unit test's state unless it sets one, and a valid production state.
+	// Runs BEFORE the review and the verifier — see tdd.go for why.
+	TDD TDDChecker
 	// ReviewDecisions opens the operator decision a review cycle that could not
 	// settle on its own asks for — an incomplete review, or one still failing
 	// after the automatic rounds (D20/D42; review_rounds.go). nil ⇒ the daemon's
@@ -469,6 +475,14 @@ type phaseInfo struct {
 	// wsingest.ParseDocReview; epic_phases.review_mode, migration 0106), on|off.
 	// Read at admission for the reason VerifyMode is.
 	ReviewMode string
+	// TDDMode is the phase DOC's opt-in to the deterministic test-first check
+	// (`**TDD:** on`, wsingest.ParseTDD; epic_phases.tdd_mode, migration 0142),
+	// on|off, and TDDAllow the red-commit tests the doc nevertheless releases
+	// (`**TDD allow:**`). Both read at admission for the reason VerifyMode is: the
+	// contract in force when the operator pressed Run is the one this run answers
+	// to, and a rescan mid-run must not retroactively change it.
+	TDDMode  string
+	TDDAllow []string
 	// DocModel is the RAW model the phase DOC declares (`**Model:** opus`,
 	// wsingest.ParseModel; epic_phases.doc_model, migration 0069) — rung 2 of the
 	// model ladder. "" when the doc declares nothing. Unvalidated on the way in:
@@ -1367,6 +1381,12 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// decision right after the guard check, so a protected-path stop and the
 		// guard's own finding on the same run share one open decision.
 		s.stopStage(phaseID, info, runEnd{State: endState, Detail: endDetail, Asked: endAsked}, spec.SessionUUID, acq.Path, guard)
+		// The deterministic test-first check BEFORE the two agent stages: a phase
+		// whose history is not test-first already has its answer from git, and
+		// grading it first would spend two sessions on a verdict the operator is
+		// going to act on anyway. It reads its own temp worktree, never this one —
+		// see tdd.go.
+		s.tddStage(phaseID, info, acq, endState)
 		_, reviewFix := s.guardedReviewRun(phaseID, info, acq, endState, guard)
 		// Verify BEFORE the worktree goes away — the worktree IS the thing being
 		// graded, and removeWorktree below deletes the only copy of it. This is the
@@ -2249,6 +2269,8 @@ func (s *Service) loadPhase(phaseID int64) (phaseInfo, error) {
 		// The previous run's facts; NULL for a phase that never ran (and the
 		// fingerprint for one that never blocked).
 		startPoint, runError, endedAt, fingerprint sql.NullString
+		// The doc's `**TDD allow:**` as the scan stored it (0142), '[]' when none.
+		tddAllowJSON string
 	)
 	// LEFT JOIN workspaces: the overlay's project.json is a repo-hint source, and a
 	// project with no workspace mapped must still load (the join is advisory).
@@ -2256,7 +2278,8 @@ func (s *Service) loadPhase(phaseID int64) (phaseInfo, error) {
 		SELECT e.workspace_task_id, e.seq, e.name, e.doc_path, e.depends_on, e.run_state,
 		       e.run_branch, e.repo, e.verify_mode, e.doc_model, p.path, p.slug, w.root_path,
 		       e.run_start_point, e.run_error, e.run_ended_at, e.run_blocked_fingerprint,
-		       COALESCE(e.landing_state, ''), COALESCE(e.review_mode, 'off')
+		       COALESCE(e.landing_state, ''), COALESCE(e.review_mode, 'off'),
+		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_allow, '[]')
 		  FROM epic_phases e
 		  JOIN tasks t ON t.id = e.workspace_task_id
 		  JOIN projects p ON p.id = t.project_id
@@ -2264,7 +2287,8 @@ func (s *Service) loadPhase(phaseID int64) (phaseInfo, error) {
 		 WHERE e.id = ?`, phaseID).Scan(
 		&info.WorkspaceTaskID, &info.Seq, &info.Name, &info.DocPath, &depsJSON,
 		&info.RunState, &runBranch, &repo, &info.VerifyMode, &docModel, &path, &info.ProjectSlug, &wsRoot,
-		&startPoint, &runError, &endedAt, &fingerprint, &info.LandingState, &info.ReviewMode)
+		&startPoint, &runError, &endedAt, &fingerprint, &info.LandingState, &info.ReviewMode,
+		&info.TDDMode, &tddAllowJSON)
 	if errors.Is(err, sql.ErrNoRows) {
 		return info, ErrPhaseNotFound
 	}
@@ -2282,6 +2306,11 @@ func (s *Service) loadPhase(phaseID int64) (phaseInfo, error) {
 	info.RunBlockedFingerprint = fingerprint.String
 	if err := json.Unmarshal([]byte(depsJSON), &info.DependsOn); err != nil {
 		info.DependsOn = nil // garbage depends_on ⇒ no gate (same posture as epics.go decodeIntList)
+	}
+	if err := json.Unmarshal([]byte(tddAllowJSON), &info.TDDAllow); err != nil {
+		// Same posture, and the conservative direction: an unreadable allow list
+		// releases NOTHING, so a broken column cannot widen what a phase may edit.
+		info.TDDAllow = nil
 	}
 	return info, nil
 }

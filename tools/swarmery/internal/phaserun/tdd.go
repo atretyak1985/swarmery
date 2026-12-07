@@ -1,0 +1,251 @@
+package phaserun
+
+// The deterministic test-first stage (migration 0142, internal/tddcheck).
+//
+// Where it sits, and why: in runAndHandle's defer, AFTER the doc has been
+// returned and the guard/stop stages have run, and BEFORE the review and the
+// verifier. Three reasons, in order of how much they would cost to get wrong:
+//
+//  1. It must come before the review and the verify stages because both spend a
+//     Claude session. A phase whose history is not test-first has an answer
+//     already, from git, for free; grading it first would pay for a judgement the
+//     operator is going to act on anyway.
+//  2. It must come before removeWorktree only incidentally — unlike the verifier
+//     it does NOT read the phase's worktree, it checks out its own. That is the
+//     point: the tree the reviewer and the verifier grade must be exactly what the
+//     executor left, and running a test suite in it would change it.
+//  3. It must come after returnDoc, because the allow list it honours is the
+//     doc's `**TDD allow:**` — read from the row, which the scan fills from the
+//     doc.
+//
+// The stage is BLOCKING, like verifyRun: the phase's slot stays held for the
+// duration, which is what stops a retry from reusing the worktree path under it,
+// and the derived grant (kind `tdd`) is what the pool admits the suite runs
+// under. It never fails a run: every stumble is a `not-applicable` verdict with
+// the reason, logged — a check that could not run must not turn a phase that DID
+// land work into a failure.
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"os"
+	"path/filepath"
+	"strconv"
+	"sync"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
+)
+
+// TDDOn / TDDOff mirror wsingest's epic_phases.tdd_mode values, re-exported here
+// so this package's own skip predicate reads without a cross-import at every
+// call site.
+const (
+	TDDOn  = "on"
+	TDDOff = "off"
+)
+
+// TDDChecker is the check behind a seam, for the reason every other stage has
+// one: the stage's ORDER and its stamping are what this package owns, and they
+// have to be testable without a git fixture and a real test suite.
+type TDDChecker interface {
+	Check(ctx context.Context, req tddcheck.Request) tddcheck.Verdict
+}
+
+// tddGate serializes the checks across the whole daemon.
+//
+// One at a time, deliberately, and this is the mechanism behind the `tdd` pool
+// kind's one-worker default (poolcfg.kindWorkerDefaults): two projects' suites
+// running at once on one machine is how a green suite goes red for reasons that
+// have nothing to do with either phase being checked — and a flaky verdict is
+// worse than a slow one, because it holds a phase the operator cannot unblock by
+// doing anything to their code.
+var tddGate = make(chan struct{}, 1)
+
+// tddApplies reports whether the stage runs for this run.
+//
+// `done` only — not `partial`, which verifyRun does accept. The two differ
+// because they measure different things: the verifier grades a DIFF, and a
+// partial run's diff is real work worth grading; this check judges a HISTORY
+// against the claim "this phase was written test-first", and a run that stopped
+// with criteria left open has not finished making that history. Checking it
+// early would stamp a `fail` that the next continuation would have fixed, and the
+// stamped fail is what the gate reads.
+func tddApplies(mode, endState, worktreePath string) bool {
+	if mode == "" || mode == TDDOff {
+		return false
+	}
+	return endState == "done" && worktreePath != ""
+}
+
+// tddStage runs the check for a settled run and stamps the verdict.
+func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired, endState string) {
+	if s.TDD == nil || !tddApplies(info.TDDMode, endState, acq.Path) {
+		return
+	}
+	suites := tddcheck.Suites(projectJSONPaths(info)...)
+	if len(suites) == 0 {
+		// Stamped, not skipped, and that is load-bearing: the gate holds a
+		// dispatched `**TDD:** on` phase that carries NO verdict, so a project
+		// without `tdd.suites` would otherwise be held forever with no action that
+		// could clear it. `not-applicable` is the gate's "nothing to prove" (SC-7).
+		s.stampTDD(phaseID, tddcheck.NotApplicable(
+			"the project declares no tdd.suites, so there is nothing to check"), "")
+		return
+	}
+
+	// One check at a time across the daemon. Announced when it has to wait, so
+	// the phase's log says "waiting for a test slot" rather than going quiet for
+	// as long as another project's suite takes.
+	select {
+	case tddGate <- struct{}{}:
+	default:
+		log.Printf("phaserun: phase=%d waiting for a test slot before the test-first check", phaseID)
+		tddGate <- struct{}{}
+	}
+	defer func() { <-tddGate }()
+
+	// Inside the phase's own reservation, which is still held here — the same
+	// contract the review and verify stages run under (stageGrant). Nothing extra
+	// is reserved; the grant is BOOKKEEPING, so the pool's status names the suite
+	// runs with kind `tdd` and their budget instead of attributing minutes of test
+	// execution to the phase's executor.
+	defer s.trackTDD(phaseID)()
+
+	base := s.verifyBaseFor(phaseID, info.RepoRoot, acq.StartPoint, acq.Branch)
+	head := acq.Branch
+	log.Printf("phaserun: phase=%d test-first check base=%s head=%s suites=%v",
+		phaseID, shortSHA(base), head, tddcheck.SuiteNames(suites))
+
+	v := s.TDD.Check(context.Background(), tddcheck.Request{
+		RepoRoot: info.RepoRoot,
+		Base:     base,
+		Head:     head,
+		Suites:   suites,
+		Allow:    info.TDDAllow,
+	})
+	s.stampTDD(phaseID, v, s.branchTip(info.RepoRoot, head))
+	if !v.Pass {
+		log.Printf("warning: phaserun: phase=%d test-first check FAILED %s/%s: %s",
+			phaseID, v.Class, v.Check, v.Reason)
+	}
+}
+
+// trackTDD lists this check in the pool's status under kind `tdd`, derived from
+// the phase's own reservation, and returns the untrack. A no-op (returning a
+// no-op) without the pool seams, so an unwired service still checks.
+func (s *Service) trackTDD(phaseID int64) func() {
+	if s.Requests == nil || s.Slots == nil {
+		return func() {}
+	}
+	p := s.Requests(poolcfg.KindTDD, nil)
+	p.Key = "tdd:" + strconv.FormatInt(phaseID, 10)
+	if parent, ok := s.Slots.GrantOf(s.slotKey(phaseID)); ok {
+		g := parent.Derive(poolcfg.KindTDD, "", runcore.Share{Workers: p.BudgetWorkers, MemMB: p.BudgetMemMB})
+		g.Key = p.Key
+		return s.Slots.TrackUnpooled(g)
+	}
+	return s.Slots.TrackUnpooled(runcore.UnpooledGrant(p))
+}
+
+// stampTDD writes the verdict trio. Daemon-owned columns — see migration 0142
+// on why they are absent from wsingest.PhaseUpsertSQL.
+func (s *Service) stampTDD(phaseID int64, v tddcheck.Verdict, head string) {
+	if _, err := s.DB.Exec(
+		`UPDATE epic_phases SET tdd_verdict = ?, tdd_detail = ?, tdd_head = ? WHERE id = ?`,
+		v.Verdict, tddDetail(v), head, phaseID); err != nil {
+		log.Printf("error: phaserun: phase=%d could not stamp the TDD verdict: %v", phaseID, err)
+	}
+}
+
+// tddDetailDTO is epic_phases.tdd_detail: everything the phase view needs to say
+// what failed and what to do, and nothing the row already carries.
+type tddDetailDTO struct {
+	Class  string   `json:"class"`
+	Check  string   `json:"check"`
+	Files  []string `json:"files"`
+	Commit string   `json:"commit"`
+	Output string   `json:"output"`
+	Suite  string   `json:"suite"`
+	Reason string   `json:"reason"`
+}
+
+// tddDetail renders a verdict's detail JSON. Always valid JSON, including for a
+// pass: the reader is a UI that parses the column, and a "" would make every
+// consumer handle two shapes.
+func tddDetail(v tddcheck.Verdict) string {
+	d := tddDetailDTO{
+		Class: v.Class, Check: v.Check, Commit: v.Commit,
+		Output: v.Output, Suite: v.Suite, Reason: v.Reason,
+		Files: v.Files,
+	}
+	if d.Files == nil {
+		d.Files = []string{}
+	}
+	b, err := json.Marshal(d)
+	if err != nil {
+		// Unreachable for a struct of strings; a non-empty, parsable fallback beats
+		// writing a "" the UI would have to special-case.
+		return `{"class":"","check":"","files":[],"commit":"","output":"","suite":"","reason":"detail could not be encoded"}`
+	}
+	return string(b)
+}
+
+// projectJSONPaths lists the project.json files a `tdd.suites` declaration may
+// live in, in priority order: the repo the run executed in, the workspace
+// overlay, then the project root — the same three sources actuals.projectJSONs
+// reads its area-depth knob from, so a consumer declares every daemon-read knob
+// in one place.
+func projectJSONPaths(info phaseInfo) []string {
+	var out []string
+	if info.RepoRoot != "" {
+		out = append(out, filepath.Join(info.RepoRoot, ".claude", "project.json"))
+	}
+	if info.WorkspaceRoot != "" {
+		out = append(out, filepath.Join(info.WorkspaceRoot, "overlay", "project.json"))
+	}
+	if info.ProjectPath != "" && info.ProjectPath != info.RepoRoot {
+		out = append(out, filepath.Join(info.ProjectPath, ".claude", "project.json"))
+	}
+	return out
+}
+
+// NewTDDRunner is the production checker: tddcheck.Runner with the daemon's git
+// seam and a temp root under the OS temp dir.
+//
+// cmdTimeout is read at CONSTRUCTION rather than per check, because the stage is
+// handed a Runner, and the value it reads is the daemon's own command bound; a
+// settings write mid-run must not retime a suite that is already running.
+func NewTDDRunner(git tddcheck.Git, tmpRoot string, cmdTimeout tddCmdTimeout) TDDChecker {
+	return &tddRunner{git: git, tmpRoot: tmpRoot, cmdTimeout: cmdTimeout}
+}
+
+// tddCmdTimeout is the daemon's `cmd.timeout` as a function, so the Runner reads
+// the value in force at each check without importing the resolver.
+type tddCmdTimeout func() (seconds int)
+
+// tddRunner adapts tddcheck.Runner to TDDChecker: one Runner per check, so the
+// call log of one check is never mixed with another's.
+type tddRunner struct {
+	git        tddcheck.Git
+	tmpRoot    string
+	cmdTimeout tddCmdTimeout
+	mu         sync.Mutex
+}
+
+func (t *tddRunner) Check(ctx context.Context, req tddcheck.Request) tddcheck.Verdict {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	root := t.tmpRoot
+	if root == "" {
+		root = filepath.Join(os.TempDir(), "swarmery-tddcheck")
+	}
+	r := &tddcheck.Runner{Git: t.git, TmpRoot: root}
+	if t.cmdTimeout != nil {
+		r.CmdTimeout = tddcheck.SuiteTimeout(t.cmdTimeout(), 0)
+	}
+	return r.Check(ctx, req)
+}

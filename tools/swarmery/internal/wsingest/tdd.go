@@ -1,0 +1,127 @@
+// The phase doc's opt-in to the deterministic test-first check (migration
+// 0142). A doc carrying `**TDD:** on` has its run's own git history checked
+// after the run settles — the first commit must hold only tests, they must fail
+// there and pass at the tip, and they must not be edited in between —
+// by internal/tddcheck, with no agent involved. `**TDD allow:** <paths>` names
+// the red-commit tests the phase is nevertheless permitted to touch.
+//
+// Both parsers live beside ParseDocVerify and ParseDocReview and share their
+// contracts exactly: the header block only, the first `## ` section ends the
+// scan, and an unrecognized value degrades to off with a warning rather than
+// failing a scan that runs on a debounce over every plan on the machine.
+
+package wsingest
+
+import (
+	"log"
+	"regexp"
+	"strings"
+)
+
+// TDDOn / TDDOff are the values epic_phases.tdd_mode stores.
+const (
+	TDDOn  = "on"
+	TDDOff = "off"
+)
+
+var (
+	// docTDDRe matches the header line `**TDD:** on`. The `:` inside the asterisks
+	// is required, so this cannot also match `**TDD allow:**`.
+	docTDDRe = regexp.MustCompile(`(?i)^\s*\*\*TDD:\*\*\s*(.+?)\s*$`)
+	// docTDDRowRe matches the header TABLE form `| **TDD** | on |`.
+	docTDDRowRe = regexp.MustCompile(`(?i)^\|\s*\*\*TDD:?\*\*\s*\|\s*(.+?)\s*\|\s*$`)
+	// The same two shapes for the allow list.
+	docTDDAllowRe    = regexp.MustCompile(`(?i)^\s*\*\*TDD allow:\*\*\s*(.+?)\s*$`)
+	docTDDAllowRowRe = regexp.MustCompile(`(?i)^\|\s*\*\*TDD allow:?\*\*\s*\|\s*(.+?)\s*\|\s*$`)
+)
+
+// ParseTDD returns the doc's test-first opt-in, normalized to on|off.
+//
+// Accepted spellings for on: on, yes, true; for off: off, no, false, none.
+// Absent and unrecognized both mean off — a check nobody asked for would run a
+// project's whole test suite twice on every phase run.
+//
+// Bounded by docStatusHeaderLines and stopping at the first `## `, exactly like
+// ParseDocVerify: every phase doc in this workspace embeds a copy-paste agent
+// prompt further down, and a `**TDD:**` line quoted inside one is describing
+// someone else's phase. Pure; unit-tested.
+func ParseTDD(text string) string {
+	for _, line := range headerLines(text) {
+		cell, ok := headerCell(line, docTDDRe, docTDDRowRe)
+		if !ok {
+			continue
+		}
+		switch v := strings.ToLower(strings.TrimSpace(cell)); v {
+		case TDDOn, "yes", "true":
+			return TDDOn
+		case TDDOff, "no", "false", "none", "":
+			return TDDOff
+		default:
+			log.Printf("warn: wsingest: unrecognized **TDD:** %q in a phase doc header — the test-first check stays off", v)
+			return TDDOff
+		}
+	}
+	return TDDOff
+}
+
+// ParseTDDAllow returns the paths the doc releases from the frozen-test rule —
+// comma-separated, markdown decoration stripped. nil when the doc declares none.
+//
+// The release exists because a red-commit test can legitimately need one later
+// edit: a compile error IN THE TEST, or a symbol the test names being renamed by
+// the code it drove. A rule with no escape hatch is worked around rather than
+// followed, and the point of declaring the exception in the doc is that it is
+// reviewable — the daemon can then refuse every OTHER edit absolutely.
+//
+// Entries are matched later with the guard block's own allow dialect
+// (mdfence.GuardAllowed, via tddcheck.Frozen): a literal path releases exactly
+// that file, a glob releases what it matches. Pure; unit-tested.
+func ParseTDDAllow(text string) []string {
+	for _, line := range headerLines(text) {
+		cell, ok := headerCell(line, docTDDAllowRe, docTDDAllowRowRe)
+		if !ok {
+			continue
+		}
+		var out []string
+		for _, part := range strings.Split(cell, ",") {
+			p := strings.Trim(strings.TrimSpace(part), "`*_ ")
+			if p == "" || strings.EqualFold(p, "none") || strings.EqualFold(p, "n/a") {
+				continue
+			}
+			out = append(out, p)
+		}
+		// The first declaration wins, even when it releases nothing — an author who
+		// wrote `**TDD allow:** none` said something, and a later line in the same
+		// header should not override it.
+		return out
+	}
+	return nil
+}
+
+// headerLines is the doc's header block: the first docStatusHeaderLines lines,
+// cut at the first `## ` section. The one implementation of the bound these
+// header parsers share.
+func headerLines(text string) []string {
+	lines := strings.Split(text, "\n")
+	if len(lines) > docStatusHeaderLines {
+		lines = lines[:docStatusHeaderLines]
+	}
+	for i, line := range lines {
+		if strings.HasPrefix(line, "## ") {
+			return lines[:i]
+		}
+	}
+	return lines
+}
+
+// headerCell matches one header line against the prose form and the table form,
+// returning the declared value.
+func headerCell(line string, prose, row *regexp.Regexp) (string, bool) {
+	if m := row.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+		return m[1], true
+	}
+	if m := prose.FindStringSubmatch(line); m != nil {
+		return m[1], true
+	}
+	return "", false
+}

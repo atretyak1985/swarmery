@@ -62,6 +62,8 @@ memory in MB; `off` switches that rule off where it is accepted.
 | `profile.verify.mem_mb` | — | `profile.default.mem_mb` | 256–RAM | MB | Memory share or budget of the same sessions. |
 | `profile.planning.workers` | — | `profile.default.workers` | 0–CPUs | workers | Worker budget of a planning session (it reserves nothing). |
 | `profile.planning.mem_mb` | — | `profile.default.mem_mb` | 256–RAM | MB | Memory budget of a planning session. |
+| `profile.tdd.workers` | — | `1` — **not** the default share: the check's suite runs alone | 1–CPUs | workers | Worker share of the deterministic test-first check, which runs a project's own `tdd.suites` twice (at the run's first commit and at its tip) in a temporary worktree. |
+| `profile.tdd.mem_mb` | — | `profile.default.mem_mb` | 256–RAM | MB | Memory share of the same runs. |
 
 With nothing stored and no `SWARMERY_POOL_*` variable set, every session gets
 exactly the per-session budget the daemon gave before the pool existed: the share
@@ -114,6 +116,8 @@ applying the preset twice gives the same values):
 | `profile.default.mem_mb`, `profile.phase.mem_mb` | `max(256, floor((pool.mem_mb − 1024) / cap))` |
 | `profile.verify.workers` | `max(1, floor(pool.workers / cap))` |
 | `profile.verify.mem_mb` | `max(1, floor(pool.mem_mb / cap))` |
+| `profile.tdd.workers` | `1` — its suite runs alone, whatever the machine |
+| `profile.tdd.mem_mb` | `max(1, floor(pool.mem_mb / cap))` |
 
 Every value is clamped into its key's bounds. When the machine's RAM cannot be read
 the memory keys are left out.

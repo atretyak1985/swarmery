@@ -13,6 +13,11 @@ const lightKindMemMB = 1024
 // enforced at one worker by the engines).
 const lightKindWorkers = 0
 
+// tddKindWorkers is the worker share the deterministic TDD check reserves — one,
+// matching kindWorkerDefaults, so applying the preset never contradicts the
+// built-in default the resolver already gives this kind.
+const tddKindWorkers = 1
+
 // Recommend is the preset for machine m given the snapshot in force, following
 // evidence/profiles.md "## Preset formulas" with cap = snap.EnvMaxSessions
 // (SWARMERY_MAX_RUNS, else 4 — a stored sessions.max is ignored, because the
@@ -52,6 +57,10 @@ func Recommend(m Machine, snap Snapshot) map[string]string {
 	put(ProfileWorkersKey(KindVerify), max(1, poolW/sessions))
 	put(ProfileWorkersKey(KindOrchestrator), lightKindWorkers)
 	put(ProfileWorkersKey(KindPlanning), lightKindWorkers)
+	// The TDD check keeps its one worker under the preset too: the preset divides
+	// the machine between CONCURRENT sessions, and this kind's whole contract is
+	// that its suite runs alone (kindWorkerDefaults).
+	put(ProfileWorkersKey(KindTDD), tddKindWorkers)
 
 	if m.ramKnown() {
 		poolM := m.baseMemMB()
@@ -62,6 +71,9 @@ func Recommend(m Machine, snap Snapshot) map[string]string {
 		put(ProfileMemKey(KindVerify), max(1, poolM/sessions))
 		put(ProfileMemKey(KindOrchestrator), lightKindMemMB)
 		put(ProfileMemKey(KindPlanning), lightKindMemMB)
+		// Memory, unlike workers, is the equal share: a project's test suite is as
+		// memory-hungry as anything else the pool admits.
+		put(ProfileMemKey(KindTDD), max(1, poolM/sessions))
 	}
 	return out
 }

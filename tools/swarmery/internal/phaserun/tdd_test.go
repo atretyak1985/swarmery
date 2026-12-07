@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -113,7 +114,7 @@ func TestTDDStageStampsTheVerdict(t *testing.T) {
 	s := newTestService(db, &stubRunner{}, &stubWt{})
 	s.TDD = stub
 
-	repo := t.TempDir()
+	repo := withTDDSuites(t, t.TempDir())
 	info := phaseInfo{RepoRoot: repo, ProjectPath: repo, TDDMode: TDDOn, TDDAllow: []string{"internal/a_test.go"}}
 	acq := worktree.Acquired{Path: filepath.Join(repo, "wt"), Branch: "swarm/phase-1", StartPoint: "base1"}
 	s.tddStage(p1, info, acq, "done")
@@ -170,6 +171,9 @@ func TestTDDStageSkipsAPhaseThatDidNotOptIn(t *testing.T) {
 // TestReviewRunsBeforeVerify, so the real defer's ordering is what is asserted.
 func TestTDDRunsBeforeReviewAndVerify(t *testing.T) {
 	db, _, p1, _ := fixture(t)
+	// The run's repo root is the project path (newTestService installs an identity
+	// resolver), so the suites declaration has to live there.
+	mustExec(t, db, `UPDATE projects SET path = ? WHERE id = 1`, withTDDSuites(t, t.TempDir()))
 	setTDDMode(t, db, p1, TDDOn)
 	setReviewMode(t, db, p1, "on")
 	setVerifyMode(t, db, p1, "strict")
@@ -192,6 +196,22 @@ func TestTDDRunsBeforeReviewAndVerify(t *testing.T) {
 	if strings.Join(order, ",") != "tdd,review,verify,remove" {
 		t.Fatalf("call order = %v, want [tdd review verify remove]", order)
 	}
+}
+
+// withTDDSuites writes a `.claude/project.json` declaring one suite under dir and
+// returns dir. Without a declaration the stage stamps `not-applicable` and never
+// calls the checker — which is itself a contract, tested separately.
+func withTDDSuites(t *testing.T, dir string) string {
+	t.Helper()
+	cdir := filepath.Join(dir, ".claude")
+	if err := os.MkdirAll(cdir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"tdd":{"suites":[{"name":"go","globs":["**/*_test.go"],"command":"go test ./..."}]}}`
+	if err := os.WriteFile(filepath.Join(cdir, "project.json"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 func setTDDMode(t *testing.T, db *sql.DB, phaseID int64, mode string) {

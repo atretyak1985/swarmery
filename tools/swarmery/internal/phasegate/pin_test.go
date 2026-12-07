@@ -53,6 +53,8 @@ var _ = Input{
 	ReviewAccepted:     false,
 	ReviewDecisionOpen: "",
 	LegacyReview:       false,
+	TDDMode:            "",
+	TDDVerdict:         "",
 }
 
 var _ = Result{
@@ -76,6 +78,8 @@ var _ = struct {
 	ReviewAccepted     bool
 	ReviewDecisionOpen string
 	LegacyReview       bool
+	TDDMode            string
+	TDDVerdict         string
 }(Input{})
 
 var _ = struct {

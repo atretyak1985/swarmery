@@ -151,6 +151,9 @@ func TestRecommended16x48(t *testing.T) {
 		"profile.verify.mem_mb":        "9216",
 		"profile.planning.workers":     "0",
 		"profile.planning.mem_mb":      "1024",
+		// The TDD check: one worker by contract, the equal memory share.
+		"profile.tdd.workers": "1",
+		"profile.tdd.mem_mb":  "9216",
 	}
 	got := poolcfg.Recommend(m16x48, poolcfg.Resolve(m16x48, nil, nil))
 	if len(got) != len(want) {
@@ -203,8 +206,9 @@ func TestApplyRecommended(t *testing.T) {
 			t.Fatalf("%+v: %v", m, err)
 		}
 		log, _ := r.Log(100)
-		if len(log) != 13 {
-			t.Errorf("%+v: %d log rows, want 13", m, len(log))
+		// 13 + the two profile.tdd keys the preset now names as well.
+		if len(log) != 15 {
+			t.Errorf("%+v: %d log rows, want 15", m, len(log))
 		}
 		for _, c := range log {
 			if c.Origin != "preset" || c.OldValue != nil || c.NewValue == nil {

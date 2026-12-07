@@ -183,6 +183,20 @@ type epicPhaseDTO struct {
 	VerifyMode    string  `json:"verifyMode"`
 	VerifyVerdict *string `json:"verifyVerdict"`
 	VerifyDetail  *string `json:"verifyDetail"`
+	// The deterministic test-first check (migration 0142): the doc's opt-in and
+	// the verdict git produced. TDDMode is on|off — `off`, the default, is what
+	// keeps the check invisible to every plan that never asked. TDDVerdict is
+	// pass|fail|not-applicable, null until a run has been checked; TDDDetail is
+	// the {class, check, files, commit, output, suite, reason} JSON the phase view
+	// renders, null when there is none.
+	//
+	// Beside the verify fields rather than inside them: an agent's judgement of
+	// whether the work met its criteria and git's answer to whether the tests came
+	// first are different questions with different next actions, and one chip for
+	// both would make the operator guess which.
+	TDDMode    string          `json:"tddMode"`
+	TDDVerdict *string         `json:"tddVerdict"`
+	TDDDetail  json.RawMessage `json:"tddDetail"`
 	// RunEvents is this run's completion-loop timeline (migration 0077): the
 	// continuations the harness sent, and the decision it settled on.
 	//
@@ -910,6 +924,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		       e.run_state, e.run_session_uuid, e.run_started_at, e.run_error,
 		       e.run_ended_at, e.run_checkboxes_before, e.run_checkboxes_after,
 		       e.verify_mode, e.verify_verdict, e.verify_detail,
+		       COALESCE(e.tdd_mode, 'off'), e.tdd_verdict, e.tdd_detail,
 		       e.doc_model,
 		       se.model,
 		       COALESCE(e.run_branch, ''),
@@ -958,6 +973,10 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			// is the normal state: verification is opt-in per doc.
 			verifyVerdict sql.NullString
 			verifyDetail  sql.NullString
+			// The TDD columns (0142). NOT NULL with '' defaults, so "never checked"
+			// arrives as the empty string rather than a NULL.
+			tddVerdict string
+			tddDetail  string
 			// sessions.model for the linked run. NULL both when no session is
 			// joined and when that session has no model recorded yet.
 			runModel sql.NullString
@@ -984,7 +1003,8 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			&completion, &p.ActivatedAt, &boardTaskID, &boardExtID, &boardCol,
 			&p.RunState, &runUUID, &runStartedAt, &runError,
 			&runEndedAt, &runCheckboxesBefore, &runCheckboxesAfter,
-			&p.VerifyMode, &verifyVerdict, &verifyDetail, &docModel, &runModel, &runBranch, &blastRadius,
+			&p.VerifyMode, &verifyVerdict, &verifyDetail, &p.TDDMode, &tddVerdict, &tddDetail,
+			&docModel, &runModel, &runBranch, &blastRadius,
 			&decisionDepsJSON}
 		if err := rows.Scan(append(dest, landing.dest()...)...); err != nil {
 			return nil, epicRollupDTO{}, nil, err
@@ -1046,6 +1066,14 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		if verifyDetail.Valid {
 			p.VerifyDetail = &verifyDetail.String
 		}
+		// "" is "never checked", which must read as null rather than as a verdict
+		// whose name is the empty string — the chip keys off the null.
+		if tddVerdict != "" {
+			p.TDDVerdict = &tddVerdict
+		}
+		if json.Valid([]byte(tddDetail)) && tddDetail != "" {
+			p.TDDDetail = json.RawMessage(tddDetail)
+		}
 		// OutcomeFromRow, never the pure Outcome: the row-aware version is where the
 		// stamped right edge beats the live count and a NULL baseline stays
 		// unmeasured. Diagnose goes through the same call, so the list chip and the
@@ -1067,6 +1095,8 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			ClosureRequired:  closureRequired,
 			ReviewHold:       p.ReviewHold,
 			LegacyReview:     p.LegacyReview,
+			TDDMode:          p.TDDMode,
+			TDDVerdict:       tddVerdict,
 		}
 		gateIn.ReviewDecisionOpen, gateIn.ReviewAccepted = phasegate.ParseReviewDecision(reviewDecision)
 		gate := phasegate.Check(gateIn)

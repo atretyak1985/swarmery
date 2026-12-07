@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "projectConfig": [
+    {
+      "key": "tdd",
+      "title": "Test-first check",
+      "why": "The daemon checks a `**TDD:** on` phase against its own git history — first commit tests-only, failing there, passing at the tip, untouched in between. It can only do that if the project says which files are tests and which command runs them; with no suites declared the check reports \"nothing to prove\" and holds nothing.",
+      "docs": "skills/workspace-plans/SKILL.md",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Deterministic test-first check, read by the swarmery daemon. A phase doc carrying `**TDD:** on` is checked against its own git history after its run settles: the run's first commit must consist only of files these suites match, every touched suite must FAIL at that commit and PASS at the branch tip, and those test files must not change in between (the doc releases exceptions with `**TDD allow:**`). Optional — a project that declares no suites is never checked, and its phases behave exactly as they did before the check existed. This fragment is mirrored in plugins/core/requirements.json, which the dashboard renders the config form from; scripts/check-plugin-requirements.sh fails CI when the two drift, so change both in one commit.",
+        "properties": {
+          "suites": {
+            "type": "array",
+            "description": "The project's test suites, in the order the check runs them. Only the suites the first commit actually touched are run, so a repo with a Go suite and a web suite pays for one when the commit held only web tests.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Short identifier shown on the phase when this suite's run decides the verdict, e.g. `go` or `web`."
+                },
+                "globs": {
+                  "type": "array",
+                  "description": "Repo-relative globs naming this suite's TEST files, in the same dialect a phase guard's protected_paths uses (`**/*_test.go`, `web/src/**/*.test.tsx`). They define both what counts as a test in the first commit and which suites that commit touched, so they must match test files and nothing else.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "command": {
+                  "type": "string",
+                  "description": "Argv run to execute the suite, split on whitespace with quotes honoured — NOT a shell line. A project that wants a shell asks for one by name, e.g. `sh -c \"npm test -- --run\"`. It must exit non-zero when the suite fails."
+                },
+                "cwd": {
+                  "type": "string",
+                  "description": "Repo-relative directory the command runs in; omit for the repository root. Joined onto a temporary worktree, never onto the project's own checkout."
+                },
+                "timeoutSeconds": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Wall-clock limit for one run of this suite. The effective bound is the smaller of this and the daemon's `cmd.timeout`; a timed-out suite counts as a failing run."
+                }
+              },
+              "required": [
+                "name",
+                "globs",
+                "command"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

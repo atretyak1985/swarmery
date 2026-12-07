@@ -20,9 +20,16 @@ func TestRequestEveryKindDefaults(t *testing.T) {
 	for _, kind := range poolcfg.Kinds {
 		t.Run(kind, func(t *testing.T) {
 			req := snap.Request(kind, nil)
+			// Workers: the inherited default share, except for tdd, whose built-in
+			// default is one worker because its suite runs alone
+			// (poolcfg.kindWorkerDefaults). Memory is inherited by every kind.
+			workers := 3
+			if kind == poolcfg.KindTDD {
+				workers = 1
+			}
 			want := runcore.Request{
-				Kind: kind, Share: runcore.Share{Workers: 3, MemMB: 9216}, CountsCap: true,
-				BudgetWorkers: 3, BudgetMemMB: 9216, CmdTimeout: 30 * time.Minute,
+				Kind: kind, Share: runcore.Share{Workers: workers, MemMB: 9216}, CountsCap: true,
+				BudgetWorkers: workers, BudgetMemMB: 9216, CmdTimeout: 30 * time.Minute,
 				Source: "profile:" + kind,
 			}
 			assertRequest(t, req, want)

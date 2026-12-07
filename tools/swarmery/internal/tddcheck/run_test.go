@@ -80,11 +80,17 @@ type recorder struct {
 }
 
 func (r *recorder) exec(_ context.Context, dir string, s Suite, _ time.Duration) (string, int) {
-	// The commit is not handed to Exec; the runner records it, so the key is
-	// resolved from the file the fixture worktree carries at that commit.
+	// Exec is not handed the commit (it does not need it), so the stage is read
+	// off the fixture's own marker: every "green" commit adds a GREEN file at the
+	// worktree root. dir may be a suite's cwd below that root, so the lookup walks
+	// up — bounded, because a worktree root is never more than a few levels above
+	// a declared cwd.
 	stage := "red"
-	if _, err := os.Stat(filepath.Join(dir, "GREEN")); err == nil {
-		stage = "green"
+	for d, i := dir, 0; i < 6; d, i = filepath.Dir(d), i+1 {
+		if _, err := os.Stat(filepath.Join(d, "GREEN")); err == nil {
+			stage = "green"
+			break
+		}
 	}
 	exit := r.exits[s.Name+"@"+stage]
 	r.calls = append(r.calls, SuiteRun{Suite: s.Name, Dir: dir, Exit: exit})
@@ -335,15 +341,15 @@ func TestCheckNeverRunsInTheMainCheckout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sep := string(filepath.Separator)
 	for _, c := range rec.calls {
-		dir, err := filepath.EvalSymlinks(c.Dir)
-		if err != nil {
-			// The worktree is already removed by the time the assertion runs, so an
-			// unresolvable path is checked literally.
-			dir = c.Dir
-		}
-		if !strings.HasPrefix(dir, root+string(filepath.Separator)) {
-			t.Fatalf("suite ran in %q, which is outside the runner's temp root %q", dir, root)
+		// The worktree is removed by the time the assertion runs, so the recorded
+		// path can no longer be resolved; it is compared against both spellings of
+		// the temp root (on macOS /var is a symlink to /private/var, and only the
+		// root resolves).
+		under := strings.HasPrefix(c.Dir, root+sep) || strings.HasPrefix(c.Dir, r.TmpRoot+sep)
+		if !under {
+			t.Fatalf("suite ran in %q, which is outside the runner's temp root %q", c.Dir, root)
 		}
 		if !strings.HasSuffix(filepath.ToSlash(c.Dir), "/web") {
 			t.Fatalf("suite ran in %q, which does not honour the suite's cwd", c.Dir)

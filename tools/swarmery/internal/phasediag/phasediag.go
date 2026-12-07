@@ -258,6 +258,8 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		legacyReview     bool
 		reviewDecision   string
 		lessonRecorded   bool
+		// The TDD columns (0142), NOT NULL with '' defaults.
+		tddMode, tddVerdict string
 	)
 	err := db.QueryRow(`
 		SELECT e.workspace_task_id, e.seq, e.name, e.doc_path, e.depends_on,
@@ -269,7 +271,8 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		                 JOIN task_retros r ON r.id = l.retro_id
 		                WHERE r.task_id = e.workspace_task_id),
 		       p.path,
-		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`
+		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`,
+		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_verdict, '')
 		  FROM epic_phases e
 		  JOIN tasks t ON t.id = e.workspace_task_id
 		  JOIN projects p ON p.id = t.project_id
@@ -278,7 +281,7 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		&total, &don, &runState, &uuid,
 		&startedAt, &endedAt, &runErr, &before, &after,
 		&verifyMode, &verdict, &vDetail, &completionReport, &lessonRecorded, &projPath,
-		&reviewHold, &legacyReview, &reviewDecision)
+		&reviewHold, &legacyReview, &reviewDecision, &tddMode, &tddVerdict)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Diagnosis{}, ErrPhaseNotFound
 	}
@@ -532,6 +535,11 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		ReviewAccepted:   reviewAccepted,
 		// The phase's open review decision, if any (verify-not-trust phase 9).
 		ReviewDecisionOpen: reviewDecisionOpen,
+		// The deterministic test-first check (migration 0142). Routed through the
+		// gate rather than a local rule, like everything else here, so the modal,
+		// the Plans list and the dependency gate cannot disagree about the row.
+		TDDMode:    tddMode,
+		TDDVerdict: tddVerdict,
 	})
 	switch gate.State {
 	case phasegate.StateUnverified:
