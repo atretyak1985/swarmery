@@ -71,7 +71,6 @@ function renderBlock(state: PhaseState, over: Partial<PhaseStateBlockProps> = {}
     terms: null,
     checksOpen: false,
     onChecksOpenChange: vi.fn(),
-    onTab: vi.fn(),
     onRun: vi.fn(),
     onDocChanged: vi.fn(),
     ...over,
@@ -97,9 +96,13 @@ describe('PhaseStateBlock', () => {
       { terms: { provider: 'Host A', change: 'pull request', changeShort: 'PR' } },
     );
     expect(screen.getByText(/pull request is open/)).toBeTruthy();
-    const merge = screen.getByRole('link', { name: /Merge the pull request/ });
-    expect(merge.getAttribute('aria-disabled')).toBe('true');
+    // A real disabled button — an `<a aria-disabled>` would still navigate.
+    const merge = screen.getByRole('button', { name: /Merge the pull request/ }) as HTMLButtonElement;
+    expect(merge.disabled).toBe(true);
+    expect(screen.queryByRole('link', { name: /Merge the pull request/ })).toBeNull();
     expect(screen.getByText('checks have not finished')).toBeTruthy();
+    // The wait links what it waits on: the change request, where the checks run.
+    expect(screen.getByRole('link', { name: /open the PR/ }).getAttribute('href')).toBe('https://host.example/pull/7');
   });
 
   it('Phase 1 shape: already-landed renders an enabled "Close phase" action', () => {
@@ -146,23 +149,70 @@ describe('PhaseStateBlock', () => {
     expect(within(group).getByText('drops the run branch')).toBeTruthy();
     expect(screen.getByText('D-1')).toBeTruthy();
     expect(screen.getByText('protected-path')).toBeTruthy();
-    // One submit, off until something is picked; no `e` key hint on the phase page.
+    // One submit (answer and rerun), "only answer" beside it; both off until
+    // something is picked; no `e` key hint on the phase page.
     expect(submit().disabled).toBe(true);
-    expect(submit().textContent).toBe('Answer');
+    expect(submit().textContent).toBe('Answer and rerun');
+    expect((screen.getByRole('button', { name: 'Only answer' }) as HTMLButtonElement).disabled).toBe(true);
     expect(mocks.answerPhaseDecision).not.toHaveBeenCalled();
   });
 
-  it('answers the picked option with the note in one submit', async () => {
-    mocks.answerPhaseDecision.mockResolvedValue(undefined);
+  it('answers the picked option with the note and reruns the phase in one submit', async () => {
+    mocks.answerPhaseDecision.mockResolvedValue({ started: true, sessionUuid: 'u-1' });
     const props = renderBlock(stopDecision());
     fireEvent.click(screen.getByRole('radio', { name: /^Allow · add to scope/ }));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: ' only this one ' } });
-    expect(submit().textContent).toBe('Answer: Allow · add to scope');
+    expect(submit().textContent).toBe('Answer and rerun: Allow · add to scope');
     await act(async () => {
       fireEvent.click(submit());
     });
-    expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-1', 'allow-add-to-scope', 'only this one');
+    expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-1', 'allow-add-to-scope', 'only this one', true);
     expect(props.onDocChanged).toHaveBeenCalledTimes(1);
+    // The run started: nothing to say under the controls.
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('"Only answer" records the answer without asking for a rerun', async () => {
+    mocks.answerPhaseDecision.mockResolvedValue(null);
+    renderBlock(stopDecision());
+    fireEvent.click(screen.getByRole('radio', { name: /^Reject/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Only answer' }));
+    });
+    expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-1', 'reject', '', false);
+  });
+
+  it('a rerun that did not start says why in one line under the controls', async () => {
+    mocks.answerPhaseDecision.mockResolvedValue({ started: false, code: 'no-free-run-slot', message: 'all run slots are busy' });
+    renderBlock(stopDecision());
+    fireEvent.click(screen.getByRole('radio', { name: /^Reject/ }));
+    await act(async () => {
+      fireEvent.click(submit());
+    });
+    expect(screen.getByRole('status').textContent).toBe('Answered — no free run slot right now, run it later.');
+  });
+
+  it("a criterion-impossible stop lists the daemon's hand-over and split-off first, each saying what it does", () => {
+    renderBlock({
+      ...stopDecision(),
+      blocker: { code: 'decision-open', params: { decisionId: 'D-4', source: 'stop', trigger: 'criterion-impossible', question: 'needs a console' } },
+      next: {
+        id: 'answer-decision',
+        enabled: true,
+        options: [
+          { id: 'wait', label: 'Wait for access', consequence: 'keeps-branch' },
+          { id: 'hand-over', label: '', consequence: 'keeps-branch' },
+          { id: 'split-off', label: '', consequence: 'keeps-branch' },
+        ],
+      },
+    });
+    const radios = within(screen.getByRole('radiogroup', { name: 'Pick an answer' })).getAllByRole('radio');
+    const names = radios.map((r) => r.closest('label')?.textContent ?? '');
+    expect(names[0]).toMatch(/^Hand these criteria to me/);
+    expect(names[0]).toMatch(/become \[MANUAL\]/);
+    expect(names[1]).toMatch(/^Split them off into a new phase/);
+    expect(names[2]).toMatch(/^Wait for access/);
+    expect(names[3]).toMatch(/^My own answer/);
   });
 
   it('a stop takes an answer of your own as option "other", never without its text', async () => {
@@ -174,7 +224,7 @@ describe('PhaseStateBlock', () => {
     await act(async () => {
       fireEvent.click(submit());
     });
-    expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-1', 'other', 'Vendor it instead');
+    expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-1', 'other', 'Vendor it instead', true);
   });
 
   it('a guard decision offers only its own options', () => {
@@ -211,7 +261,7 @@ describe('PhaseStateBlock', () => {
       checks,
     });
     expect(screen.getByText('Which repo hosts the new service?')).toBeTruthy();
-    const link = screen.getByRole('link', { name: /Answer on the planning page/ }) as HTMLAnchorElement;
+    const link = screen.getByRole('link', { name: /Answer in planning/ }) as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/p/demo/plans?tab=new&planningSession=3&turn=5#planning-turn-5');
   });
 
@@ -227,7 +277,7 @@ describe('PhaseStateBlock', () => {
       story,
       checks,
     });
-    expect(screen.getByRole('button', { name: 'Push' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Push and open a CR' })).toBeTruthy();
     const del = screen.getByRole('button', { name: 'Delete branch' });
     fireEvent.click(del);
     const confirm = screen.getByRole('button', { name: 'Delete permanently' });
@@ -238,7 +288,7 @@ describe('PhaseStateBlock', () => {
   it('done renders no action', () => {
     renderBlock({ blocker: { code: 'done' }, next: null, others: [], story, checks });
     expect(screen.getByText('Done')).toBeTruthy();
-    for (const label of ['Run', 'Retry', 'Push', 'Close phase', 'Go to criteria']) {
+    for (const label of ['Run', 'Retry', 'Push and open a CR', 'Close phase', 'Skip phase']) {
       expect(screen.queryByRole('button', { name: label })).toBeNull();
     }
   });

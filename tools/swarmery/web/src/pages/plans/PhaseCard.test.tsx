@@ -4,8 +4,8 @@
 // labelled from the provider `terms` only, a link to an open change request,
 // and nothing at all before the landing flow or before the terms load.
 
-import { cleanup, render, screen } from '../../test/render';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '../../test/render';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EpicPhase, PhaseLanding, ProviderTerms } from '../../api/types';
 import { PhaseCard } from './PhaseCard';
 
@@ -210,6 +210,17 @@ describe('PhaseCard decision links and stops', () => {
     expect(note.textContent).toContain('stop: protected-path');
     expect(note.textContent).toContain(stop.reason);
     expect(screen.getByRole('link', { name: 'answer it →' }).getAttribute('href')).toBe('/p/orders/plans/p/phase/3/review');
+  });
+
+  it('on the phase page, the open stop’s D-n row is an anchor onto the state block, not a link (plan phase 9)', () => {
+    const onAnswer = vi.fn();
+    render(
+      <PhaseCard phase={phase({ guardDecision: stop })} stopHref="/p/orders/plans/p/phase/3/review" onAnswer={onAnswer} embedded />,
+    );
+    expect(screen.getByTestId('stop-decision').textContent).toContain('D-7');
+    expect(screen.queryByRole('link', { name: /answer it/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'answer it ↑' }));
+    expect(onAnswer).toHaveBeenCalledTimes(1);
   });
 
   it('shows nothing for a plain guard decision or no decision', () => {

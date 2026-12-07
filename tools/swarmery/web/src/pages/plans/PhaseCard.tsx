@@ -85,6 +85,10 @@ export interface PhaseCardProps {
   /** On the phase page, whose head already carries the name and the state: no
    *  frame, and the chips alone where the card has its header. */
   embedded?: boolean;
+  /** On the phase page: the open decision's D-n row moves the operator onto the
+   *  state block's answer (focusPhaseAnswer) — the one place it is answered —
+   *  instead of linking anywhere. */
+  onAnswer?: (() => void) | undefined;
 }
 
 /** Whether `p` is a path on this origin: it starts with one `/` that a browser
@@ -191,11 +195,13 @@ function DecisionRows({
   stop,
   stopHref,
   hrefFor,
+  onAnswer,
 }: {
   phase: EpicPhase;
   stop: NeedsYouDecision | null;
   stopHref: string | null;
   hrefFor?: ((ref: DecisionHoldRef) => string | null) | undefined;
+  onAnswer?: (() => void) | undefined;
 }): JSX.Element | null {
   const rows = [
     ...(stop === null
@@ -209,6 +215,9 @@ function DecisionRows({
                 ? `${stop.trigger}: ${stop.reason !== undefined && stop.reason !== '' ? stop.reason : stop.question}`
                 : (stop.reason ?? stop.question),
             href: stopHref,
+            // The open stop is answered in the state block above the tabs: its
+            // row is an anchor onto that answer, never a link.
+            anchor: onAnswer ?? null,
             testId: 'stop-decision',
           },
         ]),
@@ -217,6 +226,7 @@ function DecisionRows({
       tone: 'text-amber',
       text: d.question,
       href: holdHref(d, hrefFor),
+      anchor: null,
       testId: 'decision-hold',
     })),
   ];
@@ -234,7 +244,15 @@ function DecisionRows({
         >
           <span className={`font-mono text-[11px] font-bold ${row.tone}`}>{row.id}</span>
           <span className="text-[12.5px] leading-[1.45] text-ink-2">{row.text}</span>
-          {row.href !== null ? (
+          {row.anchor !== null ? (
+            <button
+              type="button"
+              onClick={row.anchor}
+              className="font-mono text-[10.5px] text-ink-faint transition-colors hover:text-brand"
+            >
+              <Trans>answer it ↑</Trans>
+            </button>
+          ) : row.href !== null ? (
             <a href={row.href} className="font-mono text-[10.5px] text-ink-faint transition-colors hover:text-brand">
               <Trans>answer it →</Trans>
             </a>
@@ -353,6 +371,7 @@ export function PhaseCard({
   decisionHref,
   stopHref = null,
   embedded = false,
+  onAnswer,
 }: PhaseCardProps): JSX.Element {
   const { i18n, t } = useLingui();
   const story = forecastStory(phase);
@@ -428,7 +447,7 @@ export function PhaseCard({
       )}
 
       {embedded ? (
-        <DecisionRows phase={phase} stop={stop} stopHref={stopHref} hrefFor={decisionHref} />
+        <DecisionRows phase={phase} stop={stop} stopHref={stopHref} hrefFor={decisionHref} onAnswer={onAnswer} />
       ) : (
         <>
           {phase.decisionHold != null && phase.decisionHold.decisions.length > 0 && (

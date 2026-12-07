@@ -6,7 +6,9 @@
 // code string rather than rendering blank.
 
 import { plural, t } from '@lingui/core/macro';
+import { depsOf } from '../../api/phaseState';
 import type {
+  PhaseDecisionRerun,
   PhaseStateActionId,
   PhaseStateBlocker,
   PhaseStateBlockerCode,
@@ -34,10 +36,13 @@ export function paramNum(params: Record<string, unknown> | undefined, key: strin
   return typeof v === 'number' ? v : null;
 }
 
+/** "2, 3" — the dependencies by seq (by name where a seq is unknown). phasestate
+ *  sends objects, which String() would have read as "[object Object]". */
 function depsText(params: Record<string, unknown> | undefined): string {
-  const deps = params?.deps;
-  if (!Array.isArray(deps) || deps.length === 0) return '';
-  return deps.map(String).join(', ');
+  return depsOf(params)
+    .map((d) => (d.seq > 0 ? String(d.seq) : d.name))
+    .filter((s) => s !== '')
+    .join(', ');
 }
 
 /** The blocker's one-line reason, in the operator's own words. */
@@ -81,6 +86,8 @@ export function blockerTitle(blocker: PhaseStateBlocker, terms: ProviderTerms): 
       return t`Not started yet`;
     case 'done':
       return t`Done`;
+    case 'skipped':
+      return t`Skipped — the plan goes on without it`;
     default:
       return blocker.code;
   }
@@ -114,6 +121,8 @@ export function blockerShortLabel(code: string): string {
       return t`not started`;
     case 'done':
       return t`done`;
+    case 'skipped':
+      return t`skipped`;
     default:
       return code;
   }
@@ -145,7 +154,9 @@ export function actionLabel(id: PhaseStateActionId | string, terms: ProviderTerm
     case 'restore-access':
       return t`Restore access`;
     case 'push-pr':
-      return t`Push`;
+      return t`Push and open a ${terms.changeShort}`;
+    case 'return-ci':
+      return t`Return to the agent`;
     case 'open-pr':
       return t`Open ${terms.change}`;
     case 'merge-pr':
@@ -161,7 +172,36 @@ export function actionLabel(id: PhaseStateActionId | string, terms: ProviderTerm
   }
 }
 
-/** The modal's "what will happen" line for the five confirmable actions. */
+/** The same action as a phase ledger row's pill says it: short enough for the
+ *  ledger's fixed 140px action column. */
+export function compactActionLabel(id: PhaseStateActionId | string, terms: ProviderTerms): string {
+  switch (id) {
+    case 'run':
+      return t`▶ run`;
+    case 'retry':
+      return t`↻ retry`;
+    case 'answer-decision':
+      return t`answer`;
+    case 'restore-access':
+      return t`restore access`;
+    case 'push-pr':
+      return t`push + ${terms.changeShort}`;
+    case 'return-ci':
+      return t`back to agent`;
+    case 'open-pr':
+      return t`open ${terms.changeShort}`;
+    case 'merge-pr':
+      return t`merge ${terms.changeShort}`;
+    case 'close-phase':
+      return t`close phase`;
+    case 'manual-tick':
+      return t`tick criteria`;
+    default:
+      return id;
+  }
+}
+
+/** The modal's "what will happen" line for the confirmable actions. */
 export function actionExplanation(id: PhaseStateActionId | string, terms: ProviderTerms): string {
   switch (id) {
     case 'run':
@@ -169,7 +209,9 @@ export function actionExplanation(id: PhaseStateActionId | string, terms: Provid
     case 'retry':
       return t`Starts a new run to fix what the last one left failing.`;
     case 'push-pr':
-      return t`Pushes the run's branch to the remote. No ${terms.change} is opened yet.`;
+      return t`Pushes the run's branch and opens a ${terms.change} for it, in one step.`;
+    case 'return-ci':
+      return t`Sends the phase back to its agent with the failed checks; its push updates the same ${terms.change}.`;
     case 'open-pr':
       return t`Opens a ${terms.change} for the branch already on the remote.`;
     case 'close-phase':
@@ -184,13 +226,53 @@ export function actionExplanation(id: PhaseStateActionId | string, terms: Provid
 export function actionBranchNote(id: PhaseStateActionId | string): string | null {
   switch (id) {
     case 'retry':
+    case 'return-ci':
       return t`Continues on the existing run branch.`;
     case 'push-pr':
-      return t`The branch becomes visible on the remote, unchanged otherwise.`;
+      return t`The branch goes to the remote unchanged, and its change request opens with it.`;
     case 'open-pr':
       return t`The branch stays as it is; only its change request opens.`;
     case 'close-phase':
       return t`Deletes the run branch once the phase is settled as merged.`;
+    default:
+      return null;
+  }
+}
+
+/** One line under "Answer and rerun" when the answer was recorded but no run
+ *  started (`rerun.code`), in the operator's words; null when the run started. */
+export function rerunText(rerun: PhaseDecisionRerun): string | null {
+  if (rerun.started) return null;
+  switch (rerun.code) {
+    case 'no-free-run-slot':
+      return t`Answered — no free run slot right now, run it later.`;
+    case 'low_quota':
+      return t`Answered — the account's quota is low, run it later.`;
+    case 'not-needed':
+      return t`Answered — nothing to rerun: the answer leaves no run to make.`;
+    case 'deps-unmet':
+      return t`Answered — the phase still waits on another phase, so no run started.`;
+    case 'blocked-unchanged':
+      return t`Answered — the doc has not changed since the run stopped, so no run started.`;
+    case 'not-attached':
+      return t`Answered — phase runs are not attached here; run it by hand.`;
+    case 'state-unreadable':
+      return t`Answered — the phase's state could not be read; run it by hand.`;
+    default: {
+      const why = rerun.message !== undefined && rerun.message !== '' ? rerun.message : (rerun.code ?? '');
+      return why === '' ? t`Answered — the run did not start.` : t`Answered — the run did not start: ${why}`;
+    }
+  }
+}
+
+/** What a daemon-offered answer of a criterion-impossible stop does, said
+ *  under the option before the operator picks it. */
+export function daemonOptionNote(id: string): string | null {
+  switch (id) {
+    case 'hand-over':
+      return t`the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual`;
+    case 'split-off':
+      return t`those criteria move into a new phase at the end of the plan; this phase goes on without them`;
     default:
       return null;
   }
@@ -201,7 +283,13 @@ const OPTION_LABEL_FALLBACK: Record<string, () => string> = {
   reject: () => t`Reject`,
   'repeat-review': () => t`Repeat the review`,
   'accept-as-is': () => t`Accept as is`,
+  'hand-over': () => t`Hand these criteria to me`,
+  'split-off': () => t`Split them off into a new phase`,
 };
+
+/** The daemon's own answers to a criterion-impossible stop, which lead its
+ *  option list: the two ways on that need no new run of the same doc. */
+export const DAEMON_STOP_OPTIONS: readonly string[] = ['hand-over', 'split-off'];
 
 /** A decision option's label — the agent's own wording when it has one, else
  *  the daemon's own guard/review options, worded here. */

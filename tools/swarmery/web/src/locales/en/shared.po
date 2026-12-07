@@ -3807,6 +3807,10 @@ msgstr "rename failed: {status}"
 msgid "reopen failed"
 msgstr "reopen failed"
 
+#: src/api/phaseState.ts
+msgid "reopen failed ({status})"
+msgstr "reopen failed ({status})"
+
 #: src/components/ProjectPlugins.tsx
 msgid "repair"
 msgstr "repair"
@@ -4344,6 +4348,10 @@ msgstr "sixth"
 #: src/components/PluginConfigModal.tsx
 msgid "skip"
 msgstr "skip"
+
+#: src/api/phaseState.ts
+msgid "skip failed ({status})"
+msgstr "skip failed ({status})"
 
 #: src/components/BulkPromptBar.tsx
 msgid "skipped: {skippedCount}"

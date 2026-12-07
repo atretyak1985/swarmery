@@ -15,7 +15,7 @@ import type { Epic, EpicPhase, ProviderTerms } from '../../api/types';
 import { safeHref } from '../../lib/safeHref';
 import { criterionClassOf } from './CriterionLint';
 import { hasReviewTab, landCriterionAction, NEUTRAL_TERMS } from './landingModel';
-import { LandFailure } from './PhaseReview';
+import { LandFailure } from './LandFailure';
 
 const BTN =
   'rounded border px-1.5 py-px font-mono text-[9.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand';

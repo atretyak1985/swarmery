@@ -121,7 +121,7 @@ import { gateTier } from './detail/SessionGate';
 import { NEUTRAL_TERMS } from './plans/landingModel';
 import { isSameOriginPath } from './plans/PhaseCard';
 import type { PhaseTab } from './plans/PhasePanel';
-import { conflictSentence } from './plans/PhaseReview';
+import { conflictSentence } from './plans/LandFailure';
 import { actionBranchNote, actionExplanation, actionLabel, blockerTitle, paramStr, waitText } from './plans/phaseStateCopy';
 import { plansPath } from './plans/plansUrl';
 import { DECISION_NOTE_MAX, isStopDecision, usePhaseDecisionAnswer } from './plans/usePhaseDecisionAnswer';
@@ -871,7 +871,8 @@ function PhaseNextStep({ ctx }: { ctx: CardContext }): JSX.Element {
         const req: Promise<unknown> =
           id === 'close-phase'
             ? closePhase(phase.taskId, phase.phaseId)
-            : landPhase(phase.taskId, phase.phaseId, { action: id === 'push-pr' ? 'push' : 'pr' });
+            : // push-pr pushes AND opens the change request in one land (SC-11).
+              landPhase(phase.taskId, phase.phaseId, { action: 'pr' });
         // A land refusal in the words the phase page gives it (PhaseActionModal).
         return req.catch((e: unknown) => {
           throw e instanceof LandError ? new Error(conflictSentence(e, terms) ?? e.message) : e;

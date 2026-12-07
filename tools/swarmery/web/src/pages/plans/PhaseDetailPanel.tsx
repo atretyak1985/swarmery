@@ -170,6 +170,8 @@ export function PhaseDetailPanel({
   revisions,
   onOpenRevisions,
   terms,
+  phaseHref,
+  onRunPhase,
 }: {
   epic: Epic;
   phase: EpicPhase;
@@ -201,6 +203,10 @@ export function PhaseDetailPanel({
   onOpenRevisions: () => void;
   /** The project's code-host vocabulary for the Review tab (null until loaded). */
   terms: ProviderTerms | null;
+  /** Another phase's page by seq and tab — a dependency's link in the state block. */
+  phaseHref?: ((seq: number, tab: PhaseDetailTab) => string) | undefined;
+  /** Start another phase's run — a dependency's own action in the state block. */
+  onRunPhase?: ((phaseId: number) => void) | undefined;
   /** The page's clock tick: run spans and the elapsed time follow it. */
   now: number;
 }): JSX.Element {
@@ -310,10 +316,12 @@ export function PhaseDetailPanel({
   // operator onto the control: the block's first answer control, scrolled into
   // view and focused, or the Criteria tab. (Needs you answers the same decision
   // inline too; neither place sends the operator back to the other.)
+  // A hand check is ticked in the block too (ManualChecklist), so every "answer
+  // it" lands on the block's control; the Criteria tab is the fallback while
+  // the state is still loading.
   const answerTab = phaseAnswerTab(phase);
   const goAnswer = (): void => {
-    if (answerTab === 'criteria') onTab('criteria');
-    else focusPhaseAnswer();
+    if (!focusPhaseAnswer() && answerTab === 'criteria') onTab('criteria');
   };
   const manualOpen = phase.manualOpen;
   const blocker = !needsYou
@@ -343,7 +351,7 @@ export function PhaseDetailPanel({
             <Trans>answer it</Trans>
           </button>
         ) : (
-          <button type="button" onClick={() => onTab('criteria')} className={actionClass('brand')}>
+          <button type="button" onClick={goAnswer} className={actionClass('brand')}>
             <Trans>tick criteria</Trans>
           </button>
         )
@@ -419,9 +427,12 @@ export function PhaseDetailPanel({
         terms={terms}
         checksOpen={checksOpen}
         onChecksOpenChange={setChecksOpen}
-        onTab={onTab}
         onRun={onRetry}
+        runDisabled={runDisabled}
         onDocChanged={onDocChanged}
+        phaseHref={phaseHref === undefined ? null : (seq) => phaseHref(seq, 'story')}
+        planPhases={epic.phases}
+        onRunPhase={onRunPhase ?? null}
       />
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {status !== 'done' && !running && (
@@ -480,6 +491,7 @@ export function PhaseDetailPanel({
             terms={terms}
             decisionHref={(d) => decisionTurnHref(projectSlug, d)}
             stopHref={null}
+            onAnswer={goAnswer}
           />
           <WorkaroundHits
             phaseId={phase.id}
