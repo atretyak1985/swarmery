@@ -47,7 +47,11 @@ export function tddCheckLabel(check: PhaseTddCheck): string {
   }
 }
 
-/** The one-line meaning of a class, which is what decides the next action. */
+/** The one-line meaning of a class, which is what decides the next action.
+ *
+ *  `blocked` is not rendered through here — an error verdict has its own branch
+ *  below, because "the next run can put it right" is exactly the wrong advice
+ *  when nothing about the branch is wrong. */
 function classLabel(cls: string): string {
   return cls === 'history'
     ? t`history — no further work on this branch can change it; the run has to be redone`
@@ -93,6 +97,29 @@ export function TddVerdict({ mode, verdict, detail }: TddVerdictProps): JSX.Elem
     return shell(
       'border-amber/40 bg-amber/10 text-amber',
       <Trans>not checked yet — this phase asked for the test-first check and carries no verdict</Trans>,
+    );
+  }
+  // The check could not RUN. Rendered apart from a failure, because the two send
+  // the operator to different places: a failure is about the branch's commits,
+  // an error is about git, the disk or the daemon, and the only thing to act on
+  // is the reason. Borrowing the failure copy here ("the test-first check did not
+  // pass", "fixable — the next run can put it right") would send someone to
+  // rewrite code that is fine.
+  if (verdict === 'error') {
+    return shell(
+      'border-amber/40 bg-amber/10 text-amber',
+      <div className="space-y-1">
+        <div className="font-semibold">
+          <Trans>the test-first check could not run</Trans>
+        </div>
+        {detail !== null && detail.reason !== '' && <div className="text-[10.5px] break-words">{detail.reason}</div>}
+        <div className="text-[10.5px] text-ink-dim">
+          <Trans>
+            the phase is held until it can: nothing confirms the tests came first. Fix what stopped the check, then run
+            the phase again
+          </Trans>
+        </div>
+      </div>,
     );
   }
 

@@ -80,9 +80,12 @@ type Request struct {
 
 // Runner performs a check.
 type Runner struct {
-	// Git is required; without it every check is not-applicable rather than a
-	// failure, for the reason verifyRun skips without a verifier: an unwired
-	// daemon must not fail phases.
+	// Git is required; without it a check with suites configured answers
+	// VerdictError — the claim could not be checked, so it is not confirmed. (It
+	// used to answer not-applicable, on the reasoning that an unwired daemon must
+	// not fail phases; the gate reads that as met, which is how a phase closed
+	// with nothing run. An unwired daemon now holds the phase and says so, which
+	// an operator can fix; a silent pass is not something they can even see.)
 	Git Git
 	// Exec defaults to ExecCommand.
 	Exec Exec
@@ -109,15 +112,24 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 	if len(req.Suites) == 0 {
 		return NotApplicable("the project declares no tdd.suites, so there is nothing to check")
 	}
-	if r.Git == nil || req.RepoRoot == "" || req.Head == "" {
-		return NotApplicable("no git boundary wired for this check")
+	// The project DID configure suites (checked above), so there is something to
+	// prove, and every way of failing to reach it is an error rather than a pass.
+	// Two messages, because they send an operator to different places: one is the
+	// daemon's wiring, the other is this run's own row.
+	if r.Git == nil {
+		return Errored("no git boundary is wired for this check, so the test-first claim could not be checked")
+	}
+	if req.RepoRoot == "" || req.Head == "" {
+		return Errored("the run's repository or branch is unknown, so there is no history to check the test-first claim against")
 	}
 
 	red, err := r.redCommit(req)
 	if err != nil {
-		// An unreadable history is not a phase's fault. Same posture as every other
-		// git stumble in this daemon: say so, do not fail the work.
-		return NotApplicable("the run's history could not be read: " + err.Error())
+		// An unreadable history is not the PHASE's fault — which is why the class is
+		// `blocked` rather than `history` and the message names git, not the commits.
+		// It is still not evidence of anything, so the phase waits: this used to
+		// answer not-applicable, and the gate reads that as "nothing to prove".
+		return Errored("the run's history could not be read: " + err.Error())
 	}
 	if red == "" {
 		return Fail(ClassHistory, CheckTestsOnly,
@@ -126,7 +138,7 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 
 	files, err := r.commitFiles(req.RepoRoot, red)
 	if err != nil {
-		return NotApplicable("the first commit's files could not be read: " + err.Error())
+		return Errored("the first commit's files could not be read: " + err.Error())
 	}
 	if ok, others := TestsOnly(req.Suites, files); !ok {
 		v := Fail(ClassHistory, CheckTestsOnly,
@@ -163,7 +175,7 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 
 	// 3. frozen: the first commit's tests must be untouched afterwards.
 	if changed, err := r.changedSince(req, red, Frozen(files, req.Allow)); err != nil {
-		return NotApplicable("the frozen-test check could not read the diff: " + err.Error())
+		return Errored("the frozen-test check could not read the diff: " + err.Error())
 	} else if len(changed) > 0 {
 		v := Fail(ClassFixable, CheckFrozen,
 			"test files from the run's first commit were changed or deleted afterwards, and the phase doc did not release them with **TDD allow:**")
@@ -194,7 +206,7 @@ func (r *Runner) runSuites(ctx context.Context, req Request, commitish string, s
 	judge func(s Suite, out string, exit int) (Verdict, bool)) (Verdict, bool) {
 	wt, cleanup, err := r.addWorktree(req.RepoRoot, commitish)
 	if err != nil {
-		return NotApplicable("a temporary worktree could not be created: " + err.Error()), false
+		return Errored("a temporary worktree could not be created: " + err.Error()), false
 	}
 	defer cleanup()
 
@@ -294,17 +306,21 @@ func (r *Runner) changedSince(req Request, red string, files []string) ([]string
 		}
 		// `git diff --quiet` exits 1 for "differs"; any other failure is a git
 		// problem, not a finding, and must not be reported as tampering.
-		var ee *exec.ExitError
 		if code, ok := exitCode(err); ok && code == 1 {
 			changed = append(changed, f)
 			continue
-		} else if errors.As(err, &ee) {
-			return nil, err
 		}
-		// The Git seam wraps the error, so the exit code is not always recoverable.
-		// Fall back on the conservative reading: a diff that cannot be judged is
-		// not called tampering.
+		// Either git failed with another code, or the seam did not preserve one at
+		// all — and in the second case "this file differs" and "git broke" are
+		// indistinguishable. Both are returned as errors, which the caller turns
+		// into an `error` verdict naming this file.
+		//
+		// This used to log and continue, reading an unjudgeable diff as "not
+		// changed". That is the conservative answer to the wrong question: it
+		// clears the file, so a frozen test could be edited and the check would
+		// still pass as long as the diff that would have caught it failed.
 		log.Printf("warning: tddcheck: could not diff %s between %s and %s: %v", f, shortSHA(red), req.Head, err)
+		return nil, err
 	}
 	return changed, nil
 }

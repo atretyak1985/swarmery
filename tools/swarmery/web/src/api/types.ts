@@ -4240,16 +4240,20 @@ export type PhaseTddMode = 'on' | 'off';
  *  `not-applicable` is a PASSING answer: the project declares no `tdd.suites`, so
  *  there was nothing to check and nothing is held. A run that merely made no
  *  commits is `fail`, not this — "nothing to prove" and "nothing was proven" are
- *  not the same answer. */
-export type PhaseTddVerdict = 'pass' | 'fail' | 'not-applicable';
+ *  not the same answer. Neither is `error`, which is the check failing to RUN at
+ *  all (an unreadable history, a temp worktree it could not create): it holds the
+ *  phase, and the detail's `reason` is the only thing an operator can act on. */
+export type PhaseTddVerdict = 'pass' | 'fail' | 'not-applicable' | 'error';
 
-/** Which of the four questions the check failed on. */
+/** Which of the four questions the check failed on. '' for an `error`, which
+ *  reached none of them. */
 export type PhaseTddCheck = 'tests-only' | 'red' | 'green' | 'frozen' | '';
 
 /** Whether the failure can still be fixed on this branch: `history` is a property
  *  of commits already made (the run has to be redone), `fixable` of the current
- *  tip (the next run can put it right). */
-export type PhaseTddClass = 'history' | 'fixable' | '';
+ *  tip (the next run can put it right). `blocked` is neither — the check never
+ *  reached an answer, so the branch is not what is wrong. */
+export type PhaseTddClass = 'history' | 'fixable' | 'blocked' | '';
 
 /** epic_phases.tdd_detail — what failed, where, and what the suite printed.
  *  Go: phaserun.tddDetailDTO. */

@@ -59,12 +59,32 @@ const (
 	// from "nothing was proven" without re-reading the project's config in three
 	// read paths.
 	VerdictNotApplicable = "not-applicable"
+	// VerdictError — the check COULD NOT RUN: the history could not be read, a
+	// temp worktree could not be created, no git boundary was wired. It does NOT
+	// pass, and that is the whole of this verdict's existence.
+	//
+	// Every one of these cases used to answer VerdictNotApplicable, and the gate
+	// treats that as met — so an unwritable temp root or a git that failed once
+	// closed a `**TDD:** on` phase with no suite ever executed and no trace of it
+	// on the row. The posture "a git stumble is not the phase's fault" was right
+	// about the CLASS of the answer and wrong about its direction: the phase is
+	// not blamed (Class is `blocked`, not `history`), but nothing confirms the
+	// tests came first either, so the claim stays unproven and the phase waits.
+	// Reason carries what stopped it, which is the only thing an operator can act
+	// on.
+	VerdictError = "error"
 )
 
 // Class values: can the operator still fix it on this branch?
 const (
 	ClassHistory = "history"
 	ClassFixable = "fixable"
+	// ClassBlocked is neither: the check never reached an answer, so the branch's
+	// history is not what is wrong. The action is to fix what stopped the check
+	// (disk, git, the daemon's own wiring) and run the phase again — a third
+	// answer, because sending the operator to "redo the run" or to "write the
+	// code" would both be wrong.
+	ClassBlocked = "blocked"
 )
 
 // Check values: which of the four questions failed.
@@ -89,11 +109,13 @@ const (
 // every caller actually asks ("may this phase close?") — including for
 // VerdictNotApplicable, which is a pass whose name does not look like one.
 type Verdict struct {
-	// Verdict is pass | fail | not-applicable.
+	// Verdict is pass | fail | not-applicable | error.
 	Verdict string
-	// Pass is true for pass AND not-applicable.
+	// Pass is true for pass AND not-applicable — and for nothing else: an `error`
+	// is a check that produced no evidence, which is not a reason to let the
+	// phase close.
 	Pass bool
-	// Class is history | fixable, "" on a pass.
+	// Class is history | fixable | blocked, "" on a pass.
 	Class string
 	// Check is tests-only | red | green | frozen, "" on a pass.
 	Check string
@@ -110,7 +132,8 @@ type Verdict struct {
 	// about one suite.
 	Suite string
 	// Reason is the one-line explanation for a case that has no file and no
-	// command behind it (no commits, no suites configured).
+	// command behind it (no commits, no suites configured, a check that could not
+	// run).
 	Reason string
 }
 
@@ -118,8 +141,18 @@ type Verdict struct {
 func Passed() Verdict { return Verdict{Verdict: VerdictPass, Pass: true} }
 
 // NotApplicable builds the "nothing to check" verdict. See VerdictNotApplicable.
+//
+// Its ONE caller-visible case is a project that declares no `tdd.suites`.
+// Anything that merely stopped the check from running is Errored: see
+// VerdictError for what collapsing the two cost.
 func NotApplicable(reason string) Verdict {
 	return Verdict{Verdict: VerdictNotApplicable, Pass: true, Reason: reason}
+}
+
+// Errored builds the "could not run" verdict: non-passing, class `blocked`, and
+// no failed check, because none of the four questions was reached.
+func Errored(reason string) Verdict {
+	return Verdict{Verdict: VerdictError, Class: ClassBlocked, Reason: reason}
 }
 
 // Fail builds a failing verdict of class/check with a reason.

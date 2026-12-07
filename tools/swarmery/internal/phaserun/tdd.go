@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
@@ -81,9 +82,61 @@ func tddApplies(mode, endState, worktreePath string) bool {
 	return endState == "done" && worktreePath != ""
 }
 
+// tddChecker is the check this stage runs through: the one the daemon wired
+// explicitly, or — when nothing did — the production runner built from the
+// service's OWN git seam, which the daemon assigns anyway (main.go:
+// phaserunSvc.Git = wtMgr.Git).
+//
+// The derivation is the fix for a defect that shipped once already: the field
+// was the only way in, nothing in the daemon ever assigned it, and the result
+// was a stage that returned immediately on every real run — so a `**TDD:** on`
+// phase stamped no verdict and the gate held it forever on "carries no verdict",
+// with no action available that could clear it. A seam whose production value has
+// to be remembered in a composition root nothing tests is a seam that will be
+// forgotten again; this way the invariant is "a service that can run git can run
+// this check", and a test holds it.
+//
+// Returns nil only when there is no git at all, which tddStage reports rather
+// than passes.
+func (s *Service) tddChecker() TDDChecker {
+	if s.TDD != nil {
+		return s.TDD
+	}
+	if s.Git == nil {
+		return nil
+	}
+	return NewTDDRunner(s.Git, tddTmpRoot(), s.tddCmdTimeout)
+}
+
+// tddCmdTimeout is the daemon's live `cmd.timeout` (poolcfg), or 0 when the pool
+// is not wired or the rule is off — which SuiteTimeout reads as "unset", leaving
+// a suite its own bound. Read per check, so a settings write is seen by the next
+// one.
+func (s *Service) tddCmdTimeout() time.Duration {
+	if s.Pool == nil {
+		return 0
+	}
+	return s.Pool().CmdTimeout
+}
+
+// tddTmpRoot is where the check's throwaway worktrees live: the OS temp dir, NOT
+// under the daemon's worktree root, which the worktree-cleanup CLI scans and
+// would count a check's half-second checkout as a stale phase worktree.
+func tddTmpRoot() string { return filepath.Join(os.TempDir(), "swarmery-tddcheck") }
+
 // tddStage runs the check for a settled run and stamps the verdict.
 func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired, endState string) {
-	if s.TDD == nil || !tddApplies(info.TDDMode, endState, acq.Path) {
+	if !tddApplies(info.TDDMode, endState, acq.Path) {
+		return
+	}
+	check := s.tddChecker()
+	if check == nil {
+		// Stamped, not skipped. An empty verdict column holds the phase (phasegate:
+		// "carries no verdict — the check never ran") and says nothing about WHY,
+		// which leaves an operator waiting for a check that is never coming. The
+		// error names the daemon's own gap.
+		s.stampTDD(phaseID, tddcheck.Errored(
+			"this daemon has no git boundary wired for the test-first check, so the phase's claim could not be checked"), "")
 		return
 	}
 	suites := tddcheck.Suites(projectJSONPaths(info)...)
@@ -120,7 +173,7 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 	log.Printf("phaserun: phase=%d test-first check base=%s head=%s suites=%v",
 		phaseID, shortSHA(base), head, tddcheck.SuiteNames(suites))
 
-	v := s.TDD.Check(context.Background(), tddcheck.Request{
+	v := check.Check(context.Background(), tddcheck.Request{
 		RepoRoot: info.RepoRoot,
 		Base:     base,
 		Head:     head,
@@ -213,26 +266,26 @@ func projectJSONPaths(info phaseInfo) []string {
 	return out
 }
 
-// NewTDDRunner is the production checker: tddcheck.Runner with the daemon's git
-// seam and a temp root under the OS temp dir.
+// NewTDDRunner is the production checker: tddcheck.Runner with a git seam and a
+// temp root for its throwaway worktrees.
 //
-// cmdTimeout is read at CONSTRUCTION rather than per check, because the stage is
-// handed a Runner, and the value it reads is the daemon's own command bound; a
-// settings write mid-run must not retime a suite that is already running.
-func NewTDDRunner(git tddcheck.Git, tmpRoot string, cmdTimeout tddCmdTimeout) TDDChecker {
+// cmdTimeout is a FUNCTION, not a value, so each check reads the bound in force
+// when it starts rather than the one that happened to be set when the daemon
+// booted. It is sampled once per check and not again, so a settings write cannot
+// retime a suite that is already running.
+//
+// Exported because a daemon may want its own seam or root; the stage builds this
+// same thing from the service's git seam when nothing does (see tddChecker).
+func NewTDDRunner(git tddcheck.Git, tmpRoot string, cmdTimeout func() time.Duration) TDDChecker {
 	return &tddRunner{git: git, tmpRoot: tmpRoot, cmdTimeout: cmdTimeout}
 }
-
-// tddCmdTimeout is the daemon's `cmd.timeout` as a function, so the Runner reads
-// the value in force at each check without importing the resolver.
-type tddCmdTimeout func() (seconds int)
 
 // tddRunner adapts tddcheck.Runner to TDDChecker: one Runner per check, so the
 // call log of one check is never mixed with another's.
 type tddRunner struct {
 	git        tddcheck.Git
 	tmpRoot    string
-	cmdTimeout tddCmdTimeout
+	cmdTimeout func() time.Duration
 	mu         sync.Mutex
 }
 
@@ -241,11 +294,15 @@ func (t *tddRunner) Check(ctx context.Context, req tddcheck.Request) tddcheck.Ve
 	defer t.mu.Unlock()
 	root := t.tmpRoot
 	if root == "" {
-		root = filepath.Join(os.TempDir(), "swarmery-tddcheck")
+		root = tddTmpRoot()
 	}
 	r := &tddcheck.Runner{Git: t.git, TmpRoot: root}
 	if t.cmdTimeout != nil {
-		r.CmdTimeout = tddcheck.SuiteTimeout(t.cmdTimeout(), 0)
+		// 0 stays 0: `cmd.timeout` off means the daemon bounds nothing, and
+		// SuiteTimeout then leaves each suite its own `timeoutSeconds`. Turning the
+		// off state into a bound here would silently override a project that asked
+		// for a longer one.
+		r.CmdTimeout = t.cmdTimeout()
 	}
 	return r.Check(ctx, req)
 }

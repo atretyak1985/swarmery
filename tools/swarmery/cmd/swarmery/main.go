@@ -2861,6 +2861,17 @@ func cmdServe(args []string) error {
 	// does not set it, so without this line BranchDirtyError.Base is always "" in
 	// the running daemon and the 409 cannot qualify its own count — the field would
 	// be dead weight. Same wiring planrunSvc gets below.
+	//
+	// It is ALSO what the deterministic test-first check runs through (migration
+	// 0142, internal/tddcheck): a phase doc carrying `**TDD:** on` has its run's
+	// history checked by git and the project's own `tdd.suites` before the review
+	// and the verifier, and phaserun derives that checker from this seam plus the
+	// pool snapshot below (phaserun.tddChecker) rather than from a separate
+	// assignment here. Deliberate: the first cut DID have a separate field, nothing
+	// assigned it, and every real run of a TDD phase stamped no verdict while the
+	// gate held the phase forever. Removing this line now disables two things, and
+	// the test-first one says so on the phase (verdict `error`) instead of going
+	// quiet.
 	phaserunSvc.Git = wtMgr.Git
 	if err := phaserunSvc.HealStale(); err != nil {
 		log.Printf("warning: phaserun heal on startup: %v", err)

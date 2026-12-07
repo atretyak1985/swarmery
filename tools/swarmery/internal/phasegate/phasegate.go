@@ -87,6 +87,17 @@ const (
 	// is `fail`, because "nothing to prove" and "nothing was proven" must not
 	// arrive here as the same word (see tddcheck.VerdictNotApplicable).
 	TDDVerdictNotApplicable = "not-applicable"
+	// TDDVerdictError: the check COULD NOT RUN — an unreadable history, a temp
+	// worktree that could not be created, a daemon with no git boundary wired.
+	// It HOLDS, like a `fail` but for a different reason, and the hold says which:
+	// a failure is about the phase's commits, an error is about the check never
+	// reaching them.
+	//
+	// It exists because every one of those cases used to arrive as
+	// `not-applicable` — a passing verdict — so a phase that asked to be checked
+	// could close with no suite ever executed. Holding is the only honest answer:
+	// the doc claims test-first, and nothing confirmed it.
+	TDDVerdictError = "error"
 )
 
 // VerifyOff is the verify_mode value meaning "this doc never asked to be graded".
@@ -350,6 +361,12 @@ func (in Input) tddUnmet() (string, bool) {
 	case "":
 		return "this phase asked for the test-first check (TDD: " + in.TDDMode +
 			") and carries no verdict — the check never ran, so nothing confirms the tests came first", true
+	case TDDVerdictError:
+		// Named rather than left to the default, because the operator's move is
+		// different: nothing is wrong with the branch, something stopped the check,
+		// and the reason for that is in epic_phases.tdd_detail.
+		return "the test-first check could not run — see the phase's TDD detail for what stopped it; " +
+			"the phase is held because nothing confirms the tests came first", true
 	default:
 		return "the test-first check did not pass (TDD verdict: " + in.TDDVerdict +
 			") — see the phase's TDD detail for which check failed, on which files, and what the suite printed", true

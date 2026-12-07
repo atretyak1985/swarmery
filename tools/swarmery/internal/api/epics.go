@@ -186,7 +186,10 @@ type epicPhaseDTO struct {
 	// The deterministic test-first check (migration 0142): the doc's opt-in and
 	// the verdict git produced. TDDMode is on|off — `off`, the default, is what
 	// keeps the check invisible to every plan that never asked. TDDVerdict is
-	// pass|fail|not-applicable, null until a run has been checked; TDDDetail is
+	// pass|fail|not-applicable|error, null until a run has been checked — `error`
+	// is a check that could not RUN (an unreadable history, no temp root), which
+	// holds the phase like a failure but for a reason that is about the daemon, not
+	// the branch; TDDDetail is
 	// the {class, check, files, commit, output, suite, reason} JSON the phase view
 	// renders, null when there is none.
 	//

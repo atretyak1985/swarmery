@@ -212,9 +212,17 @@ type Service struct {
 	Review verify.Runner
 	// TDD is the DETERMINISTIC test-first check of a finished run whose doc opted
 	// in (`**TDD:** on`) — git and the project's own test suites, no agent
-	// (internal/tddcheck; NewTDDRunner is the production one). nil ⇒ not wired:
-	// every unit test's state unless it sets one, and a valid production state.
-	// Runs BEFORE the review and the verifier — see tdd.go for why.
+	// (internal/tddcheck). Runs BEFORE the review and the verifier — see tdd.go
+	// for why.
+	//
+	// An OVERRIDE, not the wiring: nil means the stage builds the production
+	// checker from this service's own Git seam (tddChecker → NewTDDRunner), so a
+	// daemon that can run git runs the check whether or not anything assigns this
+	// field. Unlike Verify and Review — both of which need a Claude session this
+	// package cannot construct — this check needs nothing the service does not
+	// already hold, and making it depend on a remembered assignment is what left
+	// the first cut stamping no verdict at all on every real run. Tests set it to
+	// observe the stage without a git fixture.
 	TDD TDDChecker
 	// ReviewDecisions opens the operator decision a review cycle that could not
 	// settle on its own asks for — an incomplete review, or one still failing
