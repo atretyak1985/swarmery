@@ -183,3 +183,19 @@ export function hasReviewFindings(phase: FindingsPhase): boolean {
 export function showsReviewTab(phase: LandingPhase & FindingsPhase): boolean {
   return hasReviewTab(phase) || hasReviewFindings(phase);
 }
+
+/** The fields isLandingInFlight reads. */
+export type InFlightPhase = LandingPhase &
+  Pick<EpicPhase, 'checkboxesDone' | 'checkboxesTotal' | 'landOpen' | 'manualOpen'>;
+
+/** Whether a phase's own work is finished and its change request is open or
+ * merged: every criterion a run closes is ticked (only `[LAND]` and `[MANUAL]`
+ * may be open) — the same rule the daemon's settle applies. Such a phase has
+ * nothing to run; a run would only re-cut the branch its change request is
+ * built from. */
+export function isLandingInFlight(phase: InFlightPhase): boolean {
+  const state = stateOf(phase);
+  if (state !== 'pr_open' && state !== 'merged') return false;
+  if (phase.checkboxesTotal <= 0) return false;
+  return phase.checkboxesDone + phase.landOpen + phase.manualOpen >= phase.checkboxesTotal;
+}

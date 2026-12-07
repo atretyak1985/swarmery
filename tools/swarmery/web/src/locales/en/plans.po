@@ -1007,6 +1007,10 @@ msgstr "cheap to change"
 msgid "Check first"
 msgstr "Check first"
 
+#: src/pages/plans/MergeCheck.tsx
+msgid "Check now"
+msgstr "Check now"
+
 #: src/pages/plans/LandingStatus.tsx
 msgid "checked {checkedAgo}"
 msgstr "checked {checkedAgo}"
@@ -1014,6 +1018,10 @@ msgstr "checked {checkedAgo}"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Checked automatically"
 msgstr "Checked automatically"
+
+#: src/pages/plans/MergeCheck.tsx
+msgid "Checking…"
+msgstr "Checking…"
 
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Checks"
@@ -2949,6 +2957,7 @@ msgid "read from each phase doc's Status line, which the run sets when it starts
 msgstr "read from each phase doc's Status line, which the run sets when it starts a phase"
 
 #: src/pages/plans/LandingStatus.tsx
+#: src/pages/plans/MergeCheck.tsx
 msgid "read the change request's status from the code host now"
 msgstr "read the change request's status from the code host now"
 
@@ -3668,6 +3677,7 @@ msgid "status"
 msgstr "status"
 
 #: src/pages/plans/LandingStatus.tsx
+#: src/pages/plans/phaseStateCopy.ts
 msgid "status not read yet"
 msgstr "status not read yet"
 

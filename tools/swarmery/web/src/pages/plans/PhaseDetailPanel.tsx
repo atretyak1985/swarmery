@@ -20,6 +20,7 @@ import { CriterionLint } from './CriterionLint';
 import { ForecastStory } from './ForecastStory';
 import { ForecastSection, forecastsOf, RailSection } from './ForecastVsActual';
 import { LandCriterionAction } from './LandCriterionAction';
+import { isLandingInFlight } from './landingModel';
 import { runSpan, STAGE_TONE } from './PhaseLedger';
 import {
   phaseCost,
@@ -267,10 +268,15 @@ export function PhaseDetailPanel({
       : depsUnmet.length > 0
         ? t`waiting on phase ${waitingOn}`
         : t`run this phase headlessly in an isolated worktree`;
+  // A phase whose own work is finished and whose change request is open or
+  // merged has nothing left to run: what remains is the merge (PhaseStateBlock
+  // offers it) and the criteria landing closes. A run here would only re-cut
+  // the branch the change request is built from.
+  const landingInFlight = isLandingInFlight(phase);
   // The card's ONE primary action (1d): Cancel while live, Run/Retry until done.
   const primary = running
     ? { label: t`Cancel`, onClick: onCancelRun, disabled: runBusy !== null }
-    : status !== 'done'
+    : status !== 'done' && !landingInFlight
       ? {
           label:
             runBusy === phase.id ? '…' : isUnresolvedOutcome(phase.runOutcome) ? t`Retry run` : t`Run phase`,
@@ -435,7 +441,7 @@ export function PhaseDetailPanel({
         onRunPhase={onRunPhase ?? null}
       />
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        {status !== 'done' && !running && (
+        {status !== 'done' && !running && !landingInFlight && (
           <>
             <PhaseRunModelPicker value={phaseRunModel} onChange={onPhaseRunModel} disabled={runBusy !== null || planRunning} />
             <PhaseRunEffortPicker value={phaseRunEffort} onChange={onPhaseRunEffort} disabled={runBusy !== null || planRunning} />
