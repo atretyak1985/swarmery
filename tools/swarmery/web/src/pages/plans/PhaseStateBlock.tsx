@@ -53,6 +53,17 @@ const BLOCKER_TONE: Record<string, RowTone> = {
   'not-pushed': 'warn',
 };
 
+/** The "why it is stuck" panel's surface: a tinted fill and a left accent bar
+ *  in the blocker's tone, so the headline answer reads as the block's focus
+ *  rather than one more section of equal weight. Literal class strings so
+ *  Tailwind's scanner sees every one. */
+const BLOCKER_SURFACE: Record<RowTone, string> = {
+  success: 'border-green/30 border-l-green bg-green/[0.06]',
+  danger: 'border-red/30 border-l-red bg-red/[0.07]',
+  warn: 'border-amber/30 border-l-amber bg-amber/[0.07]',
+  neutral: 'border-line-strong border-l-ink-faint bg-surface2',
+};
+
 const VERDICT_TONE: Record<PhaseVerifyVerdict | '', RowTone> = {
   pass: 'success',
   fail: 'danger',
@@ -268,8 +279,8 @@ export function PhaseStateBlock({
     ) : null;
 
   return (
-    <section aria-label={t`phase state`} className="mb-5 space-y-4 rounded-lg border border-line bg-surface/40 px-3 py-3">
-      <div>
+    <section aria-label={t`phase state`} className="mb-5 space-y-4 rounded-lg border border-line-strong bg-surface px-3 py-3">
+      <div data-testid="state-why" className={`rounded-md border border-l-[3px] px-3 py-2.5 ${BLOCKER_SURFACE[tone]}`}>
         <h3 className="font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
           <Trans>Why it is stuck</Trans>
         </h3>
