@@ -200,8 +200,11 @@ func TestResourcePoolSettingsGetListsEveryKey(t *testing.T) {
 	if s.Machine != (resourceMachineDTO{NumCPU: 8, RAMMB: 16384}) {
 		t.Errorf("machine = %+v", s.Machine)
 	}
-	if len(s.Values) != 16 || len(poolcfg.Keys()) != 16 {
-		t.Fatalf("values = %d, keys = %d, want 16", len(s.Values), len(poolcfg.Keys()))
+	// Every key poolcfg declares, in its order — derived rather than a literal,
+	// because the literal only ever says "a kind was added" and this assertion is
+	// about the ENDPOINT echoing the key set, not about how large that set is.
+	if len(poolcfg.Keys()) == 0 || len(s.Values) != len(poolcfg.Keys()) {
+		t.Fatalf("values = %d, keys = %d, want the same non-zero count", len(s.Values), len(poolcfg.Keys()))
 	}
 	for i, k := range poolcfg.Keys() {
 		v := s.Values[i]
