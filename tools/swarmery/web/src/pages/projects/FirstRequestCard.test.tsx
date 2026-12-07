@@ -54,7 +54,9 @@ describe('FirstRequestView', () => {
     render(<FirstRequestView data={payload()} />);
     expect(screen.queryByTestId('first-request-seg-skills')).toBeNull(); // 0 → no segment
     const md = screen.getByTestId('first-request-seg-claudeMd');
-    expect(md.style.width).toBe(`${String((6_000 / 58_000) * 100)}%`);
+    // jsdom ≥ 31 serialises style.width to 4 decimals, so compare the number, not the string.
+    expect(md.style.width).toMatch(/%$/);
+    expect(Number.parseFloat(md.style.width)).toBeCloseTo((6_000 / 58_000) * 100, 3);
     expect(screen.getByTestId('first-request-part-skills').textContent).toBe('~0'); // still in the legend
   });
 
