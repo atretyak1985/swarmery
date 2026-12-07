@@ -24,11 +24,11 @@ func ticked() Input {
 // Everything else behaves exactly as it did before the condition existed.
 func TestCheckTDDCondition(t *testing.T) {
 	for _, tc := range []struct {
-		name      string
-		mode      string
-		verdict   string
+		name       string
+		mode       string
+		verdict    string
 		dispatched bool
-		wantState string
+		wantState  string
 	}{
 		{"off and never checked", TDDOff, "", true, StateComplete},
 		{"off with a failing verdict is not held", TDDOff, TDDVerdictFail, true, StateComplete},

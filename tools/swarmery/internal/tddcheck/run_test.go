@@ -261,8 +261,8 @@ func TestCheckAllowedPathChangedPasses(t *testing.T) {
 	rec := &recorder{exits: map[string]int{"go@red": 1, "go@green": 0}}
 	v := newRunner(t, rec).Check(context.Background(), Request{
 		RepoRoot: f.root, Base: f.base, Head: "run",
-		Suites:   []Suite{goSuite()},
-		Allow:    []string{"internal/app/app_test.go"},
+		Suites: []Suite{goSuite()},
+		Allow:  []string{"internal/app/app_test.go"},
 	})
 	if !v.Pass || v.Verdict != VerdictPass {
 		t.Fatalf("verdict = %+v, want pass", v)
