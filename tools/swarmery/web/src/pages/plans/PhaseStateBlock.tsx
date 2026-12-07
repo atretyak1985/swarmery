@@ -4,57 +4,44 @@
 // "why it did not move" diagnosis window — with the one answer
 // GET …/phases/{id}/state already derives (Go internal/phasestate).
 //
-// A decision-open blocker renders its question as the reason and the options as
-// a choice under a "Pick an answer" prompt, each with what it does to the
-// branch, a note (an agent-declared stop's own answer), and one submit — right
-// here, no modal: answering IS the confirmation (usePhaseDecisionAnswer, the
-// same form Needs you answers with). Or — a plan
-// decision, which carries no options — a link to its planning turn; every
-// other confirmable action (run, retry, push-pr, open-pr, close-phase) opens
-// PhaseActionModal. merge-pr is a link off the dashboard, manual-tick just
-// switches to the Criteria tab, and wait is a disabled control naming what it
-// waits on next to it, not only by color. branch-conflict additionally always
-// offers "Delete branch" (DELETE …/phases/{id}/branch) next to whatever next
-// offers, since the daemon never models a delete action. Run branches stranded
-// under a phase id no row has any more are listed under it (OrphanBranches).
-// An access-missing blocker (restore-access) renders RestoreAccessPanel: the
-// steps a human does themself, each marked on its own, with Retry disabled and
-// the steps left named until the daemon hands back `retry` (plan phase 8).
+// The next action is PhaseNextAction (plan phase 9): for every blocker code
+// exactly one primary control — an enabled action, or a named wait with a link
+// to what it waits on — the same control the phase ledger's row offers. Beside
+// it, never instead of it, the secondary ways out: "Delete branch" on a
+// branch-conflict (DELETE …/phases/{id}/branch — the daemon never models a
+// delete action), "Find PR" while the work is pushed or in review (POST
+// …/landing/refresh, SC-20), and "Skip phase" (POST …/skip) in every state
+// but running, done and skipped. An answer's rerun that did not start says why
+// in one line under the controls. Run branches stranded under a phase id no
+// row has any more are listed under it (OrphanBranches).
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { deletePhaseRunBranch } from '../../api';
-import { answerPhaseDecision } from '../../api/guard';
-import type { EpicPhase, PhaseStateOption, PhaseVerifyVerdict, ProviderTerms, Session } from '../../api/types';
+import type { EpicPhase, PhaseDecisionRerun, PhaseVerifyVerdict, ProviderTerms, Session } from '../../api/types';
 import { usePhaseState } from '../../api/phaseState';
-import { DecisionCard } from '../../components/place/DecisionCard';
 import { Loading } from '../../components/ui';
 import { fmtAgo } from '../../lib/format';
-import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
-import { isConfirmableAction, PhaseActionModal } from './PhaseActionModal';
-import { isSameOriginPath } from './PhaseCard';
 import { NEUTRAL_TERMS } from './landingModel';
 import { OrphanBranches } from './OrphanBranches';
 import { phaseRuns } from './phaseLedgerModel';
 import { RunRow, runSpan } from './PhaseLedger';
-import { RestoreAccessPanel } from './RestoreAccessPanel';
-import {
-  actionLabel,
-  blockerShortLabel,
-  blockerTitle,
-  isRunNote,
-  paramNum,
-  paramStr,
-  waitText,
-} from './phaseStateCopy';
-import type { PhaseDetailTab } from './plansTarget';
+import { FindPrButton, PhaseNextAction } from './PhaseNextAction';
+import { blockerShortLabel, blockerTitle, isRunNote, paramNum, paramStr, rerunText } from './phaseStateCopy';
 import { ReviewFindings } from './ReviewFindings';
-import { DECISION_NOTE_MAX, isStopDecision, PHASE_ANSWER_ID, usePhaseDecisionAnswer } from './usePhaseDecisionAnswer';
+import { SkipPhaseButton } from './SkipPhaseButton';
+import { PHASE_ANSWER_ID } from './usePhaseDecisionAnswer';
 import { DOT, Row, type RowTone } from './ReviewStateLedger';
 import { VerifyVerdictChip } from './VerifyVerdictChip';
+
+/** Where "Skip phase" is offered: not while it runs, and not once settled. */
+const NO_SKIP: ReadonlySet<string> = new Set(['running', 'done', 'skipped']);
+
+/** Where "Find PR" is offered: the work is pushed, or a change request is open. */
+const FIND_PR: ReadonlySet<string> = new Set(['not-pushed', 'pr-open']);
 
 const BLOCKER_TONE: Record<string, RowTone> = {
   done: 'success',
@@ -75,66 +62,6 @@ const VERDICT_TONE: Record<PhaseVerifyVerdict | '', RowTone> = {
 
 function verdictStatus(v: PhaseVerifyVerdict | '', detail: string): JSX.Element {
   return <VerifyVerdictChip verdict={v === '' ? null : v} detail={detail === '' ? null : detail} />;
-}
-
-/** The decision as a choice: a prompt, its options with what each does to the
- *  branch, a note (an agent-declared stop's own answer goes there), and one
- *  submit. Picking IS the confirmation, so this never opens a modal. The form is
- *  usePhaseDecisionAnswer's, the same one Needs you answers with. */
-function DecisionAnswer({
-  taskId,
-  phaseId,
-  decisionId,
-  options,
-  allowOwn,
-  trigger,
-  onAnswered,
-}: {
-  taskId: number;
-  phaseId: number;
-  decisionId: string;
-  options: readonly PhaseStateOption[];
-  /** An agent-declared stop: offer an answer of the operator's own. */
-  allowOwn: boolean;
-  /** The stop's trigger, beside the decision id. */
-  trigger: string | null;
-  onAnswered: () => void;
-}): JSX.Element {
-  const { t } = useLingui();
-  const form = usePhaseDecisionAnswer(options, allowOwn);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = (): void => {
-    const payload = form.payload;
-    if (payload === null) return;
-    setBusy(true);
-    setError(null);
-    answerPhaseDecision(taskId, phaseId, decisionId, payload.option, payload.note)
-      .then(() => onAnswered())
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setBusy(false));
-  };
-  return (
-    <div className="w-full [&>div:first-child]:mt-0">
-      <DecisionCard
-        gate
-        kind={decisionId}
-        {...(trigger === null ? {} : { meta: trigger })}
-        title={t`Pick an answer`}
-        options={form.choices}
-        picked={form.picked}
-        onPick={form.pick}
-        note={{ value: form.note, onChange: form.setNote, placeholder: form.notePlaceholder, maxLength: DECISION_NOTE_MAX }}
-        primary={{ label: t`Answer`, onClick: submit, disabled: busy || form.payload === null }}
-        primaryKey={false}
-      />
-      {error !== null && (
-        <p role="alert" className="mt-1.5 font-mono text-[10.5px] text-red">
-          {error}
-        </p>
-      )}
-    </div>
-  );
 }
 
 /** Discard a branch-conflict blocker's dirty run branch outright — the "work
@@ -242,12 +169,19 @@ export interface PhaseStateBlockProps {
   terms: ProviderTerms | null;
   checksOpen: boolean;
   onChecksOpenChange: (open: boolean) => void;
-  onTab: (tab: PhaseDetailTab) => void;
   /** Fires the phase's existing run/retry flow (the header's run button). */
   onRun: () => void;
+  /** The header's run gate (a whole-plan run, an inactive plan): Run waits too. */
+  runDisabled?: boolean;
   /** The phase/plan data outside `/state` (doc, landing, review blocks) —
    *  refetch it too after anything this block changes. */
   onDocChanged: () => void;
+  /** Another phase of the plan by seq — a dependency's link. */
+  phaseHref?: ((seq: number) => string) | null;
+  /** The plan's phases, so a dependency offers its own action. */
+  planPhases?: readonly EpicPhase[];
+  /** Start another phase's run (a dependency's Run). */
+  onRunPhase?: ((phaseId: number) => void) | null;
 }
 
 export function PhaseStateBlock({
@@ -259,14 +193,19 @@ export function PhaseStateBlock({
   terms,
   checksOpen,
   onChecksOpenChange,
-  onTab,
   onRun,
+  runDisabled = false,
   onDocChanged,
+  phaseHref = null,
+  planPhases = [],
+  onRunPhase = null,
 }: PhaseStateBlockProps): JSX.Element {
   const { t } = useLingui();
   const sessionHref = useSessionHref();
   const { state, loading, error, refetch } = usePhaseState(taskId, phaseId);
-  const [actionOpen, setActionOpen] = useState(false);
+  // An answer's rerun that did not start, said once under the controls — kept
+  // here because the answer moves the state on and unmounts the form.
+  const [rerun, setRerun] = useState<{ phaseId: number; text: string } | null>(null);
   const t2 = terms ?? NEUTRAL_TERMS;
   const changed = (): void => {
     refetch();
@@ -285,133 +224,32 @@ export function PhaseStateBlock({
     );
   }
 
-  const { blocker, next, others, story, checks } = state;
+  const { blocker, others, story, checks } = state;
   const tone = BLOCKER_TONE[blocker.code] ?? 'neutral';
-  const decisionId = blocker.code === 'decision-open' ? paramStr(blocker.params, 'decisionId') : null;
-  const accessDecisionId = blocker.code === 'access-missing' ? paramStr(blocker.params, 'decisionId') : null;
-  const ownAnswer = isStopDecision(blocker);
-  const trigger = paramStr(blocker.params, 'trigger');
   const runs = phaseRuns(sessions, phase.id);
   const lastRun = runs.at(-1);
   const hasReviewDetail =
     (phase.reviewBlocks?.length ?? 0) > 0 || phase.legacyReview === true || (phase.reviewHold ?? '') !== '' || phase.reviewDecision != null;
 
-  const nextControl = ((): JSX.Element | null => {
-    if (accessDecisionId !== null && next?.id === 'restore-access') {
-      const options = next.options ?? [];
-      return (
-        <RestoreAccessPanel
-          taskId={taskId}
-          phaseId={phaseId}
-          decisionId={accessDecisionId}
-          reason={paramStr(blocker.params, 'question')}
-          needs={next.needs ?? []}
-          terms={terms}
-          answerOtherwise={
-            options.length > 0 ? (
-              <DecisionAnswer
-                taskId={taskId}
-                phaseId={phaseId}
-                decisionId={accessDecisionId}
-                options={options}
-                allowOwn={ownAnswer}
-                trigger={trigger}
-                onAnswered={changed}
-              />
-            ) : null
-          }
-          onChanged={changed}
-        />
-      );
-    }
-    if (decisionId !== null) {
-      const options = next?.options ?? [];
-      if (options.length > 0) {
-        return (
-          <DecisionAnswer
-            key={decisionId}
-            taskId={taskId}
-            phaseId={phaseId}
-            decisionId={decisionId}
-            options={options}
-            allowOwn={ownAnswer}
-            trigger={trigger}
-            onAnswered={changed}
-          />
-        );
-      }
-      // A plan decision carries no inline options — it is taken on its
-      // planning turn, not answered here. `href` is a same-origin dashboard
-      // path (phasegate.PlanningTurnLink), never an absolute URL, so safeHref
-      // (which rejects relative paths) would always say no link — this is
-      // the same same-origin check PhaseCard's DecisionHoldNote uses for the
-      // identical href.
-      if (next?.href !== undefined && isSameOriginPath(next.href)) {
-        return (
-          <a href={next.href} className="rounded border border-brand/60 px-2.5 py-1 font-mono text-[11px] text-brand hover:underline">
-            {t`Answer on the planning page`} →
-          </a>
-        );
-      }
-      return null;
-    }
-    if (next === null) return null;
-    if (next.id === 'wait') {
-      return (
-        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-dim">
-          <button type="button" disabled aria-disabled className="cursor-default rounded border border-line px-2.5 py-1 opacity-50">
-            {actionLabel(next.id, t2)}
-          </button>
-          {next.waitingFor !== undefined && <span>{waitText(next.waitingFor.code)}</span>}
-        </span>
-      );
-    }
-    if (next.id === 'merge-pr') {
-      const href = safeHref(next.href);
-      return (
-        <span className="inline-flex items-center gap-1.5">
-          <a
-            href={href ?? undefined}
-            target="_blank"
-            rel="noreferrer"
-            aria-disabled={!next.enabled}
-            className={`rounded border border-brand/60 px-2.5 py-1 font-mono text-[11px] text-brand hover:underline ${next.enabled ? '' : 'opacity-60'}`}
-          >
-            {actionLabel(next.id, t2)} ↗
-          </a>
-          {!next.enabled && next.waitingFor !== undefined && (
-            <span className="font-mono text-[11px] text-ink-dim">{waitText(next.waitingFor.code)}</span>
-          )}
-        </span>
-      );
-    }
-    if (next.id === 'manual-tick') {
-      return (
-        <button type="button" onClick={() => onTab('criteria')} className="rounded border border-brand/60 px-2.5 py-1 font-mono text-[11px] text-brand">
-          {actionLabel(next.id, t2)}
-        </button>
-      );
-    }
-    if (isConfirmableAction(next.id)) {
-      return (
-        <span className="inline-flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={!next.enabled}
-            aria-disabled={!next.enabled}
-            onClick={() => setActionOpen(true)}
-            className="cursor-pointer rounded border border-brand/60 px-2.5 py-1 font-mono text-[11px] text-brand disabled:cursor-default disabled:opacity-50"
-          >
-            {actionLabel(next.id, t2)}
-          </button>
-          {!next.enabled && next.waitingFor !== undefined && (
-            <span className="font-mono text-[11px] text-ink-dim">{waitText(next.waitingFor.code)}</span>
-          )}
-        </span>
-      );
-    }
-    return null;
-  })();
+  const nextControl = (
+    <PhaseNextAction
+      taskId={taskId}
+      phase={phase}
+      state={state}
+      terms={terms}
+      onRun={onRun}
+      runDisabled={runDisabled}
+      onChanged={changed}
+      onRerun={(r: PhaseDecisionRerun | null) => {
+        const text = r === null ? null : rerunText(r);
+        setRerun(text === null ? null : { phaseId, text });
+      }}
+      phaseHref={phaseHref}
+      planPhases={planPhases}
+      onRunPhase={onRunPhase}
+    />
+  );
+  const rerunNote = rerun !== null && rerun.phaseId === phaseId ? rerun.text : null;
 
   // branch-conflict's "work you don't want" secondary path — never routed
   // through `next` (the daemon only ever offers push-pr/retry for it), so it
@@ -449,13 +287,18 @@ export function PhaseStateBlock({
             </span>
           ))}
         </div>
-        {(nextControl !== null || deleteBranchControl !== null) && (
-          // The banner and the head's "answer it" scroll here and focus the first
-          // control (focusPhaseAnswer).
-          <div id={PHASE_ANSWER_ID} className="mt-2 flex flex-wrap items-center gap-2">
-            {nextControl}
-            {deleteBranchControl}
-          </div>
+        {/* The banner and the head's "answer it" scroll here and focus the first
+            control (focusPhaseAnswer). */}
+        <div id={PHASE_ANSWER_ID} className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
+          {nextControl}
+          {deleteBranchControl}
+          {FIND_PR.has(blocker.code) && <FindPrButton taskId={taskId} phaseId={phaseId} terms={terms} onFound={changed} />}
+          {!NO_SKIP.has(blocker.code) && <SkipPhaseButton taskId={taskId} phaseId={phaseId} onSkipped={changed} />}
+        </div>
+        {rerunNote !== null && (
+          <p role="status" className="mt-1.5 font-mono text-[11px] text-amber">
+            {rerunNote}
+          </p>
         )}
       </div>
 
@@ -534,17 +377,6 @@ export function PhaseStateBlock({
 
       <OrphanBranches taskId={taskId} phaseId={phaseId} />
 
-      {actionOpen && next !== null && isConfirmableAction(next.id) && (
-        <PhaseActionModal
-          actionId={next.id}
-          taskId={taskId}
-          phaseId={phaseId}
-          terms={terms}
-          onRun={onRun}
-          onClose={() => setActionOpen(false)}
-          onChanged={changed}
-        />
-      )}
     </section>
   );
 }

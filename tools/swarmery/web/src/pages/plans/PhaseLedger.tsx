@@ -1,16 +1,25 @@
 // The phase ledger (handoff §6): one line per phase, in the design's grid, so a
 // plan's state reads top to bottom. A line opens the phase's own page, where its runs,
 // criteria and every action it offers live. The criteria column counts ticked of all
-// acceptance criteria and links to them. The last column carries the one action the
-// line needs now (LedgerAction): run or retry, stop, answer, tick, verify again, write
-// the report, or the green link to a landed phase's report. A phase whose criteria are
-// all ticked never offers a run: what it lacks is a verdict or a report, not work. What
-// a run started now will use is on the plan's
-// metadata line, above the ledger.
+// acceptance criteria and links to them.
+//
+// The last column carries the one action the line needs now — THE SAME action the
+// phase's state block offers (plan phase 9, SC-19): each open phase's state is read
+// (usePhaseStates, bounded and coalesced) and rendered by PhaseNextAction in its
+// compact form. An action that needs room — a decision's answer, the access steps,
+// the [MANUAL] checklist, a reopen reason — unfolds under its own line, in place:
+// answering never navigates. A line whose state has not loaded (or is done) keeps the
+// epic DTO's own answer (LedgerAction): run or retry, stop, answer, tick, verify
+// again, write the report, or the green link to a landed phase's report. A phase whose
+// criteria are all ticked never offers a run: what it lacks is a verdict or a report,
+// not work. What a run started now will use is on the plan's metadata line, above the
+// ledger.
 
 import { Trans, useLingui } from '@lingui/react/macro';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { Epic, EpicPhase, ProviderTerms, Session, TerminalSession } from '../../api/types';
+import { usePhaseStates } from '../../api/phaseState';
+import type { Epic, EpicPhase, PhaseState, ProviderTerms, Session, TerminalSession } from '../../api/types';
 import { StateGlyph } from '../../components/place/StateGlyph';
 import type { OffPlanBand } from '../../lib/offPlan';
 import { fmtElapsed } from '../../lib/format';
@@ -32,6 +41,8 @@ import {
   type PhaseStage,
 } from './phaseLedgerModel';
 import { fmtSpent, phaseAnswerTab, phaseNeedsYou, phasesLanded, phaseStatus, type PhaseStatus } from './planModel';
+import { answerPanelKind, PhaseAnswerPanel, PhaseNextAction, type PhaseNextActionProps } from './PhaseNextAction';
+import { rerunText } from './phaseStateCopy';
 import type { PhaseDetailTab } from './plansTarget';
 import { TerminalBadge } from './TerminalBadge';
 import { reverifyAction, type Reverify } from './useReverify';
@@ -317,6 +328,38 @@ function LedgerAction({
   );
 }
 
+/** A line's action from its state: the state block's own control, compact; a live
+ *  run keeps its stop beside the wait. */
+function StateAction({
+  props,
+  controls,
+}: {
+  props: PhaseNextActionProps;
+  controls: LedgerRunControls;
+}): JSX.Element {
+  const { t } = useLingui();
+  const running = props.state.blocker.code === 'running';
+  return (
+    <span className="flex flex-col items-end gap-0.5">
+      <span className="flex items-center gap-1">
+        <PhaseNextAction {...props} />
+        {running && (
+          <button
+            type="button"
+            aria-label={t`stop`}
+            data-tip={t`stop this phase's run`}
+            disabled={controls.runBusy !== null}
+            onClick={() => controls.onCancelRun(props.phase.id)}
+            className={`${PILL} border-red/50 text-red hover:bg-red/10`}
+          >
+            {controls.runBusy === props.phase.id ? '…' : '■'}
+          </button>
+        )}
+      </span>
+    </span>
+  );
+}
+
 /** Which phases this one waits for: a landed one in green, an open one faint. */
 function DependsOn({ deps, resolvedSeqs }: { deps: readonly number[]; resolvedSeqs: Set<number> }): JSX.Element {
   const { t } = useLingui();
@@ -403,6 +446,29 @@ export function PhaseLedger({
   const total = epic.phases.length;
   const landed = phasesLanded(epic, resolvedSeqs);
 
+  // The state of every phase that can still move — the one answer each row's
+  // action comes from. A finished phase (or a plan that is not active) needs none.
+  const open = epic.status === 'active' ? epic.phases.filter((p) => phaseStatus(p, resolvedSeqs) !== 'done') : [];
+  const { states, refetch } = usePhaseStates(
+    epic.taskId,
+    open.map((p) => p.id),
+  );
+  // One line unfolded at a time: its answer, under it.
+  const [unfolded, setUnfolded] = useState<number | null>(null);
+  // An answer's rerun that did not start, one line under its row.
+  const [notes, setNotes] = useState<ReadonlyMap<number, string>>(new Map());
+  const note = (phaseId: number, text: string | null): void =>
+    setNotes((prev) => {
+      const next = new Map(prev);
+      if (text === null) next.delete(phaseId);
+      else next.set(phaseId, text);
+      return next;
+    });
+  const rowState = (p: EpicPhase): PhaseState | null => {
+    const st = states.get(p.id);
+    return st !== undefined && st.blocker.code !== 'done' ? st : null;
+  };
+
   return (
     <div>
       <div className="flex items-baseline gap-2 font-mono text-[10px] leading-[normal] text-ink-faint">
@@ -440,6 +506,27 @@ export function PhaseLedger({
           const elapsed = p.runStartedAt === null ? '' : fmtElapsed(p.runStartedAt, now);
           const seq = String(p.seq);
           const name = p.name;
+          const st = rowState(p);
+          const actionProps: PhaseNextActionProps | null =
+            st === null
+              ? null
+              : {
+                  taskId: epic.taskId,
+                  phase: p,
+                  state: st,
+                  terms,
+                  onRun: () => controls.onRun(p.id),
+                  runDisabled: controls.runBusy !== null || controls.planRunning,
+                  onChanged: () => refetch(p.id),
+                  onRerun: (r) => note(p.id, r === null ? null : rerunText(r)),
+                  phaseHref: (to) => phaseHref(to, 'story'),
+                  planPhases: epic.phases,
+                  onRunPhase: controls.onRun,
+                  compact: true,
+                  open: unfolded === p.id,
+                  onToggle: () => setUnfolded((cur) => (cur === p.id ? null : p.id)),
+                };
+          const rowNote = notes.get(p.id);
           return (
             <li key={p.id}>
               {/* The whole row opens the phase; the name is its link, for the keyboard and
@@ -479,17 +566,32 @@ export function PhaseLedger({
                 <StageLabel stage={phaseStage(p, status)} />
                 <CostCell cost={costs[i] ?? null} maxCost={maxCost} band={phaseCostBand(p)} />
                 <CriteriaCell phase={p} href={phaseHref(p.seq, 'criteria')} />
-                <span className="flex justify-end">
-                  <LedgerAction
-                    phase={p}
-                    status={status}
-                    depsUnmet={depsUnmet}
-                    active={epic.status === 'active'}
-                    controls={controls}
-                    phaseHref={phaseHref}
-                  />
+                {/* The action is a control of its own: using it does not open the phase. */}
+                <span className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+                  {actionProps !== null ? (
+                    <StateAction props={actionProps} controls={controls} />
+                  ) : (
+                    <LedgerAction
+                      phase={p}
+                      status={status}
+                      depsUnmet={depsUnmet}
+                      active={epic.status === 'active'}
+                      controls={controls}
+                      phaseHref={phaseHref}
+                    />
+                  )}
                 </span>
               </div>
+              {actionProps !== null && unfolded === p.id && answerPanelKind(actionProps.state) !== null && (
+                <div data-testid="ledger-answer" className="border-b border-line py-3 pr-1 pl-[52px]">
+                  <PhaseAnswerPanel {...actionProps} />
+                </div>
+              )}
+              {rowNote !== undefined && (
+                <p role="status" className="border-b border-line py-1.5 pl-[52px] font-mono text-[11px] text-amber">
+                  {rowNote}
+                </p>
+              )}
             </li>
           );
         })}

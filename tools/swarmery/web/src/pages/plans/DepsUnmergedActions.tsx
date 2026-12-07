@@ -15,7 +15,7 @@ import { landPhase } from '../../api';
 import type { EpicPhase, ProviderTerms } from '../../api/types';
 import { safeHref } from '../../lib/safeHref';
 import { branchToPhaseId, prLinkText } from './landingModel';
-import { LandFailure } from './PhaseReview';
+import { LandFailure } from './LandFailure';
 
 export interface DepsUnmergedActionsProps {
   taskId: number;

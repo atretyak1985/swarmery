@@ -4337,19 +4337,64 @@ export type PhaseStateBlockerCode =
   | 'pr-open'
   | 'manual-open'
   | 'not-started'
-  | 'done';
+  | 'done'
+  /** The operator skipped the phase (`Status: Skipped`): the only blocker, no
+   *  action — reopen undoes it. Sent by a daemon with POST …/skip. */
+  | 'skipped';
 
 export type PhaseStateActionId =
   | 'run'
   | 'retry'
   | 'answer-decision'
   | 'restore-access'
+  /** Push the run branch AND open its change request — one land {action:"pr"}. */
   | 'push-pr'
+  /** The open change request's checks failed: land {action:"return",
+   *  reason:"ci-failure"} sends the phase back to its agent on the same branch. */
+  | 'return-ci'
   | 'open-pr'
   | 'merge-pr'
   | 'close-phase'
   | 'manual-tick'
   | 'wait';
+
+/** One dependency a `deps` blocker waits on (Go phasestate.Dep), with that
+ *  dependency's own blocker `code` and `next` action id — depth 1. `code`/`next`
+ *  are '' when it could not be expanded (no phase id). */
+export interface PhaseStateDep {
+  kind: 'dep-incomplete' | 'dep-unmerged' | string;
+  summary: string;
+  branch?: string;
+  commitsAhead?: number;
+  /** The dependency's epic_phases id; absent when unknown. */
+  phaseId?: number;
+  seq: number;
+  name: string;
+  code: PhaseStateBlockerCode | '';
+  next: PhaseStateActionId | '';
+}
+
+/** What an answer's rerun did (POST …/decisions/{id} {rerun:true}): started with
+ *  the run's session, or not, with a code (`not-needed`, `not-attached`,
+ *  `state-unreadable`, or the run endpoint's own refusal code such as
+ *  `no-free-run-slot`) and the daemon's sentence. The answer is recorded either way. */
+export interface PhaseDecisionRerun {
+  started: boolean;
+  sessionUuid?: string;
+  code?: string;
+  message?: string;
+}
+
+/** POST …/skip's `dependents` answer (D-5): the dependents may start as if the
+ *  phase were done, or are skipped with it. */
+export type PhaseSkipDependents = 'release' | 'skip-too';
+
+/** One phase a skip touched, or a dependent the 409 `dependents-required` lists. */
+export interface PhaseSkipRef {
+  phaseId: number;
+  seq: number;
+  name: string;
+}
 
 export type PhaseStateWaitCode = 'executor-running' | 'settling' | 'ci-pending';
 
@@ -5477,13 +5522,15 @@ export interface WorktreesResponse {
 /** The provider vocabulary under the name the project VCS endpoint uses. */
 export type VcsTerms = ProviderTerms;
 
-/** Body of POST /api/epics/{taskId}/phases/{phaseId}/land. `return` (send the
- *  phase back to its agent with the reviewer's feedback) is served by a later
- *  phase; until then the daemon answers it 400. */
+/** Body of POST /api/epics/{taskId}/phases/{phaseId}/land. `return` sends the
+ *  phase back to its agent with the reviewer's feedback; `reason: "ci-failure"`
+ *  (the state's return-ci) may leave the feedback out — the daemon writes the
+ *  standard red-CI note naming the change request. */
 export type PhaseLandRequest =
   | { action: 'push' }
   | { action: 'pr'; draft?: boolean }
-  | { action: 'return'; feedback: string };
+  | { action: 'return'; feedback: string }
+  | { action: 'return'; reason: 'ci-failure'; feedback?: string };
 
 /** 200 of POST …/land — mirrors the land handler's response. */
 export interface PhaseLandResponse {

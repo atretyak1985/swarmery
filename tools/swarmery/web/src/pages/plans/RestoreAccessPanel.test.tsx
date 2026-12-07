@@ -213,7 +213,6 @@ function renderBlock(state: PhaseState): void {
     terms: null,
     checksOpen: false,
     onChecksOpenChange: vi.fn(),
-    onTab: vi.fn(),
     onRun: vi.fn(),
     onDocChanged: vi.fn(),
   };
@@ -261,9 +260,9 @@ describe('PhaseStateBlock — access-missing', () => {
     // An access stop is an agent-declared stop: an answer of its own is offered too.
     expect(screen.getByRole('radio', { name: /^My own answer/ })).toBeTruthy();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^Answer: Skip the database step/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Answer and rerun: Skip the database step/ }));
     });
-    expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-3', 'skip-db', '');
+    expect(mocks.answerPhaseDecision).toHaveBeenCalledWith(9, 7, 'D-3', 'skip-db', '', true);
   });
 
   it('once the daemon hands back retry, the ordinary enabled Retry replaces the checklist', () => {
@@ -275,8 +274,8 @@ describe('PhaseStateBlock — access-missing', () => {
       checks,
     });
     expect(screen.queryByTestId('restore-access')).toBeNull();
-    const retry = screen.getByRole('button', { name: 'Retry' });
-    expect(retry.getAttribute('aria-disabled')).toBe('false');
+    const retry = screen.getByRole('button', { name: 'Retry' }) as HTMLButtonElement;
+    expect(retry.disabled).toBe(false);
     expect(screen.queryByText(/access steps? left/)).toBeNull();
   });
 });

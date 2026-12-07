@@ -816,9 +816,10 @@ describe('NeedsYou page — a phase answered here', () => {
     expect(screen.getByText('Decide here')).toBeTruthy();
     expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Ready to push — nothing pushed yet');
     expect(within(card).getByText('swarm/phase-81407')).toBeTruthy();
-    expect(within(card).getByText(/Pushes the run's branch to the remote/)).toBeTruthy();
+    expect(within(card).getByText(/Pushes the run's branch and opens a/)).toBeTruthy();
     fireEvent.click(within(card).getByRole('button', { name: /^Push/ }));
-    await waitFor(() => expect(api.landPhase).toHaveBeenCalledWith(7, 42, { action: 'push' }));
+    // SC-11: one click pushes AND opens the change request.
+    await waitFor(() => expect(api.landPhase).toHaveBeenCalledWith(7, 42, { action: 'pr' }));
   });
 
   it('a refused push says why, in the phase page words', async () => {

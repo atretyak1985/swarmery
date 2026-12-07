@@ -13,7 +13,7 @@ import { t } from '@lingui/core/macro';
 import { useState } from 'react';
 import type { PhaseStateBlocker, PhaseStateOption } from '../../api/types';
 import type { DecisionOption } from '../../components/place/DecisionCard';
-import { optionConsequence, optionLabel, paramStr } from './phaseStateCopy';
+import { DAEMON_STOP_OPTIONS, daemonOptionNote, optionConsequence, optionLabel, paramStr } from './phaseStateCopy';
 
 /** The option id the daemon reads as "the operator's own answer, in the note". */
 export const OWN_ANSWER = 'other';
@@ -65,8 +65,15 @@ export function usePhaseDecisionAnswer(
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNoteRaw] = useState('');
 
-  const choices: DecisionOption[] = options.map((o) => {
-    const consequence = optionConsequence(o);
+  // The daemon's own answers to a criterion-impossible stop (hand over, split
+  // off) lead the list, each saying what it does: they are the ways on that
+  // need no new run of the same doc, which would only stop again.
+  const daemonFirst = [
+    ...options.filter((o) => DAEMON_STOP_OPTIONS.includes(o.id)),
+    ...options.filter((o) => !DAEMON_STOP_OPTIONS.includes(o.id)),
+  ];
+  const choices: DecisionOption[] = daemonFirst.map((o) => {
+    const consequence = daemonOptionNote(o.id) ?? optionConsequence(o);
     return consequence === null
       ? { id: o.id, label: optionLabel(o) }
       : { id: o.id, label: optionLabel(o), consequence };

@@ -323,6 +323,8 @@ export function EpicDetail({
               onOpenRevisions={() => onOpenPlan('revisions')}
               terms={terms}
               now={now}
+              phaseHref={phaseHref}
+              onRunPhase={onRun}
             />
           ) : detail?.kind === 'plan' ? (
             <PlanDetailPanel

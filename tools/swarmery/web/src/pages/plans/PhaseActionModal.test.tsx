@@ -63,11 +63,14 @@ describe('PhaseActionModal', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('push-pr: confirm calls landPhase({action: "push"}), then changes and closes', async () => {
-    api.landPhase.mockResolvedValue({ branch: 'swarm/phase-207', base: 'main', action: 'push', landing: { state: 'pushed' } });
+  // SC-11: push-pr pushes AND opens the change request — one land {action:"pr"},
+  // never a bare push that leaves the PR for a second click.
+  it('push-pr: confirm calls landPhase({action: "pr"}), then changes and closes', async () => {
+    api.landPhase.mockResolvedValue({ branch: 'swarm/phase-207', base: 'main', action: 'pr', landing: { state: 'pr_open' } });
     const props = renderModal({ actionId: 'push-pr' });
-    fireEvent.click(screen.getByRole('button', { name: 'Push' }));
-    expect(api.landPhase).toHaveBeenCalledWith(9, 207, { action: 'push' });
+    expect(screen.getByText(/Pushes the run's branch and opens a Pull Request for it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Push and open a PR' }));
+    expect(api.landPhase).toHaveBeenCalledWith(9, 207, { action: 'pr' });
     await waitFor(() => expect(props.onChanged).toHaveBeenCalledTimes(1));
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
@@ -88,10 +91,18 @@ describe('PhaseActionModal', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('return-ci: confirm returns the phase to its agent with the ci-failure reason', async () => {
+    api.landPhase.mockResolvedValue({ branch: 'swarm/phase-207', base: 'main', action: 'return', landing: { state: 'returned' } });
+    const props = renderModal({ actionId: 'return-ci' });
+    fireEvent.click(screen.getByRole('button', { name: 'Return to the agent' }));
+    expect(api.landPhase).toHaveBeenCalledWith(9, 207, { action: 'return', reason: 'ci-failure' });
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
+  });
+
   it('a 409 shows the server reason inline, stays open, and still refetches', async () => {
     api.landPhase.mockRejectedValue(new LandError(409, { error: 'raw', code: 'phase-running' }, 'land failed'));
     const props = renderModal({ actionId: 'push-pr' });
-    fireEvent.click(screen.getByRole('button', { name: 'Push' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Push and open a PR' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/still running/);
     expect(props.onChanged).toHaveBeenCalledTimes(1);
     expect(props.onClose).not.toHaveBeenCalled();

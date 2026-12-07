@@ -4,16 +4,28 @@
 // reject. Go: internal/api/phase_decision_answer.go → phaserun.AnswerGuardDecision.
 
 import { MOCK } from '../api';
-import type { EpicPhase, GuardSummary } from './types';
+import type { EpicPhase, GuardSummary, PhaseDecisionRerun } from './types';
 import { apiFetch } from '../lib/dashboardSession';
 
 /** The guard decision options (Go phaserun.GuardOptions). */
 export type GuardOption = 'allow-add-to-scope' | 'reject';
 
+/** The rerun half of an answer's body, or null when the body carries none. */
+function rerunOf(body: unknown): PhaseDecisionRerun | null {
+  if (typeof body !== 'object' || body === null || !('rerun' in body)) return null;
+  const r = (body as { rerun: unknown }).rerun;
+  if (typeof r !== 'object' || r === null || typeof (r as { started?: unknown }).started !== 'boolean') return null;
+  return r as PhaseDecisionRerun;
+}
+
 /**
  * POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId} — answers the
- * decision. Throws with the server's `error` on any non-2xx (400 unknown option,
- * 404 unknown decision, 409 already answered or the phase is running).
+ * decision. With `rerun` (D-1 "answer and rerun") the daemon starts the phase's
+ * run once the answer is recorded, when a run is what the answer leaves next, and
+ * resolves to what that did ({started, sessionUuid?, code?, message?}); without
+ * it, or from a daemon that predates rerun, it resolves to null. Throws with the
+ * server's `error` on any non-2xx (400 unknown option, 404 unknown decision, 409
+ * already answered or the phase is running).
  */
 export async function answerGuardDecision(
   taskId: number,
@@ -21,18 +33,23 @@ export async function answerGuardDecision(
   decisionId: string,
   option: string,
   note: string,
-): Promise<void> {
-  if (MOCK) return;
+  rerun = false,
+): Promise<PhaseDecisionRerun | null> {
+  if (MOCK) return rerun ? { started: true } : null;
   const path = `/api/epics/${String(taskId)}/phases/${String(phaseId)}/decisions/${encodeURIComponent(decisionId)}`;
   const res = await apiFetch(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ option, note }),
+    // The flag is sent only when asked, so a plain answer's body stays the one
+    // every daemon has always accepted.
+    body: JSON.stringify(rerun ? { option, note, rerun: true } : { option, note }),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error ?? `POST ${path} → ${String(res.status)}`);
   }
+  if (!rerun) return null;
+  return rerunOf(await res.json().catch(() => null));
 }
 
 /** answerGuardDecision under its general name: the endpoint answers every

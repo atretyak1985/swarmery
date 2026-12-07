@@ -1,12 +1,17 @@
-// One shared confirm modal for the state block's five confirmable actions —
-// run, retry, push-pr, open-pr, close-phase (plan phase 5). merge-pr is a
-// link (the change request lives off the dashboard), manual-tick just
-// switches tabs, and wait is a disabled button: none of the three open this.
+// One shared confirm modal for the state's confirmable actions — run, retry,
+// push-pr, return-ci, open-pr, close-phase (plan phase 5). merge-pr is a link
+// (the change request lives off the dashboard), manual-tick is the inline
+// checklist, and wait is a named wait: none of the three open this. The state
+// block confirms only what cannot be taken back or starts an agent on red
+// checks (close-phase, return-ci); every other action is one click
+// (PhaseNextAction), and lands on the same routes as here.
 //
 // run/retry hand off to the caller's own already-wired run flow (the header's
 // existing busy-tracked start-a-run plumbing) and close as soon as it fires —
-// that flow owns its own busy/error state. push-pr, open-pr and close-phase
-// call their route here: on success the modal closes; on a server refusal the
+// that flow owns its own busy/error state. push-pr (push AND open the change
+// request, one land {action:"pr"} — SC-11), open-pr, return-ci (land
+// {action:"return", reason:"ci-failure"}) and close-phase call their route
+// here: on success the modal closes; on a server refusal the
 // modal stays open with the reason inline AND still asks the caller to
 // refetch state, since the refusal itself usually means the state moved
 // under it (D-… "Гонки": the branch landed/was deleted between fetch and
@@ -15,16 +20,33 @@
 import { useState } from 'react';
 import { landPhase, LandError } from '../../api';
 import { closePhase, PhaseCloseError } from '../../api/phaseState';
-import type { PhaseStateActionId, ProviderTerms } from '../../api/types';
+import type { PhaseLandRequest, PhaseStateActionId, ProviderTerms } from '../../api/types';
 import { ConfirmDialog } from '../../components/ui';
 import { NEUTRAL_TERMS } from './landingModel';
 import { actionBranchNote, actionExplanation, actionLabel } from './phaseStateCopy';
-import { conflictSentence } from './PhaseReview';
+import { conflictSentence } from './LandFailure';
 
-export type ConfirmableActionId = 'run' | 'retry' | 'push-pr' | 'open-pr' | 'close-phase';
+export type ConfirmableActionId = 'run' | 'retry' | 'push-pr' | 'return-ci' | 'open-pr' | 'close-phase';
 
 export function isConfirmableAction(id: string): id is ConfirmableActionId {
-  return id === 'run' || id === 'retry' || id === 'push-pr' || id === 'open-pr' || id === 'close-phase';
+  return (
+    id === 'run' || id === 'retry' || id === 'push-pr' || id === 'return-ci' || id === 'open-pr' || id === 'close-phase'
+  );
+}
+
+/** The land request a land-shaped action sends; null for run/retry/close. One
+ *  place, so the modal and the one-click control never send two bodies for the
+ *  same action: push-pr pushes AND opens the change request (SC-11). */
+export function landRequestOf(id: ConfirmableActionId): PhaseLandRequest | null {
+  switch (id) {
+    case 'push-pr':
+    case 'open-pr':
+      return { action: 'pr' };
+    case 'return-ci':
+      return { action: 'return', reason: 'ci-failure' };
+    default:
+      return null;
+  }
 }
 
 export interface PhaseActionModalProps {
@@ -53,12 +75,8 @@ export function PhaseActionModal({ actionId, taskId, phaseId, terms, onRun, onCl
     }
     setBusy(true);
     setError(null);
-    const req: Promise<unknown> =
-      actionId === 'push-pr'
-        ? landPhase(taskId, phaseId, { action: 'push' })
-        : actionId === 'open-pr'
-          ? landPhase(taskId, phaseId, { action: 'pr' })
-          : closePhase(taskId, phaseId);
+    const land = landRequestOf(actionId);
+    const req: Promise<unknown> = land !== null ? landPhase(taskId, phaseId, land) : closePhase(taskId, phaseId);
     req
       .then(() => {
         onChanged();
@@ -66,7 +84,7 @@ export function PhaseActionModal({ actionId, taskId, phaseId, terms, onRun, onCl
       })
       .catch((e: unknown) => {
         // A land refusal gets the same friendly sentence `LandFailure` gives it
-        // elsewhere (PhaseReview.tsx); a close refusal has no such mapper yet —
+        // elsewhere (LandFailure.tsx); a close refusal has no such mapper yet —
         // the server's own `error` text is the only wording there is.
         const msg =
           e instanceof LandError
