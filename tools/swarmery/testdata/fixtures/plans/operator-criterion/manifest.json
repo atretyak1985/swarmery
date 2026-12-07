@@ -1,0 +1,8 @@
+{
+  "task": "operator-criterion",
+  "source": "planner",
+  "planner": "fixture",
+  "phases": [
+    { "id": 1, "file": "phase-1-operator-criterion.md", "title": "Write the operator note", "repos": ["operator-criterion"], "depends_on": [], "parallel_group": "a", "kind": "implementation", "manual_legs": true }
+  ]
+}
