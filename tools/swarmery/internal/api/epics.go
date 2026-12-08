@@ -928,6 +928,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		       e.run_ended_at, e.run_checkboxes_before, e.run_checkboxes_after,
 		       e.verify_mode, e.verify_verdict, e.verify_detail,
 		       COALESCE(e.tdd_mode, 'off'), e.tdd_verdict, e.tdd_detail,
+		       `+phasegate.TDDDecisionSQL+`,
 		       e.doc_model,
 		       se.model,
 		       COALESCE(e.run_branch, ''),
@@ -999,6 +1000,8 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			decisionDepsJSON string
 			// phasegate.ReviewDecisionSQL: the latest review decision's state.
 			reviewDecision string
+			// phasegate.TDDDecisionSQL: the latest test-first decision's state.
+			tddDecision string
 		)
 		dest := []any{&p.ID, &p.Seq, &p.Name, &p.DocPath, &depsJSON, &coversJSON,
 			&p.CheckboxesTotal, &p.CheckboxesDone, &docStatus, &docUpdatedAt,
@@ -1006,7 +1009,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			&completion, &p.ActivatedAt, &boardTaskID, &boardExtID, &boardCol,
 			&p.RunState, &runUUID, &runStartedAt, &runError,
 			&runEndedAt, &runCheckboxesBefore, &runCheckboxesAfter,
-			&p.VerifyMode, &verifyVerdict, &verifyDetail, &p.TDDMode, &tddVerdict, &tddDetail,
+			&p.VerifyMode, &verifyVerdict, &verifyDetail, &p.TDDMode, &tddVerdict, &tddDetail, &tddDecision,
 			&docModel, &runModel, &runBranch, &blastRadius,
 			&decisionDepsJSON}
 		if err := rows.Scan(append(dest, landing.dest()...)...); err != nil {
@@ -1102,6 +1105,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			TDDVerdict:       tddVerdict,
 		}
 		gateIn.ReviewDecisionOpen, gateIn.ReviewAccepted = phasegate.ParseReviewDecision(reviewDecision)
+		gateIn.TDDDecisionOpen, gateIn.TDDAccepted = phasegate.ParseTDDDecision(tddDecision)
 		gate := phasegate.Check(gateIn)
 		p.CompletionState = gate.State
 		p.CompletionBlockers = gate.Reasons
@@ -1156,6 +1160,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 	guards := h.phaseGuardDecisions(taskID)           // and again
 	reviewDecs := h.phaseReviewDecisions(taskID)      // and again
 	stalls := h.phaseStalls(taskID, time.Now().UTC()) // and again
+	tddSuites := h.planDeclaresTDDSuites(taskID)      // and again
 	for i := range phases {
 		phases[i].Stalled = stalls[phases[i].ID]
 		phases[i].VerifyRunning = verifying[phases[i].ID]
@@ -1184,6 +1189,9 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		// phase's own files (D-6: a lint, never an automatic allow).
 		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintOperatorUnmarked(docBody)...)
 		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintGuardOwnFiles(docBody)...)
+		// `**TDD:** on` in a project with nothing to run: said before the phase
+		// runs, because afterwards it is only a `not-applicable` chip.
+		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintTDDWithoutSuites(docBody, tddSuites)...)
 		phases[i].Surprise = surprises[phases[i].ID]
 		phases[i].Reopens = reopens[phases[i].ID]
 		if phases[i].Reopens == nil {

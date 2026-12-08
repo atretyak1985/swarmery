@@ -552,6 +552,14 @@ type StartOptions struct {
 	// review_fix_round: every other run resets it to 0 when it opens, so a later
 	// review may again start one fix.
 	ReviewFix bool
+	// TDDFix: this run is an automatic fix round the test-first stage starts
+	// after a fixable verdict (tdd_rounds.go). Like ReviewFix it implies Returned
+	// — the phase's own branch is continued, which is the point: the fix is new
+	// commits on top of the history that failed — and its prompt opens with what
+	// the check found (TDDFixNote). It is the only kind of run that keeps
+	// tdd_fix_round; every other run resets it, so a later failure earns its
+	// rounds again.
+	TDDFix bool
 }
 
 // runRoot resolves the repository this phase runs in: what the phase doc declares
@@ -899,7 +907,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	if info.LandingState == landingReturned {
 		opts.Returned = true
 	}
-	if opts.ReviewFix {
+	if opts.ReviewFix || opts.TDDFix {
 		opts.Returned = true
 	}
 	// The mirror of planrun's phaseRunActive gate: refuse while the whole plan is
@@ -1203,9 +1211,10 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		       run_start_point=NULLIF(?, ''),
 		       run_checkboxes_before=checkboxes_done, run_checkboxes_after=NULL,
 		       run_effort=NULLIF(?, ''), run_blocked_fingerprint=NULL,
-		       review_fix_round=CASE WHEN ? = 1 THEN review_fix_round ELSE 0 END
+		       review_fix_round=CASE WHEN ? = 1 THEN review_fix_round ELSE 0 END,
+		       tdd_fix_round=CASE WHEN ? = 1 THEN tdd_fix_round ELSE 0 END
 		 WHERE id=?`, uuid, budget.Started.UTC().Format(time.RFC3339), branch, acq.StartPoint, runEffort,
-		boolInt(opts.ReviewFix), phaseID); err != nil {
+		boolInt(opts.ReviewFix), boolInt(opts.TDDFix), phaseID); err != nil {
 		// Worktree FIRST, slot LAST — the same invariant runAndHandle's defer
 		// enforces. Releasing the slot while the worktree still exists lets a
 		// concurrent Start warm-reuse (worktree invariant 4) the deterministic
@@ -1246,7 +1255,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// The decisions this run builds on (stopdecision.go): the cheap ones its doc
 	// depends on that nobody answered, and the operator's answers to this phase's
 	// earlier stops. "" for most phases, which keeps their prompt unchanged.
-	prompt := buildPromptNoted(docRel, filepath.Base(info.DocPath), string(doc), info.RepoRoot, info.ProjectPath, acq.Path, base.StackedOn, runNote(opts),
+	prompt := buildPromptNoted(docRel, filepath.Base(info.DocPath), string(doc), info.RepoRoot, info.ProjectPath, acq.Path, base.StackedOn, s.runNoteFor(phaseID, info, opts),
 		s.decisionsNoteFor(phaseID, info.WorkspaceTaskID), budget)
 	// After run_session_uuid is stamped (so every lesson_uses row names a run the
 	// pending-session registry already answers for) and before the spawn.
@@ -1394,14 +1403,24 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// grading it first would spend two sessions on a verdict the operator is
 		// going to act on anyway. It reads its own temp worktree, never this one —
 		// see tdd.go.
-		s.tddStage(phaseID, info, acq, endState)
-		_, reviewFix := s.guardedReviewRun(phaseID, info, acq, endState, guard)
+		tddVerdict, tddRan := s.tddStage(phaseID, info, acq, endState)
+		// What the verdict leads to: nothing, the operator's decision, or one more
+		// round for the executor. A round that is going back to the executor is not
+		// graded — the review and the verifier would each spend a session on a
+		// tree the next round is about to change.
+		tddFix := s.tddFollowUp(phaseID, info, tddVerdict, tddRan)
+		reviewFix := false
+		if !tddFix {
+			_, reviewFix = s.guardedReviewRun(phaseID, info, acq, endState, guard)
+		}
 		// Verify BEFORE the worktree goes away — the worktree IS the thing being
 		// graded, and removeWorktree below deletes the only copy of it. This is the
 		// same ordering argument as worktree-before-slot, one step earlier in the
 		// sequence, and it is why verification lives in the defer at all rather than
 		// after the switch: every exit path has to pass through it in this order.
-		s.verifyRun(phaseID, info, acq, endState)
+		if !tddFix {
+			s.verifyRun(phaseID, info, acq, endState)
+		}
 		// After the verdict, before the slot: see the Actuals field. The branch
 		// survives removeWorktree (keepBranch), so the order against it is free.
 		if s.Actuals != nil {
@@ -1414,7 +1433,9 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		}
 		// After the score (Actuals computes it), before the worktree goes: an
 		// auto-verification grades the worktree exactly as verifyRun does.
-		s.surpriseVerifyRun(phaseID, spec.SessionUUID, info, acq, endState)
+		if !tddFix {
+			s.surpriseVerifyRun(phaseID, spec.SessionUUID, info, acq, endState)
+		}
 		// Worktree FIRST, slot LAST. stamp() has already moved the row off
 		// 'running', so the DB gate in Start is open; releasing the single-flight
 		// slot before the (git shell-out, tens of ms) removal opens a window where a
@@ -1435,6 +1456,8 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// worktree is gone (the branch, which is what it reads, is kept). A FAIL
 		// that started a fix re-run hands it to that re-run's own `done`.
 		switch {
+		case tddFix:
+			s.startTDDFix(phaseID)
 		case reviewFix:
 			s.startReviewFix(phaseID)
 		case planReviewDue:
@@ -2367,7 +2390,8 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 		                 JOIN task_retros r ON r.id = l.retro_id
 		                WHERE r.task_id = e.workspace_task_id),
 		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`,
-		       `+phasegate.SkipReleasedSQL+`
+		       `+phasegate.SkipReleasedSQL+`,
+		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_verdict, ''), `+phasegate.TDDDecisionSQL+`
 		  FROM epic_phases e
 		  LEFT JOIN tasks bt ON bt.id = e.activated_board_task_id
 		 WHERE e.workspace_task_id = ? AND e.seq = ?`, taskID, seq)
@@ -2388,9 +2412,12 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 			legacyReview        bool
 			reviewDecision      string
 			skipReleased        bool
+			tddMode, tddVerdict string
+			tddDecision         string
 		)
 		if err := rows.Scan(&done, &total, &manualOpen, &verifyMode, &verdict, &report, &dispatched,
-			&boardCol, &archived, &lesson, &reviewHold, &legacyReview, &reviewDecision, &skipReleased); err != nil {
+			&boardCol, &archived, &lesson, &reviewHold, &legacyReview, &reviewDecision, &skipReleased,
+			&tddMode, &tddVerdict, &tddDecision); err != nil {
 			return false, err
 		}
 		// ClosureRequired is deliberately FALSE here, and this is the one place
@@ -2409,6 +2436,7 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 		// beside the data it declines to use, rather than hidden as an absent column.
 		_, _ = report, lesson
 		openDecision, accepted := phasegate.ParseReviewDecision(reviewDecision)
+		tddOpen, tddAccepted := phasegate.ParseTDDDecision(tddDecision)
 		// D-3: the dependency's open [MANUAL] hand checks do not hold this
 		// phase back; an open [LAND] still does (DependencySatisfied).
 		satisfied := phasegate.DependencySatisfied(phasegate.Input{
@@ -2428,6 +2456,12 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 			ReviewAccepted:     accepted,
 			ReviewDecisionOpen: openDecision,
 			LegacyReview:       legacyReview,
+			// The test-first check gates what may start on top of the phase for the
+			// same reason a missing verdict does: a claim nobody could confirm.
+			TDDMode:         tddMode,
+			TDDVerdict:      tddVerdict,
+			TDDAccepted:     tddAccepted,
+			TDDDecisionOpen: tddOpen,
 		})
 		if satisfied {
 			return true, nil

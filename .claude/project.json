@@ -25,6 +25,22 @@
     }
   },
   "learning": { "areaDepth": 4 },
+  "tdd": {
+    "suites": [
+      {
+        "name": "go",
+        "globs": ["tools/swarmery/**/*_test.go"],
+        "command": "make test",
+        "cwd": "tools/swarmery"
+      },
+      {
+        "name": "web",
+        "globs": ["tools/swarmery/web/src/**/*.test.ts", "tools/swarmery/web/src/**/*.test.tsx"],
+        "command": "npm test",
+        "cwd": "tools/swarmery/web"
+      }
+    ]
+  },
   "jira": {
     "baseUrl": "https://nanitor.atlassian.net",
     "projectKey": "NAN",

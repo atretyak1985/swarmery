@@ -94,6 +94,33 @@ func logDocLints(planDir string, phases []epicPhase) {
 // and can only stop on it.
 const LintCriterionOperatorUnmarked = "criterion_operator_unmarked"
 
+// LintTDDWithoutSuitesCode: the doc asks for the test-first check (`**TDD:** on`)
+// in a project that declares no `tdd.suites`, so nothing can check the claim —
+// the run stamps `not-applicable` and the phase closes exactly as if it had
+// never asked.
+const LintTDDWithoutSuitesCode = "tdd_without_suites"
+
+// LintTDDWithoutSuites reports a `**TDD:** on` doc whose project has nothing to
+// run. hasSuites is the caller's fact (tddcheck.Suites over the project's
+// project.json files): a doc cannot know which project it belongs to, which is
+// why this is not part of LintPhaseDoc.
+//
+// A doc that carries a Completion Report is history and is not linted, as
+// LintPhaseDoc treats it. Advice only, on the forecast channel. Pure;
+// unit-tested.
+func LintTDDWithoutSuites(md string, hasSuites bool) []ForecastLint {
+	out := []ForecastLint{}
+	if hasSuites || ParseTDD(md) != TDDOn || ParseCompletionReport(md) != "" {
+		return out
+	}
+	return append(out, ForecastLint{
+		Code: LintTDDWithoutSuitesCode,
+		Message: "the doc says `**TDD:** on`, but the project declares no `tdd.suites` in its " +
+			".claude/project.json — nothing can check that the tests came first, and the run will stamp " +
+			"`not-applicable`; declare the suites (name, globs, command, cwd) or write `**TDD:** off — <reason>`",
+	})
+}
+
 // LintGuardProtectsOwnFiles: the phase's guard protects a file the phase itself
 // names as its work (its Files section or its prior forecast's `files:`), and no
 // `allow:` entry releases it — the run will stop on its own work.

@@ -287,6 +287,10 @@ const OPTION_LABEL_FALLBACK: Record<string, () => string> = {
   'accept-as-is': () => t`Accept as is`,
   'hand-over': () => t`Hand these criteria to me`,
   'split-off': () => t`Split them off into a new phase`,
+  // The test-first decision (phaserun/tdd_rounds.go).
+  relaunch: () => t`Relaunch from a clean branch`,
+  accept: () => t`Accept as is`,
+  'tdd-off': () => t`Turn the test-first check off for this phase`,
 };
 
 /** The daemon's own answers to a criterion-impossible stop, which lead its

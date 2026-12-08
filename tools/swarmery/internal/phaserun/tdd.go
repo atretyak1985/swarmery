@@ -125,9 +125,13 @@ func (s *Service) tddCmdTimeout() time.Duration {
 func tddTmpRoot() string { return filepath.Join(os.TempDir(), "swarmery-tddcheck") }
 
 // tddStage runs the check for a settled run and stamps the verdict.
-func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired, endState string) {
+//
+// It returns the verdict it stamped and whether it stamped one, so the follow-up
+// (tddFollowUp) acts on the same answer the gate will read instead of reading
+// the row back.
+func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired, endState string) (v tddcheck.Verdict, ran bool) {
 	if !tddApplies(info.TDDMode, endState, acq.Path) {
-		return
+		return tddcheck.Verdict{}, false
 	}
 	check := s.tddChecker()
 	if check == nil {
@@ -135,9 +139,10 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 		// "carries no verdict — the check never ran") and says nothing about WHY,
 		// which leaves an operator waiting for a check that is never coming. The
 		// error names the daemon's own gap.
-		s.stampTDD(phaseID, tddcheck.Errored(
-			"this daemon has no git boundary wired for the test-first check, so the phase's claim could not be checked"), "")
-		return
+		v = tddcheck.Errored(
+			"this daemon has no git boundary wired for the test-first check, so the phase's claim could not be checked")
+		s.stampTDD(phaseID, v, "")
+		return v, true
 	}
 	suites := tddcheck.Suites(projectJSONPaths(info)...)
 	if len(suites) == 0 {
@@ -145,9 +150,9 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 		// dispatched `**TDD:** on` phase that carries NO verdict, so a project
 		// without `tdd.suites` would otherwise be held forever with no action that
 		// could clear it. `not-applicable` is the gate's "nothing to prove" (SC-7).
-		s.stampTDD(phaseID, tddcheck.NotApplicable(
-			"the project declares no tdd.suites, so there is nothing to check"), "")
-		return
+		v = tddcheck.NotApplicable("the project declares no tdd.suites, so there is nothing to check")
+		s.stampTDD(phaseID, v, "")
+		return v, true
 	}
 
 	// One check at a time across the daemon. Announced when it has to wait, so
@@ -173,7 +178,7 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 	log.Printf("phaserun: phase=%d test-first check base=%s head=%s suites=%v",
 		phaseID, shortSHA(base), head, tddcheck.SuiteNames(suites))
 
-	v := check.Check(context.Background(), tddcheck.Request{
+	v = check.Check(context.Background(), tddcheck.Request{
 		RepoRoot: info.RepoRoot,
 		Base:     base,
 		Head:     head,
@@ -185,6 +190,7 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 		log.Printf("warning: phaserun: phase=%d test-first check FAILED %s/%s: %s",
 			phaseID, v.Class, v.Check, v.Reason)
 	}
+	return v, true
 }
 
 // trackTDD lists this check in the pool's status under kind `tdd`, derived from

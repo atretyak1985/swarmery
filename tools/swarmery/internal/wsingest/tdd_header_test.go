@@ -71,7 +71,10 @@ func TestSetTDDOff(t *testing.T) {
 func TestLintTDDWithoutSuites(t *testing.T) {
 	const on = "# Phase 1\nStatus: Pending\n**TDD:** on\n\n## Acceptance Criteria\n\n- [ ] a\n"
 	got := LintTDDWithoutSuites(on, false)
-	if len(got) != 1 || got[0].Code != LintTDDWithoutSuitesCode || got[0].Code != "tdd_without_suites" ||
+	if LintTDDWithoutSuitesCode != "tdd_without_suites" {
+		t.Fatalf("LintTDDWithoutSuitesCode = %q, want tdd_without_suites", LintTDDWithoutSuitesCode)
+	}
+	if len(got) != 1 || got[0].Code != LintTDDWithoutSuitesCode ||
 		!strings.Contains(got[0].Message, "tdd.suites") {
 		t.Fatalf("lints = %+v, want one tdd_without_suites naming tdd.suites", got)
 	}

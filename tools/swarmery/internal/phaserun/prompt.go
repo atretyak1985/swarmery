@@ -11,6 +11,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
@@ -174,6 +175,30 @@ func runNote(opts StartOptions) string {
 		return ReturnedNote
 	}
 	return ""
+}
+
+// runNoteFor is runNote with the test-first notes of a `**TDD:** on` phase: a fix
+// round's own note (what the check found) in place of the operator's, and — on
+// every run of such a phase, when the project declares suites — the rule the
+// check enforces, so the executor reads it before its first commit. A phase that
+// did not opt in gets runNote's answer unchanged.
+func (s *Service) runNoteFor(phaseID int64, info phaseInfo, opts StartOptions) string {
+	note := runNote(opts)
+	if opts.TDDFix {
+		v, round := s.stampedTDD(phaseID)
+		note = TDDFixNote(v, round)
+	}
+	if info.TDDMode != TDDOn {
+		return note
+	}
+	rule := testFirstNote(tddcheck.Suites(projectJSONPaths(info)...))
+	switch {
+	case rule == "":
+		return note
+	case note == "":
+		return rule
+	}
+	return note + "\n\n" + rule
 }
 
 // buildPromptNoted renders the phase-run prompt with note ("" ⇒ none) placed right

@@ -31,6 +31,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrev"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
 )
 
 // Sentinel errors mapped to HTTP statuses by the api layer.
@@ -242,7 +243,10 @@ func (s *Service) Start(projectID int64, idea, model, effort string) (sessionUUI
 	log.Printf("planning: start project=%d uuid=%s cwd=%q model=%s effort=%s (%d chars idea)", projectID, uuid, path.String, modelID, effortID, len(idea))
 	s.notify(projectID) // active=true → page shows the run
 
-	spec := RunSpec{Prompt: BuildPrompt(idea, s.WorkspaceRoot), SessionUUID: uuid, Cwd: path.String, Model: modelID, Effort: effortID,
+	// The one project fact the prompt adapts to: whether a `**TDD:** on` would be
+	// checked at all.
+	promptOpts := PromptOptions{TDDSuites: len(tddcheck.Suites(filepath.Join(path.String, ".claude", "project.json"))) > 0}
+	spec := RunSpec{Prompt: BuildPromptWith(idea, s.WorkspaceRoot, promptOpts), SessionUUID: uuid, Cwd: path.String, Model: modelID, Effort: effortID,
 		WritableDirs: s.planWritable()}
 	s.spawn(func() { s.runAndHandle(ctx, cancel, projectID, spec) })
 	return uuid, nil

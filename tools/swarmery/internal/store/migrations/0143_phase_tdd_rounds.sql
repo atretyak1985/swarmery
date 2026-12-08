@@ -1,0 +1,19 @@
+-- 0143: the bound on automatic test-first fix rounds (phaserun/tdd_rounds.go).
+--
+-- When the deterministic test-first check (0142) fails in a way a new commit can
+-- put right — the suite is still red at the tip, or a frozen test was edited —
+-- the daemon sends the phase back to its executor on its own, a bounded number
+-- of times. tdd_fix_round counts the rounds already started for the current
+-- cycle: 0 before the first, reset to 0 by a passing check, and parked at the
+-- bound once the cycle is handed to the operator as a decision.
+--
+-- DAEMON-owned, like tdd_verdict / tdd_detail / tdd_head and review_fix_round
+-- (0106): it must stay out of wsingest.PhaseUpsertSQL's DO UPDATE SET list, or a
+-- rescan fired by the executor's own checkbox tick would reset the bound in the
+-- middle of a cycle and the rounds would never end.
+--
+-- The decision itself needs no column: it is a phase_decisions row (source
+-- 'stop', whose CHECK is a closed set) told apart by `"tdd":true` in guard_json.
+--
+-- Rollback: ALTER TABLE epic_phases DROP COLUMN tdd_fix_round;
+ALTER TABLE epic_phases ADD COLUMN tdd_fix_round INTEGER NOT NULL DEFAULT 0;

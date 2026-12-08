@@ -215,6 +215,40 @@ type Input struct {
 	// — and holding it on one forever would be a debt with no action that clears
 	// it.
 	TDDVerdict string
+	// TDDAccepted: the operator answered the phase's latest test-first decision
+	// with accept-as-is, which lifts the hold of a verdict that did not pass. The
+	// counterpart of ReviewAccepted, and read with TDDDecisionSQL /
+	// ParseTDDDecision. It is the only way a failed verdict stops holding without
+	// the doc itself retracting the opt-in (`**TDD:** off`, the tdd-off answer).
+	TDDAccepted bool
+	// TDDDecisionOpen is the `D-n` of the phase's OPEN test-first decision — a
+	// failure no further commit can change, or one still failing after its
+	// automatic fix rounds, handed to the operator — "" when there is none. It
+	// adds nothing to WHETHER the phase is held (the verdict already holds it);
+	// it names the question the phase is waiting on.
+	TDDDecisionOpen string
+}
+
+// TDDDecisionSQL is the SQL expression a caller selects for the phase's latest
+// test-first decision, for a query whose epic_phases alias is `e`: "open:D-n",
+// "accepted:D-n", "answered:D-n" or ”. Decode it with ParseTDDDecision.
+//
+// The decision is a phase_decisions row of source 'stop' told apart by the
+// `"tdd":true` marker in its guard_json (store.DecisionTDDMarker; the source
+// column's CHECK is a closed set). `accept as is` is how phaserun records the
+// accept answer (TDDAnswerAccept).
+const TDDDecisionSQL = `COALESCE((
+	SELECT CASE WHEN d.status = 'undecided' THEN 'open:'
+	            WHEN d.answer LIKE 'accept as is%' THEN 'accepted:'
+	            ELSE 'answered:' END || d.decision_id
+	  FROM phase_decisions d
+	 WHERE d.phase_id = e.id AND d.source = 'stop' AND d.guard_json LIKE '%"tdd":true%'
+	 ORDER BY d.seq DESC LIMIT 1), '')`
+
+// ParseTDDDecision decodes a TDDDecisionSQL value into Input's fields. The
+// encoding is ReviewDecisionSQL's, on purpose.
+func ParseTDDDecision(v string) (open string, accepted bool) {
+	return ParseReviewDecision(v)
 }
 
 // ReviewHoldSQL is the SQL expression a caller selects as Input.ReviewHold, for
@@ -358,6 +392,19 @@ func (in Input) tddUnmet() (string, bool) {
 	switch in.TDDVerdict {
 	case TDDVerdictPass, TDDVerdictNotApplicable:
 		return "", false
+	}
+	// The operator's accept-as-is: the verdict stands as recorded, and the phase
+	// stops waiting on it. After the passing verdicts, so a pass never needs it;
+	// before everything else, so it lifts a fail and an error alike.
+	if in.TDDAccepted {
+		return "", false
+	}
+	if in.TDDDecisionOpen != "" {
+		return "the test-first check did not pass (TDD verdict: " + in.TDDVerdict + ") and decision " +
+			in.TDDDecisionOpen + " is open — relaunch the phase from a clean branch, accept it as is, " +
+			"or turn the check off for this phase", true
+	}
+	switch in.TDDVerdict {
 	case "":
 		return "this phase asked for the test-first check (TDD: " + in.TDDMode +
 			") and carries no verdict — the check never ran, so nothing confirms the tests came first", true

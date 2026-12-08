@@ -51,7 +51,7 @@ func ParseTDD(text string) string {
 		if !ok {
 			continue
 		}
-		switch v := strings.ToLower(strings.TrimSpace(cell)); v {
+		switch v := tddValue(cell); v {
 		case TDDOn, "yes", "true":
 			return TDDOn
 		case TDDOff, "no", "false", "none", "":
@@ -62,6 +62,65 @@ func ParseTDD(text string) string {
 		}
 	}
 	return TDDOff
+}
+
+// tddValue is the declared value of a `**TDD:**` cell: its first word, lowered.
+//
+// What follows a dash is for the reader — `off — docs only, no behaviour` is
+// what the planner writes on a phase with nothing to test first, and
+// `off — operator, D-7` what the tdd-off answer writes (SetTDDOff). Reading the
+// whole cell as the value would turn both into "unrecognized", which happens to
+// mean off as well, but with a warning on every scan of a doc that is saying
+// exactly what it should.
+func tddValue(cell string) string {
+	v := strings.ToLower(strings.TrimSpace(cell))
+	for _, sep := range []string{"—", "–", " - "} {
+		if i := strings.Index(v, sep); i >= 0 {
+			v = v[:i]
+		}
+	}
+	return strings.TrimSpace(v)
+}
+
+// SetTDDOff retracts a doc's test-first opt-in in the doc itself: the header's
+// `**TDD:**` row (either form ParseTDD reads) becomes `off — <reason>`, and a doc
+// that never carried the row gets one at the end of its header block. Only the
+// header block is touched — a `**TDD:**` line quoted in the doc's embedded agent
+// prompt describes the phase and is left as written.
+//
+// The doc is the source of truth for the opt-in (epic_phases.tdd_mode is
+// re-derived from it on every scan), so this is the only edit that makes an
+// operator's "turn the check off" survive the next scan. Pure; unit-tested.
+func SetTDDOff(text, reason string) string {
+	value := TDDOff
+	if r := strings.Join(strings.Fields(reason), " "); r != "" {
+		value += " — " + r
+	}
+	lines := strings.Split(text, "\n")
+	header := len(headerLines(text))
+	for i := 0; i < header && i < len(lines); i++ {
+		for _, re := range []*regexp.Regexp{docTDDRowRe, docTDDRe} {
+			line := lines[i]
+			if re == docTDDRowRe {
+				line = strings.TrimSpace(line)
+			}
+			if m := re.FindStringSubmatchIndex(line); m != nil {
+				lines[i] = line[:m[2]] + value + line[m[3]:]
+				return strings.Join(lines, "\n")
+			}
+		}
+	}
+	// No row: after the last non-blank header line.
+	at := 0
+	for i := 0; i < header && i < len(lines); i++ {
+		if strings.TrimSpace(lines[i]) != "" {
+			at = i + 1
+		}
+	}
+	out := append([]string{}, lines[:at]...)
+	out = append(out, "**TDD:** "+value)
+	out = append(out, lines[at:]...)
+	return strings.Join(out, "\n")
 }
 
 // ParseTDDAllow returns the paths the doc releases from the frozen-test rule —

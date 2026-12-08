@@ -617,7 +617,8 @@ func (s *Service) stopAnsweredSinceBlock(phaseID int64, info phaseInfo) bool {
 	}
 	for _, d := range ds {
 		if d.Source != store.DecisionSourceStop || d.Status != store.DecisionDecided || d.DecidedAt == nil ||
-			d.PhaseID == nil || *d.PhaseID != phaseID {
+			d.PhaseID == nil || *d.PhaseID != phaseID || store.IsTDDDecision(d) {
+			// A test-first decision is not an answer to a blocked run's stop.
 			continue
 		}
 		if !answerContinuesBranch(d) {

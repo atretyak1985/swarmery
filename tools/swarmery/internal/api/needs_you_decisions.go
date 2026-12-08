@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"log"
 	"slices"
+	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
@@ -77,7 +78,9 @@ func (d needsYouDecision) withStop(guardJSON string) needsYouDecision {
 	paths, rejected := phaserun.DecisionAllowPaths(guardJSON)
 	st := phaserun.StopFromJSON(guardJSON)
 	if st == nil {
-		if d.Source == store.DecisionSourceStop {
+		// A test-first decision is about the branch's history, not about paths:
+		// it offers nothing to add to a guard's scope.
+		if d.Source == store.DecisionSourceStop && !strings.Contains(guardJSON, store.DecisionTDDMarker) {
 			d.Paths = paths
 			if rejected {
 				d.Flags = []string{mdfence.LintStopPathsRejected}
@@ -105,6 +108,10 @@ var guardOptionLabels = map[string]string{
 	phaserun.GuardOptionReject:  "Reject",
 	phaserun.ReviewOptionRepeat: "Repeat the review",
 	phaserun.ReviewOptionAccept: "Accept as is",
+	// A test-first decision (phaserun/tdd_rounds.go).
+	phaserun.TDDOptionRelaunch: "Relaunch from a clean branch",
+	phaserun.TDDOptionAccept:   "Accept as is",
+	phaserun.TDDOptionOff:      "Turn the test-first check off for this phase",
 }
 
 // decisionOptions turns stored option ids into labelled options; an id without
