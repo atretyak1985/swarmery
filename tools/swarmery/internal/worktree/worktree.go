@@ -668,6 +668,21 @@ func (m *Manager) BranchPresent(repoRoot, branch string) (bool, error) {
 	return false, fmt.Errorf("worktree: probe branch origin/%s: %w: %s", branch, err, strings.TrimSpace(out))
 }
 
+// BranchTip returns the commit refs/heads/<branch> points at in repoRoot, or ""
+// with a nil error when the local branch does not exist. A caller about to
+// force-delete the branch reads this first, so the log line it writes still
+// names the commit after the ref is gone.
+func (m *Manager) BranchTip(repoRoot, branch string) (string, error) {
+	out, err := m.Git.Run(repoRoot, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
+	if err == nil {
+		return strings.TrimSpace(out), nil
+	}
+	if strings.TrimSpace(out) == "" {
+		return "", nil // the ref is absent — nothing to tip, not an error
+	}
+	return "", fmt.Errorf("worktree: resolve tip of %s: %w: %s", branch, err, strings.TrimSpace(out))
+}
+
 // checkBranchReclaimable reports whether branch exists and is safe to delete:
 // it must live in the swarm/ namespace, must not be the repo's HEAD branch, and
 // must not be checked out in a worktree. A missing branch is (false, nil) —
