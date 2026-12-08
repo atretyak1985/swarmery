@@ -1212,9 +1212,18 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		       run_checkboxes_before=checkboxes_done, run_checkboxes_after=NULL,
 		       run_effort=NULLIF(?, ''), run_blocked_fingerprint=NULL,
 		       review_fix_round=CASE WHEN ? = 1 THEN review_fix_round ELSE 0 END,
-		       tdd_fix_round=CASE WHEN ? = 1 THEN tdd_fix_round ELSE 0 END
+		       tdd_fix_round=CASE WHEN ? = 1 THEN tdd_fix_round ELSE 0 END,
+		       tdd_verdict=CASE WHEN ? = 1 THEN tdd_verdict ELSE '' END,
+		       tdd_detail=CASE WHEN ? = 1 THEN tdd_detail ELSE '' END,
+		       tdd_head=CASE WHEN ? = 1 THEN tdd_head ELSE '' END
 		 WHERE id=?`, uuid, budget.Started.UTC().Format(time.RFC3339), branch, acq.StartPoint, runEffort,
-		boolInt(opts.ReviewFix), boolInt(opts.TDDFix), phaseID); err != nil {
+		boolInt(opts.ReviewFix), boolInt(opts.TDDFix),
+		// The test-first verdict describes ONE run's history. Every run but a TDD
+		// fix round — which is answering that very verdict and whose prompt quotes
+		// it — clears it as it opens, so a run that then ends short of `done` (and
+		// is never checked) cannot leave an older `pass` standing for a branch that
+		// has changed since.
+		boolInt(opts.TDDFix), boolInt(opts.TDDFix), boolInt(opts.TDDFix), phaseID); err != nil {
 		// Worktree FIRST, slot LAST — the same invariant runAndHandle's defer
 		// enforces. Releasing the slot while the worktree still exists lets a
 		// concurrent Start warm-reuse (worktree invariant 4) the deterministic

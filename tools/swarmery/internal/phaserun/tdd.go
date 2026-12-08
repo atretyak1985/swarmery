@@ -171,7 +171,8 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 	// is reserved; the grant is BOOKKEEPING, so the pool's status names the suite
 	// runs with kind `tdd` and their budget instead of attributing minutes of test
 	// execution to the phase's executor.
-	defer s.trackTDD(phaseID)()
+	grant, untrack := s.trackTDD(phaseID)
+	defer untrack()
 
 	base := s.verifyBaseFor(phaseID, info.RepoRoot, acq.StartPoint, acq.Branch)
 	head := acq.Branch
@@ -184,6 +185,7 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 		Head:     head,
 		Suites:   suites,
 		Allow:    info.TDDAllow,
+		Env:      tddSuiteEnv(grant),
 	})
 	s.stampTDD(phaseID, v, s.branchTip(info.RepoRoot, head))
 	if !v.Pass {
@@ -194,20 +196,34 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 }
 
 // trackTDD lists this check in the pool's status under kind `tdd`, derived from
-// the phase's own reservation, and returns the untrack. A no-op (returning a
-// no-op) without the pool seams, so an unwired service still checks.
-func (s *Service) trackTDD(phaseID int64) func() {
+// the phase's own reservation, and returns that grant with the untrack. nil
+// grant and a no-op untrack without the pool seams, so an unwired service still
+// checks.
+//
+// The grant is not only bookkeeping: tddSuiteEnv applies its budget to the
+// suite processes, which is what makes `profile.tdd.workers` reach the suite
+// (GOFLAGS -p, the CPU-cap preload) instead of describing it.
+func (s *Service) trackTDD(phaseID int64) (*runcore.Grant, func()) {
 	if s.Requests == nil || s.Slots == nil {
-		return func() {}
+		return nil, func() {}
 	}
 	p := s.Requests(poolcfg.KindTDD, nil)
 	p.Key = "tdd:" + strconv.FormatInt(phaseID, 10)
 	if parent, ok := s.Slots.GrantOf(s.slotKey(phaseID)); ok {
 		g := parent.Derive(poolcfg.KindTDD, "", runcore.Share{Workers: p.BudgetWorkers, MemMB: p.BudgetMemMB})
 		g.Key = p.Key
-		return s.Slots.TrackUnpooled(g)
+		return &g, s.Slots.TrackUnpooled(g)
 	}
-	return s.Slots.TrackUnpooled(runcore.UnpooledGrant(p))
+	g := runcore.UnpooledGrant(p)
+	return &g, s.Slots.TrackUnpooled(g)
+}
+
+// tddSuiteEnv is the environment the suites run in: the daemon's own minus its
+// SWARMERY_* settings (tddcheck.SuiteEnv — on a live daemon those include the
+// routing variables that change what this repository's own tests do), with the
+// tdd grant's budget applied on top. A nil grant applies no budget.
+func tddSuiteEnv(g *runcore.Grant) []string {
+	return runcore.GrantEnv(tddcheck.SuiteEnv(os.Environ()), g)
 }
 
 // stampTDD writes the verdict trio. Daemon-owned columns — see migration 0142
