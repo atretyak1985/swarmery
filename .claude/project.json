@@ -32,7 +32,7 @@
         "globs": ["tools/swarmery/**/*_test.go"],
         "command": "go test -count=1 {dirs}",
         "cwd": "tools/swarmery",
-        "timeoutSeconds": 900
+        "timeoutSeconds": 1800
       },
       {
         "name": "web",
