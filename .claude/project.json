@@ -30,14 +30,17 @@
       {
         "name": "go",
         "globs": ["tools/swarmery/**/*_test.go"],
-        "command": "make test",
-        "cwd": "tools/swarmery"
+        "command": "go test -count=1 {dirs}",
+        "cwd": "tools/swarmery",
+        "timeoutSeconds": 1800
       },
       {
         "name": "web",
         "globs": ["tools/swarmery/web/src/**/*.test.ts", "tools/swarmery/web/src/**/*.test.tsx"],
-        "command": "npm test",
-        "cwd": "tools/swarmery/web"
+        "setup": "npm ci --prefer-offline --no-audit --no-fund",
+        "command": "npm test -- {files}",
+        "cwd": "tools/swarmery/web",
+        "timeoutSeconds": 900
       }
     ]
   },

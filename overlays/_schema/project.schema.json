@@ -338,7 +338,11 @@
               },
               "command": {
                 "type": "string",
-                "description": "Argv run to execute the suite, split on whitespace with quotes honoured — NOT a shell line. A project that wants a shell asks for one by name, e.g. `sh -c \"npm test -- --run\"`. It must exit non-zero when the suite fails."
+                "description": "Argv run to execute the suite, split on whitespace with quotes honoured — NOT a shell line. A project that wants a shell asks for one by name, e.g. `sh -c \"npm test -- --run\"`. It must exit non-zero when the suite fails. Two placeholders target the run at the tests the phase wrote: `{files}` — the first commit's test files of this suite, relative to `cwd` — and `{dirs}` — their directories as `./dir` (e.g. `go test -count=1 {dirs}`, `npm test -- {files}`). Prefer them: a command that runs the whole repository fails `red` and `green` on any test that is broken for a reason of its own. Exit 126/127 (not executable / not found) means the suite never ran and is reported as an error, not as a result."
+              },
+              "setup": {
+                "type": "string",
+                "description": "Optional argv run in the same temporary checkout before `command`, e.g. `npm ci --prefer-offline --no-audit --no-fund` — a fresh checkout has no installed dependencies. Same argv rules as `command`, same `cwd`. A setup that exits non-zero is reported as a check that could not run, never as a failing suite."
               },
               "cwd": {
                 "type": "string",
@@ -347,7 +351,7 @@
               "timeoutSeconds": {
                 "type": "integer",
                 "minimum": 1,
-                "description": "Wall-clock limit for one run of this suite. The effective bound is the smaller of this and the daemon's `cmd.timeout`; a timed-out suite counts as a failing run."
+                "description": "Wall-clock limit for one run of this suite (and, separately, of its setup). The effective bound is the smaller of this and the daemon's `cmd.timeout`; a suite that times out at the tip counts as failing, one that times out at the first commit as a check that could not run."
               }
             },
             "required": [

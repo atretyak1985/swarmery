@@ -35,6 +35,8 @@ package tddcheck
 import (
 	"encoding/json"
 	"os"
+	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -166,12 +168,117 @@ func Fail(class, check, reason string) Verdict {
 // Globs are matched in the guard block's dialect (mdfence.GuardGlobMatch), so a
 // project declares its test files exactly as a phase guard would protect them —
 // one glob language in the system, not two.
+//
+// Command may carry two placeholders, each a whole argv word (ExpandCommand):
+// `{files}` — the red commit's test files of THIS suite, relative to Cwd — and
+// `{dirs}` — their directories as `./dir`. With them a suite runs the tests the
+// phase wrote; without them it runs whatever the command runs, which for a
+// whole-repository command means any test failing for a reason of its own makes
+// `red` vacuous and `green` unreachable.
+//
+// Setup, when set, runs in the same checkout before Command (e.g. `npm ci`: a
+// temp worktree has no node_modules). A setup that fails is the check not
+// reaching the tests — an `error`, never a red.
 type Suite struct {
 	Name           string   `json:"name"`
 	Globs          []string `json:"globs"`
 	Command        string   `json:"command"`
+	Setup          string   `json:"setup"`
 	Cwd            string   `json:"cwd"`
 	TimeoutSeconds int      `json:"timeoutSeconds"`
+}
+
+// The exit codes that mean "the suite never reached its tests", by the shell's
+// own convention: 126 cannot execute, 127 not found (what `npm test` gives in a
+// checkout with no node_modules, and what ExecCommand reports for a command
+// that could not start). 124 is a timeout (ExecCommand's own sentinel).
+const (
+	ExitTimeout    = 124
+	ExitCannotExec = 126
+	ExitNotFound   = 127
+)
+
+// didNotRun reports whether exit says the suite never ran its tests at all —
+// which is no evidence either way, at the first commit or at the tip.
+func didNotRun(exit int) bool { return exit == ExitCannotExec || exit == ExitNotFound }
+
+// The command placeholders (Suite.Command).
+const (
+	PlaceholderFiles = "{files}"
+	PlaceholderDirs  = "{dirs}"
+)
+
+// ExpandCommand fills `{files}` and `{dirs}` in cmd from files — repo-relative
+// paths, rewritten relative to cwd. `{dirs}` lists each distinct directory once,
+// as `./dir` (or `.` for cwd itself), in first-seen order, which is the form
+// `go test` takes a package in. A word holding whitespace or a quote is quoted
+// so SplitArgs reads it back as one argument. A command without placeholders is
+// returned unchanged.
+func ExpandCommand(cmd, cwd string, files []string) string {
+	if !strings.Contains(cmd, PlaceholderFiles) && !strings.Contains(cmd, PlaceholderDirs) {
+		return cmd
+	}
+	cwd = strings.Trim(strings.TrimPrefix(strings.TrimSpace(cwd), "./"), "/")
+	var rels, dirs []string
+	seen := map[string]bool{}
+	for _, f := range cleanPaths(files) {
+		rel := f
+		if cwd != "" {
+			if r, err := filepath.Rel(filepath.FromSlash(cwd), filepath.FromSlash(f)); err == nil {
+				rel = filepath.ToSlash(r)
+			}
+		}
+		rels = append(rels, rel)
+		d := path.Dir(rel)
+		if d != "." && !strings.HasPrefix(d, "../") {
+			d = "./" + d
+		}
+		if !seen[d] {
+			seen[d] = true
+			dirs = append(dirs, d)
+		}
+	}
+	out := strings.ReplaceAll(cmd, PlaceholderFiles, quoteWords(rels))
+	return strings.ReplaceAll(out, PlaceholderDirs, quoteWords(dirs))
+}
+
+// quoteWords joins words with spaces, quoting the ones SplitArgs would split.
+func quoteWords(words []string) string {
+	out := make([]string, 0, len(words))
+	for _, w := range words {
+		switch {
+		case !strings.ContainsAny(w, " \t\n'\""):
+			out = append(out, w)
+		case !strings.Contains(w, `"`):
+			out = append(out, `"`+w+`"`)
+		default:
+			out = append(out, `'`+w+`'`)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// DaemonEnvPrefix names the daemon's own settings (routing, budgets, ports). A
+// project's suite has no business reading them, and on a live daemon some of
+// them change what the daemon's OWN test suite does — so they are dropped
+// before a suite runs, and the check's own budget is added back explicitly
+// (phaserun applies the tdd grant on top).
+const DaemonEnvPrefix = "SWARMERY_"
+
+// SuiteEnv is base without the daemon's own variables and with CI=1, so a
+// suite that would otherwise open a watcher or a TUI runs once and exits. The
+// rest of base is kept: it is what makes a project's toolchain (asdf, nvm
+// shims, GOPATH) work.
+func SuiteEnv(base []string) []string {
+	out := make([]string, 0, len(base)+1)
+	for _, kv := range base {
+		k, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(k, DaemonEnvPrefix) || k == "CI" {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, "CI=1")
 }
 
 // complete reports whether the suite can be both matched and run. A half-declared

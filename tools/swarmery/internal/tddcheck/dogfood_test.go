@@ -2,6 +2,7 @@ package tddcheck
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -15,13 +16,18 @@ func TestThisRepositoryDeclaresItsSuites(t *testing.T) {
 	for _, s := range suites {
 		byName[s.Name] = s
 	}
+	// Targeted, not whole-repository: a suite runs the packages / files the
+	// phase's first commit wrote ({dirs} / {files}), so a test that fails for a
+	// reason of its own elsewhere cannot make `red` vacuous or `green` unreachable.
 	goSuite, ok := byName["go"]
-	if !ok || goSuite.Command != "make test" || goSuite.Cwd != "tools/swarmery" {
-		t.Fatalf("suite go = %+v (found %v), want `make test` in tools/swarmery", goSuite, ok)
+	if !ok || goSuite.Command != "go test -count=1 {dirs}" || goSuite.Cwd != "tools/swarmery" {
+		t.Fatalf("suite go = %+v (found %v), want `go test -count=1 {dirs}` in tools/swarmery", goSuite, ok)
 	}
+	// A fresh checkout has no node_modules: the web suite installs them first.
 	web, ok := byName["web"]
-	if !ok || web.Command != "npm test" || web.Cwd != "tools/swarmery/web" {
-		t.Fatalf("suite web = %+v (found %v), want `npm test` in tools/swarmery/web", web, ok)
+	if !ok || web.Command != "npm test -- {files}" || web.Cwd != "tools/swarmery/web" ||
+		!strings.HasPrefix(web.Setup, "npm ci") {
+		t.Fatalf("suite web = %+v (found %v), want `npm test -- {files}` with an `npm ci` setup in tools/swarmery/web", web, ok)
 	}
 	for path, want := range map[string]string{
 		"tools/swarmery/internal/tddcheck/dogfood_test.go":             "go",

@@ -62,7 +62,7 @@ memory in MB; `off` switches that rule off where it is accepted.
 | `profile.verify.mem_mb` | — | `profile.default.mem_mb` | 256–RAM | MB | Memory share or budget of the same sessions. |
 | `profile.planning.workers` | — | `profile.default.workers` | 0–CPUs | workers | Worker budget of a planning session (it reserves nothing). |
 | `profile.planning.mem_mb` | — | `profile.default.mem_mb` | 256–RAM | MB | Memory budget of a planning session. |
-| `profile.tdd.workers` | — | `1` — **not** the default share: the check's suite runs alone | 1–CPUs | workers | Worker share of the deterministic test-first check, which runs a project's own `tdd.suites` twice (at the run's first commit and at its tip) in a temporary worktree. |
+| `profile.tdd.workers` | — | `1` — **not** the default share: the check's suite runs alone | 1–CPUs | workers | Worker share of the deterministic test-first check, which runs a project's own `tdd.suites` twice (at the run's first commit and at its tip) in a temporary worktree. Applied to the suite processes themselves (`GOFLAGS -p`, the CPU-cap preload), which run without the daemon's own `SWARMERY_*` variables. |
 | `profile.tdd.mem_mb` | — | `profile.default.mem_mb` | 256–RAM | MB | Memory share of the same runs. |
 
 With nothing stored and no `SWARMERY_POOL_*` variable set, every session gets

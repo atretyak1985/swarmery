@@ -29,6 +29,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -76,6 +77,9 @@ type Request struct {
 	// Allow is the doc's `**TDD allow:**` — the red-commit test files this phase
 	// is permitted to touch afterwards.
 	Allow []string
+	// Env is the environment every suite process gets; nil = SuiteEnv of the
+	// daemon's own. phaserun hands in SuiteEnv plus the tdd grant's budget.
+	Env []string
 }
 
 // Runner performs a check.
@@ -160,8 +164,14 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 	log.Printf("tddcheck: repo=%s red=%s head=%s suites=%v",
 		req.RepoRoot, shortSHA(red), req.Head, SuiteNames(touched))
 
-	// 2. red: every touched suite must FAIL at the first commit.
-	if v, ok := r.runSuites(ctx, req, red, touched, func(s Suite, out string, exit int) (Verdict, bool) {
+	// 2. red: every touched suite must FAIL at the first commit — and fail by
+	// running its tests: a timeout here never showed them failing.
+	if v, ok := r.runSuites(ctx, req, red, touched, files, func(s Suite, out string, exit int) (Verdict, bool) {
+		if exit == ExitTimeout {
+			v := Errored("suite " + s.Name + " timed out at the run's first commit, so it never showed its tests failing")
+			v.Commit, v.Output, v.Suite = red, out, s.Name
+			return v, false
+		}
 		if exit != 0 {
 			return Verdict{}, true
 		}
@@ -185,7 +195,7 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 
 	// 4. green: every touched suite must PASS at the tip.
 	headSHA := r.resolve(req.RepoRoot, req.Head)
-	if v, ok := r.runSuites(ctx, req, req.Head, touched, func(s Suite, out string, exit int) (Verdict, bool) {
+	if v, ok := r.runSuites(ctx, req, req.Head, touched, files, func(s Suite, out string, exit int) (Verdict, bool) {
 		if exit == 0 {
 			return Verdict{}, true
 		}
@@ -199,10 +209,18 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 	return Passed()
 }
 
-// runSuites checks out commitish once and runs every suite in it, handing each
-// result to judge. judge returns (verdict, ok): ok=false stops the walk and that
-// verdict is the answer.
-func (r *Runner) runSuites(ctx context.Context, req Request, commitish string, suites []Suite,
+// runSuites checks out commitish once and runs every suite in it — its setup,
+// then its command with `{files}`/`{dirs}` filled from the red commit's files
+// of that suite that exist at this checkout — handing each result to judge.
+// judge returns (verdict, ok): ok=false stops the walk and that verdict is the
+// answer.
+//
+// Two outcomes never reach judge, because they are the check failing to reach
+// the tests rather than the tests answering: a setup that fails, and a command
+// that did not run at all (didNotRun). Both are `error`/blocked, at either
+// checkout — read as red they would pass a phase on a missing tool, read as a
+// failed green they would send an executor to fix code that is not broken.
+func (r *Runner) runSuites(ctx context.Context, req Request, commitish string, suites []Suite, files []string,
 	judge func(s Suite, out string, exit int) (Verdict, bool)) (Verdict, bool) {
 	wt, cleanup, err := r.addWorktree(req.RepoRoot, commitish)
 	if err != nil {
@@ -212,21 +230,63 @@ func (r *Runner) runSuites(ctx context.Context, req Request, commitish string, s
 
 	run := r.Exec
 	if run == nil {
-		run = ExecCommand
+		run = ExecCommandEnv(req.Env)
 	}
 	for _, s := range suites {
 		dir := wt
 		if cwd := strings.TrimSpace(s.Cwd); cwd != "" {
 			dir = filepath.Join(wt, filepath.FromSlash(cwd))
 		}
-		out, exit := run(ctx, dir, s, SuiteTimeout(s.TimeoutSeconds, r.CmdTimeout))
+		timeout := SuiteTimeout(s.TimeoutSeconds, r.CmdTimeout)
+		if setup := strings.TrimSpace(s.Setup); setup != "" {
+			out, exit := run(ctx, dir, Suite{Name: s.Name, Command: setup, Cwd: s.Cwd}, timeout)
+			out = tailBytes(out, OutputTailBytes)
+			r.Runs = append(r.Runs, SuiteRun{Suite: s.Name + " (setup)", Dir: dir, Commit: commitish, Exit: exit})
+			if exit != 0 {
+				v := Errored("the setup of suite " + s.Name + " failed, so its tests could not run")
+				v.Commit, v.Output, v.Suite = r.resolve(req.RepoRoot, commitish), out, s.Name
+				return v, false
+			}
+		}
+		cmd := s
+		cmd.Command = ExpandCommand(s.Command, s.Cwd, existing(wt, suiteFiles(s, files)))
+		out, exit := run(ctx, dir, cmd, timeout)
 		out = tailBytes(out, OutputTailBytes)
 		r.Runs = append(r.Runs, SuiteRun{Suite: s.Name, Dir: dir, Commit: commitish, Exit: exit})
+		if didNotRun(exit) {
+			v := Errored("suite " + s.Name + " could not run (exit " + strconv.Itoa(exit) +
+				": the command or a tool it calls was not found or not executable), so it proves nothing about the tests")
+			v.Commit, v.Output, v.Suite = r.resolve(req.RepoRoot, commitish), out, s.Name
+			return v, false
+		}
 		if v, ok := judge(s, out, exit); !ok {
 			return v, false
 		}
 	}
 	return Verdict{}, true
+}
+
+// suiteFiles is the subset of files that belong to s.
+func suiteFiles(s Suite, files []string) []string {
+	var out []string
+	for _, f := range cleanPaths(files) {
+		if s.Matches(f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// existing keeps the repo-relative files present in the checkout at root: a
+// placeholder must not name a file this commit does not have.
+func existing(root string, files []string) []string {
+	var out []string
+	for _, f := range files {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(f))); err == nil {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // addWorktree creates a detached worktree of commitish under TmpRoot and returns
@@ -344,8 +404,14 @@ func (r *Runner) git(dir string, args ...string) (string, error) {
 	return r.Git.Run(dir, append([]string{"-c", "core.hooksPath=/dev/null"}, args...)...)
 }
 
-// ExecCommand is the production Exec: the suite's command as ARGV (no shell this
-// runner did not start), in dir, under timeout.
+// ExecCommand is the production Exec with the default env (ExecCommandEnv(nil)).
+func ExecCommand(ctx context.Context, dir string, s Suite, timeout time.Duration) (string, int) {
+	return ExecCommandEnv(nil)(ctx, dir, s, timeout)
+}
+
+// ExecCommandEnv is the production Exec: the suite's command as ARGV (no shell
+// this runner did not start), in dir, under timeout, in env — nil meaning
+// SuiteEnv of the daemon's own environment.
 //
 // No shell, deliberately. A `tdd.suites[].command` comes from a project's
 // checked-in overlay, and running it through `sh -c` would make every shell
@@ -353,13 +419,26 @@ func (r *Runner) git(dir string, args ...string) (string, error) {
 // whatever the temp worktree happens to contain. A project that genuinely wants a
 // shell asks for one by name (`sh -c "…"`), which is visible in the config and in
 // the log.
-func ExecCommand(ctx context.Context, dir string, s Suite, timeout time.Duration) (string, int) {
+//
+// A command that cannot be parsed, is empty or cannot start answers ExitNotFound
+// — the shell's own code for it — so the check reads it as "did not run", never
+// as a red suite.
+func ExecCommandEnv(env []string) Exec {
+	if env == nil {
+		env = SuiteEnv(os.Environ())
+	}
+	return func(ctx context.Context, dir string, s Suite, timeout time.Duration) (string, int) {
+		return execArgv(ctx, dir, s, timeout, env)
+	}
+}
+
+func execArgv(ctx context.Context, dir string, s Suite, timeout time.Duration, env []string) (string, int) {
 	argv, err := SplitArgs(s.Command)
 	if err != nil {
-		return "suite command is not parsable as argv: " + err.Error(), 1
+		return "suite command is not parsable as argv: " + err.Error(), ExitNotFound
 	}
 	if len(argv) == 0 {
-		return "suite command is empty", 1
+		return "suite command is empty", ExitNotFound
 	}
 	if timeout <= 0 {
 		timeout = DefaultSuiteTimeout
@@ -369,10 +448,11 @@ func ExecCommand(ctx context.Context, dir string, s Suite, timeout time.Duration
 
 	cmd := exec.CommandContext(cctx, argv[0], argv[1:]...)
 	cmd.Dir = dir
-	// CI=1 so a suite that would otherwise open a watcher or a TUI runs once and
-	// exits; the daemon's own environment is otherwise inherited unchanged, which
-	// is what makes a project's own toolchain (asdf, nvm shims) work.
-	cmd.Env = append(os.Environ(), "CI=1")
+	// env is SuiteEnv-shaped: CI=1 so a suite that would otherwise open a watcher
+	// or a TUI runs once and exits, the daemon's own SWARMERY_* dropped, the rest
+	// of the daemon's environment kept — which is what makes a project's own
+	// toolchain (asdf, nvm shims) work.
+	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	combined := string(out)
 	switch {
@@ -380,14 +460,15 @@ func ExecCommand(ctx context.Context, dir string, s Suite, timeout time.Duration
 		// A timeout is a FAILED run whose output says so — see Exec. The sentinel
 		// text is asserted by a test and read by an operator; keep both in mind
 		// before changing it.
-		return strings.TrimSpace(combined + "\ntimeout after " + timeout.String()), 124
+		return strings.TrimSpace(combined + "\ntimeout after " + timeout.String()), ExitTimeout
 	case err == nil:
 		return combined, 0
 	default:
 		if code, ok := exitCode(err); ok {
 			return combined, code
 		}
-		return strings.TrimSpace(combined + "\n" + err.Error()), 1
+		// It never started: a missing binary, a missing cwd, no permission.
+		return strings.TrimSpace(combined + "\n" + err.Error()), ExitNotFound
 	}
 }
 
