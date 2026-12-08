@@ -241,6 +241,18 @@ phase's size band:
 - S / M: `**Verify:** off` and `**Review:** off` — but `**Verify:** normal`
   whenever the phase touches data, schemas or migrations.
 
+When the project's `.claude/project.json` declares `tdd.suites`, every phase
+doc's header also carries `**TDD:**` on its own line after `**Review:**`:
+
+- `**TDD:** on` for a phase that changes behaviour a test can pin — new logic,
+  a changed contract, a bug fix. Its first acceptance criterion is the failing
+  tests, committed alone, before any code.
+- `**TDD:** off — <reason>` for a phase with nothing to test first (docs,
+  configuration, a rename, generated files). The reason is required.
+
+In a project without `tdd.suites`, leave the row out: nothing could check it
+(lint `tdd_without_suites`).
+
 Every phase doc's header also carries `**Effort:**` (low | medium | high |
 xhigh) on its own line beside them — the reasoning depth the phase's executor
 runs at, chosen together with the model that phase needs: `low` or `medium`

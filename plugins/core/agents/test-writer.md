@@ -37,7 +37,9 @@ before you rely on it.
   a test that breaks on a harmless refactor is a cost, not coverage.
 - **The failure case is the point.** Cover the error paths, boundaries, and
   the regression the brief names — not just the happy path. For TDD briefs,
-  write the failing test first and show it failing.
+  write the failing test first and show it failing. In a phase whose doc says
+  `**TDD:** on`, those tests go into a commit of their own before any code,
+  and stay as committed: a later change to them fails the phase's check.
 - **Honest doubles.** Mock at the boundary the project already mocks at;
   never mock the thing under test.
 - **Deterministic.** No sleeps, no ordering luck, no network unless the suite
