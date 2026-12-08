@@ -44,6 +44,17 @@ func (p *planRecorder) seen() []planning.RunSpec {
 	return append([]planning.RunSpec(nil), p.specs...)
 }
 
+// seenAfterSpawn is seen for a caller that expects a spawn: the planner runs on
+// its own goroutine (planning.Service.spawn), so the 202 can reach the test
+// before the runner has been called. It waits for the first spec, bounded, and
+// then returns whatever was recorded — a second, unwanted spawn still shows.
+func (p *planRecorder) seenAfterSpawn() []planning.RunSpec {
+	for i := 0; i < 400 && len(p.seen()) == 0; i++ {
+		time.Sleep(5 * time.Millisecond)
+	}
+	return p.seen()
+}
+
 // planHandoffServer wires the seeded report database to a handler with BOTH an
 // inline analysis service and a real planning service over a stub runner.
 func planHandoffServer(t *testing.T, out string, rec *planRecorder) (*httptest.Server, *sql.DB, *retroanalysis.Service) {
@@ -120,7 +131,7 @@ func TestAcceptedAnalysisStartsExactlyOnePlanningSession(t *testing.T) {
 		t.Errorf("projectSlug = %q, want the project's slug for the deep link", resp.ProjectSlug)
 	}
 
-	specs := rec.seen()
+	specs := rec.seenAfterSpawn()
 	if len(specs) != 1 {
 		t.Fatalf("planner spawns = %d, want exactly 1", len(specs))
 	}
@@ -192,7 +203,7 @@ func TestPlanRefusesAnAlreadyPlannedAnalysis(t *testing.T) {
 	if !strings.Contains(body, "already started a planning session") {
 		t.Errorf("409 body = %s", body)
 	}
-	if n := len(rec.seen()); n != 1 {
+	if n := len(rec.seenAfterSpawn()); n != 1 {
 		t.Errorf("planner spawns = %d, want 1", n)
 	}
 }
