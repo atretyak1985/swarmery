@@ -285,6 +285,39 @@ describe('PhaseStateBlock', () => {
     expect(mocks.deletePhaseRunBranch).toHaveBeenCalledWith(9, 7);
   });
 
+  // The test-first check lives in the Checks block beside Verify and Review, and
+  // a failed one has to carry its four facts THERE — the operator reads this
+  // block, not the daemon log, to decide what to do next.
+  it('renders the TDD check block for a failed verdict, and nothing when the phase did not opt in', () => {
+    renderBlock(
+      { blocker: { code: 'done' }, next: null, others: [], story, checks },
+      {
+        phase: phase({
+          tddMode: 'on',
+          tddVerdict: 'fail',
+          tddDetail: {
+            class: 'history',
+            check: 'tests-only',
+            files: ['internal/tddcheck/run.go'],
+            commit: 'abc1234def',
+            output: 'FAIL\tinternal/tddcheck\n',
+            suite: 'go',
+            reason: 'the run\u2019s first commit changed files that are not tests',
+          },
+        }),
+      },
+    );
+    const block = screen.getByRole('status', { name: 'TDD check' });
+    expect(block.textContent).toContain('the first commit was not tests only');
+    expect(block.textContent).toContain('internal/tddcheck/run.go');
+    expect(block.textContent).toContain('abc1234');
+    expect(block.textContent).toContain('FAIL');
+    cleanup();
+
+    renderBlock({ blocker: { code: 'done' }, next: null, others: [], story, checks });
+    expect(screen.queryByRole('status', { name: 'TDD check' })).toBeNull();
+  });
+
   it('done renders no action', () => {
     renderBlock({ blocker: { code: 'done' }, next: null, others: [], story, checks });
     expect(screen.getByText('Done')).toBeTruthy();

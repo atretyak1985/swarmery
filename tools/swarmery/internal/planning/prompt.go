@@ -170,6 +170,33 @@ const rootPlaceholder = "<workspace root>"
 // moved the workspace has every plan written to a tree nothing reads. "" keeps
 // the placeholder, for bare unit tests.
 func BuildPrompt(idea, workspaceRoot string) string {
+	return BuildPromptWith(idea, workspaceRoot, PromptOptions{})
+}
+
+// PromptOptions are the facts about the project a plan-mode prompt adapts to.
+// The zero value renders BuildPrompt's prompt byte for byte.
+type PromptOptions struct {
+	// TDDSuites: the project declares `tdd.suites` in its .claude/project.json,
+	// so a phase doc's `**TDD:** on` is a claim the daemon will actually check.
+	// Only then is the planner told to make it (tddPlannerRule): asking for the
+	// header in a project with nothing to run would produce docs whose every run
+	// stamps `not-applicable`.
+	TDDSuites bool
+}
+
+// tddPlannerRule is the paragraph a plan-mode prompt gains when the project
+// declares test suites. Appended, never interleaved: the prompt without it is
+// the one every other project gets, and the goldens hold that.
+const tddPlannerRule = "\n\nTEST-FIRST PHASES. This project declares `tdd.suites` in its .claude/project.json, so the daemon can check " +
+	"that a phase was written test-first: the run's first commit holds only failing tests, later commits make them pass. " +
+	"Give every phase doc a `**TDD:**` header row. Write `**TDD:** on` for a phase that changes behaviour a test can pin — " +
+	"new logic, a changed contract, a bug fix — and make its first acceptance criterion the failing tests. " +
+	"Write `**TDD:** off — <reason>` for a phase with nothing to test first (docs, configuration, a rename, generated files), " +
+	"and say why in the reason. When a phase legitimately has to change one of its own first-commit tests later, name the file in a " +
+	"`**TDD allow:**` row instead of leaving the check to fail."
+
+// BuildPromptWith is BuildPrompt adapted to the project (PromptOptions).
+func BuildPromptWith(idea, workspaceRoot string, opts PromptOptions) string {
 	root := strings.TrimSpace(workspaceRoot)
 	if root == "" {
 		root = rootPlaceholder
@@ -179,6 +206,9 @@ func BuildPrompt(idea, workspaceRoot string) string {
 		Idea:          strings.TrimSpace(idea),
 		WorkspaceRoot: root,
 	})
+	if opts.TDDSuites {
+		b.WriteString(tddPlannerRule)
+	}
 	return b.String()
 }
 

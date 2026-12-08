@@ -4232,6 +4232,47 @@ export type PhaseVerifyMode = 'off' | 'normal' | 'strict';
 /** A read-only verification verdict (epic_phases.verify_verdict / tasks.verify_verdict). */
 export type PhaseVerifyVerdict = 'pass' | 'fail' | 'inconclusive';
 
+/** The phase doc's opt-in to the DETERMINISTIC test-first check (`**TDD:** on`). */
+export type PhaseTddMode = 'on' | 'off';
+
+/** The test-first check's verdict (Go internal/tddcheck).
+ *
+ *  `not-applicable` is a PASSING answer: the project declares no `tdd.suites`, so
+ *  there was nothing to check and nothing is held. A run that merely made no
+ *  commits is `fail`, not this — "nothing to prove" and "nothing was proven" are
+ *  not the same answer. Neither is `error`, which is the check failing to RUN at
+ *  all (an unreadable history, a temp worktree it could not create): it holds the
+ *  phase, and the detail's `reason` is the only thing an operator can act on. */
+export type PhaseTddVerdict = 'pass' | 'fail' | 'not-applicable' | 'error';
+
+/** Which of the four questions the check failed on. '' for an `error`, which
+ *  reached none of them. */
+export type PhaseTddCheck = 'tests-only' | 'red' | 'green' | 'frozen' | '';
+
+/** Whether the failure can still be fixed on this branch: `history` is a property
+ *  of commits already made (the run has to be redone), `fixable` of the current
+ *  tip (the next run can put it right). `blocked` is neither — the check never
+ *  reached an answer, so the branch is not what is wrong. */
+export type PhaseTddClass = 'history' | 'fixable' | 'blocked' | '';
+
+/** epic_phases.tdd_detail — what failed, where, and what the suite printed.
+ *  Go: phaserun.tddDetailDTO. */
+export interface TddDetail {
+  class: PhaseTddClass;
+  check: PhaseTddCheck;
+  /** The non-test paths of a mixed first commit, or the frozen tests that changed.
+   *  [] for the two suite checks, whose subject is a command, not a file. */
+  files: string[];
+  /** The commit the failed check judged. */
+  commit: string;
+  /** Tail of what the suite printed (<= 4 KiB), for the red and green checks. */
+  output: string;
+  /** The suite whose run failed; '' when the failure is not about one suite. */
+  suite: string;
+  /** One line for a case with no file and no command behind it. */
+  reason: string;
+}
+
 /** One reason a phase did not progress — mirrors phasediag.Blocker. */
 export interface PhaseBlocker {
   kind:
@@ -4633,6 +4674,14 @@ export interface EpicPhase {
    *  work land?" and the verdict answers "was it confirmed?" — two questions. */
   verifyVerdict: PhaseVerifyVerdict | null;
   verifyDetail: string | null;
+  /** The phase doc's opt-in to the deterministic test-first check (`**TDD:** on`),
+   *  the verdict git produced, and its detail. Beside the verify fields, never
+   *  merged into them: an agent's judgement of whether the work met its criteria
+   *  and git's answer to whether the tests came first are different questions with
+   *  different next actions. */
+  tddMode: PhaseTddMode;
+  tddVerdict: PhaseTddVerdict | null;
+  tddDetail: TddDetail | null;
   /** THE completion gate's answer (server-side, internal/phasegate): may this phase
    *  be called DONE? Read this instead of comparing checkboxesDone to
    *  checkboxesTotal — the client used to re-derive completion and could therefore

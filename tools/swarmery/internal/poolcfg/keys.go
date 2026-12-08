@@ -34,10 +34,28 @@ const (
 	KindOrchestrator = "orchestrator"
 	KindVerify       = "verify"
 	KindPlanning     = "planning"
+	// KindTDD is the deterministic test-first check (internal/tddcheck): not a
+	// Claude session at all, but a project's own test suites run twice in a temp
+	// worktree. It carries a profile for the same reason the engines do — the runs
+	// are real work on the machine and must be admitted, not merely started — and
+	// it is the one kind whose worker share does NOT inherit the default
+	// (kindWorkerDefaults): the check's value is that it runs one suite at a time.
+	KindTDD = "tdd"
 )
 
 // Kinds lists the profile kinds in display order, default first.
-var Kinds = []string{KindDefault, KindPhase, KindOrchestrator, KindVerify, KindPlanning}
+var Kinds = []string{KindDefault, KindPhase, KindOrchestrator, KindVerify, KindPlanning, KindTDD}
+
+// kindWorkerDefaults overrides the share a kind INHERITS from the default
+// profile when it stores nothing of its own.
+//
+// It exists for exactly one kind so far. Every other kind's share is a guess at
+// how much of the machine one session of that sort deserves, and inheriting the
+// default is a reasonable guess. The TDD check is not a guess: it runs a
+// project's whole suite, twice, and the single worker is the point — two suites
+// at once on one machine is how a green suite goes red for reasons that have
+// nothing to do with the phase being checked.
+var kindWorkerDefaults = map[string]int{KindTDD: 1}
 
 // ProfileWorkersKey is "profile.<kind>.workers".
 func ProfileWorkersKey(kind string) string { return "profile." + kind + ".workers" }

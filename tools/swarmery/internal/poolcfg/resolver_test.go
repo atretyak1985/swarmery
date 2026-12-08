@@ -35,6 +35,8 @@ var precedence = map[string]precedenceCase{
 	"profile.verify.mem_mb":        {"3072", "3072", "", ""},
 	"profile.planning.workers":     {"0", "0", "", ""},
 	"profile.planning.mem_mb":      {"512", "512", "", ""},
+	"profile.tdd.workers":          {"2", "2", "", ""},
+	"profile.tdd.mem_mb":           {"2048", "2048", "", ""},
 }
 
 // TestPrecedencePerKey: for every key, stored beats env, env beats default,
@@ -112,6 +114,16 @@ func TestCompatibilityGrid(t *testing.T) {
 				t.Fatalf("cpu=%d runs=%d: off", cpu, runs)
 			}
 			for _, k := range poolcfg.Kinds {
+				// tdd is the one kind whose worker share is a fixed built-in (one
+				// worker: its suite runs alone, poolcfg.kindWorkerDefaults), not the
+				// inherited per-session budget this grid pins. It never ran before this
+				// kind existed, so there is no behaviour to stay compatible with.
+				if k == poolcfg.KindTDD {
+					if got := s.Share(k).Workers; got != 1 {
+						t.Fatalf("cpu=%d runs=%d kind=%s: workers %d, want the built-in 1", cpu, runs, k, got)
+					}
+					continue
+				}
 				if got := s.Share(k).Workers; got != want {
 					t.Fatalf("cpu=%d runs=%d kind=%s: workers %d, runcore %d", cpu, runs, k, got, want)
 				}
@@ -404,7 +416,7 @@ func TestEffectiveDuringWrites(t *testing.T) {
 		}
 	}()
 	for i := 0; i < 200; i++ {
-		if s := r.Effective(); s.MaxSessions < 1 || len(s.Values) != 16 {
+		if s := r.Effective(); s.MaxSessions < 1 || len(s.Values) != len(poolcfg.Keys()) {
 			t.Fatalf("torn snapshot: %+v", s)
 		}
 	}

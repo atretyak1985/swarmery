@@ -25,7 +25,7 @@ func TestMigrate0126BlastRadiusDocOwned(t *testing.T) {
 		t.Helper()
 		if _, err := db.Exec(wsingest.PhaseUpsertSQL,
 			1, 2, "Phase two", doc, "[]", 3, 0, "in_progress", nil,
-			nil, nil, "[]", "off", nil, 0, 0, "off", line); err != nil {
+			nil, nil, "[]", "off", nil, 0, 0, "off", line, "off", "[]"); err != nil {
 			t.Fatalf("PhaseUpsertSQL: %v", err)
 		}
 	}

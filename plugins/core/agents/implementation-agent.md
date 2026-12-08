@@ -49,6 +49,14 @@ your current working directory, never against the main checkout. If the plan
 cannot be executed as written, return with specifics — don't improvise. If
 verification still fails after 3 fix attempts, report blocked.
 
+When the phase doc's header says `**TDD:** on`, the branch's history is part of
+the deliverable and is checked after the run: make the FIRST commit the phase's
+tests and nothing else, confirm they fail at that commit, then write the code
+in later commits until they pass. Do not edit those tests afterwards unless the
+header's `**TDD allow:**` names the file, and never rewrite history — no
+rebase, no reset, no amend; a mistake is fixed by a new commit. If a
+first-commit test turns out to be wrong, stop and say so instead of changing it.
+
 **Forecast.** Once you have read the code the phase touches and before your
 first edit, add a `kind: posterior` block beside the prior in the doc's
 `## Forecast` section (format: `workspace-plans/resources/plan-format.md`).

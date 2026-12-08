@@ -25,6 +25,25 @@
     }
   },
   "learning": { "areaDepth": 4 },
+  "tdd": {
+    "suites": [
+      {
+        "name": "go",
+        "globs": ["tools/swarmery/**/*_test.go"],
+        "command": "go test -count=1 {dirs}",
+        "cwd": "tools/swarmery",
+        "timeoutSeconds": 1800
+      },
+      {
+        "name": "web",
+        "globs": ["tools/swarmery/web/src/**/*.test.ts", "tools/swarmery/web/src/**/*.test.tsx"],
+        "setup": "npm ci --prefer-offline --no-audit --no-fund",
+        "command": "npm test -- {files}",
+        "cwd": "tools/swarmery/web",
+        "timeoutSeconds": 900
+      }
+    ]
+  },
   "jira": {
     "baseUrl": "https://nanitor.atlassian.net",
     "projectKey": "NAN",

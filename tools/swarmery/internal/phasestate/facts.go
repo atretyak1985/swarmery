@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
 // ErrPhaseNotFound: no epic_phases row (joined to its plan and project) has the id.
@@ -426,6 +428,17 @@ func decisionOptions(source, optJSON, guardJSON string) []Option {
 		ProtectedChanged []string `json:"protectedChanged"`
 	}
 	_ = json.Unmarshal([]byte(guardJSON), &g)
+	if strings.Contains(guardJSON, store.DecisionTDDMarker) {
+		// A test-first decision: relaunch is the one answer that discards the
+		// run's commits; accept and tdd-off leave the branch as it is.
+		for i := range out {
+			out[i].Consequence = ConsequenceKeepsBranch
+			if out[i].ID == phaserun.TDDOptionRelaunch {
+				out[i].Consequence = ConsequenceDropsBranch
+			}
+		}
+		return out
+	}
 	for i := range out {
 		out[i].Consequence = ConsequenceDropsBranch
 		if len(g.ProtectedChanged) == 0 || out[i].ID == phasediag.GuardOptionAllowID {

@@ -206,7 +206,53 @@ func orDefault(v, def string) string {
 // task's D-n sequence (MAX(seq)+1), undecided and expensive. Returns the row and
 // whether it was created.
 func UpsertStopDecision(q Querier, taskID, phaseID int64, question string, optionIDs []string, guardJSON, now string) (Decision, bool, error) {
-	return upsertPhaseDecision(q, DecisionSourceStop, taskID, phaseID, question, optionIDs, guardJSON, now)
+	return upsertPhaseDecision(q, DecisionSourceStop, notTDDDecision, taskID, phaseID, question, optionIDs, guardJSON, now)
+}
+
+// DecisionTDDMarker is what tells a test-first decision apart from every other
+// stop-source decision: the key at the head of its guard_json, exactly as
+// encoding/json writes it. A source of its own would be the obvious shape, but
+// phase_decisions.source carries a CHECK over a closed set (migration 0122) and
+// SQLite cannot widen a CHECK without rebuilding the table — the skip decision
+// (`"skip":true`) set the precedent of a marker instead.
+const DecisionTDDMarker = `"tdd":true`
+
+// The two halves of the stop source, as SQL predicates over guard_json.
+const (
+	isTDDDecision  = ` AND guard_json LIKE '%"tdd":true%'`
+	notTDDDecision = ` AND COALESCE(guard_json, '') NOT LIKE '%"tdd":true%'`
+)
+
+// IsTDDDecision reports whether d is a test-first decision.
+func IsTDDDecision(d Decision) bool {
+	return d.Source == DecisionSourceStop && strings.Contains(d.GuardJSON, DecisionTDDMarker)
+}
+
+// UpsertTDDDecision records the open test-first decision of one phase
+// (phaserun/tdd_rounds.go): the deterministic check failed in a way no further
+// commit can change, or its automatic fix rounds are spent, and the operator
+// decides between relaunch, accept and tdd-off. guardJSON must carry
+// DecisionTDDMarker.
+//
+// Same refresh-or-mint rule as UpsertStopDecision, but over its OWN half of the
+// stop source: a guard decision and a test-first decision on one phase are two
+// questions, and neither refreshes the other.
+func UpsertTDDDecision(q Querier, taskID, phaseID int64, question string, optionIDs []string, guardJSON, now string) (Decision, bool, error) {
+	if !strings.Contains(guardJSON, DecisionTDDMarker) {
+		return Decision{}, false, fmt.Errorf("store: a test-first decision's guard_json must carry %s", DecisionTDDMarker)
+	}
+	return upsertPhaseDecision(q, DecisionSourceStop, isTDDDecision, taskID, phaseID, question, optionIDs, guardJSON, now)
+}
+
+// LatestTDDDecision returns the newest test-first decision of a phase, open or
+// answered; ok is false when the phase never had one.
+func LatestTDDDecision(q Querier, taskID, phaseID int64) (d Decision, ok bool, err error) {
+	ds, err := queryDecisions(q, `workspace_task_id = ? AND phase_id = ? AND source = ?`+isTDDDecision,
+		taskID, phaseID, DecisionSourceStop)
+	if err != nil || len(ds) == 0 {
+		return Decision{}, false, err
+	}
+	return ds[len(ds)-1], true, nil
 }
 
 // UpsertReviewDecision records the open review decision of one phase (source
@@ -215,13 +261,16 @@ func UpsertStopDecision(q Querier, taskID, phaseID int64, question string, optio
 // asks the operator to repeat the review or accept it as is. Same refresh-or-mint
 // rule as UpsertStopDecision: one open review decision per phase.
 func UpsertReviewDecision(q Querier, taskID, phaseID int64, question string, optionIDs []string, now string) (Decision, bool, error) {
-	return upsertPhaseDecision(q, DecisionSourceReview, taskID, phaseID, question, optionIDs, "{}", now)
+	return upsertPhaseDecision(q, DecisionSourceReview, "", taskID, phaseID, question, optionIDs, "{}", now)
 }
 
 // upsertPhaseDecision is the shared body of the per-phase decisions (stop,
 // review): refresh the phase's open decision of that source, else mint the next
 // D-n, undecided and expensive.
-func upsertPhaseDecision(q Querier, source string, taskID, phaseID int64, question string, optionIDs []string, guardJSON, now string) (Decision, bool, error) {
+//
+// half narrows which open decision counts as "this one" — "" for a source with
+// a single kind, or one of the stop source's two predicates.
+func upsertPhaseDecision(q Querier, source, half string, taskID, phaseID int64, question string, optionIDs []string, guardJSON, now string) (Decision, bool, error) {
 	opt, err := json.Marshal(nonNilStrings(optionIDs))
 	if err != nil {
 		return Decision{}, false, err
@@ -229,7 +278,7 @@ func upsertPhaseDecision(q Querier, source string, taskID, phaseID int64, questi
 	if strings.TrimSpace(guardJSON) == "" {
 		guardJSON = "{}"
 	}
-	open, err := queryDecisions(q, `workspace_task_id = ? AND phase_id = ? AND source = ? AND status = ?`,
+	open, err := queryDecisions(q, `workspace_task_id = ? AND phase_id = ? AND source = ? AND status = ?`+half,
 		taskID, phaseID, source, DecisionUndecided)
 	if err != nil {
 		return Decision{}, false, err

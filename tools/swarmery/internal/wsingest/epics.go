@@ -116,6 +116,13 @@ type epicPhase struct {
 	// decisionDeps are the `D-n` ids the doc's `**Depends on decisions:**` header
 	// declares (ParseDecisionDeps, migration 0122); nil when absent.
 	decisionDeps []string
+	// tddMode is the doc's opt-in to the deterministic test-first check
+	// (`**TDD:** on`, ParseTDD; migration 0142), TDDOn|TDDOff, and tddAllow the
+	// red-commit tests it nevertheless releases (`**TDD allow:**`). Doc-owned like
+	// verifyMode and reviewMode; the daemon-owned tdd_verdict / tdd_detail /
+	// tdd_head beside them on the row are not.
+	tddMode  string
+	tddAllow []string
 }
 
 var (
@@ -923,6 +930,8 @@ func parsePlan(planDir string, warn func(string, ...any)) []epicPhase {
 		if ParseDocReview(string(body)) {
 			phases[i].reviewMode = ReviewOn
 		}
+		phases[i].tddMode = ParseTDD(string(body))
+		phases[i].tddAllow = ParseTDDAllow(string(body))
 		// Same single read of the doc body as every extraction above it — the doc is
 		// opened once per scan and each parser is handed the bytes, never the path.
 		phases[i].docModel = ParseModel(string(body))
@@ -1070,7 +1079,13 @@ func parseSpec(planDir string, warn func(string, ...any)) []SpecCriterion {
 // plan round's ids (evidence.go, migration 0132). Without the bump an
 // already-indexed plan keeps zero evidence rows, and its decision table reads
 // every id as remaining until some other byte of the plan changes.
-const parserVersion = "v14"
+//
+// v15: epic_phases.tdd_mode / tdd_allow — the `**TDD:**` and `**TDD allow:**`
+// header lines (tdd.go, migration 0142). Same reasoning as v10's review_mode: a
+// doc that already declares `**TDD:** on` would otherwise keep the column's
+// default 'off' until some other byte of the plan changed, and its runs would
+// silently skip the test-first check the author asked for.
+const parserVersion = "v15"
 
 // planHash combines every plan file's bytes into one content hash, so the gate
 // re-parses when the README OR any phase doc changes (a checkbox flip lives in a
@@ -1205,20 +1220,22 @@ func (s *Scanner) scanEpics(taskID int64, dir string, warn func(string, ...any))
 // epic_phases with. Parameters, in order: workspace_task_id, seq, name, doc_path,
 // depends_on, checkboxes_total, checkboxes_done, doc_status, doc_updated_at,
 // completion_report, repo, covers, verify_mode, doc_model, criteria_land_open,
-// criteria_manual_open, review_mode, blast_radius.
+// criteria_manual_open, review_mode, blast_radius, tdd_mode, tdd_allow.
 //
 // Exported so the store's migration tests can re-run the EXACT upsert and prove a
 // daemon-owned column survives it — the run_* family, run_branch (0043), the
-// landing_* / pr_* columns (0103) and review_fix_round (0106) are deliberately
-// absent from the DO UPDATE SET list, and adding one of them here would silently
-// reset it on every re-scan.
+// landing_* / pr_* columns (0103), review_fix_round (0106) and the
+// tdd_verdict / tdd_detail / tdd_head trio (0142) are deliberately absent from
+// the DO UPDATE SET list, and adding one of them here would silently reset it on
+// every re-scan.
 const PhaseUpsertSQL = `
 			INSERT INTO epic_phases
 				(workspace_task_id, seq, name, doc_path, depends_on,
 				 checkboxes_total, checkboxes_done, doc_status, doc_updated_at,
 				 completion_report, repo, covers, verify_mode, doc_model,
-				 criteria_land_open, criteria_manual_open, review_mode, blast_radius)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				 criteria_land_open, criteria_manual_open, review_mode, blast_radius,
+				 tdd_mode, tdd_allow)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(workspace_task_id, doc_path) DO UPDATE SET
 				seq               = excluded.seq,
 				name              = excluded.name,
@@ -1242,7 +1259,15 @@ const PhaseUpsertSQL = `
 				-- daemon-owned neighbour, is deliberately NOT listed.
 				review_mode       = excluded.review_mode,
 				-- Doc-owned (0126), re-derived back to '' when the line is deleted.
-				blast_radius      = excluded.blast_radius`
+				blast_radius      = excluded.blast_radius,
+				-- Doc-owned (0142), re-derived back to 'off' / '[]' when the
+				-- **TDD:** / **TDD allow:** lines are deleted — removing the header
+				-- must actually retract the opt-in. tdd_verdict, tdd_detail and
+				-- tdd_head are their daemon-owned neighbours and are deliberately
+				-- NOT listed: a rescan fires on the executor's own checkbox tick,
+				-- and listing them would wipe the verdict its run just stamped.
+				tdd_mode          = excluded.tdd_mode,
+				tdd_allow         = excluded.tdd_allow`
 
 // applyEpics folds the parsed plan into the task's epic_phases rows by UPSERTING
 // on the natural key UNIQUE(workspace_task_id, doc_path).
@@ -1332,11 +1357,24 @@ func applyEpics(tx *sql.Tx, taskID int64, phases []epicPhase, readmePresent bool
 		if reviewMode == "" {
 			reviewMode = ReviewOff
 		}
+		// NOT NULL DEFAULT 'off' / '[]' (0142), same reason again.
+		tddMode := p.tddMode
+		if tddMode == "" {
+			tddMode = TDDOff
+		}
+		tddAllowJSON, err := json.Marshal(p.tddAllow)
+		if err != nil {
+			return err
+		}
+		if p.tddAllow == nil {
+			tddAllowJSON = []byte("[]")
+		}
 		if _, err := tx.Exec(PhaseUpsertSQL,
 			taskID, p.seq, p.name, p.docPath, string(depJSON),
 			p.checkboxesTotal, p.checkboxesDone, docStatus, docUpdatedAt,
 			completionReport, repo, string(coversJSON), verifyMode, docModel,
-			p.landOpen, p.manualOpen, reviewMode, p.blastRadius); err != nil {
+			p.landOpen, p.manualOpen, reviewMode, p.blastRadius,
+			tddMode, string(tddAllowJSON)); err != nil {
 			return err
 		}
 		// After the upsert, so the row (and therefore its id) exists whether this

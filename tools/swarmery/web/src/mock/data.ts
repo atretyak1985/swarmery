@@ -1706,6 +1706,9 @@ const mockEpicPhase = (
       | 'verifyMode'
       | 'verifyVerdict'
       | 'verifyDetail'
+      | 'tddMode'
+      | 'tddVerdict'
+      | 'tddDetail'
       | 'canReverify'
       | 'landing'
       | 'reopens'
@@ -1773,6 +1776,11 @@ const mockEpicPhase = (
   verifyMode: 'off',
   verifyVerdict: null,
   verifyDetail: null,
+  // The test-first check is opt-in per phase doc too, so `off` + no verdict is the
+  // honest default; the fixtures that demo a failed check set all three below.
+  tddMode: 'off',
+  tddVerdict: null,
+  tddDetail: null,
   // The server computes completionState (internal/phasegate); the mock mirrors the
   // same rule so the fixtures exercise the real chip paths. Spread AFTER `run` so a
   // fixture that sets a verify verdict gets the gate answer that follows from it.

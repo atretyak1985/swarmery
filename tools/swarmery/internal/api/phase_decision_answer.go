@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -49,6 +50,9 @@ const maxDecisionNoteLen = 2000
 // criterion-impossible stop also takes the daemon's {option: "hand-over"} (its
 // criteria become [MANUAL] in place) and {option: "split-off"} (they move into a
 // new phase at the end of the plan that depends on this one).
+//
+// Answers a test-first decision (a stop-source row marked `"tdd":true`) with
+// {option: "relaunch"|"accept"|"tdd-off"} — see answerTDDDecision.
 //
 // 200 the decided row; 400 a bad body, an unknown option, or a hand-over /
 // split-off with nothing left to act on; 404 an unknown phase or decision; 409 a
@@ -97,6 +101,12 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 		d, written, err = h.answerReviewDecision(w, taskID, phaseID, decisionID, ans)
 		if written {
 			return // a refused repeat review, already answered
+		}
+	} else if gerr == nil && store.IsTDDDecision(existing) {
+		var written bool
+		d, written, err = h.answerTDDDecision(w, taskID, phaseID, decisionID, ans)
+		if written {
+			return // a relaunch with no phase runner to carry it out
 		}
 	} else {
 		d, err = phaserun.AnswerGuardDecision(h.DB, taskID, phaseID, decisionID, ans, time.Now())
@@ -191,6 +201,49 @@ func (h *Handler) rerunAfterAnswer(phaseID int64) rerunResult {
 		return rerunResult{Code: code, Message: msg}
 	}
 	return rerunResult{Started: true, SessionUUID: uuid}
+}
+
+// answerTDDDecision answers one test-first decision ({option:
+// "relaunch"|"accept"|"tdd-off"}). accept and tdd-off are the answer and nothing
+// else. relaunch is the answer and then the reset it authorises
+// (phaserun.RelaunchTDD: the run branch is discarded and the phase started
+// fresh) — so without a phase runner it is refused BEFORE anything is recorded
+// (503, written=true), leaving the decision open: an answered relaunch nobody
+// carries out would hold the phase with no question left to answer.
+//
+// While the run's review or verify stage still holds the branch a relaunch is
+// refused the same way (409 phase-running).
+//
+// A relaunch whose start is refused after the answer (no free slot, a quota
+// gate) is logged and the answer stands; the reset has happened, and the next
+// start of the phase is the clean run.
+func (h *Handler) answerTDDDecision(w http.ResponseWriter, taskID, phaseID int64, decisionID string, ans phaserun.GuardAnswer) (d store.Decision, written bool, err error) {
+	if !phaserun.ValidTDDOption(ans.Option) {
+		return store.Decision{}, false, phaserun.ErrDecisionBadOption
+	}
+	relaunch := strings.TrimSpace(ans.Option) == phaserun.TDDOptionRelaunch
+	svc := phaserunSvc
+	if relaunch && svc == nil {
+		writeClientErr(w, http.StatusServiceUnavailable, "phase runs are not attached — the phase cannot be relaunched")
+		return store.Decision{}, true, nil
+	}
+	// The run's later stages (review, verify) still hold its slot and its
+	// branch: a relaunch answered now could not discard the branch, and the
+	// answer would stand with nothing carried out.
+	if relaunch && svc.InFlight(phaseID) {
+		writeConflict(w, codePhaseRunning, "the phase's run is still finishing — answer relaunch once it has")
+		return store.Decision{}, true, nil
+	}
+	d, err = phaserun.AnswerTDDDecision(h.DB, taskID, phaseID, decisionID, ans, time.Now())
+	if err != nil {
+		return store.Decision{}, false, err
+	}
+	if relaunch {
+		if _, rerr := svc.RelaunchTDD(phaseID); rerr != nil {
+			log.Printf("warning: epics: phase=%d relaunch after %s did not start: %v", phaseID, d.DecisionID, rerr)
+		}
+	}
+	return d, false, nil
 }
 
 // answerReviewDecision answers one review decision. For repeat-review the review

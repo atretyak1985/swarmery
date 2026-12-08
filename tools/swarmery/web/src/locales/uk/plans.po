@@ -371,6 +371,10 @@ msgstr "{plans, plural, one {# план} few {# плани} many {# планів
 msgid "{prior} vs {posterior}"
 msgstr "{prior} проти {posterior}"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "{rest, plural, one {+# more} few {+# more} many {+# more} other {+# more}}"
+msgstr "{rest, plural, one {ще +#} few {ще +#} many {ще +#} other {ще +#}}"
+
 #: src/pages/plans/forecastStoryModel.ts
 msgid "{s, plural, one {# second} few {# seconds} many {# seconds} other {# seconds}}"
 msgstr "{s, plural, one {# секунду} few {# секунди} many {# секунд} other {# секунди}}"
@@ -1096,6 +1100,10 @@ msgstr "закривається push / PR / злиттям — відмічає
 msgid "Closing…"
 msgstr "Закриваємо…"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "commit"
+msgstr "коміт"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "confidence"
 msgstr "упевненість"
@@ -1629,6 +1637,10 @@ msgstr "виправлення →"
 msgid "fix URL (optional)"
 msgstr "URL виправлення (необов’язково)"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "fixable — the next run on this branch can put it right"
+msgstr "можна виправити — наступний запуск на цій гілці здатен це поправити"
+
 #: src/pages/plans/graderInputs.ts
 msgid "Focus hint"
 msgstr "Підказка фокусу"
@@ -1750,6 +1762,10 @@ msgstr "історія"
 #: src/pages/PlanningMode.tsx
 msgid "History"
 msgstr "Історія"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "history — no further work on this branch can change it; the run has to be redone"
+msgstr "історія — жодна подальша робота на цій гілці цього не змінить; запуск треба повторити наново"
 
 #: src/pages/Routines.tsx
 msgid "hourly at :{minute}"
@@ -2297,6 +2313,10 @@ msgstr "ходів ще немає"
 #: src/pages/plans/PhaseReopens.tsx
 msgid "nobody (it shipped)"
 msgstr "ніхто (воно вийшло)"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "not checked yet — this phase asked for the test-first check and carries no verdict"
+msgstr "ще не перевірено — ця фаза просила перевірку «спершу тести» і не має вердикту"
 
 #: src/pages/PlanningMode.tsx
 msgid "not delivered"
@@ -3030,6 +3050,10 @@ msgstr "відхилено"
 msgid "rejecting…"
 msgstr "відхилення…"
 
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Relaunch from a clean branch"
+msgstr "Перезапустити з чистої гілки"
+
 #: src/pages/planning/RevisionReview.tsx
 msgid "Reload"
 msgstr "Перезавантажити"
@@ -3733,6 +3757,10 @@ msgstr "через субагентів"
 msgid "Submit answer"
 msgstr "Надіслати відповідь"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "suite"
+msgstr "набір"
+
 #: src/pages/plans/plansTarget.ts
 msgid "Summary"
 msgstr "Підсумок"
@@ -3766,6 +3794,10 @@ msgstr "промпт задачі (тіло картки дошки)"
 msgid "task title"
 msgstr "назва задачі"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "TDD check"
+msgstr "Перевірка TDD"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "tech-lead (default)"
 msgstr "tech-lead (типово)"
@@ -3773,6 +3805,14 @@ msgstr "tech-lead (типово)"
 #: src/pages/plans/ReviewFindings.tsx
 msgid "test caught"
 msgstr "спіймав тест"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "test files changed after the first commit"
+msgstr "тестові файли змінено після першого коміту"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "test-first confirmed — the tests were written first, failed, and pass now"
+msgstr "«спершу тести» підтверджено — тести написано першими, вони падали, а тепер проходять"
 
 #: src/pages/plans/DecisionTable.tsx
 msgid "text"
@@ -3850,6 +3890,10 @@ msgstr "виконавець зупинився свідомо й пояснив
 #: src/pages/plans/graderInputs.ts
 msgid "the executor's report"
 msgstr "звіту виконавця"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "the first commit was not tests only"
+msgstr "перший коміт містив не лише тести"
 
 #: src/pages/plans/forecastStoryModel.ts
 msgid "The forecast named no size, duration or outcome."
@@ -3930,6 +3974,10 @@ msgstr "копію документа фази у worktree змінено поз
 #: src/pages/plans/GuardBadge.tsx
 msgid "the phase guard refused these calls — see .swarmery/guard.log"
 msgstr "phase guard відхилив ці виклики — див. .swarmery/guard.log"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "the phase is held until it can: nothing confirms the tests came first. Fix what stopped the check, then run the phase again"
+msgstr "фазу утримано, доки перевірка не зможе пройти: ніщо не підтверджує, що тести були першими. Усуньте те, що зупинило перевірку, і запустіть фазу ще раз"
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "The phase is held until the operator decides: repeat the review, or accept it as is. The daemon runs at most {max} review rounds on its own."
@@ -4051,6 +4099,22 @@ msgstr "дифф запуску, вердикт і керування посад
 msgid "The stop was already answered elsewhere — the phase state has been re-read."
 msgstr "На цю зупинку вже відповіли в іншому місці — стан фази перечитано."
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "the test-first check could not run"
+msgstr "перевірка «спершу тести» не змогла запуститися"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "the test-first check did not pass"
+msgstr "перевірку «спершу тести» не пройдено"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "the tests already passed at the first commit"
+msgstr "тести вже проходили на першому коміті"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "the tests still fail at the last commit"
+msgstr "тести досі падають на останньому коміті"
+
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "the verification never landed"
 msgstr "верифікація не завершилась"
@@ -4086,6 +4150,10 @@ msgstr "це плейбук проєкту — редагуйте його фа�
 #: src/pages/plans/TerminalBadge.tsx
 msgid "this phase"
 msgstr "ця фаза"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "this phase asked for the test-first check, but the project declares no test suites (`tdd.suites` in .claude/project.json) — nothing was checked, and nothing is held"
+msgstr "ця фаза просила перевірку «спершу тести», але проєкт не оголошує наборів тестів (`tdd.suites` у .claude/project.json) — нічого не перевірено й нічого не утримано"
 
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "this phase declares no ## Forecast, so its run has nothing to be scored against"
@@ -4157,6 +4225,10 @@ msgstr "тригер"
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "turn {0}"
 msgstr "хід {0}"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Turn the test-first check off for this phase"
+msgstr "Вимкнути перевірку «спершу тести» для цієї фази"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "un-tick this criterion in the doc"

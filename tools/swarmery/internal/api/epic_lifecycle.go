@@ -297,7 +297,8 @@ func (h *Handler) phasesAllComplete(taskID int64) (bool, error) {
 		       COALESCE(e.completion_report,''), e.run_ended_at IS NOT NULL,
 		       e.run_started_at IS NOT NULL,
 		       COALESCE(bt.board_column,''), bt.archived_at IS NOT NULL,
-		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`
+		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`,
+		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_verdict, ''), `+phasegate.TDDDecisionSQL+`
 		  FROM epic_phases e
 		  LEFT JOIN tasks bt ON bt.id = e.activated_board_task_id
 		 WHERE e.workspace_task_id = ?`, taskID)
@@ -317,9 +318,11 @@ func (h *Handler) phasesAllComplete(taskID int64) (bool, error) {
 			reviewHold          string
 			legacyReview        bool
 			reviewDecision      string
+			tddMode, tddVerdict string
+			tddDecision         string
 		)
 		if err := rows.Scan(&done, &total, &verifyMode, &verdict, &report, &ran, &dispatched, &boardCol, &archived,
-			&reviewHold, &legacyReview, &reviewDecision); err != nil {
+			&reviewHold, &legacyReview, &reviewDecision, &tddMode, &tddVerdict, &tddDecision); err != nil {
 			return false, err
 		}
 		in := phasegate.Input{
@@ -334,8 +337,11 @@ func (h *Handler) phasesAllComplete(taskID int64) (bool, error) {
 			ClosureRequired:  closureRequired,
 			ReviewHold:       reviewHold,
 			LegacyReview:     legacyReview,
+			TDDMode:          tddMode,
+			TDDVerdict:       tddVerdict,
 		}
 		in.ReviewDecisionOpen, in.ReviewAccepted = phasegate.ParseReviewDecision(reviewDecision)
+		in.TDDDecisionOpen, in.TDDAccepted = phasegate.ParseTDDDecision(tddDecision)
 		if phasegate.Check(in).HoldsPlanBack(in) {
 			all = false
 		}

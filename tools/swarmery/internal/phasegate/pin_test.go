@@ -36,6 +36,12 @@ package phasegate
 // SkipReleased (2026-12-06, D-5 `release`) likewise touches only
 // DependencySatisfied: a skipped phase whose operator released its dependents
 // lets them start. Check never reads it — a skipped phase is not complete.
+//
+// TDDAccepted / TDDDecisionOpen (2026-12-08) are the operator's answer to the
+// test-first decision, the counterpart of ReviewAccepted / ReviewDecisionOpen:
+// `accept` is the one way a failed TDD verdict stops holding, and an open
+// decision is named in the hold. Read only where the check is owed (TDDOwed), so
+// a phase that never opted in is untouched.
 
 var _ = Input{
 	CriteriaDone:       0,
@@ -53,6 +59,10 @@ var _ = Input{
 	ReviewAccepted:     false,
 	ReviewDecisionOpen: "",
 	LegacyReview:       false,
+	TDDMode:            "",
+	TDDVerdict:         "",
+	TDDAccepted:        false,
+	TDDDecisionOpen:    "",
 }
 
 var _ = Result{
@@ -76,6 +86,10 @@ var _ = struct {
 	ReviewAccepted     bool
 	ReviewDecisionOpen string
 	LegacyReview       bool
+	TDDMode            string
+	TDDVerdict         string
+	TDDAccepted        bool
+	TDDDecisionOpen    string
 }(Input{})
 
 var _ = struct {

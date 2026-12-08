@@ -35,6 +35,7 @@ import { ReviewFindings } from './ReviewFindings';
 import { SkipPhaseButton } from './SkipPhaseButton';
 import { PHASE_ANSWER_ID } from './usePhaseDecisionAnswer';
 import { DOT, Row, type RowTone } from './ReviewStateLedger';
+import { TddVerdict } from './TddVerdict';
 import { VerifyVerdictChip } from './VerifyVerdictChip';
 
 /** Where "Skip phase" is offered: not while it runs, and not once settled. */
@@ -373,6 +374,16 @@ export function PhaseStateBlock({
             testId="state-review"
           />
         </div>
+        {/* The deterministic test-first check, under the two graded rows and not
+            beside them: it is a block, not a chip, because what to do about a
+            failure is decided by which check failed, on which files, at which
+            commit — see TddVerdict. Renders nothing for a phase that did not
+            ask for it, which is every phase until an author opts in. */}
+        {phase.tddMode === 'on' && (
+          <div className="mt-1.5">
+            <TddVerdict mode={phase.tddMode} verdict={phase.tddVerdict ?? null} detail={phase.tddDetail ?? null} />
+          </div>
+        )}
         {checksOpen && hasReviewDetail && (
           <div className="mt-2">
             <ReviewFindings
