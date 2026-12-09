@@ -33,6 +33,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/findings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/guards"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mcpcfg"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Linter-owned rule names (design §3.5). parse_error is scanner-owned.
@@ -112,7 +113,7 @@ const (
 // envInt reads an integer env override; unset, empty, or non-positive values
 // fall back to def.
 func envInt(name string, def int) int {
-	v := os.Getenv(name)
+	v := settings.Getenv(name)
 	if v == "" {
 		return def
 	}
