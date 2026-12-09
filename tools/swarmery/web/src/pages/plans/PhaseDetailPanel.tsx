@@ -144,8 +144,8 @@ function ChecksList({
 /** One phase's page, tabbed: Story (what the phase is for and the PhaseCard's
  * holds and meta), Plain words (the doc's own section, else a generated one),
  * Criteria (interactive checks + the doc), Runs (its sessions, run state,
- * diagnosis, provenance), Review (the run branch's diff, verdict and landing —
- * plans/PhaseReview.tsx), Report (forecast against what happened, and what was
+ * diagnosis, provenance), Review (what the agent did, Verify/Review/test-first
+ * checks and the review findings — the detail half of PhaseStateBlock), Report (forecast against what happened, and what was
  * shipped), and Edit (raw markdown), reached by the `edit` action. */
 export function PhaseDetailPanel({
   epic,
@@ -439,6 +439,7 @@ export function PhaseDetailPanel({
         phaseHref={phaseHref === undefined ? null : (seq) => phaseHref(seq, 'story')}
         planPhases={epic.phases}
         onRunPhase={onRunPhase ?? null}
+        detail={activeTab === 'review'}
       />
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {status !== 'done' && !running && !landingInFlight && (
@@ -467,7 +468,7 @@ export function PhaseDetailPanel({
           version={phase.docUpdatedAt}
           onSaved={onDocChanged}
         />
-      ) : activeTab === 'report' ? (
+      ) : activeTab === 'review' ? null : activeTab === 'report' ? (
         <div className="space-y-5">
           <ForecastStory phase={phase} />
           {phase.surprise == null && <ForecastSection phase={phase} />}
@@ -550,7 +551,10 @@ export function PhaseDetailPanel({
                     text={c.text}
                     done={c.done}
                     terms={terms}
-                    onOpenReview={() => setChecksOpen(true)}
+                    onOpenReview={() => {
+                      setChecksOpen(true);
+                      onTab('review');
+                    }}
                     onDocChanged={onDocChanged}
                   />
                 )}
