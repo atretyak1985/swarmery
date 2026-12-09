@@ -86,6 +86,8 @@ const (
 	TypeDuration = "duration"
 	TypeEnum     = "enum"
 	TypeList     = "list"
+	// TypeObject is a block of nested keys; only project-scope keys use it.
+	TypeObject = "object"
 )
 
 // Groups, in display order.
@@ -104,7 +106,7 @@ const (
 
 // Types returns the closed type vocabulary.
 func Types() []string {
-	return []string{TypeString, TypeInt, TypeFloat, TypeBool, TypeDuration, TypeEnum, TypeList}
+	return []string{TypeString, TypeInt, TypeFloat, TypeBool, TypeDuration, TypeEnum, TypeList, TypeObject}
 }
 
 // Groups returns the closed group vocabulary in display order.

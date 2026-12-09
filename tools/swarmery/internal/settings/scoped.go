@@ -49,7 +49,7 @@ func ProjectSpecs(requirementsJSON []byte) []Spec {
 			Group:       "project",
 			Type:        schemaType(e.Schema.Type, len(e.Schema.Enum) > 0),
 			Default:     rawDefault(e.Schema.Default),
-			Description: joinSentence(e.Title, e.Why),
+			Description: joinSentence(e.Title, firstSentence(e.Why)),
 			Reload:      ReloadLive,
 			Scope:       ScopeProject,
 			Link:        ProjectLinkPrefix + e.Key,
@@ -63,8 +63,8 @@ func ProjectSpecs(requirementsJSON []byte) []Spec {
 }
 
 // schemaType maps a JSON-schema type onto the registry's vocabulary. An object
-// (a block of nested keys) is listed as a string: the registry describes the
-// key, Project settings edits its fields.
+// (a block of nested keys) is TypeObject: the registry describes the key,
+// Project settings edits its fields.
 func schemaType(t string, hasEnum bool) string {
 	if hasEnum {
 		return TypeEnum
@@ -78,6 +78,8 @@ func schemaType(t string, hasEnum bool) string {
 		return TypeFloat
 	case "array":
 		return TypeList
+	case "object":
+		return TypeObject
 	default:
 		return TypeString
 	}
@@ -113,6 +115,9 @@ var (
 	rowName = regexp.MustCompile("^`(\\*\\*[^`]+:\\*\\*)`$")
 	// backticked picks every `value` out of the Values column.
 	backticked = regexp.MustCompile("`([^`]+)`")
+	// enumCell is a Values column made only of backticked values joined by
+	// `\|` (`on` \| `off`); anything else (`workers=<n>` and/or …) is prose.
+	enumCell = regexp.MustCompile("^`[^`]+`(\\s*\\\\\\|\\s*`[^`]+`)+$")
 	// missingMeans finds the stated default: "A missing value means `off`",
 	// "A missing or unrecognized value means `off`".
 	missingMeans = regexp.MustCompile("[Mm]issing[^.]*?value means `([^`]+)`")
@@ -159,7 +164,7 @@ func PhaseSpecs(planFormatMD []byte) []Spec {
 			Scope:       ScopePhase,
 			Link:        PhaseLink,
 		}
-		if strings.Contains(cells[1], `\|`) {
+		if enumCell.MatchString(cells[1]) {
 			for _, v := range backticked.FindAllStringSubmatch(cells[1], -1) {
 				s.Enum = append(s.Enum, v[1])
 			}
