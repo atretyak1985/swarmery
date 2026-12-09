@@ -1,10 +1,10 @@
 package runcore
 
 import (
-	"os"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // ScrubVCSTokensEnv keeps agent spawns away from the daemon's code-host
@@ -43,7 +43,7 @@ var scrubbedVCSKeys = map[string]bool{
 // byte-identical environment. Otherwise it returns a new slice without the
 // scrubbed keys, every other entry kept in order.
 func scrubVCSTokens(env []string) []string {
-	if claudeflags.OptedOut(os.Getenv(ScrubVCSTokensEnv)) {
+	if claudeflags.OptedOut(settings.Getenv(ScrubVCSTokensEnv)) {
 		return env
 	}
 	out := make([]string, 0, len(env))

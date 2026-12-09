@@ -5,12 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // MaxRunsEnv bounds how many headless runs the daemon may have in flight AT
@@ -94,7 +95,7 @@ func SlotKey(engine string, id int64) string {
 // unusable — an operator typo must never mean "unbounded", which is the state
 // phaserun and planrun were actually in before this existed.
 func MaxRunsFromEnv() int {
-	raw := os.Getenv(MaxRunsEnv)
+	raw := settings.Getenv(MaxRunsEnv)
 	n, ok := parseMaxRuns(raw)
 	if !ok {
 		log.Printf("warning: runcore: ignoring invalid %s=%q", MaxRunsEnv, strings.TrimSpace(raw))

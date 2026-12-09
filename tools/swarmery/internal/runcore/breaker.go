@@ -41,6 +41,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeprobe"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/findings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
@@ -224,7 +225,7 @@ func safeProbe(ctx context.Context, probe AccountProbeFunc, env []string, accoun
 // preflightPingEnabled reads PreflightPingEnv. Anything but an explicit "off"
 // spelling leaves the ping on.
 func preflightPingEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(PreflightPingEnv))) {
+	switch strings.ToLower(strings.TrimSpace(settings.Getenv(PreflightPingEnv))) {
 	case "off", "0", "false", "no":
 		return false
 	}
@@ -241,7 +242,7 @@ var (
 // parse falls back to the default with ONE log line per distinct bad value —
 // the gate runs once per candidate per scheduling pass.
 func PreflightTTLFromEnv() time.Duration {
-	raw := strings.TrimSpace(os.Getenv(PreflightTTLEnv))
+	raw := strings.TrimSpace(settings.Getenv(PreflightTTLEnv))
 	if raw == "" {
 		return DefaultPreflightTTL
 	}
