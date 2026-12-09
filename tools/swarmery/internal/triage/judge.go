@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"regexp"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -66,7 +66,7 @@ func (j ClaudeJudge) model() string {
 	if j.Model != "" {
 		return j.Model
 	}
-	if m := strings.TrimSpace(os.Getenv("SWARMERY_TRIAGE_MODEL")); m != "" {
+	if m := strings.TrimSpace(settings.Getenv("SWARMERY_TRIAGE_MODEL")); m != "" {
 		return m
 	}
 	return DefaultModel
