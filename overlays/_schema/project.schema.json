@@ -370,6 +370,28 @@
                 "type": "integer",
                 "minimum": 1,
                 "description": "Wall-clock limit for one run of this suite (and, separately, of its setup). The effective bound is the smaller of this and the daemon's `cmd.timeout`; a suite that times out at the tip counts as failing, one that times out at the first commit as a check that could not run."
+              },
+              "hollow": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Optional per-suite override of the anti-gaming `hollow` check, which runs only at quality standard or strict. Each field replaces its default when set (an empty list switches that sub-rule off); unset fields keep the defaults keyed by the suite's glob extension (`_test.go`, `.test.ts(x)` / `.spec.ts(x)`, `test_*.py` / `*_test.py`). A finding names the file, the line and the pattern; release a file the check flags with `**TDD allow:**`.",
+                "properties": {
+                  "assert": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Regular expressions (Go RE2 syntax), any one of which marks an added line as an assertion. A red-commit test file that adds a test function but no matching line fails no-assert. Default for Go: `\\bt\\.(Error|Errorf|Fatal|Fatalf|Fail|FailNow)\\b|\\b(assert|require)\\.`."
+                  },
+                  "skip": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Regular expressions marking an added line as a skip or focus marker (`t.Skip(`, `it.skip`, `it.only`, `@pytest.mark.skip`). In the run's first commit it is a history failure; added later, a fixable one."
+                  },
+                  "configGlobs": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Globs naming the runner's config files (`go.mod`, `vitest.config.*`, `package.json`, `pytest.ini`, …). A glob without `/` matches the base name anywhere in the tree. A matching file changed after the run's first commit, and not released by `**TDD allow:**`, fails runner-config."
+                  }
+                }
               }
             },
             "required": [
