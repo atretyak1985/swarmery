@@ -123,6 +123,11 @@ type epicPhase struct {
 	// tdd_head beside them on the row are not.
 	tddMode  string
 	tddAllow []string
+	// qualityHeader is the doc's `**Quality:**` header row as written
+	// (ParseQuality; epic_phases.quality_header), "" when it carries none.
+	// Doc-owned; the effective quality_level / quality_source beside it on the
+	// row are the daemon's, stamped at run start.
+	qualityHeader string
 }
 
 var (
@@ -932,6 +937,7 @@ func parsePlan(planDir string, warn func(string, ...any)) []epicPhase {
 		}
 		phases[i].tddMode = ParseTDD(string(body))
 		phases[i].tddAllow = ParseTDDAllow(string(body))
+		phases[i].qualityHeader = ParseQuality(string(body))
 		// Same single read of the doc body as every extraction above it — the doc is
 		// opened once per scan and each parser is handed the bytes, never the path.
 		phases[i].docModel = ParseModel(string(body))
@@ -1085,7 +1091,12 @@ func parseSpec(planDir string, warn func(string, ...any)) []SpecCriterion {
 // doc that already declares `**TDD:** on` would otherwise keep the column's
 // default 'off' until some other byte of the plan changed, and its runs would
 // silently skip the test-first check the author asked for.
-const parserVersion = "v15"
+//
+// v16: epic_phases.quality_header — the `**Quality:**` header row (quality.go,
+// migration phase_quality). Same reasoning as v15: a doc that already declares
+// the row would otherwise keep the column's empty default until some other byte
+// of the plan changed, and its runs would resolve without the override.
+const parserVersion = "v16"
 
 // planHash combines every plan file's bytes into one content hash, so the gate
 // re-parses when the README OR any phase doc changes (a checkbox flip lives in a
@@ -1386,6 +1397,9 @@ func applyEpics(tx *sql.Tx, taskID int64, phases []epicPhase, readmePresent bool
 			return err
 		}
 		if err := applyDecisionDeps(tx, taskID, p); err != nil {
+			return err
+		}
+		if err := applyQualityHeader(tx, taskID, p); err != nil {
 			return err
 		}
 		if err := applyEvidence(tx, taskID, p); err != nil {

@@ -1204,6 +1204,10 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// situation the PREVIOUS run blocked in, and a row that is running has no
 	// blocked run to guard against. stamp() writes a new one if this run blocks too.
 	budget := runcore.Budget{Timeout: timeoutFromEnv(), Started: s.clock()}
+	// The phase's effective quality level, stamped with the run that it describes
+	// (quality.go). Resolved here, after admission, so a refused start stamps
+	// nothing.
+	qres := s.resolveQuality(phaseID, info, string(doc))
 	if _, err := s.DB.Exec(`
 		UPDATE epic_phases
 		   SET run_state='running', run_session_uuid=?, run_started_at=?,
@@ -1215,7 +1219,8 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		       tdd_fix_round=CASE WHEN ? = 1 THEN tdd_fix_round ELSE 0 END,
 		       tdd_verdict=CASE WHEN ? = 1 THEN tdd_verdict ELSE '' END,
 		       tdd_detail=CASE WHEN ? = 1 THEN tdd_detail ELSE '' END,
-		       tdd_head=CASE WHEN ? = 1 THEN tdd_head ELSE '' END
+		       tdd_head=CASE WHEN ? = 1 THEN tdd_head ELSE '' END,
+		       quality_level=?, quality_source=?
 		 WHERE id=?`, uuid, budget.Started.UTC().Format(time.RFC3339), branch, acq.StartPoint, runEffort,
 		boolInt(opts.ReviewFix), boolInt(opts.TDDFix),
 		// The test-first verdict describes ONE run's history. Every run but a TDD
@@ -1223,7 +1228,8 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		// it — clears it as it opens, so a run that then ends short of `done` (and
 		// is never checked) cannot leave an older `pass` standing for a branch that
 		// has changed since.
-		boolInt(opts.TDDFix), boolInt(opts.TDDFix), boolInt(opts.TDDFix), phaseID); err != nil {
+		boolInt(opts.TDDFix), boolInt(opts.TDDFix), boolInt(opts.TDDFix),
+		string(qres.Level), qres.Source, phaseID); err != nil {
 		// Worktree FIRST, slot LAST — the same invariant runAndHandle's defer
 		// enforces. Releasing the slot while the worktree still exists lets a
 		// concurrent Start warm-reuse (worktree invariant 4) the deterministic
@@ -1242,7 +1248,8 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// already stamped. runAndHandle links again at exit.
 	runcore.LinkSession(s.DB, Engine, info.WorkspaceTaskID, uuid)
 
-	log.Printf("phaserun: start phase=%d task=%d uuid=%s worktree=%q", phaseID, info.WorkspaceTaskID, uuid, acq.Path)
+	log.Printf("phaserun: start phase=%d task=%d uuid=%s worktree=%q quality=%s/%s", phaseID, info.WorkspaceTaskID, uuid, acq.Path,
+		qres.Level, qres.Source)
 	s.notify(info.WorkspaceTaskID)
 
 	// Lend the phase doc INTO the worktree and quote it by its relative path.

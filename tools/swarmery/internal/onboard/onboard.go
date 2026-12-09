@@ -213,6 +213,12 @@ func writeProject(claudeDir string, cfg Config, packs []string, res *Result) err
 		"stack":        map[string]any{},
 		"commitScopes": []string{},
 		"enabledPacks": packs,
+		// D-1 (proportional quality gates): a NEW project starts at `auto` — strict
+		// checks for L/XL phases, standard for the rest. Only this skeleton writes
+		// it; an existing project.json (kept or restored by attach, edited by a
+		// toggle) is never given one, so a project that predates the setting keeps
+		// resolving to off exactly as before.
+		"quality": map[string]any{"level": "auto"},
 	}
 	if err := writeJSON(path, project); err != nil {
 		return err

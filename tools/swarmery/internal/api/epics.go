@@ -200,6 +200,14 @@ type epicPhaseDTO struct {
 	TDDMode    string          `json:"tddMode"`
 	TDDVerdict *string         `json:"tddVerdict"`
 	TDDDetail  json.RawMessage `json:"tddDetail"`
+	// The phase's quality level (proportional quality gates, phase 1):
+	// QualityHeader is the doc's `**Quality:**` row as written ("" when absent);
+	// QualityLevel / QualitySource are the effective level its last run resolved
+	// at start and where it came from (disabled | header | project | auto |
+	// default) — off / "" for a phase that never ran under it.
+	QualityHeader string `json:"qualityHeader"`
+	QualityLevel  string `json:"qualityLevel"`
+	QualitySource string `json:"qualitySource"`
 	// RunEvents is this run's completion-loop timeline (migration 0077): the
 	// continuations the harness sent, and the decision it settled on.
 	//
@@ -929,6 +937,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		       e.verify_mode, e.verify_verdict, e.verify_detail,
 		       COALESCE(e.tdd_mode, 'off'), e.tdd_verdict, e.tdd_detail,
 		       `+phasegate.TDDDecisionSQL+`,
+		       e.quality_header, e.quality_level, e.quality_source,
 		       e.doc_model,
 		       se.model,
 		       COALESCE(e.run_branch, ''),
@@ -1010,6 +1019,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			&p.RunState, &runUUID, &runStartedAt, &runError,
 			&runEndedAt, &runCheckboxesBefore, &runCheckboxesAfter,
 			&p.VerifyMode, &verifyVerdict, &verifyDetail, &p.TDDMode, &tddVerdict, &tddDetail, &tddDecision,
+			&p.QualityHeader, &p.QualityLevel, &p.QualitySource,
 			&docModel, &runModel, &runBranch, &blastRadius,
 			&decisionDepsJSON}
 		if err := rows.Scan(append(dest, landing.dest()...)...); err != nil {

@@ -312,6 +312,24 @@
         }
       }
     },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Proportional quality level, read by the swarmery daemon: how strictly its gates check a phase's work. `off` — no extra checks (a project with no `quality` block behaves exactly as `off`); `standard` and `strict` — the gate set of that level for every phase; `auto` — `strict` for a phase whose prior forecast size band is L or XL, `standard` otherwise. An explicit `standard` or `strict` is a floor: a phase doc's `**Quality:**` header row may raise one phase above it, never lower it, except the operator's own `off — operator`. The daemon env key SWARMERY_QUALITY_GATES=off forces every phase to `off`. This fragment is mirrored in plugins/core/requirements.json, which the dashboard renders the config form from; scripts/check-plugin-requirements.sh fails CI when the two drift, so change both in one commit.",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "off",
+            "standard",
+            "strict",
+            "auto"
+          ],
+          "default": "off",
+          "description": "The project's quality level: off | standard | strict | auto. Newly onboarded projects start at `auto`; absent means `off`."
+        }
+      }
+    },
     "tdd": {
       "type": "object",
       "additionalProperties": false,

@@ -106,7 +106,8 @@ else
   "domainTerms": { "product": "TODO: one line about the product" },
   "stack": {},
   "commitScopes": [],
-  "enabledPacks": [${packs_json}]
+  "enabledPacks": [${packs_json}],
+  "quality": { "level": "auto" }
 }
 EOF
   echo "✓ .claude/project.json — FILL IN the TODO fields (agents read this at runtime)"
