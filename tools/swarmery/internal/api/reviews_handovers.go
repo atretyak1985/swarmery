@@ -31,21 +31,21 @@ func newCauseCounts() causeCounts {
 }
 
 type handoverProjectDTO struct {
-	ProjectSlug      string         `json:"projectSlug"`
+	ProjectSlug      string      `json:"projectSlug"`
 	HandoversByCause causeCounts `json:"handoversByCause"`
 }
 
 type handoverPlanDTO struct {
-	TaskID           int64          `json:"taskId"`
-	PlanTitle        string         `json:"planTitle"`
-	ProjectSlug      string         `json:"projectSlug"`
+	TaskID           int64       `json:"taskId"`
+	PlanTitle        string      `json:"planTitle"`
+	ProjectSlug      string      `json:"projectSlug"`
 	HandoversByCause causeCounts `json:"handoversByCause"`
 }
 
 // handoversDTO is the response: the overall counts, then per project and per
 // plan (both sorted, never null).
 type handoversDTO struct {
-	HandoversByCause causeCounts       `json:"handoversByCause"`
+	HandoversByCause causeCounts          `json:"handoversByCause"`
 	ByProject        []handoverProjectDTO `json:"byProject"`
 	ByPlan           []handoverPlanDTO    `json:"byPlan"`
 }
