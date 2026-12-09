@@ -59,7 +59,7 @@ func TestResolverLogEnvOnly(t *testing.T) {
 // for restart keys only.
 func TestResolverStartupSnapshot(t *testing.T) {
 	const restart = "SWARMERY_DISPATCH_TIMEOUT_MIN" // restart, default 45
-	const live = "SWARMERY_AUTOMODE_ALERT_MIN"     // live, default 3
+	const live = "SWARMERY_AUTOMODE_ALERT_MIN"      // live, default 3
 	t.Setenv(restart, "50")
 	settingstest.UnsetEnv(t, live)
 	r := settingstest.Install(t)
