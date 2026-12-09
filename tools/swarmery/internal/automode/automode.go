@@ -17,13 +17,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeprobe"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/findings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 const (
@@ -121,7 +121,7 @@ func Alerting(db *sql.DB) (bool, error) {
 // AlertMin is the burst threshold: EnvAlertMin when it holds a whole number ≥ 1,
 // DefaultAlertMin otherwise.
 func AlertMin() int {
-	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv(EnvAlertMin))); err == nil && n >= 1 {
+	if n, err := strconv.Atoi(strings.TrimSpace(settings.Getenv(EnvAlertMin))); err == nil && n >= 1 {
 		return n
 	}
 	return DefaultAlertMin
