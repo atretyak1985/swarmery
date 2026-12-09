@@ -3,6 +3,7 @@ package phaserun
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -60,6 +61,14 @@ func tamperRun(t *testing.T, project string) (doc string, rv *fakeReviewer, s *S
 	return string(b), rv, s, p1
 }
 
+// daemonReviewBlock is the `## Review` block the daemon stamps into the
+// workspace doc after the review round — not part of the copy-back under test.
+var daemonReviewBlock = regexp.MustCompile("(?s)## Review\n\n```yaml\n.*?\n```\n\n")
+
+// withoutReviewBlock is the workspace doc as the copy-back left it, before the
+// review round appended its stamp.
+func withoutReviewBlock(doc string) string { return daemonReviewBlock.ReplaceAllString(doc, "") }
+
 func tamperEvents(s *Service, phaseID int64) []runcore.RunEvent {
 	var out []runcore.RunEvent
 	for _, e := range runcore.RunEvents(s.DB, Engine, phaseID) {
@@ -74,7 +83,7 @@ func tamperEvents(s *Service, phaseID int64) []runcore.RunEvent {
 // keeps the executor's tick; the rest of the doc (the report) is the executor's.
 func TestCopyBackAtStandardRestoresARewordedCriterion(t *testing.T) {
 	doc, _, _, _ := tamperRun(t, `{"quality":{"level":"standard"}}`)
-	if doc != freezeRestoredDoc {
+	if doc = withoutReviewBlock(doc); doc != freezeRestoredDoc {
 		t.Fatalf("workspace doc after copy-back =\n%s\nwant\n%s", doc, freezeRestoredDoc)
 	}
 }
@@ -83,7 +92,7 @@ func TestCopyBackAtStandardRestoresARewordedCriterion(t *testing.T) {
 // byte, and no tamper event is recorded or briefed.
 func TestCopyBackAtOffReturnsTheLentCopyUntouched(t *testing.T) {
 	doc, rv, s, p1 := tamperRun(t, "")
-	if doc != freezeTamperedDoc {
+	if doc = withoutReviewBlock(doc); doc != freezeTamperedDoc {
 		t.Fatalf("workspace doc after copy-back =\n%s\nwant the lent copy byte for byte\n%s", doc, freezeTamperedDoc)
 	}
 	if ev := tamperEvents(s, p1); len(ev) != 0 {

@@ -358,12 +358,11 @@ describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
     expect(phasePanel()).toBeNull();
   });
 
-  it('/phase/<seq>/review is a retired tab (plan phase 5): it canonicalises to Story by replace', async () => {
+  it('/phase/<seq>/review opens the Review tab (the state block\'s detail half)', async () => {
     const r = mount(`${BASE}/${B.externalId}/phase/2/review`);
-    await settled(r, `${BASE}/${B.externalId}/phase/2`);
-    expect(r.state.historyAction).toBe('REPLACE');
+    await settled(r, `${BASE}/${B.externalId}/phase/2/review`);
     const d = await screen.findByRole('region', { name: 'Beta 2' });
-    expect(within(d).getByRole('tab', { name: 'Story' }).getAttribute('aria-selected')).toBe('true');
+    expect(within(d).getByRole('tab', { name: 'Review' }).getAttribute('aria-selected')).toBe('true');
   });
 });
 

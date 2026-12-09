@@ -17,13 +17,13 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (161)
+## Machine — `SWARMERY_*` (162)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 151 |
+| daemon | 152 |
 | child | 6 |
 | family | 3 |
 | dev | 1 |
@@ -126,6 +126,7 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_LINT_MIN_SKILL_DESC` | daemon | int | `40` | live | yes | Minimum skill description length, in runes, below which the skill_short_description lint rule fires. |
 | `SWARMERY_PROBE_BENCH_MAX_USD` | daemon | float | `5` | live | yes | Cost cap in USD for one frozen-bench probe job. |
 | `SWARMERY_PROBE_MAX_USD` | daemon | float | `2` | live | yes | Cost cap in USD for one promptfoo proposal-probe job. |
+| `SWARMERY_QUALITY_GATES` | daemon | string | — | live | yes | Kill switch for the quality gates: off forces every phase's quality level to off without touching any project.json. |
 | `SWARMERY_REVIEW_TIMEOUT_MIN` | daemon | int | `15` | restart | yes | Hard timeout in minutes for a phase review session; unset uses the verifier's timeout (SWARMERY_VERIFY_TIMEOUT_MIN). |
 | `SWARMERY_SURPRISE_AUTOVERIFY_AT` | daemon | float | — | restart | yes | Surprise index (0..1) at and above which a finished phase run is verified automatically with the surprise summary as focus hint; unset or off disables it. |
 | `SWARMERY_TRAJJUDGE_CAP` | daemon | int | `10` | restart | no | Maximum un-judged sessions the advisory trajectory judge scores per automatic batch; 0 or less disables it. |
@@ -239,12 +240,13 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_USAGE_OAUTH` | daemon | bool | secret | live | no | On unless set to 0, which switches off the whole OAuth usage surface: no credential read, no login flow. |
 | `SWARMERY_VERIFY_CONCURRENCY` | daemon | int | `1` | restart | yes | Size of the verification semaphore, so parallel tasks do not stack compiles and test runs. |
 
-## Project — `.claude/project.json` (1)
+## Project — `.claude/project.json` (2)
 
 Declared in `plugins/core/requirements.json` `projectConfig`; listed here read-only. Edited in Project settings.
 
 | Key | Type | Default | Description | Edited in |
 |---|---|---|---|---|
+| `quality` | object | — | Quality level: Sets how strictly the daemon checks each phase's work. | `project-settings#quality` |
 | `tdd` | object | — | Test-first check: The daemon checks a `**TDD:** on` phase against its own git history — first commit tests-only, failing there, passing at the tip, untouched in between. | `project-settings#tdd` |
 
 ## Phase — phase-doc header rows (6)
