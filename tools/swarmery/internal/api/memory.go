@@ -48,6 +48,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/memconsolidate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/sysedit"
 )
 
@@ -561,7 +562,7 @@ func (h *Handler) resolveAutoMemoryDir(reqPath string) (string, error) {
 // memoryReadOnly reuses the sysedit kill-switch env so a single flag freezes
 // every config write surface, memory included.
 func memoryReadOnly() bool {
-	v := os.Getenv(sysedit.EnvReadOnly)
+	v := settings.Getenv(sysedit.EnvReadOnly)
 	return v == "1" || strings.EqualFold(v, "true")
 }
 
