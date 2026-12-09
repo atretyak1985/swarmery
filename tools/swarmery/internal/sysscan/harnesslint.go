@@ -67,6 +67,9 @@ var (
 	pluginRootRe = regexp.MustCompile(`\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_.\-/]+`)
 	fenceRe      = regexp.MustCompile("^\\s*(```|~~~)")
 	schemeRe     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.\-]*:`)
+	// disclaimRe matches a sentence that says the paths it names are not this
+	// skill's own files ("not in this skill bundle", "outside this skill").
+	disclaimRe = regexp.MustCompile(`(?i)\b(?:not\s+(?:in|part\s+of|shipped\s+with)|outside(?:\s+of)?)\s+(?:this|the)\s+skill\b`)
 )
 
 // HelperRef is one file reference a SKILL.md makes.
@@ -82,7 +85,9 @@ type HelperRef struct {
 
 // HelperRefs extracts the file references a SKILL.md body makes, in first-seen
 // order and deduplicated. Prose contributes markdown links and backticked
-// paths with a helperPrefixes prefix; a fenced code block contributes only
+// paths with a helperPrefixes prefix — except a loose one on a line that says
+// the file is not in the skill (disclaimRe), which names another repo's file;
+// a fenced code block contributes only
 // ${CLAUDE_PLUGIN_ROOT}/… paths, the one shape an example command cannot mean
 // any other way. URLs, absolute paths, directory references and placeholders
 // are dropped (helperCandidate).
@@ -119,9 +124,13 @@ func HelperRefs(body []byte) []HelperRef {
 		for _, m := range mdLinkRe.FindAllStringSubmatch(line, -1) {
 			add(m[1], true)
 		}
+		disclaimed := disclaimRe.MatchString(line)
 		for _, m := range inlineCodeRe.FindAllStringSubmatch(line, -1) {
 			code := strings.TrimSpace(m[1])
 			if f := strings.Fields(code); len(f) > 0 && hasHelperPrefix(f[0]) {
+				if disclaimed && !strings.HasPrefix(f[0], pluginRootVar+"/") && !bundledDirs[firstSegment(f[0])] {
+					continue // the line says this path is not the skill's own file
+				}
 				add(f[0], false)
 			} else if i := strings.Index(code, pluginRootVar+"/"); i >= 0 {
 				// `bash ${CLAUDE_PLUGIN_ROOT}/bin/x.sh` — the path is not the first word.

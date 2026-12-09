@@ -121,6 +121,22 @@ func TestMissingHelpersScopes(t *testing.T) {
 	if !reflect.DeepEqual(got, []string{"scripts/consumer.sh"}) {
 		t.Errorf("shipped scripts/: missing = %v, want [scripts/consumer.sh]", got)
 	}
+
+	// A loose ref whose own sentence says it lives outside the skill is not a
+	// helper of this skill (issue #793: helm-chart-expert's chart-repo script),
+	// even though the skill ships scripts/. A strict ref on such a line, and a
+	// loose ref on another line, are still judged.
+	body = []byte(strings.Join([]string{
+		"A `check-chart-sync.sh` script typically lives in the chart repo (e.g. `scripts/check-chart-sync.sh`), not in this skill bundle.",
+		"Run `scripts/consumer-repo.sh` from the consumer repository — it is outside this skill.",
+		"Not in the skill either: [doc](resources/gone.md) and `scripts/also-loose.sh` here, NOT IN THIS SKILL.",
+		"Then run `scripts/missing.sh`.",
+	}, "\n"))
+	got = MissingHelpers(HelperScope{SkillDir: skill, PluginRoot: plugin}, body)
+	want = []string{"resources/gone.md", "scripts/missing.sh"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("disclaimed refs: missing = %v, want %v", got, want)
+	}
 }
 
 // TestLintSkillMissingHelper: the plugin fixture skill gets one warn finding
