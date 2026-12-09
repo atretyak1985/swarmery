@@ -40,6 +40,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/surprise"
@@ -1171,6 +1172,9 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 	reviewDecs := h.phaseReviewDecisions(taskID)      // and again
 	stalls := h.phaseStalls(taskID, time.Now().UTC()) // and again
 	tddSuites := h.planDeclaresTDDSuites(taskID)      // and again
+
+	// Same project.json files as tddSuites, read once for the whole plan.
+	projQuality, projQualitySet := h.planProjectQuality(taskID)
 	for i := range phases {
 		phases[i].Stalled = stalls[phases[i].ID]
 		phases[i].VerifyRunning = verifying[phases[i].ID]
@@ -1202,6 +1206,16 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		// `**TDD:** on` in a project with nothing to run: said before the phase
 		// runs, because afterwards it is only a `not-applicable` chip.
 		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintTDDWithoutSuites(docBody, tddSuites)...)
+		// Falsifiable criteria and an `## Out of scope` section, asked for from
+		// standard up: the level the phase's next run would resolve (project
+		// level, the doc's `**Quality:**` row, the prior forecast's band).
+		qres := quality.Effective(quality.Inputs{
+			Project: projQuality, ProjectSet: projQualitySet,
+			Header:   wsingest.ParseQuality(docBody),
+			Band:     priorBand(fs),
+			Disabled: quality.GatesDisabled(),
+		})
+		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintPlanQuality(docBody, qres.Level)...)
 		phases[i].Surprise = surprises[phases[i].ID]
 		phases[i].Reopens = reopens[phases[i].ID]
 		if phases[i].Reopens == nil {
@@ -1238,6 +1252,17 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 type storedForecast struct {
 	wsingest.Forecast
 	DocHash string
+}
+
+// priorBand is the size band of the latest non-post-hoc PRIOR forecast in fs —
+// what `auto` resolves by, as phaserun.priorSizeBand reads it at run start.
+func priorBand(fs []storedForecast) string {
+	for i := len(fs) - 1; i >= 0; i-- {
+		if strings.EqualFold(strings.TrimSpace(fs[i].Kind), "prior") && !fs[i].PostHoc {
+			return strings.TrimSpace(fs[i].SizeBand)
+		}
+	}
+	return ""
 }
 
 // forecastDTOs renders stored forecasts for the wire. Always a non-nil slice:
