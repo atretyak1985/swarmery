@@ -1,10 +1,11 @@
 package wtjanitor
 
 import (
-	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Defaults. Every one is overridable by env, none by a config file — this
@@ -55,7 +56,7 @@ func ConfigFromEnv() Config {
 // disables the sweeper entirely. Default (unset) is enabled. Parsed exactly
 // like routines.Enabled / dispatchEnabled.
 func Enabled() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("SWARMERY_WTJANITOR")))
+	v := strings.ToLower(strings.TrimSpace(settings.Getenv("SWARMERY_WTJANITOR")))
 	return v != "0" && v != "false" && v != "off"
 }
 
@@ -63,7 +64,7 @@ func Enabled() bool {
 // is unexported there. Two lines of parsing beats exporting a config detail of
 // another package purely to share them.
 func envPositiveInt(key string) int {
-	s := strings.TrimSpace(os.Getenv(key))
+	s := strings.TrimSpace(settings.Getenv(key))
 	if s == "" {
 		return 0
 	}
