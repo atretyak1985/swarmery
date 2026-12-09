@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Sentinel outcomes of LoadCreds. Neither is a failure the caller should log
@@ -141,7 +143,7 @@ type Source struct {
 // SWARMERY_USAGE_OAUTH=0 returns ErrDisabled before any source is touched, for
 // every account.
 func LoadCredsFor(ctx context.Context, src Source) (*Creds, error) {
-	if os.Getenv(oauthOptOutEnv) == "0" {
+	if settings.Getenv(oauthOptOutEnv) == "0" {
 		return nil, ErrDisabled
 	}
 	if c := storedCreds(src.Account); c != nil {

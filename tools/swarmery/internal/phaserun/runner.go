@@ -45,7 +45,6 @@ package phaserun
 import (
 	"context"
 	"log"
-	"os"
 	"strings"
 	"time"
 
@@ -53,6 +52,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeprobe"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Runner is the spawn seam the service depends on.
@@ -156,7 +156,7 @@ const DefaultEffort = "high"
 // timeoutFromEnv reads SWARMERY_PHASERUN_TIMEOUT, falling back to the default on
 // an unset or unusable value (an operator typo must not mean "no timeout").
 func timeoutFromEnv() time.Duration {
-	raw := strings.TrimSpace(os.Getenv(timeoutEnv))
+	raw := strings.TrimSpace(settings.Getenv(timeoutEnv))
 	if raw == "" {
 		return phaseRunTimeout
 	}

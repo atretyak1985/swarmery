@@ -3,12 +3,12 @@ package dispatch
 import (
 	"database/sql"
 	"log"
-	"os"
 	"path"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/route"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // routeModeEnv is this surface's complexity-router knob: off | shadow | active,
@@ -192,7 +192,7 @@ func (s *Service) routeCard(c candidate) cardRoute {
 	if rt.mode == route.ModeOff {
 		return rt
 	}
-	policy, err := route.LoadPolicy(os.Getenv(route.EnvPolicy))
+	policy, err := route.LoadPolicy(settings.Getenv(route.EnvPolicy))
 	if err != nil {
 		log.Printf("error: dispatch: route policy (task %d): %v", c.ID, err)
 		return rt

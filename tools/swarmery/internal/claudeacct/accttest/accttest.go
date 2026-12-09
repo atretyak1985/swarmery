@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // AdmitEstate makes the estate store <key>.env admit root (D5 Lock 2): it points
@@ -15,7 +17,7 @@ import (
 // holding only its root line is a healthy, credential-free estate.
 func AdmitEstate(t testing.TB, key, root string) {
 	t.Helper()
-	dir := os.Getenv("SWARMERY_SECRETS_DIR")
+	dir := settings.Getenv("SWARMERY_SECRETS_DIR")
 	if dir == "" {
 		dir = t.TempDir()
 		t.Setenv("SWARMERY_SECRETS_DIR", dir)

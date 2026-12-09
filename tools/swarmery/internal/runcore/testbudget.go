@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore/cpucap"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // The session budget: how much of the machine ONE spawned session may use, so
@@ -443,8 +444,8 @@ func CurrentSessionBudget() SessionBudget {
 	if err != nil {
 		ram = 0
 	}
-	maxRuns, _ := parseMaxRuns(os.Getenv(MaxRunsEnv))
-	return ResolveSessionBudget(os.Getenv, numCPU(), maxRuns, ram)
+	maxRuns, _ := parseMaxRuns(settings.Getenv(MaxRunsEnv))
+	return ResolveSessionBudget(settings.Getenv, numCPU(), maxRuns, ram)
 }
 
 // TotalRAMMB is the machine's RAM in MB, read once per process.

@@ -32,6 +32,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // EnvExtra names dirs to prepend VERBATIM, colon-separated, ahead of every
@@ -168,7 +170,7 @@ func Augment(path, home, extra string, isDir func(string) bool, glob func(string
 func Apply() (before, after string) {
 	before = os.Getenv("PATH")
 	home, _ := os.UserHomeDir()
-	after = Augment(before, home, os.Getenv(EnvExtra), isDir, globDirs)
+	after = Augment(before, home, settings.Getenv(EnvExtra), isDir, globDirs)
 	if after != before {
 		if err := os.Setenv("PATH", after); err != nil {
 			log.Printf("spawnpath: cannot widen PATH: %v", err)

@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/approvals"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // marker identifies swarmery-managed hook command entries.
@@ -56,7 +57,7 @@ func hookTimeout() int {
 // envApprovalTimeout). The installer and the daemon MUST agree on it: the
 // installed timeout exists only to cover the window the daemon will hold.
 func approvalWindow() time.Duration {
-	if v := os.Getenv("SWARMERY_APPROVAL_TIMEOUT"); v != "" {
+	if v := settings.Getenv("SWARMERY_APPROVAL_TIMEOUT"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			return d
 		}

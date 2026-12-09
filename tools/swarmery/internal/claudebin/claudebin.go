@@ -17,6 +17,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // ErrNotFound reports that no claude executable could be located by any of the
@@ -40,7 +42,7 @@ var systemProbeDirs = []string{
 // already resolved (risk R5). "" only when neither the override nor a home
 // directory is available.
 func ShimDir() string {
-	if v := strings.TrimSpace(os.Getenv("SWARMERY_BIN_DIR")); v != "" {
+	if v := strings.TrimSpace(settings.Getenv("SWARMERY_BIN_DIR")); v != "" {
 		return filepath.Clean(v)
 	}
 	home, err := os.UserHomeDir()
@@ -156,7 +158,7 @@ func isExecutable(p string) bool {
 // explicit SWARMERY_CLAUDE_BIN override is NOT filtered — it is the escape
 // hatch. Returns ErrNotFound when every strategy misses.
 func Resolve() (string, error) {
-	if v := strings.TrimSpace(os.Getenv("SWARMERY_CLAUDE_BIN")); v != "" {
+	if v := strings.TrimSpace(settings.Getenv("SWARMERY_CLAUDE_BIN")); v != "" {
 		return v, nil
 	}
 	if p, err := LookPathSkippingShim("claude"); err == nil {

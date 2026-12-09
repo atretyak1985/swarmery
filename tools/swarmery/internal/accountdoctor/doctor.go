@@ -71,6 +71,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 )
 
@@ -210,7 +211,7 @@ func (r *run) expired(next string) bool {
 }
 
 // getenv is the environment seam varsPresent and the launch marker read.
-var getenv = os.Getenv
+var getenv = settings.Getenv
 
 // userHomeDir is the $HOME seam for the daemon worktree root.
 var userHomeDir = os.UserHomeDir

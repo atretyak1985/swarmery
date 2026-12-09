@@ -32,6 +32,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // SchemaVersion is the result shape this package reads and writes. The harness
@@ -97,7 +99,7 @@ func Baseline() (Result, error) {
 // Path is the directory holding probe results: $SWARMERY_PROBES_DIR when set,
 // else ~/.swarmery/probes. "" when neither resolves.
 func Path() string {
-	if dir := strings.TrimSpace(os.Getenv(probesDirEnv)); dir != "" {
+	if dir := strings.TrimSpace(settings.Getenv(probesDirEnv)); dir != "" {
 		return dir
 	}
 	home, err := os.UserHomeDir()

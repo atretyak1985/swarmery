@@ -2,12 +2,12 @@ package plainsum
 
 import (
 	"context"
-	"os"
 	"os/exec"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -32,7 +32,7 @@ const (
 // ResolveModel is the model a run will use: SWARMERY_PLAIN_MODEL, else
 // DefaultModel.
 func ResolveModel() string {
-	if m := os.Getenv(modelEnv); m != "" {
+	if m := settings.Getenv(modelEnv); m != "" {
 		return m
 	}
 	return DefaultModel

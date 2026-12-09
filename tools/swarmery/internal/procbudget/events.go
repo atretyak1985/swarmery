@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // EventsFile is the per-session file the watchdog appends limit events to and
@@ -43,7 +45,7 @@ const RunDirEnv = "SWARMERY_RUN_DIR"
 // DefaultRunDir is $SWARMERY_RUN_DIR when set, else ~/.swarmery/run — the
 // daemon owns ~/.swarmery.
 func DefaultRunDir() (string, error) {
-	if v := strings.TrimSpace(os.Getenv(RunDirEnv)); v != "" {
+	if v := strings.TrimSpace(settings.Getenv(RunDirEnv)); v != "" {
 		return filepath.Clean(v), nil
 	}
 	home, err := os.UserHomeDir()

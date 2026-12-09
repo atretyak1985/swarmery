@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawnpath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
@@ -17,7 +18,7 @@ import (
 // installs it as the runcore pin. Never fatal: no node means nothing is pinned
 // and every spawn records an empty node_path.
 func pinSessionNode() runcore.NodePin {
-	override := os.Getenv(spawnpath.EnvNodeDir)
+	override := settings.Getenv(spawnpath.EnvNodeDir)
 	dir, bin, source := spawnpath.ResolveNode(os.Getenv("PATH"), override, spawnpath.IsExecutable)
 	pin := runcore.NodePin{Dir: dir, Bin: bin, Source: source}
 	if override != "" && source != spawnpath.NodeSourceOverride {

@@ -16,12 +16,12 @@
 package verify
 
 import (
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Config bounds the verifier.
@@ -96,7 +96,7 @@ func ConfigFromEnv() Config {
 	}
 	// -1 (or any negative) disables the bound explicitly; envPositiveInt cannot
 	// express that, so read the raw value for the disable case.
-	if raw := strings.TrimSpace(os.Getenv("SWARMERY_VERIFY_MAX_DIFF_FILES")); raw != "" {
+	if raw := strings.TrimSpace(settings.Getenv("SWARMERY_VERIFY_MAX_DIFF_FILES")); raw != "" {
 		if v, err := strconv.Atoi(raw); err == nil && v >= 0 {
 			c.MaxDiffFiles = v
 		}
@@ -107,14 +107,14 @@ func ConfigFromEnv() Config {
 // autoVerifyEnabled reports the kill-switch state: SWARMERY_AUTOVERIFY=0/false/off
 // disables the auto trigger. Default (unset) is enabled. Mirrors dispatchEnabled.
 func autoVerifyEnabled() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("SWARMERY_AUTOVERIFY")))
+	v := strings.ToLower(strings.TrimSpace(settings.Getenv("SWARMERY_AUTOVERIFY")))
 	return v != "0" && v != "false" && v != "off"
 }
 
 // envPositiveInt parses a strictly-positive int from env; 0 signals "unset or
 // invalid, use the default".
 func envPositiveInt(key string) int {
-	s := strings.TrimSpace(os.Getenv(key))
+	s := strings.TrimSpace(settings.Getenv(key))
 	if s == "" {
 		return 0
 	}

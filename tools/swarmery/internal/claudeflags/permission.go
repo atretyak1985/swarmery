@@ -86,8 +86,9 @@ package claudeflags
 
 import (
 	"log"
-	"os"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // ModeEnv is the cross-site override, consulted when a spawn site's own knob is
@@ -206,13 +207,13 @@ func resolveChain(site Site, siteEnvs []string) string {
 		if env == "" {
 			continue
 		}
-		if v := strings.TrimSpace(os.Getenv(env)); v != "" {
+		if v := strings.TrimSpace(settings.Getenv(env)); v != "" {
 			raw, from = v, env
 			break
 		}
 	}
 	if raw == "" {
-		if v := strings.TrimSpace(os.Getenv(ModeEnv)); v != "" {
+		if v := strings.TrimSpace(settings.Getenv(ModeEnv)); v != "" {
 			raw, from = v, ModeEnv
 		}
 	}

@@ -3,9 +3,10 @@ package prune
 import (
 	"database/sql"
 	"log"
-	"os"
 	"strconv"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Scheduled retention (agent-memory phase 2). `swarmery prune` has always
@@ -58,7 +59,7 @@ const FirstTickDelay = 5 * time.Minute
 // daemon from starting, and every fallback here is the conservative direction
 // (keep MORE data, never less).
 func RetentionDays() int {
-	raw, ok := os.LookupEnv(RetentionDaysEnv)
+	raw, ok := settings.LookupEnv(RetentionDaysEnv)
 	if !ok || raw == "" {
 		return DefaultRetentionDays
 	}

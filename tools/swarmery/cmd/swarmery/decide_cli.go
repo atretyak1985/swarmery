@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/decide"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
@@ -77,7 +78,7 @@ func cmdDecide(args []string) int {
 	case "eval":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		return decideEval(ctx, args[1:], os.Stdout, os.Stderr, os.Getenv)
+		return decideEval(ctx, args[1:], os.Stdout, os.Stderr, settings.Getenv)
 	case "-h", "--help", "help":
 		fmt.Fprintln(os.Stderr, decideUsage)
 		return 0

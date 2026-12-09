@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"syscall"
@@ -16,13 +15,14 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plugindrift"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procwatch"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // killEscalationDelay is how long a graceful SIGTERM is given to work before the
 // process is escalated to SIGKILL. Override with SWARMERY_KILL_ESCALATION (a Go
 // duration, e.g. "8s"); default 5s, and "0" disables escalation entirely.
 func killEscalationDelay() time.Duration {
-	if v := strings.TrimSpace(os.Getenv("SWARMERY_KILL_ESCALATION")); v != "" {
+	if v := strings.TrimSpace(settings.Getenv("SWARMERY_KILL_ESCALATION")); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			return d
 		}

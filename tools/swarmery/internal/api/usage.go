@@ -45,7 +45,6 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -53,6 +52,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/usage"
 )
 
@@ -344,7 +344,7 @@ func (h *Handler) usedTokensSince(startUTC string) (int64, error) {
 // This is a deliberate behavioural change from the old ratio helper — see the
 // pace-semantics table in usage_test.go.
 func (h *Handler) estimateProvider(now time.Time) (usage.Provider, bool, error) {
-	cfg, err := parseUsageLimits(os.Getenv("SWARMERY_USAGE_LIMITS"))
+	cfg, err := parseUsageLimits(settings.Getenv("SWARMERY_USAGE_LIMITS"))
 	if err != nil {
 		return usage.Provider{}, false, fmt.Errorf("%w: %v", errBadUsageLimits, err)
 	}

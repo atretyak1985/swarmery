@@ -33,6 +33,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/sysscan"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/textdiff"
 )
@@ -155,7 +156,7 @@ func New(db *sql.DB, scanner *sysscan.Scanner, cfg Config) *Editor {
 // readonly reports the kill-switch state, read per call (flipping the env on
 // a live daemon takes effect on the next write).
 func readonly() bool {
-	v := os.Getenv(EnvReadOnly)
+	v := settings.Getenv(EnvReadOnly)
 	return v == "1" || strings.EqualFold(v, "true")
 }
 

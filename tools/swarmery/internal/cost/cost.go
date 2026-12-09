@@ -15,6 +15,8 @@ import (
 	"sync"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/config"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // ModelPrice is USD per 1M tokens for one model.
@@ -90,7 +92,7 @@ var (
 // editing prices.
 func Default() *Table {
 	defaultOnce.Do(func() {
-		if path := os.Getenv("SWARMERY_PRICING"); path != "" {
+		if path := settings.Getenv("SWARMERY_PRICING"); path != "" {
 			t, err := LoadFile(path)
 			if err == nil {
 				log.Printf("cost: pricing loaded from %s (%d models)", path, len(t.Models))

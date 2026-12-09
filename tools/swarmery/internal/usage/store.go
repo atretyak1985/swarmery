@@ -42,6 +42,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 const (
@@ -69,7 +71,7 @@ var storeCreateTemp = os.CreateTemp
 // be resolved, which every caller treats as "there is no store" rather than an
 // error — a machine without a resolvable home simply stays on rung 1.
 func storeBaseDir() string {
-	if dir := strings.TrimSpace(os.Getenv(storeDirEnv)); dir != "" {
+	if dir := strings.TrimSpace(settings.Getenv(storeDirEnv)); dir != "" {
 		return dir
 	}
 	home, err := os.UserHomeDir()

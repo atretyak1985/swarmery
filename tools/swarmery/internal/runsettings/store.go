@@ -10,6 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // runDirEnv overrides the run-artifact base (default ~/.swarmery/run), exactly
@@ -24,7 +26,7 @@ var userHomeDir = os.UserHomeDir
 // baseDir is $SWARMERY_RUN_DIR when set, else ~/.swarmery/run. "" when neither
 // resolves — callers then treat the store as absent.
 func baseDir() string {
-	if v := strings.TrimSpace(os.Getenv(runDirEnv)); v != "" {
+	if v := strings.TrimSpace(settings.Getenv(runDirEnv)); v != "" {
 		return filepath.Clean(v)
 	}
 	home, err := userHomeDir()

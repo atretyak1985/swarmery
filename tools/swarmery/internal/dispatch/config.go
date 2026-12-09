@@ -15,10 +15,11 @@
 package dispatch
 
 import (
-	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Config bounds the dispatcher. Defaults are deliberately conservative
@@ -84,14 +85,14 @@ func ConfigFromEnv() Config {
 // disables the dispatcher entirely. Default (unset) is enabled. Mirrors
 // autoProvisionEnabled's parsing.
 func dispatchEnabled() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("SWARMERY_DISPATCH")))
+	v := strings.ToLower(strings.TrimSpace(settings.Getenv("SWARMERY_DISPATCH")))
 	return v != "0" && v != "false" && v != "off"
 }
 
 // envPositiveInt parses a strictly-positive int from env; 0 signals "unset or
 // invalid, use the default" (a zero/negative cap is never meaningful here).
 func envPositiveInt(key string) int {
-	s := strings.TrimSpace(os.Getenv(key))
+	s := strings.TrimSpace(settings.Getenv(key))
 	if s == "" {
 		return 0
 	}

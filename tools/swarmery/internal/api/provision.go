@@ -12,14 +12,15 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // autoProvisionEnabled gates the whole behavior; SWARMERY_AUTOPROVISION=0/false/off
 // disables it (the toggle reverts to settings-only). Default: enabled.
 func autoProvisionEnabled() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("SWARMERY_AUTOPROVISION")))
+	v := strings.ToLower(strings.TrimSpace(settings.Getenv("SWARMERY_AUTOPROVISION")))
 	return v != "0" && v != "false" && v != "off"
 }
 

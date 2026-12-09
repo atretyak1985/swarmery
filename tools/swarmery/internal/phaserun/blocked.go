@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
@@ -75,7 +76,7 @@ func (e *BlockedUnchangedError) Is(target error) bool { return target == ErrBloc
 // same posture every other duration knob here takes — an operator's typo must not
 // silently switch a guard off.
 func blockedCooldown() time.Duration {
-	raw := strings.TrimSpace(os.Getenv(blockedCooldownEnv))
+	raw := strings.TrimSpace(settings.Getenv(blockedCooldownEnv))
 	if raw == "" {
 		return defaultBlockedCooldown
 	}

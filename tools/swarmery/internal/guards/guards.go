@@ -20,6 +20,8 @@ import (
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/config"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // EnvOverride is the env var naming an override file.
@@ -75,7 +77,7 @@ func Defaults() (Config, error) {
 // the embedded defaults otherwise. An unreadable or incomplete override is an
 // error, not a fallback.
 func Load() (Config, error) {
-	path := strings.TrimSpace(os.Getenv(EnvOverride))
+	path := strings.TrimSpace(settings.Getenv(EnvOverride))
 	if path == "" {
 		return Defaults()
 	}

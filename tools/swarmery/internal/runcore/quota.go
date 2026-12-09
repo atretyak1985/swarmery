@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +14,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quota"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // QuotaFloorEnv is the admission floor: a headless run is refused while its
@@ -100,7 +100,7 @@ var (
 // line per distinct bad value — the gate runs once per candidate per
 // scheduling pass, and a typo must not flood the log.
 func QuotaFloorFromEnv() float64 {
-	raw := strings.TrimSpace(os.Getenv(QuotaFloorEnv))
+	raw := strings.TrimSpace(settings.Getenv(QuotaFloorEnv))
 	if raw == "" {
 		return DefaultQuotaFloor
 	}
@@ -152,7 +152,7 @@ func CheckQuota(db *sql.DB, res claudeacct.Resolution, now time.Time) error {
 		return nil
 	}
 	key := QuotaAccountKey(res)
-	maxAge, _ := quota.MaxAge(os.Getenv(QuotaIntervalEnv))
+	maxAge, _ := quota.MaxAge(settings.Getenv(QuotaIntervalEnv))
 	h, ok := quota.LiveHeadroom(db, key, now, maxAge)
 	if !ok || h.PercentLeft >= floor {
 		return nil

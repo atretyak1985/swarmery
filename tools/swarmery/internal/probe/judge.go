@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -30,7 +30,7 @@ const (
 
 // JudgeModel resolves the judge model from the environment.
 func JudgeModel() string {
-	if v := strings.TrimSpace(os.Getenv(JudgeModelEnv)); v != "" {
+	if v := strings.TrimSpace(settings.Getenv(JudgeModelEnv)); v != "" {
 		return v
 	}
 	return DefaultJudgeModel

@@ -24,6 +24,8 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Level is a quality level.
@@ -59,7 +61,7 @@ const EnvGates = "SWARMERY_QUALITY_GATES"
 // GatesDisabled reports whether the kill switch is off. Read on every call, so a
 // change reaches the next run start without a daemon restart.
 func GatesDisabled() bool {
-	return strings.EqualFold(strings.TrimSpace(os.Getenv(EnvGates)), "off")
+	return strings.EqualFold(strings.TrimSpace(settings.Getenv(EnvGates)), "off")
 }
 
 // Parse normalizes a declared level. ok is false for anything else, including "".

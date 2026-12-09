@@ -34,6 +34,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
@@ -679,7 +680,7 @@ func resolveModel(choice, docModel, docPath, routed string) (string, error) {
 	if r := strings.TrimSpace(routed); r != "" {
 		return r, nil
 	}
-	if env := strings.TrimSpace(os.Getenv(modelEnv)); env != "" {
+	if env := strings.TrimSpace(settings.Getenv(modelEnv)); env != "" {
 		return env, nil
 	}
 	return planning.DefaultModel, nil

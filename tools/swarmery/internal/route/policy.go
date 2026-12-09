@@ -12,6 +12,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // EnvPolicy names an optional JSON policy file. Unset or blank means the
@@ -38,7 +39,7 @@ const (
 // warning: an operator's typo must neither disable recording (off) nor start
 // changing picks (active).
 func ModeFromEnv(name string) Mode {
-	raw := strings.TrimSpace(os.Getenv(name))
+	raw := strings.TrimSpace(settings.Getenv(name))
 	if raw == "" {
 		return ModeShadow
 	}

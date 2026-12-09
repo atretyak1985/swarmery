@@ -20,6 +20,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/taskdir"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
@@ -1043,7 +1044,7 @@ const microPlansEnv = "SWARMERY_MICRO_PLANS"
 // Default ON: the honesty contract is the point of the feature, and an operator who
 // wants the old behaviour has to ask for it.
 func microPlansEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(microPlansEnv))) {
+	switch strings.ToLower(strings.TrimSpace(settings.Getenv(microPlansEnv))) {
 	case "0", "false", "off", "no":
 		return false
 	}

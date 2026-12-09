@@ -1,10 +1,11 @@
 package triage
 
 import (
-	"os"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // ValueSkip is always legal; it is stored as state 'skipped' and nothing is applied.
@@ -88,7 +89,7 @@ func sampleMax(kind string) int {
 		return 0
 	}
 	if kind == "classifier" {
-		if v := strings.TrimSpace(os.Getenv("SWARMERY_TRIAGE_SAMPLE")); v != "" {
+		if v := strings.TrimSpace(settings.Getenv("SWARMERY_TRIAGE_SAMPLE")); v != "" {
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 				return n
 			}

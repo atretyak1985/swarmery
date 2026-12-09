@@ -76,6 +76,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/credstore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/deviceflow"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/providers"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 const (
@@ -237,7 +238,7 @@ func vcsClientID(projectPath string, kind repoprovider.Kind, host string) string
 		return id
 	}
 	if name, ok := vcsClientIDEnv[kind]; ok {
-		return strings.TrimSpace(os.Getenv(name))
+		return strings.TrimSpace(settings.Getenv(name))
 	}
 	return ""
 }

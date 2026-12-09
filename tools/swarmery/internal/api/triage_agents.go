@@ -10,11 +10,11 @@ import (
 	"fmt"
 	"log"
 	"math"
-	"os"
 	"strconv"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/advisor"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/triage"
 )
 
@@ -33,7 +33,7 @@ const (
 // agentErrorRate is the failing-run share threshold; an unparsable or
 // out-of-range override falls back to the default with one log line.
 func agentErrorRate() float64 {
-	raw := os.Getenv(agentErrorRateEnv)
+	raw := settings.Getenv(agentErrorRateEnv)
 	if raw == "" {
 		return agentErrorRateDefault
 	}

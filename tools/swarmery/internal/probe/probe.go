@@ -25,13 +25,14 @@ import (
 	"log"
 	"math"
 	mrand "math/rand/v2"
-	"os"
 	"path"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // SourcePromptfoo is proposal_probes.source for a promptfoo-suite probe;
@@ -78,7 +79,7 @@ func MaxUSD() float64 { return envUSD(MaxUSDEnv, DefaultMaxUSD) }
 
 // envUSD reads a positive, finite dollar amount from name, else def.
 func envUSD(name string, def float64) float64 {
-	if v, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv(name)), 64); err == nil && v > 0 && !math.IsInf(v, 0) {
+	if v, err := strconv.ParseFloat(strings.TrimSpace(settings.Getenv(name)), 64); err == nil && v > 0 && !math.IsInf(v, 0) {
 		return v
 	}
 	return def

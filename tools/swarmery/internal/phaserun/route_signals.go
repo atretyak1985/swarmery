@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
-	"os"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/route"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // routeModeEnv is this surface's complexity-router knob: off | shadow | active,
@@ -164,7 +164,7 @@ func (s *Service) routePhase(phaseID int64) phaseRoute {
 	if rt.mode == route.ModeOff {
 		return rt
 	}
-	policy, err := route.LoadPolicy(os.Getenv(route.EnvPolicy))
+	policy, err := route.LoadPolicy(settings.Getenv(route.EnvPolicy))
 	if err != nil {
 		log.Printf("error: phaserun: route policy phase=%d: %v", phaseID, err)
 		return rt
@@ -200,7 +200,7 @@ func modelRung(choice, docModel, routed string) string {
 		return route.RungDoc
 	case strings.TrimSpace(routed) != "":
 		return route.RungRoute
-	case strings.TrimSpace(os.Getenv(modelEnv)) != "":
+	case strings.TrimSpace(settings.Getenv(modelEnv)) != "":
 		return route.RungEnv
 	}
 	return route.RungDefault

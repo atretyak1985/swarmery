@@ -3,11 +3,11 @@ package main
 import (
 	"database/sql"
 	"log"
-	"os"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procbudget"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // newWatchdog builds the daemon's one process-tree watchdog (procbudget) and
@@ -19,7 +19,7 @@ import (
 // serve context.
 func newWatchdog(db *sql.DB, budget runcore.SessionBudget) *procbudget.Watchdog {
 	w := procbudget.New(procbudget.Config{
-		Interactive: watchdogInteractive(os.Getenv(procbudget.InteractiveEnv)),
+		Interactive: watchdogInteractive(settings.Getenv(procbudget.InteractiveEnv)),
 		Defaults:    budget.Budgets(),
 		Sessions:    func() []procbudget.Live { return liveSessions(db) },
 	})
