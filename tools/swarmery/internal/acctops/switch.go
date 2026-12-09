@@ -33,6 +33,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quota"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
@@ -224,7 +225,7 @@ func noEstateError(dir string, pointed bool) error {
 // it, into rep. A missing or unreadable database is UNKNOWN — never a crash,
 // never a pass.
 func headroom(opts SwitchOptions, key string, rep *SwitchReport) {
-	maxAge, polling := HeadroomMaxAge(os.Getenv(quotaIntervalEnv))
+	maxAge, polling := HeadroomMaxAge(settings.Getenv(quotaIntervalEnv))
 	if opts.MaxAge != 0 {
 		maxAge = opts.MaxAge
 	}
