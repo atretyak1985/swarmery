@@ -6,13 +6,13 @@ package lessons
 
 import (
 	"context"
-	"os"
 	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -50,7 +50,7 @@ func (r ClaudeRunner) Run(ctx context.Context, prompt string) (string, error) {
 
 	model := r.Model
 	if model == "" {
-		model = strings.TrimSpace(os.Getenv(EnvModel))
+		model = strings.TrimSpace(settings.Getenv(EnvModel))
 	}
 	if model == "" {
 		model = DefaultModel
