@@ -133,6 +133,13 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 	if !tddApplies(info.TDDMode, endState, acq.Path) {
 		return tddcheck.Verdict{}, false
 	}
+	return s.tddCheck(phaseID, info, acq.StartPoint, acq.Branch)
+}
+
+// tddCheck runs the check on branch (whose run started at startPoint) and
+// stamps the verdict — the body of tddStage, and of a rerun-check
+// (AdmitTDDRecheck), which has a branch but no run that just ended.
+func (s *Service) tddCheck(phaseID int64, info phaseInfo, startPoint, branch string) (v tddcheck.Verdict, ran bool) {
 	check := s.tddChecker()
 	if check == nil {
 		// Stamped, not skipped. An empty verdict column holds the phase (phasegate:
@@ -140,7 +147,8 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 		// which leaves an operator waiting for a check that is never coming. The
 		// error names the daemon's own gap.
 		v = tddcheck.Errored(
-			"this daemon has no git boundary wired for the test-first check, so the phase's claim could not be checked")
+			"this daemon has no git boundary wired for the test-first check, so the phase's claim could not be checked").
+			WithFix("wire the daemon's git boundary for phase runs, then re-run the check (the branch was not judged, so nothing on it needs to change)")
 		s.stampTDD(phaseID, v, "")
 		return v, true
 	}
@@ -174,8 +182,8 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 	grant, untrack := s.trackTDD(phaseID)
 	defer untrack()
 
-	base := s.verifyBaseFor(phaseID, info.RepoRoot, acq.StartPoint, acq.Branch)
-	head := acq.Branch
+	base := s.verifyBaseFor(phaseID, info.RepoRoot, startPoint, branch)
+	head := branch
 	log.Printf("phaserun: phase=%d test-first check base=%s head=%s suites=%v",
 		phaseID, shortSHA(base), head, tddcheck.SuiteNames(suites))
 
@@ -186,6 +194,7 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 		Suites:   suites,
 		Allow:    info.TDDAllow,
 		Env:      tddSuiteEnv(grant),
+		Quality:  s.qualityLevelOf(phaseID),
 	})
 	s.stampTDD(phaseID, v, s.branchTip(info.RepoRoot, head))
 	if !v.Pass {
@@ -193,6 +202,19 @@ func (s *Service) tddStage(phaseID int64, info phaseInfo, acq worktree.Acquired,
 			phaseID, v.Class, v.Check, v.Reason)
 	}
 	return v, true
+}
+
+// qualityLevelOf is the effective quality level stamped on the phase when its
+// run started (quality.go, epic_phases.quality_level) — the level this run's
+// check is asked to apply. "" (read as off) when unreadable: a check that
+// cannot tell the level must not grow stricter than the run was promised.
+func (s *Service) qualityLevelOf(phaseID int64) string {
+	var level string
+	if err := s.DB.QueryRow(`SELECT COALESCE(quality_level, '') FROM epic_phases WHERE id = ?`, phaseID).Scan(&level); err != nil {
+		log.Printf("warning: phaserun: phase=%d quality level unreadable for the test-first check: %v — checking at off", phaseID, err)
+		return ""
+	}
+	return level
 }
 
 // trackTDD lists this check in the pool's status under kind `tdd`, derived from
@@ -246,6 +268,12 @@ type tddDetailDTO struct {
 	Output string   `json:"output"`
 	Suite  string   `json:"suite"`
 	Reason string   `json:"reason"`
+	// Fix, Line and Pattern are the remedy and a hollow finding's location
+	// (tddcheck.Verdict). omitempty, so a verdict that has none — every pass —
+	// stamps the same detail it always did.
+	Fix     string `json:"fix,omitempty"`
+	Line    int    `json:"line,omitempty"`
+	Pattern string `json:"pattern,omitempty"`
 }
 
 // tddDetail renders a verdict's detail JSON. Always valid JSON, including for a
@@ -255,7 +283,7 @@ func tddDetail(v tddcheck.Verdict) string {
 	d := tddDetailDTO{
 		Class: v.Class, Check: v.Check, Commit: v.Commit,
 		Output: v.Output, Suite: v.Suite, Reason: v.Reason,
-		Files: v.Files,
+		Files: v.Files, Fix: v.Fix, Line: v.Line, Pattern: v.Pattern,
 	}
 	if d.Files == nil {
 		d.Files = []string{}

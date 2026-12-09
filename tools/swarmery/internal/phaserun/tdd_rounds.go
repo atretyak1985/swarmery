@@ -28,12 +28,14 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
@@ -48,10 +50,18 @@ const (
 	TDDOptionRelaunch = "relaunch"
 	TDDOptionAccept   = "accept"
 	TDDOptionOff      = "tdd-off"
+	// TDDOptionRerun re-runs the check alone on the run branch as it stands —
+	// no executor session, no commit. Offered only for an `error` verdict: the
+	// check never reached an answer, so once whatever stopped it is fixed, the
+	// same branch deserves the same check again. A `fail` already has its answer.
+	TDDOptionRerun = "rerun-check"
 )
 
-// TDDOptions is the decision's option list as stored on its row.
+// TDDOptions is a failed check's decision option list as stored on its row.
 var TDDOptions = []string{TDDOptionRelaunch, TDDOptionAccept, TDDOptionOff}
+
+// TDDErrorOptions is the option list of the decision an `error` verdict opens.
+var TDDErrorOptions = []string{TDDOptionRerun, TDDOptionAccept}
 
 // The answers as recorded on the row and in the doc's `## Decisions`.
 // TDDAnswerAccept is what phasegate.TDDDecisionSQL matches on.
@@ -59,6 +69,7 @@ const (
 	TDDAnswerRelaunch = "relaunch from a clean branch"
 	TDDAnswerAccept   = "accept as is"
 	TDDAnswerOff      = "turn the test-first check off for this phase"
+	TDDAnswerRerun    = "re-run the test-first check"
 	// tddAnswerMoot closes a decision a later passing run made pointless.
 	tddAnswerMoot = "moot — the test-first check passed on a later run"
 )
@@ -74,7 +85,7 @@ var ErrTDDRelaunchNotAnswered = errors.New("the phase has no test-first decision
 // ValidTDDOption reports whether option is one a test-first decision offers.
 func ValidTDDOption(option string) bool {
 	switch strings.TrimSpace(option) {
-	case TDDOptionRelaunch, TDDOptionAccept, TDDOptionOff:
+	case TDDOptionRelaunch, TDDOptionAccept, TDDOptionOff, TDDOptionRerun:
 		return true
 	}
 	return false
@@ -90,6 +101,10 @@ type tddGuard struct {
 	Suite  string   `json:"suite,omitempty"`
 	Files  []string `json:"files,omitempty"`
 	Rounds int      `json:"rounds"`
+	// Verdict and Fix: which verdict the decision is about (an `error` offers
+	// different answers than a `fail`) and its remedy.
+	Verdict string `json:"verdict,omitempty"`
+	Fix     string `json:"fix,omitempty"`
 }
 
 // TDDFixNote is the note a test-first fix round's prompt opens its contract
@@ -115,8 +130,14 @@ func TDDFixNote(v tddcheck.Verdict, round int) string {
 	if len(v.Files) > 0 {
 		b.WriteString("\nFiles: " + strings.Join(v.Files, ", "))
 	}
+	if v.Line > 0 || v.Pattern != "" {
+		fmt.Fprintf(&b, "\nWhere: line %d, pattern `%s`", v.Line, v.Pattern)
+	}
 	if out := strings.TrimSpace(v.Output); out != "" {
 		b.WriteString("\nOutput of the failing run (tail):\n```\n" + out + "\n```")
+	}
+	if fix := strings.TrimSpace(v.Fix); fix != "" {
+		b.WriteString("\nWhat to do: " + fix)
 	}
 	b.WriteString("\nFix it with NEW commits on top of this branch. The commits already here are immutable: ")
 	b.WriteString("do NOT run `git rebase`, `git reset`, `git commit --amend`, do NOT force anything, and do NOT squash, ")
@@ -169,8 +190,11 @@ func (s *Service) setTDDFixRound(phaseID int64, round int) {
 // tddFollowUp acts on the verdict tddStage just stamped and reports whether a
 // fix round is to be started (by the caller, once the run's slot is released).
 //
-// ran=false, an `error` and a `not-applicable` do nothing: none of them is
-// something a commit or one of the operator's three answers could change.
+// ran=false and a `not-applicable` do nothing. An `error` never starts a fix
+// round — nothing on the branch was judged, so the executor has nothing to
+// repair — but it does reach the operator: the gate holds an errored phase, and
+// a hold with no question behind it is one nobody can lift. Its decision offers
+// rerun-check and accept (TDDErrorOptions).
 func (s *Service) tddFollowUp(phaseID int64, info phaseInfo, v tddcheck.Verdict, ran bool) (fix bool) {
 	if !ran {
 		return false
@@ -180,7 +204,7 @@ func (s *Service) tddFollowUp(phaseID int64, info phaseInfo, v tddcheck.Verdict,
 		s.setTDDFixRound(phaseID, 0)
 		s.closeMootTDDDecision(phaseID, info)
 		return false
-	case tddcheck.VerdictFail:
+	case tddcheck.VerdictFail, tddcheck.VerdictError:
 	default:
 		return false
 	}
@@ -200,7 +224,7 @@ func (s *Service) tddFollowUp(phaseID int64, info phaseInfo, v tddcheck.Verdict,
 		// automatic rounds; the open decision is refreshed with what failed now.
 		s.handOverTDD(phaseID, info, v, round)
 		return false
-	case v.Class == tddcheck.ClassFixable && round < maxAutoTDDRounds:
+	case v.Verdict == tddcheck.VerdictFail && v.Class == tddcheck.ClassFixable && round < maxAutoTDDRounds:
 		s.setTDDFixRound(phaseID, round+1)
 		return true
 	}
@@ -212,6 +236,19 @@ func (s *Service) tddFollowUp(phaseID int64, info phaseInfo, v tddcheck.Verdict,
 // stopped on its own.
 func tddQuestion(v tddcheck.Verdict, rounds int) string {
 	var b strings.Builder
+	if v.Verdict == tddcheck.VerdictError {
+		b.WriteString("The test-first check could not run")
+		if r := strings.TrimRight(strings.TrimSpace(v.Reason), "."); r != "" {
+			b.WriteString(": " + r)
+		}
+		b.WriteString(". Nothing on the branch was judged. ")
+		if fix := strings.TrimSpace(v.Fix); fix != "" {
+			b.WriteString("What to do: " + strings.TrimRight(fix, ".") + ". ")
+		}
+		b.WriteString("rerun-check runs the check again on the run branch as it stands (no new executor session); " +
+			"accept keeps the work as it is.")
+		return b.String()
+	}
 	if v.Class == tddcheck.ClassFixable {
 		fmt.Fprintf(&b, "The test-first check still fails (%s) after %d automatic fix round(s)", v.Check, rounds)
 	} else {
@@ -224,6 +261,9 @@ func tddQuestion(v tddcheck.Verdict, rounds int) string {
 	if v.Class != tddcheck.ClassFixable {
 		b.WriteString("No further commit can change this. ")
 	}
+	if fix := strings.TrimSpace(v.Fix); fix != "" {
+		b.WriteString("What to do: " + strings.TrimRight(fix, ".") + ". ")
+	}
 	b.WriteString("Relaunch discards the run's commits and starts the phase again from a clean branch; " +
 		"accept keeps the work as it is; tdd-off turns the check off for this phase.")
 	return b.String()
@@ -234,11 +274,15 @@ func tddQuestion(v tddcheck.Verdict, rounds int) string {
 func (s *Service) handOverTDD(phaseID int64, info phaseInfo, v tddcheck.Verdict, rounds int) {
 	s.setTDDFixRound(phaseID, maxAutoTDDRounds)
 	g, err := json.Marshal(tddGuard{TDD: true, Check: v.Check, Class: v.Class, Commit: v.Commit,
-		Suite: v.Suite, Files: v.Files, Rounds: rounds})
+		Suite: v.Suite, Files: v.Files, Rounds: rounds, Verdict: v.Verdict, Fix: v.Fix})
 	if err != nil {
 		g = []byte(`{"tdd":true}`)
 	}
-	row, created, err := store.UpsertTDDDecision(s.DB, info.WorkspaceTaskID, phaseID, tddQuestion(v, rounds), TDDOptions, string(g), s.ts())
+	options := TDDOptions
+	if v.Verdict == tddcheck.VerdictError {
+		options = TDDErrorOptions
+	}
+	row, created, err := store.UpsertTDDDecision(s.DB, info.WorkspaceTaskID, phaseID, tddQuestion(v, rounds), options, string(g), s.ts())
 	if err != nil {
 		log.Printf("error: phaserun: phase=%d test-first decision could not be opened: %v", phaseID, err)
 		return
@@ -299,7 +343,8 @@ func (s *Service) stampedTDD(phaseID int64) (v tddcheck.Verdict, round int) {
 	var d tddDetailDTO
 	_ = json.Unmarshal([]byte(detail), &d)
 	return tddcheck.Verdict{Verdict: verdict, Class: d.Class, Check: d.Check, Files: d.Files,
-		Commit: d.Commit, Output: d.Output, Suite: d.Suite, Reason: d.Reason}, round
+		Commit: d.Commit, Output: d.Output, Suite: d.Suite, Reason: d.Reason,
+		Fix: d.Fix, Line: d.Line, Pattern: d.Pattern}, round
 }
 
 // AnswerTDDDecision records the operator's answer to a test-first decision of
@@ -313,6 +358,11 @@ func (s *Service) stampedTDD(phaseID int64) (v tddcheck.Verdict, round int) {
 //     waiting for the next scan to re-derive it from the doc.
 //   - relaunch: only the answer. The reset is RelaunchTDD's, which the caller
 //     runs afterwards and which refuses without this answer.
+//   - rerun-check: only the answer. The re-run is AdmitTDDRecheck's, admitted
+//     by the caller BEFORE this call so a refusal leaves the decision open.
+//
+// The option must be one the decision itself offers: rerun-check is an error
+// decision's, relaunch and tdd-off a failed check's.
 //
 // Errors: ErrDecisionNotFound, ErrDecisionNotOpen, ErrDecisionBadOption.
 func AnswerTDDDecision(db *sql.DB, taskID, phaseID int64, decisionID string, ans GuardAnswer, now time.Time) (store.Decision, error) {
@@ -329,8 +379,12 @@ func AnswerTDDDecision(db *sql.DB, taskID, phaseID int64, decisionID string, ans
 		return store.Decision{}, ErrDecisionNotOpen
 	}
 	opt := strings.TrimSpace(ans.Option)
-	if !ValidTDDOption(opt) {
-		return store.Decision{}, fmt.Errorf("%w %q (want %s)", ErrDecisionBadOption, ans.Option, strings.Join(TDDOptions, ", "))
+	offered := d.OptionIDs
+	if len(offered) == 0 {
+		offered = TDDOptions
+	}
+	if !ValidTDDOption(opt) || !containsString(offered, opt) {
+		return store.Decision{}, fmt.Errorf("%w %q (want %s)", ErrDecisionBadOption, ans.Option, strings.Join(offered, ", "))
 	}
 	var docPath string
 	if err := db.QueryRow(`SELECT doc_path FROM epic_phases WHERE id = ? AND workspace_task_id = ?`, phaseID, taskID).
@@ -344,6 +398,7 @@ func AnswerTDDDecision(db *sql.DB, taskID, phaseID int64, decisionID string, ans
 		TDDOptionRelaunch: TDDAnswerRelaunch,
 		TDDOptionAccept:   TDDAnswerAccept,
 		TDDOptionOff:      TDDAnswerOff,
+		TDDOptionRerun:    TDDAnswerRerun,
 	}[opt]
 	if note := strings.Join(strings.Fields(ans.Note), " "); note != "" {
 		answer += " — " + note
@@ -431,4 +486,79 @@ func (s *Service) RelaunchTDD(phaseID int64) (sessionUUID string, err error) {
 	}
 	s.notify(info.WorkspaceTaskID)
 	return s.StartWith(phaseID, StartOptions{Force: true})
+}
+
+// containsString reports whether xs holds x.
+func containsString(xs []string, x string) bool {
+	for _, v := range xs {
+		if v == x {
+			return true
+		}
+	}
+	return false
+}
+
+// TDDCodeOff refuses a re-run of the check for a phase that does not ask for it.
+const TDDCodeOff = "tdd-off"
+
+var opRecheckTDD = runBranchOp{gerund: "re-running the test-first check", participle: "checked again",
+	noun: "test-first check", again: "re-run the check"}
+
+// AdmitTDDRecheck is the rerun-check answer: the deterministic test-first check
+// once more on the phase's run branch as it stands, outside any run — no
+// executor session, no commit. Its verdict is stamped and followed up exactly
+// like a run's: a pass closes the matter, an error or a fail opens (or
+// refreshes) the decision again.
+//
+// Admission mirrors AdmitRepeatReviewAbortable: refusals are *ReverifyRefusal;
+// on success the phase's run slot is held until start (or abort) returns.
+// Call exactly one of start and abort.
+func (s *Service) AdmitTDDRecheck(phaseID int64) (start, abort func(), err error) {
+	info, err := s.loadPhase(phaseID)
+	if err != nil {
+		return nil, nil, err
+	}
+	switch {
+	case info.TDDMode == "" || info.TDDMode == TDDOff:
+		return nil, nil, refuseReverify(http.StatusUnprocessableEntity, TDDCodeOff,
+			"this phase does not ask for the test-first check (its doc has no **TDD:** on line)")
+	case info.RunBranch == "":
+		return nil, nil, refuseReverify(http.StatusUnprocessableEntity, ReverifyCodeNoRunBranch,
+			"the phase has no recorded run branch to check")
+	case info.RunState == "running":
+		return nil, nil, refuseReverify(http.StatusConflict, ReverifyCodeAlreadyRunning,
+			"a run is already active for this phase")
+	}
+	if busy, err := s.planRunActive(info.WorkspaceTaskID); err != nil {
+		return nil, nil, err
+	} else if busy {
+		return nil, nil, refuseReverify(http.StatusConflict, ReverifyCodePlanRunning,
+			"a plan run is active for this plan — wait for it or cancel it before re-running the check")
+	}
+	if info.ProjectPath == "" {
+		return nil, nil, ErrNoPath
+	}
+	// admitOnRunBranchAbortable resolves the repository on its own copy of info;
+	// the check below needs it on this one.
+	if info.RepoRoot, err = s.runRoot(info); err != nil {
+		return nil, nil, err
+	}
+	fix := false
+	inner, abort, err := s.admitOnRunBranchAbortable(phaseID, info, opRecheckTDD, func(acq worktree.Acquired) {
+		v, ran := s.tddCheck(phaseID, info, info.RunStartPoint, acq.Branch)
+		fix = s.tddFollowUp(phaseID, info, v, ran)
+		s.notify(info.WorkspaceTaskID)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return func() {
+		inner()
+		// After the slot is released, as runAndHandle does: a fix round takes the
+		// phase's slot itself. (Unreachable today — every hand-over parks the
+		// round counter at its bound — kept so a future change cannot strand one.)
+		if fix {
+			s.startTDDFix(phaseID)
+		}
+	}, abort, nil
 }
