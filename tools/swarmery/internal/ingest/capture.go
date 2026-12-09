@@ -38,6 +38,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"regexp"
 	"strings"
 	"time"
 
@@ -311,7 +312,7 @@ func moveCapturedToReview(q dbtx, captureKey string) (int64, bool) {
 // within the transaction rather than across it.
 //
 // Deliberately NOT gated on the skip rules CaptureSessionCard re-evaluates
-// (System project, dispatched run): those decide whether a card may be MINTED,
+// (System project, headless launch, dispatched run): those decide whether a card may be MINTED,
 // whereas this only ever touches rows a previous capture already minted and a
 // human then accepted. The WHERE clause below is the whole guard, and it is
 // strictly narrower than any skip rule could be.
@@ -399,16 +400,51 @@ func (in *ingester) captureSkipped() bool {
 }
 
 func (in *ingester) computeCaptureSkip() bool {
-	var path string
-	if err := in.tx.QueryRow(
-		`SELECT path FROM projects WHERE id = ?`, in.projectID).Scan(&path); err != nil {
-		log.Printf("debug: ingest: capture skip check (project %d): %v", in.projectID, err)
+	var path, entrypoint string
+	if err := in.tx.QueryRow(`
+		SELECT p.path, s.entrypoint
+		  FROM sessions s JOIN projects p ON p.id = s.project_id
+		 WHERE s.id = ?`, in.sessionID).Scan(&path, &entrypoint); err != nil {
+		log.Printf("debug: ingest: capture skip check (session %d): %v", in.sessionID, err)
 		return true // cannot classify the session → do not put cards on the board
 	}
-	if isSystemProjectPath(path) {
+	if isSystemProjectPath(path) || isHeadlessEntrypoint(entrypoint) {
 		return true
 	}
 	return isEngineRun(in.tx, in.sessionUUID, in.sessionID)
+}
+
+// isHeadlessEntrypoint reports whether a session was launched headless
+// (`claude -p` / the SDK) rather than typed into by a person.
+//
+// This is the rule that keeps the daemon's OWN headless runs off the board,
+// and it is deliberately a launch marker rather than a list of the tables each
+// spawn site parks its uuid in. Verifiers, phase reviewers, guard checks,
+// graders, judges, the lessons/improve/extract runners: every one of them is a
+// `claude -p` spawn, and every one of them runs in a cwd the two older rules
+// cannot see — a git worktree of the operator's own project, not the System
+// dir, and with its uuid recorded (if at all) in its own feature's table rather
+// than in the four isEngineRun consults. A per-table predicate missed them one
+// new spawn site at a time: before this rule, almost half of all fallback
+// session cards were the opening prompts of the daemon's own verification and
+// review runs ("You are a read-only verification agent…", "GUARD CHECK…").
+//
+// The transcript stamps the launch mode on every envelope record
+// (`entrypoint`, migration 0095) and ingest stores it first-wins before any
+// capture hook runs, so the marker is present from the first batch on and no
+// spawn site has to remember to register anything.
+//
+// The cost is that a person's own scripted `claude -p` runs no longer mint
+// cards either. That is the intended reading of a Triage card: a suggestion
+// distilled from work a person was doing, not from a program's prompt. The
+// board's other entry points (a hand-written card, an explicit LLM extraction
+// on an interactive session) are unaffected.
+//
+// ” is "unknown" (sessions ingested before 0095) and is NOT treated as
+// headless: those rows predate the marker, and refusing them would silently
+// stop capture for every legacy session rather than only the headless ones.
+func isHeadlessEntrypoint(entrypoint string) bool {
+	return entrypoint == entrypointHeadless
 }
 
 // isSystemProjectPath reports whether a project row is the deliberate System
@@ -469,8 +505,8 @@ func isEngineRun(q dbtx, sessionUUID string, sessionID int64) bool {
 }
 
 // CaptureSkipReason reports whether a session may NEVER mint captured cards,
-// and why — the same two rules the live hooks apply (System project, dispatched
-// run), resolved from a session id alone rather than from an in-flight
+// and why — the same rules the live hooks apply (System project, headless
+// launch, dispatched run), resolved from a session id alone rather than from an in-flight
 // ingester's memoized state.
 //
 // Exported for the on-demand LLM extraction endpoint (internal/api →
@@ -488,15 +524,19 @@ func CaptureSkipReason(db *sql.DB, sessionID int64) (string, bool) {
 	var (
 		sessionUUID string
 		path        string
+		entrypoint  string
 	)
 	if err := db.QueryRow(`
-		SELECT s.session_uuid, p.path
+		SELECT s.session_uuid, p.path, s.entrypoint
 		  FROM sessions s JOIN projects p ON p.id = s.project_id
-		 WHERE s.id = ?`, sessionID).Scan(&sessionUUID, &path); err != nil {
+		 WHERE s.id = ?`, sessionID).Scan(&sessionUUID, &path, &entrypoint); err != nil {
 		return "session cannot be classified for capture", true
 	}
 	if isSystemProjectPath(path) {
 		return "System-project sessions are the daemon's own bookkeeping", true
+	}
+	if isHeadlessEntrypoint(entrypoint) {
+		return "headless (claude -p / SDK) sessions are programs' runs, not an operator's work", true
 	}
 	if isEngineRun(db, sessionUUID, sessionID) {
 		return "this session is a run the daemon spawned (board task, phase, or plan)", true
@@ -601,6 +641,49 @@ func firstLine(s string) string {
 	return s
 }
 
+// Wrapper markup Claude Code writes into a user record's text in place of what
+// the person typed. Matched lazily and per tag, so a stray '<' in the real
+// prompt text never swallows the rest of it.
+var (
+	slashNameRe    = regexp.MustCompile(`<command-name>\s*([^<]*?)\s*</command-name>`)
+	slashArgsRe    = regexp.MustCompile(`(?s)<command-args>(.*?)</command-args>`)
+	slashWrapperRe = regexp.MustCompile(`(?s)<(command-message|command-name|command-args)>.*?</(?:command-message|command-name|command-args)>`)
+	pastedTagRe    = regexp.MustCompile(`</?pasted_content\b[^>]*>`)
+)
+
+// unwrapPrompt turns an opening prompt's wrapper markup back into what the
+// person actually asked, so a session card reads like the request and not like
+// the transcript's encoding of it.
+//
+//   - A slash command arrives as `<command-message>…</command-message>
+//     <command-name>/x</command-name><command-args>y</command-args>`; the
+//     card says `/x y`, followed by any text typed after the wrapper.
+//   - Pasted text arrives inside `<pasted_content …>` tags; the tags go, the
+//     text stays.
+//
+// These sessions are the operator's own work, so they still get a card — only
+// the title and body are cleaned. Anything that is not wrapper markup is
+// returned unchanged.
+func unwrapPrompt(s string) string {
+	if m := slashNameRe.FindStringSubmatch(s); m != nil {
+		name := m[1]
+		if name != "" && !strings.HasPrefix(name, "/") {
+			name = "/" + name
+		}
+		out := name
+		if a := slashArgsRe.FindStringSubmatch(s); a != nil {
+			if args := strings.TrimSpace(a[1]); args != "" {
+				out += " " + args
+			}
+		}
+		if rest := strings.TrimSpace(slashWrapperRe.ReplaceAllString(s, "")); rest != "" {
+			out += "\n\n" + rest
+		}
+		s = out
+	}
+	return strings.TrimSpace(pastedTagRe.ReplaceAllString(s, ""))
+}
+
 // CaptureSessionCard is hook B: the fallback card for a session that ended
 // having captured nothing.
 //
@@ -623,18 +706,20 @@ func CaptureSessionCard(db *sql.DB, sessionID int64) (int64, bool) {
 		sessionUUID string
 		projectID   int64
 		path        string
+		entrypoint  string
 	)
 	if err := db.QueryRow(`
-		SELECT s.session_uuid, s.project_id, p.path
+		SELECT s.session_uuid, s.project_id, p.path, s.entrypoint
 		  FROM sessions s JOIN projects p ON p.id = s.project_id
-		 WHERE s.id = ?`, sessionID).Scan(&sessionUUID, &projectID, &path); err != nil {
+		 WHERE s.id = ?`, sessionID).Scan(&sessionUUID, &projectID, &path, &entrypoint); err != nil {
 		log.Printf("debug: ingest: session card lookup (session %d): %v", sessionID, err)
 		return 0, false
 	}
 	if sessionUUID == "" || projectID == 0 {
 		return 0, false
 	}
-	if isSystemProjectPath(path) || isEngineRun(db, sessionUUID, sessionID) {
+	if isSystemProjectPath(path) || isHeadlessEntrypoint(entrypoint) ||
+		isEngineRun(db, sessionUUID, sessionID) {
 		return 0, false
 	}
 	// Todos already captured → the session's work is on the board in detail and
@@ -659,7 +744,7 @@ func CaptureSessionCard(db *sql.DB, sessionID int64) (int64, bool) {
 		sessionID).Scan(&assistantTurns); err != nil || assistantTurns == 0 {
 		return 0, false
 	}
-	prompt := firstUserPrompt(db, sessionID, sessionPromptLimit)
+	prompt := unwrapPrompt(firstUserPrompt(db, sessionID, sessionPromptLimit))
 	if prompt == "" {
 		return 0, false // nothing to title or describe the card with
 	}

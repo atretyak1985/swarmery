@@ -817,3 +817,151 @@ func insertEngineWorkspaceTask(t *testing.T, db *sql.DB, projectID int64) int64 
 	}
 	return id
 }
+
+// ── headless launches: the daemon's own `claude -p` runs ─────────────────────
+
+// ingestHeadlessFixture ingests a committed fixture as if it had been launched
+// headless: every envelope record carries entrypoint "sdk-cli", exactly what
+// `claude -p` writes. The marker comes from the transcript itself, so the
+// test exercises the real stamping path rather than a seeded column.
+func ingestHeadlessFixture(t *testing.T, db *sql.DB, name string) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(fixtures, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, line := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
+		var rec map[string]any
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("fixture line: %v", err)
+		}
+		if _, ok := rec["uuid"]; ok {
+			rec["entrypoint"] = entrypointHeadless
+		}
+		b, err := json.Marshal(rec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, string(b))
+	}
+	dst := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(dst, []byte(strings.Join(out, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := File(db, dst); err != nil {
+		t.Fatalf("ingest %s: %v", dst, err)
+	}
+}
+
+// TestCaptureSessionCardSkipsHeadlessSession is the regression test for the
+// leak this rule closes: the daemon's verifiers, phase reviewers and guard
+// checks run `claude -p` in a worktree of the operator's project — not the
+// System dir, and not linked through any of isEngineRun's tables — and each
+// one that ended without a todo list became a Triage card titled with its own
+// system prompt.
+func TestCaptureSessionCardSkipsHeadlessSession(t *testing.T) {
+	db := testDB(t)
+	ingestHeadlessFixture(t, db, "todoless-session.jsonl")
+	sessionID := sessionIDByUUID(t, db, todolessSessionUUID)
+
+	var entrypoint string
+	if err := db.QueryRow(`SELECT entrypoint FROM sessions WHERE id = ?`, sessionID).Scan(&entrypoint); err != nil {
+		t.Fatal(err)
+	}
+	if entrypoint != entrypointHeadless {
+		t.Fatalf("setup: entrypoint = %q, want %q stamped from the transcript", entrypoint, entrypointHeadless)
+	}
+
+	if id, inserted := CaptureSessionCard(db, sessionID); inserted {
+		t.Errorf("headless session minted fallback card %d", id)
+	}
+	if got := count(t, db, `SELECT COUNT(*) FROM tasks`); got != 0 {
+		t.Errorf("tasks = %d, want 0", got)
+	}
+	reason, skip := CaptureSkipReason(db, sessionID)
+	if !skip || !strings.Contains(reason, "headless") {
+		t.Errorf("CaptureSkipReason = (%q, %v), want a headless refusal", reason, skip)
+	}
+}
+
+// TestCaptureTodosSkipsHeadlessSession: the same rule guards hook A, so a
+// headless run that does keep a todo list cannot leak through the other door.
+func TestCaptureTodosSkipsHeadlessSession(t *testing.T) {
+	db := testDB(t)
+	ingestHeadlessFixture(t, db, "todo-capture-session.jsonl")
+	sessionID := sessionIDByUUID(t, db, captureSessionUUID)
+	if got := capturedTitles(t, db, sessionID); len(got) != 0 {
+		t.Errorf("headless session captured %d cards (%q), want 0", len(got), got)
+	}
+}
+
+// TestCaptureLegacyEntrypointStillCaptures pins the other side of the rule:
+// '' means "ingested before the marker existed", not "headless", and those
+// sessions keep their cards. (The committed fixtures carry no entrypoint, so
+// TestCaptureSessionCardFallback already runs on this path; this states it.)
+func TestCaptureLegacyEntrypointStillCaptures(t *testing.T) {
+	for _, ep := range []string{"", "cli", "claude-desktop"} {
+		if isHeadlessEntrypoint(ep) {
+			t.Errorf("isHeadlessEntrypoint(%q) = true, want false", ep)
+		}
+	}
+	if !isHeadlessEntrypoint(entrypointHeadless) {
+		t.Errorf("isHeadlessEntrypoint(%q) = false, want true", entrypointHeadless)
+	}
+}
+
+// TestUnwrapPrompt: a session card reads like what the person asked, not like
+// the transcript's encoding of a slash command or a paste.
+func TestUnwrapPrompt(t *testing.T) {
+	for _, tc := range []struct{ name, in, want string }{
+		{"plain prompt untouched", "Ship the nightly digest job\nand email it", "Ship the nightly digest job\nand email it"},
+		{"slash command with args",
+			"<command-message>graphify</command-message>\n<command-name>/graphify</command-name>\n<command-args>.</command-args>",
+			"/graphify ."},
+		{"slash command without args",
+			"<command-message>review is running…</command-message>\n<command-name>/review</command-name>\n<command-args></command-args>",
+			"/review"},
+		{"command name without slash", "<command-name>commit</command-name>", "/commit"},
+		{"slash command followed by typed text",
+			"<command-name>/plan</command-name>\n<command-args>auth</command-args>\nkeep it short",
+			"/plan auth\n\nkeep it short"},
+		{"pasted content", "<pasted_content id=\"p1\">\nFix the flaky login test\n</pasted_content>\nplease", "Fix the flaky login test\n\nplease"},
+		{"truncated paste keeps its text", "<pasted_content id=\"p1\">Fix the flaky login", "Fix the flaky login"},
+		{"a stray angle bracket is text", "make a < b hold for <T>", "make a < b hold for <T>"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := unwrapPrompt(tc.in); got != tc.want {
+				t.Errorf("unwrapPrompt(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestCaptureSessionCardUnwrapsSlashCommand wires unwrapPrompt into hook B:
+// a session opened by a slash command still gets its card, titled `/x args`.
+func TestCaptureSessionCardUnwrapsSlashCommand(t *testing.T) {
+	db := testDB(t)
+	ingestFixture(t, db, "todoless-session.jsonl")
+	sessionID := sessionIDByUUID(t, db, todolessSessionUUID)
+	mustExecCapture(t, db, `
+		UPDATE events SET payload = json_set(payload, '$.content', ?)
+		 WHERE id = (SELECT id FROM events WHERE session_id = ? AND type = 'user_prompt' ORDER BY id LIMIT 1)`,
+		"<command-message>graphify</command-message>\n<command-name>/graphify</command-name>\n<command-args>src/</command-args>",
+		sessionID)
+
+	id, inserted := CaptureSessionCard(db, sessionID)
+	if !inserted {
+		t.Fatal("slash-command session minted no card; it is the operator's own work")
+	}
+	var title, prompt string
+	if err := db.QueryRow(`SELECT title, prompt FROM tasks WHERE id = ?`, id).Scan(&title, &prompt); err != nil {
+		t.Fatal(err)
+	}
+	if title != "/graphify src/" {
+		t.Errorf("title = %q, want %q", title, "/graphify src/")
+	}
+	if strings.Contains(prompt, "<command-") {
+		t.Errorf("prompt still carries wrapper markup:\n%s", prompt)
+	}
+}
