@@ -897,7 +897,7 @@ func TestCaptureTodosSkipsHeadlessSession(t *testing.T) {
 }
 
 // TestCaptureLegacyEntrypointStillCaptures pins the other side of the rule:
-// '' means "ingested before the marker existed", not "headless", and those
+// ” means "ingested before the marker existed", not "headless", and those
 // sessions keep their cards. (The committed fixtures carry no entrypoint, so
 // TestCaptureSessionCardFallback already runs on this path; this states it.)
 func TestCaptureLegacyEntrypointStillCaptures(t *testing.T) {
