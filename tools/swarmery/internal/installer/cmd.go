@@ -17,6 +17,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/route"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/version"
 )
 
@@ -135,7 +136,7 @@ func CmdInstall(args []string) error {
 		"claude-bin":        *claudeBin,
 		"route-phaserun":    *routePhaserun,
 		"route-policy":      *routePolicy,
-	}, os.LookupEnv)
+	}, settings.LookupEnv)
 	if err := validateInstallEnv(env); err != nil {
 		return err
 	}
@@ -404,7 +405,7 @@ func newService(goos, home, uid string, run Runner, out io.Writer) (service, err
 // envPort mirrors the serve command's SWARMERY_PORT handling, but returns 0
 // (meaning "not configured") when the variable is absent or invalid.
 func envPort() int {
-	if v := os.Getenv("SWARMERY_PORT"); v != "" {
+	if v := settings.Getenv("SWARMERY_PORT"); v != "" {
 		if p, err := strconv.Atoi(v); err == nil && p > 0 && p < 65536 {
 			return p
 		}
