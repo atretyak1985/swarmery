@@ -140,11 +140,11 @@ function renderPanel(doc: string) {
 }
 
 describe('PhaseDetailPanel', () => {
-  it('renders the state block and no Runs/Review tab (plan phase 5, SC-6)', async () => {
+  it('renders the state block, a Review tab and no Runs tab (plan phase 5, SC-6)', async () => {
     renderPanel(DOC_LAND_OPEN);
     expect(await screen.findByTestId('phase-state-block')).toBeTruthy();
     expect(screen.queryByRole('tab', { name: /Runs/ })).toBeNull();
-    expect(screen.queryByRole('tab', { name: /Review/ })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Review' })).toBeTruthy();
   });
 
   it('an open [LAND] criterion shows no checkmark (SC-10)', async () => {

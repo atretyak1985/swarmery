@@ -3177,6 +3177,7 @@ msgstr "відкотити"
 msgid "review"
 msgstr "рев’ю"
 
+#: src/pages/plans/PhasePanel.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Review"

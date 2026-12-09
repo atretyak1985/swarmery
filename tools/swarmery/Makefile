@@ -266,8 +266,11 @@ dev: copy-docs copy-probe
 # 435 s with no burners (shared box, load avg 49-148 on 16 CPUs) and 719 s
 # under scripts/tests/under-load.sh (load avg 135-239). 30 m leaves 2.5x
 # headroom over the loaded figure; swarmery-ci.yml passes the same bound.
+# The settings doc check fails when docs/settings.md no longer matches the
+# registry in internal/settings (regenerate: go run ./cmd/settingsdoc).
 test:
 	go vet ./...
+	go run ./cmd/settingsdoc -check
 	go test -timeout 30m ./...
 
 # clean: the docs prune is `-type f` because content/uk/ keeps its own .gitkeep,

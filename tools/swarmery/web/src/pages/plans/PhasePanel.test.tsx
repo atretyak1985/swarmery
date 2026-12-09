@@ -138,10 +138,10 @@ describe('PhasePanel', () => {
     expect(p.onNext).not.toHaveBeenCalled();
   });
 
-  it('shows the four tabs with their counts and switches them (plan phase 5: runs/review dropped)', () => {
+  it('shows the five tabs with their counts and switches them (Review holds the state block\'s detail)', () => {
     const p = renderPanel({ tabCounts: { criteria: '0/8' } });
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(tabs).toEqual(['Story', 'Plain words', 'Criteria0/8', 'Report']);
+    expect(tabs).toEqual(['Story', 'Plain words', 'Criteria0/8', 'Review', 'Report']);
     expect(screen.getByRole('tab', { name: 'Story' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(screen.getByRole('tab', { name: /Criteria/ }));
     expect(p.onTab).toHaveBeenCalledWith('criteria');

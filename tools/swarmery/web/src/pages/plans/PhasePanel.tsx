@@ -36,7 +36,7 @@ const STATE_TEXT: Partial<Record<GlyphState, string>> = {
   failed: 'text-red',
 };
 
-export type PhaseTab = 'story' | 'plain' | 'criteria' | 'report' | 'edit';
+export type PhaseTab = 'story' | 'plain' | 'criteria' | 'review' | 'report' | 'edit';
 
 /** The phase page's tabs; labels are message descriptors, resolved with `i18n._()`
  * where they render. `edit` is listed for the browser-tab title. */
@@ -44,6 +44,7 @@ export const PHASE_TABS: readonly { id: PhaseTab; label: MessageDescriptor }[] =
   { id: 'story', label: msg`Story` },
   { id: 'plain', label: msg`Plain words` },
   { id: 'criteria', label: msg`Criteria` },
+  { id: 'review', label: msg`Review` },
   { id: 'report', label: msg`Report` },
   { id: 'edit', label: msg`Edit` },
 ];
