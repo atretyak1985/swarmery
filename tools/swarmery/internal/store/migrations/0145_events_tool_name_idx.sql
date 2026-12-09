@@ -1,0 +1,15 @@
+-- 0145: index events(tool_name) so an MCP-tool-prefix lookup can seek
+-- straight to the matching rows instead of visiting every session's event
+-- range to apply the LIKE filter row by row.
+--
+-- firstreq.ObservedMCPTools (internal/firstreq/firstreq.go) runs once per
+-- project on every sysscan.Lint tick (30 s default) and used to plan as a
+-- nested loop over every session, SEARCHing events by (session_id, ts) and
+-- testing `tool_name LIKE 'mcp\_\_%' ESCAPE '\'` on each row reached that way
+-- (phase-1-profile-after.txt before this fix: ~67-76% cumulative CPU share
+-- under firstreq.ObservedMCPTools / sysscan.(*Scanner).Lint). tool_name
+-- matching that prefix is rare (3412 of 513k rows on the live table — 0.66%),
+-- so a direct index on tool_name turns the lookup into a short range seek
+-- (see internal/firstreq's prefixRange use) joined back to sessions for the
+-- per-project/window filter, which is cheap once the candidate set is small.
+CREATE INDEX IF NOT EXISTS idx_events_tool_name ON events(tool_name);
