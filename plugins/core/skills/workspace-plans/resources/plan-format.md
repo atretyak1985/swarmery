@@ -677,7 +677,7 @@ complete: true           # false when the review stopped before covering its sco
 scope_left: []           # with complete: false — what was not read
 findings:
   - id: R1-1             # R<round>-<n>; stable, a later round's resolves cites it
-    type: silent-failure # correctness | silent-failure | contract | plan-conformance | quality
+    type: silent-failure # correctness | silent-failure | contract | plan-conformance | quality | spec
     file: src/lib/export/writer.ts
     line: 84
     criterion: "upload failure is reported"   # the criterion it breaks, if any
@@ -692,7 +692,16 @@ checked_callers: []      # call sites read for a changed signature (file:line)
 ````
 
 `round` and `verdict` are required — without either the block is unparsable.
-`complete` defaults to `true`; every list may be `[]`. The latest round is the
+`complete` defaults to `true`; every list may be `[]`.
+
+A finding's `type` is one of the five lenses or `spec`: the phase document
+itself is wrong — a criterion is unfalsifiable, contradicts another criterion or
+the Goal, or cannot be met inside the phase's scope. When every finding of a
+FAIL is `spec` and the phase's effective quality level is `standard` or above,
+the daemon starts no fix round: it hands the phase to the operator, who revises
+the doc. A mixed FAIL takes the usual fix round. The reviewer is shown the plan
+README's `## Decisions` as decided: a `spec` finding may say a criterion
+contradicts a `D-n`, never re-open the `D-n` itself. The latest round is the
 highest number, and `plan` sorts after every number. A subagent reviewer that
 was resumed after hitting its turn limit records `complete: false` even when
 its second turn finished.
