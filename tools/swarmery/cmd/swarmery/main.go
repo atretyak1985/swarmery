@@ -98,6 +98,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore/cpucap"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runtruth"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settingsoverlay"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawnpath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/staleness"
@@ -2002,6 +2003,12 @@ func cmdServe(args []string) error {
 	}
 	defer db.Close()
 	bootLog.Info(logbuf.Phasef("store.migrate", time.Since(migrateStart)))
+	// The settings registry's stored layer (internal/settings): from here on
+	// every SWARMERY_* read resolves stored → env → default. Reads made above
+	// this line (flag defaults, the port) were env → default, which is what the
+	// registry marks every one of them. A failure keeps the env-only resolver.
+	daemonSettings := attachDaemonSettings(db)
+	defer settings.SetDefault(nil)
 	// Every runcore spawn records the toolchain it handed its session.
 	recordSessionRuntime(db)
 
@@ -2586,6 +2593,10 @@ func cmdServe(args []string) error {
 	// through TryAcquire, spawning with the landed per-spawn budget.
 	poolSettings := attachResourceSettings(db, totalRAM)
 	var poolRequests func(kind string, override *runcore.Share) runcore.Request
+	if poolSettings != nil && daemonSettings != nil {
+		// poolcfg owns the stored values of its env keys; the registry shows them.
+		daemonSettings.DelegatePool(poolSettingValue(poolSettings))
+	}
 	if poolSettings != nil {
 		runSlots.SetLimits(func() runcore.Limits { return poolSettings.Effective().Limits() })
 		poolRequests = func(kind string, override *runcore.Share) runcore.Request {
@@ -3532,6 +3543,33 @@ func cmdWorktrees(args []string) error {
 	fmt.Printf("worktrees %s: inspected %d, removed %d, salvaged %d, kept %d, skipped %d, errors %d, plugin records %d\n",
 		mode, res.Inspected, res.Removed, res.Salvaged, res.Kept, res.Skipped, res.Errors, res.PluginRecords)
 	return nil
+}
+
+// attachDaemonSettings loads the stored daemon settings and installs them as
+// settings.Default, logging each stored row it had to ignore. A failure returns
+// nil and leaves the env-only resolver in force: every read is then exactly
+// what it was before the store existed.
+func attachDaemonSettings(db *sql.DB) *settings.Resolver {
+	r, err := settings.NewResolver(db)
+	if err != nil {
+		log.Printf("warning: daemon settings unavailable, reading the environment only: %v", err)
+		return nil
+	}
+	settings.SetDefault(r)
+	return r
+}
+
+// poolSettingValue is the registry's display delegate for poolcfg-owned keys:
+// the resource-settings value of poolKey, in the registry's shape (the Source
+// vocabulary is the same: stored | env | default).
+func poolSettingValue(res *poolcfg.Resolver) func(poolKey string) (settings.Value, bool) {
+	return func(poolKey string) (settings.Value, bool) {
+		v, ok := res.Effective().Value(poolKey)
+		if !ok {
+			return settings.Value{}, false
+		}
+		return settings.Value{Effective: v.Effective, Source: v.Source, Stored: v.Stored}, true
+	}
 }
 
 // attachResourceSettings builds the resource-pool settings resolver on this
