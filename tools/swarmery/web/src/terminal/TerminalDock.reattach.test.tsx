@@ -72,6 +72,18 @@ function StatefulDock({ initial }: { initial: DockState }): JSX.Element {
   );
 }
 
+/**
+ * Waits until the (lazy-loaded) fake XTerm has run its mount effect, not just
+ * rendered: its div can reach the DOM — which is all findByTestId waits for —
+ * before React flushes the passive effect that records the mount. On a loaded
+ * CI runner that gap let `mounts[0]?.onHello(...)` hit an empty array and
+ * silently do nothing.
+ */
+async function xtermMounted(count = 1): Promise<void> {
+  await screen.findByTestId('xterm');
+  await vi.waitFor(() => expect(mounts.length).toBeGreaterThanOrEqual(count));
+}
+
 beforeEach(() => {
   mounts.length = 0;
   apiMock.listDockTermSessions.mockReset().mockResolvedValue([]);
@@ -82,7 +94,7 @@ afterEach(cleanup);
 describe('hello saves ptyId on the tab', () => {
   it('stores the id onto the dock state once the hello frame names it', async () => {
     render(<StatefulDock initial={dockWith([{}])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
     expect(screen.getByTestId('pty-ids').textContent).toBe('-');
 
     act(() => mounts[0]?.onHello('pty-1'));
@@ -93,7 +105,7 @@ describe('hello saves ptyId on the tab', () => {
 describe('a restored tab reattaches rather than starting a new PTY', () => {
   it('passes the saved ptyId straight to XTerm on mount', async () => {
     render(<StatefulDock initial={dockWith([{ ptyId: 'pty-9' }])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
     expect(mounts[0]?.ptyId).toBe('pty-9');
   });
 });
@@ -101,7 +113,7 @@ describe('a restored tab reattaches rather than starting a new PTY', () => {
 describe('closing a tab (×)', () => {
   it('deletes the PTY on the server, then removes the tab', async () => {
     render(<StatefulDock initial={dockWith([{ ptyId: 'pty-1' }])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
 
     fireEvent.click(screen.getByRole('button', { name: 'close shell 1' }));
 
@@ -111,7 +123,7 @@ describe('closing a tab (×)', () => {
 
   it('never deletes a tab that has not received a hello yet', async () => {
     render(<StatefulDock initial={dockWith([{}])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
 
     fireEvent.click(screen.getByRole('button', { name: 'close shell 1' }));
     expect(apiMock.deleteDockTermSession).not.toHaveBeenCalled();
@@ -119,7 +131,7 @@ describe('closing a tab (×)', () => {
 
   it('a plain unmount (reload/navigation) never calls DELETE', async () => {
     const { unmount } = render(<StatefulDock initial={dockWith([{ ptyId: 'pty-1' }])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
 
     unmount();
     expect(apiMock.deleteDockTermSession).not.toHaveBeenCalled();
@@ -143,7 +155,7 @@ describe('background terminals', () => {
   it('lists only the PTYs no open tab already owns, with Attach and Close', async () => {
     apiMock.listDockTermSessions.mockResolvedValue(SESSIONS);
     render(<StatefulDock initial={dockWith([{ ptyId: 'pty-open' }])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
     await vi.waitFor(() => expect(apiMock.listDockTermSessions).toHaveBeenCalledWith(PROJECT));
 
     fireEvent.click(screen.getByRole('button', { name: 'background terminals' }));
@@ -159,7 +171,7 @@ describe('background terminals', () => {
   it('closes a background terminal without touching any open tab', async () => {
     apiMock.listDockTermSessions.mockResolvedValue(SESSIONS);
     render(<StatefulDock initial={dockWith([{ ptyId: 'pty-open' }])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
     await vi.waitFor(() => expect(apiMock.listDockTermSessions).toHaveBeenCalled());
 
     fireEvent.click(screen.getByRole('button', { name: 'background terminals' }));
@@ -181,7 +193,7 @@ describe('too-many overlay', () => {
     }));
     apiMock.listDockTermSessions.mockResolvedValue(FULL);
     render(<StatefulDock initial={dockWith([{}])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
 
     act(() => mounts[0]?.onStatus('closed', 'too-many'));
     expect(screen.getByRole('status').textContent).toContain('Too many terminals are open');
@@ -198,8 +210,7 @@ describe('too-many overlay', () => {
     expect(apiMock.deleteDockTermSession).toHaveBeenCalledWith('pty-0');
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await screen.findByTestId('xterm');
-    expect(mounts).toHaveLength(2);
+    await vi.waitFor(() => expect(mounts).toHaveLength(2));
   });
 
   // The cap is daemon-wide: when OTHER projects hold the slots, a list
@@ -230,7 +241,7 @@ describe('too-many overlay', () => {
   it('lists every project’s sessions, each labelled with its project', async () => {
     apiMock.listDockTermSessions.mockImplementation(async (prefix) => (prefix === '' ? DAEMON_WIDE : []));
     render(<StatefulDock initial={dockWith([{}])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
 
     act(() => mounts[0]?.onStatus('closed', 'too-many'));
     await vi.waitFor(() => expect(apiMock.listDockTermSessions).toHaveBeenCalledWith(''));
@@ -251,7 +262,7 @@ describe('too-many overlay', () => {
   it('offers Attach only for this project’s PTYs, never another project’s', async () => {
     apiMock.listDockTermSessions.mockImplementation(async (prefix) => (prefix === '' ? DAEMON_WIDE : []));
     render(<StatefulDock initial={dockWith([{}])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
 
     act(() => mounts[0]?.onStatus('closed', 'too-many'));
     await screen.findByRole('button', { name: 'attach to mine' });
@@ -289,7 +300,7 @@ describe('too-many overlay', () => {
     const fresh: DockTermSession[] = [{ ...stale[0], attached: true, detachedAt: undefined }];
     apiMock.listDockTermSessions.mockImplementation(async (prefix) => (prefix === '' ? stale : []));
     render(<StatefulDock initial={dockWith([{}])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
 
     act(() => mounts[0]?.onStatus('closed', 'too-many'));
     await vi.waitFor(() => expect(screen.getByRole('list').textContent).toContain('detached'));
@@ -397,7 +408,7 @@ describe('too-many overlay: row state and a safe Close', () => {
 describe('closed-by-operator', () => {
   it('an attached tab whose PTY was closed from the dashboard says so', async () => {
     render(<StatefulDock initial={dockWith([{ ptyId: 'pty-1' }])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
     act(() => mounts[0]?.onStatus('closed', 'closed-by-operator'));
     expect(screen.getByRole('status').textContent).toContain('This terminal was closed from the dashboard.');
   });
@@ -406,7 +417,7 @@ describe('closed-by-operator', () => {
 describe('attached-elsewhere takes over without a fresh PTY', () => {
   it('shows "Take over here" and remounts without re-arming the shell', async () => {
     render(<StatefulDock initial={dockWith([{ ptyId: 'pty-1', run: 'claude' }])} />);
-    await screen.findByTestId('xterm');
+    await xtermMounted();
 
     act(() => mounts[0]?.onStatus('closed', 'attached-elsewhere'));
     expect(screen.getByRole('status').textContent).toContain('reattached from another tab or window');
