@@ -57,7 +57,7 @@ complete: true           # false when you stopped before covering the scope
 scope_left: []           # with complete: false — the files/areas you did not read
 findings:                # the merge-blocking findings above, same order; [] for none
   - id: R1-1             # R<round>-<n>; RP-<n> on the plan round
-    type: silent-failure # correctness | silent-failure | contract | plan-conformance | quality
+    type: silent-failure # correctness | silent-failure | contract | plan-conformance | quality | spec
     file: src/lib/export/writer.ts
     line: 84
     criterion: "upload failure is reported"   # the acceptance criterion it breaks, if any
@@ -79,6 +79,14 @@ is empty. Quote any value containing `: `, ` #`, or starting with `*`, `[` or
 `{`. When you stopped early — a turn limit, a scope too large to finish — say
 `complete: false` and list what is left in `scope_left`; never present a
 partial review as a whole one. The non-blocking line stays out of the block.
+
+`type: spec` — the phase document itself is wrong, not the code: a criterion
+is unfalsifiable, contradicts another criterion or the Goal, or cannot be met
+inside the phase's scope; name it in `criterion`. A FAIL whose findings are all
+`spec` goes to the operator, not into a fix round, so use `spec` only when no
+change to the code could satisfy the document. A decided `D-n` is not a
+finding: a `spec` finding may say a criterion contradicts a `D-n`, never
+re-open the `D-n` itself.
 
 A review that stopped early is **incomplete, never passed**: the engine reads
 `complete: false`, a missing or unparsable block, a block whose `verdict`

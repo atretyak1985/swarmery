@@ -5,7 +5,7 @@ package settings
 // Precedence per key, highest first (D-1, the same order internal/poolcfg uses
 // for the resource limits):
 //
-//	stored  — a daemon_settings row (migration 0145), honoured only for an
+//	stored  — a daemon_settings row (migration 0146), honoured only for an
 //	          Editable daemon key; a row for any other key is ignored, logged
 //	          and reported by Warnings
 //	env     — the daemon's environment, read live on every call
@@ -113,7 +113,7 @@ func Bool(env string) bool { return Default().Bool(env) }
 // Duration is Default().Duration.
 func Duration(env string) time.Duration { return Default().Duration(env) }
 
-// NewResolver loads the stored settings from db (migrated through 0145). A row
+// NewResolver loads the stored settings from db (migrated through 0146). A row
 // for a key that is not an editable daemon setting, or whose value no longer
 // validates, is skipped with a logged warning — a newer daemon or a hand edit
 // may have written it — and never reaches a read.

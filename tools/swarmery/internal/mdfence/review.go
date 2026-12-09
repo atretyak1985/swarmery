@@ -22,10 +22,30 @@ const (
 	ReviewInconclusive = "INCONCLUSIVE"
 )
 
-// FindingTypes is the closed taxonomy of a finding's `type`, one per reviewer
-// lens (plugins/core/agents/code-reviewer.md). A value outside it is kept
-// verbatim, not rejected: judging it is a lint's job, not the parser's.
-var FindingTypes = []string{"correctness", "silent-failure", "contract", "plan-conformance", "quality"}
+// FindingTypeSpec is the finding type that blames the phase doc, not the code:
+// a criterion is unfalsifiable, contradicts another criterion or the Goal, or
+// cannot be met inside the phase's scope. A FAIL whose findings are all spec goes
+// to the operator instead of into a fix round (phaserun, quality ≥ standard).
+const FindingTypeSpec = "spec"
+
+// FindingTypes is the closed taxonomy of a finding's `type`: one per reviewer
+// lens (plugins/core/agents/code-reviewer.md), plus FindingTypeSpec. A value
+// outside it is kept verbatim, not rejected: judging it is a lint's job, not the
+// parser's.
+var FindingTypes = []string{"correctness", "silent-failure", "contract", "plan-conformance", "quality", FindingTypeSpec}
+
+// AllSpec reports whether fs is non-empty and every finding is type spec.
+func AllSpec(fs []Finding) bool {
+	if len(fs) == 0 {
+		return false
+	}
+	for _, f := range fs {
+		if f.Type != FindingTypeSpec {
+			return false
+		}
+	}
+	return true
+}
 
 // Review is one round's `kind: review` block, written by either review engine
 // (the daemon's headless reviewer or run-plan's orchestrator) under the phase

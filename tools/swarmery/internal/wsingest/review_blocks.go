@@ -198,8 +198,9 @@ func applyReviewBlocks(tx *sql.Tx, taskID int64, p epicPhase, cutoff time.Time, 
 
 		for i, f := range r.Findings {
 			fid := findingID(r.Round, i, f.ID)
-			// The type column is CHECKed against the five lenses; a value outside
-			// them is kept verbatim in the note rather than failing the whole scan.
+			// The type column is CHECKed against the five lenses and spec (0145); a
+			// value outside them is kept verbatim in the note rather than failing
+			// the whole scan.
 			var typ any
 			note := f.Note
 			if slices.Contains(mdfence.FindingTypes, f.Type) {

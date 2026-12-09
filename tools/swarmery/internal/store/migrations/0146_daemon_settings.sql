@@ -1,4 +1,4 @@
--- 0145: daemon_settings + daemon_settings_log — the stored layer of the
+-- 0146: daemon_settings + daemon_settings_log — the stored layer of the
 -- settings registry (settings resolver plan, Phase 2; internal/settings).
 --
 --   daemon_settings      one row per STORED key: a registered, Editable

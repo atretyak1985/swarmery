@@ -14,6 +14,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
@@ -121,7 +122,7 @@ complete: true           # false when you stopped before covering the scope
 scope_left: []           # with complete: false — the files/areas you did not read
 findings:                # the merge-blocking findings above, same order; [] for none
   - id: R1-1             # R<round>-<n>; RP-<n> on the plan round
-    type: silent-failure # correctness | silent-failure | contract | plan-conformance | quality
+    type: silent-failure # correctness | silent-failure | contract | plan-conformance | quality | spec
     file: src/lib/export/writer.ts
     line: 84
     criterion: "upload failure is reported"   # the acceptance criterion it breaks, if any
@@ -135,6 +136,8 @@ checked_callers: []      # call sites you read for a changed signature (file:lin
 ` + "```" + `
 
 round and verdict are required; keep every other key, writing [] when it is empty. Quote any value containing ": ", " #", or starting with *, [ or {. When you stopped early — a turn limit, a scope too large to finish — say complete: false and list what is left in scope_left; never present a partial review as a whole one. The non-blocking line stays out of the block.
+
+type spec — the phase document itself is wrong, not the code: a criterion is unfalsifiable, contradicts another criterion or the Goal, or cannot be met inside the phase's scope; name it in criterion. A FAIL whose findings are all spec goes to the operator, not into a fix round, so use spec only when no change to the code could satisfy the document. A decided D-n is not a finding: a spec finding may say a criterion contradicts a D-n, never re-open the D-n itself.
 
 End with exactly one final line, nothing after it:
 VERDICT: PASS | FAIL | INCONCLUSIVE
@@ -151,6 +154,12 @@ FAIL when any P0/P1 stands; INCONCLUSIVE only when you genuinely could not asses
 // when there are none), the accepted lessons for the phase's areas (checkFirst,
 // rendered by lessons.ReviewerSection; "" for none), and the run's diff.
 func reviewPrompt(guardSummary, title, doc, diff string, daemonPort, round int, lookFirst workaround.PhaseHits, checkFirst string) string {
+	return reviewPromptWithDecisions(guardSummary, title, doc, diff, "", daemonPort, round, lookFirst, checkFirst)
+}
+
+// reviewPromptWithDecisions is reviewPrompt with the plan's decided D-n
+// (planDecisionsBrief; "" for none) between the blast radius and the phase doc.
+func reviewPromptWithDecisions(guardSummary, title, doc, diff, decisions string, daemonPort, round int, lookFirst workaround.PhaseHits, checkFirst string) string {
 	// The doc a grader sees: no Completion Report, no posterior, no earlier review
 	// rounds (grader_doc.go) — the reviewer judges the diff against the criteria,
 	// not against anyone's account of it.
@@ -169,6 +178,10 @@ func reviewPrompt(guardSummary, title, doc, diff string, daemonPort, round int, 
 	b.WriteString(title)
 	b.WriteString("\n\n")
 	b.WriteString(blastRadiusBrief(doc))
+	if decisions != "" {
+		b.WriteString("\n\n")
+		b.WriteString(decisions)
+	}
 	b.WriteString("\n\nPHASE DOCUMENT:\n----------------------------------------\n")
 	b.WriteString(strings.TrimRight(doc, "\n"))
 	b.WriteString("\n----------------------------------------\n\n")
@@ -192,6 +205,34 @@ func blastRadiusBrief(doc string) string {
 	// length is the same whatever the case. Drop it and any bold marker after it.
 	rest := strings.TrimSpace(strings.TrimLeft(line[len("blast radius:"):], "*"))
 	return "BLAST RADIUS: " + rest + "\nRead these call sites against the diff; list each one you read, as file:line, in the block's checked_callers."
+}
+
+// reviewDecisionsCap bounds the plan's `## Decisions` block in the prompt (the
+// prompt is one argv element; see reviewDiffMaxBytes).
+const reviewDecisionsCap = 16 << 10
+
+// planDecisionsBrief is the plan README's `## Decisions` block (the README beside
+// the phase doc), verbatim, under the line telling the reviewer that a decided
+// D-n is not a finding — a reviewer that re-litigates settled decisions inflates
+// the spec count. "" when there is no README or it has no such section.
+func planDecisionsBrief(docPath string) string {
+	if docPath == "" {
+		return ""
+	}
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(docPath), "README.md"))
+	if err != nil {
+		return ""
+	}
+	sec := wsingest.Section(string(raw), "Decisions")
+	if sec == "" {
+		return ""
+	}
+	if len(sec) > reviewDecisionsCap {
+		sec = strings.ToValidUTF8(sec[:reviewDecisionsCap], "") + "\n[… decisions truncated; read the rest in the plan README]"
+	}
+	return "PLAN DECISIONS (the plan README's ## Decisions, verbatim) — these are decided; decided D-n are not findings. " +
+		"A spec finding may say a criterion contradicts a D-n; it may not re-open the D-n itself.\n" +
+		"----------------------------------------\n" + sec + "\n----------------------------------------"
 }
 
 // lookFirstMax bounds the list in the prompt; the phase card shows them all.
@@ -579,22 +620,34 @@ func (s *Service) reviewCycle(phaseID int64, info phaseInfo, acq worktree.Acquir
 	case incomplete:
 		// D20: no fix re-run on a review nobody can vouch for — the operator
 		// decides whether to repeat it or accept it as is.
-		s.handOverReview(phaseID, info, reviewRound, reason)
+		s.handOverReview(phaseID, info, reviewRound, reason, HandoverIncomplete)
 	case out.verdict == string(verify.VerdictPass):
 		// A pass closes the fix cycle: a later review may start a fix again.
 		s.setReviewFixRound(phaseID, 0)
 	case out.verdict == string(verify.VerdictFail):
+		// Every finding blames the phase doc, not the code (type spec).
+		allSpec := out.block != nil && mdfence.AllSpec(out.block.Findings)
 		if manual || fixRound > 0 {
 			// The automatic rounds are spent (or the operator asked for this one)
 			// and the review still fails: recorded above, handed over. The
 			// verifier still grades the run.
+			cause := HandoverExecutor
+			if allSpec {
+				cause = HandoverSpec
+			}
 			s.handOverReview(phaseID, info, reviewRound,
-				fmt.Sprintf("the review still fails after round %d", reviewRound))
+				fmt.Sprintf("the review still fails after round %d", reviewRound), cause)
 			return out.verdict, false
 		}
 		if appendErr != nil {
 			// No findings in the doc ⇒ a re-run would not know what to fix.
 			log.Printf("error: phaserun: phase=%d review FAIL without findings in the doc — no fix re-run", phaseID)
+			return out.verdict, false
+		}
+		if allSpec && s.qualityAtLeast(phaseID, quality.Standard) {
+			// A fix round cannot repair a doc: the operator revises it. At quality
+			// off the fix round runs as before; only the type is recorded.
+			s.handOverReview(phaseID, info, reviewRound, HandoverSpecReason, HandoverSpec)
 			return out.verdict, false
 		}
 		s.setReviewFixRound(phaseID, 1)
@@ -687,8 +740,8 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 		hints.lookFirst = lookFirstSection(lookFirst) != ""
 		hints.checkFirst = strings.TrimSpace(checkFirst) != ""
 		hints.blastRadius = wsingest.ParseBlastRadius(clean) != ""
-		prompt = reviewPrompt(summary, info.Name, string(doc), s.reviewDiff(acq.Path, acq.StartPoint), s.DaemonPort, reviewRound,
-			lookFirst, checkFirst)
+		prompt = reviewPromptWithDecisions(summary, info.Name, string(doc), s.reviewDiff(acq.Path, acq.StartPoint),
+			planDecisionsBrief(info.DocPath), s.DaemonPort, reviewRound, lookFirst, checkFirst)
 	}
 	in.Hints, in.PromptSHA256 = hints.list(), runcore.SHA256Hex(prompt)
 	// Recorded from here on: the prompt exists, so whatever the reviewer does
