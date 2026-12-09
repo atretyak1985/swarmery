@@ -358,9 +358,11 @@ func TestTDDPassResetsTheRoundAndClosesAMootDecision(t *testing.T) {
 	}
 }
 
-// A check that did not run, or could not, starts nothing and asks nothing: an
-// `error` is about the daemon, and neither a commit nor the operator's three
-// answers can change it.
+// A check that did not run, or had nothing to check, starts nothing and asks
+// nothing. An `error` starts no fix round either — nothing on the branch was
+// judged — but since quality-gates phase 2 it does ask: the gate holds an
+// errored phase, and a hold with no decision behind it could not be lifted
+// (tdd_hollow_test.go pins that decision's options and text).
 func TestTDDFollowUpIgnoresVerdictsItCannotActOn(t *testing.T) {
 	s, db, taskID, p1, runner, _, _ := tddFixture(t, tddcheck.Passed())
 	info, err := s.loadPhase(p1)
@@ -372,7 +374,6 @@ func TestTDDFollowUpIgnoresVerdictsItCannotActOn(t *testing.T) {
 		ran bool
 	}{
 		"not run":        {fixableGreen(), false},
-		"error":          {tddcheck.Errored("no temp root"), true},
 		"not-applicable": {tddcheck.NotApplicable("no suites"), true},
 	} {
 		if fix := s.tddFollowUp(p1, info, tc.v, tc.ran); fix {
@@ -381,6 +382,12 @@ func TestTDDFollowUpIgnoresVerdictsItCannotActOn(t *testing.T) {
 	}
 	if n := len(tddDecisions(t, db, taskID)); n != 0 {
 		t.Errorf("decisions = %d, want none", n)
+	}
+	if fix := s.tddFollowUp(p1, info, tddcheck.Errored("no temp root"), true); fix {
+		t.Error("error: a fix round was asked for")
+	}
+	if ds := tddDecisions(t, db, taskID); len(ds) != 1 || strings.Join(ds[0].OptionIDs, ",") != "rerun-check,accept" {
+		t.Errorf("error: decisions = %+v, want one rerun-check/accept decision", ds)
 	}
 	if n := runner.specCount(); n != 0 {
 		t.Errorf("executor runs = %d, want none", n)
