@@ -42,7 +42,7 @@ func newResolver(t *testing.T, db *sql.DB, m poolcfg.Machine, env map[string]str
 func TestKeysClosedSet(t *testing.T) {
 	want := []string{
 		"sessions.max", "pool.workers", "pool.mem_mb", "cmd.timeout",
-		"override.max_workers", "override.max_mem_mb",
+		"override.max_workers", "override.max_mem_mb", "lease.enabled",
 		"profile.default.workers", "profile.default.mem_mb",
 		"profile.phase.workers", "profile.phase.mem_mb",
 		"profile.orchestrator.workers", "profile.orchestrator.mem_mb",
@@ -69,6 +69,7 @@ func TestEnvMap(t *testing.T) {
 		"cmd.timeout":             "SWARMERY_CMD_TIMEOUT",
 		"pool.workers":            "SWARMERY_POOL_WORKERS",
 		"pool.mem_mb":             "SWARMERY_POOL_MEM_MB",
+		"lease.enabled":           "SWARMERY_LEASE_ENABLED",
 	}
 	for _, k := range poolcfg.Keys() {
 		got, err := poolcfg.EnvVar(k)
