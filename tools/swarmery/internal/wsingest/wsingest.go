@@ -31,6 +31,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/workaround"
 )
 
@@ -61,7 +62,7 @@ func Root() string {
 	if v := os.Getenv("AGENT_WORKSPACE_ROOT"); v != "" {
 		return v
 	}
-	if v := os.Getenv("SWARMERY_WORKSPACE_ROOT"); v != "" {
+	if v := settings.Getenv("SWARMERY_WORKSPACE_ROOT"); v != "" {
 		return v
 	}
 	return DefaultWorkspaceRoot()
