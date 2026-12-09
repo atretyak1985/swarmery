@@ -2,6 +2,30 @@
   "version": 1,
   "projectConfig": [
     {
+      "key": "quality",
+      "title": "Quality level",
+      "why": "Sets how strictly the daemon checks each phase's work. off — no extra checks (the same as no setting); standard — the standard gate set on every phase; strict — the full gate set on every phase; auto — strict for large (L/XL) phases and standard for the rest. A phase doc's **Quality:** row can raise one phase above an explicit standard/strict level, never lower it, unless the operator writes off — operator.",
+      "docs": "skills/workspace-plans/SKILL.md",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Proportional quality level, read by the swarmery daemon: how strictly its gates check a phase's work. `off` — no extra checks (a project with no `quality` block behaves exactly as `off`); `standard` and `strict` — the gate set of that level for every phase; `auto` — `strict` for a phase whose prior forecast size band is L or XL, `standard` otherwise. An explicit `standard` or `strict` is a floor: a phase doc's `**Quality:**` header row may raise one phase above it, never lower it, except the operator's own `off — operator`. The daemon env key SWARMERY_QUALITY_GATES=off forces every phase to `off`. This fragment is mirrored in plugins/core/requirements.json, which the dashboard renders the config form from; scripts/check-plugin-requirements.sh fails CI when the two drift, so change both in one commit.",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "off",
+              "standard",
+              "strict",
+              "auto"
+            ],
+            "default": "off",
+            "description": "The project's quality level: off | standard | strict | auto. Newly onboarded projects start at `auto`; absent means `off`."
+          }
+        }
+      }
+    },
+    {
       "key": "tdd",
       "title": "Test-first check",
       "why": "The daemon checks a `**TDD:** on` phase against its own git history — first commit tests-only, failing there, passing at the tip, untouched in between. It can only do that if the project says which files are tests and which command runs them; with no suites declared the check reports \"nothing to prove\" and holds nothing.",
