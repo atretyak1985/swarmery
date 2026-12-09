@@ -82,6 +82,7 @@ import (
 	"syscall"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 const (
@@ -106,7 +107,7 @@ const (
 // be resolved, which every caller reads as "there is no store" — a machine with
 // no resolvable home simply gets no secrets, never an error.
 func SecretsDir() string {
-	if dir := strings.TrimSpace(os.Getenv(secretsDirEnv)); dir != "" {
+	if dir := strings.TrimSpace(settings.Getenv(secretsDirEnv)); dir != "" {
 		return dir
 	}
 	home, err := userHomeDir()
