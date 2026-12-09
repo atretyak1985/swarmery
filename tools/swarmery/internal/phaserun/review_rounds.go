@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
@@ -43,7 +44,9 @@ type ReviewDecision struct {
 	Round int
 	// Reason is why: an incomplete review's reason (incompleteReason) or "the
 	// review still fails after round N".
-	Reason  string
+	Reason string
+	// Cause is HandoverSpec, HandoverExecutor or HandoverIncomplete.
+	Cause   string
 	Source  string   // ReviewDecisionSource
 	Options []string // ReviewOptionRepeat, ReviewOptionAccept
 }
@@ -77,13 +80,30 @@ func (s *Service) raiseReviewDecision(d ReviewDecision) error {
 	return nil
 }
 
-// handOverReview ends the phase's review cycle: no more automatic rounds, and
-// the decision opened for the operator.
-func (s *Service) handOverReview(phaseID int64, info phaseInfo, round int, reason string) {
+// Why a review cycle was handed over (review_handovers.cause, migration 0145).
+const (
+	// HandoverSpec: every finding of the FAIL is type spec — the phase doc itself
+	// is wrong, and a fix round cannot repair a doc.
+	HandoverSpec = "spec"
+	// HandoverExecutor: the FAIL still stands after the automatic rounds (or a
+	// repeat review the operator asked for), with at least one code finding.
+	HandoverExecutor = "executor"
+	// HandoverIncomplete: the review itself was incomplete (D20).
+	HandoverIncomplete = "incomplete"
+)
+
+// HandoverSpecReason is the decision reason of an all-spec FAIL handed over
+// before any fix round.
+const HandoverSpecReason = "the review says the phase doc itself is wrong (spec)"
+
+// handOverReview ends the phase's review cycle: no more automatic rounds, the
+// cause recorded (recordHandover), and the decision opened for the operator.
+func (s *Service) handOverReview(phaseID int64, info phaseInfo, round int, reason, cause string) {
 	s.setReviewFixRound(phaseID, maxAutoReviewRounds)
+	s.recordHandover(phaseID, info.WorkspaceTaskID, round, cause, reason)
 	d := ReviewDecision{
 		PhaseID: phaseID, WorkspaceTaskID: info.WorkspaceTaskID, DocPath: info.DocPath,
-		Round: round, Reason: reason, Source: ReviewDecisionSource,
+		Round: round, Reason: reason, Cause: cause, Source: ReviewDecisionSource,
 		Options: []string{ReviewOptionRepeat, ReviewOptionAccept},
 	}
 	open := s.raiseReviewDecision
@@ -93,6 +113,28 @@ func (s *Service) handOverReview(phaseID int64, info phaseInfo, round int, reaso
 	if err := open(d); err != nil {
 		log.Printf("error: phaserun: phase=%d review decision (round %d) could not be opened: %v", phaseID, round, err)
 	}
+}
+
+// recordHandover writes the review_handovers row the per-cause counts read
+// (GET /api/reviews/handovers). Best-effort: a lost row must not stop the
+// handover, so a failure is logged.
+func (s *Service) recordHandover(phaseID, taskID int64, round int, cause, reason string) {
+	if _, err := s.DB.Exec(`INSERT INTO review_handovers (workspace_task_id, phase_id, round, cause, reason, created_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, taskID, phaseID, round, cause, reason, s.ts()); err != nil {
+		log.Printf("error: phaserun: phase=%d record review handover (%s): %v", phaseID, cause, err)
+	}
+}
+
+// qualityAtLeast reports whether the phase's stamped effective quality level
+// (epic_phases.quality_level, resolved at run start) is at least min. An
+// unreadable stamp reads as off: no gate tightens on a value it cannot see.
+func (s *Service) qualityAtLeast(phaseID int64, min quality.Level) bool {
+	var level string
+	if err := s.DB.QueryRow(`SELECT quality_level FROM epic_phases WHERE id = ?`, phaseID).Scan(&level); err != nil {
+		log.Printf("warning: phaserun: phase=%d quality level unreadable: %v — read as off", phaseID, err)
+		return false
+	}
+	return quality.AtLeast(quality.Level(level), min)
 }
 
 // Repeat-review refusal codes, beside the reverify ones the shared admission
