@@ -2,11 +2,12 @@ package routines
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/robfig/cron/v3"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // TickInterval is the scheduler poll cadence. A routine with `* * * * *` fires
@@ -29,7 +30,7 @@ var cronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month 
 // the scheduler entirely. Default (unset) is enabled. Mirrors dispatchEnabled /
 // autoProvisionEnabled parsing exactly.
 func Enabled() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("SWARMERY_ROUTINES")))
+	v := strings.ToLower(strings.TrimSpace(settings.Getenv("SWARMERY_ROUTINES")))
 	return v != "0" && v != "false" && v != "off"
 }
 
