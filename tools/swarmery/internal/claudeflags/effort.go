@@ -2,8 +2,9 @@ package claudeflags
 
 import (
 	"log"
-	"os"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // --effort is the second flag every headless spawn must decide explicitly, and
@@ -117,12 +118,12 @@ func NormalizeEffort(raw string) (string, bool) {
 func Effort(siteEnv, def string) string {
 	raw, from := "", ""
 	if siteEnv != "" {
-		if v := strings.TrimSpace(os.Getenv(siteEnv)); v != "" {
+		if v := strings.TrimSpace(settings.Getenv(siteEnv)); v != "" {
 			raw, from = v, siteEnv
 		}
 	}
 	if raw == "" {
-		if v := strings.TrimSpace(os.Getenv(EffortEnv)); v != "" {
+		if v := strings.TrimSpace(settings.Getenv(EffortEnv)); v != "" {
 			raw, from = v, EffortEnv
 		}
 	}

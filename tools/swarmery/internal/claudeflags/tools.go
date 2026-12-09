@@ -2,11 +2,12 @@ package claudeflags
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Tool-list flags. Both --allowedTools and --disallowedTools take ONE
@@ -282,7 +283,7 @@ func poolDenyRules() []string {
 }
 
 func denyArgs(rules []string) []string {
-	if OptedOut(os.Getenv(AgentDenyEnv)) {
+	if OptedOut(settings.Getenv(AgentDenyEnv)) {
 		return nil
 	}
 	return []string{"--disallowedTools", JoinRules(rules)}
