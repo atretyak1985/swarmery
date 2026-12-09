@@ -720,4 +720,9 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("POST /api/resource-pool/settings/recommended", requireDashboardSession(h.applyResourceRecommended))
 	mux.HandleFunc("PUT /api/resource-pool/settings/{key}", requireDashboardSession(h.putResourceSetting))
 	mux.HandleFunc("DELETE /api/resource-pool/settings/{key}", requireDashboardSession(h.deleteResourceSetting))
+
+	// host metrics (phase-2-host-metrics-api): how much of the machine
+	// Swarmery itself uses right now, and how much is free. Same fence as
+	// the pool routes above — the operator's dashboard only.
+	mux.HandleFunc("GET /api/system/resources", requireDashboardSession(h.getSystemResources))
 }
