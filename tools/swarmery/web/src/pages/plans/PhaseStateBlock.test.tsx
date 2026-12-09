@@ -84,6 +84,38 @@ function renderBlock(state: PhaseState, over: Partial<PhaseStateBlockProps> = {}
 }
 
 describe('PhaseStateBlock', () => {
+  it('off the Review tab shows only the head: the reason and its action, not the agent story or the checks', () => {
+    renderBlock(
+      {
+        blocker: { code: 'verify-failed', params: {} },
+        next: null,
+        others: [],
+        story,
+        checks,
+      } as unknown as PhaseState,
+      { detail: false },
+    );
+    expect(screen.getByTestId('state-why')).toBeTruthy();
+    expect(screen.queryByText('What the agent did')).toBeNull();
+    expect(screen.queryByText('Checks')).toBeNull();
+    expect(screen.queryByTestId('state-review')).toBeNull();
+  });
+
+  it('off the Review tab renders nothing for a done phase — there is no action to offer', () => {
+    renderBlock(
+      { blocker: { code: 'done', params: {} }, next: null, others: [], story, checks } as unknown as PhaseState,
+      { detail: false },
+    );
+    expect(screen.queryByTestId('state-why')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'phase state' })).toBeNull();
+  });
+
+  it('on the Review tab a done phase keeps its agent story and checks', () => {
+    renderBlock({ blocker: { code: 'done', params: {} }, next: null, others: [], story, checks } as unknown as PhaseState);
+    expect(screen.getByText('What the agent did')).toBeTruthy();
+    expect(screen.getByTestId('state-review')).toBeTruthy();
+  });
+
   it('Phase 7 shape: pr-open + ci-pending renders the reason and a disabled merge with the wait text', () => {
     renderBlock(
       {

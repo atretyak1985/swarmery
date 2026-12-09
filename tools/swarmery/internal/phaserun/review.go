@@ -714,6 +714,12 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 		in      = runcore.GraderInputs{V: runcore.GraderInputsVersion, Grader: runcore.GraderReview, Model: reviewModel}
 	)
 	hints.guardSummary = strings.TrimSpace(summary) != ""
+	// The copy-back restored criteria the executor reworded (criteria_freeze.go):
+	// the reviewer reads that next to the guard's findings, before anything the
+	// run says about itself. "" for a run that changed none.
+	if tamper := s.criteriaTamperSection(phaseID); tamper != "" {
+		summary = strings.TrimSpace(strings.TrimSpace(summary) + "\n\n" + tamper)
+	}
 	if second {
 		brief := s.buildRound2Brief(phaseID, info, acq, reviewRound-1, o.treeBefore)
 		o.prior, o.fullDiff = brief.findings, brief.fullDiff

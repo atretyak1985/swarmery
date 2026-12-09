@@ -1,5 +1,6 @@
-// The one block above a phase's tabs (plan phase 5): why it is stuck, the one
-// next action, what the agent did last, and how the checks ended. Replaces
+// The phase's state block (plan phase 5): why it is stuck and the one next
+// action — above every tab — and, on the Review tab only, what the agent did
+// last and how the checks ended. Replaces
 // three things that used to disagree — the Runs tab, the Review tab, and the
 // "why it did not move" diagnosis window — with the one answer
 // GET …/phases/{id}/state already derives (Go internal/phasestate).
@@ -194,6 +195,12 @@ export interface PhaseStateBlockProps {
   planPhases?: readonly EpicPhase[];
   /** Start another phase's run (a dependency's Run). */
   onRunPhase?: ((phaseId: number) => void) | null;
+  /** false: only the "why it is stuck" head, the part every tab needs (its
+   *  answer controls are where "answer it" lands), and nothing at all once the
+   *  phase is done — the header's state line says that already. true (the
+   *  Review tab): the head plus what the agent did, the checks and the review
+   *  findings. */
+  detail?: boolean;
 }
 
 export function PhaseStateBlock({
@@ -211,7 +218,8 @@ export function PhaseStateBlock({
   phaseHref = null,
   planPhases = [],
   onRunPhase = null,
-}: PhaseStateBlockProps): JSX.Element {
+  detail = true,
+}: PhaseStateBlockProps): JSX.Element | null {
   const { t } = useLingui();
   const sessionHref = useSessionHref();
   const { state, loading, error, refetch } = usePhaseState(taskId, phaseId);
@@ -237,6 +245,9 @@ export function PhaseStateBlock({
   }
 
   const { blocker, others, story, checks } = state;
+  // A done phase has no action to offer (PhaseNextAction returns none), so off
+  // the Review tab the head would only repeat the header.
+  if (!detail && blocker.code === 'done') return null;
   const tone = BLOCKER_TONE[blocker.code] ?? 'neutral';
   const runs = phaseRuns(sessions, phase.id);
   const lastRun = runs.at(-1);
@@ -314,6 +325,8 @@ export function PhaseStateBlock({
         )}
       </div>
 
+      {detail && (
+      <>
       <div>
         <h3 className="font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
           <Trans>What the agent did</Trans>
@@ -398,7 +411,8 @@ export function PhaseStateBlock({
       </div>
 
       <OrphanBranches taskId={taskId} phaseId={phaseId} />
-
+      </>
+      )}
     </section>
   );
 }
