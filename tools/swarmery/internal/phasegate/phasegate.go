@@ -33,9 +33,10 @@ package phasegate
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Completion states. Closed set.
@@ -647,7 +648,7 @@ func firstWords(s string, n int) string {
 // backfilled should be able to say so explicitly — rather than discovering the
 // gate by having a finished plan reopen itself.
 func ClosureGateEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("SWARMERY_CLOSURE_GATE"))) {
+	switch strings.ToLower(strings.TrimSpace(settings.Getenv("SWARMERY_CLOSURE_GATE"))) {
 	case "0", "false", "off", "no":
 		return false
 	}
