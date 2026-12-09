@@ -12,6 +12,16 @@
 //
 // It only ever LOWERS the count, and a second load can only lower it further.
 // It never throws — a preload that throws kills the process it was meant to tame.
+//
+// Phase 4 (heavy-command-lease): inside a daemon-spawned run session
+// (SWARMERY_RUN_SESSION set), the FIRST process to load this file — the parent,
+// never a child, which inherits SWARMERY_LEASE_HELD through its environment —
+// asks the daemon for a dynamic worker lease instead of holding the static cap
+// for its whole life. A lease granted replaces the static cap with however many
+// workers the daemon actually handed over; released automatically on exit.
+// Daemon unreachable, timed out, or any other failure: caught and ignored, so
+// the process runs with the static cap exactly as it did before this phase —
+// fail open, never fail closed.
 (function capCpus() {
   try {
     var named = /cpu-cap-([0-9]+)\.cjs$/.exec(__filename);
@@ -23,6 +33,44 @@
       if (cap === 0 || n < cap) cap = n;
     });
     if (cap === 0) return;
+
+    if (!process.env.SWARMERY_LEASE_HELD && process.env.SWARMERY_RUN_SESSION) {
+      try {
+        // The spawned `swarmery lease` call never needs this preload itself —
+        // and if SWARMERY_BIN ever resolves to something that would load it
+        // too (a test double, a wrapper script), stripping these two env vars
+        // is what stops it from recursively trying to acquire its own lease.
+        var leaseEnv = Object.assign({}, process.env, { NODE_OPTIONS: '', SWARMERY_RUN_SESSION: '' });
+        var out = require('child_process').execFileSync(
+          process.env.SWARMERY_BIN || 'swarmery',
+          ['lease', 'acquire', '--want', String(cap), '--pid', String(process.pid)],
+          { timeout: 15 * 60 * 1000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: leaseEnv }
+        );
+        var granted = JSON.parse(out);
+        if (granted && granted.id && granted.workers > 0) {
+          process.env.SWARMERY_LEASE_HELD = granted.id;
+          cap = granted.workers;
+          // A child inherits this env and skips the acquire call above (its
+          // SWARMERY_LEASE_HELD is already set), but still needs the GRANTED
+          // cap, not the static one it would otherwise re-derive.
+          process.env.SWARMERY_CPU_CAP = String(cap);
+          var leaseID = granted.id;
+          var binary = process.env.SWARMERY_BIN || 'swarmery';
+          process.on('exit', function () {
+            try {
+              require('child_process').execFileSync(binary, ['lease', 'release', leaseID], { timeout: 2000, env: leaseEnv });
+            } catch (_) {
+              // best-effort: the daemon's reaper is the backstop for a lease
+              // whose release call never ran or never landed.
+            }
+          });
+        }
+      } catch (_) {
+        // daemon unreachable, timed out, or an unparsable answer: run with the
+        // static cap, exactly as every session did before this phase.
+      }
+    }
+
     var os = require('os');
     // Own marker: an older preload's numeric __swarmeryCpuCap is wrapped, not
     // trusted, so the lower of the two still wins.
