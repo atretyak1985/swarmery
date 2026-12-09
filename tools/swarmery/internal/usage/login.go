@@ -70,9 +70,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Login flow outcomes. All fixed strings: see the hygiene note above.
@@ -406,7 +407,7 @@ func parseScopeList(s string) []string {
 
 // oauthOptedOut is the one reading of the kill switch, shared by the read path
 // and the login path so they can never disagree about what "off" means.
-func oauthOptedOut() bool { return os.Getenv(oauthOptOutEnv) == "0" }
+func oauthOptedOut() bool { return settings.Getenv(oauthOptOutEnv) == "0" }
 
 // randomB64 mints 32 bytes of CSPRNG entropy as unpadded base64url — the CLI's
 // verifier/state primitive.
