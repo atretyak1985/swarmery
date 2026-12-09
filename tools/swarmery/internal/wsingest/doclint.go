@@ -71,6 +71,9 @@ func LintPhaseDoc(md string) []PhaseDocLint {
 	if l := ResourcesLint(ParseResources(md)); l != nil {
 		out = append(out, *l)
 	}
+	if l := qualityLint(md); l != nil {
+		out = append(out, *l)
+	}
 	return out
 }
 
