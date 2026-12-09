@@ -219,7 +219,7 @@ func buildPromptNoted(docPath, docRelPath, docContent, repoRoot, projectPath, wo
 		StopNote     string
 	}{docPath, docRelPath, docContent,
 		repoNote(repoRoot, projectPath, worktreePath) + stackNote(stackedOn),
-		runcore.TurnContract(budget), note, stopNote(docContent) + decisions})
+		runcore.TurnContract(budget), note, scopeNote(docContent) + stopNote(docContent) + decisions})
 	return b.String()
 }
 
@@ -263,6 +263,22 @@ func multiRepoNote(repoRoot, projectPath string) string {
 			"Paths in this document may be written from the project root (e.g. `%s/src/...`); inside your worktree that same file is `src/...`. "+
 			"Do NOT create a `%s/` directory to make such a path resolve.\n\n",
 		name, repoRoot, projectPath, name, name)
+}
+
+// ScopeHeading opens the scope block of a phase-run prompt.
+const ScopeHeading = "SCOPE — re-read before each commit: this phase's `## Out of scope` section, verbatim. Do not touch anything it names:"
+
+// scopeNote is the doc's `## Out of scope` section, verbatim under ScopeHeading,
+// or "" when the doc has none. Rendered at every quality level: the lint that
+// asks for the section is level-gated, the executor's reminder is not. It sits
+// ahead of the stop triggers because a rule stated once at the top of a long
+// context is the first one lost when the context is compacted.
+func scopeNote(doc string) string {
+	body := wsingest.Section(doc, "Out of scope")
+	if body == "" {
+		return ""
+	}
+	return ScopeHeading + "\n" + body + "\n\n"
 }
 
 // stopNote is the stop-trigger contract (verify-not-trust phase 10, D4): the doc

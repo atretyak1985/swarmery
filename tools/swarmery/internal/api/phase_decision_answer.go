@@ -204,7 +204,8 @@ func (h *Handler) rerunAfterAnswer(phaseID int64) rerunResult {
 }
 
 // answerTDDDecision answers one test-first decision ({option:
-// "relaunch"|"accept"|"tdd-off"}). accept and tdd-off are the answer and nothing
+// "relaunch"|"accept"|"tdd-off"|"rerun-check"}). rerun-check (an `error`
+// decision's) re-runs the check alone — no executor session. accept and tdd-off are the answer and nothing
 // else. relaunch is the answer and then the reset it authorises
 // (phaserun.RelaunchTDD: the run branch is discarded and the phase started
 // fresh) — so without a phase runner it is refused BEFORE anything is recorded
@@ -234,9 +235,31 @@ func (h *Handler) answerTDDDecision(w http.ResponseWriter, taskID, phaseID int64
 		writeConflict(w, codePhaseRunning, "the phase's run is still finishing — answer relaunch once it has")
 		return store.Decision{}, true, nil
 	}
+	// rerun-check: the check alone, once more, on the run branch as it stands.
+	// Admitted BEFORE the answer is recorded, as repeat-review is: a refusal
+	// (no run branch, a run in flight, no runner) leaves the decision open.
+	var start, abort func()
+	if strings.TrimSpace(ans.Option) == phaserun.TDDOptionRerun {
+		if svc == nil {
+			writeClientErr(w, http.StatusServiceUnavailable, "phase runs are not attached — the test-first check cannot be re-run")
+			return store.Decision{}, true, nil
+		}
+		var aerr error
+		start, abort, aerr = svc.AdmitTDDRecheck(phaseID)
+		if aerr != nil {
+			writeReverifyRefusal(w, aerr)
+			return store.Decision{}, true, nil
+		}
+	}
 	d, err = phaserun.AnswerTDDDecision(h.DB, taskID, phaseID, decisionID, ans, time.Now())
 	if err != nil {
+		if abort != nil {
+			abort()
+		}
 		return store.Decision{}, false, err
+	}
+	if start != nil {
+		go start()
 	}
 	if relaunch {
 		if _, rerr := svc.RelaunchTDD(phaseID); rerr != nil {

@@ -43,12 +43,13 @@ Status: Pending
 **Resources:** workers=6 mem=16g   ← optional (see "Header rows")
 ## In plain words           ← 3–6 jargon-free sentences; see below
 ## Goal
+## Out of scope               ← what this phase must not touch, one line each; see below
 ## Files to Create / Files to Modify
 ## Implementation Details
 ## Copy-paste Agent Prompt   ← Verify block: file-backed commands only
 ## Dependencies
 ## Acceptance Criteria
-- [ ] {measurable criterion with its verification command}
+- [ ] {measurable criterion with its verification command}   ← names its check; see below
 ## Risks                      ← first bullet: the `Blast radius:` line; see "## Risks" below
 ## Notes
 ## Guard                      ← the planner's `kind: guard` block; see "## Guard" below
@@ -56,6 +57,21 @@ Status: Pending
 ## Review                     ← appended per review round; see "## Review" below
 ## Completion Report          ← empty stub, ALWAYS the last section
 ```
+
+**`## Out of scope`** lists what the phase must not touch, one line each
+(`- No change to the importer.`). The daemon copies the section verbatim into
+the phase-run prompt under a heading telling the executor to re-read it before
+every commit — the rule most often lost when a long run's context is
+compacted. A doc without it is linted `out_of_scope_missing` at quality
+`standard` and above.
+
+**Acceptance Criteria name their check:** a command, a file, a number or an
+exact string. An open, unmarked criterion that uses a vague word (works,
+properly, correctly, good, nice, robust, appropriate, as expected,
+user-friendly, clean, fast, should; коректно, правильно, добре, зручно,
+швидко, як очікується) with no backtick code span and no digit is linted
+`criterion_vague` at quality `standard` and above. Both lints are advice: they
+never refuse an ingest or a run.
 
 The copy-paste agent prompt is one fenced block, self-contained: repo path +
 branch, a "read first for conventions" file list, numbered tasks,
