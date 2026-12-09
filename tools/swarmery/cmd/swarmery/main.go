@@ -2615,6 +2615,24 @@ func cmdServe(args []string) error {
 	// GET /api/resource-pool reads the pool itself: reservations, holders,
 	// refusals.
 	api.AttachRunSlots(runSlots)
+	// The heavy-command lease (Phase 4, heavy-command-lease): workers handed
+	// out to a command only while it runs, not reserved by a session for its
+	// whole life. Sized from the shared worker pool poolSettings resolves
+	// (sessionBudget.Workers — this process's own per-session number — when no
+	// resolver could be built); its force-release age is cmd.timeout, the same
+	// knob that already bounds one Bash-tool command. The reaper tick starts
+	// below, once the shutdown context exists.
+	leaseSize, leaseTimeout := sessionBudget.Workers, runcore.DefaultCmdTimeout
+	if poolSettings != nil {
+		eff := poolSettings.Effective()
+		leaseSize = eff.PoolWorkers
+		leaseTimeout = 0
+		if !eff.CmdTimeoutOff {
+			leaseTimeout = eff.CmdTimeout
+		}
+	}
+	runLeases := runcore.NewLeases(leaseSize, leaseTimeout)
+	api.AttachRunLeases(runLeases)
 	// The process-tree watchdog enforcing that budget on every live run's tree
 	// (internal/procbudget): installed here, before any engine can spawn or adopt,
 	// so no run starts untracked; its sampling loop starts under the serve
@@ -3164,6 +3182,31 @@ func cmdServe(args []string) error {
 	// or command-time budget.
 	go watchdog.Run(ctx)
 	log.Print(watchdog.String())
+
+	// The heavy-command lease's reaper: once per tick, force-release any lease
+	// whose pid is dead, recycled (a different process now holds that pid), or
+	// older than the pool's timeout — the same pid-identity guard the watchdog
+	// above uses (internal/procbudget), applied to leases instead of command
+	// subtrees.
+	go func() {
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				reaped := runLeases.Reap(func(pid int, start time.Time) bool {
+					cur, ok := runcore.ProcessStartTime(pid)
+					return ok && cur.Equal(start)
+				})
+				for _, g := range reaped {
+					log.Printf("warning: runcore: lease reaper force-released %s (pid %d, session %s, %d workers): dead, recycled, or over the lease's age limit",
+						g.ID, g.PID, g.SessionUUID, g.Workers)
+				}
+			}
+		}
+	}()
 
 	// Landing status poller (landpoll.go): first pass 30s after boot, then every
 	// landpollEvery, until shutdown.

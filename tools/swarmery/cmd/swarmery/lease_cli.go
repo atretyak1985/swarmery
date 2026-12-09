@@ -21,13 +21,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/linksig"
 )
 
-const leaseUsage = "usage: swarmery lease acquire --want <n> --pid <p> [--min <n>] [--session <uuid>] [--timeout <d>] [--port <n>]\n" +
-	"       swarmery lease release <id> [--port <n>]"
+const leaseUsage = "usage: swarmery lease acquire --want <n> --pid <p> [--min <n>] [--session <uuid>] [--timeout <d>] [--port <n>] [--key-file <path>]\n" +
+	"       swarmery lease release <id> [--port <n>] [--key-file <path>]"
 
 // leaseRequestTimeout bounds ONE HTTP call to the daemon (the server's own
 // long-poll answers within maxLeaseWait, 60s); leaseOverallTimeout bounds how
@@ -69,6 +70,7 @@ func cmdLeaseAcquire(args []string, stdout, stderr io.Writer) int {
 	session := fs.String("session", "", "the session's uuid")
 	port := fs.Int("port", envPort(), "daemon port (env: SWARMERY_PORT)")
 	overall := fs.Duration("timeout", leaseOverallTimeout, "give up and exit non-zero after this long with no grant")
+	keyFile := fs.String("key-file", "", "link token file (default ~/.swarmery/link-token)")
 	if err := fs.Parse(args); err != nil {
 		fmt.Fprintln(stderr, leaseUsage)
 		return 2
@@ -79,7 +81,10 @@ func cmdLeaseAcquire(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	kp := linksig.DefaultKeyPath()
+	kp := *keyFile
+	if kp == "" {
+		kp = linksig.DefaultKeyPath()
+	}
 	client := linksig.NewClient(kp, 0)
 	base := fmt.Sprintf("http://127.0.0.1:%d", *port)
 	body, err := json.Marshal(map[string]any{"want": *want, "min": *min, "pid": *pid, "session": *session})
@@ -139,18 +144,34 @@ func cmdLeaseRelease(args []string, _, stderr io.Writer) int {
 	fs := flag.NewFlagSet("lease release", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	port := fs.Int("port", envPort(), "daemon port (env: SWARMERY_PORT)")
-	if err := fs.Parse(args); err != nil {
-		fmt.Fprintln(stderr, leaseUsage)
-		return 2
+	keyFile := fs.String("key-file", "", "link token file (default ~/.swarmery/link-token)")
+	// The id positional may come before or after the flags; flag.Parse stops
+	// at the first non-flag argument, so peel positionals off the front and
+	// keep reparsing what follows, the same trick api_cli.go uses.
+	var pos []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			fmt.Fprintln(stderr, leaseUsage)
+			return 2
+		}
+		args = fs.Args()
+		for len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+			pos, args = append(pos, args[0]), args[1:]
+		}
+		if len(args) == 0 {
+			break
+		}
 	}
-	pos := fs.Args()
 	if len(pos) != 1 || pos[0] == "" {
 		fmt.Fprintln(stderr, "swarmery lease release: want exactly one lease id")
 		fmt.Fprintln(stderr, leaseUsage)
 		return 2
 	}
 
-	kp := linksig.DefaultKeyPath()
+	kp := *keyFile
+	if kp == "" {
+		kp = linksig.DefaultKeyPath()
+	}
 	base := fmt.Sprintf("http://127.0.0.1:%d", *port)
 	body, _ := json.Marshal(map[string]string{"id": pos[0]})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
