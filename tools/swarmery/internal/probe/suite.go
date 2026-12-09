@@ -20,6 +20,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -179,7 +180,7 @@ func probeConfig(tree, caseFile string) string {
 // the version evals/package.json pins (so a probe runs the same promptfoo the
 // suite was written against).
 func promptfooArgv(tree string) ([]string, error) {
-	if bin := strings.TrimSpace(os.Getenv(PromptfooBinEnv)); bin != "" {
+	if bin := strings.TrimSpace(settings.Getenv(PromptfooBinEnv)); bin != "" {
 		return []string{bin}, nil
 	}
 	npx, err := exec.LookPath("npx")

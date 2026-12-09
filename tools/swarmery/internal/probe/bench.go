@@ -35,6 +35,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -56,7 +57,7 @@ const (
 func BenchMaxUSD() float64 { return envUSD(BenchMaxUSDEnv, DefaultBenchMaxUSD) }
 
 func envOr(name, def string) string {
-	if v := strings.TrimSpace(os.Getenv(name)); v != "" {
+	if v := strings.TrimSpace(settings.Getenv(name)); v != "" {
 		return v
 	}
 	return def
