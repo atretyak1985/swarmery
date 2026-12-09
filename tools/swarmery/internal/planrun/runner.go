@@ -28,7 +28,6 @@ package planrun
 import (
 	"context"
 	"log"
-	"os"
 	"strings"
 	"time"
 
@@ -37,6 +36,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // Runner is the spawn seam the service depends on.
@@ -121,7 +121,7 @@ const DefaultEffort = "high"
 // the most expensive one available, for eight hours at a time. Exported, like
 // DefaultAgent, so the API can tell the UI what an un-picked run will use.
 func DefaultModel() string {
-	if m := strings.TrimSpace(os.Getenv(modelEnv)); m != "" {
+	if m := strings.TrimSpace(settings.Getenv(modelEnv)); m != "" {
 		return m
 	}
 	return planning.DefaultModel
@@ -140,7 +140,7 @@ const planRunTimeout = 8 * time.Hour
 // SWARMERY_PLANRUN_AGENT override, else fallbackAgent. Exported so the API can
 // tell the UI which agent an un-picked "Run plan" will actually use.
 func DefaultAgent() string {
-	if a := strings.TrimSpace(os.Getenv(agentEnv)); a != "" {
+	if a := strings.TrimSpace(settings.Getenv(agentEnv)); a != "" {
 		return a
 	}
 	return fallbackAgent
@@ -148,7 +148,7 @@ func DefaultAgent() string {
 
 // runTimeout resolves the configured plan-run window.
 func runTimeout() time.Duration {
-	raw := strings.TrimSpace(os.Getenv(timeoutEnv))
+	raw := strings.TrimSpace(settings.Getenv(timeoutEnv))
 	if raw == "" {
 		return planRunTimeout
 	}
