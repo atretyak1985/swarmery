@@ -303,6 +303,19 @@ type workspace struct {
 	projectID   sql.NullInt64
 }
 
+// workspaceCodeNorms normalizes each workspace's codePath exactly once.
+// normPath resolves symlinks (a real filesystem walk), so computing it inside
+// a loop keyed by card or session rather than by workspace redoes the same
+// walk for every row that shares a workspace — see the heuristic-link loop in
+// Scan, which used to call normPath once per (session, card) pair.
+func workspaceCodeNorms(workspaces []*workspace) []string {
+	out := make([]string, len(workspaces))
+	for i, ws := range workspaces {
+		out[i] = normPath(ws.codePath)
+	}
+	return out
+}
+
 type projectRow struct {
 	id   int64
 	path string
@@ -611,7 +624,10 @@ func (s *Scanner) Scan() (Stats, error) {
 
 	// Heuristic links: cwd under the workspace code_path AND time overlap with
 	// the card's [start, archived|now] window → best card per session, with
-	// confidence = overlap fraction of the session duration.
+	// confidence = overlap fraction of the session duration. codeNorms is
+	// computed once per workspace, not once per (session, card) pair — see
+	// workspaceCodeNorms.
+	codeNorms := workspaceCodeNorms(workspaces)
 	for _, sess := range sessions {
 		if !sess.ok || sess.cwdNorm == "" || explicitSessions[sess.id] {
 			continue
@@ -620,7 +636,7 @@ func (s *Scanner) Scan() (Stats, error) {
 		var bestStart time.Time
 		best := 0.0
 		for _, tc := range cards {
-			cp := normPath(workspaces[tc.wsIdx].codePath)
+			cp := codeNorms[tc.wsIdx]
 			if cp == "" || (sess.cwdNorm != cp && !strings.HasPrefix(sess.cwdNorm, cp+"/")) {
 				continue
 			}
@@ -899,6 +915,57 @@ func (s *Scanner) linkRunSessions(warn func(string, ...any)) {
 // upsertLink can never let this overwrite one.
 const planDirLinkConfidence = 0.9
 
+// linkPlanDirEditorsQuery is a half-open range seek on idx_fc_path, not a LIKE:
+// on the live table (file_changes, ~20k rows then, growing with every edit)
+// `file_path LIKE ? ESCAPE '\'` planned as a full SCAN using idx_fc_session —
+// SQLite will not turn a LIKE with a bound parameter into an index range on
+// its own — and this query runs once per workspace task card on every
+// wsingest tick (phase-1-profile-before.txt: ~25% cumulative CPU share under
+// wsingest.(*Scanner).Scan). prefixRange's [lo, hi) bounds make the planner
+// SEARCH idx_fc_path instead (see TestLinkPlanDirEditorsRangeQueryPlan).
+//
+// Two forms, chosen in Go rather than with a `(? = '' OR …)` guard in one
+// query: that guard alone made SQLite give up the index range plan and fall
+// back to the same full SCAN this fix exists to avoid (checked by hand
+// against the live-sized copy). linkPlanDirEditorsQueryNoUpper is the
+// practically-never-taken path (prefixRange returns "" only for an
+// all-0xFF or empty prefix; task directories are never either).
+const linkPlanDirEditorsQuery = `
+	SELECT DISTINCT session_id FROM file_changes
+	 WHERE file_path >= ? AND file_path < ?`
+const linkPlanDirEditorsQueryNoUpper = `
+	SELECT DISTINCT session_id FROM file_changes
+	 WHERE file_path >= ?`
+
+// planPrefix is the exact prefix linkPlanDirEditors seeks: taskDir's
+// plan/ subdirectory plus a trailing separator, so a sibling directory whose
+// name merely starts with "plan" (or a slug sharing a prefix) never matches.
+func planPrefix(taskDir string) string {
+	return filepath.Join(taskDir, "plan") + string(filepath.Separator)
+}
+
+// prefixRange turns a literal path prefix into the half-open byte range
+// [lo, hi) equivalent to `col LIKE prefix || '%'` under SQLite's default
+// BINARY collation: lo is the prefix itself, hi is the prefix with its last
+// byte that is below 0xFF incremented, after trimming any trailing 0xFF bytes
+// (which already compare as the maximum and can never be incremented). hi is
+// "" when every byte is 0xFF (or the prefix is empty) — the range is then
+// open-ended above, which the caller must treat as "no upper bound".
+func prefixRange(prefix string) (lo, hi string) {
+	b := []byte(prefix)
+	i := len(b)
+	for i > 0 && b[i-1] == 0xFF {
+		i--
+	}
+	if i == 0 {
+		return prefix, ""
+	}
+	hiBytes := make([]byte, i)
+	copy(hiBytes, b[:i])
+	hiBytes[i-1]++
+	return prefix, string(hiBytes)
+}
+
 // linkPlanDirEditors links sessions that edited files under <taskDir>/plan/ to that
 // task. Both zones are covered because the caller iterates every card, working and
 // archive alike — a session may well keep editing a plan after it was archived.
@@ -906,16 +973,16 @@ func (s *Scanner) linkPlanDirEditors(taskID int64, taskDir string, warn func(str
 	if taskDir == "" {
 		return
 	}
-	// LIKE, not GLOB: the prefix is a filesystem path that may contain % or _, both
-	// of which are LIKE wildcards, so they are escaped rather than left to match
-	// anything. A slug with an underscore matching a sibling slug would be a wrong
-	// link, not a missing one, which is the worse failure.
-	prefix := escapeLike(filepath.Join(taskDir, "plan")) + string(filepath.Separator) + "%"
+	lo, hi := prefixRange(planPrefix(taskDir))
 	// Collect before writing — single connection, see linkRunSessions.
 	var sessionIDs []int64
-	rows, err := s.db.Query(`
-		SELECT DISTINCT session_id FROM file_changes
-		 WHERE file_path LIKE ? ESCAPE '\'`, prefix)
+	var rows *sql.Rows
+	var err error
+	if hi == "" {
+		rows, err = s.db.Query(linkPlanDirEditorsQueryNoUpper, lo)
+	} else {
+		rows, err = s.db.Query(linkPlanDirEditorsQuery, lo, hi)
+	}
 	if err != nil {
 		warn("plan-dir links task#%d: %v", taskID, err)
 		return
