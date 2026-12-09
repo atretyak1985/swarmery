@@ -172,6 +172,11 @@ func (s *Service) returnAdoptedDoc(phaseID int64, info phaseInfo) bool {
 			phaseID, info.DocPath, err)
 		return false
 	}
+	// Untransformed on purpose: the frozen-criteria copy-back (criteria_freeze.go)
+	// needs the doc as it was LENT, and that snapshot (phaseInfo.LentDoc) died
+	// with the daemon that started this run. The workspace doc is no substitute —
+	// a daemon-side rewrite may have touched it since — so an adopted run's
+	// criteria come back as the executor left them.
 	worktree.ReturnPlanDocLogged(fmt.Sprintf("phaserun adopted phase=%d", phaseID),
 		wtPath, worktree.LentPlanDocRel(info.DocPath), info.DocPath)
 	worktree.ReturnPlanSummaryLogged(fmt.Sprintf("phaserun adopted phase=%d", phaseID),
