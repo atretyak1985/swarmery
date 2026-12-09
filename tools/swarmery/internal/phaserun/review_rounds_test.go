@@ -195,7 +195,7 @@ func TestReviewDecisionAcceptLiftsIncompleteHold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.handOverReview(p1, info, 2, "review-incomplete: reviewer-timed-out — killed")
+	s.handOverReview(p1, info, 2, "review-incomplete: reviewer-timed-out — killed", HandoverIncomplete)
 	if ok, _ := s.depSatisfied(taskID, 1); ok {
 		t.Error("a new open review decision does not hold again")
 	}
