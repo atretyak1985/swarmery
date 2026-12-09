@@ -20,6 +20,7 @@
 //	swarmery link token            print / rotate the swarmery link token
 //	swarmery ghinbox sync          prReview repos' new issues/PRs/comments → triage cards
 //	swarmery api <METHOD> <path>   one signed request to the daemon's HTTP API
+//	swarmery lease acquire|release the heavy-command lease's CLI (cpu-cap shim)
 //	swarmery open                  open the dashboard unlocked (one-use ticket)
 package main
 
@@ -243,6 +244,10 @@ func main() {
 		// Exit code is the contract (api_cli.go): scripts tell a refused
 		// request (1) from a usage or transport error (2).
 		os.Exit(cmdAPI(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
+	case "lease":
+		// Exit code is the contract (lease_cli.go): 0 granted/best-effort
+		// released, 2 anything else — the cpu-cap shim's fail-open signal.
+		os.Exit(cmdLease(os.Args[2:], os.Stdout, os.Stderr))
 	case "open":
 		os.Exit(cmdOpen(os.Args[2:], os.Stdout, os.Stderr))
 	case "-h", "--help", "help":

@@ -720,4 +720,13 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("POST /api/resource-pool/settings/recommended", requireDashboardSession(h.applyResourceRecommended))
 	mux.HandleFunc("PUT /api/resource-pool/settings/{key}", requireDashboardSession(h.putResourceSetting))
 	mux.HandleFunc("DELETE /api/resource-pool/settings/{key}", requireDashboardSession(h.deleteResourceSetting))
+
+	// the heavy-command lease (Phase 4, heavy-command-lease): an agent session
+	// asking for workers while a command runs, authenticated the same way
+	// `swarmery api`/the hooks are (requireLocalOrigin: link auth with no
+	// Origin, or the daemon's own dashboard session). Unlike /api/resource-pool
+	// this family IS callable from inside a session — it is what the cpu-cap
+	// shim calls through `swarmery lease`.
+	mux.HandleFunc("POST /api/lease/acquire", requireLocalOrigin(h.leaseAcquire))
+	mux.HandleFunc("POST /api/lease/release", requireLocalOrigin(h.leaseRelease))
 }
