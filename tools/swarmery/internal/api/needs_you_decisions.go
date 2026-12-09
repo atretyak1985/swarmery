@@ -112,6 +112,7 @@ var guardOptionLabels = map[string]string{
 	phaserun.TDDOptionRelaunch: "Relaunch from a clean branch",
 	phaserun.TDDOptionAccept:   "Accept as is",
 	phaserun.TDDOptionOff:      "Turn the test-first check off for this phase",
+	phaserun.TDDOptionRerun:    "Re-run the check",
 }
 
 // decisionOptions turns stored option ids into labelled options; an id without

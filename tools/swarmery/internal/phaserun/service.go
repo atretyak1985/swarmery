@@ -31,6 +31,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
@@ -474,6 +475,10 @@ type phaseInfo struct {
 	// LentDoc is the doc's text as Start lent it into the worktree — the guard
 	// check's canonical copy (guardcheck.go). "" for a run Start did not lend.
 	LentDoc string
+	// QualityLevel is the run's effective quality level, resolved and stamped by
+	// Start (quality.go). The copy-back freezes the criteria at standard and above
+	// (criteria_freeze.go). "" (off) for a run Start did not open.
+	QualityLevel quality.Level
 	// VerifyMode is the phase DOC's opt-in to post-run verification
 	// (`**Verify:** strict`, wsingest.ParseDocVerify), off|normal|strict. Read at
 	// ADMISSION, not at exit: the mode that was in effect when the operator pressed
@@ -1251,6 +1256,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 
 	log.Printf("phaserun: start phase=%d task=%d uuid=%s worktree=%q quality=%s/%s", phaseID, info.WorkspaceTaskID, uuid, acq.Path,
 		qres.Level, qres.Source)
+	info.QualityLevel = qres.Level
 	s.notify(info.WorkspaceTaskID)
 
 	// Lend the phase doc INTO the worktree and quote it by its relative path.
@@ -1353,11 +1359,24 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 	//
 	// The copy-back is held under the doc's lock, so it never interleaves with a
 	// daemon-side rewrite of the same doc (rewriteDoc).
+	//
+	// At quality standard and above it freezes the acceptance criteria
+	// (criteria_freeze.go): the lent labels come back, the executor's ticks stay,
+	// and what was undone is recorded on the run for the reviewer. nil below
+	// standard, where the copy-back is byte for byte what it always was.
+	freeze := newCriteriaFreeze(info)
 	returnDocNow := func() {
 		docReturned = true
 		unlock := lockDoc(info.DocPath)
 		defer unlock()
-		worktree.ReturnPlanDocLogged(fmt.Sprintf("phaserun phase=%d", phaseID), acq.Path, docRel, info.DocPath)
+		opts := worktree.ReturnOpts{}
+		if freeze != nil {
+			opts = freeze.opts(info.DocPath)
+		}
+		worktree.ReturnPlanDocLoggedWith(fmt.Sprintf("phaserun phase=%d", phaseID), acq.Path, docRel, info.DocPath, opts)
+		if freeze != nil {
+			freeze.record(s, phaseID, spec.SessionUUID)
+		}
 		// The final phase may also write the plan's SUMMARY.md beside its lent
 		// doc (phase-guard.sh lends exactly that path); carry it into the plan
 		// directory. A no-op for every phase that wrote none.

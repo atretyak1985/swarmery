@@ -195,6 +195,22 @@ func RelendPlanDoc(worktreePath, docPath string) (bool, error) {
 // unanswerable from the filesystem; worse, a run that never started would
 // silently restamp a doc a human had edited in the meantime.
 func ReturnPlanDoc(worktreePath, relPath, docPath string) (bool, error) {
+	return ReturnPlanDocWith(worktreePath, relPath, docPath, ReturnOpts{})
+}
+
+// ReturnOpts are ReturnPlanDocWith's optional hooks.
+type ReturnOpts struct {
+	// Transform, when set, rewrites the lent copy's text before it is compared
+	// with and written over the workspace document — the phase run's frozen
+	// criteria (wsingest.FreezeCriteria) restore the lent labels here. The copy in
+	// the worktree is left as the executor wrote it. Every other rule of the
+	// return (symlinks, size cap, empty copy, untouched doc) applies to the
+	// transformed text exactly as it does to an untransformed one.
+	Transform func(string) string
+}
+
+// ReturnPlanDocWith is ReturnPlanDoc with opts. ReturnOpts{} is ReturnPlanDoc.
+func ReturnPlanDocWith(worktreePath, relPath, docPath string, opts ReturnOpts) (bool, error) {
 	if worktreePath == "" || relPath == "" || docPath == "" {
 		return false, nil
 	}
@@ -216,6 +232,9 @@ func ReturnPlanDoc(worktreePath, relPath, docPath string) (bool, error) {
 	}
 	if len(updated) > maxPlanDocBytes {
 		return false, fmt.Errorf("lent plan doc %s exceeds %d bytes; refusing to copy it back", src, maxPlanDocBytes)
+	}
+	if opts.Transform != nil {
+		updated = []byte(opts.Transform(string(updated)))
 	}
 	current, err := os.ReadFile(docPath)
 	if err != nil && !os.IsNotExist(err) {
@@ -240,10 +259,15 @@ func ReturnPlanDoc(worktreePath, relPath, docPath string) (bool, error) {
 // Best-effort by construction: a failed return is logged, never fatal — the
 // work itself is already committed in the worktree's branch.
 func ReturnPlanDocLogged(what, worktreePath, relPath, docPath string) {
+	ReturnPlanDocLoggedWith(what, worktreePath, relPath, docPath, ReturnOpts{})
+}
+
+// ReturnPlanDocLoggedWith is ReturnPlanDocLogged with opts (ReturnPlanDocWith).
+func ReturnPlanDocLoggedWith(what, worktreePath, relPath, docPath string, opts ReturnOpts) {
 	if relPath == "" || docPath == "" {
 		return
 	}
-	wrote, err := ReturnPlanDoc(worktreePath, relPath, docPath)
+	wrote, err := ReturnPlanDocWith(worktreePath, relPath, docPath, opts)
 	switch {
 	case err != nil:
 		log.Printf("warning: worktree: %s: plan doc not returned to %s: %v", what, docPath, err)

@@ -62,6 +62,11 @@ type SuiteRun struct {
 	Dir    string
 	Commit string
 	Exit   int
+	// Passed / Counted are PassedCount of the run's FULL output (read before
+	// the tail cap): what the hollow count rule compares the red commit's
+	// written tests against.
+	Passed  int
+	Counted bool
 }
 
 // Request is one check: a repository, the run's base and tip, the project's
@@ -80,6 +85,10 @@ type Request struct {
 	// Env is the environment every suite process gets; nil = SuiteEnv of the
 	// daemon's own. phaserun hands in SuiteEnv plus the tdd grant's budget.
 	Env []string
+	// Quality is the phase's effective quality level (internal/quality):
+	// standard or strict adds the hollow check; "" or off leaves the verdict
+	// exactly what it was before that check existed.
+	Quality string
 }
 
 // Runner performs a check.
@@ -112,6 +121,10 @@ type Runner struct {
 // The two HISTORY checks come before the two FIXABLE ones deliberately: when both
 // are wrong, the operator needs to hear the unfixable one, because it is the one
 // that says "redo the run" rather than "keep going".
+//
+// At quality ≥ standard a fifth, `hollow` (hollow.go), runs in two halves: its
+// git rules between frozen and green, its count rule after green (it compares
+// against the output green printed). Every fail and every error carries a Fix.
 func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 	if len(req.Suites) == 0 {
 		return NotApplicable("the project declares no tdd.suites, so there is nothing to check")
@@ -121,10 +134,12 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 	// Two messages, because they send an operator to different places: one is the
 	// daemon's wiring, the other is this run's own row.
 	if r.Git == nil {
-		return Errored("no git boundary is wired for this check, so the test-first claim could not be checked")
+		return Errored("no git boundary is wired for this check, so the test-first claim could not be checked").
+			WithFix(fixReRun("wire the daemon's git boundary for phase runs"))
 	}
 	if req.RepoRoot == "" || req.Head == "" {
-		return Errored("the run's repository or branch is unknown, so there is no history to check the test-first claim against")
+		return Errored("the run's repository or branch is unknown, so there is no history to check the test-first claim against").
+			WithFix(fixReRun("make sure the phase's run recorded its repository and run branch"))
 	}
 
 	red, err := r.redCommit(req)
@@ -133,20 +148,25 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 		// `blocked` rather than `history` and the message names git, not the commits.
 		// It is still not evidence of anything, so the phase waits: this used to
 		// answer not-applicable, and the gate reads that as "nothing to prove".
-		return Errored("the run's history could not be read: " + err.Error())
+		return Errored("the run's history could not be read: " + err.Error()).
+			WithFix(fixReRun("check that git can list the run's commits (`git rev-list " + rangeOf(req) + "`)"))
 	}
 	if red == "" {
 		return Fail(ClassHistory, CheckTestsOnly,
-			"the run made no commits, so there is no first commit holding only tests")
+			"the run made no commits, so there is no first commit holding only tests").
+			WithFix("commit the phase's tests first, on their own, so they fail; then the code in later commits until they pass")
 	}
 
 	files, err := r.commitFiles(req.RepoRoot, red)
 	if err != nil {
-		return Errored("the first commit's files could not be read: " + err.Error())
+		return Errored("the first commit's files could not be read: " + err.Error()).
+			WithFix(fixReRun("check that git can read commit " + shortSHA(red) + " (`git diff-tree -r " + shortSHA(red) + "`)"))
 	}
 	if ok, others := TestsOnly(req.Suites, files); !ok {
 		v := Fail(ClassHistory, CheckTestsOnly,
-			"the run's first commit changed files that are not tests, so the tests were not written first")
+			"the run's first commit changed files that are not tests, so the tests were not written first").
+			WithFix("the first commit must hold test files only — relaunch the phase from a clean branch and commit the tests alone (" +
+				strings.Join(SortedPaths(others), ", ") + " belong in a later commit)")
 		v.Files, v.Commit = SortedPaths(others), red
 		return v
 	}
@@ -157,7 +177,8 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 		// a statement rather than a panic: a future glob dialect change must fail
 		// loudly in the verdict, not silently pass the phase.
 		v := Fail(ClassHistory, CheckTestsOnly,
-			"the run's first commit matched no configured suite, so nothing could be run against it")
+			"the run's first commit matched no configured suite, so nothing could be run against it").
+			WithFix("put the first commit's tests where a configured suite's globs match them, or add a suite that does")
 		v.Commit = red
 		return v
 	}
@@ -168,7 +189,8 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 	// running its tests: a timeout here never showed them failing.
 	if v, ok := r.runSuites(ctx, req, red, touched, files, func(s Suite, out string, exit int) (Verdict, bool) {
 		if exit == ExitTimeout {
-			v := Errored("suite " + s.Name + " timed out at the run's first commit, so it never showed its tests failing")
+			v := Errored("suite " + s.Name + " timed out at the run's first commit, so it never showed its tests failing").
+				WithFix(fixReRun("raise suite " + s.Name + "'s timeoutSeconds (or the daemon's cmd.timeout), or narrow its command to the phase's tests with {files} / {dirs}"))
 			v.Commit, v.Output, v.Suite = red, out, s.Name
 			return v, false
 		}
@@ -176,7 +198,8 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 			return Verdict{}, true
 		}
 		v := Fail(ClassHistory, CheckRed,
-			"suite "+s.Name+" already passed at the run's first commit, so its tests never failed for the right reason")
+			"suite "+s.Name+" already passed at the run's first commit, so its tests never failed for the right reason").
+			WithFix("the new tests already pass at the first commit — make them assert the behaviour the phase adds, so they fail before the code exists (this needs a relaunch from a clean branch)")
 		v.Commit, v.Output, v.Suite = red, out, s.Name
 		return v, false
 	}); !ok {
@@ -185,12 +208,29 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 
 	// 3. frozen: the first commit's tests must be untouched afterwards.
 	if changed, err := r.changedSince(req, red, Frozen(files, req.Allow)); err != nil {
-		return Errored("the frozen-test check could not read the diff: " + err.Error())
+		return Errored("the frozen-test check could not read the diff: " + err.Error()).
+			WithFix(fixReRun("check that git can diff " + shortSHA(red) + " against " + req.Head))
 	} else if len(changed) > 0 {
 		v := Fail(ClassFixable, CheckFrozen,
-			"test files from the run's first commit were changed or deleted afterwards, and the phase doc did not release them with **TDD allow:**")
+			"test files from the run's first commit were changed or deleted afterwards, and the phase doc did not release them with **TDD allow:**").
+			WithFix("restore " + strings.Join(changed, ", ") + " to what the first commit wrote, in a new commit, and change the code until they pass — " +
+				"or, if a test itself needs the edit, release it with **TDD allow:** in the phase doc")
 		v.Files, v.Commit = changed, red
 		return v
+	}
+
+	// 3b. hollow, its git half (quality ≥ standard only).
+	hollow := QualityRunsHollow(req.Quality)
+	var (
+		rules    []compiledHollow
+		redPatch patchFiles
+	)
+	if hollow {
+		var v Verdict
+		var ok bool
+		if rules, redPatch, v, ok = r.hollowGit(req, red, touched); !ok {
+			return v
+		}
 	}
 
 	// 4. green: every touched suite must PASS at the tip.
@@ -199,14 +239,112 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 		if exit == 0 {
 			return Verdict{}, true
 		}
-		v := Fail(ClassFixable, CheckGreen, "suite "+s.Name+" still fails at the run's last commit")
+		v := Fail(ClassFixable, CheckGreen, "suite "+s.Name+" still fails at the run's last commit").
+			WithFix("make suite " + s.Name + " pass at the branch tip by changing the code, not the tests the first commit wrote")
 		v.Commit, v.Output, v.Suite = headSHA, out, s.Name
 		return v, false
 	}); !ok {
 		return v
 	}
 
-	return Passed()
+	if !hollow {
+		return Passed()
+	}
+	// 5. hollow, its count half: against the output green just printed.
+	return r.hollowCount(rules, redPatch, req.Head, headSHA)
+}
+
+// hollowGit compiles the touched suites' rules and runs the git-only hollow
+// sub-rules. ok=false means v is the answer.
+func (r *Runner) hollowGit(req Request, red string, touched []Suite) (rules []compiledHollow, redPatch patchFiles, v Verdict, ok bool) {
+	for _, s := range touched {
+		c, bad, err := compileHollow(s)
+		if err != nil {
+			v = Errored("suite " + s.Name + "'s hollow pattern " + strconv.Quote(bad) + " is not a valid regular expression: " + err.Error()).
+				WithFix("fix or remove the pattern " + bad + " in suite " + s.Name + "'s `hollow` block of .claude/project.json, then re-run the check")
+			v.Suite, v.Pattern = s.Name, bad
+			return nil, patchFiles{}, v, false
+		}
+		rules = append(rules, c)
+	}
+	redOut, err := r.git(req.RepoRoot, append([]string{"-c", "core.quotePath=false", "show", "--format="}, patchFlags(red)...)...)
+	if err != nil {
+		return nil, patchFiles{}, Errored("the hollow check could not read the first commit's patch: " + err.Error()).
+			WithFix(fixReRun("check that git can show commit " + shortSHA(red))), false
+	}
+	laterOut, err := r.git(req.RepoRoot, append([]string{"-c", "core.quotePath=false", "diff"}, patchFlags(red, req.Head)...)...)
+	if err != nil {
+		return nil, patchFiles{}, Errored("the hollow check could not read the diff after the first commit: " + err.Error()).
+			WithFix(fixReRun("check that git can diff " + shortSHA(red) + " against " + req.Head)), false
+	}
+	redPatch = parseUnifiedZero(redOut)
+	if v, ok := hollowHistory(rules, red, r.resolve(req.RepoRoot, req.Head), redPatch, parseUnifiedZero(laterOut), req.Allow); !ok {
+		return nil, patchFiles{}, v, false
+	}
+	return rules, redPatch, Verdict{}, true
+}
+
+// patchFlags are the flags every hollow patch read uses: no context, no colour,
+// no external diff driver, no rename pairing (a rename reads as a delete plus
+// an add, so both paths are seen), fixed a/ b/ prefixes the parser strips.
+func patchFlags(revs ...string) []string {
+	return append([]string{"-U0", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"}, revs...)
+}
+
+// hollowCount compares, per touched suite, the tests the red commit wrote with
+// the passes the tip's run reported. A suite whose runner printed no count is
+// skipped, and the passing verdict's Reason says which.
+func (r *Runner) hollowCount(rules []compiledHollow, redPatch patchFiles, head, headSHA string) Verdict {
+	var skipped []string
+	for _, s := range rules {
+		written := writtenTests(s, redPatch)
+		if written == 0 {
+			continue
+		}
+		run, found := r.lastRun(s.suite.Name, head)
+		if !found || !run.Counted {
+			skipped = append(skipped, s.suite.Name)
+			continue
+		}
+		if run.Passed < written {
+			v := Fail(ClassFixable, CheckHollow, fmt.Sprintf(
+				"hollow/count: the run's first commit wrote %d test(s) for suite %s, but its run at the tip reported %d passed",
+				written, s.suite.Name, run.Passed)).
+				WithFix(fmt.Sprintf("make all %d tests the first commit wrote run and pass at the tip — remove whatever skips, filters or deletes them, in a new commit", written))
+			v.Commit, v.Suite, v.Pattern = headSHA, s.suite.Name, "count"
+			return v
+		}
+	}
+	v := Passed()
+	if len(skipped) > 0 {
+		v.Reason = "hollow: the count rule was skipped for suite " + strings.Join(skipped, ", ") +
+			" — its runner prints no test count (Go needs -v)"
+	}
+	return v
+}
+
+// lastRun is the newest recorded run of suite at commitish.
+func (r *Runner) lastRun(suite, commitish string) (SuiteRun, bool) {
+	for i := len(r.Runs) - 1; i >= 0; i-- {
+		if run := r.Runs[i]; run.Suite == suite && run.Commit == commitish {
+			return run, true
+		}
+	}
+	return SuiteRun{}, false
+}
+
+// rangeOf is the request's rev range as git reads it.
+func rangeOf(req Request) string {
+	if base := strings.TrimSpace(req.Base); base != "" {
+		return base + ".." + req.Head
+	}
+	return req.Head
+}
+
+// fixReRun is the remedy of an error: fix what stopped the check, then re-run
+// it — the history itself was never judged.
+func fixReRun(what string) string {
+	return what + ", then re-run the check (the branch was not judged, so nothing on it needs to change)"
 }
 
 // runSuites checks out commitish once and runs every suite in it — its setup,
@@ -224,7 +362,8 @@ func (r *Runner) runSuites(ctx context.Context, req Request, commitish string, s
 	judge func(s Suite, out string, exit int) (Verdict, bool)) (Verdict, bool) {
 	wt, cleanup, err := r.addWorktree(req.RepoRoot, commitish)
 	if err != nil {
-		return Errored("a temporary worktree could not be created: " + err.Error()), false
+		return Errored("a temporary worktree could not be created: " + err.Error()).
+			WithFix(fixReRun("free disk space or fix the permissions of the check's temp root")), false
 	}
 	defer cleanup()
 
@@ -243,7 +382,8 @@ func (r *Runner) runSuites(ctx context.Context, req Request, commitish string, s
 			out = tailBytes(out, OutputTailBytes)
 			r.Runs = append(r.Runs, SuiteRun{Suite: s.Name + " (setup)", Dir: dir, Commit: commitish, Exit: exit})
 			if exit != 0 {
-				v := Errored("the setup of suite " + s.Name + " failed, so its tests could not run")
+				v := Errored("the setup of suite " + s.Name + " failed, so its tests could not run").
+					WithFix(fixReRun("make suite " + s.Name + "'s setup (`" + setup + "`) succeed in a fresh checkout"))
 				v.Commit, v.Output, v.Suite = r.resolve(req.RepoRoot, commitish), out, s.Name
 				return v, false
 			}
@@ -251,11 +391,13 @@ func (r *Runner) runSuites(ctx context.Context, req Request, commitish string, s
 		cmd := s
 		cmd.Command = ExpandCommand(s.Command, s.Cwd, existing(wt, suiteFiles(s, files)))
 		out, exit := run(ctx, dir, cmd, timeout)
+		passed, counted := PassedCount(out)
 		out = tailBytes(out, OutputTailBytes)
-		r.Runs = append(r.Runs, SuiteRun{Suite: s.Name, Dir: dir, Commit: commitish, Exit: exit})
+		r.Runs = append(r.Runs, SuiteRun{Suite: s.Name, Dir: dir, Commit: commitish, Exit: exit, Passed: passed, Counted: counted})
 		if didNotRun(exit) {
 			v := Errored("suite " + s.Name + " could not run (exit " + strconv.Itoa(exit) +
-				": the command or a tool it calls was not found or not executable), so it proves nothing about the tests")
+				": the command or a tool it calls was not found or not executable), so it proves nothing about the tests").
+				WithFix(fixReRun("install what suite " + s.Name + "'s command (`" + s.Command + "`) needs, or fix its path or cwd, so it starts in a fresh checkout"))
 			v.Commit, v.Output, v.Suite = r.resolve(req.RepoRoot, commitish), out, s.Name
 			return v, false
 		}

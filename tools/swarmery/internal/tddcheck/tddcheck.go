@@ -102,6 +102,11 @@ const (
 	// CheckFrozen — a test file from the first commit was changed or deleted later
 	// in the run, without the doc releasing it via `**TDD allow:**`.
 	CheckFrozen = "frozen"
+	// CheckHollow — the tests exist and the history is in order, but they test
+	// nothing: an assertion-free test, a skip or focus marker, a runner config
+	// or a filter changed after the first commit, or fewer tests ran at the tip
+	// than the first commit wrote (hollow.go). Runs only at quality ≥ standard.
+	CheckHollow = "hollow"
 )
 
 // Verdict is the check's answer.
@@ -137,6 +142,15 @@ type Verdict struct {
 	// command behind it (no commits, no suites configured, a check that could not
 	// run).
 	Reason string
+	// Fix is the remedy: what to do about this verdict, in one or two sentences
+	// an executor's fix round and the operator's card both quote. Set on every
+	// fail and every error; "" on a pass.
+	Fix string
+	// Line is the 1-based line in Files[0] a hollow finding is about; 0 otherwise.
+	Line int
+	// Pattern is the regex or glob a hollow finding matched (or, for no-assert,
+	// looked for and did not find); "" otherwise.
+	Pattern string
 }
 
 // Passed builds a passing verdict.
@@ -160,6 +174,12 @@ func Errored(reason string) Verdict {
 // Fail builds a failing verdict of class/check with a reason.
 func Fail(class, check, reason string) Verdict {
 	return Verdict{Verdict: VerdictFail, Class: class, Check: check, Reason: reason}
+}
+
+// WithFix returns v with its remedy set.
+func (v Verdict) WithFix(fix string) Verdict {
+	v.Fix = fix
+	return v
 }
 
 // Suite is one configured test suite: the files that belong to it, and the
@@ -186,6 +206,9 @@ type Suite struct {
 	Setup          string   `json:"setup"`
 	Cwd            string   `json:"cwd"`
 	TimeoutSeconds int      `json:"timeoutSeconds"`
+	// Hollow overrides the hollow check's patterns for this suite, field by
+	// field: a field left unset keeps DefaultHollow's. nil = all defaults.
+	Hollow *HollowRules `json:"hollow,omitempty"`
 }
 
 // The exit codes that mean "the suite never reached its tests", by the shell's

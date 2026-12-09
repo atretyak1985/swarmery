@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 )
 
 // PhaseDocLint is one thing wrong with a phase doc's header. Code is stable
@@ -251,4 +252,87 @@ func filesSectionTitles(md string) []string {
 func looksLikeRepoPath(tok string) bool {
 	return tok != "" && strings.Contains(tok, "/") && !strings.ContainsAny(tok, " \t*?[]{}()") &&
 		!strings.Contains(tok, "://") && !strings.HasPrefix(tok, "/")
+}
+
+// LintCriterionVague: an open, unmarked acceptance criterion says a vague word
+// ("works", "коректно", …) and names no check — no inline code span and no
+// digit — so nothing falsifiable decides whether it holds.
+const LintCriterionVague = "criterion_vague"
+
+// LintOutOfScopeMissing: the phase doc has no `## Out of scope` section, so the
+// executor is never told what the phase must not touch.
+const LintOutOfScopeMissing = "out_of_scope_missing"
+
+// vagueWords is the one list LintCriteriaVague reads, English then Ukrainian.
+// Matched whole-word and case-insensitively.
+var vagueWords = []string{
+	"works", "properly", "correctly", "good", "nice", "robust", "appropriate", "as expected",
+	"user-friendly", "clean", "fast", "should",
+	"коректно", "правильно", "добре", "зручно", "швидко", "як очікується",
+}
+
+// vagueWordRe matches any vague word bounded by a non-word rune (Unicode-aware:
+// Go's \b is ASCII-only and would never bound a Cyrillic word). A hyphen counts
+// as a word rune so "clean-up" is not "clean".
+var vagueWordRe = func() *regexp.Regexp {
+	alts := make([]string, len(vagueWords))
+	for i, w := range vagueWords {
+		alts[i] = regexp.QuoteMeta(w)
+	}
+	return regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}_-])(` + strings.Join(alts, "|") + `)(?:$|[^\p{L}\p{N}_-])`)
+}()
+
+// LintCriteriaVague reports every OPEN, unmarked criterion that contains a vague
+// word and names no check (no backtick code span, no digit): one lint per
+// criterion, quoting it. Criteria inside fences, ticked criteria and
+// [LAND]/[MANUAL] ones are skipped, and so is a doc whose Completion Report is
+// filled (history). Advice only. Pure; unit-tested.
+func LintCriteriaVague(md string) []ForecastLint {
+	out := []ForecastLint{}
+	if ParseCompletionReport(md) != "" {
+		return out
+	}
+	for _, c := range ListCriteria(md) {
+		if c.Done || c.Class != "" {
+			continue
+		}
+		if strings.Contains(c.Label, "`") || strings.ContainsAny(c.Label, "0123456789") {
+			continue
+		}
+		m := vagueWordRe.FindStringSubmatch(c.Label)
+		if m == nil {
+			continue
+		}
+		out = append(out, ForecastLint{
+			Code: LintCriterionVague,
+			Message: fmt.Sprintf("criterion %q says %q but names no check — write the command, file, number or "+
+				"exact string that proves it", c.Text, m[1]),
+		})
+	}
+	return out
+}
+
+// LintOutOfScope reports a phase doc with no `## Out of scope` section (a
+// present-but-empty one counts as missing). A doc whose Completion Report is
+// filled is history and is not linted. Advice only. Pure; unit-tested.
+func LintOutOfScope(md string) []ForecastLint {
+	out := []ForecastLint{}
+	if ParseCompletionReport(md) != "" || Section(md, "Out of scope") != "" {
+		return out
+	}
+	return append(out, ForecastLint{
+		Code: LintOutOfScopeMissing,
+		Message: "no `## Out of scope` section — add one after `## Goal` listing what this phase must not touch, " +
+			"one line each; the run prompt hands it to the executor to re-read before every commit",
+	})
+}
+
+// LintPlanQuality is the planning-time lints a phase's effective quality level
+// asks for: LintCriteriaVague and LintOutOfScope at standard and above, nothing
+// at off. Advice only — nothing refuses an ingest or a run over them.
+func LintPlanQuality(md string, level quality.Level) []ForecastLint {
+	if !quality.AtLeast(level, quality.Standard) {
+		return []ForecastLint{}
+	}
+	return append(LintCriteriaVague(md), LintOutOfScope(md)...)
 }
