@@ -477,7 +477,7 @@ const autoProjectsRoots = "auto"
 // Configure nothing and you get exactly rule 3 — byte-identical to the
 // single-root daemon this replaced.
 func defaultProjectsRoots() []string {
-	if v := os.Getenv("SWARMERY_PROJECTS_ROOTS"); v != "" {
+	if v := settings.Getenv("SWARMERY_PROJECTS_ROOTS"); v != "" {
 		if v == autoProjectsRoots {
 			// An auto scan that finds nothing falls through to the plain
 			// default so failures name a concrete path ("~/.claude/projects
@@ -489,7 +489,7 @@ func defaultProjectsRoots() []string {
 			return roots
 		}
 	}
-	if v := os.Getenv("SWARMERY_PROJECTS_ROOT"); v != "" {
+	if v := settings.Getenv("SWARMERY_PROJECTS_ROOT"); v != "" {
 		return []string{v}
 	}
 	return []string{defaultClaudeProjectsRoot()}
@@ -503,7 +503,7 @@ func defaultProjectsRoots() []string {
 // this exists for. Anything configured is honoured exactly as the daemon does.
 // serve keeps defaultProjectsRoots (configure nothing → ~/.claude/projects).
 func cliDefaultProjectsRoots() []string {
-	if os.Getenv("SWARMERY_PROJECTS_ROOTS") == "" && os.Getenv("SWARMERY_PROJECTS_ROOT") == "" {
+	if settings.Getenv("SWARMERY_PROJECTS_ROOTS") == "" && settings.Getenv("SWARMERY_PROJECTS_ROOT") == "" {
 		if roots := claudeacct.ProjectsRoots(); len(roots) > 0 {
 			return roots
 		}
@@ -593,10 +593,14 @@ func pipelineFlagsWithRoots(fs *flag.FlagSet, roots []string) *ingest.Config {
 	return cfg
 }
 
+// excludeEnv is the exclusion knob; read with LookupEnv because an explicitly
+// empty value means something (no exclusion) that unset does not.
+const excludeEnv = "SWARMERY_EXCLUDE"
+
 // defaultExclude resolves SWARMERY_EXCLUDE, falling back to the throwaway-dir
 // default. An explicitly EMPTY env value disables exclusion.
 func defaultExclude() ingest.ExcludeList {
-	if v, ok := os.LookupEnv("SWARMERY_EXCLUDE"); ok {
+	if v, ok := settings.LookupEnv(excludeEnv); ok {
 		return ingest.ParseExcludeList(v)
 	}
 	return ingest.ParseExcludeList(ingest.DefaultExclude)
@@ -702,7 +706,7 @@ func cmdActuals(args []string) error {
 	// (learning loop phase 13); the rescore below then covers runs whose actuals
 	// already existed. Backfilled scores raise no attention and request no
 	// verification — they are history.
-	surpriseCfg, surpriseWarn := surprise.ConfigFromEnv(os.Getenv)
+	surpriseCfg, surpriseWarn := surprise.ConfigFromEnv(settings.Getenv)
 	for _, w := range surpriseWarn {
 		fmt.Fprintln(os.Stderr, "warn:", w)
 	}
@@ -1552,7 +1556,7 @@ func cmdSysscan(args []string) error {
 // scripts/init.sh reads), falling back to the self-hosted default so the CLI
 // and the script stay behaviourally identical.
 func defaultWorkspaceRoot() string {
-	if v := os.Getenv("SWARMERY_WORKSPACE_ROOT"); v != "" {
+	if v := settings.Getenv("SWARMERY_WORKSPACE_ROOT"); v != "" {
 		return v
 	}
 	if home, err := os.UserHomeDir(); err == nil {
@@ -1565,7 +1569,7 @@ func defaultWorkspaceRoot() string {
 // the allow-list that fences POST /api/projects/onboard. Empty/unset ⇒ the
 // endpoint is disabled — writing .claude/ into an arbitrary path is opt-in.
 func onboardRoots() []string {
-	v := os.Getenv("SWARMERY_ONBOARD_ROOTS")
+	v := settings.Getenv("SWARMERY_ONBOARD_ROOTS")
 	if strings.TrimSpace(v) == "" {
 		return nil
 	}
@@ -1584,7 +1588,7 @@ func onboardRoots() []string {
 // the loopback names on the port it serves, derived per request from the
 // listener (internal/api/origin.go).
 func trustedOrigins() []string {
-	v := os.Getenv("SWARMERY_TRUSTED_ORIGINS")
+	v := settings.Getenv("SWARMERY_TRUSTED_ORIGINS")
 	if strings.TrimSpace(v) == "" {
 		return nil
 	}
@@ -1706,7 +1710,7 @@ func cmdAttach(args []string) error {
 	dir := fs.String("dir", "", "project root to attach (default: current directory)")
 	wsRoot := fs.String("workspace-root", defaultWorkspaceRoot(),
 		"shared workspace repo root (env: SWARMERY_WORKSPACE_ROOT)")
-	statuslineSrc := fs.String("statusline-src", os.Getenv("SWARMERY_STATUSLINE_SRC"),
+	statuslineSrc := fs.String("statusline-src", settings.Getenv("SWARMERY_STATUSLINE_SRC"),
 		"plugins/core/statusline dir to copy statusline scripts from (env: SWARMERY_STATUSLINE_SRC)")
 	dryRun := fs.Bool("dry-run", false, "print what would be restored without writing")
 	fs.Parse(args)
@@ -1880,15 +1884,15 @@ func cmdServe(args []string) error {
 		"how long a permission request stays answerable from the dashboard before fail-open to the terminal prompt (env: SWARMERY_APPROVAL_TIMEOUT)")
 	answerDelivery := fs.String("answer-delivery", approvals.DeliveryUpdatedInput,
 		"AskUserQuestion dashboard-answer wire form: updated-input (hook updatedInput injection, spike-verified default) or deny-message (fallback: deny carrying the answers as the message)")
-	prodDeployPatterns := fs.String("prod-deploy-patterns", os.Getenv("SWARMERY_PROD_DEPLOY_PATTERNS"),
+	prodDeployPatterns := fs.String("prod-deploy-patterns", settings.Getenv("SWARMERY_PROD_DEPLOY_PATTERNS"),
 		"comma-separated approval-rule globs (e.g. 'Bash(acme-ctl ship*)') that mark a tool call as a production deploy, ADDED to the built-in defaults, which cannot be turned off; such calls are never auto-approved and can only be confirmed in the session's own terminal (env: SWARMERY_PROD_DEPLOY_PATTERNS; per project: .claude/project.json approvals.prodDeployPatterns)")
-	notifyURL := fs.String("notify-url", os.Getenv("SWARMERY_NOTIFY_URL"),
+	notifyURL := fs.String("notify-url", settings.Getenv("SWARMERY_NOTIFY_URL"),
 		"webhook URL to POST notifications to (env: SWARMERY_NOTIFY_URL; empty disables). NOTE: bodies include project names and tool arguments — point this only at receivers you trust")
-	notifyEvents := fs.String("notify-events", notify.EventsSetting(os.Getenv),
+	notifyEvents := fs.String("notify-events", notify.EventsSetting(settings.Getenv),
 		"comma-separated events to send: approval_requested, approval_expired, session_completed, session_error, plugin_drift, phase_surprise, run_needs_operator, phase_stalled (default: approval_requested,run_needs_operator; env: SWARMERY_NOTIFY_EVENTS replaces the default)")
 	notifyTemplate := fs.String("notify-template", envOr("SWARMERY_NOTIFY_TEMPLATE", notify.TemplateGeneric),
 		"webhook body template: generic (raw JSON) | ntfy (text body + Title/Priority/Tags headers) | telegram (Bot API sendMessage JSON) (env: SWARMERY_NOTIFY_TEMPLATE)")
-	notifyTelegramChat := fs.String("notify-telegram-chat", os.Getenv("SWARMERY_NOTIFY_TELEGRAM_CHAT"),
+	notifyTelegramChat := fs.String("notify-telegram-chat", settings.Getenv("SWARMERY_NOTIFY_TELEGRAM_CHAT"),
 		"Telegram chat_id, required with --notify-template=telegram (env: SWARMERY_NOTIFY_TELEGRAM_CHAT)")
 	claudeBin := fs.String("claude-bin", envOr("SWARMERY_CLAUDE_BIN", ""),
 		"path to the claude CLI used for plugin drift detection (default: PATH, then ~/.local/bin, /opt/homebrew/bin, /usr/local/bin)")
@@ -1924,7 +1928,7 @@ func cmdServe(args []string) error {
 	}
 
 	// trajjudge config (advisory LLM-judge, best-effort; cap<=0 disables).
-	trajjudgeModel := os.Getenv("SWARMERY_TRAJJUDGE_MODEL")
+	trajjudgeModel := settings.Getenv("SWARMERY_TRAJJUDGE_MODEL")
 	if trajjudgeModel == "" {
 		// The pin lives with the engine (trajjudge.DefaultModel) rather than here:
 		// a default only main.go knows is one no test can name, and the defaults
@@ -1938,7 +1942,7 @@ func cmdServe(args []string) error {
 	// run (startup + 24h tick); the manual advise endpoint is not gated.
 	const trajjudgeCooldown = 6 * time.Hour
 	trajjudgeCap := 10
-	if v := os.Getenv("SWARMERY_TRAJJUDGE_CAP"); v != "" {
+	if v := settings.Getenv("SWARMERY_TRAJJUDGE_CAP"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			trajjudgeCap = n
 		} else {
@@ -2136,7 +2140,7 @@ func cmdServe(args []string) error {
 		// A new plan without `## In plain words` gets one written into its docs
 		// once it is quiet (internal/plainsum/fill.go), so the Plans page shows
 		// authored text instead of a model run on first view.
-		if os.Getenv("SWARMERY_PLAIN_FILL") != "off" {
+		if settings.Getenv("SWARMERY_PLAIN_FILL") != "off" {
 			filler := &plainsum.Filler{
 				Svc:   &plainsum.Service{DB: db, Runner: plainsum.ClaudeRunner{}, Model: plainsum.ResolveModel()},
 				Root:  wsCfg.WorkspaceRoot,
@@ -2299,10 +2303,10 @@ func cmdServe(args []string) error {
 	// claude-sonnet-5, the same house-rule full-ID pin as trajjudge). Best-effort
 	// off the DB — failures are logged, never fatal; each generation publishes
 	// NoteSessionUpdated so open dashboards pick up the new brief.
-	if strings.EqualFold(os.Getenv("SWARMERY_HANDOFF"), "off") {
+	if strings.EqualFold(settings.Getenv("SWARMERY_HANDOFF"), "off") {
 		log.Printf("swarmery handoff disabled (SWARMERY_HANDOFF=off)")
 	} else {
-		handoffModel := os.Getenv("SWARMERY_HANDOFF_MODEL")
+		handoffModel := settings.Getenv("SWARMERY_HANDOFF_MODEL")
 		if handoffModel == "" {
 			// The pin lives with the engine, for the reason above: a default only
 			// main.go knows is one the defaults table test cannot see.
@@ -2360,7 +2364,7 @@ func cmdServe(args []string) error {
 	// that usually matches zero rows costs nothing. Silent on a no-op sweep —
 	// a log line per hour saying "archived 0" is noise in `swarmery console`.
 	if inboxTTL := envInboxTTL(); inboxTTL <= 0 {
-		log.Printf("swarmery inbox sweeper disabled (SWARMERY_INBOX_TTL=%q)", os.Getenv("SWARMERY_INBOX_TTL"))
+		log.Printf("swarmery inbox sweeper disabled (SWARMERY_INBOX_TTL=%q)", settings.Getenv("SWARMERY_INBOX_TTL"))
 	} else {
 		go func() {
 			sweepInbox := func() {
@@ -2386,7 +2390,7 @@ func cmdServe(args []string) error {
 	// A8 (D13): re-measure the CLI's config channels once per CLI VERSION. The
 	// decision — probe only when ~/.swarmery/probes/<V>.json is absent — lives in
 	// accountdoctor; this only wires the ticker. SWARMERY_CHANNEL_PROBE=0 disables it.
-	if os.Getenv("SWARMERY_CHANNEL_PROBE") != "0" {
+	if settings.Getenv("SWARMERY_CHANNEL_PROBE") != "0" {
 		go func() {
 			probe := func() {
 				ran, err := accountdoctor.ProbeIfNewVersion(context.Background())
@@ -2445,7 +2449,7 @@ func cmdServe(args []string) error {
 	api.AttachOnboard(api.OnboardConfig{
 		Roots:         onboardRoots(),
 		WorkspaceRoot: defaultWorkspaceRoot(),
-		StatuslineSrc: os.Getenv("SWARMERY_STATUSLINE_SRC"),
+		StatuslineSrc: settings.Getenv("SWARMERY_STATUSLINE_SRC"),
 	})
 
 	// project plugins: GET /api/projects/{id}/plugins reads the marketplace
@@ -2457,7 +2461,7 @@ func cmdServe(args []string) error {
 	// to given project roots, for projects whose plugin set is injected at CLI
 	// precedence instead of being committed to the repo. Always attached — a
 	// missing descriptor is the normal case and degrades to repo-only detection.
-	api.AttachSettingsOverlays(settingsoverlay.New(os.Getenv("SWARMERY_SETTINGS_OVERLAYS")))
+	api.AttachSettingsOverlays(settingsoverlay.New(settings.Getenv("SWARMERY_SETTINGS_OVERLAYS")))
 
 	// fusion phase 18: System Hub — GET /api/system/templates scans the plugin
 	// cache (<claude-dir>/plugins/cache) + each project's .claude/templates on
@@ -2576,7 +2580,7 @@ func cmdServe(args []string) error {
 		log.Printf("warning: %v", ramErr)
 		totalRAM = 0
 	}
-	sessionBudget := runcore.ResolveSessionBudget(os.Getenv, runtime.NumCPU(), runSlots.Max(), totalRAM)
+	sessionBudget := runcore.ResolveSessionBudget(settings.Getenv, runtime.NumCPU(), runSlots.Max(), totalRAM)
 	for _, w := range sessionBudget.Warnings() {
 		log.Printf("warning: runcore: %s", w)
 	}
@@ -2903,7 +2907,7 @@ func cmdServe(args []string) error {
 	// session through the verifier's runner, before the verifier. Its hard timeout
 	// is SWARMERY_REVIEW_TIMEOUT_MIN, defaulting to the verifier's own.
 	reviewTimeout := verifierCfg.RunTimeout
-	if v, err := strconv.Atoi(strings.TrimSpace(os.Getenv("SWARMERY_REVIEW_TIMEOUT_MIN"))); err == nil && v > 0 {
+	if v, err := strconv.Atoi(strings.TrimSpace(settings.Getenv("SWARMERY_REVIEW_TIMEOUT_MIN"))); err == nil && v > 0 {
 		reviewTimeout = time.Duration(v) * time.Minute
 	}
 	phaserunSvc.Review = verify.ClaudeRunner{AccountVerdict: runTruth.Record, Timeout: reviewTimeout}
@@ -2921,7 +2925,7 @@ func cmdServe(args []string) error {
 	// phase_surprise WS frame (notch + dashboard) and a webhook when that event is
 	// enabled, once per run; SWARMERY_SURPRISE_AUTOVERIFY_AT (unset = off) opts in
 	// to verifying a surprising run with the summary as the verifier's focus hint.
-	surpriseCfg, surpriseWarn := surprise.ConfigFromEnv(os.Getenv)
+	surpriseCfg, surpriseWarn := surprise.ConfigFromEnv(settings.Getenv)
 	for _, w := range surpriseWarn {
 		log.Printf("warn: %s", w)
 	}
@@ -2948,7 +2952,7 @@ func cmdServe(args []string) error {
 	// per run. SWARMERY_LESSONS=off disables it; default on, because it only
 	// spends tokens on a surprise. A candidate never reaches a run until the
 	// operator accepts it on the Lessons page.
-	lessonCfg, lessonWarn := lessons.ConfigFromEnv(os.Getenv, surpriseCfg.NotifyAt)
+	lessonCfg, lessonWarn := lessons.ConfigFromEnv(settings.Getenv, surpriseCfg.NotifyAt)
 	for _, w := range lessonWarn {
 		log.Printf("warn: %s", w)
 	}
@@ -2970,7 +2974,7 @@ func cmdServe(args []string) error {
 	// default to shadow; with SWARMERY_DECIDE_URL unset (and the claude backend
 	// off, its default) the engine is inert and nothing changes. Built here,
 	// before the scorer hook below, so the hook is assigned exactly once.
-	decideCfg, decideWarn := decide.ConfigFromEnv(os.Getenv)
+	decideCfg, decideWarn := decide.ConfigFromEnv(settings.Getenv)
 	for _, w := range decideWarn {
 		log.Printf("warn: %s", w)
 	}
@@ -2997,7 +3001,7 @@ func cmdServe(args []string) error {
 	// forecast are appended to the headless phase/plan prompt (never to MEMORY.md,
 	// never through a hook), within SWARMERY_LESSON_BUDGET_TOKENS, and recorded in
 	// lesson_uses; citations are detected after the run.
-	lessonBudget, budgetWarn := lessons.BudgetFromEnv(os.Getenv)
+	lessonBudget, budgetWarn := lessons.BudgetFromEnv(settings.Getenv)
 	for _, w := range budgetWarn {
 		log.Printf("warn: %s", w)
 	}
@@ -3028,7 +3032,7 @@ func cmdServe(args []string) error {
 	// (ineffective, stale, unused 60 days, superseded) into the Lessons page's
 	// queue. A proposal the operator leaves unanswered for
 	// SWARMERY_LESSON_AUTO_RETIRE_DAYS (default 14) is retired by this pass.
-	verifyCfg, verifyWarn := lessons.VerifyConfigFromEnv(os.Getenv)
+	verifyCfg, verifyWarn := lessons.VerifyConfigFromEnv(settings.Getenv)
 	for _, w := range verifyWarn {
 		log.Printf("warn: %s", w)
 	}
@@ -3112,7 +3116,7 @@ func cmdServe(args []string) error {
 	// The change-request status poller (landpoll.go): built and announced here,
 	// started below under the shutdown context. SWARMERY_LANDPOLL_INTERVAL=0 is a
 	// real off switch — no timer, no `gh`/`glab` call.
-	landpollEvery, landpollOn, landpollWarn := landpollInterval(os.Getenv)
+	landpollEvery, landpollOn, landpollWarn := landpollInterval(settings.Getenv)
 	if landpollWarn != nil {
 		log.Printf("warning: %v", landpollWarn)
 	}
@@ -3176,7 +3180,7 @@ func cmdServe(args []string) error {
 	// resumed on the next start. Started here, never by store.Open, so
 	// `swarmery backup` and the CLI never run it. SWARMERY_RESCRUB=off
 	// disables it; _BATCH / _SLEEP_MS tune it.
-	rescrubCfg, rescrubWarns := redact.RescrubConfigFromEnv(os.Getenv)
+	rescrubCfg, rescrubWarns := redact.RescrubConfigFromEnv(settings.Getenv)
 	for _, w := range rescrubWarns {
 		log.Printf("warn: %s", w)
 	}
@@ -3195,12 +3199,12 @@ func cmdServe(args []string) error {
 	// Quota poller: per-account headroom into account_quota, the signal
 	// `swarmery account switch` gates on. SWARMERY_QUOTA_INTERVAL=0|off is a
 	// real off switch — no timer, no request to Anthropic.
-	quotaInterval, quotaOn, quotaErr := quota.ParseInterval(os.Getenv("SWARMERY_QUOTA_INTERVAL"))
+	quotaInterval, quotaOn, quotaErr := quota.ParseInterval(settings.Getenv("SWARMERY_QUOTA_INTERVAL"))
 	if quotaErr != nil {
 		log.Printf("warn: %v", quotaErr)
 	}
 	if !quotaOn {
-		log.Printf("swarmery quota poller disabled (SWARMERY_QUOTA_INTERVAL=%q)", os.Getenv("SWARMERY_QUOTA_INTERVAL"))
+		log.Printf("swarmery quota poller disabled (SWARMERY_QUOTA_INTERVAL=%q)", settings.Getenv("SWARMERY_QUOTA_INTERVAL"))
 	} else {
 		poller := &quota.Poller{DB: db, Interval: quotaInterval, Accounts: claudeacct.DiscoverWithDefault}
 		go poller.Run(ctx)
@@ -3305,7 +3309,7 @@ func cmdServe(args []string) error {
 	// only: nothing is restarted or killed. Thresholds come from guards.json
 	// (SWARMERY_GUARDS overrides it whole); a broken override disables the
 	// detector loudly rather than guessing. Kill-switch SWARMERY_STALL=0.
-	if os.Getenv("SWARMERY_STALL") == "0" {
+	if settings.Getenv("SWARMERY_STALL") == "0" {
 		log.Printf("swarmery stall detector disabled (SWARMERY_STALL=0)")
 	} else if g, err := guards.Load(); err != nil {
 		log.Printf("error: swarmery stall detector disabled: %v", err)
@@ -3394,7 +3398,7 @@ func cmdHook(args []string) int {
 // the shim (poll wall clock) and serve (--approval-timeout default) so the two
 // never drift.
 func envApprovalTimeout() time.Duration {
-	if v := os.Getenv("SWARMERY_APPROVAL_TIMEOUT"); v != "" {
+	if v := settings.Getenv("SWARMERY_APPROVAL_TIMEOUT"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			return d
 		}
@@ -3412,7 +3416,7 @@ func envApprovalTimeout() time.Duration {
 // falls back to the default instead: a typo must not silently disable a
 // retention job, and the warning says which value was ignored.
 func envInboxTTL() time.Duration {
-	v := os.Getenv("SWARMERY_INBOX_TTL")
+	v := settings.Getenv("SWARMERY_INBOX_TTL")
 	if v == "" {
 		return taskcap.DefaultInboxTTL
 	}
@@ -3431,7 +3435,7 @@ func envInboxTTL() time.Duration {
 // warning naming the ignored value: there is no "never reap" setting, since a
 // detached PTY holds one of the daemon's few terminal slots.
 func envTermDetachGrace() time.Duration {
-	v := os.Getenv("SWARMERY_TERM_DETACH_GRACE")
+	v := settings.Getenv("SWARMERY_TERM_DETACH_GRACE")
 	if v == "" {
 		return term.DefaultDetachGrace
 	}
@@ -3443,16 +3447,17 @@ func envTermDetachGrace() time.Duration {
 	return d
 }
 
-// envOr returns the env value when set and non-empty, else def.
+// envOr returns key's stored or env value (settings.Getenv) when non-empty,
+// else def.
 func envOr(key, def string) string {
-	if v := os.Getenv(key); v != "" {
+	if v := settings.Getenv(key); v != "" {
 		return v
 	}
 	return def
 }
 
 func envPort() int {
-	if v := os.Getenv("SWARMERY_PORT"); v != "" {
+	if v := settings.Getenv("SWARMERY_PORT"); v != "" {
 		if p, err := strconv.Atoi(v); err == nil && p > 0 && p < 65536 {
 			return p
 		}
