@@ -213,6 +213,8 @@ var machine = []Spec{
 	{Env: "SWARMERY_PROVISION_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "high", Reload: ReloadLive, Editable: true, Description: "Reasoning effort for auto-provision generator runs."},
 	// read per spawn: internal/provision/service.go:177 (PermissionModeArgs in the generate step)
 	{Env: "SWARMERY_PROVISION_PERMISSION_MODE", Kind: KindDaemon, Group: GroupPermissions, Type: TypeEnum, Enum: []string{"acceptEdits", "auto", "bypassPermissions", "dontAsk", "manual", "plan"}, Default: "bypassPermissions", Reload: ReloadLive, Editable: true, Description: "Permission mode for auto-provision generator runs; \"off\" omits the flag."},
+	// read per phase run start: internal/quality/level.go:62 (GatesDisabled, called by internal/phaserun/quality.go:29 on every start)
+	{Env: "SWARMERY_QUALITY_GATES", Kind: KindDaemon, Group: GroupVerification, Type: TypeBool, Default: "on", Reload: ReloadLive, Editable: true, Description: "Kill switch for the proportional quality gates; off forces every phase's effective quality level to off without touching a project or phase doc."},
 	// read per admission: internal/runcore/quota.go:103 (QuotaFloorFromEnv called in CheckQuota at quota.go:150)
 	{Env: "SWARMERY_QUOTA_FLOOR", Kind: KindDaemon, Group: GroupResources, Type: TypeFloat, Default: "10", Reload: ReloadLive, Editable: true, Description: "Percent of quota headroom below which a headless run on that account is refused admission; 0 disables the gate."},
 	// read once at poller wiring: cmd/swarmery/main.go:3187 (quota.ParseInterval; also re-read per admission for the staleness bound at internal/runcore/quota.go:155)
