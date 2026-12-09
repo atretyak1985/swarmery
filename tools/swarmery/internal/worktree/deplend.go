@@ -38,6 +38,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 )
 
 // LendEnv overrides which gitignored dependency directories get lent, as a
@@ -82,7 +84,7 @@ func lendDependencies(repoRoot, worktreePath string) {
 // under worktreePath. An explicit LendEnv is the operator's exact list.
 func lentPaths(worktreePath string) []string {
 	paths := lendPaths()
-	if strings.TrimSpace(os.Getenv(LendEnv)) == "" {
+	if strings.TrimSpace(settings.Getenv(LendEnv)) == "" {
 		paths = append(paths, nestedNodeModules(worktreePath)...)
 	}
 	return paths
@@ -92,7 +94,7 @@ func lentPaths(worktreePath string) []string {
 // explicit "off"/"none" means lend nothing (an operator who wants every run to
 // install its own tree).
 func lendPaths() []string {
-	raw := strings.TrimSpace(os.Getenv(LendEnv))
+	raw := strings.TrimSpace(settings.Getenv(LendEnv))
 	if raw == "" {
 		return defaultLendPaths
 	}
