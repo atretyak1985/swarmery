@@ -124,12 +124,19 @@ describe('externalId encoding', () => {
   });
 });
 
-describe('a retired phase tab (plan phase 5: runs/review dropped)', () => {
-  it.each(['runs', 'review'])('%s falls back to the default tab, marked invalid', (tab) => {
+describe('a retired phase tab (plan phase 5: runs dropped)', () => {
+  it.each(['runs'])('%s falls back to the default tab, marked invalid', (tab) => {
     const href = `/p/${SLUG}/plans/${EXT}/phase/3/${tab}`;
     const parsed = parseHref(href);
     expect(parsed.invalidTab).toBe(true);
     expect(parsed.detail).toEqual({ kind: 'phase', seq: 3, tab: 'story' });
+  });
+
+  it('review is a tab again (the state block\'s detail half), not retired', () => {
+    const href = `/p/${SLUG}/plans/${EXT}/phase/3/review`;
+    const parsed = parseHref(href);
+    expect(parsed.invalidTab).toBeFalsy();
+    expect(parsed.detail).toEqual({ kind: 'phase', seq: 3, tab: 'review' });
   });
 });
 
