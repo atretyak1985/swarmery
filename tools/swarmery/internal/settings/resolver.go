@@ -326,7 +326,57 @@ func editableSpec(env string) (Spec, error) {
 	return s, nil
 }
 
-// validate checks raw against s's type and returns its canonical text.
+// A stored value is kept in the text its read site reads with the meaning the
+// operator chose. Every site keeps the parse it had before the registry — an
+// env value reads exactly as it did — and the sites disagree on spellings, so
+// validate cannot simply keep what the resolver's own parsers accept:
+//
+//   - a switch (TypeBool) takes on/1/true/yes or off/0/false/no in any case,
+//     and is stored as its key's switchText: "on"/"off" unless the site reads
+//     only another spelling;
+//   - "off" for a number or a duration is taken only for a key in offAccepted,
+//     whose site reads "off" as disabled; every other numeric site parses "off"
+//     as a malformed number and falls back to its default, so storing it would
+//     silently mean something else.
+//
+// cmd/swarmery stored_switch_test.go and its siblings in the site packages
+// store each spelling and ask the site itself; they also fail for a new
+// editable switch, or a number that takes "off", without such a check.
+
+// switchSpelling is the text a stored switch is written as, per meaning.
+type switchSpelling struct{ on, off string }
+
+var defaultSwitchSpelling = switchSpelling{on: "on", off: "off"}
+
+// switchText lists the switches whose site does not read "on" and "off".
+var switchText = map[string]switchSpelling{
+	// cmd/swarmery channelProbeEnabled: anything but "0" keeps the probe on.
+	"SWARMERY_CHANNEL_PROBE": {on: "on", off: "0"},
+	// cmd/swarmery stallEnabled: anything but "0" keeps the detector on.
+	"SWARMERY_STALL": {on: "on", off: "0"},
+	// sysedit readonly, api memoryReadOnly: only "1" or "true" turns it on.
+	"SWARMERY_SYSTEM_READONLY": {on: "1", off: "off"},
+}
+
+func switchSpellingOf(env string) switchSpelling {
+	if sp, ok := switchText[env]; ok {
+		return sp
+	}
+	return defaultSwitchSpelling
+}
+
+// offAccepted lists the numbers and durations whose site reads "off" (any
+// case) as disabled.
+var offAccepted = map[string]bool{
+	"SWARMERY_LESSON_AUTO_RETIRE_DAYS": true, // lessons.VerifyConfigFromEnv
+	"SWARMERY_LESSON_BUDGET_TOKENS":    true, // lessons.BudgetFromEnv
+	"SWARMERY_QUOTA_INTERVAL":          true, // quota.ParseInterval
+	"SWARMERY_SURPRISE_AUTOVERIFY_AT":  true, // surprise.ConfigFromEnv
+	"SWARMERY_SURPRISE_NOTIFY":         true, // surprise.ConfigFromEnv
+}
+
+// validate checks raw against s's type and returns the text to store: the
+// canonical text its read site reads with the meaning raw has.
 func validate(s Spec, raw string) (string, error) {
 	v := strings.TrimSpace(raw)
 	if v == "" {
@@ -335,24 +385,35 @@ func validate(s Spec, raw string) (string, error) {
 	bad := func(want string) (string, error) {
 		return "", fmt.Errorf("%s=%q: want %s", s.Env, raw, want)
 	}
+	orOff := ""
+	if offAccepted[s.Env] {
+		orOff = " or off"
+	}
 	switch s.Type {
-	case TypeInt:
-		if _, ok := parseInt(v); !ok {
-			return bad("a whole number or off")
+	case TypeInt, TypeFloat, TypeDuration:
+		if isOff(v) {
+			if !offAccepted[s.Env] {
+				return bad(numericWant(s.Type) + " (off is not read here)")
+			}
+			return "off", nil
 		}
-	case TypeFloat:
-		if _, err := strconv.ParseFloat(v, 64); err != nil && !isOff(v) {
-			return bad("a number or off")
+		if !parsesAs(s.Type, v) {
+			return bad(numericWant(s.Type) + orOff)
 		}
 	case TypeBool:
-		if _, ok := parseBool(v); !ok {
+		on, ok := parseBool(v)
+		if !ok {
 			return bad("on or off")
 		}
-	case TypeDuration:
-		if _, ok := parseDuration(v); !ok {
-			return bad("a Go duration (e.g. 90s, 15m) or off")
+		sp := switchSpellingOf(s.Env)
+		if on {
+			return sp.on, nil
 		}
+		return sp.off, nil
 	case TypeEnum:
+		// Every editable enum's site reads "off" in any case: claudeflags'
+		// effort and permission-mode knobs as their omit hatch, and the router
+		// modes list it among their values.
 		if isOff(v) {
 			return "off", nil
 		}
@@ -364,6 +425,31 @@ func validate(s Spec, raw string) (string, error) {
 		return bad("one of " + strings.Join(append(slices.Clone(s.Enum), "off"), ", "))
 	}
 	return v, nil
+}
+
+// numericWant names what a number or duration key accepts, for an error.
+func numericWant(typ string) string {
+	switch typ {
+	case TypeInt:
+		return "a whole number"
+	case TypeFloat:
+		return "a number"
+	}
+	return "a Go duration (e.g. 90s, 15m)"
+}
+
+// parsesAs reports whether v parses as a number or duration of typ.
+func parsesAs(typ, v string) bool {
+	var err error
+	switch typ {
+	case TypeInt:
+		_, err = strconv.Atoi(v)
+	case TypeFloat:
+		_, err = strconv.ParseFloat(v, 64)
+	default:
+		_, err = time.ParseDuration(v)
+	}
+	return err == nil
 }
 
 // Set stores value for env, an editable daemon key, after validating it

@@ -2140,7 +2140,7 @@ func cmdServe(args []string) error {
 		// A new plan without `## In plain words` gets one written into its docs
 		// once it is quiet (internal/plainsum/fill.go), so the Plans page shows
 		// authored text instead of a model run on first view.
-		if settings.Getenv("SWARMERY_PLAIN_FILL") != "off" {
+		if plainFillEnabled() {
 			filler := &plainsum.Filler{
 				Svc:   &plainsum.Service{DB: db, Runner: plainsum.ClaudeRunner{}, Model: plainsum.ResolveModel()},
 				Root:  wsCfg.WorkspaceRoot,
@@ -2303,7 +2303,7 @@ func cmdServe(args []string) error {
 	// claude-sonnet-5, the same house-rule full-ID pin as trajjudge). Best-effort
 	// off the DB — failures are logged, never fatal; each generation publishes
 	// NoteSessionUpdated so open dashboards pick up the new brief.
-	if strings.EqualFold(settings.Getenv("SWARMERY_HANDOFF"), "off") {
+	if !handoffEnabled() {
 		log.Printf("swarmery handoff disabled (SWARMERY_HANDOFF=off)")
 	} else {
 		handoffModel := settings.Getenv("SWARMERY_HANDOFF_MODEL")
@@ -2390,7 +2390,7 @@ func cmdServe(args []string) error {
 	// A8 (D13): re-measure the CLI's config channels once per CLI VERSION. The
 	// decision — probe only when ~/.swarmery/probes/<V>.json is absent — lives in
 	// accountdoctor; this only wires the ticker. SWARMERY_CHANNEL_PROBE=0 disables it.
-	if settings.Getenv("SWARMERY_CHANNEL_PROBE") != "0" {
+	if channelProbeEnabled() {
 		go func() {
 			probe := func() {
 				ran, err := accountdoctor.ProbeIfNewVersion(context.Background())
@@ -3309,7 +3309,7 @@ func cmdServe(args []string) error {
 	// only: nothing is restarted or killed. Thresholds come from guards.json
 	// (SWARMERY_GUARDS overrides it whole); a broken override disables the
 	// detector loudly rather than guessing. Kill-switch SWARMERY_STALL=0.
-	if settings.Getenv("SWARMERY_STALL") == "0" {
+	if !stallEnabled() {
 		log.Printf("swarmery stall detector disabled (SWARMERY_STALL=0)")
 	} else if g, err := guards.Load(); err != nil {
 		log.Printf("error: swarmery stall detector disabled: %v", err)
