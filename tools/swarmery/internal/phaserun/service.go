@@ -2179,14 +2179,28 @@ func (s *Service) DeleteRunBranch(phaseID int64) (branch string, existed bool, e
 	if err != nil {
 		return "", false, err
 	}
+	tip := "<unknown>"
+	if tipper, ok := s.Wt.(branchTipper); ok {
+		if t, tErr := tipper.BranchTip(root, branch); tErr == nil && t != "" {
+			tip = t
+		}
+	}
 	existed, err = s.Wt.DeleteBranch(root, branch)
 	if err != nil {
 		return "", false, err
 	}
 	if existed {
-		log.Printf("phaserun: deleted run branch %s (phase=%d)", branch, phaseID)
+		log.Printf("phaserun: deleted run branch %s at %s (phase=%d)", branch, tip, phaseID)
 	}
 	return branch, existed, nil
+}
+
+// branchTipper is the optional part of the worktree manager DeleteRunBranch
+// uses to name a deleted branch's last commit in its log line. Optional
+// rather than a runcore.WorktreeManager method so the read-only probe does
+// not widen every engine's seam — the same posture branchProber below takes.
+type branchTipper interface {
+	BranchTip(repoRoot, branch string) (string, error)
 }
 
 // branchProber is the optional part of the worktree manager RunBranchGone needs
