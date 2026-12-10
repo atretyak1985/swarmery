@@ -47,7 +47,7 @@ func TestDocConflictDecisionIsSeparateFromTheOtherStopDecisions(t *testing.T) {
 	if err != nil || created || again.ID != conflict.ID || !strings.Contains(again.Question, "Design") {
 		t.Fatalf("doc-conflict refresh = %+v, created %v, %v", again, created, err)
 	}
-	if _, err := store.UpsertDocConflictDecision(db, task, phase, "q", opts, `{"sections":[]}`, now); err == nil {
+	if _, _, err := store.UpsertDocConflictDecision(db, task, phase, "q", opts, `{"sections":[]}`, now); err == nil {
 		t.Fatal("a doc-conflict decision without the marker was accepted")
 	}
 }
