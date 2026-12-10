@@ -24,6 +24,12 @@ const (
 	KeyCmdTimeout         = "cmd.timeout"
 	KeyOverrideMaxWorkers = "override.max_workers"
 	KeyOverrideMaxMemMB   = "override.max_mem_mb"
+	// KeyLeaseEnabled (Phase 4, heavy-command-lease): while true (the default),
+	// the default/phase/verify kinds reserve 0 workers AT ADMISSION — the
+	// heavy-command lease hands them out while a command actually runs instead.
+	// The TDD kind is unaffected: it keeps its one reserved worker, because it is
+	// built to run alone, not to share.
+	KeyLeaseEnabled = "lease.enabled"
 )
 
 // Kinds are the session kinds that carry a share profile. "default" is the
@@ -67,12 +73,13 @@ func ProfileMemKey(kind string) string { return "profile." + kind + ".mem_mb" }
 // runcore (slots.go MaxRunsEnv, testbudget.go TestBudgetEnv / SessionMemEnv /
 // CmdTimeoutEnv); the two POOL variables are new and optional.
 const (
-	EnvMaxRuns     = "SWARMERY_MAX_RUNS"
-	EnvTestWorkers = "SWARMERY_TEST_WORKERS"
-	EnvSessionMem  = "SWARMERY_SESSION_MEM_MB"
-	EnvCmdTimeout  = "SWARMERY_CMD_TIMEOUT"
-	EnvPoolWorkers = "SWARMERY_POOL_WORKERS"
-	EnvPoolMemMB   = "SWARMERY_POOL_MEM_MB"
+	EnvMaxRuns      = "SWARMERY_MAX_RUNS"
+	EnvTestWorkers  = "SWARMERY_TEST_WORKERS"
+	EnvSessionMem   = "SWARMERY_SESSION_MEM_MB"
+	EnvCmdTimeout   = "SWARMERY_CMD_TIMEOUT"
+	EnvPoolWorkers  = "SWARMERY_POOL_WORKERS"
+	EnvPoolMemMB    = "SWARMERY_POOL_MEM_MB"
+	EnvLeaseEnabled = "SWARMERY_LEASE_ENABLED"
 )
 
 // Origins of a write, as the change log records them.
@@ -94,6 +101,7 @@ const (
 	UnitWorkers  = "workers"
 	UnitMB       = "MB"
 	UnitDuration = "duration"
+	UnitBool     = "bool"
 )
 
 // valueKind is how a key's raw text is parsed.
@@ -102,6 +110,7 @@ type valueKind int
 const (
 	kindCount    valueKind = iota // non-negative integer
 	kindDuration                  // Go duration
+	kindBool                      // true | false
 )
 
 // keySpec is everything the package knows about one key.
@@ -124,6 +133,7 @@ func buildSpecs() []keySpec {
 		{Key: KeyCmdTimeout, EnvVar: EnvCmdTimeout, Unit: UnitDuration, kind: kindDuration, offOK: true},
 		{Key: KeyOverrideMaxWorkers, Unit: UnitWorkers},
 		{Key: KeyOverrideMaxMemMB, Unit: UnitMB},
+		{Key: KeyLeaseEnabled, EnvVar: EnvLeaseEnabled, Unit: UnitBool, kind: kindBool},
 	}
 	for _, k := range Kinds {
 		w := keySpec{Key: ProfileWorkersKey(k), Unit: UnitWorkers}

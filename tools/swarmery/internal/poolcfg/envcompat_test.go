@@ -43,8 +43,11 @@ func TestEnvCompat_EachVariableReachesTheSession(t *testing.T) {
 				if gf := envValue(child, "GOFLAGS"); !strings.Contains(gf, "-p=2") {
 					t.Errorf("GOFLAGS = %q, want -p=2", gf)
 				}
-				if g.Share.Workers != 2 || runcore.GrantSessionBudget(g).Budgets().Workers != 2 {
-					t.Errorf("share %d / watchdog %d workers, want 2 / 2", g.Share.Workers, runcore.GrantSessionBudget(g).Budgets().Workers)
+				// default is lease-managed (Phase 4, heavy-command-lease): the pool
+				// reserves 0 workers for it at admission, while the watchdog still
+				// enforces the full 2 it was told.
+				if g.Share.Workers != 0 || runcore.GrantSessionBudget(g).Budgets().Workers != 2 {
+					t.Errorf("share %d / watchdog %d workers, want 0 / 2", g.Share.Workers, runcore.GrantSessionBudget(g).Budgets().Workers)
 				}
 			},
 		},

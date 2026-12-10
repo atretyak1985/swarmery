@@ -14,7 +14,10 @@ import (
 
 // With nothing stored and no env, every kind inherits the default share and is
 // told exactly the landed per-session budget — 16 CPUs / 48 GB, four sessions:
-// 3 workers, 9216 MB, 30m.
+// 3 workers, 9216 MB, 30m. With lease.enabled defaulting to true (Phase 4,
+// heavy-command-lease), the default/phase/verify kinds no longer RESERVE that
+// worker share at admission — the lease hands workers out at run time instead
+// — while BudgetWorkers (what the session is told) is unchanged.
 func TestRequestEveryKindDefaults(t *testing.T) {
 	snap := poolcfg.Resolve(m16x48, nil, nil)
 	for _, kind := range poolcfg.Kinds {
@@ -27,8 +30,12 @@ func TestRequestEveryKindDefaults(t *testing.T) {
 			if kind == poolcfg.KindTDD {
 				workers = 1
 			}
+			shareWorkers := workers
+			if kind == poolcfg.KindDefault || kind == poolcfg.KindPhase || kind == poolcfg.KindVerify {
+				shareWorkers = 0
+			}
 			want := runcore.Request{
-				Kind: kind, Share: runcore.Share{Workers: workers, MemMB: 9216}, CountsCap: true,
+				Kind: kind, Share: runcore.Share{Workers: shareWorkers, MemMB: 9216}, CountsCap: true,
 				BudgetWorkers: workers, BudgetMemMB: 9216, CmdTimeout: 30 * time.Minute,
 				Source: "profile:" + kind,
 			}
@@ -52,19 +59,23 @@ func TestRequestStoredProfilesAndFloor(t *testing.T) {
 		BudgetWorkers: 1, BudgetMemMB: 1024, CmdTimeout: 30 * time.Minute,
 		Source: "profile:orchestrator",
 	})
+	// phase is lease-managed: it still reserves 0 workers (the lease governs
+	// them at run time) even with 5 stored, though the session is still TOLD 5.
 	assertRequest(t, snap.Request(poolcfg.KindPhase, nil), runcore.Request{
-		Kind: poolcfg.KindPhase, Share: runcore.Share{Workers: 5, MemMB: 8192}, CountsCap: true,
+		Kind: poolcfg.KindPhase, Share: runcore.Share{Workers: 0, MemMB: 8192}, CountsCap: true,
 		BudgetWorkers: 5, BudgetMemMB: 8192, CmdTimeout: 30 * time.Minute,
 		Source: "profile:phase",
 	})
-	// A kind with nothing stored still inherits the default share.
+	// A kind with nothing stored still inherits the default share; verify is
+	// also lease-managed, so its share reserves 0 workers.
 	assertRequest(t, snap.Request(poolcfg.KindVerify, nil), runcore.Request{
-		Kind: poolcfg.KindVerify, Share: runcore.Share{Workers: 3, MemMB: 9216}, CountsCap: true,
+		Kind: poolcfg.KindVerify, Share: runcore.Share{Workers: 0, MemMB: 9216}, CountsCap: true,
 		BudgetWorkers: 3, BudgetMemMB: 9216, CmdTimeout: 30 * time.Minute,
 		Source: "profile:verify",
 	})
 	// "" is the default kind; an unknown kind keeps its name and draws the
-	// default share.
+	// default share. Neither "" nor an unknown kind is lease-managed by name
+	// (only default/phase/verify are), so "routine" still reserves it in full.
 	if req := snap.Request("", nil); req.Kind != poolcfg.KindDefault || req.Source != "profile:default" {
 		t.Errorf(`Request("") = kind %q source %q, want default`, req.Kind, req.Source)
 	}
@@ -80,8 +91,10 @@ func TestRequestOverride(t *testing.T) {
 	snap := poolcfg.Resolve(m16x48, nil, nil)
 	over := runcore.Share{Workers: 6, MemMB: 16384}
 	req := snap.Request(poolcfg.KindPhase, &over)
+	// phase is lease-managed: the share reserved at admission is 0 regardless
+	// of what the phase document asked for; Requested still carries the ask.
 	assertRequest(t, req, runcore.Request{
-		Kind: poolcfg.KindPhase, Share: over, CountsCap: true,
+		Kind: poolcfg.KindPhase, Share: runcore.Share{Workers: 0, MemMB: 16384}, CountsCap: true,
 		BudgetWorkers: 6, BudgetMemMB: 16384, CmdTimeout: 30 * time.Minute,
 		Requested: &runcore.Share{Workers: 6, MemMB: 16384}, Source: poolcfg.SourcePhaseDoc,
 	})
@@ -141,8 +154,11 @@ func TestRequestMemOff(t *testing.T) {
 				if req.Share.MemMB != 0 || req.BudgetMemMB != 0 {
 					t.Errorf("memory %d / budget %d, want 0/0 with the rule off", req.Share.MemMB, req.BudgetMemMB)
 				}
-				if req.Share.Workers == 0 || req.BudgetWorkers == 0 {
-					t.Errorf("workers %d / budget %d, want the worker share untouched", req.Share.Workers, req.BudgetWorkers)
+				// phase is lease-managed, so Share.Workers is 0 regardless of the
+				// memory rule (Phase 4, heavy-command-lease); BudgetWorkers — what
+				// the memory-off rule actually leaves untouched — must still be set.
+				if req.BudgetWorkers == 0 {
+					t.Errorf("budget workers %d, want the worker budget untouched", req.BudgetWorkers)
 				}
 			}
 			if lim := snap.Limits(); !lim.MemOff || lim.DefaultShare.MemMB != 0 {
@@ -163,18 +179,28 @@ func TestRequestCmdTimeout(t *testing.T) {
 }
 
 // Limits is the snapshot in runcore's shape.
+// DefaultShare.Workers is 0 with lease.enabled defaulting to true (Phase 4,
+// heavy-command-lease): the default kind is lease-managed, so TryAcquire and
+// a ledger-less Adopt reserve no worker share for it either.
 func TestLimits(t *testing.T) {
 	got := poolcfg.Resolve(m16x48, nil, nil).Limits()
-	want := runcore.Limits{MaxSessions: 4, Workers: 14, MemMB: 36864, DefaultShare: runcore.Share{Workers: 3, MemMB: 9216}}
+	want := runcore.Limits{MaxSessions: 4, Workers: 14, MemMB: 36864, DefaultShare: runcore.Share{Workers: 0, MemMB: 9216}}
 	if got != want {
 		t.Errorf("Limits = %+v, want %+v", got, want)
 	}
 	got = poolcfg.Resolve(m16x48, map[string]string{
 		poolcfg.KeySessionsMax: "5", poolcfg.KeyPoolWorkers: "12", poolcfg.KeyPoolMemMB: "30000",
 	}, nil).Limits()
-	want = runcore.Limits{MaxSessions: 5, Workers: 12, MemMB: 30000, DefaultShare: runcore.Share{Workers: 2, MemMB: 6000}}
+	want = runcore.Limits{MaxSessions: 5, Workers: 12, MemMB: 30000, DefaultShare: runcore.Share{Workers: 0, MemMB: 6000}}
 	if got != want {
 		t.Errorf("stored Limits = %+v, want %+v", got, want)
+	}
+	// With lease.enabled stored false, the default share reserves in full
+	// again — the pre-Phase-4 behaviour, restorable by the operator.
+	got = poolcfg.Resolve(m16x48, map[string]string{poolcfg.KeyLeaseEnabled: "false"}, nil).Limits()
+	want = runcore.Limits{MaxSessions: 4, Workers: 14, MemMB: 36864, DefaultShare: runcore.Share{Workers: 3, MemMB: 9216}}
+	if got != want {
+		t.Errorf("lease.enabled=false Limits = %+v, want %+v", got, want)
 	}
 }
 

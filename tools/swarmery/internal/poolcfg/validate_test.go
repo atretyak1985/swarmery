@@ -20,6 +20,7 @@ var boundsTable = []boundsRow{
 	{"cmd.timeout", "1m", "24h", "59s", "24h0m1s", "duration"},
 	{"override.max_workers", "1", "16", "0", "17", "workers"},
 	{"override.max_mem_mb", "512", "49152", "511", "49153", "MB"},
+	{"lease.enabled", "false", "true", "2", "bad", "bool"},
 	{"profile.default.workers", "1", "16", "0", "17", "workers"},
 	{"profile.default.mem_mb", "256", "49152", "255", "49153", "MB"},
 	{"profile.phase.workers", "1", "16", "0", "17", "workers"},

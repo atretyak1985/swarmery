@@ -69,9 +69,11 @@ func TestResourcePoolStatusPayload(t *testing.T) {
 
 	phase := reserveKind(t, slots, runcore.SlotKey("phaserun", 11), "u-phase", poolcfg.KindPhase, nil)
 	asked := runcore.Share{Workers: 1, MemMB: 500}
-	reserveKind(t, slots, runcore.SlotKey("planrun", 12), "u-plan", poolcfg.KindPhase, &asked)
-	// One refusal: more workers than the pool has.
-	big := poolSettings.Effective().Request(poolcfg.KindPhase, &runcore.Share{Workers: 1000})
+	planGrant := reserveKind(t, slots, runcore.SlotKey("planrun", 12), "u-plan", poolcfg.KindPhase, &asked)
+	// One refusal: more workers than the pool has. orchestrator, unlike phase,
+	// is not lease-managed (Phase 4, heavy-command-lease): its worker share is
+	// still reserved at admission, so an oversized ask is still refused.
+	big := poolSettings.Effective().Request(poolcfg.KindOrchestrator, &runcore.Share{Workers: 1000})
 	big.Key = runcore.SlotKey("phaserun", 13)
 	if _, _, err := slots.Reserve(big); err == nil {
 		t.Fatal("a 1000-worker run was admitted")
@@ -87,7 +89,11 @@ func TestResourcePoolStatusPayload(t *testing.T) {
 	if got.Sessions != (poolSessionsDTO{Limit: 4, Reserved: 2, Free: 2}) {
 		t.Errorf("sessions = %+v, want 4 / 2 reserved / 2 free", got.Sessions)
 	}
-	wantW := phase.Share.Workers + asked.Workers
+	// phase is lease-managed (Phase 4, heavy-command-lease): both grants'
+	// reserved worker share is 0 regardless of what either asked for — derive
+	// wantW from the actual grants, not from the raw override, so this stays
+	// true under either default.
+	wantW := phase.Share.Workers + planGrant.Share.Workers
 	if got.Workers != (poolResourceDTO{Limit: lim.Workers, Reserved: wantW, Used: 2, Free: lim.Workers - wantW}) {
 		t.Errorf("workers = %+v, want reserved %d, used 2 (the sampled holder)", got.Workers, wantW)
 	}
@@ -116,8 +122,10 @@ func TestResourcePoolStatusPayload(t *testing.T) {
 		t.Errorf("phase holder actual = %+v, want the watchdog's sample", ph.Actual)
 	}
 	pl := byKey["planrun:12"]
+	// Workers reserved is 0 (phase is lease-managed), even though Requested
+	// still carries the asked-for 1 and BudgetWorkers still tells the session 1.
 	if pl.Source != poolcfg.SourcePhaseDoc || pl.Requested == nil || *pl.Requested != asked ||
-		pl.Workers != 1 || pl.MemMB != 500 || pl.BudgetWorkers != 1 || pl.Actual != nil {
+		pl.Workers != 0 || pl.MemMB != 500 || pl.BudgetWorkers != 1 || pl.Actual != nil {
 		t.Errorf("phase-doc holder = %+v, want the asked share, requested set, no sample", pl)
 	}
 	if len(got.Refusals) != 1 || got.Refusals[0].Resource != runcore.ResourceWorkers ||

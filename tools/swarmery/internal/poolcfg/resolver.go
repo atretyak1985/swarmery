@@ -58,6 +58,11 @@ type Snapshot struct {
 	CmdTimeout    time.Duration // 0 when off
 	CmdTimeoutOff bool
 
+	// LeaseEnabled (Phase 4, heavy-command-lease): true (the default) makes the
+	// default/phase/verify kinds reserve 0 workers at admission — see
+	// leaseManagedKind and Share/Request/Limits below.
+	LeaseEnabled bool
+
 	Profiles map[string]Profile
 
 	OverrideMaxWorkers int
@@ -95,14 +100,40 @@ const (
 // adoption without a ledger row draw it — with a rule that is off reserving 0.
 func (s Snapshot) Limits() runcore.Limits {
 	p := s.Share(KindDefault)
+	share := s.reserved(runcore.Share{Workers: p.Workers, MemMB: p.MemMB})
+	share.Workers = s.reservedWorkers(KindDefault, share.Workers)
 	return runcore.Limits{
 		MaxSessions:  s.MaxSessions,
 		Workers:      s.PoolWorkers,
 		MemMB:        s.PoolMemMB,
 		WorkersOff:   s.WorkersOff,
 		MemOff:       s.MemOff,
-		DefaultShare: s.reserved(runcore.Share{Workers: p.Workers, MemMB: p.MemMB}),
+		DefaultShare: share,
 	}
+}
+
+// leaseManagedKind is the set of kinds the heavy-command lease governs: a
+// session of one of these reserves 0 workers at admission while LeaseEnabled
+// is true, because the lease (not the pool) hands it workers while a command
+// actually runs. KindOrchestrator, KindPlanning and KindTDD are NOT in this
+// set — the TDD check in particular is built to run alone, and keeps its one
+// reserved worker regardless of the lease.
+func leaseManagedKind(kind string) bool {
+	switch kind {
+	case KindDefault, KindPhase, KindVerify:
+		return true
+	default:
+		return false
+	}
+}
+
+// reservedWorkers is workers as the pool reserves it for kind: 0 while
+// LeaseEnabled is true and kind is lease-managed, workers unchanged otherwise.
+func (s Snapshot) reservedWorkers(kind string, workers int) int {
+	if s.LeaseEnabled && leaseManagedKind(kind) {
+		return 0
+	}
+	return workers
 }
 
 // Request is one admission of a session of kind, as this snapshot sizes it: the
@@ -140,6 +171,7 @@ func (s Snapshot) Request(kind string, override *runcore.Share) runcore.Request 
 		req.Source = SourcePhaseDoc
 	}
 	req.Share = s.reserved(share)
+	req.Share.Workers = s.reservedWorkers(kind, req.Share.Workers)
 	if !s.WorkersOff {
 		req.BudgetWorkers = max(1, share.Workers)
 	}
@@ -355,6 +387,14 @@ func Resolve(m Machine, stored map[string]string, getenv func(string) string) Sn
 	}
 	record(KeyOverrideMaxWorkers, strconv.Itoa(snap.OverrideMaxWorkers), ow)
 	record(KeyOverrideMaxMemMB, countOrOff(snap.OverrideMaxMemMB, snap.OverrideMaxMemMB == 0), om)
+
+	// 5b. the heavy-command lease: on by default (D-set in the Phase 4 doc).
+	leaseSet := pick(KeyLeaseEnabled)
+	snap.LeaseEnabled = true
+	if leaseSet.set() {
+		snap.LeaseEnabled = leaseSet.p.b
+	}
+	record(KeyLeaseEnabled, strconv.FormatBool(snap.LeaseEnabled), leaseSet)
 
 	// 6. the command time limit
 	ct := pick(KeyCmdTimeout)

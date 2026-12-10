@@ -642,7 +642,10 @@ expect_rewrite "daemon session: the capped copy goes beside the daemon's preload
 if [ -f "$DDIR/cpu-cap-3.cjs" ]; then ok; else bad "no cpu-cap-3.cjs beside the daemon preload in $DDIR"; fi
 # A directory the hook cannot write: the command is left as it is.
 expect_silent "unwritable cap dir: fail open" "$(payload 'jest "unterminated')" SWARMERY_TEST_WORKERS=2 SWARMERY_CPU_CAP_DIR=/dev/null/caps
-if [ -f "$CAPJS" ] && [ "$(wc -l < "$CAPJS" | tr -d ' ')" -le 60 ]; then ok; else bad "cpu-cap.cjs missing or over 60 lines: $CAPJS"; fi
+# 100, not 60: the heavy-command lease block (control plane Phase 4) has to stay
+# byte-identical with the control plane's copy (cpucap_test.go
+# TestScriptMatchesHookCopy), so the hook copy carries it too.
+if [ -f "$CAPJS" ] && [ "$(wc -l < "$CAPJS" | tr -d ' ')" -le 100 ]; then ok; else bad "cpu-cap.cjs missing or over 100 lines: $CAPJS"; fi
 if command -v node >/dev/null 2>&1; then
   NE='const os=require("os");console.log(os.cpus().length<=2&&os.availableParallelism()<=2)'
   capped=$(env -u NODE_OPTIONS SWARMERY_CPU_CAP=2 node --require="$CAPJS" -e "$NE" 2>&1)
