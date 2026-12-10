@@ -1278,7 +1278,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// The decisions this run builds on (stopdecision.go): the cheap ones its doc
 	// depends on that nobody answered, and the operator's answers to this phase's
 	// earlier stops. "" for most phases, which keeps their prompt unchanged.
-	prompt := buildPromptNoted(docRel, filepath.Base(info.DocPath), string(doc), info.RepoRoot, info.ProjectPath, acq.Path, base.StackedOn, s.runNoteFor(phaseID, info, opts),
+	prompt := buildPromptLeveled(info.QualityLevel, docRel, filepath.Base(info.DocPath), string(doc), info.RepoRoot, info.ProjectPath, acq.Path, base.StackedOn, s.runNoteFor(phaseID, info, opts),
 		s.decisionsNoteFor(phaseID, info.WorkspaceTaskID), budget)
 	// After run_session_uuid is stamped (so every lesson_uses row names a run the
 	// pending-session registry already answers for) and before the spawn.

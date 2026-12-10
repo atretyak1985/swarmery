@@ -8,6 +8,7 @@ import (
 	"text/template"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
@@ -59,7 +60,7 @@ var promptTemplate = template.Must(template.New("phaserun").Parse(
 - Run the verification commands the document specifies before declaring done.
 - Installed dependencies (node_modules, .venv, …) are LENT from the project's main checkout as symlinks, because git only materializes committed files in a worktree: build and test commands work as-is. Do NOT run a package-install command (npm ci / npm install / pip install) — it would mutate the main checkout's shared tree.
 - Commit your work in the worktree with conventional commits. Do NOT push, do NOT open PRs, do NOT merge.
-- WRITE THE PHASE SUMMARY INTO THE PHASE DOCUMENT before you finish: fill the doc's ` + "`## Completion Report`" + ` section, or append it at the end of the doc when the section does not exist yet. Cover what shipped, the files and commits, the verification output, and every deviation or deferral. That section is the ONLY summary the operator's dashboard shows for this phase — a report left in your reply, in a scratchpad, or in a reports/ file is invisible there — editing the lent document IS how it reaches them. Write it on the blocked path too, describing how far you got and what stopped you.
+- WRITE THE PHASE SUMMARY INTO THE PHASE DOCUMENT before you finish: fill the doc's ` + "`## Completion Report`" + ` section, or append it at the end of the doc when the section does not exist yet. Cover what shipped, the files and commits, the verification output, and every deviation or deferral. That section is the ONLY summary the operator's dashboard shows for this phase — a report left in your reply, in a scratchpad, or in a reports/ file is invisible there — editing the lent document IS how it reaches them. Write it on the blocked path too, describing how far you got and what stopped you.{{.DecisionsField}}
 - Cite the IDs you satisfy (D-n, SC-n) in the Completion Report; a decision you deliberately do not implement is written as ` + "`not implemented: D-n — <why>`" + `.
 - ENDING YOUR TURN ENDS THIS PROCESS, and any subagent still running dies with it — while the exit code stays 0, so the run is recorded as a clean success that landed nothing. Never dispatch helpers and then reply that you are waiting on them: that reply IS the kill. Await anything you dispatch inside the same turn, or do the work yourself.
 - ` + PromptFinishThenStop + `
@@ -205,21 +206,40 @@ func (s *Service) runNoteFor(phaseID int64, info phaseInfo, opts StartOptions) s
 // after the first paragraph, then — ahead of the turn contract — the doc's stop
 // triggers (stopNote) and decisions ("" ⇒ none; the run's DecisionsNote).
 func buildPromptNoted(docPath, docRelPath, docContent, repoRoot, projectPath, worktreePath, stackedOn, note, decisions string, budget runcore.Budget) string {
+	return buildPromptLeveled(quality.Off, docPath, docRelPath, docContent, repoRoot, projectPath, worktreePath, stackedOn, note, decisions, budget)
+}
+
+// DecisionsFieldNote is the sentence the summary bullet gains from quality
+// standard up (proportional quality gates, phase 12): the report's fourth
+// mandatory field, the behaviours the doc left to the executor. The reviewer
+// lists what it finds independently; the dashboard shows the ones not declared.
+const DecisionsFieldNote = " At this phase's quality level the report also carries the field `**Decisions not in the doc**`: one line per behaviour the document did not specify and you chose (edge case, error handling, data shape, default value, ordering, concurrency, migration choice), written as `- <what> — <file>:<line>`; write `none` when there is none."
+
+// buildPromptLeveled is buildPromptNoted at the run's effective quality level:
+// from standard up the summary bullet names the `**Decisions not in the doc**`
+// field (DecisionsFieldNote); at off it renders buildPromptNoted's prompt byte
+// for byte.
+func buildPromptLeveled(level quality.Level, docPath, docRelPath, docContent, repoRoot, projectPath, worktreePath, stackedOn, note, decisions string, budget runcore.Budget) string {
+	field := ""
+	if quality.AtLeast(level, quality.Standard) {
+		field = DecisionsFieldNote
+	}
 	if note != "" {
 		note += "\n\n"
 	}
 	var b strings.Builder
 	_ = promptTemplate.Execute(&b, struct {
-		DocPath      string
-		DocRelPath   string
-		DocContent   string
-		RepoNote     string
-		TurnContract string
-		ReturnedNote string
-		StopNote     string
+		DocPath        string
+		DocRelPath     string
+		DocContent     string
+		RepoNote       string
+		TurnContract   string
+		ReturnedNote   string
+		StopNote       string
+		DecisionsField string
 	}{docPath, docRelPath, docContent,
 		repoNote(repoRoot, projectPath, worktreePath) + stackNote(stackedOn),
-		runcore.TurnContract(budget), note, scopeNote(docContent) + stopNote(docContent) + decisions})
+		runcore.TurnContract(budget), note, scopeNote(docContent) + stopNote(docContent) + decisions, field})
 	return b.String()
 }
 
