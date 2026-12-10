@@ -718,6 +718,10 @@ msgstr "answer it →"
 msgid "answer it ↑"
 msgstr "answer it ↑"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "answer it in Needs you →"
+msgstr "answer it in Needs you →"
+
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Answer otherwise"
 msgstr "Answer otherwise"
@@ -1411,6 +1415,7 @@ msgid "dispatch an implementer + a fresh reviewer per phase"
 msgstr "dispatch an implementer + a fresh reviewer per phase"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "doc"
 msgstr "doc"
@@ -1420,6 +1425,10 @@ msgstr "doc"
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "doc copy mismatch"
 msgstr "doc copy mismatch"
+
+#: src/pages/plans/ReviewFindings.tsx
+msgid "doc problem"
+msgstr "doc problem"
 
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "doc: {shortName}"
@@ -1589,6 +1598,7 @@ msgstr "execution mode"
 msgid "execution record"
 msgstr "execution record"
 
+#: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/runsModel.ts
 #: src/pages/plans/StalledBadge.tsx
 msgid "executor"
@@ -2623,6 +2633,10 @@ msgstr "over 4 h"
 msgid "partial"
 msgstr "partial"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "pattern"
+msgstr "pattern"
+
 #: src/pages/plans/PlanHeader.tsx
 msgid "Pause plan"
 msgstr "Pause plan"
@@ -3008,6 +3022,10 @@ msgstr "Pushes the run's branch and opens a {0} for it, in one step."
 msgid "pushing…"
 msgstr "pushing…"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Quality"
+msgstr "Quality"
+
 #: src/pages/planning/HistoryDrawer.tsx
 msgid "Questions, answers, and AI reasoning for each plan update."
 msgstr "Questions, answers, and AI reasoning for each plan update."
@@ -3015,6 +3033,10 @@ msgstr "Questions, answers, and AI reasoning for each plan update."
 #: src/pages/Board.tsx
 msgid "Queued — waiting for a dispatch slot"
 msgstr "Queued — waiting for a dispatch slot"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Raise this phase to strict and relaunch from a clean branch"
+msgstr "Raise this phase to strict and relaunch from a clean branch"
 
 #: src/pages/plans/phaseChips.tsx
 msgid "ran · {done}/{total}"
@@ -3027,6 +3049,10 @@ msgstr "ran · no progress"
 #: src/pages/plans/PhaseCard.tsx
 msgid "ran {span}"
 msgstr "ran {span}"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Re-run the check"
+msgstr "Re-run the check"
 
 #: src/pages/plans/PlanRunControls.tsx
 msgid "read from each phase doc's Status line, which the run sets when it starts a phase"
@@ -3210,6 +3236,18 @@ msgstr "restore access"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Restore access"
 msgstr "Restore access"
+
+#: src/pages/plans/CriterionRestoredMark.tsx
+msgid "restored"
+msgstr "restored"
+
+#: src/pages/plans/CriterionRestoredMark.tsx
+msgid "restored: the executor deleted this criterion; the copy-back put it back unticked"
+msgstr "restored: the executor deleted this criterion; the copy-back put it back unticked"
+
+#: src/pages/plans/CriterionRestoredMark.tsx
+msgid "restored: the executor reworded this criterion to \"{after}\"; the copy-back put the original back"
+msgstr "restored: the executor reworded this criterion to \"{after}\"; the copy-back put the original back"
 
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "retry"
@@ -3883,6 +3921,11 @@ msgstr "test files changed after the first commit"
 msgid "test-first confirmed — the tests were written first, failed, and pass now"
 msgstr "test-first confirmed — the tests were written first, failed, and pass now"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+#: src/pages/plans/phaseStateCopy.ts
+msgid "test-writer"
+msgstr "test-writer"
+
 #: src/pages/plans/SpecTraceChip.tsx
 msgid "tests from phase {phase} are tagged but not proven test-first: {list}"
 msgstr "tests from phase {phase} are tagged but not proven test-first: {list}"
@@ -4049,8 +4092,8 @@ msgid "the phase guard refused these calls — see .swarmery/guard.log"
 msgstr "the phase guard refused these calls — see .swarmery/guard.log"
 
 #: src/pages/plans/TddVerdict.tsx
-msgid "the phase is held until it can: nothing confirms the tests came first. Fix what stopped the check, then run the phase again"
-msgstr "the phase is held until it can: nothing confirms the tests came first. Fix what stopped the check, then run the phase again"
+msgid "the phase is held until it can: nothing confirms the tests came first. Fix what stopped the check, then re-run the check from the open test-first decision"
+msgstr "the phase is held until it can: nothing confirms the tests came first. Fix what stopped the check, then re-run the check from the open test-first decision"
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "The phase is held until the operator decides: repeat the review, or accept it as is. The daemon runs at most {max} review rounds on its own."
@@ -4067,6 +4110,10 @@ msgstr "The phase is still running — land it once the run has finished."
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "the phase waits on your answer"
 msgstr "the phase waits on your answer"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "the phases' quality levels, as their last runs resolved them"
+msgstr "the phases' quality levels, as their last runs resolved them"
 
 #: src/pages/PlanningMode.tsx
 msgid "the plan"
@@ -4107,6 +4154,10 @@ msgstr "The planner was {percent} % sure"
 #: src/pages/plans/PlanHeader.tsx
 msgid "the README holds the phase table: reorder, rename by hand"
 msgstr "the README holds the phase table: reorder, rename by hand"
+
+#: src/pages/plans/ReviewFindings.tsx
+msgid "the review says the phase doc itself is wrong — revise the plan, a rerun cannot fix it"
+msgstr "the review says the phase doc itself is wrong — revise the plan, a rerun cannot fix it"
 
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "the review waits on you · {id}"
@@ -4183,6 +4234,10 @@ msgstr "the test-first check did not pass"
 #: src/pages/plans/TddVerdict.tsx
 msgid "the tests already passed at the first commit"
 msgstr "the tests already passed at the first commit"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "the tests can pass without proving anything"
+msgstr "the tests can pass without proving anything"
 
 #: src/pages/plans/TddVerdict.tsx
 msgid "the tests still fail at the last commit"
@@ -4482,6 +4537,10 @@ msgstr "what slipped through"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "What the agent did"
 msgstr "What the agent did"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "what to do:"
+msgstr "what to do:"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PlanDetailPanel.tsx

@@ -530,6 +530,10 @@ msgstr "Answer on the planning page"
 msgid "answer required"
 msgstr "answer required"
 
+#: src/pages/NeedsYou.tsx
+msgid "Answer: {pickedLabel}"
+msgstr "Answer: {pickedLabel}"
+
 #: src/pages/sessions/CacheColdBadge.tsx
 msgid "API-key"
 msgstr "API-key"
@@ -1154,6 +1158,10 @@ msgstr "History"
 #: src/pages/ProjectOverview.tsx
 msgid "hooks"
 msgstr "hooks"
+
+#: src/pages/ProjectSettings.tsx
+msgid "How strictly the daemon checks this project's phases, and why phases came to you."
+msgstr "How strictly the daemon checks this project's phases, and why phases came to you."
 
 #: src/pages/Overview.tsx
 msgid "idle"
@@ -1924,6 +1932,18 @@ msgstr "Proof →"
 msgid "proven"
 msgstr "proven"
 
+#: src/pages/ProjectSettings.tsx
+msgid "quality"
+msgstr "quality"
+
+#: src/pages/ProjectSettings.tsx
+msgid "Quality"
+msgstr "Quality"
+
+#: src/pages/ProjectSettings.tsx
+msgid "quality level · test suites · hand-overs"
+msgstr "quality level · test suites · hand-overs"
+
 #: src/pages/detail/CommandInput.tsx
 msgid "Queue"
 msgstr "Queue"
@@ -2057,6 +2077,10 @@ msgstr "Review in Inbox →"
 #: src/pages/today/loopModel.ts
 msgid "Review in Inbox."
 msgstr "Review in Inbox."
+
+#: src/pages/NeedsYou.tsx
+msgid "Revise the plan"
+msgstr "Revise the plan"
 
 #: src/pages/ProjectOverview.tsx
 msgid "Right now"
@@ -2491,6 +2515,10 @@ msgstr "the process already exited"
 msgid "The prompt cache expired during the pause before this turn, so it re-wrote the whole context instead of reading it from cache."
 msgstr "The prompt cache expired during the pause before this turn, so it re-wrote the whole context instead of reading it from cache."
 
+#: src/pages/NeedsYou.tsx
+msgid "The review says the phase doc itself is wrong — a rerun of the same doc cannot fix it. Revise the plan, or answer the decision as it stands."
+msgstr "The review says the phase doc itself is wrong — a rerun of the same doc cannot fix it. Revise the plan, or answer the decision as it stands."
+
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "The sending session's permission mode let the engine's classifier refuse the send. Relay from a session in another mode (e.g. acceptEdits or bypassPermissions)."
 msgstr "The sending session's permission mode let the engine's classifier refuse the send. Relay from a session in another mode (e.g. acceptEdits or bypassPermissions)."
@@ -2726,6 +2754,10 @@ msgstr "Where your time went"
 #: src/pages/ProjectSettings.tsx
 msgid "which packs this project enables"
 msgstr "which packs this project enables"
+
+#: src/pages/NeedsYou.tsx
+msgid "who the hand-over blames"
+msgstr "who the hand-over blames"
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx

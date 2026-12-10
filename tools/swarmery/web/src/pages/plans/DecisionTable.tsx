@@ -19,7 +19,7 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   DecisionChip,
   DecisionEvidenceItem,
@@ -109,6 +109,12 @@ function EvidenceLine({ e }: { e: DecisionEvidenceItem }): JSX.Element {
   );
 }
 
+/** The DOM id of a decision's row — what a `#decision-D-n` link (the phase's
+ *  Quality row citing the decision) lands on. */
+export function decisionAnchor(id: string): string {
+  return `decision-${id}`;
+}
+
 function Row({ row }: { row: DecisionTableRow }): JSX.Element {
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
@@ -118,7 +124,7 @@ function Row({ row }: { row: DecisionTableRow }): JSX.Element {
   const detailsId = `decision-evidence-${id}`;
   return (
     <>
-      <tr className="border-t border-line/60 align-top">
+      <tr id={decisionAnchor(id)} className="scroll-mt-4 border-t border-line/60 align-top target:bg-brand/10">
         <td className="py-1 pr-2 font-mono text-[10.5px] whitespace-nowrap text-ink-2">{id}</td>
         <td className="py-1 pr-2 text-[11px] break-words text-ink-2">
           {row.text}
@@ -175,6 +181,13 @@ export interface DecisionTableProps {
 
 export function DecisionTable({ table }: DecisionTableProps): JSX.Element {
   const { t, i18n } = useLingui();
+  // A `#decision-D-n` link opened the plan: bring that row into view once the
+  // table is there (the SPA navigation does not scroll to a hash on its own).
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash.startsWith('#decision-')) return;
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.({ block: 'center' });
+  }, []);
   const { counts, planReview, rows } = table;
   const notVerified = planReview.status === 'not-verified';
   const reason = planReview.reason !== '' ? planReview.reason : t`no reason recorded`;

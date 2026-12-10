@@ -1,7 +1,8 @@
 // Project settings (/p/:slug/settings): the same frame as /settings, with what
 // belongs to one project: its identity and archive/detach actions (ProjectActions),
 // its plugin toggles (ProjectPlugins), and how its sessions run (the permission
-// preset and, on a multi-account machine, the account picker). Scoped by the
+// preset and, on a multi-account machine, the account picker), and how strictly
+// the daemon checks its phases (QualityTab). Scoped by the
 // workspace project id. Appearance is app-global and lives on /settings.
 
 import { useLingui } from '@lingui/react/macro';
@@ -13,10 +14,11 @@ import { PageDetail, PagePlace, usePlaceParams } from '../components/place/PageD
 import { PermissionPresets } from '../components/PermissionPresets';
 import { ProjectActions } from '../components/ProjectActions';
 import { ProjectPlugins } from '../components/ProjectPlugins';
+import { QualityTab } from '../components/quality/QualityTab';
 import { Empty, ErrorBox, Loading } from '../components/ui';
 import { useProjectWorkspace } from '../workspace/ProjectContext';
 
-const PROJECT_TABS = ['project', 'plugins', 'sessions'] as const;
+const PROJECT_TABS = ['project', 'plugins', 'sessions', 'quality'] as const;
 type ProjectTab = (typeof PROJECT_TABS)[number];
 
 function DetailBody({
@@ -51,6 +53,20 @@ function DetailBody({
             <ProjectPlugins projectId={project.id} />
           </div>
         )}
+      </PageDetail>
+    );
+  }
+  if (tab === 'quality') {
+    return (
+      <PageDetail
+        kind={t`settings`}
+        meta={t`quality`}
+        title={t`Quality`}
+        lead={t`How strictly the daemon checks this project's phases, and why phases came to you.`}
+      >
+        <div className="mt-[18px]">
+          <QualityTab projectId={project.id} projectSlug={project.slug} />
+        </div>
       </PageDetail>
     );
   }
@@ -133,6 +149,7 @@ export function ProjectSettings(): JSX.Element {
             { key: 'project', glyph: '⚙', title: t`Project`, summary: t`path · archive · detach` },
             { key: 'plugins', glyph: '⚙', title: t`Plugins`, summary: t`which packs this project enables` },
             { key: 'sessions', glyph: '⚙', title: t`Sessions`, summary: t`auto-approve preset · account` },
+            { key: 'quality', glyph: '⚙', title: t`Quality`, summary: t`quality level · test suites · hand-overs` },
           ],
         },
       ]}

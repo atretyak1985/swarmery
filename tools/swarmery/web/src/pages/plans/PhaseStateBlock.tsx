@@ -40,6 +40,8 @@ import { DOT, Row, type RowTone } from './ReviewStateLedger';
 import { CheckTestFirstButton } from './CheckTestFirstButton';
 import { TddVerdict } from './TddVerdict';
 import { type VerifyAcceptance, VerifyVerdictChip } from './VerifyVerdictChip';
+import { QualitySourceChip } from '../../components/quality/QualitySourceChip';
+import { useProjectWorkspace } from '../../workspace/ProjectContext';
 
 /** Where "Skip phase" is offered: not while it runs, and not once settled. */
 const NO_SKIP: ReadonlySet<string> = new Set(['running', 'done', 'skipped']);
@@ -78,6 +80,50 @@ const VERDICT_TONE: Record<PhaseVerifyVerdict | '', RowTone> = {
 function verdictStatus(v: PhaseVerifyVerdict | '', detail: string, accepted: VerifyAcceptance | null = null): JSX.Element {
   return <VerifyVerdictChip verdict={v === '' ? null : v} detail={detail === '' ? null : detail} accepted={accepted} />;
 }
+
+/** The `D-n` a `**Quality:**` row cites (`strict — operator, D-12`), or null. */
+export function qualityDecisionId(header: string): string | null {
+  return /\bD-\d+\b/.exec(header)?.[0] ?? null;
+}
+
+/** Whether the phase has a quality level worth a row: anything but off with
+ *  source default (or never stamped) — so a project without a `quality` block
+ *  looks exactly as it did before the gates existed. */
+export function showsQualityRow(phase: Pick<EpicPhase, 'qualityLevel' | 'qualitySource'>): boolean {
+  const level = phase.qualityLevel ?? '';
+  const source = phase.qualitySource ?? '';
+  return !((level === '' || level === 'off') && (source === '' || source === 'default'));
+}
+
+/** The Quality row's status: the level, where it came from, and the decision
+ *  the doc's Quality row cites when it cites one. */
+function QualityStatus({
+  phase,
+  decisionHref,
+}: {
+  phase: EpicPhase;
+  decisionHref: ((id: string) => string) | null;
+}): JSX.Element {
+  const level = phase.qualityLevel === '' || phase.qualityLevel === undefined ? 'off' : phase.qualityLevel;
+  const band = (phase.forecasts ?? []).find((f) => f.kind === 'prior')?.sizeBand ?? null;
+  const decision = qualityDecisionId(phase.qualityHeader ?? '');
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span className="font-mono text-[11.5px] font-semibold text-ink">{level}</span>
+      <QualitySourceChip source={phase.qualitySource === undefined || phase.qualitySource === '' ? 'default' : phase.qualitySource} band={band} />
+      {decision !== null &&
+        (decisionHref !== null ? (
+          <Link to={decisionHref(decision)} className="font-mono text-[10.5px] text-brand hover:underline">
+            {decision}
+          </Link>
+        ) : (
+          <span className="font-mono text-[10.5px] text-ink-dim">{decision}</span>
+        ))}
+    </span>
+  );
+}
+
+const TEST_WRITER_TONE: Record<string, RowTone> = { running: 'neutral', done: 'success', failed: 'danger' };
 
 /** The operator's acceptance of an inconclusive verify grade, from the phase. */
 function verifyAcceptance(phase: Pick<EpicPhase, 'verifyAcceptedAt' | 'verifyAcceptReason'>): VerifyAcceptance | null {
@@ -203,6 +249,9 @@ export interface PhaseStateBlockProps {
   planPhases?: readonly EpicPhase[];
   /** Start another phase's run (a dependency's Run). */
   onRunPhase?: ((phaseId: number) => void) | null;
+  /** The plan's decision-table row of a `D-n` — where the Quality row's cited
+   *  decision links. null: the id is shown without a link. */
+  decisionHref?: ((id: string) => string) | null;
   /** false: only the "why it is stuck" head, the part every tab needs (its
    *  answer controls are where "answer it" lands), and nothing at all once the
    *  phase is done — the header's state line says that already. true (the
@@ -226,9 +275,11 @@ export function PhaseStateBlock({
   phaseHref = null,
   planPhases = [],
   onRunPhase = null,
+  decisionHref = null,
   detail = true,
 }: PhaseStateBlockProps): JSX.Element | null {
   const { t } = useLingui();
+  const { slug } = useProjectWorkspace();
   const sessionHref = useSessionHref();
   const { state, loading, error, refetch } = usePhaseState(taskId, phaseId);
   // An answer's rerun that did not start, said once under the controls — kept
@@ -389,6 +440,30 @@ export function PhaseStateBlock({
           <Trans>Checks</Trans>
         </h3>
         <div className="mt-1">
+          {/* The phase's quality level first: it decides which of the checks
+              below ran at all. Absent at off/default — no `quality` anywhere. */}
+          {showsQualityRow(phase) && (
+            <Row
+              label={t`Quality`}
+              tone="neutral"
+              status={<QualityStatus phase={phase} decisionHref={decisionHref} />}
+              testId="state-quality"
+            />
+          )}
+          {phase.qualityLevel === 'strict' && phase.testWriter != null && (
+            <Row
+              label={t`test-writer`}
+              tone={TEST_WRITER_TONE[phase.testWriter.state] ?? 'neutral'}
+              status={
+                <span className="font-mono text-[11.5px]">
+                  {t`test-writer`} · {phase.testWriter.state}
+                  {phase.testWriter.commit !== '' && ` · ${phase.testWriter.commit.slice(0, 7)}`}
+                </span>
+              }
+              detail={phase.testWriter.reason}
+              testId="state-test-writer"
+            />
+          )}
           <Row
             label={t`Verify`}
             tone={
@@ -415,7 +490,12 @@ export function PhaseStateBlock({
             ask for it, which is every phase until an author opts in. */}
         {phase.tddMode === 'on' && (
           <div className="mt-1.5">
-            <TddVerdict mode={phase.tddMode} verdict={phase.tddVerdict ?? null} detail={phase.tddDetail ?? null} />
+            <TddVerdict
+              mode={phase.tddMode}
+              verdict={phase.tddVerdict ?? null}
+              detail={phase.tddDetail ?? null}
+              needsYouHref={slug !== '' ? `/p/${encodeURIComponent(slug)}/needs-you` : null}
+            />
           </div>
         )}
         {checksOpen && hasReviewDetail && (

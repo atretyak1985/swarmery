@@ -530,6 +530,10 @@ msgstr "Відповісти на сторінці планування"
 msgid "answer required"
 msgstr "потрібна відповідь"
 
+#: src/pages/NeedsYou.tsx
+msgid "Answer: {pickedLabel}"
+msgstr "Відповісти: {pickedLabel}"
+
 #: src/pages/sessions/CacheColdBadge.tsx
 msgid "API-key"
 msgstr "API-ключ"
@@ -1154,6 +1158,10 @@ msgstr "Історія"
 #: src/pages/ProjectOverview.tsx
 msgid "hooks"
 msgstr "хуки"
+
+#: src/pages/ProjectSettings.tsx
+msgid "How strictly the daemon checks this project's phases, and why phases came to you."
+msgstr "Наскільки суворо демон перевіряє фази цього проєкту і чому фази приходили до вас."
 
 #: src/pages/Overview.tsx
 msgid "idle"
@@ -1924,6 +1932,18 @@ msgstr "Докази →"
 msgid "proven"
 msgstr "доведено"
 
+#: src/pages/ProjectSettings.tsx
+msgid "quality"
+msgstr "якість"
+
+#: src/pages/ProjectSettings.tsx
+msgid "Quality"
+msgstr "Якість"
+
+#: src/pages/ProjectSettings.tsx
+msgid "quality level · test suites · hand-overs"
+msgstr "рівень якості · набори тестів · передачі"
+
 #: src/pages/detail/CommandInput.tsx
 msgid "Queue"
 msgstr "У чергу"
@@ -2057,6 +2077,10 @@ msgstr "Переглянути у Вхідних →"
 #: src/pages/today/loopModel.ts
 msgid "Review in Inbox."
 msgstr "Перегляньте у Вхідних."
+
+#: src/pages/NeedsYou.tsx
+msgid "Revise the plan"
+msgstr "Переглянути план"
 
 #: src/pages/ProjectOverview.tsx
 msgid "Right now"
@@ -2491,6 +2515,10 @@ msgstr "процес уже завершився"
 msgid "The prompt cache expired during the pause before this turn, so it re-wrote the whole context instead of reading it from cache."
 msgstr "Під час паузи перед цим ходом кеш промптів сплив, тож хід перезаписав увесь контекст замість прочитати його з кешу."
 
+#: src/pages/NeedsYou.tsx
+msgid "The review says the phase doc itself is wrong — a rerun of the same doc cannot fix it. Revise the plan, or answer the decision as it stands."
+msgstr "Рев'ю каже, що помилка в самому документі фази — повторний запуск того самого документа цього не виправить. Перегляньте план або дайте відповідь на рішення як є."
+
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "The sending session's permission mode let the engine's classifier refuse the send. Relay from a session in another mode (e.g. acceptEdits or bypassPermissions)."
 msgstr "Через режим дозволів сесії-відправника класифікатор рушія відмовив у надсиланні. Надішліть із сесії в іншому режимі (напр., acceptEdits або bypassPermissions)."
@@ -2726,6 +2754,10 @@ msgstr "Куди пішов ваш час"
 #: src/pages/ProjectSettings.tsx
 msgid "which packs this project enables"
 msgstr "які паки вмикає цей проєкт"
+
+#: src/pages/NeedsYou.tsx
+msgid "who the hand-over blames"
+msgstr "кого звинувачує передача"
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx

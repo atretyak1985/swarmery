@@ -91,6 +91,10 @@ export interface DecisionCardProps {
   tools?: ReactNode;
   note?: { value: string; onChange: (next: string) => void; placeholder: string; maxLength?: number };
   primary: DecisionAction;
+  /** Whether the primary button repeats the pick (`answer: <pick>`). Default
+   *  true; false when the primary is not the answer (a doc hand-over's
+   *  "Revise the plan", whose answer is the secondary). */
+  primaryShowsPick?: boolean;
   /** The primary button, for a key that must only move focus onto it. */
   primaryRef?: Ref<HTMLButtonElement>;
   /** Whether `e` reaches the primary button, so it carries the key's hint. Default true. */
@@ -139,6 +143,7 @@ export function DecisionCard({
   tools,
   note,
   primary,
+  primaryShowsPick = true,
   primaryRef,
   primaryKey = true,
   secondary,
@@ -154,7 +159,8 @@ export function DecisionCard({
   const tierDef = tier === undefined ? undefined : TIERS[tier];
   const chosen = options?.find((o) => o.id === picked);
   // `reply: <pick>` — the button says exactly what will go out.
-  const primaryLabel = chosen === undefined ? primary.label : `${primary.label}: ${pickHead(chosen.label, pickLimit)}`;
+  const primaryLabel =
+    chosen === undefined || !primaryShowsPick ? primary.label : `${primary.label}: ${pickHead(chosen.label, pickLimit)}`;
   // The tier's colour is the gate's: a whole pane speaks in the one accent.
   const primaryTone = gate ? (tierDef?.primary ?? PRIMARY_DEFAULT) : PRIMARY_DEFAULT;
 

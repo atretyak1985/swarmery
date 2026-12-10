@@ -63,6 +63,7 @@ import {
   landPhase,
   resolveApproval,
   sendSessionMessage,
+  startRevision,
 } from '../api';
 import { answerPhaseDecision } from '../api/guard';
 import { closePhase } from '../api/phaseState';
@@ -122,7 +123,17 @@ import { NEUTRAL_TERMS } from './plans/landingModel';
 import { isSameOriginPath } from './plans/PhaseCard';
 import type { PhaseTab } from './plans/PhasePanel';
 import { conflictSentence } from './plans/LandFailure';
-import { actionBranchNote, actionExplanation, actionLabel, blockerTitle, paramStr, waitText } from './plans/phaseStateCopy';
+import {
+  actionBranchNote,
+  actionExplanation,
+  actionLabel,
+  blockerTitle,
+  handoverBlameLabel,
+  handoverCause,
+  paramStr,
+  waitText,
+} from './plans/phaseStateCopy';
+import { ReviseModal } from './planning/ReviseModal';
 import { plansPath } from './plans/plansUrl';
 import { DECISION_NOTE_MAX, isStopDecision, usePhaseDecisionAnswer } from './plans/usePhaseDecisionAnswer';
 import { Chevron } from '../components/Chevron';
@@ -804,8 +815,14 @@ function PhaseAnswer({
   const { t } = useLingui();
   const { item, busy, run } = ctx;
   const form = usePhaseDecisionAnswer(options, isStopDecision(blocker));
-  useCardKeys(ctx);
   const trigger = paramStr(blocker.params, 'trigger');
+  // Who the hand-over blames (proportional quality gates): the doc, the
+  // executor or the test-writer — a chip, and for the doc a different way on.
+  const cause = handoverCause(paramStr(blocker.params, 'source'), paramStr(blocker.params, 'question'));
+  const docProblem = cause === 'doc';
+  const [revising, setRevising] = useState(false);
+  const [reviseBusy, setReviseBusy] = useState(false);
+  const [reviseErr, setReviseErr] = useState<string | null>(null);
   const submit = (): void => {
     const payload = form.payload;
     if (payload === null) return;
@@ -813,24 +830,82 @@ function PhaseAnswer({
     // the page's error line; the refetch drops an item that is gone.
     run(() => answerPhaseDecision(phase.taskId, phase.phaseId, decisionId, payload.option, payload.note));
   };
+  // A doc hand-over: the answer is the secondary (x), the revise the primary.
+  useCardKeys(ctx, docProblem && form.payload !== null ? submit : undefined);
+  const submitRevise = (reason: string): void => {
+    setReviseBusy(true);
+    setReviseErr(null);
+    startRevision(phase.taskId, reason, phase.phaseId)
+      .then(() => {
+        setRevising(false);
+        ctx.go(`/p/${encodeURIComponent(item.projectSlug)}/planning`);
+      })
+      .catch((e: unknown) => setReviseErr(e instanceof Error ? e.message : String(e)))
+      .finally(() => setReviseBusy(false));
+  };
+  const factsText = trigger === null ? decisionId : `${decisionId} · ${trigger}`;
+  const facts =
+    cause === null ? (
+      factsText
+    ) : (
+      <>
+        {factsText}{' '}
+        <span
+          data-testid="handover-cause"
+          data-tip={t`who the hand-over blames`}
+          className="ml-1 rounded border border-line-strong px-1.5 py-px text-ink-2"
+        >
+          {handoverBlameLabel(cause)}
+        </span>
+      </>
+    );
+  const pickedLabel = form.choices.find((c) => c.id === form.picked)?.label ?? '';
+  const answerLabel = form.picked === null ? t`Answer` : t`Answer: ${pickedLabel}`;
   return (
-    <DecisionCard
-      kind={kindLabel(item.kind)}
-      kindTone="red"
-      meta={ctx.meta}
-      title={blockerTitle(blocker, NEUTRAL_TERMS)}
-      body={
-        <Trans>The phase is stopped until you answer. Your answer is recorded on the phase, and its next run goes on from it.</Trans>
-      }
-      facts={trigger === null ? decisionId : `${decisionId} · ${trigger}`}
-      options={form.choices}
-      picked={form.picked}
-      onPick={form.pick}
-      note={{ value: form.note, onChange: form.setNote, placeholder: form.notePlaceholder, maxLength: DECISION_NOTE_MAX }}
-      primaryRef={ctx.primaryRef}
-      primary={{ label: t`Answer`, onClick: submit, disabled: busy || form.payload === null }}
-      {...openPhaseLink(ctx, t`open phase →`)}
-    />
+    <>
+      <DecisionCard
+        kind={kindLabel(item.kind)}
+        kindTone="red"
+        meta={ctx.meta}
+        title={blockerTitle(blocker, NEUTRAL_TERMS)}
+        body={
+          docProblem ? (
+            <Trans>
+              The review says the phase doc itself is wrong — a rerun of the same doc cannot fix it. Revise the plan, or
+              answer the decision as it stands.
+            </Trans>
+          ) : (
+            <Trans>The phase is stopped until you answer. Your answer is recorded on the phase, and its next run goes on from it.</Trans>
+          )
+        }
+        facts={facts}
+        options={form.choices}
+        picked={form.picked}
+        onPick={form.pick}
+        note={{ value: form.note, onChange: form.setNote, placeholder: form.notePlaceholder, maxLength: DECISION_NOTE_MAX }}
+        primaryRef={ctx.primaryRef}
+        {...(docProblem
+          ? {
+              primary: { label: t`Revise the plan`, onClick: () => setRevising(true), disabled: busy || reviseBusy },
+              primaryShowsPick: false,
+              secondary: { label: answerLabel, onClick: submit, disabled: busy || form.payload === null },
+            }
+          : { primary: { label: t`Answer`, onClick: submit, disabled: busy || form.payload === null } })}
+        {...openPhaseLink(ctx, t`open phase →`)}
+      />
+      {docProblem && (
+        <ReviseModal
+          open={revising}
+          planTitle={phase.planTitle}
+          busy={reviseBusy}
+          error={reviseErr}
+          openRevisionId={null}
+          onClose={() => setRevising(false)}
+          onSubmit={submitRevise}
+          onOpenRevision={() => setRevising(false)}
+        />
+      )}
+    </>
   );
 }
 

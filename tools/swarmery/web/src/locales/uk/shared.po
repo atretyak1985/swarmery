@@ -1022,6 +1022,14 @@ msgstr "Авторизуйте swarmery ще раз — це замінить з
 msgid "Authorize swarmery to read this account's quota — no CLI login needed."
 msgstr "Дозвольте swarmery читати квоту цього акаунта — вхід через CLI не потрібен."
 
+#: src/components/quality/QualitySourceChip.tsx
+msgid "auto"
+msgstr "auto"
+
+#: src/components/quality/QualitySourceChip.tsx
+msgid "auto (band {b})"
+msgstr "auto (розмір {b})"
+
 #: src/workspace/PlaybookPicker.tsx
 msgid "Auto (chosen at dispatch)"
 msgstr "Авто (вибір під час відправки)"
@@ -1041,6 +1049,10 @@ msgstr "Автопогодження записів у файли, безпеч�
 #: src/pages/Settings.tsx
 msgid "auto-approve presets are configured per project — open a project's Settings to set them"
 msgstr "пресети автопогодження задаються для кожного проєкту окремо — відкрийте Налаштування проєкту, щоб їх налаштувати"
+
+#: src/components/quality/QualitySourceChip.tsx
+msgid "auto: strict for an L or XL phase, standard for the rest"
+msgstr "auto: strict для фаз розміру L чи XL, standard для решти"
 
 #: src/lib/sessionsView.ts
 msgid "awaiting reply"
@@ -1693,6 +1705,7 @@ msgstr "темний помаранч горна"
 
 #: src/components/AccountSelector.tsx
 #: src/components/AccountsSection.tsx
+#: src/components/quality/QualitySourceChip.tsx
 #: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "default"
@@ -1843,6 +1856,10 @@ msgstr "відрізняється від таблиці цін на {gapPct} %"
 msgid "disabled"
 msgstr "вимкнено"
 
+#: src/components/quality/QualitySourceChip.tsx
+msgid "disabled globally"
+msgstr "вимкнено глобально"
+
 #: src/components/CreateAccountModal.tsx
 #: src/components/NewProjectButton.tsx
 #: src/components/PluginConfigModal.tsx
@@ -1960,6 +1977,10 @@ msgstr "відправляється як @{agent}"
 msgid "dispatches phases in dependency order, merges results back"
 msgstr "відправляє фази в порядку залежностей і зливає результати назад"
 
+#: src/components/quality/QualityTab.tsx
+msgid "doc (spec)"
+msgstr "документ (spec)"
+
 #: src/components/CommandPalette.tsx
 #: src/lib/nav.ts
 msgid "Docs"
@@ -2033,6 +2054,7 @@ msgstr "діє"
 msgid "English · Українська"
 msgstr "English · Українська"
 
+#: src/components/quality/QualitySourceChip.tsx
 #: src/components/settings/DaemonSettings.tsx
 msgid "env"
 msgstr "env"
@@ -2069,6 +2091,10 @@ msgstr "у всіх вікнах є запас"
 #: src/workspace/task/TaskActions.tsx
 msgid "evidence"
 msgstr "докази"
+
+#: src/components/quality/QualityTab.tsx
+msgid "executor"
+msgstr "виконавець"
 
 #: src/terminal/TerminalDock.tsx
 msgid "exit full screen"
@@ -2336,6 +2362,18 @@ msgstr "зупинка guard"
 msgid "Guides"
 msgstr "Посібники"
 
+#: src/components/quality/QualityTab.tsx
+msgid "Hand-overs by cause"
+msgstr "Передачі за причиною"
+
+#: src/components/quality/QualityTab.tsx
+msgid "hand-overs…"
+msgstr "передачі…"
+
+#: src/components/quality/QualitySourceChip.tsx
+msgid "header"
+msgstr "заголовок"
+
 #: src/components/CommandPalette.tsx
 #: src/lib/nav.ts
 msgid "Health"
@@ -2395,6 +2433,10 @@ msgstr "Утримуйте Esc, щоб вийти з повноекранног�
 msgid "hold this card in the queue without losing its place"
 msgstr "затримати картку в черзі, не втрачаючи її місця"
 
+#: src/components/quality/QualityTab.tsx
+msgid "hollow overrides:"
+msgstr "перевизначення hollow:"
+
 #: src/pages/Settings.tsx
 msgid "Hover a palette to preview it; a click keeps it."
 msgstr "Наведіть на палітру, щоб її переглянути; клік її зберігає."
@@ -2406,6 +2448,14 @@ msgstr "наскільки чесні прогнози"
 #: src/components/usage/UsageSetupHint.tsx
 msgid "how it's used"
 msgstr "як це використовується"
+
+#: src/components/quality/QualityTab.tsx
+msgid "How often this project's phases came to you, and who was at fault: the doc, the executor, the review, or the test-writer."
+msgstr "Як часто фази цього проєкту приходили до вас і хто був винен: документ, виконавець, рев'ю чи автор тестів."
+
+#: src/components/quality/QualityTab.tsx
+msgid "How strictly the daemon checks each phase. off — no extra checks; standard and strict — that gate set on every phase; auto — strict for L/XL phases, standard for the rest. A phase doc's Quality row can raise one phase above it, never lower it."
+msgstr "Наскільки суворо демон перевіряє кожну фазу. off — без додаткових перевірок; standard і strict — відповідний набір перевірок для кожної фази; auto — strict для фаз L/XL, standard для решти. Рядок Quality в документі фази може підняти одну фазу вище, але ніколи не опустити."
 
 #: src/pages/Settings.tsx
 msgid "How the run pool shares this machine: what is promised, what is really in use, who holds it, and the settings that size it."
@@ -2491,6 +2541,10 @@ msgstr "використовується"
 msgid "Inbox"
 msgstr "Вхідні"
 
+#: src/components/quality/QualityTab.tsx
+msgid "incomplete review"
+msgstr "незавершене рев'ю"
+
 #: src/components/LanguagePicker.tsx
 msgid "interface language"
 msgstr "мова інтерфейсу"
@@ -2560,6 +2614,10 @@ msgstr "Вбити {label}{costLine}?"
 #: src/api.ts
 msgid "kill failed: {status}"
 msgstr "вбити не вдалося: {status}"
+
+#: src/components/quality/QualityTab.tsx
+msgid "Kill switch"
+msgstr "Аварійний вимикач"
 
 #: src/lib/sessionsView.ts
 msgid "killed"
@@ -3027,6 +3085,10 @@ msgstr "у клоні маркетплейсу немає плагінів"
 msgid "no polling link mod"
 msgstr "немає активного мода swarmery link"
 
+#: src/components/quality/QualitySourceChip.tsx
+msgid "no quality setting anywhere — the default"
+msgstr "налаштування якості ніде немає — типове значення"
+
 #: src/pages/settings/PoolUsage.tsx
 msgid "no refusals since the daemon started"
 msgstr "жодних відмов від запуску демона"
@@ -3054,6 +3116,10 @@ msgstr "немає уроку {id}"
 #: src/api/lessons.ts
 msgid "no such proposal {id}"
 msgstr "немає пропозиції {id}"
+
+#: src/components/quality/QualityTab.tsx
+msgid "No suites to show here. The test-first check reads them from tdd.suites in the project's project.json."
+msgstr "Тут немає наборів тестів для показу. Перевірка «спершу тести» читає їх із tdd.suites у project.json проєкту."
 
 #: src/components/SessionControls.tsx
 msgid "No swarmery link mod reports on this session, so it cannot be steered from the dashboard."
@@ -3658,6 +3724,10 @@ msgstr "проєкт"
 msgid "Project and phase settings"
 msgstr "Налаштування проєкту й фази"
 
+#: src/components/quality/QualitySourceChip.tsx
+msgid "project floor"
+msgstr "мінімум проєкту"
+
 #: src/components/ProjectActions.tsx
 msgid "project is outside SWARMERY_ONBOARD_ROOTS — detach is fenced to the allow-list"
 msgstr "проєкт поза SWARMERY_ONBOARD_ROOTS — від’єднання обмежене списком дозволених"
@@ -3735,6 +3805,22 @@ msgstr "Пушить <0>{taskBranch}</0> в <1>origin</1>, відкриває п
 #: src/workspace/task/TaskActions.tsx
 msgid "put the card back in the Inbox"
 msgstr "повернути картку у Вхідних"
+
+#: src/components/quality/QualityGatesBanner.tsx
+msgid "quality gates"
+msgstr "перевірки якості"
+
+#: src/components/quality/QualityGatesBanner.tsx
+msgid "Quality gates are off"
+msgstr "Перевірки якості вимкнено"
+
+#: src/components/quality/QualityTab.tsx
+msgid "Quality level"
+msgstr "Рівень якості"
+
+#: src/components/quality/QualityTab.tsx
+msgid "quality…"
+msgstr "якість…"
 
 #: src/components/place/DecisionCard.tsx
 #: src/components/place/StateGlyph.tsx
@@ -3817,6 +3903,14 @@ msgstr "Докладніше →"
 #: src/components/ProjectPlugins.tsx
 msgid "read-only — daemon started without SWARMERY_ONBOARD_ROOTS"
 msgstr "лише читання — демон запущено без SWARMERY_ONBOARD_ROOTS"
+
+#: src/components/quality/QualityTab.tsx
+msgid "read-only — edit in .claude/project.json (tdd.suites)"
+msgstr "лише читання — редагуйте в .claude/project.json (tdd.suites)"
+
+#: src/components/quality/QualityTab.tsx
+msgid "read-only — set on Settings → This machine. Off forces every phase of every project to level off."
+msgstr "лише читання — задається в Налаштування → Ця машина. off примусово ставить рівень off кожній фазі кожного проєкту."
 
 #: src/components/ConnectorsSection.tsx
 msgid "read-only · from <0>claude mcp list</0> on the default Claude account · project- and local-scope servers configured in your repos are not listed (the daemon reads from its own working directory)"
@@ -4212,6 +4306,7 @@ msgstr "запуски"
 #: src/components/PermissionPresets.tsx
 #: src/components/PluginConfigModal.tsx
 #: src/components/ProjectActions.tsx
+#: src/components/quality/QualityTab.tsx
 msgid "save"
 msgstr "зберегти"
 
@@ -4228,12 +4323,21 @@ msgstr "збереження документа не вдалося: {status}"
 msgid "save failed: {status}"
 msgstr "збереження не вдалося: {status}"
 
+#: src/components/quality/QualityTab.tsx
+msgid "save quality level"
+msgstr "зберегти рівень якості"
+
 #: src/components/VcsSignInDialog.tsx
 msgid "Save token"
 msgstr "Зберегти токен"
 
+#: src/components/quality/QualityTab.tsx
+msgid "saved to .claude/project.json"
+msgstr "збережено в .claude/project.json"
+
 #: src/components/AccountSelector.tsx
 #: src/components/PermissionPresets.tsx
+#: src/components/quality/QualityTab.tsx
 msgid "saving…"
 msgstr "збереження…"
 
@@ -4399,6 +4503,10 @@ msgstr "задано"
 #: src/api.ts
 msgid "set account failed: {status}"
 msgstr "зміна акаунта не вдалася: {status}"
+
+#: src/components/quality/QualitySourceChip.tsx
+msgid "set by the phase doc's Quality row"
+msgstr "задано рядком Quality в документі фази"
 
 #: src/api.ts
 msgid "set preset failed: {status}"
@@ -4650,6 +4758,7 @@ msgstr "Зупинено вами"
 msgid "stopping…"
 msgstr "зупинка…"
 
+#: src/components/quality/QualitySourceChip.tsx
 #: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolChangeLog.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
@@ -4706,6 +4815,10 @@ msgstr "Swarm"
 #: src/components/Sidebar.tsx
 msgid "swarmery home"
 msgstr "головна swarmery"
+
+#: src/components/quality/QualityGatesBanner.tsx
+msgid "SWARMERY_QUALITY_GATES is off on this daemon: every phase runs at level off, whatever its project or doc says. Turn it back on in Settings → This machine."
+msgstr "SWARMERY_QUALITY_GATES вимкнено на цьому демоні: кожна фаза працює на рівні off, хоч би що казали її проєкт чи документ. Увімкніть знову в Налаштування → Ця машина."
 
 #: src/workspace/ProjectSwitcher.tsx
 msgid "switch project"
@@ -4806,6 +4919,14 @@ msgstr "термінал"
 msgid "Terminal"
 msgstr "Термінал"
 
+#: src/components/quality/QualityTab.tsx
+msgid "Test suites"
+msgstr "Набори тестів"
+
+#: src/components/quality/QualityTab.tsx
+msgid "test-writer"
+msgstr "автор тестів"
+
 #: src/main.tsx
 msgid "That link does not point anywhere in this dashboard."
 msgstr "Це посилання не веде нікуди в цьому дашборді."
@@ -4850,6 +4971,10 @@ msgstr "Ліміт паралельних запусків (за умовчан�
 #: src/terminal/closeReason.ts
 msgid "The daemon could not start a shell here."
 msgstr "Демон не зміг запустити тут shell."
+
+#: src/components/quality/QualitySourceChip.tsx
+msgid "the daemon's kill switch SWARMERY_QUALITY_GATES is off"
+msgstr "аварійний вимикач демона SWARMERY_QUALITY_GATES вимкнено"
 
 #: src/workspace/boardModel.ts
 msgid "The dispatcher picks cards up from here in priority order."
@@ -4906,6 +5031,10 @@ msgstr "попередній запуск завершився з помилко
 #: src/api.ts
 msgid "the probe needs more fields filled in first"
 msgstr "спершу заповніть більше полів для перевірки"
+
+#: src/components/quality/QualitySourceChip.tsx
+msgid "the project's quality level is a floor no phase goes below"
+msgstr "рівень якості проєкту — мінімум, нижче якого жодна фаза не опускається"
 
 #: src/components/DiffView.tsx
 msgid "the run branch carries no commits ahead of its start point — the agent changed nothing"
@@ -5174,6 +5303,10 @@ msgstr "тип"
 #: src/lib/docFigures.tsx
 msgid "UI screen"
 msgstr "UI-екран"
+
+#: src/components/quality/QualityTab.tsx
+msgid "unknown"
+msgstr "невідомо"
 
 #: src/lib/sessionsView.ts
 msgid "unknown day"

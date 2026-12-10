@@ -725,7 +725,17 @@ export interface HealthResponse {
    * Additive optional: absent when talking to a daemon older than the field.
    */
   autoModeClassifier?: HealthAutoMode;
+  /**
+   * The proportional quality gates' kill switch (SWARMERY_QUALITY_GATES): `off`
+   * forces every phase's effective quality level to off. Read live per probe.
+   * Additive optional: absent from a daemon older than the field — treat as
+   * unknown, never as `off`.
+   */
+  qualityGates?: QualityGatesState;
 }
+
+/** /api/health qualityGates. */
+export type QualityGatesState = 'on' | 'off';
 
 /** Go: healthAutoMode — `autoModeClassifier` of GET /api/health. */
 export interface HealthAutoMode {
@@ -4163,7 +4173,10 @@ export interface RunEvent {
   id: number;
   /** The resumed session — the same uuid as the run's own, for cross-linking. */
   sessionUuid: string;
-  kind: 'continuation' | 'blocked' | 'partial' | 'done';
+  /** `criteria_tampered`: a copy-back restored acceptance criteria the executor
+   *  reworded or deleted (quality standard and up); its detail is
+   *  `{"edits": CriterionEdit[]}`. */
+  kind: 'continuation' | 'blocked' | 'partial' | 'done' | 'criteria_tampered';
   /** 1..2 for `continuation`; 0 otherwise. */
   attempt: number;
   /** The blocked reason, or the message the continuation was sent with. */
@@ -4294,6 +4307,42 @@ export interface TddDetail {
   /** The churn check's edits to tests that existed before the run (quality
    *  standard and up); absent when the check did not run or found nothing. */
   churn?: TddChurnEntry[];
+  /** The remedy — what to do about this verdict, in a sentence or two. Set on
+   *  every fail and error; absent on a pass and on details stamped before it. */
+  fix?: string;
+  /** A hollow finding's 1-based line in `files[0]`; absent otherwise. */
+  line?: number;
+  /** The regex or glob a hollow finding matched (or, for no-assert, looked for
+   *  and did not find); absent otherwise. */
+  pattern?: string;
+}
+
+/** One acceptance-criteria edit a copy-back undid (Go wsingest.CriterionEdit):
+ *  `before` is the lent label, `after` what the executor returned. */
+export interface CriterionEdit {
+  kind: 'reworded' | 'added' | 'deleted';
+  before?: string;
+  after?: string;
+}
+
+/** A phase's effective quality level (Go internal/quality). `auto` never
+ *  reaches a phase: it resolves to standard or strict by the size band. */
+export type QualityLevel = 'off' | 'standard' | 'strict' | 'auto';
+
+/** Where the effective level came from (quality.Source*). */
+export type QualitySource = 'disabled' | 'header' | 'project' | 'auto' | 'default';
+
+/** A review hand-over's cause (review_handovers.cause). */
+export type HandoverCause = 'spec' | 'executor' | 'incomplete' | 'test-writer';
+
+/** cause → count, every cause present even at zero. */
+export type HandoverCounts = Record<HandoverCause, number>;
+
+/** GET /api/reviews/handovers (Go api.handoversDTO). */
+export interface ReviewHandovers {
+  handoversByCause: HandoverCounts;
+  byProject: { projectSlug: string; handoversByCause: HandoverCounts }[];
+  byPlan: { taskId: number; planTitle: string; projectSlug: string; handoversByCause: HandoverCounts }[];
 }
 
 /** One edit to a test that existed before the run. Go: tddcheck.ChurnEntry. */
@@ -4722,6 +4771,14 @@ export interface EpicPhase {
    *  failing tests before the executor. null when that run never ran it. Optional
    *  so fixtures that predate the field still type-check. */
   testWriter?: PhaseTestWriter | null;
+  /** The phase's quality level (proportional quality gates): the doc's
+   *  `**Quality:**` row as written ('' when absent), and the effective level
+   *  its last run resolved at start with where it came from — off / '' for a
+   *  phase that never ran under it. Optional so fixtures that predate the
+   *  fields still type-check; absent reads as off / default. */
+  qualityHeader?: string;
+  qualityLevel?: QualityLevel | '';
+  qualitySource?: QualitySource | '';
   /** THE completion gate's answer (server-side, internal/phasegate): may this phase
    *  be called DONE? Read this instead of comparing checkboxesDone to
    *  checkboxesTotal — the client used to re-derive completion and could therefore
