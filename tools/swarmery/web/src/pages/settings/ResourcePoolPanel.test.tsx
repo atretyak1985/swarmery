@@ -298,6 +298,26 @@ describe('ResourcePoolPanel — refusals', () => {
     await ready();
     expect(screen.getByText('no refusals since the daemon started')).toBeTruthy();
   });
+
+  it('renders a pressure refusal\'s own reason instead of free/requested', async () => {
+    const refusals: PoolRefusal[] = [
+      {
+        at: iso(5),
+        key: 'phaserun:9',
+        kind: 'phase',
+        resource: 'pressure',
+        free: 0,
+        requested: 0,
+        detail: 'machine busy (load 41/24)',
+      },
+    ];
+    api.fetchResourcePool.mockResolvedValue(status({ refusals }));
+    renderPanel();
+    await ready();
+    const row = screen.getByTestId('refusal');
+    expect(within(row).getByText('pressure')).toBeTruthy();
+    expect(within(row).getByTestId('refusal-detail').textContent).toBe('machine busy (load 41/24)');
+  });
 });
 
 describe('ResourcePoolPanel — settings editor', () => {

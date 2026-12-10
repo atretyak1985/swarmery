@@ -123,6 +123,10 @@ type poolRefusalDTO struct {
 	Resource  string `json:"resource"`
 	Free      int    `json:"free"`
 	Requested int    `json:"requested"`
+	// Detail is the pressure hook's own reason ("machine busy (load
+	// 41/24)"), carried verbatim; empty for a sessions/workers/memory
+	// refusal, whose Free/Requested numbers already say everything.
+	Detail string `json:"detail,omitempty"`
 }
 
 type resourcePoolDTO struct {
@@ -223,7 +227,7 @@ func resourcePoolStatus(slots *runcore.Slots) resourcePoolDTO {
 	}
 	for _, r := range u.Refusals {
 		out.Refusals = append(out.Refusals, poolRefusalDTO{At: r.At.UTC().Format(time.RFC3339), Key: r.Key,
-			Kind: r.Kind, Resource: r.Resource, Free: r.Free, Requested: r.Requested})
+			Kind: r.Kind, Resource: r.Resource, Free: r.Free, Requested: r.Requested, Detail: r.Detail})
 	}
 	if res := poolSettings; res != nil {
 		out.Warnings = append(out.Warnings, res.Effective().Warnings...)

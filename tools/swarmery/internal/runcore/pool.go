@@ -167,6 +167,10 @@ type Refusal struct {
 	Resource  string    `json:"resource"`
 	Free      int       `json:"free"`
 	Requested int       `json:"requested"`
+	// Detail is a human-readable reason, carried verbatim from the pressure
+	// hook ("machine busy (load 41/24)"). Empty for sessions/workers/memory
+	// refusals, whose Free/Requested numbers already say everything.
+	Detail string `json:"detail,omitempty"`
 }
 
 // Usage is the pool at one instant: the limits in force, what is reserved
@@ -383,6 +387,27 @@ func (s *Slots) BindUUID(key, uuid string) bool {
 	return true
 }
 
+// SetPressure installs the admission's machine-health gate (phase-5
+// pressure-gate): fn is called once per admission that counts against the
+// session cap (req.CountsCap), under the pool mutex — same contract as
+// SetLimits — and must be cheap and must not call back into this Slots.
+//
+// fn answers whether the machine has room for one more session right now;
+// reason is the human-readable refusal ("machine busy (load 41/24)"), shown
+// verbatim on the refusal (Refusal.Detail, NoSlotError.Detail); free and want
+// are its evidence numbers (e.g. available RAM vs the floor), 0 when the
+// refusal is about load rather than memory. A nil fn (the default) means no
+// pressure gate at all, so a pool nobody wires one into behaves exactly as it
+// did before this existed. Failing open on a stale or missing host sample,
+// and the admit-again hysteresis at the load boundary, are fn's own job
+// (NewPressureGate) — the pool only asks the question and acts on the
+// answer.
+func (s *Slots) SetPressure(fn func() (ok bool, reason string, free, want int)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pressure = fn
+}
+
 // SetLedger installs the durable reservation ledger. Set it once, at start-up,
 // before any engine admits or adopts: from then on every grant is written down at
 // admission and closed at release, and Adopt rebuilds a survivor from its open
@@ -508,6 +533,22 @@ func (s *Slots) reserveLocked(req Request, lim Limits) (*slot, error) {
 		return nil, ErrBusy
 	}
 	req.Share = req.Share.clamped()
+	// The pressure gate only governs admissions that count against the
+	// session cap: a derived or unpooled grant reserves nothing extra on the
+	// machine, so it has nothing to refuse.
+	if req.CountsCap && s.pressure != nil {
+		if ok, reason, free, want := s.pressure(); !ok {
+			e := &NoSlotError{
+				Max: lim.MaxSessions, Holders: s.snapshotLocked(),
+				Resource: "pressure", Free: free, Requested: want, Detail: reason,
+			}
+			s.recordRefusalLocked(Refusal{
+				At: time.Now(), Key: req.Key, Kind: req.Kind,
+				Resource: e.Resource, Free: e.Free, Requested: e.Requested, Detail: reason,
+			})
+			return nil, e
+		}
+	}
 	if sh, short := s.shortLocked(req, lim); short {
 		e := &NoSlotError{
 			Max:       lim.MaxSessions,

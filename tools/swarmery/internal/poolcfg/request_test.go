@@ -13,11 +13,13 @@ import (
 // engine asks the pool for, and what the pool reads at every admission.
 
 // With nothing stored and no env, every kind inherits the default share and is
-// told exactly the landed per-session budget — 16 CPUs / 48 GB, four sessions:
-// 3 workers, 9216 MB, 30m. With lease.enabled defaulting to true (Phase 4,
-// heavy-command-lease), the default/phase/verify kinds no longer RESERVE that
-// worker share at admission — the lease hands workers out at run time instead
-// — while BudgetWorkers (what the session is told) is unchanged.
+// told exactly the landed per-session budget — 16 CPUs / 48 GB. With
+// lease.enabled defaulting to true (Phase 4, heavy-command-lease) the built-in
+// session cap is LeaseDefaultMaxSessions (6, phase-5-pressure-gate), so the
+// inherited share is max(1, 14/6) = 2 workers, 36864/6 = 6144 MB, 30m. The
+// default/phase/verify kinds no longer RESERVE that worker share at admission
+// — the lease hands workers out at run time instead — while BudgetWorkers
+// (what the session is told) is unchanged.
 func TestRequestEveryKindDefaults(t *testing.T) {
 	snap := poolcfg.Resolve(m16x48, nil, nil)
 	for _, kind := range poolcfg.Kinds {
@@ -26,7 +28,7 @@ func TestRequestEveryKindDefaults(t *testing.T) {
 			// Workers: the inherited default share, except for tdd, whose built-in
 			// default is one worker because its suite runs alone
 			// (poolcfg.kindWorkerDefaults). Memory is inherited by every kind.
-			workers := 3
+			workers := 2
 			if kind == poolcfg.KindTDD {
 				workers = 1
 			}
@@ -35,8 +37,8 @@ func TestRequestEveryKindDefaults(t *testing.T) {
 				shareWorkers = 0
 			}
 			want := runcore.Request{
-				Kind: kind, Share: runcore.Share{Workers: shareWorkers, MemMB: 9216}, CountsCap: true,
-				BudgetWorkers: workers, BudgetMemMB: 9216, CmdTimeout: 30 * time.Minute,
+				Kind: kind, Share: runcore.Share{Workers: shareWorkers, MemMB: 6144}, CountsCap: true,
+				BudgetWorkers: workers, BudgetMemMB: 6144, CmdTimeout: 30 * time.Minute,
 				Source: "profile:" + kind,
 			}
 			assertRequest(t, req, want)
@@ -69,8 +71,8 @@ func TestRequestStoredProfilesAndFloor(t *testing.T) {
 	// A kind with nothing stored still inherits the default share; verify is
 	// also lease-managed, so its share reserves 0 workers.
 	assertRequest(t, snap.Request(poolcfg.KindVerify, nil), runcore.Request{
-		Kind: poolcfg.KindVerify, Share: runcore.Share{Workers: 0, MemMB: 9216}, CountsCap: true,
-		BudgetWorkers: 3, BudgetMemMB: 9216, CmdTimeout: 30 * time.Minute,
+		Kind: poolcfg.KindVerify, Share: runcore.Share{Workers: 0, MemMB: 6144}, CountsCap: true,
+		BudgetWorkers: 2, BudgetMemMB: 6144, CmdTimeout: 30 * time.Minute,
 		Source: "profile:verify",
 	})
 	// "" is the default kind; an unknown kind keeps its name and draws the
@@ -79,7 +81,7 @@ func TestRequestStoredProfilesAndFloor(t *testing.T) {
 	if req := snap.Request("", nil); req.Kind != poolcfg.KindDefault || req.Source != "profile:default" {
 		t.Errorf(`Request("") = kind %q source %q, want default`, req.Kind, req.Source)
 	}
-	if req := snap.Request("routine", nil); req.Kind != "routine" || req.Share != (runcore.Share{Workers: 3, MemMB: 9216}) {
+	if req := snap.Request("routine", nil); req.Kind != "routine" || req.Share != (runcore.Share{Workers: 2, MemMB: 6144}) {
 		t.Errorf(`Request("routine") = %+v, want kind routine with the default share`, req)
 	}
 }
@@ -127,8 +129,8 @@ func TestRequestWorkersOff(t *testing.T) {
 		if req.Share.Workers != 0 || req.BudgetWorkers != 0 {
 			t.Errorf("%s: workers %d / budget %d, want 0/0 with the rule off", kind, req.Share.Workers, req.BudgetWorkers)
 		}
-		if req.Share.MemMB != 9216 || req.BudgetMemMB != 9216 {
-			t.Errorf("%s: memory %d / budget %d, want 9216/9216", kind, req.Share.MemMB, req.BudgetMemMB)
+		if req.Share.MemMB != 6144 || req.BudgetMemMB != 6144 {
+			t.Errorf("%s: memory %d / budget %d, want 6144/6144", kind, req.Share.MemMB, req.BudgetMemMB)
 		}
 	}
 	req := snap.Request(poolcfg.KindPhase, &over)
@@ -181,10 +183,12 @@ func TestRequestCmdTimeout(t *testing.T) {
 // Limits is the snapshot in runcore's shape.
 // DefaultShare.Workers is 0 with lease.enabled defaulting to true (Phase 4,
 // heavy-command-lease): the default kind is lease-managed, so TryAcquire and
-// a ledger-less Adopt reserve no worker share for it either.
+// a ledger-less Adopt reserve no worker share for it either. MaxSessions is
+// LeaseDefaultMaxSessions (6, phase-5-pressure-gate) with the lease on and
+// nothing stored.
 func TestLimits(t *testing.T) {
 	got := poolcfg.Resolve(m16x48, nil, nil).Limits()
-	want := runcore.Limits{MaxSessions: 4, Workers: 14, MemMB: 36864, DefaultShare: runcore.Share{Workers: 0, MemMB: 9216}}
+	want := runcore.Limits{MaxSessions: 6, Workers: 14, MemMB: 36864, DefaultShare: runcore.Share{Workers: 0, MemMB: 6144}}
 	if got != want {
 		t.Errorf("Limits = %+v, want %+v", got, want)
 	}
@@ -288,11 +292,13 @@ func assertRequest(t *testing.T, got, want runcore.Request) {
 	}
 }
 
-// landedMaxRuns is SWARMERY_MAX_RUNS as runcore reads it: a positive integer,
-// else DefaultMaxRuns.
+// landedMaxRuns is sessions.max as poolcfg resolves it with nothing stored: a
+// positive SWARMERY_MAX_RUNS wins, else LeaseDefaultMaxSessions — the
+// phase-5-pressure-gate built-in default while lease.enabled is on (its
+// zero-value default).
 func landedMaxRuns(raw string) int {
 	if n, err := strconv.Atoi(raw); err == nil && n > 0 {
 		return n
 	}
-	return runcore.DefaultMaxRuns
+	return poolcfg.LeaseDefaultMaxSessions
 }

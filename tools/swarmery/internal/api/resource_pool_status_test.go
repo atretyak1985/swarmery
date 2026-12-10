@@ -86,8 +86,11 @@ func TestResourcePoolStatusPayload(t *testing.T) {
 	if got.Limits != (poolLimitsDTO{MaxSessions: lim.MaxSessions, Workers: lim.Workers, MemMB: lim.MemMB}) {
 		t.Errorf("limits = %+v, want %+v", got.Limits, lim)
 	}
-	if got.Sessions != (poolSessionsDTO{Limit: 4, Reserved: 2, Free: 2}) {
-		t.Errorf("sessions = %+v, want 4 / 2 reserved / 2 free", got.Sessions)
+	// lim.MaxSessions is 6, not runcore.DefaultMaxRuns (4): lease.enabled
+	// defaults to true (Phase 4), which raises poolcfg's built-in session cap
+	// (phase-5-pressure-gate, LeaseDefaultMaxSessions).
+	if got.Sessions != (poolSessionsDTO{Limit: lim.MaxSessions, Reserved: 2, Free: lim.MaxSessions - 2}) {
+		t.Errorf("sessions = %+v, want %d / 2 reserved / %d free", got.Sessions, lim.MaxSessions, lim.MaxSessions-2)
 	}
 	// phase is lease-managed (Phase 4, heavy-command-lease): both grants'
 	// reserved worker share is 0 regardless of what either asked for — derive

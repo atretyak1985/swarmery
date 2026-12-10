@@ -353,9 +353,12 @@ func TestResourcePoolSettingsLog(t *testing.T) {
 		}
 	}
 	newest := all[0]
+	// The built-in default is 6, not 4 (LeaseDefaultMaxSessions,
+	// phase-5-pressure-gate): lease.enabled defaults to true and nothing
+	// here stores it false.
 	if newest.Key != poolcfg.KeySessionsMax || newest.OldValue == nil || *newest.OldValue != "5" || newest.NewValue != nil ||
-		newest.OldEffective != "5" || newest.NewEffective != "4" || newest.Origin != poolcfg.OriginAPI || newest.ChangedAt == "" {
-		t.Errorf("newest = %+v, want the reset 5 → default 4 by api", newest)
+		newest.OldEffective != "5" || newest.NewEffective != "6" || newest.Origin != poolcfg.OriginAPI || newest.ChangedAt == "" {
+		t.Errorf("newest = %+v, want the reset 5 → default 6 by api", newest)
 	}
 	if oldest := all[3]; oldest.OldValue != nil || oldest.NewValue == nil || *oldest.NewValue != "2" {
 		t.Errorf("oldest = %+v, want unset → 2", oldest)
@@ -376,7 +379,11 @@ func TestResourcePoolSettingsLog(t *testing.T) {
 }
 
 func TestResourcePoolRecommended(t *testing.T) {
-	env := map[string]string{poolcfg.EnvMaxRuns: "3"}
+	// lease.enabled defaults to true (Phase 4): the preset sizes sessions.max
+	// from the machine's RAM (phase-5-pressure-gate), ignoring
+	// SWARMERY_MAX_RUNS entirely — clamp(floor(12288/4096), 2, 10) = 3 on
+	// poolTestMachine, independent of the env cap below.
+	env := map[string]string{poolcfg.EnvMaxRuns: "2"}
 	srv, _, session := poolServer(t, env)
 
 	status, body := poolDo(t, srv, session, http.MethodGet, "/api/resource-pool/settings/recommended", "")
@@ -385,14 +392,16 @@ func TestResourcePoolRecommended(t *testing.T) {
 	}
 	rec := poolDecode[resourceRecommendedDTO](t, body)
 	want := poolcfg.Recommend(poolTestMachine, poolcfg.Resolve(poolTestMachine, nil, func(k string) string { return env[k] }))
-	if len(rec.Values) != len(want) || rec.Values[poolcfg.KeySessionsMax] != "4" {
+	if len(rec.Values) != len(want) || rec.Values[poolcfg.KeySessionsMax] != "3" {
 		t.Fatalf("values = %v, want %v", rec.Values, want)
 	}
 	differs := map[string]bool{}
 	for _, k := range rec.Differs {
 		differs[k] = true
 	}
-	// Env cap 3 → preset 4; the orchestrator share drops from 2 to 0.
+	// Env cap 2 → preset 3 (RAM-derived); the orchestrator share, inherited
+	// from the default profile with nothing stored, drops from 3 to the
+	// preset's explicit 0.
 	for _, k := range []string{poolcfg.KeySessionsMax, poolcfg.ProfileWorkersKey(poolcfg.KindOrchestrator)} {
 		if !differs[k] {
 			t.Errorf("differs %v lacks %s", rec.Differs, k)

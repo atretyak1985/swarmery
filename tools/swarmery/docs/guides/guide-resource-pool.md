@@ -46,13 +46,16 @@ memory in MB; `off` switches that rule off where it is accepted.
 
 | Key | Environment variable | Built-in default | Bounds | Unit | Meaning |
 |---|---|---|---|---|---|
-| `sessions.max` | `SWARMERY_MAX_RUNS` | `4` | 1–64 | sessions | How many sessions the pool admits at once. |
+| `sessions.max` | `SWARMERY_MAX_RUNS` | `4`, or `6` while `lease.enabled` is on | 1–64 | sessions | How many sessions the pool admits at once. |
 | `pool.workers` | `SWARMERY_POOL_WORKERS` | `max(1, CPUs − 2)`, lifted to `share × sessions.max` when the default share asks for more | 1–CPUs | workers | Test workers all pooled sessions may reserve together. |
 | `pool.mem_mb` | `SWARMERY_POOL_MEM_MB` | `floor(RAM × 0.75)`, lifted to `share × sessions.max` the same way; off when RAM cannot be read | 512–RAM | MB | Memory all pooled sessions may reserve together. |
 | `cmd.timeout` | `SWARMERY_CMD_TIMEOUT` | `30m` | `1m`–`24h`, or `off` | duration | Wall-clock limit of one test or build command inside a session. |
 | `override.max_workers` | — | `pool.workers` | 1–CPUs | workers | The most workers a phase document may ask for. |
 | `override.max_mem_mb` | — | `pool.mem_mb` | 512–RAM | MB | The most memory a phase document may ask for. |
-| `lease.enabled` | `SWARMERY_LEASE_ENABLED` | `true` | `false`–`true` | bool | While true, the default/phase/verify kinds reserve 0 workers at admission and draw them from the heavy-command lease (`POST /api/lease/acquire`) while a command actually runs instead; false restores the pre-Phase-4 behaviour of reserving the full share up front. The `tdd` kind always reserves its worker regardless. |
+| `lease.enabled` | `SWARMERY_LEASE_ENABLED` | `true` | `false`–`true` | bool | While true, the default/phase/verify kinds reserve 0 workers at admission and draw them from the heavy-command lease (`POST /api/lease/acquire`) while a command actually runs instead; false restores the pre-Phase-4 behaviour of reserving the full share up front. The `tdd` kind always reserves its worker regardless. Also raises the built-in `sessions.max` default to `6` (phase-5-pressure-gate), since admission now also checks the pressure gate below before it checks the fixed limits. |
+| `pressure.enabled` | `SWARMERY_PRESSURE_ENABLED` | `true` | `false`–`true` | bool | While true, admission also checks the machine's real load and free memory (below) before a session starts, beside the fixed sessions/workers/memory limits above. |
+| `pressure.load_factor` | `SWARMERY_PRESSURE_LOAD_FACTOR` | `1.5` | `0.5`–`4` | factor | Admission refuses while the 1-minute load average is above `load_factor × CPUs`. Once refused for load, admission resumes only once load has fallen to `0.9 × load_factor × CPUs` — a little hysteresis so admission does not flap right at the edge. |
+| `pressure.min_free_mb` | `SWARMERY_PRESSURE_MIN_FREE_MB` | `4096` | 0–RAM | MB | Admission refuses while the machine's free RAM is below this floor. |
 | `profile.default.workers` | `SWARMERY_TEST_WORKERS` | `max(1, floor(pool / sessions.max))`, where pool is a set `pool.workers`, else `max(1, CPUs − 2)` | 1–CPUs, or `off` | workers | Worker share of a board task run, and of every kind without its own value. `off` switches the worker rule off for every kind. |
 | `profile.default.mem_mb` | `SWARMERY_SESSION_MEM_MB` | `max(1, floor(pool / sessions.max))`, where pool is a set `pool.mem_mb`, else `floor(RAM × 0.75)` | 256–RAM, or `off` | MB | Memory share of a board task run, and of every kind without its own value. `off` switches the memory rule off for every kind. |
 | `profile.phase.workers` | — | `profile.default.workers` | 1–CPUs | workers | Worker share of a phase run and of a whole-plan run that executes phases itself. |
@@ -104,7 +107,8 @@ the moment you apply it** — nothing in it is a constant shipped with the daemo
 The tab lists the keys whose value in force would change before you confirm.
 
 With `cap` = `SWARMERY_MAX_RUNS` (else `4`; a stored `sessions.max` is ignored, so
-applying the preset twice gives the same values):
+applying the preset twice gives the same values), **while `lease.enabled` is off, or
+RAM cannot be read**:
 
 | Key | Preset value |
 |---|---|
@@ -119,6 +123,14 @@ applying the preset twice gives the same values):
 | `profile.verify.mem_mb` | `max(1, floor(pool.mem_mb / cap))` |
 | `profile.tdd.workers` | `1` — its suite runs alone, whatever the machine |
 | `profile.tdd.mem_mb` | `max(1, floor(pool.mem_mb / cap))` |
+
+**While `lease.enabled` is on and RAM is known** (the default, phase-5-pressure-gate),
+`sessions.max` instead scales off the machine's memory pool, since admission now
+also checks the pressure gate before any of these fixed shares: `sessions.max =
+clamp(floor(pool.mem_mb / 4096), 2, 10)` — 9 on 16 CPUs / 48 GB. The worker formulas
+above are unchanged (the lease zeroes the heavy kinds' reservation at admission
+regardless of what is stored); every memory profile key becomes the equal share
+`floor(pool.mem_mb / sessions.max)`, with no `1024` MB carve-out for the light kinds.
 
 Every value is clamped into its key's bounds. When the machine's RAM cannot be read
 the memory keys are left out.
@@ -171,13 +183,22 @@ A refused phase, plan or re-verification run answers `409` with code
 
 | Field | Meaning |
 |---|---|
-| `resource` | `sessions`, `workers` or `memory` |
-| `limit` | that resource's limit, in its unit |
-| `reserved` | how much of it is reserved now |
-| `free` | `max(0, limit − reserved)` |
-| `requested` | how much this run asked for |
+| `resource` | `sessions`, `workers`, `memory`, or `pressure` (the machine is too busy right now — see below) |
+| `limit` | that resource's limit, in its unit; unused for `pressure` |
+| `reserved` | how much of it is reserved now; unused for `pressure` |
+| `free` | `max(0, limit − reserved)`; for `pressure` it is the machine's free RAM in MB, only when the refusal was about memory (0 for a load refusal) |
+| `requested` | how much this run asked for; for `pressure` it is `pressure.min_free_mb`, only when the refusal was about memory |
 | `max` | the session cap in force, whichever resource was short |
 | `holders` | the sessions holding the pool, each with `engine`, `id`, `since`, `uuid`, `kind`, `workers` and `memMb` |
+
+**The pressure gate.** Beside the three fixed limits above, admission also checks the
+machine's real load and free memory right now (`pressure.enabled`, on by default):
+refused when the 1-minute load average is above `pressure.load_factor × CPUs`, or
+free RAM is below `pressure.min_free_mb`. The refusal reads "machine busy (load
+41/24)" or "machine busy (…MB free, need …MB)". A stale or missing host reading
+fails open — admits — rather than blocking real work on a technicality, and once
+refused for load the gate stays tripped until load falls to `0.9 ×
+pressure.load_factor × CPUs`, so admission does not flap right at the edge.
 
 Who tries again: the board dispatcher leaves the card where it is and retries on
 its next pass; a whole-plan run in orchestrate mode tries the phase again on its

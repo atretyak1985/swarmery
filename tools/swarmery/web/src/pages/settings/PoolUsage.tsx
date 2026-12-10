@@ -248,8 +248,8 @@ function RefusalsTable({ refusals }: { refusals: PoolRefusal[] }): JSX.Element {
             <td className={TD}>{r.kind}</td>
             <td className={`${TD} break-all`}>{r.key}</td>
             <td className={TD}>{r.resource}</td>
-            <td className={TD}>
-              {String(r.free)} / {String(r.requested)}
+            <td className={TD} data-testid="refusal-detail">
+              {r.detail !== undefined && r.detail !== '' ? r.detail : `${String(r.free)} / ${String(r.requested)}`}
             </td>
           </tr>
         ))}

@@ -38,6 +38,9 @@ var precedence = map[string]precedenceCase{
 	"profile.planning.mem_mb":      {"512", "512", "", ""},
 	"profile.tdd.workers":          {"2", "2", "", ""},
 	"profile.tdd.mem_mb":           {"2048", "2048", "", ""},
+	"pressure.enabled":             {"false", "false", "false", "false"},
+	"pressure.load_factor":         {"2", "2", "3", "3"},
+	"pressure.min_free_mb":         {"2048", "2048", "8192", "8192"},
 }
 
 // TestPrecedencePerKey: for every key, stored beats env, env beats default,
@@ -178,8 +181,12 @@ func TestCompatibilityEnvForms(t *testing.T) {
 			s := poolcfg.Resolve(poolcfg.Machine{NumCPU: 16, RAMMB: ram}, nil, envOf(f))
 			runs := s.MaxSessions
 			b := runcore.ResolveSessionBudget(envOf(f), 16, runs, ram)
-			if f["SWARMERY_MAX_RUNS"] == "junk" && runs != runcore.DefaultMaxRuns {
-				t.Errorf("%v: MaxSessions %d, want runcore default %d", f, runs, runcore.DefaultMaxRuns)
+			// An unusable SWARMERY_MAX_RUNS falls back to poolcfg's own built-in
+			// default, not runcore.DefaultMaxRuns directly: with lease.enabled on
+			// by default (nothing in these forms touches it) that is
+			// LeaseDefaultMaxSessions (phase-5-pressure-gate), not runcore's 4.
+			if f["SWARMERY_MAX_RUNS"] == "junk" && runs != poolcfg.LeaseDefaultMaxSessions {
+				t.Errorf("%v: MaxSessions %d, want poolcfg default %d", f, runs, poolcfg.LeaseDefaultMaxSessions)
 			}
 			if got := s.Share("default").Workers; got != b.Workers {
 				t.Errorf("ram=%d %v: workers %d, runcore %d", ram, f, got, b.Workers)
@@ -212,15 +219,16 @@ func hasWarning(s poolcfg.Snapshot, sub string) bool {
 	return false
 }
 
-// TestFixedRows: the five rows the phase doc names.
+// TestFixedRows: the five rows the phase doc names, on the lease-on built-in
+// session cap (LeaseDefaultMaxSessions = 6, phase-5-pressure-gate).
 func TestFixedRows(t *testing.T) {
 	t.Run("16 cpu / 48 GB", func(t *testing.T) {
 		s := poolcfg.Resolve(m16x48, nil, nil)
-		if s.MaxSessions != 4 || s.PoolWorkers != 14 || s.PoolMemMB != 36864 {
-			t.Errorf("cap/pool = %d / %d / %d, want 4 / 14 / 36864", s.MaxSessions, s.PoolWorkers, s.PoolMemMB)
+		if s.MaxSessions != 6 || s.PoolWorkers != 14 || s.PoolMemMB != 36864 {
+			t.Errorf("cap/pool = %d / %d / %d, want 6 / 14 / 36864", s.MaxSessions, s.PoolWorkers, s.PoolMemMB)
 		}
-		if d := s.Share("default"); d.Workers != 3 || d.MemMB != 9216 {
-			t.Errorf("share = %+v, want 3 / 9216", d)
+		if d := s.Share("default"); d.Workers != 2 || d.MemMB != 6144 {
+			t.Errorf("share = %+v, want 2 / 6144", d)
 		}
 		if len(s.Warnings) != 0 {
 			t.Errorf("warnings = %v, want none", s.Warnings)
@@ -231,38 +239,42 @@ func TestFixedRows(t *testing.T) {
 	})
 	t.Run("4 cpu", func(t *testing.T) {
 		s := poolcfg.Resolve(m4x16, nil, nil)
-		if s.Share("default").Workers != 1 || s.PoolWorkers != 4 {
-			t.Errorf("share/pool = %d / %d, want 1 / 4", s.Share("default").Workers, s.PoolWorkers)
+		// base pool.workers is max(1, 4−2)=2; the share (max(1, 2/6)=1) × 6
+		// sessions lifts the pool to 6 above the 4 CPUs — the same
+		// compatibility floor TestFixedRows always exercised, just with a
+		// bigger built-in session count now that the lease is on by default.
+		if s.Share("default").Workers != 1 || s.PoolWorkers != 6 {
+			t.Errorf("share/pool = %d / %d, want 1 / 6", s.Share("default").Workers, s.PoolWorkers)
 		}
-		if len(s.Warnings) != 0 {
-			t.Errorf("warnings = %v, want none (pool 4 = 4 CPUs)", s.Warnings)
+		if !hasWarning(s, "worker pool lifted to 6") {
+			t.Errorf("warnings = %v, want the floor warning", s.Warnings)
 		}
 	})
 	t.Run("SWARMERY_TEST_WORKERS=8 on 16 cpu", func(t *testing.T) {
 		s := poolcfg.Resolve(m16x48, nil, envOf(map[string]string{"SWARMERY_TEST_WORKERS": "8"}))
-		if s.Share("default").Workers != 8 || s.PoolWorkers != 32 {
-			t.Errorf("share/pool = %d / %d, want 8 / 32", s.Share("default").Workers, s.PoolWorkers)
+		if s.Share("default").Workers != 8 || s.PoolWorkers != 48 {
+			t.Errorf("share/pool = %d / %d, want 8 / 48", s.Share("default").Workers, s.PoolWorkers)
 		}
-		if !hasWarning(s, "worker pool lifted to 32") {
+		if !hasWarning(s, "worker pool lifted to 48") {
 			t.Errorf("warnings = %v, want the floor warning", s.Warnings)
 		}
 	})
 	t.Run("stored pool.workers=10", func(t *testing.T) {
 		s := poolcfg.Resolve(m16x48, map[string]string{"pool.workers": "10"}, nil)
-		if s.Share("default").Workers != 2 || s.PoolWorkers != 10 {
-			t.Errorf("share/pool = %d / %d, want 2 / 10", s.Share("default").Workers, s.PoolWorkers)
+		if s.Share("default").Workers != 1 || s.PoolWorkers != 10 {
+			t.Errorf("share/pool = %d / %d, want 1 / 10", s.Share("default").Workers, s.PoolWorkers)
 		}
 	})
 	t.Run("memory floor above RAM", func(t *testing.T) {
 		s := poolcfg.Resolve(m16x48, map[string]string{"profile.default.mem_mb": "20000"}, nil)
-		if s.PoolMemMB != 80000 || !hasWarning(s, "memory pool lifted to 80000") {
+		if s.PoolMemMB != 120000 || !hasWarning(s, "memory pool lifted to 120000") {
 			t.Errorf("pool mem %d warnings %v", s.PoolMemMB, s.Warnings)
 		}
 	})
 	t.Run("stored pool.mem_mb", func(t *testing.T) {
 		s := poolcfg.Resolve(m16x48, map[string]string{"pool.mem_mb": "20000"}, nil)
-		if s.PoolMemMB != 20000 || s.Share("phase").MemMB != 5000 {
-			t.Errorf("pool %d share %d, want 20000 / 5000", s.PoolMemMB, s.Share("phase").MemMB)
+		if s.PoolMemMB != 20000 || s.Share("phase").MemMB != 3333 {
+			t.Errorf("pool %d share %d, want 20000 / 3333", s.PoolMemMB, s.Share("phase").MemMB)
 		}
 	})
 }
@@ -321,12 +333,15 @@ func TestUnknownRAM(t *testing.T) {
 	if v, _ := s.Value("pool.mem_mb"); v.Effective != "off" || v.Max != fmt.Sprint(4<<20) {
 		t.Errorf("pool.mem_mb value = %+v", v)
 	}
+	// Sessions default to LeaseDefaultMaxSessions (6) with the lease on
+	// regardless of whether RAM is known — only the Recommend() preset
+	// formula itself checks m.ramKnown() before using it.
 	s = poolcfg.Resolve(m, nil, envOf(map[string]string{"SWARMERY_SESSION_MEM_MB": "4096"}))
-	if s.MemOff || s.Share("default").MemMB != 4096 || s.PoolMemMB != 16384 {
+	if s.MemOff || s.Share("default").MemMB != 4096 || s.PoolMemMB != 24576 {
 		t.Errorf("unknown RAM + env share: off=%v share=%d pool=%d", s.MemOff, s.Share("default").MemMB, s.PoolMemMB)
 	}
 	s = poolcfg.Resolve(m, map[string]string{"pool.mem_mb": "8000"}, nil)
-	if s.MemOff || s.Share("default").MemMB != 2000 {
+	if s.MemOff || s.Share("default").MemMB != 1333 {
 		t.Errorf("unknown RAM + stored pool: off=%v share=%d", s.MemOff, s.Share("default").MemMB)
 	}
 }
