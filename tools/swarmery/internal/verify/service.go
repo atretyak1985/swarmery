@@ -144,6 +144,9 @@ func NewService(db *sql.DB, cfg Config, r Runner, trees Trees) *Service {
 	if cfg.DaemonPort <= 0 {
 		cfg.DaemonPort = DefaultDaemonPort
 	}
+	if cfg.MaxRunTimeout <= 0 {
+		cfg.MaxRunTimeout = DefaultMaxRunTimeout
+	}
 	svc := &Service{
 		DB: db, Cfg: cfg, Run: r, Trees: trees,
 		UUID: runcore.NewUUID,
@@ -379,6 +382,10 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 	// the deny list — because the model picks the checks and a list that missed
 	// one would deny it silently. The verdict retry copies this spec, lists and
 	// all, so the resumed session runs under the same scope.
+	// The run's time budget: a phase verifier's is sized from the suites its
+	// executor measured (and doubled after a timeout); a board card's is 0, which
+	// keeps the runner's RunTimeout and a byte-identical prompt.
+	budget := s.budgetFor(t)
 	var allowed []string
 	contract := t.Prompt
 	if cmds, ok := ParseVerifyCommands(t.Prompt); ok {
@@ -388,8 +395,9 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 	spec := RunSpec{
 		// base, not the branch: BuildPrompt's third parameter has always been named
 		// startPoint (prompt.go) — we are finally passing what it asked for.
-		Prompt:       BuildPromptForPort(t.Title, WithFocusHint(contract, t.FocusHint), base, t.Strictness, s.Cfg.DaemonPort),
+		Prompt:       BuildPromptWithBudget(t.Title, WithFocusHint(contract, t.FocusHint), base, t.Strictness, s.Cfg.DaemonPort, budget),
 		AllowedTools: allowed,
+		Timeout:      budget,
 		SessionUUID:  uuid,
 		Cwd:          t.WorktreePath,
 		Model:        model,
@@ -413,7 +421,7 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 	grant, untrack := s.runGrant(t, uuid)
 	defer untrack()
 	spec.Grant = grant
-	s.recordInputs(runID, t.Inputs, spec, base)
+	s.recordInputs(runID, t.Inputs, spec, base, budget)
 	run, rerr := s.Run.Run(ctx, spec)
 	if rerr != nil {
 		// Process never ran (PATH miss/fork failure) → INCONCLUSIVE.
@@ -421,7 +429,11 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 	}
 	if run.TimedOut {
 		// Killed by the hard timeout → INCONCLUSIVE (could not conclude), never FAIL.
-		return s.stampInconclusive(t, runID, treeHash, ClassTimedOut, fmt.Sprintf("killed by the %s hard timeout before it reported a verdict", s.Cfg.RunTimeout))
+		limit := budget
+		if limit <= 0 {
+			limit = s.Cfg.RunTimeout
+		}
+		return s.stampInconclusive(t, runID, treeHash, ClassTimedOut, fmt.Sprintf("killed by the %s hard timeout before it reported a verdict", limit))
 	}
 
 	verdict, reasons := ParseVerdict(run.Output)
@@ -494,6 +506,7 @@ func (s *Service) VerifyPhase(ctx context.Context, req runcore.PhaseVerifyReques
 		StartPoint:   req.StartPoint,
 		Title:        req.Title,
 		Prompt:       req.Prompt,
+		Report:       req.CompletionReport,
 		FocusHint:    req.FocusHint,
 		ProjectPath:  req.ProjectPath,
 		ExtraDenied:  req.ExtraDenied,
@@ -650,15 +663,51 @@ func (s *Service) linkVerifySession(runID int64, uuid string) {
 // prompt's sha256 — and stores it on the run row (migration 0139). A target that
 // carries no inputs (V == 0: every board card) leaves the row's '{}'. Best-effort,
 // like linkVerifySession: a lost record must not stop the grading.
-func (s *Service) recordInputs(runID int64, in runcore.GraderInputs, spec RunSpec, base string) {
+func (s *Service) recordInputs(runID int64, in runcore.GraderInputs, spec RunSpec, base string, budget time.Duration) {
 	if in.V == 0 {
 		return
 	}
 	in.Model, in.DiffBase, in.PromptSHA256 = spec.Model, base, runcore.SHA256Hex(spec.Prompt)
+	in.BudgetSec = int(budget / time.Second)
 	if _, err := s.DB.Exec(
 		`UPDATE verification_runs SET inputs_json=? WHERE id=?`, in.JSON(), runID); err != nil {
 		log.Printf("error: verify: record grader inputs (run %d): %v", runID, err)
 	}
+}
+
+// budgetFor is the hard timeout of a target's verifier run: Budget over the
+// suites its Completion Report measured and the budget of its last timed-out run,
+// for a PHASE target; 0 for anything else, which keeps the runner's RunTimeout.
+func (s *Service) budgetFor(t Target) time.Duration {
+	if kind, _, ok := SplitKey(t.Key); !ok || kind != KindPhase {
+		return 0
+	}
+	return Budget(s.Cfg.RunTimeout, s.Cfg.MaxRunTimeout, MeasuredFromReport(t.Report), s.lastTimedOutBudget(t.Key))
+}
+
+// lastTimedOutBudget is the budget the newest timed-out verification of a target
+// ran under (inputs_json.budgetSec), 0 when none timed out. A timed-out row from
+// before budgets were recorded carries none: it ran under RunTimeout, so that is
+// what it reports. An unreadable history is "no timeout" — the budget then falls
+// back to the formula alone, never to something invented.
+func (s *Service) lastTimedOutBudget(key string) time.Duration {
+	var sec int64
+	err := s.DB.QueryRow(`
+		SELECT COALESCE(json_extract(inputs_json, '$.budgetSec'), 0)
+		  FROM verification_runs
+		 WHERE target_key=? AND detail LIKE ?
+		 ORDER BY id DESC LIMIT 1`, key, ClassTimedOut+"%").Scan(&sec)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0
+	}
+	if err != nil {
+		log.Printf("warning: verify: %s: read last timed-out budget: %v", key, err)
+		return 0
+	}
+	if sec <= 0 {
+		return s.Cfg.RunTimeout
+	}
+	return time.Duration(sec) * time.Second
 }
 
 // ── stamping ──

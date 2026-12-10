@@ -216,6 +216,7 @@ var oldFallback = map[string]string{
 	"SWARMERY_VERIFY_EFFORT":             verify.DefaultEffort,                                     // verify/runner.go:119
 	"SWARMERY_VERIFY_MAX_DIFF_FILES":     itoa(verify.DefaultMaxDiffFiles),                         // verify/config.go:72
 	"SWARMERY_VERIFY_PERMISSION_MODE":    "",                                                       // verify/runner.go:247 dontAsk or bypass by allow-list
+	"SWARMERY_VERIFY_TIMEOUT_MAX_MIN":    minutes(verify.DefaultMaxRunTimeout),                     // verify/config.go DefaultMaxRunTimeout
 	"SWARMERY_VERIFY_TIMEOUT_MIN":        minutes(verify.DefaultRunTimeout),                        // verify/config.go:66
 	"SWARMERY_WATCHDOG_INTERACTIVE":      "off",                                                    // cmd/swarmery/watchdog.go:22
 	"SWARMERY_WORKSPACE_ROOT":            "~/swarmery-workspace",                                   // wsingest/wsingest.go:67 DefaultWorkspaceRoot

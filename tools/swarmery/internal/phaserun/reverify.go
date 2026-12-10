@@ -523,12 +523,13 @@ func (s *Service) reverifyBody(phaseID int64, info phaseInfo, acq worktree.Acqui
 		// scope gate, as it already does.
 		// Moved forward past any base the branch merged in since (verifybase.go):
 		// a stale start point otherwise counts every upstream PR as this phase's diff.
-		StartPoint:  s.verifyBaseFor(phaseID, acq.Path, info.RunStartPoint, acq.Branch),
-		Title:       info.Name,
-		Prompt:      verifierContract(string(doc)),
-		ProjectPath: info.ProjectPath,
-		ExtraDenied: lentDocDenials(info.DocPath),
-		Inputs:      verifierInputs(string(doc), ""),
+		StartPoint:       s.verifyBaseFor(phaseID, acq.Path, info.RunStartPoint, acq.Branch),
+		Title:            info.Name,
+		Prompt:           verifierContract(string(doc)),
+		CompletionReport: wsingest.ParseCompletionReport(string(doc)),
+		ProjectPath:      info.ProjectPath,
+		ExtraDenied:      lentDocDenials(info.DocPath),
+		Inputs:           verifierInputs(string(doc), ""),
 		// Inside the "verify" reservation this re-verification was admitted with.
 		Grant: s.stageGrant(phaseID, ""),
 	}); err != nil {
