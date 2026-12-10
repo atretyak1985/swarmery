@@ -2294,9 +2294,17 @@ msgstr "no summary of the work written — the executor left neither a <0>## Com
 msgid "no summary written for this phase"
 msgstr "no summary written for this phase"
 
+#: src/pages/plans/SpecTraceChip.tsx
+msgid "no test"
+msgstr "no test"
+
 #: src/pages/plans/ReviewFindings.tsx
 msgid "no test caught"
 msgstr "no test caught"
+
+#: src/pages/plans/SpecTraceChip.tsx
+msgid "no test is tagged with this criterion"
+msgstr "no test is tagged with this criterion"
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "No ticked criteria in this phase's doc — nothing to reopen."
@@ -2570,6 +2578,10 @@ msgstr "outcome {priorOutcome} → {posteriorOutcome}"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "over 4 h"
 msgstr "over 4 h"
+
+#: src/pages/plans/SpecTraceChip.tsx
+msgid "partial"
+msgstr "partial"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "Pause plan"
@@ -2907,6 +2919,10 @@ msgstr "proposed changes"
 #: src/pages/planning/QuestionCard.tsx
 msgid "Pros / Cons"
 msgstr "Pros / Cons"
+
+#: src/pages/plans/SpecTraceChip.tsx
+msgid "proved by phase {phase}: {list}"
+msgstr "proved by phase {phase}: {list}"
 
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Pull request"
@@ -3815,6 +3831,10 @@ msgstr "test files changed after the first commit"
 msgid "test-first confirmed — the tests were written first, failed, and pass now"
 msgstr "test-first confirmed — the tests were written first, failed, and pass now"
 
+#: src/pages/plans/SpecTraceChip.tsx
+msgid "tests from phase {phase} are tagged but not proven test-first: {list}"
+msgstr "tests from phase {phase} are tagged but not proven test-first: {list}"
+
 #: src/pages/plans/DecisionTable.tsx
 msgid "text"
 msgstr "text"
@@ -4282,6 +4302,7 @@ msgstr "verification could not conclude"
 msgid "Verification failed"
 msgstr "Verification failed"
 
+#: src/pages/plans/SpecTraceChip.tsx
 #: src/pages/plans/VerifyVerdictChip.tsx
 msgid "verified"
 msgstr "verified"

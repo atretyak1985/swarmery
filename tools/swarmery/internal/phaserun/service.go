@@ -1440,6 +1440,12 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// going to act on anyway. It reads its own temp worktree, never this one —
 		// see tdd.go.
 		tddVerdict, tddRan := s.tddStage(phaseID, info, acq, endState)
+		// A `**TDD:** off` phase has no red commit; its trace reads the tagged
+		// test files the run changed instead (spectrace.go). A TDD-on phase was
+		// traced inside the check, from the verdict it stamped.
+		if !tddRan {
+			s.specTraceUntested(phaseID, info, acq, endState)
+		}
 		// What the verdict leads to: nothing, the operator's decision, or one more
 		// round for the executor. A round that is going back to the executor is not
 		// graded — the review and the verifier would each spend a session on a

@@ -30,6 +30,7 @@ vi.mock('../../components/Explain', () => ({
   ExplainPair: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 vi.mock('./WorktreesPanel', () => ({ WorktreesPanel: () => <div>worktrees list</div> }));
+vi.mock('../../components/settings/DaemonSettings', () => ({ DaemonSettings: () => <div>daemon settings block</div> }));
 vi.mock('../Projects', () => ({
   Projects: ({ embedded }: { embedded?: boolean }) => <div>project list · embedded={String(embedded)}</div>,
 }));
@@ -104,6 +105,7 @@ describe('Settings', () => {
     renderAt('/settings?tab=machine');
     expect(screen.getByText('worktrees list')).toBeTruthy();
     expect(screen.getByText('connectors list')).toBeTruthy();
+    expect(screen.getByText('daemon settings block')).toBeTruthy();
     expect(screen.getByText('daemon healthy')).toBeTruthy();
   });
 

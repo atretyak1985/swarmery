@@ -2294,9 +2294,17 @@ msgstr "підсумок роботи не написано — виконаве
 msgid "no summary written for this phase"
 msgstr "для цієї фази підсумок не написано"
 
+#: src/pages/plans/SpecTraceChip.tsx
+msgid "no test"
+msgstr "немає тесту"
+
 #: src/pages/plans/ReviewFindings.tsx
 msgid "no test caught"
 msgstr "тест не спіймав"
+
+#: src/pages/plans/SpecTraceChip.tsx
+msgid "no test is tagged with this criterion"
+msgstr "жоден тест не позначено цим критерієм"
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "No ticked criteria in this phase's doc — nothing to reopen."
@@ -2570,6 +2578,10 @@ msgstr "результат {priorOutcome} → {posteriorOutcome}"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "over 4 h"
 msgstr "понад 4 год"
+
+#: src/pages/plans/SpecTraceChip.tsx
+msgid "partial"
+msgstr "частково"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "Pause plan"
@@ -2907,6 +2919,10 @@ msgstr "запропоновані зміни"
 #: src/pages/planning/QuestionCard.tsx
 msgid "Pros / Cons"
 msgstr "Плюси / мінуси"
+
+#: src/pages/plans/SpecTraceChip.tsx
+msgid "proved by phase {phase}: {list}"
+msgstr "доведено фазою {phase}: {list}"
 
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Pull request"
@@ -3815,6 +3831,10 @@ msgstr "тестові файли змінено після першого ко�
 msgid "test-first confirmed — the tests were written first, failed, and pass now"
 msgstr "«спершу тести» підтверджено — тести написано першими, вони падали, а тепер проходять"
 
+#: src/pages/plans/SpecTraceChip.tsx
+msgid "tests from phase {phase} are tagged but not proven test-first: {list}"
+msgstr "тести фази {phase} позначено, але «спершу тести» не доведено: {list}"
+
 #: src/pages/plans/DecisionTable.tsx
 msgid "text"
 msgstr "текст"
@@ -4282,6 +4302,7 @@ msgstr "верифікація не дійшла висновку"
 msgid "Verification failed"
 msgstr "Перевірку не пройдено"
 
+#: src/pages/plans/SpecTraceChip.tsx
 #: src/pages/plans/VerifyVerdictChip.tsx
 msgid "verified"
 msgstr "підтверджено"

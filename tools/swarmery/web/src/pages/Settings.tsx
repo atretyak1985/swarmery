@@ -11,7 +11,10 @@
 //                    useBrowserNotifications hook reads, so a switch here drives
 //                    the live background toasts.
 //   Projects      — the project list (<Projects embedded />).
-//   This machine  — daemon health, the auto-approve note, worktrees, connectors.
+//   This machine  — daemon health, the auto-approve note, worktrees, connectors,
+//                    and the daemon's own settings (DaemonSettings: every
+//                    SWARMERY_* key, its source, inline edits, the change log
+//                    and the read-only project/phase catalogue).
 //   Resources     — the shared resource pool: usage, reservations, refusals,
 //                    its settings and their change log (ResourcePoolPanel).
 //   Keyboard      — the global keys.
@@ -25,6 +28,7 @@ import { ConnectorsSection } from '../components/ConnectorsSection';
 import { ExplainPair } from '../components/Explain';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { PageDetail, PagePlace, type PageToggle, usePlaceParams } from '../components/place/PageDetail';
+import { DaemonSettings } from '../components/settings/DaemonSettings';
 import { useHealth, versionLabel } from '../lib/health';
 import {
   type NotifyPrefs,
@@ -175,6 +179,12 @@ function MachineDetail(): JSX.Element {
       <Section title={t`connectors`}>
         <ConnectorsSection />
       </Section>
+      {/* Every SWARMERY_* key the daemon reads: machine scope, so it sits here
+          beside the worktrees and connectors; the pool's own keys link on to
+          Resources, where they are edited. */}
+      <Section title={t`daemon settings`}>
+        <DaemonSettings />
+      </Section>
     </PageDetail>
   );
 }
@@ -288,7 +298,7 @@ export function Settings(): JSX.Element {
             row('accounts', t`Accounts`, t`Claude accounts on this host`),
             row('notifications', t`Notifications`, t`needs-you · finished · failed`),
             row('projects', t`Projects`, t`attach · archive · plugins`),
-            row('machine', t`This machine`, t`daemon · worktrees · connectors`),
+            row('machine', t`This machine`, t`daemon · worktrees · connectors · settings`),
             row('resources', t`Resources`, t`pool · reservations · limits`),
             row('keyboard', t`Keyboard`, t`j/k · e/x · 1–5 · t · ⌘K`),
           ],
