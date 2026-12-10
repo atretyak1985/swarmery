@@ -93,6 +93,15 @@ type decisionHoldRefDTO struct {
 	PlanningTurn string `json:"planningTurn,omitempty"`
 }
 
+// testWriterDTO is the strict test-writer stage of a phase's current run
+// (epic_phases.testwriter_*, migration 0148): state running | done | failed,
+// the commit it made ("" when none) and why it failed ("" otherwise).
+type testWriterDTO struct {
+	State  string `json:"state"`
+	Commit string `json:"commit"`
+	Reason string `json:"reason"`
+}
+
 type epicPhaseDTO struct {
 	ID              int64  `json:"id"`
 	Seq             int    `json:"seq"`
@@ -223,6 +232,11 @@ type epicPhaseDTO struct {
 	TDDMode    string          `json:"tddMode"`
 	TDDVerdict *string         `json:"tddVerdict"`
 	TDDDetail  json.RawMessage `json:"tddDetail"`
+	// TestWriter is the strict test-writer stage of the phase's current run
+	// (phaserun/testwriter.go, migration 0148): state running | done | failed,
+	// the commit it made (the run's red commit) and why it failed. null when that
+	// run never ran the stage — every phase below strict or without `**TDD:** on`.
+	TestWriter *testWriterDTO `json:"testWriter"`
 	// The phase's quality level (proportional quality gates, phase 1):
 	// QualityHeader is the doc's `**Quality:**` row as written ("" when absent);
 	// QualityLevel / QualitySource are the effective level its last run resolved
@@ -1072,6 +1086,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		       e.verify_mode, e.verify_verdict, e.verify_detail,
 		       COALESCE(e.tdd_mode, 'off'), e.tdd_verdict, e.tdd_detail,
 		       `+phasegate.TDDDecisionSQL+`,
+		       e.testwriter_state, e.testwriter_commit, e.testwriter_reason,
 		       e.quality_header, e.quality_level, e.quality_source,
 		       e.doc_model,
 		       se.model,
@@ -1146,6 +1161,8 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			reviewDecision string
 			// phasegate.TDDDecisionSQL: the latest test-first decision's state.
 			tddDecision string
+			// The test-writer stage (0148), NOT NULL with '' defaults.
+			tw testWriterDTO
 		)
 		dest := []any{&p.ID, &p.Seq, &p.Name, &p.DocPath, &depsJSON, &coversJSON,
 			&p.CheckboxesTotal, &p.CheckboxesDone, &docStatus, &docUpdatedAt,
@@ -1154,6 +1171,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			&p.RunState, &runUUID, &runStartedAt, &runError,
 			&runEndedAt, &runCheckboxesBefore, &runCheckboxesAfter,
 			&p.VerifyMode, &verifyVerdict, &verifyDetail, &p.TDDMode, &tddVerdict, &tddDetail, &tddDecision,
+			&tw.State, &tw.Commit, &tw.Reason,
 			&p.QualityHeader, &p.QualityLevel, &p.QualitySource,
 			&docModel, &runModel, &runBranch, &blastRadius,
 			&decisionDepsJSON}
@@ -1224,6 +1242,10 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		}
 		if json.Valid([]byte(tddDetail)) && tddDetail != "" {
 			p.TDDDetail = json.RawMessage(tddDetail)
+		}
+		// "" is "this run never ran the stage": null, not a state with no name.
+		if tw.State != "" {
+			p.TestWriter = &tw
 		}
 		// OutcomeFromRow, never the pure Outcome: the row-aware version is where the
 		// stamped right edge beats the live count and a NULL baseline stays

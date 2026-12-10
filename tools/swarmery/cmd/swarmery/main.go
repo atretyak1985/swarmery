@@ -2951,6 +2951,12 @@ func cmdServe(args []string) error {
 		reviewTimeout = time.Duration(v) * time.Minute
 	}
 	phaserunSvc.Review = verify.ClaudeRunner{AccountVerdict: runTruth.Record, Timeout: reviewTimeout}
+	// The strict test-writer stage (strict + `**TDD:** on`): an independent session
+	// through the same runner that writes the phase's failing tests BEFORE the
+	// executor, on its own writable allow-list. Its bound is the stage's context
+	// deadline, read live per stage (SWARMERY_TESTWRITER_TIMEOUT_MIN → the review's
+	// → the verifier's); the runner's own Timeout is only the outer cap.
+	phaserunSvc.TestWriter = verify.ClaudeRunner{AccountVerdict: runTruth.Record, Timeout: 24 * time.Hour}
 	// The verifier's port, so reviewers are denied the daemon's API on the same one.
 	phaserunSvc.DaemonPort = verifierCfg.DaemonPort
 	// Learning loop phase 12: every finished phase run records what it actually
