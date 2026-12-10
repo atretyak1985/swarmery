@@ -1,6 +1,7 @@
 package phaserun
 
 import (
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
@@ -19,22 +20,33 @@ import (
 // must never be rewritten.
 const raiseDocBody = "## Copy-paste Agent Prompt\n\n```\n**Quality:** off\n```\n\n## Acceptance Criteria\n\n- [ ] a\n"
 
-// The header row becomes `strict — operator, D-n` — the prose form, the table
-// form, or a new row when the doc had none — and nothing below the first `## `
-// moves.
+// The header row becomes `strict — operator, D-n (was <old>)` — the prose form,
+// the table form, or a new row `(was unset)` when the doc had none — and nothing
+// below the first `## ` moves. The old value is the row's full previous text.
 func TestRaiseQualityRewritesHeaderOnly(t *testing.T) {
 	cases := []struct {
-		name, header, wantHeader string
+		name, header, wantHeader, wantRow string
 	}{
 		{"prose row",
 			"# Phase 2 — API\nStatus: Pending\n**Quality:** standard — D-2 (no signal)\n**TDD:** on\n",
-			"# Phase 2 — API\nStatus: Pending\n**Quality:** strict — operator, D-7\n**TDD:** on\n"},
+			"# Phase 2 — API\nStatus: Pending\n**Quality:** strict — operator, D-7 (was standard — D-2 (no signal))\n**TDD:** on\n",
+			"strict — operator, D-7 (was standard — D-2 (no signal))"},
 		{"table row",
 			"# Phase 2 — API\n| **Quality** | standard |\n| **TDD** | on |\n",
-			"# Phase 2 — API\n| **Quality** | strict — operator, D-7 |\n| **TDD** | on |\n"},
+			"# Phase 2 — API\n| **Quality** | strict — operator, D-7 (was standard) |\n| **TDD** | on |\n",
+			"strict — operator, D-7 (was standard)"},
 		{"no row",
 			"# Phase 2 — API\nStatus: Pending\n**TDD:** on\n",
-			"# Phase 2 — API\nStatus: Pending\n**TDD:** on\n**Quality:** strict — operator, D-7\n"},
+			"# Phase 2 — API\nStatus: Pending\n**TDD:** on\n**Quality:** strict — operator, D-7 (was unset)\n",
+			"strict — operator, D-7 (was unset)"},
+		{"empty row",
+			"# Phase 2 — API\n**Quality:**\n**TDD:** on\n",
+			"# Phase 2 — API\n**Quality:** strict — operator, D-7 (was unset)\n**TDD:** on\n",
+			"strict — operator, D-7 (was unset)"},
+		{"off row",
+			"# Phase 2 — API\n**Quality:** off\n",
+			"# Phase 2 — API\n**Quality:** strict — operator, D-7 (was off)\n",
+			"strict — operator, D-7 (was off)"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -47,7 +59,7 @@ func TestRaiseQualityRewritesHeaderOnly(t *testing.T) {
 			if got != want {
 				t.Fatalf("rewritten doc:\n%s\nwant:\n%s", got, want)
 			}
-			if h := wsingest.ParseQuality(got); h != "strict — operator, D-7" {
+			if h := wsingest.ParseQuality(got); h != c.wantRow {
 				t.Errorf("ParseQuality = %q, want the rewritten row", h)
 			}
 			if l, _, ok := quality.HeaderValue(wsingest.ParseQuality(got)); !ok || l != quality.Strict {
@@ -195,7 +207,7 @@ func TestRaiseQualityRelaunchesTDDPhase(t *testing.T) {
 		t.Fatalf("raise-quality = %+v, %v", got, err)
 	}
 	doc, _, _, _ := phaseDocAndState(t, db, p1)
-	if !strings.Contains(doc, "**Quality:** strict — operator, "+d.DecisionID+"\n") {
+	if !strings.Contains(doc, "**Quality:** strict — operator, "+d.DecisionID+" (was unset)\n") {
 		t.Errorf("the header row was not written:\n%s", doc)
 	}
 	if !strings.Contains(doc, "- **"+d.DecisionID+"** (stop: test-first) — ") || !strings.Contains(doc, "→ "+QualityAnswerRaise) {
@@ -214,6 +226,10 @@ func TestRaiseQualityRelaunchesTDDPhase(t *testing.T) {
 	}
 	if len(wt.deleted) != 1 {
 		t.Fatalf("deleted branches = %v, want the run branch, once", wt.deleted)
+	}
+	if atts := wsingest.ParseAttempts(mustReadPhaseDoc(t, db, p1)); len(atts) != 1 || atts[0].DecisionID != d.DecisionID ||
+		!strings.Contains(atts[0].Outcome, "test-first") {
+		t.Errorf("attempts = %+v, want one test-first attempt answered raise-quality", atts)
 	}
 	if n := runner.specCount(); n != 2 {
 		t.Fatalf("executor runs = %d, want 2 (the run + the relaunch)", n)
@@ -262,7 +278,7 @@ func TestRaiseQualityRelaunchesReviewedPhase(t *testing.T) {
 		t.Fatalf("raise-quality: %v", err)
 	}
 	doc, _, _, _ := phaseDocAndState(t, db, p1)
-	if !strings.Contains(doc, "**Quality:** strict — operator, "+d.DecisionID+"\n") {
+	if !strings.Contains(doc, "**Quality:** strict — operator, "+d.DecisionID+" (was unset)\n") {
 		t.Errorf("the header row was not written:\n%s", doc)
 	}
 	if !strings.Contains(doc, "- **"+d.DecisionID+"** (review) — ") || !strings.Contains(doc, "→ "+QualityAnswerRaise+" — touches billing") {
@@ -274,6 +290,14 @@ func TestRaiseQualityRelaunchesReviewedPhase(t *testing.T) {
 	}
 	if len(wt.deleted) != 1 {
 		t.Fatalf("deleted branches = %v, want the run branch, once", wt.deleted)
+	}
+	// The discarded attempt is kept: one entry, naming the review hand-over and
+	// the raise-quality answer, with the archived ref.
+	doc, _, _, _ = phaseDocAndState(t, db, p1)
+	atts := wsingest.ParseAttempts(doc)
+	if len(atts) != 1 || atts[0].DecisionID != d.DecisionID || !strings.HasPrefix(atts[0].Answer, QualityAnswerRaise) ||
+		!strings.Contains(atts[0].Outcome, "review") || atts[0].Ref == "" {
+		t.Errorf("attempts = %+v, want one review attempt answered raise-quality\n%s", atts, doc)
 	}
 	if n := runner.specCount(); n != runsBefore+1 {
 		t.Fatalf("executor runs = %d, want %d (one relaunch)", n, runsBefore+1)
@@ -307,4 +331,10 @@ func TestRaiseQualityRefusedWhereNotOffered(t *testing.T) {
 	if got := tddDecisions(t, db, taskID)[0]; got.Status != store.DecisionUndecided {
 		t.Errorf("the refused answer closed the decision: %+v", got)
 	}
+}
+
+func mustReadPhaseDoc(t *testing.T, db *sql.DB, id int64) string {
+	t.Helper()
+	doc, _, _, _ := phaseDocAndState(t, db, id)
+	return doc
 }

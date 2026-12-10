@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -170,6 +172,52 @@ type stubWt struct {
 	// branchMissing makes DeleteBranch report existed=false — the idempotent
 	// "already gone" path worktree.DeleteBranch answers with (false, nil).
 	branchMissing bool
+
+	// The attempt archive (attempts.go): refs maps each ref ArchiveRef wrote to
+	// the tip it was written at; archiveErr makes ArchiveRef fail; events is the
+	// order archive and delete calls arrived in ("archive <ref>", "delete <branch>").
+	refs       map[string]string
+	archiveErr error
+	events     []string
+}
+
+// stubTip is the commit the stub reports at a run branch's tip.
+const stubTip = "aaaabbbbccccddddeeeeffff0000111122223333"
+
+// ArchiveRef makes the stub an attempt archiver: create-only, like the real
+// manager, and ("", nil) for a branch that is not there.
+func (w *stubWt) ArchiveRef(repoRoot, branch, ref string) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.events = append(w.events, "archive "+ref)
+	if w.archiveErr != nil {
+		return "", w.archiveErr
+	}
+	if w.branchMissing {
+		return "", nil
+	}
+	if _, ok := w.refs[ref]; ok {
+		return "", fmt.Errorf("stub: ref %s exists", ref)
+	}
+	if w.refs == nil {
+		w.refs = map[string]string{}
+	}
+	w.refs[ref] = stubTip
+	return stubTip, nil
+}
+
+// ListRefs lists the archived refs under prefix, sorted.
+func (w *stubWt) ListRefs(repoRoot, prefix string) ([]string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []string
+	for ref := range w.refs {
+		if strings.HasPrefix(ref, prefix) {
+			out = append(out, ref)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 func (w *stubWt) Acquire(repoRoot, projectSlug, taskID string) (worktree.Acquired, error) {
@@ -276,6 +324,7 @@ func (w *stubWt) DeleteBranch(repoRoot, branch string) (bool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.deleted = append(w.deleted, branch)
+	w.events = append(w.events, "delete "+branch)
 	if w.deleteErr != nil {
 		return false, w.deleteErr
 	}
