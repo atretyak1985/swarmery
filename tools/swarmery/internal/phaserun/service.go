@@ -2377,6 +2377,16 @@ func (s *Service) HealStale() error {
 	if n > 0 {
 		log.Printf("swarmery phaserun: healed %d orphaned running phase(s) to failed", n)
 	}
+	// A test-writer stage the restart cut short (testwriter.go) stays `running`
+	// on its row for ever otherwise: its run was just healed to failed (the
+	// executor never started, so there was nothing to adopt). An adopted survivor
+	// is still running and keeps its record.
+	if _, err := s.DB.Exec(`UPDATE epic_phases
+		   SET testwriter_state = ?, testwriter_reason = 'the daemon restarted during the test-writer stage',
+		       testwriter_finished_at = ?
+		 WHERE testwriter_state = ? AND run_state <> 'running'`, TestWriterFailed, s.ts(), TestWriterRunning); err != nil {
+		log.Printf("warning: swarmery phaserun: heal orphaned test-writer stages: %v", err)
+	}
 	// A `blocked` whose criteria were all ticked or whose branch was merged after
 	// the run is stale (D-7, heal_blocked.go). After the orphan heal: a row it
 	// just moved to `failed` is not `blocked`, and adopted survivors hold a slot.
