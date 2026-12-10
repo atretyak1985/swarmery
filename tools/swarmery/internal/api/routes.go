@@ -721,6 +721,11 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("PUT /api/resource-pool/settings/{key}", requireDashboardSession(h.putResourceSetting))
 	mux.HandleFunc("DELETE /api/resource-pool/settings/{key}", requireDashboardSession(h.deleteResourceSetting))
 
+	// host metrics (phase-2-host-metrics-api): how much of the machine
+	// Swarmery itself uses right now, and how much is free. Same fence as
+	// the pool routes above — the operator's dashboard only.
+	mux.HandleFunc("GET /api/system/resources", requireDashboardSession(h.getSystemResources))
+
 	// daemon settings (internal/settings): every SWARMERY_* key the daemon
 	// reads with its value in force, one-key writes and resets of the editable
 	// ones, the change log, and the read-only project/phase catalogue

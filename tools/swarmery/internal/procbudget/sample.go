@@ -35,7 +35,11 @@ import (
 type Proc struct {
 	PID, PPID, PGID int
 	RSSKB           int64
-	Elapsed         time.Duration
+	// CPUPct is ps's %cpu column — hoststat's host-wide and per-group CPU
+	// grouping reads this off the one shared snapshot instead of a second ps
+	// call (phase-2-host-metrics-api, SC "no second ps call per tick").
+	CPUPct  float64
+	Elapsed time.Duration
 	// Start is the process start time exactly as `ps -o lstart=` prints it
 	// (whitespace-normalised) — the identity stamp of the PID-reuse guard: a pid
 	// whose Start changed is a different process.
@@ -49,7 +53,11 @@ const maxCommandBytes = 4096
 
 // psColumns is the one snapshot every tick takes. lstart is five words
 // ("Wed Dec  2 09:30:01 2026") under the C locale, which psEnv forces.
-const psColumns = "pid=,ppid=,pgid=,rss=,etime=,lstart=,command="
+const psColumns = "pid=,ppid=,pgid=,rss=,pcpu=,etime=,lstart=,command="
+
+// fixedWords is how many whitespace-separated words precede lstart: pid,
+// ppid, pgid, rss, pcpu, etime.
+const fixedWords = 6
 
 // lstartWords is how many whitespace-separated words lstart prints.
 const lstartWords = 5
@@ -74,8 +82,8 @@ func Snapshot(ctx context.Context) ([]Proc, error) {
 	return procs, nil
 }
 
-// ParsePS parses `ps -o pid=,ppid=,pgid=,rss=,etime=,lstart=,command=` output.
-// A row that does not parse is skipped, never guessed at.
+// ParsePS parses `ps -o pid=,ppid=,pgid=,rss=,pcpu=,etime=,lstart=,command=`
+// output. A row that does not parse is skipped, never guessed at.
 func ParsePS(out []byte) []Proc {
 	var procs []Proc
 	sc := bufio.NewScanner(bytes.NewReader(out))
@@ -89,8 +97,8 @@ func ParsePS(out []byte) []Proc {
 }
 
 func parsePSLine(line string) (Proc, bool) {
-	words, rest := splitWords(line, 5+lstartWords)
-	if len(words) < 5+lstartWords {
+	words, rest := splitWords(line, fixedWords+lstartWords)
+	if len(words) < fixedWords+lstartWords {
 		return Proc{}, false
 	}
 	var p Proc
@@ -107,10 +115,15 @@ func parsePSLine(line string) (Proc, bool) {
 	if p.RSSKB, err = strconv.ParseInt(words[3], 10, 64); err != nil || p.RSSKB < 0 {
 		return Proc{}, false
 	}
-	if p.Elapsed, err = ParseEtime(words[4]); err != nil {
+	// pcpu: skipped (left at 0) rather than rejecting the row — some ps builds
+	// print a transient "-" for a just-reaped pid, and CPUPct is advisory only.
+	if v, err := strconv.ParseFloat(words[4], 64); err == nil && v >= 0 {
+		p.CPUPct = v
+	}
+	if p.Elapsed, err = ParseEtime(words[5]); err != nil {
 		return Proc{}, false
 	}
-	p.Start = strings.Join(words[5:5+lstartWords], " ")
+	p.Start = strings.Join(words[fixedWords:fixedWords+lstartWords], " ")
 	rest = strings.TrimSpace(rest)
 	if len(rest) > maxCommandBytes {
 		rest = rest[:maxCommandBytes]

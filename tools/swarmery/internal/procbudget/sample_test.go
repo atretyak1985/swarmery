@@ -38,21 +38,21 @@ func TestParseEtime(t *testing.T) {
 
 func TestParsePS(t *testing.T) {
 	out := strings.Join([]string{
-		"  101     1   101  2048       01:05 Wed Dec  2 09:30:01 2026 /Users/x/.local/bin/claude -p --session-id u",
-		"  202   101   202  1024    01:02:03 Wed Dec  2 08:28:00 2026 /bin/bash -c source snap && eval 'pnpm turbo run test' < /dev/null",
-		"  303   202   202 51200  2-03:04:05 Mon Nov 30 06:26:00 2026 node /repo/node_modules/jest-worker/build/workers/processChild.js",
+		"  101     1   101  2048   0.0       01:05 Wed Dec  2 09:30:01 2026 /Users/x/.local/bin/claude -p --session-id u",
+		"  202   101   202  1024   1.5    01:02:03 Wed Dec  2 08:28:00 2026 /bin/bash -c source snap && eval 'pnpm turbo run test' < /dev/null",
+		"  303   202   202 51200  42.8  2-03:04:05 Mon Nov 30 06:26:00 2026 node /repo/node_modules/jest-worker/build/workers/processChild.js",
 		"garbage line",
-		"  404   303   202   abc       00:01 Wed Dec  2 09:30:01 2026 bad rss",
-		"  505   303   202    10       00:01 Wed Dec  2",
+		"  404   303   202   abc   0.0       00:01 Wed Dec  2 09:30:01 2026 bad rss",
+		"  505   303   202    10   0.0       00:01 Wed Dec  2",
 		"",
-		"  606   303   202    10       00:01 Wed Dec  2 09:30:01 2026",
+		"  606   303   202    10   0.0       00:01 Wed Dec  2 09:30:01 2026",
 	}, "\n")
 	procs := ParsePS([]byte(out))
 	if len(procs) != 4 {
 		t.Fatalf("parsed %d rows, want 4: %+v", len(procs), procs)
 	}
 	p := procs[2]
-	if p.PID != 303 || p.PPID != 202 || p.PGID != 202 || p.RSSKB != 51200 {
+	if p.PID != 303 || p.PPID != 202 || p.PGID != 202 || p.RSSKB != 51200 || p.CPUPct != 42.8 {
 		t.Errorf("row 3 ids = %+v", p)
 	}
 	if p.Elapsed != 2*24*time.Hour+3*time.Hour+4*time.Minute+5*time.Second {
@@ -73,7 +73,7 @@ func TestParsePS(t *testing.T) {
 }
 
 func TestParsePS_ClipsLongCommands(t *testing.T) {
-	long := "  7 1 7 1 00:01 Wed Dec  2 09:30:01 2026 claude " + strings.Repeat("x", 3*maxCommandBytes)
+	long := "  7 1 7 1 0.0 00:01 Wed Dec  2 09:30:01 2026 claude " + strings.Repeat("x", 3*maxCommandBytes)
 	procs := ParsePS([]byte(long))
 	if len(procs) != 1 || len(procs[0].Command) != maxCommandBytes {
 		t.Fatalf("command not clipped to %d: %d", maxCommandBytes, len(procs[0].Command))
