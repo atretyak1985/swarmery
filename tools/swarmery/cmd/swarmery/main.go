@@ -67,6 +67,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/handoff"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/hookcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/hookshim"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/hoststat"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/installer"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
@@ -2640,6 +2641,22 @@ func cmdServe(args []string) error {
 	watchdog := newWatchdog(db, sessionBudget)
 	api.AttachWatchdog(watchdog)
 
+	// Host metrics (phase-2-host-metrics-api): how much of the machine
+	// Swarmery itself uses right now, and how much is free — reusing the
+	// watchdog's one `ps` snapshot per tick rather than taking a second one.
+	worktreesDir, err := wtMgr.RootDir()
+	if err != nil {
+		log.Printf("warning: hoststat: worktrees root unresolved, worktrees size will read 0: %v", err)
+	}
+	hostSampler := hoststat.New(hoststat.Config{
+		DiskDir:      filepath.Dir(*dbPath),
+		DaemonPID:    os.Getpid(),
+		LastProcs:    watchdog.LastSnapshot,
+		SessionRoots: watchdog.SessionRoots,
+	})
+	api.AttachHostSampler(hostSampler)
+	api.AttachHostStorage(hoststat.NewStorageSampler(*dbPath, worktreesDir))
+
 	dispatchSvc := dispatch.NewService(
 		db, dispatch.ConfigFromEnv(),
 		dispatch.ClaudeRunner{AccountVerdict: runTruth.Record}, wtMgr,
@@ -3207,6 +3224,10 @@ func cmdServe(args []string) error {
 			}
 		}
 	}()
+
+	// Host metrics sampler: one reading every 10s, kept as a 1h ring buffer
+	// (internal/hoststat), stops with the daemon context like the watchdog.
+	go hostSampler.Run(ctx)
 
 	// Landing status poller (landpoll.go): first pass 30s after boot, then every
 	// landpollEvery, until shutdown.

@@ -20,7 +20,21 @@ export interface Check {
  * exact `- [ ]`↔`- [x]` line. */
 export function extractChecks(md: string): Check[] {
   const out: Check[] = [];
+  // Fence rules mirror internal/mdfence.ForEachLine, the walker behind the
+  // daemon's CountCheckboxes: a line of 3+ backticks or tildes (at most 3
+  // spaces in) opens a fence; only the same character, at least as long,
+  // closes it; an unclosed fence hides the rest. A checkbox quoted in a fence is
+  // an example, and counting it would put the list out of step with the index.
+  let fenceChar = '';
+  let fenceLen = 0;
   md.split('\n').forEach((raw, i) => {
+    const fence = /^ {0,3}(`{3,}|~{3,})/.exec(raw)?.[1];
+    if (fence !== undefined) {
+      if (fenceLen === 0) [fenceChar, fenceLen] = [fence[0] ?? '', fence.length];
+      else if (fence[0] === fenceChar && fence.length >= fenceLen) [fenceChar, fenceLen] = ['', 0];
+      return;
+    }
+    if (fenceLen > 0) return;
     const m = /^\s*[-*]\s+\[( |x)\]\s+(.*)$/i.exec(raw);
     if (m !== null) out.push({ line: i, done: (m[1] ?? '').toLowerCase() === 'x', text: m[2] ?? '' });
   });

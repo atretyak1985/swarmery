@@ -729,4 +729,20 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// shim calls through `swarmery lease`.
 	mux.HandleFunc("POST /api/lease/acquire", requireLocalOrigin(h.leaseAcquire))
 	mux.HandleFunc("POST /api/lease/release", requireLocalOrigin(h.leaseRelease))
+
+	// host metrics (phase-2-host-metrics-api): how much of the machine
+	// Swarmery itself uses right now, and how much is free. Same fence as
+	// the pool routes above — the operator's dashboard only.
+	mux.HandleFunc("GET /api/system/resources", requireDashboardSession(h.getSystemResources))
+
+	// daemon settings (internal/settings): every SWARMERY_* key the daemon
+	// reads with its value in force, one-key writes and resets of the editable
+	// ones, the change log, and the read-only project/phase catalogue
+	// (daemon_settings.go). Same fence as the pool: EVERY route, reads included,
+	// is behind requireDashboardSession — this is a write path to daemon config.
+	mux.HandleFunc("GET /api/settings/daemon", requireDashboardSession(h.getDaemonSettings))
+	mux.HandleFunc("GET /api/settings/daemon/log", requireDashboardSession(h.getDaemonSettingsLog))
+	mux.HandleFunc("PUT /api/settings/daemon/{env}", requireDashboardSession(h.putDaemonSetting))
+	mux.HandleFunc("DELETE /api/settings/daemon/{env}", requireDashboardSession(h.deleteDaemonSetting))
+	mux.HandleFunc("GET /api/settings/catalog", requireDashboardSession(h.getSettingsCatalog))
 }
