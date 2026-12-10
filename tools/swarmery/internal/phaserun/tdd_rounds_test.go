@@ -162,7 +162,8 @@ func TestTDDFixNoteForbidsRewritingHistory(t *testing.T) {
 }
 
 // SC-9: a history verdict cannot be fixed by another commit, so no round is
-// started — the operator is asked at once, with exactly three answers.
+// started — the operator is asked at once, with the three answers plus
+// raise-quality (the fixture's project has no quality block, so the run ran at off).
 func TestTDDHistoryRaisesTheDecisionImmediately(t *testing.T) {
 	s, db, taskID, p1, runner, wt, _ := tddFixture(t, historyTestsOnly())
 	if _, err := s.Start(p1, "", ""); err != nil {
@@ -177,7 +178,7 @@ func TestTDDHistoryRaisesTheDecisionImmediately(t *testing.T) {
 	}
 	d := ds[0]
 	if d.Source != store.DecisionSourceStop || d.Status != store.DecisionUndecided || d.PhaseID == nil || *d.PhaseID != p1 ||
-		strings.Join(d.OptionIDs, ",") != TDDOptionRelaunch+","+TDDOptionAccept+","+TDDOptionOff {
+		strings.Join(d.OptionIDs, ",") != TDDOptionRelaunch+","+TDDOptionAccept+","+TDDOptionOff+","+QualityOptionRaise {
 		t.Fatalf("decision = %+v", d)
 	}
 	if !strings.Contains(d.Question, "tests-only") || !strings.Contains(d.Question, "discards") {

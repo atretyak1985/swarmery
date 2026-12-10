@@ -113,6 +113,8 @@ var guardOptionLabels = map[string]string{
 	phaserun.TDDOptionAccept:   "Accept as is",
 	phaserun.TDDOptionOff:      "Turn the test-first check off for this phase",
 	phaserun.TDDOptionRerun:    "Re-run the check",
+	// Offered by a review or test-first decision below strict (phaserun/raise_quality.go).
+	phaserun.QualityOptionRaise: phaserun.QualityLabelRaise,
 }
 
 // decisionOptions turns stored option ids into labelled options; an id without

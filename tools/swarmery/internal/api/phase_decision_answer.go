@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -96,7 +97,15 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 		d   store.Decision
 		err error
 	)
-	if existing, gerr := store.GetTaskDecision(h.DB, taskID, decisionID); gerr == nil && existing.Source == store.DecisionSourceReview {
+	existing, gerr := store.GetTaskDecision(h.DB, taskID, decisionID)
+	if gerr == nil && strings.TrimSpace(body.Option) == phaserun.QualityOptionRaise &&
+		(existing.Source == store.DecisionSourceReview || store.IsTDDDecision(existing)) {
+		var written bool
+		d, written, err = h.answerRaiseQuality(w, taskID, phaseID, existing, ans)
+		if written {
+			return // refused before anything was recorded
+		}
+	} else if gerr == nil && existing.Source == store.DecisionSourceReview {
 		var written bool
 		d, written, err = h.answerReviewDecision(w, taskID, phaseID, decisionID, ans)
 		if written {
@@ -265,6 +274,48 @@ func (h *Handler) answerTDDDecision(w http.ResponseWriter, taskID, phaseID int64
 		if _, rerr := svc.RelaunchTDD(phaseID); rerr != nil {
 			log.Printf("warning: epics: phase=%d relaunch after %s did not start: %v", phaseID, d.DecisionID, rerr)
 		}
+	}
+	return d, false, nil
+}
+
+// answerRaiseQuality answers a review or test-first decision with
+// {option: "raise-quality"} (proportional quality gates, phase 6): the doc's
+// `**Quality:**` row becomes `strict — operator, D-n` with the D-n line
+// (phaserun.AnswerRaiseQuality), then the phase is relaunched from a clean branch
+// (phaserun.RelaunchRaised — the test-first relaunch's reset). Like relaunch, it
+// discards the run's commits, so it is refused BEFORE anything is recorded —
+// written=true, the decision left open — without a phase runner (503) or while
+// the run's review or verify stage still holds the branch (409 phase-running).
+// A decision that does not offer it answers 400 (ErrDecisionBadOption).
+//
+// A relaunch whose start is refused after the answer is logged and the answer
+// stands: the reset has happened, and the next start of the phase is the clean
+// strict run.
+func (h *Handler) answerRaiseQuality(w http.ResponseWriter, taskID, phaseID int64, existing store.Decision, ans phaserun.GuardAnswer) (d store.Decision, written bool, err error) {
+	if existing.PhaseID == nil || *existing.PhaseID != phaseID {
+		return store.Decision{}, false, phaserun.ErrDecisionNotFound
+	}
+	if existing.Status != store.DecisionUndecided {
+		return store.Decision{}, false, phaserun.ErrDecisionNotOpen
+	}
+	if !phaserun.DecisionOffersRaise(existing) {
+		return store.Decision{}, false, fmt.Errorf("%w %q: this decision does not offer it", phaserun.ErrDecisionBadOption, ans.Option)
+	}
+	svc := phaserunSvc
+	if svc == nil {
+		writeClientErr(w, http.StatusServiceUnavailable, "phase runs are not attached — the phase cannot be relaunched")
+		return store.Decision{}, true, nil
+	}
+	if svc.InFlight(phaseID) {
+		writeConflict(w, codePhaseRunning, "the phase's run is still finishing — answer raise-quality once it has")
+		return store.Decision{}, true, nil
+	}
+	d, err = phaserun.AnswerRaiseQuality(h.DB, taskID, phaseID, existing.DecisionID, ans, time.Now())
+	if err != nil {
+		return store.Decision{}, false, err
+	}
+	if _, rerr := svc.RelaunchRaised(phaseID); rerr != nil {
+		log.Printf("warning: epics: phase=%d strict relaunch after %s did not start: %v", phaseID, d.DecisionID, rerr)
 	}
 	return d, false, nil
 }

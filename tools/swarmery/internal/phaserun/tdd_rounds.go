@@ -279,10 +279,17 @@ func (s *Service) handOverTDD(phaseID int64, info phaseInfo, v tddcheck.Verdict,
 		g = []byte(`{"tdd":true}`)
 	}
 	options := TDDOptions
-	if v.Verdict == tddcheck.VerdictError {
+	question := tddQuestion(v, rounds)
+	switch {
+	case v.Verdict == tddcheck.VerdictError:
 		options = TDDErrorOptions
+	case v.Class == tddcheck.ClassHistory && s.offersRaiseQuality(phaseID):
+		// A history failure below strict: the operator may also raise the phase
+		// (raise_quality.go). A copy — TDDOptions is shared.
+		options = append(append([]string{}, TDDOptions...), QualityOptionRaise)
+		question += " " + raiseQualityQuestion
 	}
-	row, created, err := store.UpsertTDDDecision(s.DB, info.WorkspaceTaskID, phaseID, tddQuestion(v, rounds), options, string(g), s.ts())
+	row, created, err := store.UpsertTDDDecision(s.DB, info.WorkspaceTaskID, phaseID, question, options, string(g), s.ts())
 	if err != nil {
 		log.Printf("error: phaserun: phase=%d test-first decision could not be opened: %v", phaseID, err)
 		return
@@ -457,7 +464,16 @@ func (s *Service) RelaunchTDD(phaseID int64) (sessionUUID string, err error) {
 		stamped.Verdict != tddcheck.VerdictFail {
 		return "", ErrTDDRelaunchNotAnswered
 	}
+	return s.relaunchClean(phaseID, info, d.DecisionID, "test-first relaunch")
+}
 
+// relaunchClean is the reset an operator's relaunch answer authorises — the
+// test-first relaunch (RelaunchTDD) and the raise-quality one (RelaunchRaised)
+// share it: the doc's executable criteria unticked, the run branch and its
+// commits deleted, the stamped test-first verdict and both round counters
+// cleared, then a fresh run. The caller has checked the answer; why names it in
+// the log.
+func (s *Service) relaunchClean(phaseID int64, info phaseInfo, decisionID, why string) (string, error) {
 	// The doc first: its ticks describe work that is about to stop existing, and
 	// a fresh run reading them as done would have nothing left to do.
 	if body, rerr := os.ReadFile(info.DocPath); rerr == nil {
@@ -478,9 +494,9 @@ func (s *Service) RelaunchTDD(phaseID int64) (sessionUUID string, err error) {
 		return "", err
 	}
 	if existed {
-		log.Printf("phaserun: phase=%d test-first relaunch (%s): run branch %s discarded on the operator's answer", phaseID, d.DecisionID, branch)
+		log.Printf("phaserun: phase=%d %s (%s): run branch %s discarded on the operator's answer", phaseID, why, decisionID, branch)
 	}
-	if _, err := s.DB.Exec(`UPDATE epic_phases SET tdd_verdict = '', tdd_detail = '', tdd_head = '', tdd_fix_round = 0 WHERE id = ?`,
+	if _, err := s.DB.Exec(`UPDATE epic_phases SET tdd_verdict = '', tdd_detail = '', tdd_head = '', tdd_fix_round = 0, review_fix_round = 0 WHERE id = ?`,
 		phaseID); err != nil {
 		return "", err
 	}

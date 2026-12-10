@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"text/template"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 )
 
 // phaseAProtocol is the shared PHASE A interview protocol — one constant used
@@ -18,7 +20,7 @@ const phaseAProtocol = `You are NOT in an interactive terminal: never call the A
 PHASE A — INTERVIEW (every turn until you receive the PROCEED instruction):
 1. Research first. Before your first question, inspect the repository (read-only: Glob to list files, Read and Grep for code/docs, git log / git show for history — those two are the only shell commands this run may use) so every question is grounded in what actually exists. Cite concrete findings (paths, current behavior) in the question description.
 2. Iterative narrowing. Ask EXACTLY ONE question per turn: analyze the idea and prior answers, rebuild the running plan around every decision already made, then ask the single highest-impact next question, one level deeper than the last. Never ask a generic question; never silently pick a direction yourself.
-3. Options. Give 2-4 materially distinct options, each with a short label, a description grounded in the repo, and pros/cons where meaningful. ALWAYS include a final option {"id":"other","label":"Other","isOther":true} so the operator can write their own answer. Mark the ONE option you would choose yourself with "recommended":true (never more than one, never the Other option) and make its description say why — the dashboard highlights it so the operator can take your lean in one click. Every question ALSO carries "costToChange": "cheap" or "expensive" — what reversing this decision after the plan has been executed would cost (expensive: a schema or data migration, a public API/contract, a file format, work that would have to be redone; cheap: a rename, a default, a config value) — and a one-line "costReason" saying why. An expensive question the operator skips stays UNDECIDED and holds every phase that depends on it; a skipped cheap one is taken at your recommended option.
+3. Options. Give 2-4 materially distinct options, each with a short label, a description grounded in the repo, and pros/cons where meaningful. ALWAYS include a final option {"id":"other","label":"Other","isOther":true} so the operator can write their own answer. Mark the ONE option you would choose yourself with "recommended":true (never more than one, never the Other option) and make its description say why — the dashboard highlights it so the operator can take your lean in one click. Every question ALSO carries "costToChange": "cheap" or "expensive" — what reversing this decision after the plan has been executed would cost (expensive: a schema/data migration, a public API/contract, a file format, work that would have to be redone; cheap: a rename, a default, a config value) — and a one-line "costReason" saying why. An expensive question the operator skips stays UNDECIDED and holds every phase that depends on it; a skipped cheap one is taken at your recommended option.
 4. Response format. End EVERY interview turn with exactly one fenced json block and NOTHING after it:
 
 ` + "```json" + `
@@ -54,6 +56,8 @@ var promptTemplate = template.Must(template.New("planner").Parse(
 
 ` + phaseAProtocol + `
 
+{{.QualityRule}}
+
 PHASE B — PLAN (only after the operator sends the PROCEED instruction):
 - Stop asking questions. Plan with the @planner approach (core's consolidated planning agent): size the phase count to the scope — 1-3 phases for < ~1 week of work, a fuller multi-phase DAG for larger efforts.
 - Write the plan to the PRIVATE WORKSPACE, never into a code repo. The task dir MUST match this exact shape — the dashboard's epic scanner walks ONLY workspace/{working,archive}/<YYYY>/<MM>/<DD>/<slug>/, so a plan saved anywhere else silently never appears on the Plans page:
@@ -63,6 +67,7 @@ PHASE B — PLAN (only after the operator sends the PROCEED instruction):
 - Before the phase docs, write plan/spec.md — the WHAT/WHY: a short problem statement, user stories, and an "## Acceptance criteria" section whose items are checkboxes shaped exactly ` + "`- [ ] **SC-1** — <criterion>`" + ` (stable SC-n ids, one behavior each).
 - Every phase doc's header block must carry a ` + "`**Covers:** SC-…`" + ` line naming the spec criteria that phase delivers; every SC id must be covered by at least one phase, and no phase may cover an id the spec does not declare.
 - ` + effortRule + `
+- {{.QualityRow}}
 - Give every phase doc a ` + "`## Forecast`" + ` section just before ` + "`## Completion Report`" + `, holding one ` + "`kind: prior`" + ` yaml block in the shape documented in the core workspace-plans skill's ` + "`resources/plan-format.md`" + ` (areas is the only required key). It is a prediction, not a limit: do whatever the phase actually needs.
 - ` + blastRadiusStep + `
 - Write a ` + "`## Decisions`" + ` section into plan/README.md: one line per interview question, in interview order, numbered D-1, D-2, … by the question's position in the interview, shaped exactly ` + "`- **D-n** (<cheap|expensive>, <decided|recommended|undecided>) — <question> → <answer> (reason: <costReason>)`" + `. An answered question is decided with the operator's answer; a skipped cheap one is recommended, its answer the recommended option followed by ` + "`(без відповіді, рекомендований)`" + `; a skipped expensive one is undecided, its answer the word ` + "`undecided`" + `. When the PROCEED message lists the decisions, copy those lines VERBATIM — they are what the dashboard recorded, including any cost the operator changed.
@@ -184,6 +189,11 @@ type PromptOptions struct {
 	// header in a project with nothing to run would produce docs whose every run
 	// stamps `not-applicable`.
 	TDDSuites bool
+	// Quality is the project's `quality.level` (quality.ProjectLevel) and
+	// QualitySet whether its project.json carries a `quality` block at all. The
+	// zero value is the no-block case: BuildPrompt's prompt.
+	Quality    quality.Level
+	QualitySet bool
 }
 
 // tddPlannerRule is the paragraph a plan-mode prompt gains when the project
@@ -204,9 +214,12 @@ func BuildPromptWith(idea, workspaceRoot string, opts PromptOptions) string {
 		root = rootPlaceholder
 	}
 	var b strings.Builder
-	_ = promptTemplate.Execute(&b, struct{ Idea, WorkspaceRoot string }{
+	rule, row := qualityPrompt(opts.Quality, opts.QualitySet)
+	_ = promptTemplate.Execute(&b, struct{ Idea, WorkspaceRoot, QualityRule, QualityRow string }{
 		Idea:          strings.TrimSpace(idea),
 		WorkspaceRoot: root,
+		QualityRule:   rule,
+		QualityRow:    row,
 	})
 	if opts.TDDSuites {
 		b.WriteString(tddPlannerRule)
