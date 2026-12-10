@@ -14,7 +14,7 @@ import { StateGlyph } from '../../components/place/StateGlyph';
 import { compactSpan } from '../../lib/sessionsView';
 import { useNowMs } from '../../lib/sessionState';
 import { PhaseMiniBar } from './PhaseMiniBar';
-import { computeResolvedSeqs, needYouCount, planGlyph, planSummary, planUpdatedAt } from './planModel';
+import { computeResolvedSeqs, needYouCount, planGlyph, planRunFailed, planSummary, planUpdatedAt } from './planModel';
 import { planFilterOf, type EpicFilter } from './plansTarget';
 
 /** The list's mono line: `2 plans · 3 phases need you`. */
@@ -123,7 +123,7 @@ export function PlanList({
               // A micro-plan IS a dispatched board card: the header names the card.
               tag={e.cardExternalId !== null ? t`card` : undefined}
               summary={planSummary(e, resolved)}
-              summaryTone={needYouCount(e) > 0 ? 'needs' : e.planRun?.runState === 'failed' ? 'failed' : 'default'}
+              summaryTone={needYouCount(e) > 0 ? 'needs' : planRunFailed(e, resolved) ? 'failed' : 'default'}
               footer={<PhaseMiniBar phases={e.phases} resolvedSeqs={resolved} />}
               age={updated === null ? undefined : compactSpan(nowMs - new Date(updated).getTime())}
               selected={e.taskId === selectedTaskId}

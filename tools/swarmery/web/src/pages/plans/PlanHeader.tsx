@@ -34,6 +34,7 @@ import {
   planBranch,
   planGoal,
   planLegend,
+  planRunFailed,
   planSpent,
   planUpdatedAt,
   segmentLabel,
@@ -199,7 +200,7 @@ export function PlanHeader({
   const run = epic.planRun;
   const planRunning = run?.runState === 'running';
   const running = planRunning || phaseRunActive;
-  const runFailed = run?.runState === 'failed';
+  const runFailed = planRunFailed(epic, resolvedSeqs);
   const needs = needYouCount(epic);
   const spent = planSpent(epic);
   const segments = epic.phases.map((phase) => ({ phase, state: segmentState(phase, resolvedSeqs) }));
@@ -517,7 +518,9 @@ export function PlanHeader({
           )}
         </div>
 
-        {run != null && (
+        {/* How the last whole-plan run ended short is history once every phase
+            is done (the plan landed by per-phase runs): only a live run shows then. */}
+        {run != null && (!complete || run.runState === 'running') && (
           <div className="pb-3">
             <PlanRunLive run={run} phases={epic.phases} now={now} busy={planRunBusy} onCancel={onCancelPlanRun} />
           </div>
