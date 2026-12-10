@@ -100,6 +100,29 @@ func TestTDDSweep_SelectsAFinishedPhaseWithNoVerdict(t *testing.T) {
 	}
 }
 
+// The daemon leaves the Go seam nil (nil ⇒ a real `go`). The sweep must spawn
+// through it like every other path: calling the nil field directly panicked the
+// daemon on its boot pass and launchd's restarts hit the same panic forever.
+func TestTDDSweep_NilGoSeamSpawnsARealGoroutine(t *testing.T) {
+	s, db, _, p1, _, _ := sweepFixture(t, tddcheck.Passed())
+	s.Go = nil
+
+	started, err := s.TDDSweep(time.Now())
+	if err != nil {
+		t.Fatalf("TDDSweep: %v", err)
+	}
+	if !slices.Equal(started, []int64{p1}) {
+		t.Fatalf("started = %v, want [%d]", started, p1)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for tddVerdictOf(t, db, p1) != tddcheck.VerdictPass {
+		if time.Now().After(deadline) {
+			t.Fatal("the check spawned on a real goroutine never stamped its verdict")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 func TestTDDSweep_LeavesAlone(t *testing.T) {
 	cases := []struct {
 		name  string
