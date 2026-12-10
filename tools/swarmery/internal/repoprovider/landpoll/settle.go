@@ -20,6 +20,12 @@ package landpoll
 //     flip), the run branch is deleted locally. The merge is the proof the
 //     branch's work is on the base; the remote branch is left to the host
 //     (`gh pr merge -d`, the repo's auto-delete setting).
+//   - cleanup retry: a cleanup that git refused at the flip (a checkout still
+//     held the branch, a lock) used to leave the branch for good — nothing ever
+//     looked again, and squash-merged phases piled up as local branches. Each
+//     tick now retries it for merged phases that landed within
+//     CleanupRetryWindow and whose run branch is still there. Only a success is
+//     logged: the flip already logged why the first attempt failed.
 //
 // Both go through the RunBranches seam and are off while it is nil.
 
@@ -33,6 +39,15 @@ import (
 // Poller.SettleMax is unset. Each probe is one or two local `git rev-parse`, no
 // network, so the cap only bounds a tick over a large backlog.
 const DefaultSettleMax = 200
+
+// DefaultCleanupMax caps the merged phases one RunOnce retries the branch
+// cleanup for when Poller.CleanupMax is unset, and CleanupRetryWindow is how
+// long after landing a merged phase's lingering run branch is still retried.
+// Local git only (a rev-parse, a worktree list, a branch delete per phase).
+const (
+	DefaultCleanupMax  = 20
+	CleanupRetryWindow = 14 * 24 * time.Hour
+)
 
 // RunBranches is the local git seam for a phase's run branch (production:
 // *phaserun.Service).
@@ -147,15 +162,18 @@ type MergedCheckoutReleaser interface {
 // seen merged, after releasing the run's own leftover checkout (when Branches is
 // a MergedCheckoutReleaser). Best effort: the merge is stored; a checkout that
 // holds work and a branch git refuses to delete (checked out somewhere else, a
-// lock) are logged and left for the operator.
-func (p *Poller) cleanupMerged(r phaseRow) {
+// lock) are logged and left — the cleanup retry pass tries again every tick.
+// quiet drops the failure lines (the retry pass: the flip logged them once).
+func (p *Poller) cleanupMerged(r phaseRow, quiet bool) {
 	if p.Branches == nil || r.runBranch == "" {
 		return
 	}
 	if rel, ok := p.Branches.(MergedCheckoutReleaser); ok {
 		switch path, removed, err := rel.ReleaseMergedCheckout(r.phaseID); {
 		case err != nil:
-			p.logf("landpoll: phase %d (task %d) merged, but its checkout %s was left in place: %v", r.phaseID, r.taskID, path, err)
+			if !quiet {
+				p.logf("landpoll: phase %d (task %d) merged, but its checkout %s was left in place: %v", r.phaseID, r.taskID, path, err)
+			}
 		case removed:
 			p.logf("landpoll: phase %d (task %d) merged: removed its checkout %s", r.phaseID, r.taskID, path)
 		}
@@ -163,8 +181,45 @@ func (p *Poller) cleanupMerged(r phaseRow) {
 	branch, existed, err := p.Branches.DeleteRunBranch(r.phaseID)
 	switch {
 	case err != nil:
-		p.logf("landpoll: phase %d (task %d) merged, but deleting run branch %s failed: %v", r.phaseID, r.taskID, r.runBranch, err)
+		if !quiet {
+			p.logf("landpoll: phase %d (task %d) merged, but deleting run branch %s failed: %v", r.phaseID, r.taskID, r.runBranch, err)
+		}
 	case existed:
 		p.logf("landpoll: phase %d (task %d) merged: deleted run branch %s", r.phaseID, r.taskID, branch)
 	}
+}
+
+// cleanupRetryPass retries cleanupMerged for up to CleanupMax merged phases
+// that landed within CleanupRetryWindow and still have their run branch. It
+// runs before the status reads, so a phase that merges in this tick is cleaned
+// once (by store), not twice. A probe git cannot answer skips the phase.
+func (p *Poller) cleanupRetryPass(ctx context.Context) error {
+	if p.Branches == nil {
+		return nil
+	}
+	limit := p.CleanupMax
+	if limit <= 0 {
+		limit = DefaultCleanupMax
+	}
+	cutoff := p.now().Add(-CleanupRetryWindow).UTC().Format(time.RFC3339)
+	rows, err := p.selectRows(ctx, "merged run branches", selectColumns+`
+		 WHERE e.landing_state = ?
+		   AND COALESCE(e.run_branch, '') <> ''
+		   AND e.landed_at IS NOT NULL AND e.landed_at >= ?
+		 ORDER BY e.landed_at DESC, e.id DESC
+		 LIMIT ?`, StateMerged, cutoff, limit)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		gone, err := p.Branches.RunBranchGone(r.phaseID)
+		if err != nil || gone {
+			continue
+		}
+		p.cleanupMerged(r, true)
+	}
+	return nil
 }

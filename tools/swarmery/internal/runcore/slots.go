@@ -165,8 +165,8 @@ type Slots struct {
 	base     Limits        // NewSlots's limits; in force while limitsFn is nil
 	limitsFn func() Limits // SetLimits; read once per admission, under mu
 	active   map[string]*slot
-	refusals []Refusal // oldest first, at most RefusalRingSize
-	ledger   *Ledger   // SetLedger; every grant written down (nil → none)
+	refusals []Refusal                                       // oldest first, at most RefusalRingSize
+	ledger   *Ledger                                         // SetLedger; every grant written down (nil → none)
 	pressure func() (ok bool, reason string, free, want int) // SetPressure; nil → no pressure gate
 
 	// unpooled lists the sessions running outside the pool (TrackUnpooled),

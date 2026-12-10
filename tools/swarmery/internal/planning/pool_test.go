@@ -20,8 +20,8 @@ import (
 var planningPoolMachine = poolcfg.Machine{NumCPU: 16, RAMMB: 49152}
 
 var (
-	pLandedWorkers, _ = runcore.TestWorkerBudget(planningPoolMachine.NumCPU, runcore.DefaultMaxRuns, "")
-	pLandedMemMB, _   = runcore.SessionMemBudgetMB(planningPoolMachine.RAMMB, runcore.DefaultMaxRuns, "")
+	pLandedWorkers, _ = runcore.TestWorkerBudget(planningPoolMachine.NumCPU, poolcfg.LeaseDefaultMaxSessions, "")
+	pLandedMemMB, _   = runcore.SessionMemBudgetMB(planningPoolMachine.RAMMB, poolcfg.LeaseDefaultMaxSessions, "")
 	pLandedTimeout, _ = runcore.CmdTimeout("")
 )
 

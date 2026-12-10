@@ -14,7 +14,9 @@ func busySample(at time.Time, load1 float64, numCPU, ramAvailMB int) func() (Pre
 }
 
 func fixedLimits(enabled bool, loadFactor float64, minFreeMB int) func() PressureLimits {
-	return func() PressureLimits { return PressureLimits{Enabled: enabled, LoadFactor: loadFactor, MinFreeMB: minFreeMB} }
+	return func() PressureLimits {
+		return PressureLimits{Enabled: enabled, LoadFactor: loadFactor, MinFreeMB: minFreeMB}
+	}
 }
 
 // TestPressureGateRefusesOverLoad: load1 above factor × NumCPU refuses, with

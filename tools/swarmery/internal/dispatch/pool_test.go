@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"reflect"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -118,8 +119,13 @@ func TestPool_BoardRunReservesDefaultKindAndCarriesTheGrant(t *testing.T) {
 	if g.Kind != poolcfg.KindDefault || g.Source != "profile:default" || g.UUID != seen.uuids[0] {
 		t.Errorf("grant = %+v, want kind default bound to uuid %s", *g, seen.uuids[0])
 	}
-	if g.BudgetWorkers != 3 || g.BudgetMemMB != 9216 || g.CmdTimeout != 30*time.Minute {
-		t.Errorf("grant budget %d/%d/%s, want the landed 3 workers / 9216 MB / 30m", g.BudgetWorkers, g.BudgetMemMB, g.CmdTimeout)
+	// The landed budget divides the machine by the lease-era session cap
+	// (poolcfg.LeaseDefaultMaxSessions, raised by the pressure gate phase).
+	wantWorkers, _ := runcore.TestWorkerBudget(poolMachine.NumCPU, poolcfg.LeaseDefaultMaxSessions, "")
+	wantMemMB, _ := runcore.SessionMemBudgetMB(poolMachine.RAMMB, poolcfg.LeaseDefaultMaxSessions, "")
+	if g.BudgetWorkers != wantWorkers || g.BudgetMemMB != wantMemMB || g.CmdTimeout != 30*time.Minute {
+		t.Errorf("grant budget %d/%d/%s, want the landed %d workers / %d MB / 30m",
+			g.BudgetWorkers, g.BudgetMemMB, g.CmdTimeout, wantWorkers, wantMemMB)
 	}
 	assertPoolEmpty(t, s, db, id)
 }
@@ -225,9 +231,10 @@ func TestPool_BoardDefersWhenTheShareDoesNotFit(t *testing.T) {
 	r := &stubRunner{}
 	s := newTestService(t, db, r, &stubWt{})
 	res := wirePool(t, s, db)
-	// Four phase runs at the landed share reserve the whole derived memory pool;
-	// then the session cap is raised, so a session is free but memory is not.
-	for i := range 4 {
+	// One phase run per default session (poolcfg.LeaseDefaultMaxSessions) at
+	// the landed share reserves the whole derived memory pool; then the session
+	// cap is raised, so a session is free but memory is not.
+	for i := range poolcfg.LeaseDefaultMaxSessions {
 		req := res.Effective().Request(poolcfg.KindPhase, nil)
 		req.Key = runcore.SlotKey("phaserun", int64(100+i))
 		if _, release, err := s.Slots.Reserve(req); err != nil {
@@ -236,8 +243,9 @@ func TestPool_BoardDefersWhenTheShareDoesNotFit(t *testing.T) {
 			defer release()
 		}
 	}
-	if err := res.Set(poolcfg.KeySessionsMax, "5", poolcfg.OriginAPI); err != nil {
-		t.Fatalf("sessions.max=5: %v", err)
+	raised := strconv.Itoa(poolcfg.LeaseDefaultMaxSessions + 1)
+	if err := res.Set(poolcfg.KeySessionsMax, raised, poolcfg.OriginAPI); err != nil {
+		t.Fatalf("sessions.max=%s: %v", raised, err)
 	}
 	id := insertTask(t, db, "T-defer", taskOpts{})
 	if s.Slots.CanAdmit(s.poolRequest()) {

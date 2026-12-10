@@ -1351,3 +1351,32 @@ func TestOwnCheckoutOf(t *testing.T) {
 		t.Error("an unreadable git was reported as ours")
 	}
 }
+
+// A checkout cut under the pre-migration default root is still ours: the
+// merged-phase cleanup releases it through OwnCheckoutOf, and before this every
+// phase whose run predated the root move kept its branch checked out forever.
+// An explicit Root has no legacy root, so the same path is foreign there.
+func TestOwnCheckoutOfLegacyRoot(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	legacyPath := filepath.Join(home, LegacyDefaultRoot, "proj", "phase-714")
+	if err := os.MkdirAll(legacyPath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	g := baseStub()
+	g.on("worktree list --porcelain",
+		"worktree "+legacyPath+"\nbranch refs/heads/swarm/phase-714\n\n", nil)
+
+	m := &Manager{Git: g}
+	if path, ok := m.OwnCheckoutOf("/tmp/repo", "swarm/phase-714"); !ok || !samePath(path, legacyPath) {
+		t.Errorf("default root: OwnCheckoutOf = (%q,%v), want (%q,true)", path, ok, legacyPath)
+	}
+	explicit := &Manager{Git: g, Root: filepath.Join(t.TempDir(), "wts")}
+	if _, ok := explicit.OwnCheckoutOf("/tmp/repo", "swarm/phase-714"); ok {
+		t.Error("explicit root: a checkout under the default legacy root was reported as ours")
+	}
+	// Another task's leaf under the legacy root is still not ours.
+	if _, ok := m.OwnCheckoutOf("/tmp/repo", "swarm/phase-999"); ok {
+		t.Error("an unheld branch was reported as ours")
+	}
+}

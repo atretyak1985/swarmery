@@ -931,7 +931,7 @@ const planDirLinkConfidence = 0.9
 // wsingest.(*Scanner).Scan). prefixRange's [lo, hi) bounds make the planner
 // SEARCH idx_fc_path instead (see TestLinkPlanDirEditorsRangeQueryPlan).
 //
-// Two forms, chosen in Go rather than with a `(? = '' OR …)` guard in one
+// Two forms, chosen in Go rather than with an "upper bound is the empty string OR …" guard in one
 // query: that guard alone made SQLite give up the index range plan and fall
 // back to the same full SCAN this fix exists to avoid (checked by hand
 // against the live-sized copy). linkPlanDirEditorsQueryNoUpper is the

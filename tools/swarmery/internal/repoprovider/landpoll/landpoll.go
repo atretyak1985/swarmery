@@ -159,6 +159,9 @@ type Poller struct {
 	// SettleMax caps the phases one RunOnce probes for a gone run branch.
 	// ≤0 ⇒ DefaultSettleMax.
 	SettleMax int
+	// CleanupMax caps the merged phases one RunOnce retries the run-branch
+	// cleanup for (settle.go, cleanupRetryPass). ≤0 ⇒ DefaultCleanupMax.
+	CleanupMax int
 	// AccessNeeds lists and resolves the external needs of access-error stops
 	// (access_needs.go). nil ⇒ the needs pass does not run.
 	AccessNeeds AccessNeeds
@@ -240,6 +243,10 @@ func (p *Poller) RunOnce(ctx context.Context) (checked, changed int, err error) 
 		 ORDER BY e.pr_checked_at IS NOT NULL, e.pr_checked_at, e.id
 		 LIMIT ?`, StatePushed, StateNone, StateNone, StatePushed, staleBefore, discoverLimit)
 	if err != nil {
+		return 0, 0, err
+	}
+
+	if err := p.cleanupRetryPass(ctx); err != nil {
 		return 0, 0, err
 	}
 
@@ -578,7 +585,7 @@ func (p *Poller) store(r phaseRow, st repoprovider.ChangeStatus, now time.Time) 
 	if merging {
 		res.state = StateMerged
 		p.tickLand(r)
-		p.cleanupMerged(r)
+		p.cleanupMerged(r, false)
 	}
 	res.changed = merging || r.landingError.Valid || statusChanged(r.status, st)
 	if res.changed {
