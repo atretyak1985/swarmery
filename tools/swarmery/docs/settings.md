@@ -265,6 +265,6 @@ Defined by the header-rows table of `plugins/core/skills/workspace-plans/resourc
 | `**Verify:**` | `off` \| `normal` \| `strict` | `off` | After a run ends `done` or `partial`, a read-only verifier grades the ticked criteria at the given strictness. |
 | `**Review:**` | `on` \| `off` | `off` | The phase asks for a read-only code-review pass over its diff before the verifier runs; a failed review returns the phase once with the findings appended to the doc. |
 | `**TDD:**` | `on` \| `off — <reason>` | `off` | The phase claims it is written test-first, and the daemon checks the claim against the run branch's own history once the run ends `done`: the first commit holds only test files, the suites it touches fail at that commit and pass at the branch tip, and those tests are not changed in between. |
-| `**TDD allow:**` | string | — | First-commit test files this phase may still change afterwards without failing the check. |
+| `**TDD allow:**` | string | — | First-commit test files this phase may still change afterwards without failing the check, and pre-existing test files it may delete tests from or weaken without failing `churn` (their edits are still listed for the reviewer). |
 | `**Effort:**` | `low` \| `medium` \| `high` \| `xhigh` | — | The reasoning depth the phase's run gets (`--effort`), chosen together with the model the phase needs. |
 | `**Resources:**` | string | — | The share of the pool this phase's run reserves instead of its kind's profile; a key left out takes the profile's value. |
