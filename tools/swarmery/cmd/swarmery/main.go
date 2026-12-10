@@ -3349,6 +3349,12 @@ func cmdServe(args []string) error {
 			if _, err := phaserunSvc.TDDSweep(time.Now()); err != nil {
 				log.Printf("error: tdd sweep: %v", err)
 			}
+			// Its sibling for the grade: a verify-on phase whose settle never
+			// graded it (a restart before verification started) is graded once,
+			// on the same tick — a phase the TDD pass just took holds its slot.
+			if _, err := phaserunSvc.VerifySweep(time.Now()); err != nil {
+				log.Printf("error: verify sweep: %v", err)
+			}
 		}
 		sweep()
 		t := time.NewTicker(phaserun.TDDSweepInterval)
@@ -3362,7 +3368,7 @@ func cmdServe(args []string) error {
 			}
 		}
 	}()
-	log.Printf("swarmery tdd sweep started (interval 10m)")
+	log.Printf("swarmery tdd + verify sweeps started (interval 10m)")
 
 	// fusion phase 7: run the routines scheduler (60s cron ticker) under the same
 	// shutdown context, in its own goroutine independent of the dispatcher's. It

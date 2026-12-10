@@ -18,6 +18,12 @@ package phaserun
 //     no-run-branch, which the dashboard showed far from the button, so the click
 //     looked dead. restoreRunBranch recreates the local branch from the remote
 //     copy — a pure ref creation, nothing is overwritten.
+//
+//   - Neither copy survives. A host that squash-merges and deletes the PR's head
+//     branch leaves no remote copy, and the squash commit is not the run's
+//     history (the red commit the test-first check reads is not on it). So
+//     DeleteRunBranch keeps a landed phase's tip under LandedArchiveRef before
+//     it deletes the branch, and restoreRunBranch falls back to that archive.
 
 import (
 	"fmt"
@@ -123,10 +129,13 @@ func (s *Service) restoreRunBranch(repoRoot, branch string) (string, error) {
 		}
 	}
 	if preferred == "" {
-		if len(matches) != 1 {
+		if len(matches) == 1 {
+			preferred = matches[0]
+		} else if len(matches) == 0 && s.refResolves(repoRoot, LandedArchiveRef(branch)) {
+			preferred = LandedArchiveRef(branch)
+		} else {
 			return "", nil
 		}
-		preferred = matches[0]
 	}
 	if _, err := s.Git.Run(repoRoot, "branch", "--no-track", branch, preferred); err != nil {
 		return "", fmt.Errorf("restore %s from %s: %w", branch, preferred, err)
@@ -136,4 +145,50 @@ func (s *Service) restoreRunBranch(repoRoot, branch string) (string, error) {
 		log.Printf("phaserun: restored run branch %s from %s at %s", branch, preferred, shortSHA(tip))
 	}
 	return tip, nil
+}
+
+// LandedArchiveRef is where DeleteRunBranch keeps a landed phase's run-branch tip:
+// outside refs/heads (no branch listing, no `git branch -D` sweep), yet a real
+// ref, so gc keeps the commits and restoreRunBranch can recreate the branch.
+func LandedArchiveRef(branch string) string { return "refs/swarmery/landed/" + branch }
+
+// refResolves reports whether ref names a commit in repoRoot.
+func (s *Service) refResolves(repoRoot, ref string) bool {
+	if s.Git == nil {
+		return false
+	}
+	_, err := s.Git.Run(repoRoot, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	return err == nil
+}
+
+// archiveLandedTip keeps tip under LandedArchiveRef(branch) when the phase has
+// landed, just before its run branch is deleted. Best effort: a failure is
+// logged and the delete goes on — the archive is the net under a later grade,
+// not a precondition of cleaning up.
+func (s *Service) archiveLandedTip(phaseID int64, repoRoot, branch, tip string) {
+	if s.Git == nil || tip == "" {
+		return
+	}
+	if !s.phaseLanded(phaseID) {
+		return
+	}
+	ref := LandedArchiveRef(branch)
+	if _, err := s.Git.Run(repoRoot, "update-ref", ref, tip); err != nil {
+		log.Printf("warning: phaserun: phase=%d landed archive %s: %v", phaseID, ref, err)
+		return
+	}
+	log.Printf("phaserun: kept landed run branch %s at %s as %s (phase=%d)", branch, shortSHA(tip), ref, phaseID)
+}
+
+// phaseLanded reports whether the phase's work reached the default branch
+// (landing_state 'merged' or a stamped landed_at) — the same fact
+// ReverifyEligible's Landed carries. A read failure is logged and reads false.
+func (s *Service) phaseLanded(phaseID int64) bool {
+	var landed bool
+	if err := s.DB.QueryRow(`SELECT (COALESCE(landing_state, '') = 'merged' OR landed_at IS NOT NULL)
+		FROM epic_phases WHERE id = ?`, phaseID).Scan(&landed); err != nil {
+		log.Printf("warning: phaserun: phase=%d read landing: %v", phaseID, err)
+		return false
+	}
+	return landed
 }

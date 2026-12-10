@@ -268,10 +268,10 @@ type Service struct {
 	// what still sees the branch as taken. Lazily initialised; the zero value works.
 	reverifyMu       sync.Mutex
 	reverifyBranches map[string]struct{}
-	// tddSweepRefused is the missing-verdict sweep's once-per-reason log key set
-	// ("<phaseID>/<refusal code>", tdd_sweep.go), held in memory: a restart logs
+	// sweepRefused is the missing-verdict sweeps' once-per-reason log key set
+	// ("<kind>/<phaseID>/<refusal code>", tdd_sweep.go), held in memory: a restart logs
 	// each refusal once more. The zero value works.
-	tddSweepRefused sync.Map
+	sweepRefused sync.Map
 	// Actuals records what a finished run actually did — files, lines, cost,
 	// outcome, verdict (internal/actuals, learning-loop phase 12). Called from the
 	// run's exit path AFTER stamp and verifyRun, so the row it reads carries this
@@ -2298,6 +2298,9 @@ func (s *Service) DeleteRunBranch(phaseID int64) (branch string, existed bool, e
 		if t, tErr := tipper.BranchTip(root, branch); tErr == nil && t != "" {
 			tip = t
 		}
+	}
+	if tip != "<unknown>" {
+		s.archiveLandedTip(phaseID, root, branch, tip)
 	}
 	existed, err = s.Wt.DeleteBranch(root, branch)
 	if err != nil {

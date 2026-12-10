@@ -123,3 +123,93 @@ func TestReverifyRestoresALandedRunBranch(t *testing.T) {
 		t.Errorf("restored branch tip = %s, want %s", got, branchTip)
 	}
 }
+
+// landedPhaseOnRealRepo is a merged phase whose run branch holds 2 commits in a
+// real repo, with no remote copy (a squash-merged PR whose head branch the host
+// deleted) and NO verdict: a restart killed the settle before it graded.
+func landedPhaseOnRealRepo(t *testing.T) (s *Service, repo *tempRepo, p1 int64, branch, branchTip string, v *stubVerifier) {
+	t.Helper()
+	repo = newTempRepo(t)
+	db, _, p1, _ := fixture(t)
+	mustExec(t, db, `UPDATE projects SET path=? WHERE id=1`, repo.dir)
+	mainTip := repo.tip("main")
+	branch = runcore.PhaseBranch(p1)
+	branchTip = repo.branch(branch, "main", 2)
+	readyForReverify(t, db, p1, mainTip)
+	mustExec(t, db, `UPDATE epic_phases SET verify_verdict='', landing_state='merged',
+		landed_at='2026-12-10T16:52:13Z' WHERE id=?`, p1)
+
+	s = newTestService(db, &stubRunner{}, &stubWt{})
+	s.Wt = &worktree.Manager{Git: repo.git, Root: t.TempDir()}
+	s.Git = repo.git
+	v = &stubVerifier{}
+	s.Verify = v
+	return s, repo, p1, branch, branchTip, v
+}
+
+// Deleting a merged phase's run branch keeps its tip under
+// refs/swarmery/landed/<branch>: the branch was the only name for the work the
+// verifier and the test-first check grade, and the host deletes its own copy.
+func TestDeleteRunBranchArchivesALandedTip(t *testing.T) {
+	s, repo, p1, branch, branchTip, _ := landedPhaseOnRealRepo(t)
+
+	if _, existed, err := s.DeleteRunBranch(p1); err != nil || !existed {
+		t.Fatalf("DeleteRunBranch = existed %v, %v; want a real deletion", existed, err)
+	}
+	if got := s.branchTip(repo.dir, branch); got != "" {
+		t.Fatalf("branch still resolves to %s after the delete", got)
+	}
+	if got := repo.tip(LandedArchiveRef(branch)); got != branchTip {
+		t.Fatalf("archive ref = %q, want the deleted tip %s", got, branchTip)
+	}
+}
+
+// A phase that did NOT land keeps no archive: an operator discarding a branch
+// meant to drop that work, and nothing may resurrect it.
+func TestDeleteRunBranchKeepsNoArchiveWhenNotLanded(t *testing.T) {
+	s, repo, p1, _, _, _ := landedPhaseOnRealRepo(t)
+	mustExec(t, s.DB, `UPDATE epic_phases SET landing_state='none', landed_at=NULL WHERE id=?`, p1)
+
+	if _, existed, err := s.DeleteRunBranch(p1); err != nil || !existed {
+		t.Fatalf("DeleteRunBranch = existed %v, %v; want a real deletion", existed, err)
+	}
+	if out, err := repo.git.Run(repo.dir, "for-each-ref", "refs/swarmery/landed/"); err != nil || strings.TrimSpace(out) != "" {
+		t.Fatalf("landed archive refs = %q (%v), want none for a phase that did not land", out, err)
+	}
+}
+
+// The whole dead end, end to end: a merged phase, never graded, whose run branch
+// landing deleted (no remote copy left). "Verify again" — and the daemon's own
+// sweep, which admits through the same gate — restores the branch from the
+// archive and grades it, rather than refusing landed / no-run-branch forever.
+func TestReverifyGradesALandedPhaseThatWasNeverGraded(t *testing.T) {
+	s, repo, p1, branch, branchTip, v := landedPhaseOnRealRepo(t)
+	if _, _, err := s.DeleteRunBranch(p1); err != nil {
+		t.Fatalf("DeleteRunBranch: %v", err)
+	}
+
+	start, err := s.AdmitReverify(p1)
+	if err != nil {
+		t.Fatalf("AdmitReverify: %v", err)
+	}
+	start()
+	if calls := v.calls(); len(calls) != 1 || calls[0].Branch != branch {
+		t.Fatalf("calls = %+v, want one grade of %s", calls, branch)
+	}
+	if got := repo.tip("refs/heads/" + branch); got != branchTip {
+		t.Errorf("restored branch tip = %s, want the archived %s", got, branchTip)
+	}
+}
+
+func TestRestoreRunBranch_FromLandedArchive(t *testing.T) {
+	r := newTempRepo(t)
+	tip := r.branch("swarm/phase-7", "main", 1)
+	r.run("update-ref", LandedArchiveRef("swarm/phase-7"), tip)
+	r.run("branch", "-D", "swarm/phase-7")
+
+	s := gitService(r)
+	got, err := s.restoreRunBranch(r.dir, "swarm/phase-7")
+	if err != nil || got != tip {
+		t.Fatalf("restore = %q, %v; want %s from the landed archive", got, err, tip)
+	}
+}
