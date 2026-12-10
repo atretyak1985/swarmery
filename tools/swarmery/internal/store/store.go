@@ -42,6 +42,12 @@ func Open(path string) (*sql.DB, error) {
 	if err := createPrivate(path); err != nil {
 		return nil, fmt.Errorf("create db file: %w", err)
 	}
+	// A fresh file gets a copy of the process's migrated template (template.go)
+	// instead of a full replay of every migration.
+	seeded, err := seedFromTemplate(path)
+	if err != nil {
+		return nil, err
+	}
 	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -52,6 +58,12 @@ func Open(path string) (*sql.DB, error) {
 	// "collect, then write" cursors in wsingest, the bounded prune transaction).
 	// The daemon's reads that must not queue behind it go through OpenReader.
 	db.SetMaxOpenConns(1)
+	if seeded {
+		if err := restampApplied(db); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
 	if err := Migrate(db); err != nil {
 		db.Close()
 		return nil, err
