@@ -1024,11 +1024,11 @@ msgstr "Дозвольте swarmery читати квоту цього акау�
 
 #: src/components/quality/QualitySourceChip.tsx
 msgid "auto"
-msgstr "auto"
+msgstr "авто"
 
 #: src/components/quality/QualitySourceChip.tsx
 msgid "auto (band {b})"
-msgstr "auto (розмір {b})"
+msgstr "авто (розмір {b})"
 
 #: src/workspace/PlaybookPicker.tsx
 msgid "Auto (chosen at dispatch)"
