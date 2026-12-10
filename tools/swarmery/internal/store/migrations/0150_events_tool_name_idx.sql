@@ -1,4 +1,4 @@
--- 0145: index events(tool_name) so an MCP-tool-prefix lookup can seek
+-- 0150: index events(tool_name) so an MCP-tool-prefix lookup can seek
 -- straight to the matching rows instead of visiting every session's event
 -- range to apply the LIKE filter row by row.
 --
