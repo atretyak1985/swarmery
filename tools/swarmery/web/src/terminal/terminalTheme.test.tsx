@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ANSI_LIGHT, getTerminalTheme, useTerminalTheme } from './terminalTheme';
 
@@ -36,6 +36,10 @@ describe('getTerminalTheme', () => {
 
 describe('useTerminalTheme', () => {
   afterEach(() => {
+    // Unmount first: resetting the attribute under a mounted hook fires its
+    // MutationObserver, and the React update it schedules would run after
+    // jsdom is torn down ("window is not defined" in CI).
+    cleanup();
     delete document.documentElement.dataset.mode;
     document.documentElement.style.removeProperty('--color-bg');
   });
