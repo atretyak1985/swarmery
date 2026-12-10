@@ -106,7 +106,7 @@ func (s *Service) forceOne(r repo, wts []Worktree, path string, now time.Time) F
 		// Not journalled, like Sweep: the main checkout is never a decision.
 		res.Outcome, res.Reason = ForceRefused, "main checkout"
 		return res
-	case !agentOwned(r.path, s.DaemonRoot, wt.Path):
+	case !s.isAgentOwned(r.path, wt.Path):
 		res.Outcome, res.Reason = ForceRefused, "not an agent worktree"
 		return res
 	case wt.Locked:

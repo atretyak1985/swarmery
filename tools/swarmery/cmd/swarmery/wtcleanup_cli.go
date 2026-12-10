@@ -176,9 +176,10 @@ func wtcleanupApply(args []string, out io.Writer) error {
 
 	mgr := &worktree.Manager{Git: worktree.ExecGit{}}
 	root, _ := mgr.RootDir()
+	legacyRoot, _ := mgr.LegacyRootDir()
 	janitor := &wtjanitor.Service{
 		DB: db, Git: wtjanitor.RepoGit{}, Live: wtcleanupLive(db),
-		DaemonRoot: root, Remover: wtjanitor.NewRealRemover(mgr),
+		DaemonRoot: root, DaemonRootLegacy: legacyRoot, Remover: wtjanitor.NewRealRemover(mgr),
 	}
 	res, err := wtcleanup.Apply(db, wtcleanup.ExecGit{}, janitor, *id, paths, time.Now())
 	if errors.Is(err, wtcleanup.ErrNotFound) {

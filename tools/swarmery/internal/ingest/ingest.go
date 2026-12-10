@@ -13,6 +13,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"syscall"
@@ -1460,19 +1461,28 @@ type dbtx interface {
 }
 
 // worktreeRootOverride pins the dispatcher worktree base in tests; empty
-// means <home>/.swarmery/worktrees (mirrors internal/worktree.DefaultRoot,
-// which this package must not import — worktree imports store).
+// means <home>/.swarmery/worktrees, and on darwin also its
+// ".noindex"-suffixed successor (mirrors internal/worktree.DefaultRoot and
+// LegacyDefaultRoot, which this package must not import — worktree imports
+// store; see phase-6-spotlight-worktrees for why the darwin root moved).
 var worktreeRootOverride string
 
-func worktreeBase() string {
+// worktreeBases returns every root a dispatcher worktree may live under:
+// the override when set (tests pin exactly one), else the legacy root and,
+// on darwin, the ".noindex" root new worktrees use since the Spotlight fix.
+func worktreeBases() []string {
 	if worktreeRootOverride != "" {
-		return worktreeRootOverride
+		return []string{worktreeRootOverride}
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return ""
+		return nil
 	}
-	return filepath.Join(home, ".swarmery", "worktrees")
+	bases := []string{filepath.Join(home, ".swarmery", "worktrees")}
+	if runtime.GOOS == "darwin" {
+		bases = append(bases, filepath.Join(home, ".swarmery", "worktrees.noindex"))
+	}
+	return bases
 }
 
 // systemBaseOverride pins the System project dir in tests; empty means
@@ -1577,13 +1587,15 @@ func parentProjectPath(q dbtx, path string) string {
 			return s
 		}
 	}
-	if root := worktreeBase(); root != "" {
-		if rel, ok := strings.CutPrefix(path, root+"/"); ok {
-			seg, _, _ := strings.Cut(rel, "/")
-			var parent string
-			if err := q.QueryRow(`SELECT path FROM projects WHERE slug = ?`, seg).Scan(&parent); err == nil && parent != "" {
-				return parent
-			}
+	for _, root := range worktreeBases() {
+		rel, ok := strings.CutPrefix(path, root+"/")
+		if !ok {
+			continue
+		}
+		seg, _, _ := strings.Cut(rel, "/")
+		var parent string
+		if err := q.QueryRow(`SELECT path FROM projects WHERE slug = ?`, seg).Scan(&parent); err == nil && parent != "" {
+			return parent
 		}
 	}
 	// Deepest registered ancestor wins, with three kinds of row barred from

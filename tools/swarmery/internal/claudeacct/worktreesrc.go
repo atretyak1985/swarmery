@@ -32,9 +32,12 @@ import (
 	"syscall"
 )
 
-// worktreesRel mirrors worktree.DefaultRoot (".swarmery/worktrees"), relative to
-// the home directory.
-const worktreesRel = ".swarmery/worktrees"
+// worktreesRels mirrors worktree.DefaultRoot — ".swarmery/worktrees", and on
+// darwin also its ".noindex"-suffixed successor (phase-6-spotlight-worktrees
+// moved new worktrees there to keep Spotlight from indexing them) — relative
+// to the home directory. Both are checked so a worktree under either root
+// maps back to its source.
+var worktreesRels = []string{".swarmery/worktrees", ".swarmery/worktrees.noindex"}
 
 // gitWorktreesSep is where a linked worktree's gitdir line splits into the
 // source checkout and the per-worktree admin dir.
@@ -53,9 +56,17 @@ func sourceCheckout(path string) string {
 	if err != nil || strings.TrimSpace(home) == "" {
 		return ""
 	}
-	root := filepath.Join(filepath.Clean(home), filepath.FromSlash(worktreesRel))
-	rel, err := filepath.Rel(root, filepath.Clean(path))
-	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+	clean := filepath.Clean(path)
+	var root, rel string
+	for _, r := range worktreesRels {
+		candidateRoot := filepath.Join(filepath.Clean(home), filepath.FromSlash(r))
+		candidateRel, err := filepath.Rel(candidateRoot, clean)
+		if err == nil && candidateRel != "." && !strings.HasPrefix(candidateRel, "..") {
+			root, rel = candidateRoot, candidateRel
+			break
+		}
+	}
+	if rel == "" {
 		return ""
 	}
 	parts := strings.Split(filepath.ToSlash(rel), "/")

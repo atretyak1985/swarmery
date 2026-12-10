@@ -350,12 +350,26 @@ func (h *Handler) discoverBindingView() (bindingView, error) {
 	if err := rows.Close(); err != nil {
 		return v, err
 	}
-	wtRoot := ""
+	// Both roots: the current one (DefaultRoot — ".noindex"-suffixed on darwin
+	// since phase-6-spotlight-worktrees) and the pre-migration one, so a
+	// worktree binding created before that upgrade is still excluded here too.
+	var wtRoots []string
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		wtRoot = filepath.Join(home, filepath.FromSlash(worktree.DefaultRoot))
+		wtRoots = append(wtRoots, filepath.Join(home, filepath.FromSlash(worktree.DefaultRoot)))
+		if worktree.LegacyDefaultRoot != worktree.DefaultRoot {
+			wtRoots = append(wtRoots, filepath.Join(home, filepath.FromSlash(worktree.LegacyDefaultRoot)))
+		}
+	}
+	underWorktreeRoot := func(p string) bool {
+		for _, root := range wtRoots {
+			if p == root || strings.HasPrefix(p, root+string(filepath.Separator)) {
+				return true
+			}
+		}
+		return false
 	}
 	for _, b := range discoverBindings(seeds, onboardCfg.Roots...) {
-		if wtRoot != "" && (b.Path == wtRoot || strings.HasPrefix(b.Path, wtRoot+string(filepath.Separator))) {
+		if underWorktreeRoot(b.Path) {
 			continue
 		}
 		switch {
