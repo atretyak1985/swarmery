@@ -387,6 +387,7 @@ msgstr "{title} — column {column}, no dependencies"
 msgid "{used}% used"
 msgstr "{used}% used"
 
+#: src/api/daemonSettings.ts
 #: src/api/resourcePool.ts
 msgid "{what} failed: {status}"
 msgstr "{what} failed: {status}"
@@ -601,6 +602,14 @@ msgstr "a request needs a decision"
 #: src/pages/Settings.tsx
 msgid "A request needs a decision"
 msgstr "A request needs a decision"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "A secret's value never leaves the daemon: set it in the daemon's environment."
+msgstr "A secret's value never leaves the daemon: set it in the daemon's environment."
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "a value is required — use Reset to drop the stored one"
+msgstr "a value is required — use Reset to drop the stored one"
 
 #: src/components/OutcomePicker.tsx
 msgid "abandoned"
@@ -1063,6 +1072,10 @@ msgstr "behavior {behavior} · harness {harness} · infra {infra}"
 msgid "billing, infra"
 msgstr "billing, infra"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "Binaries, paths, trust and credentials are set through the daemon's environment only, so a dashboard session cannot change what the daemon runs, where it writes or whom it trusts."
+msgstr "Binaries, paths, trust and credentials are set through the daemon's environment only, so a dashboard session cannot change what the daemon runs, where it writes or whom it trusts."
+
 #: src/components/AccountSelector.tsx
 msgid "binding ignored: {ignoredReason}"
 msgstr "binding ignored: {ignoredReason}"
@@ -1200,6 +1213,10 @@ msgstr "cause"
 #: src/pages/settings/PoolChangeLog.tsx
 msgid "change log"
 msgstr "change log"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "changed from default only"
+msgstr "changed from default only"
 
 #: src/components/DashboardLockedBanner.tsx
 msgid "Changes and the terminal need an unlocked dashboard. Run <0>swarmery open</0> in a terminal, or choose <1>Open dashboard</1> in the notch menu."
@@ -1625,8 +1642,8 @@ msgid "daemon"
 msgstr "daemon"
 
 #: src/pages/Settings.tsx
-msgid "daemon · worktrees · connectors"
-msgstr "daemon · worktrees · connectors"
+msgid "daemon · worktrees · connectors · settings"
+msgstr "daemon · worktrees · connectors · settings"
 
 #: src/App.tsx
 #: src/components/HealthFooter.tsx
@@ -1634,6 +1651,14 @@ msgstr "daemon · worktrees · connectors"
 #: src/workspace/WorkspaceShell.tsx
 msgid "daemon healthy"
 msgstr "daemon healthy"
+
+#: src/pages/Settings.tsx
+msgid "daemon settings"
+msgstr "daemon settings"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "daemon settings unavailable: {error}"
+msgstr "daemon settings unavailable: {error}"
 
 #: src/App.tsx
 #: src/components/HealthFooter.tsx
@@ -1664,6 +1689,7 @@ msgstr "deep forge orange"
 
 #: src/components/AccountSelector.tsx
 #: src/components/AccountsSection.tsx
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "default"
 msgstr "default"
@@ -1752,6 +1778,10 @@ msgstr "depends on: {dep}"
 #: src/components/SessionLinkChips.tsx
 msgid "derived from transcript"
 msgstr "derived from transcript"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "description"
+msgstr "description"
 
 #: src/components/place/DecisionCard.tsx
 msgid "destructive"
@@ -1975,9 +2005,17 @@ msgstr "edit"
 msgid "Edit"
 msgstr "Edit"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "edit on Resources"
+msgstr "edit on Resources"
+
 #: src/components/ProjectActions.tsx
 msgid "edit project tags"
 msgstr "edit project tags"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "edited in"
+msgstr "edited in"
 
 #: src/theme/palettes.ts
 msgid "Ember"
@@ -1990,6 +2028,10 @@ msgstr "enforced"
 #: src/pages/Settings.tsx
 msgid "English · Українська"
 msgstr "English · Українська"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "env"
+msgstr "env"
 
 #. placeholder {0}: value.envVar
 #: src/pages/settings/PoolSettingsEditor.tsx
@@ -2238,6 +2280,10 @@ msgstr "from GitHub"
 msgid "from session #{id}"
 msgstr "from session #{id}"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "from the daemon's environment"
+msgstr "from the daemon's environment"
+
 #: src/components/DetachModal.tsx
 msgid "full offboard — also remove <0>project.json</0> and the statusline scripts (local agents/skills are never touched)"
 msgstr "full offboard — also remove <0>project.json</0> and the statusline scripts (local agents/skills are never touched)"
@@ -2302,6 +2348,11 @@ msgstr "Hide {label}"
 #: src/components/ProjectActions.tsx
 msgid "Hide <0>{projectName}</0> from the projects list. Nothing is deleted — its sessions and transcripts are kept, and you can restore it from “show archived”."
 msgstr "Hide <0>{projectName}</0> from the projects list. Nothing is deleted — its sessions and transcripts are kept, and you can restore it from “show archived”."
+
+#. placeholder {0}: changes.length
+#: src/components/settings/DaemonSettings.tsx
+msgid "hide change log ({0})"
+msgstr "hide change log ({0})"
 
 #: src/components/ProjectActions.tsx
 msgid "hide from the projects list (reversible)"
@@ -2480,6 +2531,7 @@ msgstr "keep the work"
 msgid "kept in step with a GitHub issue or pull request"
 msgstr "kept in step with a GitHub issue or pull request"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolChangeLog.tsx
 #: src/pages/settings/PoolUsage.tsx
 msgid "key"
@@ -2571,6 +2623,10 @@ msgstr "Last updated: {updatedAt}"
 msgid "later"
 msgstr "later"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "learning"
+msgstr "learning"
+
 #: src/components/CommandPalette.tsx
 #: src/lib/nav.ts
 msgid "Learning"
@@ -2625,6 +2681,14 @@ msgstr "linked heuristically · {overlap}% overlap"
 msgid "linked via the task card (logs/sessions.md)"
 msgstr "linked via the task card (logs/sessions.md)"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "Linux (systemd):"
+msgstr "Linux (systemd):"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "live"
+msgstr "live"
+
 #: src/components/SessionLinkChips.tsx
 msgid "live from session mod"
 msgstr "live from session mod"
@@ -2669,6 +2733,7 @@ msgstr "loading usage"
 msgid "loading worktrees…"
 msgstr "loading worktrees…"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/main.tsx
 msgid "loading…"
 msgstr "loading…"
@@ -2684,6 +2749,10 @@ msgstr "looked in ({sourceCount})"
 #: src/terminal/closeReason.ts
 msgid "Lost the connection to the swarmery daemon. It was probably restarted."
 msgstr "Lost the connection to the swarmery daemon. It was probably restarted."
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "macOS (launchd):"
+msgstr "macOS (launchd):"
 
 #: src/pages/settings/WorktreesPanel.tsx
 msgid "main"
@@ -2777,6 +2846,10 @@ msgstr "model"
 msgid "model chosen at dispatch"
 msgstr "model chosen at dispatch"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "models & effort"
+msgstr "models & effort"
+
 #: src/workspace/task/TaskActions.tsx
 msgid "more actions"
 msgstr "more actions"
@@ -2814,6 +2887,27 @@ msgstr "move to"
 msgid "Move to group {n}"
 msgstr "Move to group {n}"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "must be a duration such as 90s or 15m"
+msgstr "must be a duration such as 90s or 15m"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "must be a number"
+msgstr "must be a number"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "must be a whole number"
+msgstr "must be a whole number"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "must be on or off"
+msgstr "must be on or off"
+
+#. placeholder {0}: v.enum.join(', ')
+#: src/components/settings/DaemonSettings.tsx
+msgid "must be one of: {0}"
+msgstr "must be one of: {0}"
+
 #: src/theme/palettes.ts
 msgid "muted green canopy"
 msgstr "muted green canopy"
@@ -2847,6 +2941,10 @@ msgstr "Needs you →"
 #: src/pages/Settings.tsx
 msgid "needs-you · finished · failed"
 msgstr "needs-you · finished · failed"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "network"
+msgstr "network"
 
 #: src/components/PermissionPresets.tsx
 msgid "Network (web fetch/search)"
@@ -2940,6 +3038,10 @@ msgstr "no sessions touched this file"
 #: src/pages/settings/PoolChangeLog.tsx
 msgid "no setting has been changed yet"
 msgstr "no setting has been changed yet"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "no setting matches"
+msgstr "no setting matches"
 
 #: src/api/lessons.ts
 msgid "no such lesson {id}"
@@ -3041,6 +3143,7 @@ msgstr "nothing to restore"
 msgid "notification preferences"
 msgstr "notification preferences"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/Settings.tsx
 msgid "notifications"
 msgstr "notifications"
@@ -3204,6 +3307,10 @@ msgstr "outcome failed: {status}"
 msgid "over budget: {sentence}"
 msgstr "over budget: {sentence}"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "override order: default → machine → project → phase"
+msgstr "override order: default → machine → project → phase"
+
 #: src/components/CommandPalette.tsx
 msgid "Overview"
 msgstr "Overview"
@@ -3253,6 +3360,10 @@ msgstr "patch recommendation failed: {status}"
 msgid "patch task failed: {status}"
 msgstr "patch task failed: {status}"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "paths"
+msgstr "paths"
+
 #: src/workspace/StatusBar.tsx
 msgid "pause"
 msgstr "pause"
@@ -3282,6 +3393,10 @@ msgstr "paused on your decision"
 msgid "pending"
 msgstr "pending"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "pending restart"
+msgstr "pending restart"
+
 #: src/components/PermissionPresets.tsx
 msgid "per-category overrides apply only under the unrestricted preset"
 msgstr "per-category overrides apply only under the unrestricted preset"
@@ -3295,6 +3410,7 @@ msgid "Permission"
 msgstr "Permission"
 
 #: src/components/PermissionPresets.tsx
+#: src/components/settings/DaemonSettings.tsx
 msgid "permissions"
 msgstr "permissions"
 
@@ -3306,6 +3422,7 @@ msgstr "permissions…"
 msgid "Personal access token"
 msgstr "Personal access token"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/lib/sessionsView.ts
 msgid "phase"
 msgstr "phase"
@@ -3419,6 +3536,10 @@ msgstr "Plan structure: README over a graph of phase documents"
 msgid "plan unknown"
 msgstr "plan unknown"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "plan-format docs"
+msgstr "plan-format docs"
+
 #: src/lib/glossary.ts
 msgid "planner's guess"
 msgstr "planner's guess"
@@ -3525,8 +3646,13 @@ msgstr "Process already exited — nothing to kill"
 
 #: src/components/CommandPalette.tsx
 #: src/components/ProjectDropdown.tsx
+#: src/components/settings/DaemonSettings.tsx
 msgid "project"
 msgstr "project"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "Project and phase settings"
+msgstr "Project and phase settings"
 
 #: src/components/ProjectActions.tsx
 msgid "project is outside SWARMERY_ONBOARD_ROOTS — detach is fenced to the allow-list"
@@ -3539,6 +3665,10 @@ msgstr "project override"
 #: src/workspace/StatusBar.tsx
 msgid "project paused"
 msgstr "project paused"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "Project settings"
+msgstr "Project settings"
 
 #: src/workspace/ProjectDetailRedirect.tsx
 msgid "project…"
@@ -3691,6 +3821,10 @@ msgstr "read-only · from <0>claude mcp list</0> on the default Claude account �
 #: src/components/PermissionPresets.tsx
 msgid "Read-only (read, grep, git status/log/diff)"
 msgstr "Read-only (read, grep, git status/log/diff)"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "Read-only here: a project's settings are edited in its Project settings, a phase's in its plan document's header rows."
+msgstr "Read-only here: a project's settings are edited in its Project settings, a phase's in its plan document's header rows."
 
 #: src/components/AccountsSection.tsx
 msgid "readiness check failed: {probeError}"
@@ -3852,6 +3986,7 @@ msgstr "reserved exceeds the limit — new sessions are refused until runs finis
 msgid "reset"
 msgstr "reset"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "Reset"
 msgstr "Reset"
@@ -3884,6 +4019,7 @@ msgstr "Resize split"
 msgid "resource"
 msgstr "resource"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/Settings.tsx
 msgid "resources"
 msgstr "resources"
@@ -3892,6 +4028,10 @@ msgstr "resources"
 msgid "Resources"
 msgstr "Resources"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "restart"
+msgstr "restart"
+
 #: src/terminal/TerminalDock.tsx
 msgid "Restart"
 msgstr "Restart"
@@ -3899,6 +4039,10 @@ msgstr "Restart"
 #: src/terminal/TerminalDock.tsx
 msgid "Restart Claude Code"
 msgstr "Restart Claude Code"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "restart the daemon to apply the values written since it started:"
+msgstr "restart the daemon to apply the values written since it started:"
 
 #: src/components/ProjectActions.tsx
 msgid "restore"
@@ -3939,6 +4083,10 @@ msgstr "resume"
 #: src/workspace/StatusBar.tsx
 msgid "resume this project"
 msgstr "resume this project"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "retention"
+msgstr "retention"
 
 #: src/lib/docFigures.tsx
 msgid "Retries for the BLE handshake"
@@ -4052,6 +4200,7 @@ msgid "running as"
 msgstr "running as"
 
 #: src/components/ImproveModal.tsx
+#: src/components/settings/DaemonSettings.tsx
 msgid "runs"
 msgstr "runs"
 
@@ -4062,6 +4211,7 @@ msgstr "runs"
 msgid "save"
 msgstr "save"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "Save"
 msgstr "Save"
@@ -4087,6 +4237,10 @@ msgstr "saving…"
 msgid "Schema + migration"
 msgstr "Schema + migration"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "scope"
+msgstr "scope"
+
 #: src/components/CommandPalette.tsx
 msgid "Search"
 msgstr "Search"
@@ -4098,6 +4252,14 @@ msgstr "search & actions"
 #: src/components/Sidebar.tsx
 msgid "Search & actions"
 msgstr "Search & actions"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "search by env name or description"
+msgstr "search by env name or description"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "search daemon settings"
+msgstr "search daemon settings"
 
 #: src/workspace/ProjectSwitcher.tsx
 msgid "search projects"
@@ -4226,6 +4388,10 @@ msgstr "Sessions touching file"
 msgid "sessions touching this file…"
 msgstr "sessions touching this file…"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "set"
+msgstr "set"
+
 #: src/api.ts
 msgid "set account failed: {status}"
 msgstr "set account failed: {status}"
@@ -4234,6 +4400,11 @@ msgstr "set account failed: {status}"
 msgid "set preset failed: {status}"
 msgstr "set preset failed: {status}"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "set via environment only"
+msgstr "set via environment only"
+
+#: src/api/daemonSettings.ts
 #: src/api/resourcePool.ts
 msgid "setting refused"
 msgstr "setting refused"
@@ -4268,6 +4439,11 @@ msgstr "Shell commands (any Bash)"
 #: src/components/usage/UsageWindowRow.tsx
 msgid "Show {label}"
 msgstr "Show {label}"
+
+#. placeholder {0}: changes.length
+#: src/components/settings/DaemonSettings.tsx
+msgid "show change log ({0})"
+msgstr "show change log ({0})"
 
 #: src/components/ImproveModal.tsx
 msgid "Show full evidence sent to the model"
@@ -4470,10 +4646,15 @@ msgstr "Stopped by you"
 msgid "stopping…"
 msgstr "stopping…"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolChangeLog.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "stored"
 msgstr "stored"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "stored by the dashboard; overrides the environment"
+msgstr "stored by the dashboard; overrides the environment"
 
 #: src/components/QuestionForm.tsx
 msgid "submit answers"
@@ -4584,6 +4765,14 @@ msgstr "take it back out of the queue — nothing has run yet"
 msgid "Take over here"
 msgstr "Take over here"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "takes effect after a daemon restart"
+msgstr "takes effect after a daemon restart"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "takes effect on its next read"
+msgstr "takes effect on its next read"
+
 #: src/workspace/TaskCard.tsx
 #: src/workspace/TaskModal.tsx
 msgid "task"
@@ -4641,6 +4830,10 @@ msgstr "the analysis failed without a recorded reason"
 #: src/lib/docFigures.tsx
 msgid "The board's three lanes"
 msgstr "The board's three lanes"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "the built-in default"
+msgstr "the built-in default"
 
 #: src/components/VcsSignInDialog.tsx
 msgid "The code expired before it was entered. Get a new one."
@@ -4961,7 +5154,12 @@ msgstr "Triage"
 msgid "Try again"
 msgstr "Try again"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "turns every quality gate off for all projects"
+msgstr "turns every quality gate off for all projects"
+
 #: src/components/SessionLabelChips.tsx
+#: src/components/settings/DaemonSettings.tsx
 msgid "type"
 msgstr "type"
 
@@ -4990,6 +5188,7 @@ msgid "Unrestricted"
 msgstr "Unrestricted"
 
 #: src/components/AccountSelector.tsx
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolChangeLog.tsx
 msgid "unset"
 msgstr "unset"
@@ -5044,6 +5243,10 @@ msgstr "verdict FAIL"
 #: src/workspace/boardModel.ts
 msgid "verdict FAIL: {clipped}"
 msgstr "verdict FAIL: {clipped}"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "verification"
+msgstr "verification"
 
 #: src/lib/needsYou.ts
 msgid "Verification failed — retry the phase"
