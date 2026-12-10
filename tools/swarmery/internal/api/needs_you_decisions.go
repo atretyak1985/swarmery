@@ -80,7 +80,9 @@ func (d needsYouDecision) withStop(guardJSON string) needsYouDecision {
 	if st == nil {
 		// A test-first decision is about the branch's history, not about paths:
 		// it offers nothing to add to a guard's scope.
-		if d.Source == store.DecisionSourceStop && !strings.Contains(guardJSON, store.DecisionTDDMarker) {
+		// Nor is a doc-conflict decision: it is about the phase doc's text.
+		if d.Source == store.DecisionSourceStop && !strings.Contains(guardJSON, store.DecisionTDDMarker) &&
+			!strings.Contains(guardJSON, store.DecisionDocConflictMarker) {
 			d.Paths = paths
 			if rejected {
 				d.Flags = []string{mdfence.LintStopPathsRejected}
@@ -113,6 +115,9 @@ var guardOptionLabels = map[string]string{
 	phaserun.TDDOptionAccept:   "Accept as is",
 	phaserun.TDDOptionOff:      "Turn the test-first check off for this phase",
 	phaserun.TDDOptionRerun:    "Re-run the check",
+	// A doc-conflict decision (phaserun/doc_conflict.go).
+	phaserun.DocConflictOptionTakeRun:       "Take the run's doc",
+	phaserun.DocConflictOptionKeepWorkspace: "Keep the workspace doc (apply the run's ticks)",
 	// Offered by a review or test-first decision below strict (phaserun/raise_quality.go).
 	phaserun.QualityOptionRaise: phaserun.QualityLabelRaise,
 }

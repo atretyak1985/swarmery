@@ -130,6 +130,20 @@ shows exactly that section as the phase summary. When the plan's final phase
 lands, also write `plan/SUMMARY.md` (objective, what shipped per phase,
 verification results, follow-ups) — the plan-level summary.
 
+**Workspace edits made during a run.** An isolated executor edits a lent copy,
+and the daemon copies it back after the run and after each continuation. If
+the workspace doc changed in the meantime (an operator's hand edit, or the
+daemon writing a `D-n` line for a decision answered mid-run), the copy-back
+merges by `## ` section instead of overwriting. A section changed on one side
+only keeps that side's text. In `## Acceptance Criteria`, labels and order come
+from the workspace and ticks from the run's copy; a criterion only the run
+added is dropped. In the header the `Status:` line comes from the run's copy.
+If both sides changed the same section differently, nothing is written: the
+run's text is saved, and a `doc-conflict` decision asks the operator to
+`take-run` (the run's doc replaces the workspace doc) or `keep-workspace` (the
+workspace doc stays, and the run's ticks are applied where labels match). A run
+adopted after a daemon restart has no merge base and copies back as before.
+
 Alongside what shipped, commits, verification output and deviations,
 `## Completion Report` carries three mandatory fields, in this order:
 

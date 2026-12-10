@@ -60,6 +60,19 @@ type RunSpec struct {
 	// (ReviewPermEnv), so loosening the verifier does not loosen them.
 	PermissionEnv string
 
+	// Writable lifts the edit-tool denial every other run of this runner carries
+	// (readOnlyTools): the phase's test-writer stage (internal/phaserun,
+	// testwriter.go) writes test files. It is only honoured together with
+	// AllowedTools — the writer's least-privilege list names exactly the globs it
+	// may write — so a spec that sets it alone still gets the read-only denial.
+	// DisallowedTools still travel as the one --disallowedTools flag.
+	Writable bool
+
+	// Effort is the --effort this run passes; "" takes this runner's own knob
+	// (SWARMERY_VERIFY_EFFORT → DefaultEffort). The test-writer follows the
+	// executor's resolved effort.
+	Effort string
+
 	// Grant is handed to runcore.Spec.Grant: the session's test-worker, memory
 	// and command-time budget, fixed when the grant was made. A phase's review
 	// and verify stages carry one derived from the phase's reservation; a board
@@ -168,6 +181,29 @@ func ToolDenyArgs(extra []string) []string {
 	return []string{"--disallowedTools", strings.Join(tools, ",")}
 }
 
+// denyArgsFor is the --disallowedTools tail of one spawn: ToolDenyArgs, except
+// for a Writable spec on an explicit allow-list, whose deny list is its own
+// DisallowedTools alone (no flag at all when there are none). A Writable spec
+// without an allow-list keeps the read-only denial: lifting it there would hand
+// the open fallback mode every edit tool.
+func denyArgsFor(spec RunSpec) []string {
+	if !spec.Writable || len(spec.AllowedTools) == 0 {
+		return ToolDenyArgs(spec.DisallowedTools)
+	}
+	var tools []string
+	seen := map[string]bool{}
+	for _, t := range spec.DisallowedTools {
+		if t = strings.TrimSpace(t); t != "" && !seen[t] {
+			seen[t] = true
+			tools = append(tools, t)
+		}
+	}
+	if len(tools) == 0 {
+		return nil
+	}
+	return []string{"--disallowedTools", strings.Join(tools, ",")}
+}
+
 // DaemonDenyPatterns are the deny rules that keep a run off this daemon's own HTTP
 // API on port: one Bash rule per client and host, `Bash(curl *127.0.0.1:7777*)`. A
 // port <= 0 is claudeflags.DaemonPort() — the one source of truth the executor
@@ -239,7 +275,11 @@ func (r ClaudeRunner) Run(ctx context.Context, spec RunSpec) (*Run, error) {
 	}
 	// Both lists sit last on the argv: each flag takes a variadic list, so a bare
 	// positional argument after one would be read as another tool name.
-	extra := append(claudeflags.AllowedToolsArgs(spec.AllowedTools), ToolDenyArgs(spec.DisallowedTools)...)
+	extra := append(claudeflags.AllowedToolsArgs(spec.AllowedTools), denyArgsFor(spec)...)
+	effort := strings.TrimSpace(spec.Effort)
+	if effort == "" {
+		effort = claudeflags.Effort(effortEnv, DefaultEffort)
+	}
 
 	res, err := runcore.ClaudeRunner{Engine: "verify"}.Start(ctx, runcore.Spec{
 		Prompt:      spec.Prompt,
@@ -249,7 +289,7 @@ func (r ClaudeRunner) Run(ctx context.Context, spec RunSpec) (*Run, error) {
 		Model:       spec.Model,
 		// Resolved, never omitted: an absent --effort is the CLI's xhigh, paid on
 		// every graded task in the fleet.
-		Effort: claudeflags.Effort(effortEnv, DefaultEffort),
+		Effort: effort,
 		// A mode that never asks: a prompt in a headless run waits for nobody
 		// until the timeout kills the run (see permEnv). dontAsk with an allow-list
 		// never asks either — it denies what the list does not name, at once.

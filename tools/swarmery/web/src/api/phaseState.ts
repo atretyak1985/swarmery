@@ -13,7 +13,7 @@
 // decision, a land, a close) without waiting for the next WS frame.
 
 import { t } from '@lingui/core/macro';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../lib/dashboardSession';
 import { useLiveUpdates } from '../lib/ws';
 import type { PhaseSkipDependents, PhaseSkipRef, PhaseState, PhaseStateDep } from './types';
@@ -369,5 +369,14 @@ export function usePhaseStates(taskId: number, phaseIds: readonly number[]): Pha
     },
     [load],
   );
-  return { states: byId.taskId === taskId ? byId.states : new Map(), refetch };
+  // Only the phases still asked for: one that left the list (it went `done` while
+  // a re-run of it started) is never re-read, so its last answer — often `run` —
+  // would otherwise outlive it and offer a Run the daemon refuses as running.
+  const states = useMemo((): ReadonlyMap<number, PhaseState> => {
+    if (byId.taskId !== taskId) return new Map();
+    const wanted = new Set(key === '' ? [] : key.split(',').map(Number));
+    if ([...byId.states.keys()].every((id) => wanted.has(id))) return byId.states;
+    return new Map([...byId.states].filter(([id]) => wanted.has(id)));
+  }, [byId, taskId, key]);
+  return { states, refetch };
 }
