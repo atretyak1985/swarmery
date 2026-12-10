@@ -35,7 +35,7 @@ func TestHealStale_KillsSurvivingVerifier(t *testing.T) {
 	var probed string
 	s.FindRun = func(uuid string) (int, bool) { probed = uuid; return pid, true }
 
-	if err := s.HealStale(); err != nil {
+	if _, err := s.HealStale(); err != nil {
 		t.Fatal(err)
 	}
 	if probed != "live-uuid" {
@@ -63,7 +63,7 @@ func TestHealStale_NoSurvivorIsSilent(t *testing.T) {
 	}
 	s.FindRun = func(string) (int, bool) { return 0, false }
 
-	if err := s.HealStale(); err != nil {
+	if _, err := s.HealStale(); err != nil {
 		t.Fatal(err)
 	}
 	if got := verdictOf(t, db, id); got != "inconclusive" {
