@@ -302,6 +302,26 @@ func TestRunFailsOnInstallError(t *testing.T) {
 	}
 }
 
+// A failed marketplace refresh must not abort the pipeline: the CLI re-clones the
+// whole marketplace repo under a 120s git timeout, which fails on a slow link
+// while the existing index is intact. The rebuild has to go on with it.
+func TestRunContinuesWhenMarketplaceUpdateFails(t *testing.T) {
+	r := &stubRunner{failOn: "plugin marketplace update", failErr: errors.New("Git clone timed out after 120s")}
+	acts := map[string]GenerateAction{"architecture-pack": {Prompt: "x", Timeout: time.Minute, Fresh: func(string) bool { return false }}}
+	s := newSvc(t, r, acts)
+	id, _, _ := s.Enqueue(1, "architecture-pack")
+	if err := s.RunForce(context.Background(), id, "/tmp/p", "architecture-pack"); err != nil {
+		t.Fatalf("marketplace refresh failure aborted the run: %v", err)
+	}
+	r.installCall(t)
+	if r.generateCalls() != 1 {
+		t.Fatalf("generate calls = %d, want 1", r.generateCalls())
+	}
+	if got := status(t, s, id); got != "done" {
+		t.Fatalf("status=%s", got)
+	}
+}
+
 func TestHealStale(t *testing.T) {
 	s := newSvc(t, &stubRunner{}, map[string]GenerateAction{})
 	id, _, _ := s.Enqueue(1, "architecture-pack") // pending
