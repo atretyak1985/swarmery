@@ -5095,7 +5095,18 @@ export interface SpecCriterion {
   /** Phase seqs whose `**Covers:**` line declares this cid; empty = uncovered
    * (never null). */
   coveredBy: number[];
+  /** SC ↔ test trace (spec_trace): whether a tagged test PROVES the criterion,
+   * separate from the claim above. null when nothing was computed (quality off,
+   * or no covering phase has run); absent from a daemon older than the field. */
+  state?: SpecTraceState | null;
+  /** Test paths backing `state`; [] without a trace. */
+  tests?: string[];
+  /** Seq of the phase that set `state`; null without a trace. */
+  testPhase?: number | null;
 }
+
+/** A criterion's traced test state — mirrors sctrace.Verified/Partial/None. */
+export type SpecTraceState = 'verified' | 'partial' | 'none';
 
 /** A phase `**Covers:**` reference to an id the spec never declared — a
  * speculation signal. Mirrors specUnknownRefDTO. */
