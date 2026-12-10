@@ -112,6 +112,7 @@ var oldFallback = map[string]string{
 	"SWARMERY_INBOX_TTL":                 dtoa(taskcap.DefaultInboxTTL),                            // cmd/swarmery/main.go:3406
 	"SWARMERY_KILL_ESCALATION":           "5s",                                                     // api/prockill.go:30
 	"SWARMERY_LANDPOLL_INTERVAL":         "3m",                                                     // cmd/swarmery/landpoll.go:29 landpollDefaultInterval
+	"SWARMERY_LEASE_ENABLED":             "on",                                                     // poolcfg/resolver.go: new in Phase 4 (heavy-command-lease); defaults true
 	"SWARMERY_LESSONS":                   "on",                                                     // lessons/lessons.go:77
 	"SWARMERY_LESSON_AUTO_RETIRE_DAYS":   itoa(lessons.DefaultAutoRetireDays),                      // lessons/effectiveness.go:57
 	"SWARMERY_LESSON_BUDGET_TOKENS":      itoa(lessons.DefaultBudgetTokens),                        // lessons/inject.go:72

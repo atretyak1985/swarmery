@@ -203,6 +203,11 @@ export function healthGroups({ agents, friction, recs, proposals, days }: Health
       items: [{ key: 'outcomes', glyph: '▤', title: t`Outcomes`, summary: t`how plan-phase runs ended`, age: window }],
     },
     {
+      key: 'resources' satisfies HealthTab,
+      label: t`Resources`,
+      items: [{ key: 'usage', glyph: '▤', title: t`Host and Swarmery usage`, summary: t`cpu · ram · swap · disk · who else is on the machine` }],
+    },
+    {
       key: 'advisor' satisfies HealthTab,
       label: t`Advisor`,
       tone: 'blue',

@@ -97,6 +97,25 @@ type poolUnpooledDTO struct {
 	Actual        *poolActualDTO `json:"actual"`
 }
 
+// poolLeaseDTO is one active heavy-command lease (Phase 4, heavy-command-lease).
+type poolLeaseDTO struct {
+	ID          string `json:"id"`
+	PID         int    `json:"pid"`
+	SessionUUID string `json:"sessionUuid"`
+	Workers     int    `json:"workers"`
+	Since       string `json:"since"`
+}
+
+// poolLeaseQueueDTO is one blocked `swarmery lease acquire` call, in the FIFO
+// order it will be granted.
+type poolLeaseQueueDTO struct {
+	Want        int    `json:"want"`
+	Min         int    `json:"min"`
+	PID         int    `json:"pid"`
+	SessionUUID string `json:"sessionUuid"`
+	Since       string `json:"since"`
+}
+
 type poolRefusalDTO struct {
 	At        string `json:"at"`
 	Key       string `json:"key"`
@@ -121,6 +140,13 @@ type resourcePoolDTO struct {
 	// Unpooled: sessions outside the pool, with their budgets (see
 	// poolUnpooledDTO). Always a list, [] when none.
 	Unpooled []poolUnpooledDTO `json:"unpooled"`
+	// Leases / LeaseQueue (Phase 4, heavy-command-lease): the heavy-command
+	// lease pool's active grants and its FIFO wait queue. Both are always a
+	// list, [] when the lease pool is detached or empty — detached is not an
+	// error here, unlike the lease routes themselves (503): this status
+	// endpoint has plenty else to report.
+	Leases     []poolLeaseDTO      `json:"leases"`
+	LeaseQueue []poolLeaseQueueDTO `json:"leaseQueue"`
 }
 
 // GET /api/resource-pool → 200 resourcePoolDTO; 503 until the daemon attaches
@@ -148,10 +174,27 @@ func resourcePoolStatus(slots *runcore.Slots) resourcePoolDTO {
 		OverReserved: u.Sessions > lim.MaxSessions ||
 			(!lim.WorkersOff && u.Workers > lim.Workers) ||
 			(!lim.MemOff && u.MemMB > lim.MemMB),
-		Holders:  make([]poolHolderDTO, 0, len(u.Holders)),
-		Refusals: make([]poolRefusalDTO, 0, len(u.Refusals)),
-		Warnings: []string{},
-		Unpooled: make([]poolUnpooledDTO, 0, len(u.Unpooled)),
+		Holders:    make([]poolHolderDTO, 0, len(u.Holders)),
+		Refusals:   make([]poolRefusalDTO, 0, len(u.Refusals)),
+		Warnings:   []string{},
+		Unpooled:   make([]poolUnpooledDTO, 0, len(u.Unpooled)),
+		Leases:     []poolLeaseDTO{},
+		LeaseQueue: []poolLeaseQueueDTO{},
+	}
+	if runLeases != nil {
+		active, queued := runLeases.Snapshot()
+		for _, g := range active {
+			out.Leases = append(out.Leases, poolLeaseDTO{
+				ID: g.ID, PID: g.PID, SessionUUID: g.SessionUUID, Workers: g.Workers,
+				Since: g.At.UTC().Format(time.RFC3339),
+			})
+		}
+		for _, q := range queued {
+			out.LeaseQueue = append(out.LeaseQueue, poolLeaseQueueDTO{
+				Want: q.Want, Min: q.Min, PID: q.PID, SessionUUID: q.SessionUUID,
+				Since: q.Since.UTC().Format(time.RFC3339),
+			})
+		}
 	}
 	for _, hi := range u.Holders {
 		h := poolHolderDTO{

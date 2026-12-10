@@ -122,10 +122,19 @@ func (s *Service) run(ctx context.Context, jobID int64, projectPath, pack string
 	// it). A bare "" runs against the default ~/.claude, so a project bound to
 	// another account would have its marketplace index refreshed and its pack
 	// installed in a config dir the generate step never reads.
+	//
+	// The index refresh is best-effort. `plugin marketplace update` re-clones the
+	// whole marketplace repo (hundreds of MiB of site media) into a temp dir under
+	// a 120s git timeout, so on a slow link it fails while the existing clone is
+	// intact. The install below resolves against that existing index, and a pack
+	// truly missing from it still fails there — with the cause that matters.
 	s.set(jobID, "installing", "updating marketplace index", "", false)
 	if _, err := s.Runner.Claude(ctx, projectPath, "", "plugin", "marketplace", "update", "swarmery"); err != nil {
-		s.set(jobID, "failed", "", err.Error(), true)
-		return err
+		if ctx.Err() != nil {
+			s.set(jobID, "failed", "", err.Error(), true)
+			return err
+		}
+		log.Printf("provision: marketplace update for %s failed, continuing with the installed index: %v", projectPath, err)
 	}
 	s.set(jobID, "installing", "installing "+pack, "", false)
 	if err := s.install(ctx, projectPath, pack); err != nil {

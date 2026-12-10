@@ -69,7 +69,7 @@ func criterionClass(rest string) string {
 // Pure; unit-tested.
 func CountCriteria(text string) CriteriaCounts {
 	var c CriteriaCounts
-	forEachLineOutsideFences(text, func(_ int, line string) {
+	forEachCriterionLine(text, func(_ int, line string) {
 		loc := checkboxRe.FindStringSubmatchIndex(line)
 		if loc == nil {
 			return
@@ -113,7 +113,7 @@ type Criterion struct {
 // ordinal over the same lines the counts are about. Pure; unit-tested.
 func ListCriteria(text string) []Criterion {
 	out := []Criterion{}
-	forEachLineOutsideFences(text, func(i int, line string) {
+	forEachCriterionLine(text, func(i int, line string) {
 		loc := checkboxRe.FindStringSubmatchIndex(line)
 		if loc == nil {
 			return
@@ -140,7 +140,7 @@ func ListCriteria(text string) []Criterion {
 // built from the full list would send the executor off to push a branch.
 func UntickedExecutable(text string) []string {
 	var out []string
-	forEachLineOutsideFences(text, func(_ int, line string) {
+	forEachCriterionLine(text, func(_ int, line string) {
 		loc := checkboxRe.FindStringSubmatchIndex(line)
 		if loc == nil || strings.EqualFold(line[loc[2]:loc[3]], "x") {
 			return
@@ -184,7 +184,7 @@ func TickCriteriaByClass(docPath, class string) (int, error) {
 func tickClass(text, class string) (string, int) {
 	lines := strings.Split(text, "\n")
 	n := 0
-	forEachLineOutsideFences(text, func(i int, line string) {
+	forEachCriterionLine(text, func(i int, line string) {
 		loc := checkboxRe.FindStringSubmatchIndex(line)
 		if loc == nil || line[loc[2]:loc[3]] != " " {
 			return
@@ -242,7 +242,7 @@ func markClass(text string, line int, class string) (out string, changed bool, e
 	lines := strings.Split(text, "\n")
 	idx := line - 1
 	found := false
-	forEachLineOutsideFences(text, func(i int, l string) {
+	forEachCriterionLine(text, func(i int, l string) {
 		if i != idx {
 			return
 		}

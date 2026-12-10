@@ -1326,6 +1326,10 @@ msgstr "change detected — {until}"
 msgid "change detected — verifying"
 msgstr "change detected — verifying"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "Change limits →"
+msgstr "Change limits →"
+
 #: src/pages/system/ItemDetail.tsx
 msgid "change note"
 msgstr "change note"
@@ -1533,6 +1537,22 @@ msgstr "cost…"
 msgid "couldn't load {source}"
 msgstr "couldn't load {source}"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "count"
+msgstr "count"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "cpu"
+msgstr "cpu"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "CPU"
+msgstr "CPU"
+
+#: src/pages/health/healthPlace.ts
+msgid "cpu · ram · swap · disk · who else is on the machine"
+msgstr "cpu · ram · swap · disk · who else is on the machine"
+
 #: src/pages/SystemShell.tsx
 msgid "create · schedule · run history"
 msgstr "create · schedule · run history"
@@ -1566,9 +1586,17 @@ msgstr "cross-tab…"
 msgid "current"
 msgstr "current"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "daemon"
+msgstr "daemon"
+
 #: src/pages/Analytics.tsx
 msgid "Daily avg"
 msgstr "Daily avg"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "db + wal + worktrees"
+msgstr "db + wal + worktrees"
 
 #: src/pages/system/InsightsTab.tsx
 msgid "Dead components"
@@ -1681,6 +1709,10 @@ msgstr "disabled"
 #: src/pages/system/ItemDetail.tsx
 msgid "discard my changes"
 msgstr "discard my changes"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "Disk free"
+msgstr "Disk free"
 
 #: src/pages/health/FrictionTriageStrip.tsx
 #: src/pages/inbox/Inbox.tsx
@@ -2258,6 +2290,10 @@ msgstr "health · friction"
 msgid "health · phase runs"
 msgstr "health · phase runs"
 
+#: src/pages/health/Health.tsx
+msgid "health · resources"
+msgstr "health · resources"
+
 #: src/pages/AgentHub.tsx
 msgid "health →"
 msgstr "health →"
@@ -2335,6 +2371,14 @@ msgstr "Hooks"
 msgid "hooks…"
 msgstr "hooks…"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "Host"
+msgstr "Host"
+
+#: src/pages/health/healthPlace.ts
+msgid "Host and Swarmery usage"
+msgstr "Host and Swarmery usage"
+
 #: src/pages/health/healthPlace.ts
 #: src/pages/learning/Learning.tsx
 msgid "how close forecasts land"
@@ -2351,6 +2395,10 @@ msgstr "How did the phase run end?"
 #: src/pages/health/Health.tsx
 msgid "How estimates landed, and what the runs taught."
 msgstr "How estimates landed, and what the runs taught."
+
+#: src/pages/health/Health.tsx
+msgid "How much of the machine Swarmery uses, and who else is on it."
+msgstr "How much of the machine Swarmery uses, and who else is on it."
 
 #: src/pages/LessonsCalibration.tsx
 msgid "How often forecasts held, by group. Area hit is matched areas over every area either side named; bands and outcome are exact-match rates; the curve compares declared confidence with how often the forecast held. Post-hoc forecasts are excluded."
@@ -2614,6 +2662,10 @@ msgstr "last {lastSeen}"
 msgid "last changed"
 msgstr "last changed"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "Last hour"
+msgstr "Last hour"
+
 #: src/pages/health/HealthOverview.tsx
 msgid "last seen"
 msgstr "last seen"
@@ -2729,9 +2781,23 @@ msgstr "lint…"
 msgid "LLM-judge trajectory score"
 msgstr "LLM-judge trajectory score"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "load1"
+msgstr "load1"
+
+#. placeholder {0}: r.host.load[0].toFixed(2)
+#. placeholder {1}: String(r.host.numCpu)
+#: src/pages/health/ResourcesTab.tsx
+msgid "load1 {0} / {1} · 5m {load5} · 15m {load15}"
+msgstr "load1 {0} / {1} · 5m {load5} · 15m {load15}"
+
 #: src/pages/system/InsightsTab.tsx
 msgid "loaded into every session's first request — CLAUDE.md size, unused MCP servers"
 msgstr "loaded into every session's first request — CLAUDE.md size, unused MCP servers"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "loading resources…"
+msgstr "loading resources…"
 
 #: src/pages/health/Health.tsx
 #: src/pages/health/PhaseRunsTab.tsx
@@ -3341,6 +3407,10 @@ msgstr "not validated"
 msgid "nothing closed yet"
 msgstr "nothing closed yet"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "nothing else is using meaningful CPU right now"
+msgstr "nothing else is using meaningful CPU right now"
+
 #: src/pages/inbox/Inbox.tsx
 msgid "Nothing here."
 msgstr "Nothing here."
@@ -3442,6 +3512,10 @@ msgstr "Orchestrator {mainCost} · {mainTokens} tokens out · agents {agentCostL
 #: src/pages/SystemHub.tsx
 msgid "origin"
 msgstr "origin"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "Other heavy processes"
+msgstr "Other heavy processes"
 
 #: src/pages/inbox/inboxModel.ts
 msgid "out of date"
@@ -3611,6 +3685,10 @@ msgstr "Plugins whose hooks.json lists modules, from the plugin cache and CLAUDE
 msgid "plugins…"
 msgstr "plugins…"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "Pool"
+msgstr "Pool"
+
 #: src/pages/memory/StaleFactsPanel.tsx
 msgid "PR #{pr}"
 msgstr "PR #{pr}"
@@ -3678,6 +3756,14 @@ msgstr "procedure"
 #: src/pages/agent-hub/ProposalFacets.tsx
 msgid "procedure + knowledge"
 msgstr "procedure + knowledge"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "process"
+msgstr "process"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "procs"
+msgstr "procs"
 
 #: src/pages/Analytics.tsx
 msgid "Productivity"
@@ -3781,6 +3867,14 @@ msgstr "queued"
 #: src/pages/health/HealthOverview.tsx
 msgid "raised"
 msgstr "raised"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "RAM"
+msgstr "RAM"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "RAM available"
+msgstr "RAM available"
 
 #: src/pages/health/Health.tsx
 msgid "Range"
@@ -3919,6 +4013,10 @@ msgstr "rescan: {0, plural, one {# mod} few {# mods} many {# mods} other {# mods
 msgid "rescanning…"
 msgstr "rescanning…"
 
+#: src/pages/health/healthPlace.ts
+msgid "Resources"
+msgstr "Resources"
+
 #: src/pages/learning/Classifier.tsx
 msgid "Restart the daemon. Every question starts in shadow: logged, never acted on."
 msgstr "Restart the daemon. Every question starts in shadow: logged, never acted on."
@@ -4045,6 +4143,10 @@ msgstr "routing surface"
 #: src/pages/health/PhaseRunsTab.tsx
 msgid "row"
 msgstr "row"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "rss"
+msgstr "rss"
 
 #: src/pages/health/HealthOverview.tsx
 #: src/pages/Retro.tsx
@@ -4408,6 +4510,10 @@ msgstr "Spend · {window}"
 msgid "spent"
 msgstr "spent"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "Spotlight is indexing — add ~/.swarmery/worktrees to Spotlight Privacy"
+msgstr "Spotlight is indexing — add ~/.swarmery/worktrees to Spotlight Privacy"
+
 #: src/pages/Lessons.tsx
 #: src/pages/system/docsSection.ts
 msgid "stale"
@@ -4514,13 +4620,36 @@ msgstr "surprise before"
 msgid "Suspicious:"
 msgstr "Suspicious:"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "Swap"
+msgstr "Swap"
+
 #: src/pages/Analytics.tsx
 msgid "swap rows and columns"
 msgstr "swap rows and columns"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "Swarmery"
+msgstr "Swarmery"
+
+#. placeholder {0}: fmtPct1(split.swarmeryPct)
+#. placeholder {1}: fmtPct1(split.otherPct)
+#. placeholder {2}: fmtPct1(split.freePct)
+#: src/pages/health/ResourcesTab.tsx
+msgid "swarmery {0} · other {1} · free {2}"
+msgstr "swarmery {0} · other {1} · free {2}"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "swarmery cpu"
+msgstr "swarmery cpu"
+
 #: src/pages/system/HooksTab.tsx
 msgid "swarmery installer hook — manage it via `swarmery hooks`"
 msgstr "swarmery installer hook — manage it via `swarmery hooks`"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "swarmery rss"
+msgstr "swarmery rss"
 
 #: src/pages/knowledge/Knowledge.tsx
 msgid "symbol index"
@@ -4932,8 +5061,13 @@ msgstr "top driver"
 msgid "Top error groups"
 msgstr "Top error groups"
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "Top processes outside Swarmery"
+msgstr "Top processes outside Swarmery"
+
 #: src/pages/agent-hub/ProposalProbes.tsx
 #: src/pages/Analytics.tsx
+#: src/pages/health/ResourcesTab.tsx
 msgid "total"
 msgstr "total"
 
@@ -5173,6 +5307,10 @@ msgstr "We snapshot today's number as the baseline and tell you in a week whethe
 msgid "We snapshot today's number as the baseline, notice when the target changes, and a week later tell you whether it moved."
 msgstr "We snapshot today's number as the baseline, notice when the target changes, and a week later tell you whether it moved."
 
+#: src/pages/health/ResourcesTab.tsx
+msgid "what"
+msgstr "what"
+
 #: src/pages/learning/Learning.tsx
 msgid "what a proof row is and when it is verified"
 msgstr "what a proof row is and when it is verified"
@@ -5180,6 +5318,10 @@ msgstr "what a proof row is and when it is verified"
 #: src/pages/learning/classifierModel.ts
 msgid "What kind of task was it?"
 msgstr "What kind of task was it?"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "What Swarmery itself is using"
+msgstr "What Swarmery itself is using"
 
 #: src/pages/health/Health.tsx
 msgid "What the Advisor found and what waits on you."
@@ -5248,6 +5390,10 @@ msgstr "Why the file stays as it is"
 #: src/pages/learning/TurnForecastPanel.tsx
 msgid "window"
 msgstr "window"
+
+#: src/pages/health/ResourcesTab.tsx
+msgid "workers"
+msgstr "workers"
 
 #: src/pages/Memory.tsx
 msgid "working…"

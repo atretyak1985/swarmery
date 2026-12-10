@@ -24,7 +24,15 @@ var poolMachine = poolcfg.Machine{NumCPU: 16, RAMMB: 49152}
 // ledger, and the resolver's request builder as the Requests seam.
 func wirePool(t *testing.T, s *Service, db *sql.DB) *poolcfg.Resolver {
 	t.Helper()
-	res, err := poolcfg.New(db, poolMachine, func(string) string { return "" })
+	// lease.enabled pinned off: these tests pin the pool's worker reservation at
+	// admission, which the heavy-command lease (Phase 4) zeroes for phase/verify
+	// kinds by default. The lease-on shares are covered in internal/poolcfg.
+	res, err := poolcfg.New(db, poolMachine, func(k string) string {
+		if k == poolcfg.EnvLeaseEnabled {
+			return "false"
+		}
+		return ""
+	})
 	if err != nil {
 		t.Fatalf("poolcfg.New: %v", err)
 	}

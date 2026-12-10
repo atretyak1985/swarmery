@@ -17,13 +17,13 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (162)
+## Machine — `SWARMERY_*` (163)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 152 |
+| daemon | 153 |
 | child | 6 |
 | family | 3 |
 | dev | 1 |
@@ -224,6 +224,7 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 |---|---|---|---|---|---|---|
 | `SWARMERY_CMD_TIMEOUT` | daemon | duration | `30m` | restart | Resources (`cmd.timeout`) | Wall-clock limit of one Bash-tool command subtree that runs a test or build runner; off disables it. |
 | `SWARMERY_CPU_CAP` | child | int | — | live | no | CPU count the cpu-cap.cjs preload caps os.cpus() and os.availableParallelism() to inside a session, set to the test-worker budget + 1. |
+| `SWARMERY_LEASE_ENABLED` | daemon | bool | `on` | restart | Resources (`lease.enabled`) | Whether the default/phase/verify kinds reserve 0 workers at admission and draw them from the heavy-command lease at run time instead; false restores the pre-Phase-4 behaviour of reserving the full share up front. |
 | `SWARMERY_MAX_CONCURRENT` | daemon | int | `2` | restart | yes | Cap on concurrently active board (dispatch) runs, in runs. |
 | `SWARMERY_MAX_RUNS` | daemon | int | `4` | restart | Resources (`sessions.max`) | Daemon-wide cap on headless runs in flight at once across board, phase and plan engines, in sessions; a stored sessions.max resource setting overrides it. |
 | `SWARMERY_MAX_WORKTREES` | daemon | int | `4` | restart | yes | Cap on live git worktrees before the dispatcher stops admitting board runs, in worktrees. |

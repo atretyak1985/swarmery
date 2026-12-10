@@ -60,6 +60,28 @@ type decisionHoldDTO struct {
 	Decisions []decisionHoldRefDTO `json:"decisions"`
 }
 
+// phaseAttemptDTO is one `## Attempts` entry: its number, when it was archived,
+// why the run was discarded, the decision whose answer discarded it, and the
+// archived ref with its tip as the doc writes it (12 characters) — "" when the
+// branch was already gone.
+type phaseAttemptDTO struct {
+	N          int    `json:"n"`
+	At         string `json:"at"`
+	Outcome    string `json:"outcome"`
+	DecisionID string `json:"decisionId"`
+	Ref        string `json:"ref"`
+	Tip        string `json:"tip"`
+}
+
+// attemptDTOs projects a doc's attempts onto the wire shape; [] for none.
+func attemptDTOs(body string) []phaseAttemptDTO {
+	out := []phaseAttemptDTO{}
+	for _, a := range wsingest.ParseAttempts(body) {
+		out = append(out, phaseAttemptDTO{N: a.N, At: a.At, Outcome: a.Outcome, DecisionID: a.DecisionID, Ref: a.Ref, Tip: a.Tip})
+	}
+	return out
+}
+
 type decisionHoldRefDTO struct {
 	DecisionID        string `json:"decisionId"`
 	Question          string `json:"question"`
@@ -258,6 +280,11 @@ type epicPhaseDTO struct {
 	// nothing may start to. A forecast is a prediction to be scored later, not a
 	// contract a phase can violate.
 	Forecasts []phaseForecastDTO `json:"forecasts"`
+	// Attempts are the doc's `## Attempts` entries (quality gates phase 14,
+	// wsingest.ParseAttempts), oldest first: every run a relaunch answer
+	// discarded, with its archived ref. Read from the doc on each request, like
+	// the plan lints below. Never null.
+	Attempts []phaseAttemptDTO `json:"attempts"`
 	// ForecastLints is what is wrong with those blocks — an unknown band, a
 	// confidence outside 0..1, a forecast naming no areas, a posterior with no
 	// prior to score against — plus blast_radius_missing, a forecast listing
@@ -1224,6 +1251,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		if b, err := os.ReadFile(phases[i].DocPath); err == nil {
 			docBody = string(b)
 		}
+		phases[i].Attempts = attemptDTOs(docBody)
 		phases[i].ForecastLints = append(wsingest.LintForecasts(only),
 			wsingest.LintBlastRadius(only, blastRadii[phases[i].ID])...)
 		// Plan-authoring lints on the same advisory channel: an operator-worded

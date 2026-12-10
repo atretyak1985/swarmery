@@ -63,18 +63,22 @@ func countBounds(key string, m Machine) (lo, hi int) {
 
 // boundStrings is the range as BoundsError and Value report it.
 func boundStrings(s keySpec, m Machine) (lo, hi string) {
-	if s.kind == kindDuration {
+	switch s.kind {
+	case kindDuration:
 		return "1m", "24h"
+	case kindBool:
+		return "false", "true"
 	}
 	l, h := countBounds(s.Key, m)
 	return strconv.Itoa(l), strconv.Itoa(h)
 }
 
-// parsed is one key's value: off, a count or a duration.
+// parsed is one key's value: off, a count, a duration, or a bool.
 type parsed struct {
 	off bool
 	n   int
 	d   time.Duration
+	b   bool
 }
 
 // canonical is the text form stored and logged.
@@ -84,6 +88,8 @@ func (p parsed) canonical(s keySpec) string {
 		return "off"
 	case s.kind == kindDuration:
 		return p.d.String()
+	case s.kind == kindBool:
+		return strconv.FormatBool(p.b)
 	default:
 		return strconv.Itoa(p.n)
 	}
@@ -92,6 +98,13 @@ func (p parsed) canonical(s keySpec) string {
 // parseRaw parses raw for key spec s without range checks; reason != "" on failure.
 func parseRaw(s keySpec, raw string) (parsed, string) {
 	raw = strings.TrimSpace(raw)
+	if s.kind == kindBool {
+		b, err := strconv.ParseBool(raw)
+		if err != nil {
+			return parsed{}, "not a bool (true/false/1/0)"
+		}
+		return parsed{b: b}, ""
+	}
 	if strings.EqualFold(raw, "off") {
 		if !s.offOK {
 			return parsed{}, "off is not accepted for this key"
@@ -115,9 +128,10 @@ func parseRaw(s keySpec, raw string) (parsed, string) {
 	return parsed{n: n}, ""
 }
 
-// inBounds reports whether p lies in key s's range on machine m (off always does).
+// inBounds reports whether p lies in key s's range on machine m (off and bool
+// always do: a bool has no range to be out of).
 func inBounds(s keySpec, p parsed, m Machine) bool {
-	if p.off {
+	if p.off || s.kind == kindBool {
 		return true
 	}
 	if s.kind == kindDuration {
@@ -154,7 +168,7 @@ func parseStored(s keySpec, raw string, m Machine) (parsed, bool) {
 	if reason != "" {
 		return parsed{}, false
 	}
-	if p.off {
+	if p.off || s.kind == kindBool {
 		return p, true
 	}
 	if s.kind == kindDuration {
@@ -175,6 +189,8 @@ func parseEnv(s keySpec, raw string) (parsed, bool) {
 	}
 	switch {
 	case p.off:
+		return p, true
+	case s.kind == kindBool:
 		return p, true
 	case s.kind == kindDuration:
 		return p, p.d > 0

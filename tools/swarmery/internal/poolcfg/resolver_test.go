@@ -25,6 +25,7 @@ var precedence = map[string]precedenceCase{
 	"cmd.timeout":                  {"45m0s", "45m0s", "1h", "1h0m0s"},
 	"override.max_workers":         {"5", "5", "", ""},
 	"override.max_mem_mb":          {"4096", "4096", "", ""},
+	"lease.enabled":                {"false", "false", "false", "false"},
 	"profile.default.workers":      {"2", "2", "5", "5"},
 	"profile.default.mem_mb":       {"4096", "4096", "8192", "8192"},
 	"profile.phase.workers":        {"2", "2", "", ""},
