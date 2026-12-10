@@ -38,6 +38,10 @@ type GraderInputs struct {
 	Hints        []string `json:"hints"` // guard-summary | look-first | check-first | blast-radius | focus-hint | round2-brief
 	Model        string   `json:"model,omitempty"`
 	PromptSHA256 string   `json:"promptSha256,omitempty"`
+	// RequeuedFrom: the verification_runs id of the run a daemon restart
+	// interrupted and this run replaces (startup re-queue); 0 = not a re-queue.
+	// A healed run that carries it is never re-queued again.
+	RequeuedFrom int64 `json:"requeuedFrom,omitempty"`
 }
 
 // JSON is the column value: "{}" for the zero value (V==0); otherwise stable JSON

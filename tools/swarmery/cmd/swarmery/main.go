@@ -2725,7 +2725,10 @@ func cmdServe(args []string) error {
 	// phase's verify stage brings a grant derived from the phase's reservation.
 	verifySvc.Requests = poolRequests
 	verifySvc.Slots = runSlots
-	if err := verifySvc.HealStale(); err != nil {
+	// verify-inconclusive-lifecycle phase 4: the healed phase targets are
+	// re-queued once, after the HTTP server is up (requeueInterruptedVerifies).
+	healedVerifies, err := verifySvc.HealStale()
+	if err != nil {
 		log.Printf("warning: verify heal on startup: %v", err)
 	}
 	api.AttachVerify(verifySvc)
@@ -3409,6 +3412,13 @@ func cmdServe(args []string) error {
 	srv := api.NewHTTPServer(addr, handler)
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.ListenAndServe() }()
+	// verify-inconclusive-lifecycle phase 4: re-queue, once, each phase
+	// verification the restart interrupted — after phase runs are attached
+	// (AttachPhaseRun + phaserunSvc.Verify above) and the server is up, in its own
+	// goroutine so startup is not blocked. Board cards are not re-queued.
+	if len(healedVerifies) > 0 {
+		go requeueInterruptedVerifies(healedVerifies, phaserunSvc.AdmitReverifyRequeued, log.Printf)
+	}
 	select {
 	case err := <-errCh:
 		return err

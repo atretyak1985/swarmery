@@ -133,6 +133,18 @@ func (s *Service) reverifyRow(phaseID int64, info phaseInfo) (Eligibility, error
 // resolution errors and a full run pool (*runcore.NoSlotError), which travel as
 // themselves the way StartWith's do.
 func (s *Service) AdmitReverify(phaseID int64) (start func(), err error) {
+	return s.admitReverify(phaseID, 0)
+}
+
+// AdmitReverifyRequeued is AdmitReverify for the daemon's startup re-queue of a
+// verification a restart interrupted: the same gates, refusals and body, with
+// the interrupted run's id recorded as `requeuedFrom` in the new run's
+// inputs_json so a second interruption is not re-queued again.
+func (s *Service) AdmitReverifyRequeued(phaseID, requeuedFrom int64) (start func(), err error) {
+	return s.admitReverify(phaseID, requeuedFrom)
+}
+
+func (s *Service) admitReverify(phaseID, requeuedFrom int64) (start func(), err error) {
 	info, err := s.loadPhase(phaseID)
 	if err != nil {
 		return nil, err
@@ -155,7 +167,7 @@ func (s *Service) AdmitReverify(phaseID int64) (start func(), err error) {
 			"phase verification is not attached")
 	}
 	return s.admitOnRunBranch(phaseID, info, opReverify, func(acq worktree.Acquired) {
-		s.reverifyBody(phaseID, info, acq)
+		s.reverifyBodyFrom(phaseID, info, acq, requeuedFrom)
 	})
 }
 
@@ -462,6 +474,12 @@ func sameCheckout(a, b string) bool {
 // verdict (or its absence) is the only outcome, and the phase's run facts are
 // never touched.
 func (s *Service) reverifyBody(phaseID int64, info phaseInfo, acq worktree.Acquired) {
+	s.reverifyBodyFrom(phaseID, info, acq, 0)
+}
+
+// reverifyBodyFrom is reverifyBody for a startup re-queue: requeuedFrom (0 = an
+// operator's "Verify again") lands in the run's inputs_json.
+func (s *Service) reverifyBodyFrom(phaseID int64, info phaseInfo, acq worktree.Acquired, requeuedFrom int64) {
 	doc, err := os.ReadFile(info.DocPath)
 	if err != nil {
 		log.Printf("warning: phaserun: phase=%d reverify skipped, doc %q unreadable: %v", phaseID, info.DocPath, err)
@@ -486,7 +504,7 @@ func (s *Service) reverifyBody(phaseID int64, info phaseInfo, acq worktree.Acqui
 		Prompt:      verifierContract(string(doc)),
 		ProjectPath: info.ProjectPath,
 		ExtraDenied: lentDocDenials(info.DocPath),
-		Inputs:      verifierInputs(string(doc), ""),
+		Inputs:      requeuedInputs(verifierInputs(string(doc), ""), requeuedFrom),
 		// Inside the "verify" reservation this re-verification was admitted with.
 		Grant: s.stageGrant(phaseID, ""),
 	}); err != nil {
@@ -494,4 +512,10 @@ func (s *Service) reverifyBody(phaseID int64, info phaseInfo, acq worktree.Acqui
 		return
 	}
 	log.Printf("phaserun: phase=%d reverify finished", phaseID)
+}
+
+// requeuedInputs stamps the interrupted run's id onto a re-queued run's inputs.
+func requeuedInputs(in runcore.GraderInputs, requeuedFrom int64) runcore.GraderInputs {
+	in.RequeuedFrom = requeuedFrom
+	return in
 }
