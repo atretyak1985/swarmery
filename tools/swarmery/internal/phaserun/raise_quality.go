@@ -90,8 +90,10 @@ var (
 )
 
 // rewriteQualityRow sets the phase doc's `**Quality:**` header row to
-// `strict — operator, <decisionID>` — the prose form or the table form in place,
-// or a new prose row after the last non-blank header line when the doc has none.
+// `strict — operator, <decisionID> (was <old>)` — the prose form or the table
+// form in place, or a new prose row after the last non-blank header line when
+// the doc has none. <old> is the row's full previous text, `unset` when the doc
+// had no row (or an empty one): the raise keeps what the phase was planned at.
 // Only the header block (everything above the first `## `) is touched: a
 // `**Quality:**` line quoted in the doc's embedded agent prompt describes the
 // phase and stays as written. The result is read back with the parser the run
@@ -104,7 +106,11 @@ func rewriteQualityRow(body, decisionID string) (string, error) {
 	if strings.TrimSpace(body) == "" {
 		return "", errors.New("raise-quality: the phase doc is empty")
 	}
-	value := string(quality.Strict) + " — operator, " + decisionID
+	was := wsingest.ParseQuality(body)
+	if was == "" {
+		was = "unset"
+	}
+	value := string(quality.Strict) + " — operator, " + decisionID + " (was " + was + ")"
 	lines := strings.Split(body, "\n")
 	header := len(lines)
 	for i, line := range lines {
@@ -117,7 +123,12 @@ func rewriteQualityRow(body, decisionID string) (string, error) {
 	for i := 0; i < header && out == ""; i++ {
 		for _, re := range []*regexp.Regexp{raiseQualityTableRe, raiseQualityProseRe} {
 			if m := re.FindStringSubmatch(lines[i]); m != nil {
-				lines[i] = m[1] + value + m[3]
+				prefix := m[1]
+				if re == raiseQualityProseRe {
+					// An empty row (`**Quality:**`) has no space to keep.
+					prefix = strings.TrimRight(prefix, " \t") + " "
+				}
+				lines[i] = prefix + value + m[3]
 				out = strings.Join(lines, "\n")
 				break
 			}
@@ -260,5 +271,5 @@ func (s *Service) RelaunchRaised(phaseID int64) (sessionUUID string, err error) 
 	} else if round, _ := s.reviewState(phaseID); round < maxAutoReviewRounds {
 		return "", ErrRaiseNotAnswered
 	}
-	return s.relaunchClean(phaseID, info, d.DecisionID, "raise-quality")
+	return s.relaunchClean(phaseID, info, d, "raise-quality")
 }

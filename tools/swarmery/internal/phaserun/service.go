@@ -444,6 +444,8 @@ func (s *Service) notify(taskID int64) {
 // phaseInfo is the Start admission read: the phase joined to its epic task and
 // project.
 type phaseInfo struct {
+	// ID is the epic_phases row id loadPhase was asked for.
+	ID              int64
 	WorkspaceTaskID int64
 	Seq             int
 	DocPath         string
@@ -2376,6 +2378,7 @@ func (s *Service) loadPhase(phaseID int64) (phaseInfo, error) {
 	if err != nil {
 		return info, err
 	}
+	info.ID = phaseID
 	info.ProjectPath = path.String
 	info.WorkspaceRoot = wsRoot.String
 	info.Repo = repo.String

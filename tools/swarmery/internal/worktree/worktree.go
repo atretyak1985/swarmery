@@ -683,6 +683,42 @@ func (m *Manager) BranchTip(repoRoot, branch string) (string, error) {
 	return "", fmt.Errorf("worktree: resolve tip of %s: %w: %s", branch, err, strings.TrimSpace(out))
 }
 
+// ArchiveRef writes ref at the tip of refs/heads/<branch> in repoRoot, create-only
+// (`git update-ref <ref> <tip> ""`: the empty old value makes git refuse a ref
+// that already exists), and returns that tip. A caller about to discard the
+// branch calls it first, so the commits stay reachable after the delete. A
+// branch that is not there has nothing to archive: ("", nil), no ref written.
+func (m *Manager) ArchiveRef(repoRoot, branch, ref string) (tip string, err error) {
+	if !strings.HasPrefix(ref, "refs/") {
+		return "", fmt.Errorf("worktree: archive ref %q: not under refs/", ref)
+	}
+	tip, err = m.BranchTip(repoRoot, branch)
+	if err != nil || tip == "" {
+		return "", err
+	}
+	if out, err := m.Git.Run(repoRoot, "update-ref", ref, tip, ""); err != nil {
+		return "", fmt.Errorf("worktree: archive %s as %s: %w: %s", branch, ref, err, strings.TrimSpace(out))
+	}
+	return tip, nil
+}
+
+// ListRefs lists the full names of the refs under prefix in repoRoot, in git's
+// (sorted) order. A prefix ending in "/" matches whole path components, so
+// refs/x/phase-1/ never matches refs/x/phase-12/…
+func (m *Manager) ListRefs(repoRoot, prefix string) ([]string, error) {
+	out, err := m.Git.Run(repoRoot, "for-each-ref", "--format=%(refname)", prefix)
+	if err != nil {
+		return nil, fmt.Errorf("worktree: list refs %s: %w: %s", prefix, err, strings.TrimSpace(out))
+	}
+	refs := []string{}
+	for _, line := range strings.Split(out, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			refs = append(refs, line)
+		}
+	}
+	return refs, nil
+}
+
 // checkBranchReclaimable reports whether branch exists and is safe to delete:
 // it must live in the swarm/ namespace, must not be the repo's HEAD branch, and
 // must not be checked out in a worktree. A missing branch is (false, nil) —

@@ -29,7 +29,7 @@ var ErrAmbiguousCriteria = errors.New("criterion label matches more than one tic
 // UntickCriteria will match.
 func TickedCriteriaLabels(text string) []string {
 	var out []string
-	forEachLineOutsideFences(text, func(_ int, line string) {
+	forEachCriterionLine(text, func(_ int, line string) {
 		loc := checkboxRe.FindStringSubmatchIndex(line)
 		if loc == nil || !strings.EqualFold(line[loc[2]:loc[3]], "x") {
 			return
@@ -123,7 +123,7 @@ func untickCriteria(text string, labels []string) (out string, matched, ambiguou
 		return label, want[label]
 	}
 	hits := map[string]int{}
-	forEachLineOutsideFences(text, func(_ int, line string) {
+	forEachCriterionLine(text, func(_ int, line string) {
 		if label, ok := tickedLabel(line); ok {
 			hits[label]++
 		}
@@ -140,7 +140,7 @@ func untickCriteria(text string, labels []string) (out string, matched, ambiguou
 		return text, nil, ambiguous
 	}
 	lines := strings.Split(text, "\n")
-	forEachLineOutsideFences(text, func(i int, line string) {
+	forEachCriterionLine(text, func(i int, line string) {
 		label, ok := tickedLabel(line)
 		if !ok {
 			return
