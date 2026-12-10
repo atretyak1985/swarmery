@@ -49,6 +49,23 @@ import (
 	"time"
 )
 
+// Write refusals. Set and Unset wrap exactly one of them, so a caller can map
+// a refusal to its answer with errors.Is.
+var (
+	// ErrNoStore: the env-only resolver (no database) cannot be written.
+	ErrNoStore = errors.New("no store (the env-only resolver is read-only)")
+	// ErrUnknown: the key is not a registered setting.
+	ErrUnknown = errors.New("unknown setting")
+	// ErrNotEditable: a registered key that may never be stored — a non-daemon
+	// kind, a secret, or one of the AD-3 keys (binaries, paths, trust).
+	ErrNotEditable = errors.New("setting is not editable")
+	// ErrPoolOwned: the key's stored value lives in the resource settings
+	// (Spec.PoolKey), edited through internal/poolcfg.
+	ErrPoolOwned = errors.New("setting is owned by the resource settings")
+	// ErrInvalid: the value does not parse as the key's type.
+	ErrInvalid = errors.New("invalid setting value")
+)
+
 // Sources: where a Value's Effective comes from (the poolcfg vocabulary).
 const (
 	SourceStored  = "stored"
@@ -75,7 +92,11 @@ type Resolver struct {
 	mu       sync.Mutex // serialises writers
 	stored   atomic.Pointer[map[string]string]
 	warnings []string // set once by NewResolver
-	pool     atomic.Pointer[func(poolKey string) (Value, bool)]
+	// startup is the effective value of every daemon key as NewResolver saw
+	// it (nil for the env-only resolver): what a Reload: restart key's read
+	// site took at start, for PendingRestart.
+	startup map[string]string
+	pool    atomic.Pointer[func(poolKey string) (Value, bool)]
 }
 
 // envOnly is the resolver in force before SetDefault: no store, env → default.
@@ -149,7 +170,36 @@ func NewResolver(db *sql.DB) (*Resolver, error) {
 		return nil, fmt.Errorf("settings: read daemon_settings: %w", err)
 	}
 	r.stored.Store(&stored)
+	r.startup = make(map[string]string, len(machine))
+	for _, s := range machine {
+		if s.Kind == KindDaemon {
+			r.startup[s.Env] = r.Get(s.Env)
+		}
+	}
 	return r, nil
+}
+
+// StartupSnapshot is a copy of the effective value of every daemon key when
+// the resolver was built — at daemon start, the values its Reload: restart
+// read sites took. Writes never move it. nil for the env-only resolver.
+func (r *Resolver) StartupSnapshot() map[string]string {
+	if r.startup == nil {
+		return nil
+	}
+	return maps.Clone(r.startup)
+}
+
+// PendingRestart reports whether env is a Reload: restart key whose value in
+// force differs from the one the daemon started with: a change the daemon
+// will apply only on its next start. Always false for a live key, an unknown
+// key and the env-only resolver.
+func (r *Resolver) PendingRestart(env string) bool {
+	s, ok := exactSpec(env)
+	if !ok || s.Reload != ReloadRestart || r.startup == nil {
+		return false
+	}
+	was, ok := r.startup[env]
+	return ok && r.Get(env) != was
 }
 
 func (r *Resolver) warn(msg string) {
@@ -315,13 +365,16 @@ func editableSpec(env string) (Spec, error) {
 	s, ok := exactSpec(env)
 	switch {
 	case !ok:
-		return Spec{}, fmt.Errorf("%s is not a registered setting", env)
-	case s.Kind != KindDaemon:
-		return Spec{}, fmt.Errorf("%s is a %s key, not a daemon setting", env, s.Kind)
+		if fam, member := Lookup(env); member {
+			return Spec{}, fmt.Errorf("%w: %s is a member of the %s* family, built at runtime", ErrNotEditable, env, fam.Env)
+		}
+		return Spec{}, fmt.Errorf("%w: %s is not a registered setting", ErrUnknown, env)
 	case s.PoolKey != "":
-		return Spec{}, fmt.Errorf("%s is owned by the resource settings (%s)", env, s.PoolKey)
+		return Spec{}, fmt.Errorf("%w: %s is owned by the resource settings (%s)", ErrPoolOwned, env, s.PoolKey)
+	case s.Kind != KindDaemon:
+		return Spec{}, fmt.Errorf("%w: %s is a %s key, not a daemon setting", ErrNotEditable, env, s.Kind)
 	case !s.Editable:
-		return Spec{}, fmt.Errorf("%s is not editable", env)
+		return Spec{}, fmt.Errorf("%w: %s is not editable", ErrNotEditable, env)
 	}
 	return s, nil
 }
@@ -380,10 +433,10 @@ var offAccepted = map[string]bool{
 func validate(s Spec, raw string) (string, error) {
 	v := strings.TrimSpace(raw)
 	if v == "" {
-		return "", fmt.Errorf("%s: empty value (unset it instead)", s.Env)
+		return "", fmt.Errorf("%w: %s: empty value (unset it instead)", ErrInvalid, s.Env)
 	}
 	bad := func(want string) (string, error) {
-		return "", fmt.Errorf("%s=%q: want %s", s.Env, raw, want)
+		return "", fmt.Errorf("%w: %s=%q: want %s", ErrInvalid, s.Env, raw, want)
 	}
 	orOff := ""
 	if offAccepted[s.Env] {
@@ -478,7 +531,7 @@ func (r *Resolver) Unset(env, origin string) error {
 
 func (r *Resolver) checkWrite(env, origin string) (Spec, error) {
 	if r.db == nil {
-		return Spec{}, errors.New("settings: no store (the env-only resolver is read-only)")
+		return Spec{}, fmt.Errorf("settings: %w", ErrNoStore)
 	}
 	if strings.TrimSpace(origin) == "" {
 		return Spec{}, errors.New("settings: empty origin")
@@ -548,4 +601,55 @@ func (r *Resolver) apply(env string, value *string, origin string) error {
 	}
 	r.stored.Store(&next)
 	return nil
+}
+
+// Change is one daemon_settings_log row.
+type Change struct {
+	ID           int64
+	Key          string
+	OldValue     *string // nil = nothing was stored
+	NewValue     *string // nil = unset
+	OldEffective string
+	NewEffective string
+	Origin       string
+	ChangedAt    time.Time
+}
+
+// Log returns the last limit changes (limit ≥ 1), newest first.
+func (r *Resolver) Log(limit int) ([]Change, error) {
+	if r.db == nil {
+		return nil, fmt.Errorf("settings: %w", ErrNoStore)
+	}
+	if limit < 1 {
+		return nil, fmt.Errorf("settings: log limit %d, want at least 1", limit)
+	}
+	rows, err := r.db.Query(`SELECT id, key, old_value, new_value, old_effective, new_effective, origin, changed_at
+		FROM daemon_settings_log ORDER BY id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("settings: read log: %w", err)
+	}
+	defer rows.Close()
+	var out []Change
+	for rows.Next() {
+		var c Change
+		var oldV, newV sql.NullString
+		var at string
+		if err := rows.Scan(&c.ID, &c.Key, &oldV, &newV, &c.OldEffective, &c.NewEffective, &c.Origin, &at); err != nil {
+			return nil, fmt.Errorf("settings: scan log: %w", err)
+		}
+		if oldV.Valid {
+			c.OldValue = &oldV.String
+		}
+		if newV.Valid {
+			c.NewValue = &newV.String
+		}
+		if c.ChangedAt, err = time.Parse(time.RFC3339Nano, at); err != nil {
+			return nil, fmt.Errorf("settings: log row %d: changed_at %q: %w", c.ID, at, err)
+		}
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("settings: read log: %w", err)
+	}
+	return out, nil
 }
