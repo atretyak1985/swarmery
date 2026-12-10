@@ -107,7 +107,36 @@ const (
 	// or a filter changed after the first commit, or fewer tests ran at the tip
 	// than the first commit wrote (hollow.go). Runs only at quality ≥ standard.
 	CheckHollow = "hollow"
+	// CheckChurn — a test that existed BEFORE the run (at its base) was deleted,
+	// lost a test function, or lost more assert lines than it gained (churn.go).
+	// Every other edit to such a test is listed in Verdict.Churn without failing.
+	// Runs only at quality ≥ standard.
+	CheckChurn = "churn"
 )
+
+// ChurnEntry kinds.
+const (
+	// ChurnDeleted — a pre-existing test file, or a test function/case in it, is
+	// gone at the tip. Fails the check unless `**TDD allow:**` releases the file.
+	ChurnDeleted = "deleted"
+	// ChurnWeakened — a pre-existing test file has fewer assert lines at the tip
+	// than at the base. Fails the check unless released.
+	ChurnWeakened = "weakened"
+	// ChurnChanged — any other hunk that edits (not only adds to) a pre-existing
+	// test file. Never fails; the reviewer is asked to justify it.
+	ChurnChanged = "changed"
+)
+
+// ChurnEntry is one edit to a test that existed before the run: the file (its
+// tip path; the base path for a deleted file), the line (in the tip file for an
+// edit, in the base file for a deletion), and the old and new expectation line.
+type ChurnEntry struct {
+	File string `json:"file"`
+	Line int    `json:"line"`
+	Kind string `json:"kind"`
+	Old  string `json:"old"`
+	New  string `json:"new"`
+}
 
 // Verdict is the check's answer.
 //
@@ -159,6 +188,10 @@ type Verdict struct {
 	// trace (internal/sctrace) reads its tags from exactly this commit.
 	RedCommit string
 	RedFiles  []string
+	// Churn is the churn check's list of edits to pre-existing tests (churn.go),
+	// set on every verdict reached after that check ran; nil when it did not run
+	// (quality below standard) or found nothing.
+	Churn []ChurnEntry
 }
 
 // Passed builds a passing verdict.
