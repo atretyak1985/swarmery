@@ -4939,6 +4939,10 @@ msgstr "The slug, path, workspace root, and pack selections you've entered will 
 msgid "The swarmery daemon stopped or restarted, and that closed this terminal."
 msgstr "The swarmery daemon stopped or restarted, and that closed this terminal."
 
+#: src/api/phasereport.ts
+msgid "the test-first check did not start"
+msgstr "the test-first check did not start"
+
 #: src/workspace/NewTaskModal.tsx
 msgid "The title, prompt, and any advanced settings you've entered will be lost."
 msgstr "The title, prompt, and any advanced settings you've entered will be lost."

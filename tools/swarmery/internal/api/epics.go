@@ -274,6 +274,11 @@ type epicPhaseDTO struct {
 	// its live gates, so the UI never re-derives the rule. Live conditions (a
 	// held slot, a plan run, a busy branch) are answered by the endpoint only.
 	CanReverify bool `json:"canReverify"`
+	// CanCheckTDD: the row is eligible for "Check test-first" (POST …/tdd-check)
+	// — TDD on, no verdict yet, a recorded run branch, not running
+	// (phaserun.TDDCheckEligible), and no run slot held nor whole-plan run active
+	// right now. The endpoint (AdmitTDDRecheck) answers the remaining live gates.
+	CanCheckTDD bool `json:"canCheckTDD"`
 	// The operator's acceptance of an inconclusive verdict (migration 0149,
 	// POST …/verify/accept): when and why. Omitted until accepted; cleared by
 	// the next verdict stamp. The verdict itself is never rewritten by it.
@@ -677,6 +682,11 @@ func applyExecutorState(phases []epicPhaseDTO, run *planRunDTO) {
 	planRunning := run != nil && run.RunState == "running"
 	for i := range phases {
 		phases[i].ExecutorState = executorState(phases[i], planRunning)
+		// AdmitTDDRecheck refuses while a whole-plan run is active (plan-running);
+		// an orchestrate-mode plan run does not count, as in planRunActive.
+		if planRunning && run.Mode != "orchestrate" {
+			phases[i].CanCheckTDD = false
+		}
 	}
 }
 
@@ -1308,6 +1318,10 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			ManualOpen:    p.ManualOpen,
 			Landed:        landing.landed(),
 		}) == nil
+		// A held slot (a run, a re-verification, a check already running) reads
+		// as not checkable, so the button does not reappear while the check runs.
+		p.CanCheckTDD = phaserun.TDDCheckEligible(p.TDDMode, tddVerdict, p.RunState, runBranch) &&
+			(phaserunSvc == nil || !phaserunSvc.InFlight(p.ID))
 		rollup.Done += p.CheckboxesDone
 		rollup.Total += p.CheckboxesTotal
 		phases = append(phases, p)

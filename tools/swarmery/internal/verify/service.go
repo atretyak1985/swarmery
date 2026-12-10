@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
@@ -1182,6 +1183,29 @@ func (s *Service) Reap() (int, error) {
 	return len(stucks), nil
 }
 
+// Healed is one phase target HealStale reclaimed. Requeued reports whether the
+// daemon may re-queue its verification once at startup: false when the
+// interrupted run was itself a re-queue (its inputs_json carries requeuedFrom),
+// the single-requeue rule that bounds a crash loop.
+type Healed struct {
+	RunID    int64
+	Key      string
+	Requeued bool
+}
+
+// PhaseID parses the phase id out of Key; ok is false for any other kind.
+func (h Healed) PhaseID() (int64, bool) {
+	rest, found := strings.CutPrefix(h.Key, KindPhase+":")
+	if !found {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(rest, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
+}
+
 // HealStale reclaims `running` verification_runs rows a crashed/restarted daemon
 // left behind. Mark it error + stamp the task inconclusive so it is re-verifiable
 // (provision/dispatch heal idiom). Unlike Reap it ignores age (every running row
@@ -1193,39 +1217,50 @@ func (s *Service) Reap() (int, error) {
 // read that run's result any more, so a survivor is pure waste holding a worktree
 // the operator may want to reuse. Each survivor is therefore killed (whole group,
 // procgroup.Kill), which is also what makes the 'inconclusive' stamp true.
-func (s *Service) HealStale() error {
+//
+// It returns the healed phase targets (board cards are healed as before and not
+// listed), so the composition root can re-queue each once (Healed.Requeued).
+func (s *Service) HealStale() ([]Healed, error) {
 	rows, err := s.DB.Query(
-		`SELECT id, target_key, COALESCE(verify_session_uuid,'') FROM verification_runs WHERE status='running'`)
+		`SELECT id, target_key, COALESCE(verify_session_uuid,''),
+		        COALESCE(json_extract(CASE WHEN json_valid(inputs_json) THEN inputs_json END, '$.requeuedFrom'), 0)
+		   FROM verification_runs WHERE status='running'`)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	type stuck struct {
-		runID     int64
-		key, uuid string
+		runID        int64
+		key, uuid    string
+		requeuedFrom int64
 	}
 	var stucks []stuck
 	for rows.Next() {
 		var st stuck
-		if err := rows.Scan(&st.runID, &st.key, &st.uuid); err != nil {
+		if err := rows.Scan(&st.runID, &st.key, &st.uuid, &st.requeuedFrom); err != nil {
 			rows.Close()
-			return err
+			return nil, err
 		}
 		stucks = append(stucks, st)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return err
+		return nil, err
 	}
+	var healed []Healed
 	for _, st := range stucks {
 		s.killOrphan(st.uuid, st.runID)
 		s.finishRun(st.runID, "error", "", "interrupted by daemon restart")
 		s.stampByKey(st.key, VerdictInconclusive,
 			"verification interrupted by daemon restart", true /*onlyIfUnset*/)
+		h := Healed{RunID: st.runID, Key: st.key, Requeued: st.requeuedFrom == 0}
+		if _, ok := h.PhaseID(); ok {
+			healed = append(healed, h)
+		}
 	}
 	if len(stucks) > 0 {
 		log.Printf("swarmery verify: healed %d interrupted verification run(s)", len(stucks))
 	}
-	return nil
+	return healed, nil
 }
 
 // killOrphan terminates a verification process that outlived the daemon. Its

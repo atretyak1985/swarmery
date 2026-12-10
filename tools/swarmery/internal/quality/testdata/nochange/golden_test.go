@@ -125,7 +125,7 @@ const Golden = `{
     "tddNeverChecked": {
       "holdsPlanBack": true,
       "reasons": [
-        "this phase asked for the test-first check (TDD: on) and carries no verdict — the check never ran, so nothing confirms the tests came first"
+        "this phase asked for the test-first check (TDD: on) and carries no verdict yet — the daemon re-runs it on its own within 10 minutes once the run's work is finished, or run it now with \"Check test-first\""
       ],
       "state": "unverified"
     },

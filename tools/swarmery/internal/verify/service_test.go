@@ -670,7 +670,7 @@ func TestHealStale_InterruptedRunToInconclusive(t *testing.T) {
 		`INSERT INTO verification_runs(target_key, task_id, status, started_at) VALUES('task:'||?, ?, 'running', ?)`, id, id, s.ts()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.HealStale(); err != nil {
+	if _, err := s.HealStale(); err != nil {
 		t.Fatal(err)
 	}
 	var status string

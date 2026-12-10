@@ -2725,7 +2725,10 @@ func cmdServe(args []string) error {
 	// phase's verify stage brings a grant derived from the phase's reservation.
 	verifySvc.Requests = poolRequests
 	verifySvc.Slots = runSlots
-	if err := verifySvc.HealStale(); err != nil {
+	// verify-inconclusive-lifecycle phase 4: the healed phase targets are
+	// re-queued once, after the HTTP server is up (requeueInterruptedVerifies).
+	healedVerifies, err := verifySvc.HealStale()
+	if err != nil {
 		log.Printf("warning: verify heal on startup: %v", err)
 	}
 	api.AttachVerify(verifySvc)
@@ -3311,6 +3314,34 @@ func cmdServe(args []string) error {
 	}()
 	log.Printf("swarmery verify reaper started (interval 10m)")
 
+	// tdd-verdict-never-orphaned (phase 16): the missing-verdict sweep. A
+	// `**TDD:** on` phase whose run is over and whose executor work is finished
+	// but which carries no test-first verdict (a restart killed its check, the
+	// operator finished the run by hand, a landed phase) gets the check run by the
+	// daemon itself — at most one per pass. The boot pass fires here rather than
+	// right after HealStale: by now every phaserunSvc seam a check's follow-up
+	// reads (Verify, Review, Decide, …) is assigned, so a check started on its own
+	// goroutine never races the wiring above.
+	go func() {
+		sweep := func() {
+			if _, err := phaserunSvc.TDDSweep(time.Now()); err != nil {
+				log.Printf("error: tdd sweep: %v", err)
+			}
+		}
+		sweep()
+		t := time.NewTicker(phaserun.TDDSweepInterval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				sweep()
+			}
+		}
+	}()
+	log.Printf("swarmery tdd sweep started (interval 10m)")
+
 	// fusion phase 7: run the routines scheduler (60s cron ticker) under the same
 	// shutdown context, in its own goroutine independent of the dispatcher's. It
 	// touches disjoint tables (routines/routine_runs); a create-task step hands
@@ -3415,6 +3446,13 @@ func cmdServe(args []string) error {
 	srv := api.NewHTTPServer(addr, handler)
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.ListenAndServe() }()
+	// verify-inconclusive-lifecycle phase 4: re-queue, once, each phase
+	// verification the restart interrupted — after phase runs are attached
+	// (AttachPhaseRun + phaserunSvc.Verify above) and the server is up, in its own
+	// goroutine so startup is not blocked. Board cards are not re-queued.
+	if len(healedVerifies) > 0 {
+		go requeueInterruptedVerifies(healedVerifies, phaserunSvc.AdmitReverifyRequeued, log.Printf)
+	}
 	select {
 	case err := <-errCh:
 		return err

@@ -351,7 +351,7 @@ func TestReapAndHeal_RoutePhaseVerdictsToEpicPhases(t *testing.T) {
 		PhaseKey(phaseID), s.ts()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.HealStale(); err != nil {
+	if _, err := s.HealStale(); err != nil {
 		t.Fatalf("HealStale: %v", err)
 	}
 	if v, d := phaseVerdict(t, db, phaseID); v != "pass" || d != "graded later" {
