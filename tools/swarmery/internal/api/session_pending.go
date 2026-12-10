@@ -52,6 +52,15 @@ var pendingSessionSources = []pendingSessionSource{
 		  LEFT JOIN tasks t ON t.id = e.workspace_task_id
 		  LEFT JOIN projects p ON p.id = t.project_id
 		 WHERE e.review_session_uuid = ?`},
+	// The strict test-writer stage of a phase run (migration 0148): parked at
+	// spawn, running until the stage stamps done or failed.
+	{Table: "epic_phases", Column: "testwriter_session_uuid", Kind: "test-writer", query: `
+		SELECT e.testwriter_state = 'running', COALESCE(e.testwriter_started_at, ''), 'test-writer of ' || e.name,
+		       e.workspace_task_id, e.id, COALESCE(p.slug, '')
+		  FROM epic_phases e
+		  LEFT JOIN tasks t ON t.id = e.workspace_task_id
+		  LEFT JOIN projects p ON p.id = t.project_id
+		 WHERE e.testwriter_session_uuid = ?`},
 	{Table: "plan_runs", Column: "run_session_uuid", Kind: "plan", query: `
 		SELECT r.run_state = 'running', COALESCE(r.run_started_at, ''), COALESCE(t.title, ''),
 		       r.workspace_task_id, r.workspace_task_id, COALESCE(p.slug, '')
