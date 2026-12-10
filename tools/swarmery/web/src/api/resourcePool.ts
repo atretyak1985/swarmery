@@ -86,6 +86,9 @@ export interface PoolRefusal {
   resource: string;
   free: number;
   requested: number;
+  /** The pressure hook's own reason ("machine busy (load 41/24)"); empty for
+   * a sessions/workers/memory refusal. */
+  detail?: string;
 }
 
 export interface ResourcePoolStatus {
