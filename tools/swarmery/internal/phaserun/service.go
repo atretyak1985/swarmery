@@ -1367,24 +1367,21 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 	// and what was undone is recorded on the run for the reviewer. nil below
 	// standard, where the copy-back is byte for byte what it always was.
 	freeze := newCriteriaFreeze(info)
-	returnDocNow := func() {
+	// The copy-back merges (doc_conflict.go): the doc as lent is the first base,
+	// and each copy-back advances it. It reports whether the returned copy
+	// conflicted with edits made to the workspace doc during the run — nothing
+	// was written then, and a doc-conflict decision is open.
+	dr := &docReturn{base: info.LentDoc}
+	returnDocNow := func() (conflict bool) {
 		docReturned = true
-		unlock := lockDoc(info.DocPath)
-		defer unlock()
-		opts := worktree.ReturnOpts{}
-		if freeze != nil {
-			opts = freeze.opts(info.DocPath)
-		}
-		worktree.ReturnPlanDocLoggedWith(fmt.Sprintf("phaserun phase=%d", phaseID), acq.Path, docRel, info.DocPath, opts)
-		if freeze != nil {
-			freeze.record(s, phaseID, spec.SessionUUID)
-		}
+		conflict = s.copyBack(phaseID, info, spec.SessionUUID, acq.Path, docRel, freeze, dr)
 		// The final phase may also write the plan's SUMMARY.md beside its lent
 		// doc (phase-guard.sh lends exactly that path); carry it into the plan
 		// directory. A no-op for every phase that wrote none.
 		if info.DocPath != "" {
 			worktree.ReturnPlanSummaryLogged(fmt.Sprintf("phaserun phase=%d", phaseID), acq.Path, filepath.Dir(info.DocPath))
 		}
+		return conflict
 	}
 	returnDoc := func() {
 		if docReturned {
@@ -1788,7 +1785,7 @@ const blockedSentinel = "PHASE BLOCKED"
 // the loop's own copy-back, and the pass must judge what the executor wrote. A
 // run that asked a question skips the pass: the question must reach the operator,
 // not be settled away as `done`.
-func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func()) (state, detail string, asked bool) {
+func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func() bool) (state, detail string, asked bool) {
 	state, detail, asked = s.settleLoop(ctx, phaseID, info, spec, budget, returnDocNow)
 	if asked || (state != "blocked" && state != "partial") {
 		return state, detail, asked
@@ -1797,7 +1794,11 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 		log.Printf("phaserun: phase=%d uuid=%s auto-[LAND] skipped: %s", phaseID, spec.SessionUUID, why)
 		return state, detail, false
 	}
-	returnDocNow()
+	if returnDocNow() {
+		// The doc did not come back (a doc conflict): the pass would judge — and
+		// rewrite — a workspace doc the operator has yet to reconcile.
+		return state, detail, false
+	}
 	if st, d, ok := s.settleAutoLand(phaseID, info, spec.SessionUUID); ok {
 		log.Printf("phaserun: phase=%d uuid=%s %s → done after the auto-[LAND] pass (was: %s)",
 			phaseID, spec.SessionUUID, state, detail)
@@ -1807,12 +1808,12 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 }
 
 // settleLoop is settle's completion loop proper (see settle).
-func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func()) (state, detail string, asked bool) {
+func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func() bool) (state, detail string, asked bool) {
 	// D1 ground truth (phase 9.3): what a continuation achieved, recorded
 	// against the decision taken just before it. No-op without a classifier.
 	d1 := s.Decide.Tracker()
 	for attempt := 0; ; attempt++ {
-		returnDocNow()
+		docConflict := returnDocNow()
 
 		// The TRANSCRIPT is read first and classified first. A `PHASE BLOCKED:`
 		// ending is evidence in its own right and must win even when the document
@@ -1868,6 +1869,18 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 				s.event(phaseID, spec.SessionUUID, runcore.EventDone, attempt, fmt.Sprintf("%d/%d criteria ticked after %d continuations", c.Done, c.Total, attempt))
 			}
 			return "done", c.classDetail(), false
+		}
+
+		// The copy-back conflicted with edits made to the workspace doc during
+		// the run (doc_conflict.go): the doc shows none of the executor's ticks,
+		// so a continuation could only repeat work already done. The run settles
+		// partial and waits on the operator's doc-conflict decision.
+		if docConflict {
+			detail := "the phase doc was edited during the run in the same section as the run's copy; " +
+				"nothing was copied back — answer the doc-conflict decision"
+			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, detail)
+			log.Printf("warning: phaserun: phase=%d uuid=%s partial: %s", phaseID, spec.SessionUUID, detail)
+			return "partial", detail, false
 		}
 
 		// Measured BEFORE the classifier: its latency (up to the local backend's

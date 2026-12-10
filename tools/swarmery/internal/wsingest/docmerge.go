@@ -420,3 +420,32 @@ func mergeCriteria(b, w, r string) (string, []string) {
 	}
 	return strings.Join(lines, "\n"), dropped
 }
+
+// ApplyReturnedTicks is workspace with every criterion the returned copy ticked
+// ticked too, where the label (class marker included) matches — a keep-workspace
+// answer to a doc conflict keeps the workspace's text and still credits the
+// run's ticks. Nothing is unticked, and a label the workspace does not carry is
+// ignored. Pure; unit-tested.
+func ApplyReturnedTicks(workspace, returned string) string {
+	ticked := map[string]int{}
+	for _, c := range ListCriteria(returned) {
+		if c.Done {
+			ticked[criterionKey(c)]++
+		}
+	}
+	if len(ticked) == 0 {
+		return workspace
+	}
+	lines := strings.Split(workspace, "\n")
+	for _, c := range ListCriteria(workspace) {
+		k := criterionKey(c)
+		if ticked[k] == 0 {
+			continue
+		}
+		ticked[k]--
+		if !c.Done {
+			lines[c.Line] = withState(lines[c.Line], true)
+		}
+	}
+	return strings.Join(lines, "\n")
+}
