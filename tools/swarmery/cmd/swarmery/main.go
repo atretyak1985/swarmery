@@ -2954,6 +2954,12 @@ func cmdServe(args []string) error {
 		reviewTimeout = time.Duration(v) * time.Minute
 	}
 	phaserunSvc.Review = verify.ClaudeRunner{AccountVerdict: runTruth.Record, Timeout: reviewTimeout}
+	// The strict test-writer stage (strict + `**TDD:** on`): an independent session
+	// through the same runner that writes the phase's failing tests BEFORE the
+	// executor, on its own writable allow-list. Its bound is the stage's context
+	// deadline, read live per stage (SWARMERY_TESTWRITER_TIMEOUT_MIN → the review's
+	// → the verifier's); the runner's own Timeout is only the outer cap.
+	phaserunSvc.TestWriter = verify.ClaudeRunner{AccountVerdict: runTruth.Record, Timeout: 24 * time.Hour}
 	// The verifier's port, so reviewers are denied the daemon's API on the same one.
 	phaserunSvc.DaemonPort = verifierCfg.DaemonPort
 	// Learning loop phase 12: every finished phase run records what it actually
@@ -3307,6 +3313,34 @@ func cmdServe(args []string) error {
 		}
 	}()
 	log.Printf("swarmery verify reaper started (interval 10m)")
+
+	// tdd-verdict-never-orphaned (phase 16): the missing-verdict sweep. A
+	// `**TDD:** on` phase whose run is over and whose executor work is finished
+	// but which carries no test-first verdict (a restart killed its check, the
+	// operator finished the run by hand, a landed phase) gets the check run by the
+	// daemon itself — at most one per pass. The boot pass fires here rather than
+	// right after HealStale: by now every phaserunSvc seam a check's follow-up
+	// reads (Verify, Review, Decide, …) is assigned, so a check started on its own
+	// goroutine never races the wiring above.
+	go func() {
+		sweep := func() {
+			if _, err := phaserunSvc.TDDSweep(time.Now()); err != nil {
+				log.Printf("error: tdd sweep: %v", err)
+			}
+		}
+		sweep()
+		t := time.NewTicker(phaserun.TDDSweepInterval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				sweep()
+			}
+		}
+	}()
+	log.Printf("swarmery tdd sweep started (interval 10m)")
 
 	// fusion phase 7: run the routines scheduler (60s cron ticker) under the same
 	// shutdown context, in its own goroutine independent of the dispatcher's. It

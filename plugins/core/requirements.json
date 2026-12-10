@@ -90,6 +90,11 @@
                       "type": "array",
                       "items": { "type": "string" },
                       "description": "Globs naming the runner's config files (`go.mod`, `vitest.config.*`, `package.json`, `pytest.ini`, …). A glob without `/` matches the base name anywhere in the tree. A matching file changed after the run's first commit, and not released by `**TDD allow:**`, fails runner-config."
+                    },
+                    "testFunc": {
+                      "type": "array",
+                      "items": { "type": "string" },
+                      "description": "Regular expressions (Go RE2 syntax) marking a line that declares one test, read by the `churn` check (quality standard or strict) to notice a test removed from a file that existed before the run. The first non-empty capture group is the test's name. Default for Go: `^func (Test\\w*)\\(` and `\\bt\\.Run\\(\\s*\"([^\"]*)\"`; TS/JS: `it(` / `test(` / `describe(` with a quoted name; Python: `\\bdef (test_\\w*)`. An empty list switches the deleted-test rule off for the suite. The `hollow` check does not read this key."
                     }
                   }
                 }

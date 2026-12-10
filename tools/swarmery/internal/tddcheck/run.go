@@ -113,6 +113,9 @@ type Runner struct {
 	// read (Check copies them onto the verdict).
 	red      string
 	redFiles []string
+	// churnList is the churn check's entries, once it ran (Check copies them
+	// onto the verdict).
+	churnList []ChurnEntry
 }
 
 // Check answers the four questions, in the order that reports the most useful
@@ -129,11 +132,17 @@ type Runner struct {
 //
 // At quality ≥ standard a fifth, `hollow` (hollow.go), runs in two halves: its
 // git rules between frozen and green, its count rule after green (it compares
-// against the output green printed). Every fail and every error carries a Fix.
+// against the output green printed). A sixth, `churn` (churn.go), runs at the
+// same levels right after hollow's git half and before green: it reads what the
+// run did to tests that existed at its base. Every fail and every error carries
+// a Fix.
 func (r *Runner) Check(ctx context.Context, req Request) Verdict {
-	r.red, r.redFiles = "", nil
+	r.red, r.redFiles, r.churnList = "", nil, nil
 	v := r.check(ctx, req)
 	v.RedCommit, v.RedFiles = r.red, r.redFiles
+	if len(r.churnList) > 0 && v.Churn == nil {
+		v.Churn = r.churnList
+	}
 	return v
 }
 
@@ -248,6 +257,17 @@ func (r *Runner) check(ctx context.Context, req Request) Verdict {
 		}
 	}
 
+	// 3c. churn: the tests that existed before the run (quality ≥ standard, the
+	// same gate as hollow). Its list rides on every verdict from here on.
+	var churnNote string
+	if hollow {
+		c := r.churn(req)
+		if !c.ok {
+			return c.fail
+		}
+		r.churnList, churnNote = c.entries, c.note
+	}
+
 	// 4. green: every touched suite must PASS at the tip.
 	headSHA := r.resolve(req.RepoRoot, req.Head)
 	if v, ok := r.runSuites(ctx, req, req.Head, touched, files, func(s Suite, out string, exit int) (Verdict, bool) {
@@ -266,7 +286,14 @@ func (r *Runner) check(ctx context.Context, req Request) Verdict {
 		return Passed()
 	}
 	// 5. hollow, its count half: against the output green just printed.
-	return r.hollowCount(rules, redPatch, req.Head, headSHA)
+	v := r.hollowCount(rules, redPatch, req.Head, headSHA)
+	if v.Pass && churnNote != "" {
+		if v.Reason != "" {
+			v.Reason += "; "
+		}
+		v.Reason += churnNote
+	}
+	return v
 }
 
 // hollowGit compiles the touched suites' rules and runs the git-only hollow

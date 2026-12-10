@@ -407,8 +407,12 @@ func (in Input) tddUnmet() (string, bool) {
 	}
 	switch in.TDDVerdict {
 	case "":
+		// Never a dead end: the daemon's missing-verdict sweep (phaserun
+		// TDDSweep) runs the check on its own once the run's work is finished,
+		// and the phase view offers the action that runs it now.
 		return "this phase asked for the test-first check (TDD: " + in.TDDMode +
-			") and carries no verdict — the check never ran, so nothing confirms the tests came first", true
+			") and carries no verdict yet — the daemon re-runs it on its own within 10 minutes once the run's work " +
+			"is finished, or run it now with \"Check test-first\"", true
 	case TDDVerdictError:
 		// Named rather than left to the default, because the operator's move is
 		// different: nothing is wrong with the branch, something stopped the check,

@@ -93,6 +93,15 @@ type decisionHoldRefDTO struct {
 	PlanningTurn string `json:"planningTurn,omitempty"`
 }
 
+// testWriterDTO is the strict test-writer stage of a phase's current run
+// (epic_phases.testwriter_*, migration 0148): state running | done | failed,
+// the commit it made ("" when none) and why it failed ("" otherwise).
+type testWriterDTO struct {
+	State  string `json:"state"`
+	Commit string `json:"commit"`
+	Reason string `json:"reason"`
+}
+
 type epicPhaseDTO struct {
 	ID              int64  `json:"id"`
 	Seq             int    `json:"seq"`
@@ -223,6 +232,11 @@ type epicPhaseDTO struct {
 	TDDMode    string          `json:"tddMode"`
 	TDDVerdict *string         `json:"tddVerdict"`
 	TDDDetail  json.RawMessage `json:"tddDetail"`
+	// TestWriter is the strict test-writer stage of the phase's current run
+	// (phaserun/testwriter.go, migration 0148): state running | done | failed,
+	// the commit it made (the run's red commit) and why it failed. null when that
+	// run never ran the stage — every phase below strict or without `**TDD:** on`.
+	TestWriter *testWriterDTO `json:"testWriter"`
 	// The phase's quality level (proportional quality gates, phase 1):
 	// QualityHeader is the doc's `**Quality:**` row as written ("" when absent);
 	// QualityLevel / QualitySource are the effective level its last run resolved
@@ -260,6 +274,19 @@ type epicPhaseDTO struct {
 	// its live gates, so the UI never re-derives the rule. Live conditions (a
 	// held slot, a plan run, a busy branch) are answered by the endpoint only.
 	CanReverify bool `json:"canReverify"`
+	// CanCheckTDD: the row is eligible for "Check test-first" (POST …/tdd-check)
+	// — TDD on, no verdict yet, a recorded run branch, not running
+	// (phaserun.TDDCheckEligible), and no run slot held nor whole-plan run active
+	// right now. The endpoint (AdmitTDDRecheck) answers the remaining live gates.
+	CanCheckTDD bool `json:"canCheckTDD"`
+	// The operator's acceptance of an inconclusive verdict (migration 0149,
+	// POST …/verify/accept): when and why. Omitted until accepted; cleared by
+	// the next verdict stamp. The verdict itself is never rewritten by it.
+	VerifyAcceptedAt   *string `json:"verifyAcceptedAt,omitempty"`
+	VerifyAcceptReason string  `json:"verifyAcceptReason,omitempty"`
+	// CanAcceptVerify: the verdict is inconclusive and not yet accepted — the
+	// accept endpoint's own condition, so the UI never re-derives it.
+	CanAcceptVerify bool `json:"canAcceptVerify"`
 	// VerifyRunning: a verification of this phase is in flight right now (a
 	// verification_runs row in status 'running' for its target key) — whether a
 	// run's own grading or a re-verification.
@@ -655,6 +682,11 @@ func applyExecutorState(phases []epicPhaseDTO, run *planRunDTO) {
 	planRunning := run != nil && run.RunState == "running"
 	for i := range phases {
 		phases[i].ExecutorState = executorState(phases[i], planRunning)
+		// AdmitTDDRecheck refuses while a whole-plan run is active (plan-running);
+		// an orchestrate-mode plan run does not count, as in planRunActive.
+		if planRunning && run.Mode != "orchestrate" {
+			phases[i].CanCheckTDD = false
+		}
 	}
 }
 
@@ -1072,12 +1104,14 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		       e.verify_mode, e.verify_verdict, e.verify_detail,
 		       COALESCE(e.tdd_mode, 'off'), e.tdd_verdict, e.tdd_detail,
 		       `+phasegate.TDDDecisionSQL+`,
+		       e.testwriter_state, e.testwriter_commit, e.testwriter_reason,
 		       e.quality_header, e.quality_level, e.quality_source,
 		       e.doc_model,
 		       se.model,
 		       COALESCE(e.run_branch, ''),
 		       e.blast_radius,
 		       e.decision_deps,
+		       e.verify_accepted_at, COALESCE(e.verify_accept_reason, ''),
 		       `+landingColumns+`
 		FROM epic_phases e
 		LEFT JOIN tasks bt ON bt.id = e.activated_board_task_id
@@ -1146,6 +1180,11 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			reviewDecision string
 			// phasegate.TDDDecisionSQL: the latest test-first decision's state.
 			tddDecision string
+			// epic_phases.verify_accepted_at (0149): NULL until the operator
+			// accepts an inconclusive verdict.
+			verifyAcceptedAt sql.NullString
+			// The test-writer stage (0148), NOT NULL with '' defaults.
+			tw testWriterDTO
 		)
 		dest := []any{&p.ID, &p.Seq, &p.Name, &p.DocPath, &depsJSON, &coversJSON,
 			&p.CheckboxesTotal, &p.CheckboxesDone, &docStatus, &docUpdatedAt,
@@ -1154,9 +1193,10 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			&p.RunState, &runUUID, &runStartedAt, &runError,
 			&runEndedAt, &runCheckboxesBefore, &runCheckboxesAfter,
 			&p.VerifyMode, &verifyVerdict, &verifyDetail, &p.TDDMode, &tddVerdict, &tddDetail, &tddDecision,
+			&tw.State, &tw.Commit, &tw.Reason,
 			&p.QualityHeader, &p.QualityLevel, &p.QualitySource,
 			&docModel, &runModel, &runBranch, &blastRadius,
-			&decisionDepsJSON}
+			&decisionDepsJSON, &verifyAcceptedAt, &p.VerifyAcceptReason}
 		if err := rows.Scan(append(dest, landing.dest()...)...); err != nil {
 			return nil, epicRollupDTO{}, nil, err
 		}
@@ -1217,6 +1257,8 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		if verifyDetail.Valid {
 			p.VerifyDetail = &verifyDetail.String
 		}
+		p.VerifyAcceptedAt = nullStrPtr(verifyAcceptedAt)
+		p.CanAcceptVerify = verifyVerdict.String == phasegate.VerdictInconclusive && !verifyAcceptedAt.Valid
 		// "" is "never checked", which must read as null rather than as a verdict
 		// whose name is the empty string — the chip keys off the null.
 		if tddVerdict != "" {
@@ -1224,6 +1266,10 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		}
 		if json.Valid([]byte(tddDetail)) && tddDetail != "" {
 			p.TDDDetail = json.RawMessage(tddDetail)
+		}
+		// "" is "this run never ran the stage": null, not a state with no name.
+		if tw.State != "" {
+			p.TestWriter = &tw
 		}
 		// OutcomeFromRow, never the pure Outcome: the row-aware version is where the
 		// stamped right edge beats the live count and a NULL baseline stays
@@ -1270,7 +1316,12 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			CriteriaTotal: p.CheckboxesTotal,
 			LandOpen:      p.LandOpen,
 			ManualOpen:    p.ManualOpen,
+			Landed:        landing.landed(),
 		}) == nil
+		// A held slot (a run, a re-verification, a check already running) reads
+		// as not checkable, so the button does not reappear while the check runs.
+		p.CanCheckTDD = phaserun.TDDCheckEligible(p.TDDMode, tddVerdict, p.RunState, runBranch) &&
+			(phaserunSvc == nil || !phaserunSvc.InFlight(p.ID))
 		rollup.Done += p.CheckboxesDone
 		rollup.Total += p.CheckboxesTotal
 		phases = append(phases, p)

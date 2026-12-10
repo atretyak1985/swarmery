@@ -4935,6 +4935,10 @@ msgstr "Введені slug, шлях, корінь робочого прост�
 msgid "The swarmery daemon stopped or restarted, and that closed this terminal."
 msgstr "Демон swarmery зупинився або перезапустився, тому цей термінал закрито."
 
+#: src/api/phasereport.ts
+msgid "the test-first check did not start"
+msgstr "перевірка «спершу тести» не запустилася"
+
 #: src/workspace/NewTaskModal.tsx
 msgid "The title, prompt, and any advanced settings you've entered will be lost."
 msgstr "Назву, промпт і розширені налаштування, які ви ввели, буде втрачено."

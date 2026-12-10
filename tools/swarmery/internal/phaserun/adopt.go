@@ -68,6 +68,11 @@ func (t tracked) Adopt(c runcore.Candidate, pid int) (runcore.AdoptHooks, bool) 
 				t.s.Actuals(c.ID, c.UUID, root)
 			}
 			t.s.notify(info.WorkspaceTaskID)
+			// The watcher has already released the run's slot, so the check
+			// takes its own, the way a rerun-check answer does.
+			if !cancelled && state == "done" {
+				t.s.adoptedTDDCheck(c.ID)
+			}
 		},
 	}, true
 }
@@ -147,6 +152,35 @@ func (s *Service) settleAdopted(phaseID int64, uuid string, info phaseInfo) (sta
 		log.Printf("phaserun: adopted phase=%d partial: %s", phaseID, note)
 		return "partial", note
 	}
+}
+
+// adoptedTDDCheck runs the test-first check for an adopted run that settled
+// `done`: the stage runAndHandle runs for a run it reaped itself, which an
+// adopted run never passed through. Without it a `**TDD:** on` phase kept the
+// verdict from before the restart (for a fix round, the very `fail` the round
+// had fixed) and its completion gate held it with no decision to answer.
+//
+// It goes through AdmitTDDRecheck: the same check, stamp and follow-up as a
+// rerun-check answer, under its own slot (the watcher released the run's slot
+// before Ended fired), and a fix round when the verdict asks for one. A
+// refusal (TDD off, no run branch, a plan run active) is only logged: the
+// phase is no worse off than before this check existed.
+func (s *Service) adoptedTDDCheck(phaseID int64) {
+	info, err := s.loadPhase(phaseID)
+	if err != nil {
+		log.Printf("warning: phaserun: adopted phase=%d: test-first check skipped, phase unloadable: %v", phaseID, err)
+		return
+	}
+	if info.TDDMode == "" || info.TDDMode == TDDOff {
+		return
+	}
+	start, _, err := s.AdmitTDDRecheck(phaseID)
+	if err != nil {
+		log.Printf("warning: phaserun: adopted phase=%d: test-first check not run: %v", phaseID, err)
+		return
+	}
+	log.Printf("phaserun: adopted phase=%d: running the test-first check the restart skipped", phaseID)
+	start()
 }
 
 // returnAdoptedDoc copies the phase doc out of the orphan's worktree and back

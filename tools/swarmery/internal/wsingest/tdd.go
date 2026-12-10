@@ -123,8 +123,9 @@ func SetTDDOff(text, reason string) string {
 	return strings.Join(out, "\n")
 }
 
-// ParseTDDAllow returns the paths the doc releases from the frozen-test rule —
-// comma-separated, markdown decoration stripped. nil when the doc declares none.
+// ParseTDDAllow returns the paths the doc releases from the frozen-test rule
+// (and from the churn check's deleted/weakened rules) — comma-separated, each
+// optionally followed by ` — <reason>`, markdown decoration stripped. nil when the doc declares none.
 //
 // The release exists because a red-commit test can legitimately need one later
 // edit: a compile error IN THE TEST, or a symbol the test names being renamed by
@@ -141,9 +142,21 @@ func ParseTDDAllow(text string) []string {
 		if !ok {
 			continue
 		}
-		var out []string
+		var (
+			out      []string
+			inReason bool
+		)
 		for _, part := range strings.Split(cell, ",") {
-			p := strings.Trim(strings.TrimSpace(part), "`*_ ")
+			// `<path> — <reason>` (the form the churn check's Fix asks for): the
+			// reason is for the reader, the path is the release. A comma inside a
+			// reason splits it too; a part with inner whitespace right after a
+			// reason is read as its continuation, never as a path.
+			p, _, hasReason := strings.Cut(part, " — ")
+			p = strings.Trim(strings.TrimSpace(p), "`*_ ")
+			if !hasReason && inReason && strings.ContainsAny(p, " \t") {
+				continue
+			}
+			inReason = hasReason
 			if p == "" || strings.EqualFold(p, "none") || strings.EqualFold(p, "n/a") {
 				continue
 			}

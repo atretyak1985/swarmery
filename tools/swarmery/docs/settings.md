@@ -17,13 +17,13 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (163)
+## Machine — `SWARMERY_*` (166)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 153 |
+| daemon | 156 |
 | child | 6 |
 | family | 3 |
 | dev | 1 |
@@ -129,9 +129,12 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_QUALITY_GATES` | daemon | bool | `on` | live | yes | Kill switch for the proportional quality gates; off forces every phase's effective quality level to off without touching a project or phase doc. |
 | `SWARMERY_REVIEW_TIMEOUT_MIN` | daemon | int | `15` | restart | yes | Hard timeout in minutes for a phase review session; unset uses the verifier's timeout (SWARMERY_VERIFY_TIMEOUT_MIN). |
 | `SWARMERY_SURPRISE_AUTOVERIFY_AT` | daemon | float | — | restart | yes | Surprise index (0..1) at and above which a finished phase run is verified automatically with the surprise summary as focus hint; unset or off disables it. |
+| `SWARMERY_TESTWRITER_PERMISSION_MODE` | daemon | `acceptEdits` \| `auto` \| `bypassPermissions` \| `dontAsk` \| `manual` \| `plan` | — | live | yes | Permission mode for the strict test-writer stage's session; unset uses SWARMERY_REVIEW_PERMISSION_MODE (dontAsk with the stage's allow-list); "off" omits the flag. |
+| `SWARMERY_TESTWRITER_TIMEOUT_MIN` | daemon | int | — | live | yes | Hard timeout in minutes for the strict test-writer stage's session; unset uses SWARMERY_REVIEW_TIMEOUT_MIN, then SWARMERY_VERIFY_TIMEOUT_MIN, then 15. |
 | `SWARMERY_TRAJJUDGE_CAP` | daemon | int | `10` | restart | no | Maximum un-judged sessions the advisory trajectory judge scores per automatic batch; 0 or less disables it. |
 | `SWARMERY_VERIFY_MAX_DIFF_FILES` | daemon | int | `40` | restart | yes | Most changed files a verification will take on before stamping INCONCLUSIVE instead of running; 0 disables the bound. |
-| `SWARMERY_VERIFY_TIMEOUT_MIN` | daemon | int | `15` | restart | yes | Hard wall-clock limit of one verification run, in minutes. |
+| `SWARMERY_VERIFY_TIMEOUT_MAX_MIN` | daemon | int | `90` | restart | yes | Ceiling in minutes of a phase verification's time budget, which scales from the phase's measured test time and doubles after a timed-out run. |
+| `SWARMERY_VERIFY_TIMEOUT_MIN` | daemon | int | `15` | restart | yes | Hard wall-clock limit of one board-task verification run, in minutes, and the floor of a phase verification's time budget. |
 
 ### Learning
 

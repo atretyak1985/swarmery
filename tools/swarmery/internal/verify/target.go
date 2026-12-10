@@ -75,6 +75,10 @@ type Target struct {
 	// task title and prompt; for a phase, the phase name and its doc, which is where
 	// that phase's acceptance criteria live.
 	Title, Prompt string
+	// Report is a phase doc's Completion Report, which Prompt was stripped of. It
+	// never reaches the verifier: the engine reads only its measured suite
+	// durations, to size a phase run's time budget (Budget). "" on a board card.
+	Report string
 	// FocusHint, when set, is appended to the contract as a clearly labelled
 	// section telling the verifier where to look first (the learning loop's
 	// surprise summary). "" leaves the prompt byte-identical to before.

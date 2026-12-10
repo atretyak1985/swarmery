@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -160,6 +161,39 @@ func TestVerifyRequestCarriesTheRunsFacts(t *testing.T) {
 	}
 	if got.ProjectPath != "/repo/p" {
 		t.Errorf("ProjectPath = %q, want the project root (never the worktree)", got.ProjectPath)
+	}
+}
+
+// TestVerifyRequestCarriesTheCompletionReport: the contract (Prompt) is stripped of
+// the executor's report, but the verify engine sizes its time budget from the
+// suites that report measured — so the report travels beside the contract.
+func TestVerifyRequestCarriesTheCompletionReport(t *testing.T) {
+	db, _, p1, _ := fixture(t)
+	var docPath string
+	if err := db.QueryRow(`SELECT doc_path FROM epic_phases WHERE id=?`, p1).Scan(&docPath); err != nil {
+		t.Fatal(err)
+	}
+	report := "ok  \tgithub.com/x/y/internal/api\t1168.337s"
+	if err := os.WriteFile(docPath, []byte("# Phase 1 — Schema\n\n- [ ] a\n- [ ] b\n\n## Completion Report\n\n"+report+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := newTestService(db, &stubRunner{}, &stubWt{startPoint: "cafe1234"})
+	setVerifyMode(t, db, p1, "normal")
+	v := &stubVerifier{}
+	s.Verify = v
+
+	if _, err := s.Start(p1, "", ""); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	calls := v.calls()
+	if len(calls) != 1 {
+		t.Fatalf("verify calls = %d, want 1", len(calls))
+	}
+	if got := calls[0].CompletionReport; !strings.Contains(got, report) {
+		t.Errorf("CompletionReport = %q, want the doc's report carrying %q", got, report)
+	}
+	if strings.Contains(calls[0].Prompt, report) {
+		t.Error("the contract must stay stripped of the Completion Report")
 	}
 }
 

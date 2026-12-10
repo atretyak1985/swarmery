@@ -123,6 +123,16 @@ export async function reverifyPhase(taskId: number, phaseId: number): Promise<{ 
   return (await res.json()) as { status: 'verifying' };
 }
 
+/** "Check test-first" — POST …/phases/{id}/tdd-check: run the deterministic test-first
+ *  check on a phase that carries no verdict, without a decision to answer (202). A refusal
+ *  throws with the server's message (tdd-off, already-running, plan-running, …). */
+export async function checkTestFirst(taskId: number, phaseId: number): Promise<{ started: true }> {
+  if (MOCK) return { started: true };
+  const res = await apiFetch(phasePath(taskId, phaseId, 'tdd-check'), { method: 'POST' });
+  if (!res.ok) throw new Error(await errorText(res, t`the test-first check did not start`));
+  return (await res.json()) as { started: true };
+}
+
 /** The server's `{error}` message when there is one, else `fallback: status`. */
 async function errorText(res: Response, fallback: string): Promise<string> {
   try {

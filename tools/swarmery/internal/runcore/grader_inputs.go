@@ -42,6 +42,10 @@ type GraderInputs struct {
 	// interrupted and this run replaces (startup re-queue); 0 = not a re-queue.
 	// A healed run that carries it is never re-queued again.
 	RequeuedFrom int64 `json:"requeuedFrom,omitempty"`
+	// BudgetSec is the hard timeout, in seconds, a phase verifier ran under
+	// (verify.Budget). A timed-out run's budget is what the next one doubles.
+	// Omitted for a review and for every row written before budgets existed.
+	BudgetSec int `json:"budgetSec,omitempty"`
 }
 
 // JSON is the column value: "{}" for the zero value (V==0); otherwise stable JSON
