@@ -143,15 +143,20 @@ func TestListEpics_PhaseResources_DeclaredRequestedGranted(t *testing.T) {
 		t.Fatalf("status = %d, want 202", resp.StatusCode)
 	}
 	specs := r.dispatchedSpecs()
+	// phase is a lease-managed kind: lease.enabled's default zeroes the pool's
+	// admission Share.Workers (Phase 4, heavy-command-lease), while
+	// BudgetWorkers — what the session is actually told to run with — still
+	// carries the doc's override.
 	if len(specs) != 1 || specs[0].Grant == nil ||
-		specs[0].Grant.Share != (runcore.Share{Workers: 6, MemMB: 16384}) || specs[0].Grant.Source != poolcfg.SourcePhaseDoc {
-		t.Fatalf("spawned grant = %+v, want 6 / 16384 from phase-doc", specs)
+		specs[0].Grant.Share != (runcore.Share{Workers: 0, MemMB: 16384}) || specs[0].Grant.BudgetWorkers != 6 ||
+		specs[0].Grant.Source != poolcfg.SourcePhaseDoc {
+		t.Fatalf("spawned grant = %+v, want 0 reserved / 6 budget / 16384 from phase-doc", specs)
 	}
 
 	e = firstEpic(t, srv)
 	g := e.Phases[0].Resources.Granted
-	if g == nil || g.Workers != 6 || g.MemMB != 16384 || g.Source != poolcfg.SourcePhaseDoc || g.AdmittedAt == "" {
-		t.Errorf("granted = %+v, want 6 / 16384 from phase-doc with an admission time", g)
+	if g == nil || g.Workers != 0 || g.MemMB != 16384 || g.Source != poolcfg.SourcePhaseDoc || g.AdmittedAt == "" {
+		t.Errorf("granted = %+v, want 0 reserved workers (lease-managed) / 16384 from phase-doc with an admission time", g)
 	}
 	// The sibling declares nothing: every field null.
 	if s := e.Phases[1].Resources; s.Declared != nil || s.Requested != nil || s.Granted != nil || s.Lint != nil {
