@@ -45,6 +45,29 @@ func TestVerifySweep_GradesAFinishedPhaseWithNoVerdict(t *testing.T) {
 	}
 }
 
+// The daemon leaves the Go seam nil (nil ⇒ a real `go`). The sweep must spawn
+// through s.spawn: calling the nil field directly panics the daemon on the first
+// pass that finds an ungraded phase, and launchd's restarts hit it forever.
+func TestVerifySweep_NilGoSeamSpawnsARealGoroutine(t *testing.T) {
+	s, _, _, p1, v := verifySweepFixture(t)
+	s.Go = nil
+
+	started, err := s.VerifySweep(time.Now())
+	if err != nil {
+		t.Fatalf("VerifySweep: %v", err)
+	}
+	if !slices.Equal(started, []int64{p1}) {
+		t.Fatalf("started = %v, want [%d]", started, p1)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for len(v.calls()) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the grade spawned on a real goroutine never reached the verifier")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 func TestVerifySweep_LeavesAlone(t *testing.T) {
 	cases := []struct {
 		name string

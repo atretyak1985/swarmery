@@ -109,7 +109,7 @@ func (s *Service) VerifySweep(now time.Time) (started []int64, err error) {
 			continue
 		}
 		log.Printf("phaserun: verify sweep: phase=%d was never graded — grading it now", c.id)
-		s.Go(start)
+		s.spawn(start) // never s.Go directly: nil in production means a real `go`
 		started = append(started, c.id)
 		return started, nil
 	}
