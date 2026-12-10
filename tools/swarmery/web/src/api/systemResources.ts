@@ -141,7 +141,7 @@ export async function fetchSystemResources(): Promise<SystemResources> {
   const res = await (init === undefined ? apiFetch(PATH) : apiFetch(PATH, init));
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(data.error ?? `GET ${PATH} failed: ${String(res.status)}`);
+    throw new Error(data.error ?? `GET ${PATH}: ${String(res.status)}`);
   }
   return (await res.json()) as SystemResources;
 }
