@@ -336,3 +336,28 @@ func LintPlanQuality(md string, level quality.Level) []ForecastLint {
 	}
 	return append(LintCriteriaVague(md), LintOutOfScope(md)...)
 }
+
+// LintReportDecisionsMissing: the Completion Report is filled but carries no
+// `**Decisions not in the doc**` field.
+const LintReportDecisionsMissing = "report_decisions_missing"
+
+// LintReportDecisions is the report-side lint of a phase's effective quality
+// level: from standard up, a filled Completion Report without the
+// `**Decisions not in the doc**` field. Nothing at off, nothing for an empty
+// report. Advice only — nothing refuses an ingest or a run over it.
+func LintReportDecisions(md string, level quality.Level) []ForecastLint {
+	out := []ForecastLint{}
+	if !quality.AtLeast(level, quality.Standard) {
+		return out
+	}
+	report := ParseCompletionReport(md)
+	if report == "" || HasDecisionsField(report) {
+		return out
+	}
+	return append(out, ForecastLint{
+		Code: LintReportDecisionsMissing,
+		Message: fmt.Sprintf("the Completion Report has no `**%s**` field — list each behaviour the doc did not "+
+			"specify and the run chose (edge case, error handling, data shape, default, ordering), one line each "+
+			"as `- <what> — <file>:<line>`, or write `none`", DecisionsField),
+	})
+}
