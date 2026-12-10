@@ -31,6 +31,7 @@ import type { DetailSel, PhaseDetailTab } from './plansTarget';
 import type { PlanDetailTab } from './plansUrl';
 import { useTerminalSessions } from './TerminalBadge';
 import type { Reverify } from './useReverify';
+import type { AcceptVerifyControl } from './useAcceptVerify';
 
 export function EpicDetail({
   epic,
@@ -54,6 +55,7 @@ export function EpicDetail({
   onCancelRun,
   reverify,
   onReverify,
+  acceptVerify = null,
   phaseRunModel,
   onPhaseRunModel,
   phaseRunEffort,
@@ -93,6 +95,8 @@ export function EpicDetail({
   /** "Verify again" — the page's one hook, shared by the list and the panel. */
   reverify: Reverify;
   onReverify: (phaseId: number) => void;
+  /** "Accept without verdict" bound to this plan; shared by the list and the panel. */
+  acceptVerify?: AcceptVerifyControl | null;
   /** The model every per-phase run on this plan starts with — owned by the page
    * so the list's Run, the detail panel's Retry and the diagnosis modal's Retry
    * all spend the same way. */
@@ -318,6 +322,7 @@ export function EpicDetail({
               onCancelRun={() => onCancelRun(detail.phase.id)}
               reverify={reverify}
               onReverify={onReverify}
+              acceptVerify={acceptVerify}
               onDocChanged={onDocChanged}
               revisions={revisions}
               onOpenRevisions={() => onOpenPlan('revisions')}
@@ -351,6 +356,7 @@ export function EpicDetail({
               onCancelRun={onCancelRun}
               reverify={reverify}
               onReverify={onReverify}
+              acceptVerify={acceptVerify}
               resolvedSeqs={resolvedSeqs}
               sessions={sessions}
               now={now}

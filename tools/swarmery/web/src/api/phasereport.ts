@@ -123,6 +123,25 @@ export async function reverifyPhase(taskId: number, phaseId: number): Promise<{ 
   return (await res.json()) as { status: 'verifying' };
 }
 
+/** POST …/verify/accept — accept the phase's inconclusive verdict without a
+ *  re-grade (verify-inconclusive-lifecycle). The verdict itself is unchanged; the
+ *  server stamps when and why. 409 when the verdict is not inconclusive or was
+ *  already accepted — its message is thrown as is. */
+export async function acceptPhaseVerify(
+  taskId: number,
+  phaseId: number,
+  reason: string,
+): Promise<{ phaseId: number; verifyAcceptedAt: string; verifyAcceptReason: string }> {
+  if (MOCK) return { phaseId, verifyAcceptedAt: new Date().toISOString(), verifyAcceptReason: reason };
+  const res = await apiFetch(phasePath(taskId, phaseId, 'verify/accept'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  });
+  if (!res.ok) throw new Error(await errorText(res, t`accept without verdict failed`));
+  return (await res.json()) as { phaseId: number; verifyAcceptedAt: string; verifyAcceptReason: string };
+}
+
 /** "Check test-first" — POST …/phases/{id}/tdd-check: run the deterministic test-first
  *  check on a phase that carries no verdict, without a decision to answer (202). A refusal
  *  throws with the server's message (tdd-off, already-running, plan-running, …). */

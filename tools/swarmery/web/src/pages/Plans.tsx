@@ -52,6 +52,7 @@ import { PlanList } from './plans/PlanList';
 import { canonicalPlansTarget, FILTER_LABEL, planFilterOf, plansTitle, revisionNotFound, staleNotice, type DetailSel, type DetailTarget, type EpicFilter } from './plans/plansTarget';
 import { parsePlansRoute, plansHref, sameHref, type PlansRouteParams, type PlansTarget } from './plans/plansUrl';
 import { useReverify } from './plans/useReverify';
+import { useAcceptVerify } from './plans/useAcceptVerify';
 
 export function Plans(): JSX.Element {
   const { t, i18n } = useLingui();
@@ -382,6 +383,9 @@ export function Plans(): JSX.Element {
   const clearRunMsg = useCallback((): void => setRunMsg(null), []);
   const refuseReverify = useCallback((taskId: number, e: unknown): void => failRunMsg(taskId)(e), [failRunMsg]);
   const reverify = useReverify({ onStart: clearRunMsg, onAccepted: reload, onRefused: refuseReverify });
+  // "Accept without verdict": accept an inconclusive grade with a reason, no
+  // re-grade. Same error strip; a 409 (not inconclusive / already accepted) says why.
+  const acceptVerify = useAcceptVerify({ onStart: clearRunMsg, onAccepted: reload, onRefused: refuseReverify });
 
   // Whole-plan runs: one agent driving core's run-plan skill over every phase.
   // Same error strip as phase runs — the server re-checks every gate and its
@@ -572,6 +576,10 @@ export function Plans(): JSX.Element {
               onCancelRun={(phaseId) => cancelRun(activeEpic.taskId, phaseId)}
               reverify={reverify}
               onReverify={(phaseId) => reverify.start(activeEpic.taskId, phaseId)}
+              acceptVerify={{
+                busy: acceptVerify.busy,
+                start: (phaseId, reason) => acceptVerify.start(activeEpic.taskId, phaseId, reason),
+              }}
               phaseRunModel={phaseRunModel}
               onPhaseRunModel={setPhaseRunModel}
               phaseRunEffort={phaseRunEffort}
