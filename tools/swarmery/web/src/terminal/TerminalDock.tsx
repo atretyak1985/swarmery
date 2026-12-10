@@ -989,7 +989,7 @@ export function TerminalDock({
         </div>
 
         {/* Body: the terminal layer, then the chrome layer, then (mid-drag) the drop overlays. */}
-        <div ref={bodyRef} data-testid="dock-body" className="relative min-h-0 flex-1 bg-[#0b0d10]">
+        <div ref={bodyRef} data-testid="dock-body" className="relative min-h-0 flex-1 bg-bg">
           <Suspense
             fallback={<div className="p-3 font-mono text-[11px] text-ink-faint">loading terminal…</div>}
           >
