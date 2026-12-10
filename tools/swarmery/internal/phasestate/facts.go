@@ -421,6 +421,14 @@ func decisionOptions(source, optJSON, guardJSON string) []Option {
 			out = append(out, Option{ID: id})
 		}
 	}
+	for i := range out {
+		// raise-quality (phaserun/raise_quality.go) is the daemon's own answer:
+		// labelled here, and — like relaunch — it discards the run's commits.
+		if out[i].ID == phaserun.QualityOptionRaise {
+			out[i].Label = phaserun.QualityLabelRaise
+			out[i].Consequence = ConsequenceDropsBranch
+		}
+	}
 	if source != DecisionSourceStop {
 		return out
 	}
@@ -433,7 +441,7 @@ func decisionOptions(source, optJSON, guardJSON string) []Option {
 		// run's commits; accept and tdd-off leave the branch as it is.
 		for i := range out {
 			out[i].Consequence = ConsequenceKeepsBranch
-			if out[i].ID == phaserun.TDDOptionRelaunch {
+			if out[i].ID == phaserun.TDDOptionRelaunch || out[i].ID == phaserun.QualityOptionRaise {
 				out[i].Consequence = ConsequenceDropsBranch
 			}
 		}

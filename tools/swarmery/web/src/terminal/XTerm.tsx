@@ -15,6 +15,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { reportSocketRefused, wsProtocols } from '../lib/dashboardSession';
 import { parseTermHello, resizeFrame, termWsUrlFor } from './termSocket';
+import { useTerminalTheme } from './terminalTheme';
 import { classifyTermClose, TERM_CLOSE_MESSAGE, type TermCloseKind } from './closeReason';
 
 export type TermStatus = 'connecting' | 'open' | 'closed';
@@ -26,17 +27,6 @@ export interface XTermHandle {
   /** Types `text` into the live PTY as keystrokes; a no-op while it is not open. */
   send: (text: string) => void;
 }
-
-// Palette matched to the app's Tailwind tokens (see index.css :root) so the
-// terminal reads as part of the surface, not a foreign white box.
-const THEME = {
-  background: '#0b0d10',
-  foreground: '#d6dae0',
-  cursor: '#7c9cff',
-  selectionBackground: '#2a2f3a',
-  black: '#0b0d10',
-  brightBlack: '#5b6472',
-} as const;
 
 /** Open a terminal hyperlink only when it is an http(s) URL; anything else is a no-op. */
 export function openWebLink(uri: string): void {
@@ -86,6 +76,10 @@ export const XTerm = forwardRef<
     // Read at close time, so the line follows the current locale.
     const tRef = useRef(t);
     tRef.current = t;
+    const theme = useTerminalTheme();
+    // Read once at construction; later changes go through the live effect below.
+    const themeRef = useRef(theme);
+    themeRef.current = theme;
     const hostRef = useRef<HTMLDivElement>(null);
     const termRef = useRef<Terminal | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
@@ -119,7 +113,7 @@ export const XTerm = forwardRef<
       const term = new Terminal({
         fontSize,
         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-        theme: THEME,
+        theme: themeRef.current,
         cursorBlink: true,
         scrollback: 5000,
         convertEol: false,
@@ -240,6 +234,13 @@ export const XTerm = forwardRef<
       term.options.fontSize = fontSize;
       fitRef.current?.fit();
     }, [fontSize]);
+
+    // Follow a light/dark or palette switch without recreating the PTY.
+    useEffect(() => {
+      const term = termRef.current;
+      if (term === null) return;
+      term.options.theme = theme;
+    }, [theme]);
 
     return <div ref={hostRef} className="h-full w-full" />;
   },

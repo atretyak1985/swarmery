@@ -89,6 +89,9 @@ type Watchdog struct {
 	handled  map[cmdKey]bool // commands already stopped (pid + start)
 	liveScan time.Time
 
+	lastProcs []Proc
+	lastAt    time.Time
+
 	stops sync.WaitGroup // in-flight Stop calls
 }
 
@@ -213,6 +216,44 @@ func (w *Watchdog) Stats(sessionUUID string) (TreeStats, bool) {
 	return s.stats, true
 }
 
+// LastSnapshot is the ps table the most recent Tick read, and when it was
+// taken; false before the first tick. hoststat's sampler reads this instead
+// of calling ps a second time per tick (phase-2-host-metrics-api).
+func (w *Watchdog) LastSnapshot() ([]Proc, time.Time, bool) {
+	if w == nil {
+		return nil, time.Time{}, false
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.lastAt.IsZero() {
+		return nil, time.Time{}, false
+	}
+	return append([]Proc(nil), w.lastProcs...), w.lastAt, true
+}
+
+// SessionRoot is one tracked session's identity, as hoststat groups the ps
+// snapshot by it.
+type SessionRoot struct {
+	UUID string
+	PID  int
+}
+
+// SessionRoots lists every tracked session's uuid and claude root pid, for
+// hoststat's daemon/sessions/other grouping of the shared ps snapshot.
+func (w *Watchdog) SessionRoots() []SessionRoot {
+	if w == nil {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := make([]SessionRoot, 0, len(w.sessions))
+	for uuid, s := range w.sessions {
+		out = append(out, SessionRoot{UUID: uuid, PID: s.pid})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].UUID < out[j].UUID })
+	return out
+}
+
 func newSession(uuid string, pid int, start string, b Budgets, enforce bool, o origin) *session {
 	return &session{
 		uuid: uuid, pid: pid, start: start, budgets: b, enforce: enforce, origin: o,
@@ -280,6 +321,7 @@ func (w *Watchdog) Tick(ctx context.Context) {
 
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.lastProcs, w.lastAt = procs, now
 	for k := range w.handled {
 		if p, ok := byPID[k.pid]; !ok || p.Start != k.start {
 			delete(w.handled, k) // that command is gone

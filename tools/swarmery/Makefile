@@ -56,8 +56,15 @@ build: copy-docs copy-probe build-web build-go
 #     $HOME — cmd/swarmery builds its Manager without a Root) and the harness's
 #     .claude/worktrees in the MAIN checkout, found through git's common dir so
 #     a build run from inside a worktree still looks in the right place. The
-#     comparison is on the physical path, so a borrower's own build (its
-#     node_modules IS the link) refuses too instead of wiping the lender.
+#     comparison is on the physical path.
+#   - a borrower's own build (its node_modules IS the link) never runs npm ci:
+#     on a stamp miss it warns and builds with the lent tree as is. It used to
+#     refuse, and that refusal was permanent — a lender one lockfile bump behind
+#     failed `make build` in EVERY phase worktree until someone reinstalled the
+#     primary checkout by hand. Observed 2026-12-07: three verifications of one
+#     web phase came back inconclusive on that refusal alone, so the phase could
+#     never complete. A lent tree that really is incompatible now fails in
+#     `npm run build`, on the work, which a verifier can grade.
 # BUILD_WEB_DIR / BUILD_WEB_NPM / BUILD_WEB_LEND_ROOTS are overridable like
 # INSTALL_STEP / INSTALL_LOCK; scripts/tests/make-build-web-stamp.test.sh points
 # them at a temp dir and a fake npm. `BUILD_WEB_LEND_ROOTS=` skips the check.
@@ -79,6 +86,8 @@ build-web:
 	have=$$(cat 'node_modules/$(BUILD_WEB_STAMP)' 2>/dev/null || true); \
 	if [ "$$want" = "$$have" ]; then \
 		echo "→ build-web: node_modules already matches package-lock.json — skipping npm ci"; \
+	elif [ -L node_modules ]; then \
+		echo "build-web: warning: node_modules is lent from $$(cd -P node_modules 2>/dev/null && pwd -P) and does not match this package-lock.json — building with it as is (a borrower never runs npm ci; refresh the lender to clear this)" >&2; \
 	else \
 		if self=$$(cd -P node_modules 2>/dev/null && pwd -P); then \
 			borrowers=$$(for root in $(BUILD_WEB_LEND_ROOTS); do \

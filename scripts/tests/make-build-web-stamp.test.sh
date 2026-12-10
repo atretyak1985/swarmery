@@ -12,8 +12,11 @@
 #   (c) a stamp miss with no borrower (only a decoy link elsewhere) runs npm ci,
 #       writes the stamp, and builds;
 #   (d) no node_modules at all runs npm ci and writes the stamp;
-#   (e) a build run from INSIDE a borrower (its node_modules is the link)
-#       refuses too, instead of wiping the lender through the link.
+#   (e) a build run from INSIDE a borrower (its node_modules is the link) never
+#       runs npm ci: on a stamp miss it warns, builds with the lent tree, and
+#       leaves the lender untouched. (It used to refuse, which failed `make
+#       build` in every phase worktree whenever the lender was one lockfile
+#       bump behind — 2026-12-07, a web phase verified inconclusive three times.)
 # Observed 2026-10-19: `make install` ran npm ci in the primary checkout while a
 # phase run borrowed its web/node_modules, and a build died on
 # "vite: command not found".
@@ -139,21 +142,28 @@ else
 	fail_case "(d) a fresh web dir runs npm ci and writes the stamp (npm: $(tr '\n' ';' <"$log"); out: $(cat "$tmp/d.out"))"
 fi
 
-# --- (e) build from inside the borrower: refuse too --------------------------
+# --- (e) build from inside the borrower: no npm ci, warn, build -------------
 lender="$(new_web e-lender)"
 mkdir -p "$lender/node_modules"
 echo lent >"$lender/node_modules/marker"
 bweb="$tmp/e-roots/proj/T-3/tools/swarmery/web"
-mkdir -p "$bweb"
+mkdir -p "$bweb/dist/assets"
+echo old >"$bweb/dist/index.html"
 cp "$lender/package-lock.json" "$bweb/package-lock.json"
 echo '{"changed":true}' >>"$bweb/package-lock.json" # a different lockfile: a stamp miss
 ln -s "$lender/node_modules" "$bweb/node_modules"
 log="$tmp/e.log"
 : >"$log"
-if run_build "$bweb" "$tmp/e-roots" "$log" "$tmp/e.out"; then
-	fail_case "(e) a build inside a borrower must refuse instead of reinstalling through the link"
-elif [ -s "$log" ] || [ "$(cat "$lender/node_modules/marker")" != lent ]; then
-	fail_case "(e) the lender's node_modules was touched (npm: $(tr '\n' ';' <"$log"))"
+if ! run_build "$bweb" "$tmp/e-roots" "$log" "$tmp/e.out"; then
+	fail_case "(e) a build inside a borrower must build with the lent tree (out: $(cat "$tmp/e.out"))"
+elif [ "$(tr '\n' ';' <"$log")" != "run build;" ]; then
+	fail_case "(e) a borrower must run only the build, never npm ci (npm: $(tr '\n' ';' <"$log"))"
+elif [ "$(cat "$lender/node_modules/marker")" != lent ] || [ -e "$lender/node_modules/.swarmery-lock-sha" ]; then
+	fail_case "(e) the lender's node_modules was touched"
+elif ! grep -q 'is lent from' "$tmp/e.out"; then
+	fail_case "(e) the stamp miss is not reported (out: $(cat "$tmp/e.out"))"
+elif [ -e "$bweb/dist/index.html" ]; then
+	fail_case "(e) the borrower's stale dist was not pruned"
 else
 	ok_case
 fi

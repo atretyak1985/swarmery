@@ -367,9 +367,11 @@ func TestReviewFailStartsExactlyOneFixRerun(t *testing.T) {
 		t.Error("the review row lost the findings")
 	}
 	if got := dec.all(); len(got) != 1 || got[0].Round != 2 || got[0].Source != ReviewDecisionSource ||
-		strings.Join(got[0].Options, ",") != ReviewOptionRepeat+","+ReviewOptionAccept ||
+		// No quality block: the run ran at off by default, so the executor
+		// hand-over also offers raise-quality (phase 6).
+		strings.Join(got[0].Options, ",") != ReviewOptionRepeat+","+ReviewOptionAccept+","+QualityOptionRaise ||
 		!strings.Contains(got[0].Reason, "still fails after round 2") {
-		t.Errorf("decisions = %+v, want one review decision after round 2 with repeat-review / accept-as-is", got)
+		t.Errorf("decisions = %+v, want one review decision after round 2 with repeat-review / accept-as-is / raise-quality", got)
 	}
 	// (a) at the service seam: the spec carries Bash and the daemon-API rules (no
 	// port set ⇒ the default) on top of the read-only set, merged into one flag by

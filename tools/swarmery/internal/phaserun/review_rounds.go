@@ -61,7 +61,11 @@ type ReviewDecider interface {
 
 // reviewQuestion is the review decision's question.
 func reviewQuestion(d ReviewDecision) string {
-	return fmt.Sprintf("Review round %d did not settle: %s. Repeat the review or accept it as is?", d.Round, d.Reason)
+	q := fmt.Sprintf("Review round %d did not settle: %s. Repeat the review or accept it as is?", d.Round, d.Reason)
+	if containsString(d.Options, QualityOptionRaise) {
+		q += " " + raiseQualityQuestion
+	}
+	return q
 }
 
 // raiseReviewDecision writes (or refreshes) the phase's open review decision —
@@ -105,6 +109,12 @@ func (s *Service) handOverReview(phaseID int64, info phaseInfo, round int, reaso
 		PhaseID: phaseID, WorkspaceTaskID: info.WorkspaceTaskID, DocPath: info.DocPath,
 		Round: round, Reason: reason, Cause: cause, Source: ReviewDecisionSource,
 		Options: []string{ReviewOptionRepeat, ReviewOptionAccept},
+	}
+	// The code still fails after the automatic round, below strict: the operator
+	// may also raise the phase (raise_quality.go). Not for a spec or an
+	// incomplete hand-over — a stricter run repairs neither a doc nor a reviewer.
+	if cause == HandoverExecutor && s.offersRaiseQuality(phaseID) {
+		d.Options = append(d.Options, QualityOptionRaise)
 	}
 	open := s.raiseReviewDecision
 	if s.ReviewDecisions != nil {
