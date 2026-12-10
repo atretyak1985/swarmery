@@ -344,8 +344,8 @@ func wakeOnTurnEnd(batch []link.Event) {
 // publishLink forwards link.Ingest's notifications to the WS bus (a no-op when
 // the bus is not attached, e.g. serve --no-ingest).
 func publishLink(n ingest.Notification) {
-	if wsBus != nil {
-		wsBus.Publish(n)
+	if b := wsBus.Load(); b != nil {
+		b.Publish(n)
 	}
 }
 

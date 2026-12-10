@@ -67,8 +67,8 @@ func AttachPlanning(s *planning.Service) {
 		// stale-generating reconcile must not fire while a `claude -r` resume
 		// is mid-flight for the planner session (resume.go's map).
 		s.ResumeInFlight = resumeInFlight
-		if wsBus != nil {
-			planningBusStop = watchPlanningTurns(s, wsBus)
+		if b := wsBus.Load(); b != nil {
+			planningBusStop = watchPlanningTurns(s, b)
 		}
 	}
 	planningSvc = s

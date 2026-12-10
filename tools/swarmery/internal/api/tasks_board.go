@@ -494,16 +494,16 @@ func annotatePendingApprovals(db *sql.DB, out []boardTaskDTO) {
 // publishTaskUpdated notifies WS subscribers a board task row changed. No-op
 // when the bus is not attached (serve --no-ingest).
 func publishTaskUpdated(id int64) {
-	if wsBus != nil {
-		wsBus.Publish(ingest.Notification{Type: ingest.NoteTaskUpdated, TaskID: id})
+	if b := wsBus.Load(); b != nil {
+		b.Publish(ingest.Notification{Type: ingest.NoteTaskUpdated, TaskID: id})
 	}
 }
 
 // publishTaskDeleted notifies WS subscribers a board task row is gone. The
 // project id rides along because the row can no longer be read back.
 func publishTaskDeleted(id, projectID int64) {
-	if wsBus != nil {
-		wsBus.Publish(ingest.Notification{
+	if b := wsBus.Load(); b != nil {
+		b.Publish(ingest.Notification{
 			Type: ingest.NoteTaskDeleted, TaskID: id, ProjectID: projectID,
 		})
 	}
