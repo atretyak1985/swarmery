@@ -207,7 +207,24 @@ type ReturnOpts struct {
 	// return (symlinks, size cap, empty copy, untouched doc) applies to the
 	// transformed text exactly as it does to an untransformed one.
 	Transform func(string) string
+
+	// Base is the text the workspace document and the lent copy last agreed on:
+	// the doc as it was lent, or what the previous copy-back of the run took from
+	// the lent copy. "" (an adopted run, whose lend snapshot died with the
+	// previous daemon) is today's copy-back.
+	Base string
+	// Merge, when Base is set and the workspace document no longer equals it —
+	// the operator, or the daemon answering a decision, edited it during the run —
+	// merges the (transformed) lent copy into it (wsingest.MergeReturned). false
+	// is a conflict: nothing is written and ReturnPlanDocWith returns
+	// ErrDocConflict. Runs after Transform and before the untouched-doc check.
+	Merge func(base, workspace, returned string) (string, bool)
 }
+
+// ErrDocConflict is a copy-back that could not merge the lent copy with edits
+// made to the workspace document during the run. The workspace document is left
+// as it was.
+var ErrDocConflict = errors.New("the workspace plan doc changed during the run in the same section as the lent copy")
 
 // ReturnPlanDocWith is ReturnPlanDoc with opts. ReturnOpts{} is ReturnPlanDoc.
 func ReturnPlanDocWith(worktreePath, relPath, docPath string, opts ReturnOpts) (bool, error) {
@@ -240,6 +257,13 @@ func ReturnPlanDocWith(worktreePath, relPath, docPath string, opts ReturnOpts) (
 	if err != nil && !os.IsNotExist(err) {
 		return false, fmt.Errorf("read workspace plan doc %s: %w", docPath, err)
 	}
+	if opts.Base != "" && opts.Merge != nil && err == nil && string(current) != opts.Base {
+		merged, ok := opts.Merge(opts.Base, string(current), string(updated))
+		if !ok {
+			return false, fmt.Errorf("%w: %s", ErrDocConflict, docPath)
+		}
+		updated = []byte(merged)
+	}
 	if bytes.Equal(current, updated) {
 		return false, nil
 	}
@@ -262,10 +286,12 @@ func ReturnPlanDocLogged(what, worktreePath, relPath, docPath string) {
 	ReturnPlanDocLoggedWith(what, worktreePath, relPath, docPath, ReturnOpts{})
 }
 
-// ReturnPlanDocLoggedWith is ReturnPlanDocLogged with opts (ReturnPlanDocWith).
-func ReturnPlanDocLoggedWith(what, worktreePath, relPath, docPath string, opts ReturnOpts) {
+// ReturnPlanDocLoggedWith is ReturnPlanDocLogged with opts (ReturnPlanDocWith),
+// returning what ReturnPlanDocWith did for a caller that acts on it (a
+// conflict, ErrDocConflict).
+func ReturnPlanDocLoggedWith(what, worktreePath, relPath, docPath string, opts ReturnOpts) (bool, error) {
 	if relPath == "" || docPath == "" {
-		return
+		return false, nil
 	}
 	wrote, err := ReturnPlanDocWith(worktreePath, relPath, docPath, opts)
 	switch {
@@ -276,6 +302,7 @@ func ReturnPlanDocLoggedWith(what, worktreePath, relPath, docPath string, opts R
 	default:
 		log.Printf("worktree: %s: plan doc unchanged in the worktree, %s left alone", what, docPath)
 	}
+	return wrote, err
 }
 
 // PlanSummaryName is the plan's closing summary. The plan contract asks the

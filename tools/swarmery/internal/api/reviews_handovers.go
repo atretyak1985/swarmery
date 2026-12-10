@@ -9,14 +9,16 @@ import (
 // Review handovers by cause (review_handovers, migration 0145): every time a
 // phase's review cycle ends in an operator decision, phaserun.handOverReview
 // records why — spec (every finding of the FAIL blames the phase doc), executor
-// (the FAIL still stands after the automatic rounds) or incomplete (D20). The
+// (the FAIL still stands after the automatic rounds) or incomplete (D20) — and,
+// since migration 0148, test-writer: the strict test-writer stage failed before
+// the executor started (phaserun/testwriter.go). The
 // counts say whether phases reach the operator because of their docs or because
 // of their executors, and let a later wave sample a reviewer that overuses spec.
 //
 //	GET /api/reviews/handovers[?project=<slug|name|id>][&taskId=N]
 
 // handoverCauseKeys is the cause vocabulary, every key always present in a count.
-var handoverCauseKeys = []string{"spec", "executor", "incomplete"}
+var handoverCauseKeys = []string{"spec", "executor", "incomplete", "test-writer"}
 
 // causeCounts is one handoversByCause object: cause → count, every cause
 // present even at zero.

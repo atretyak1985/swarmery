@@ -1,4 +1,4 @@
--- 0148: verify_accept — the operator's acceptance of an inconclusive verdict.
+-- 0149: verify_accept — the operator's acceptance of an inconclusive verdict.
 --
 -- An inconclusive verdict says the verifier could not conclude; it is not
 -- evidence about the work. When re-grading is pointless (the work already

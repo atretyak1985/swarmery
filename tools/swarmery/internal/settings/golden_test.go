@@ -224,6 +224,11 @@ var oldFallback = map[string]string{
 	"SWARMERY_WTJANITOR_INTERVAL_MIN":    minutes(wtjanitor.DefaultTickInterval),                   // wtjanitor/config.go:14
 	"SWARMERY_WTJANITOR_MIN_IDLE_MIN":    minutes(wtjanitor.DefaultMinIdle),                        // wtjanitor/service.go:15
 	"SWARMERY_WTJANITOR_RETENTION_DAYS":  itoa(wtjanitor.DefaultRetentionDays),                     // wtjanitor/config.go:15
+
+	// The strict test-writer stage (phaserun/testwriter.go): unset falls back to
+	// the review's keys at runtime, so the registry default is "".
+	"SWARMERY_TESTWRITER_PERMISSION_MODE": "", // testWriterPermKnob: unset → SWARMERY_REVIEW_PERMISSION_MODE
+	"SWARMERY_TESTWRITER_TIMEOUT_MIN":     "", // testWriterTimeout: unset → the review's, the verifier's, 15
 }
 
 func daemonSpecs(t *testing.T) []settings.Spec {

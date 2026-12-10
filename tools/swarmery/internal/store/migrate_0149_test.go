@@ -5,20 +5,20 @@ import (
 	"testing"
 )
 
-// TestMigrate0148VerifyAccept: epic_phases gains the two nullable acceptance
+// TestMigrate0149VerifyAccept: epic_phases gains the two nullable acceptance
 // columns, NULL on an existing row and writable.
-func TestMigrate0148VerifyAccept(t *testing.T) {
-	db, err := Open(t.TempDir() + "/m148.db")
+func TestMigrate0149VerifyAccept(t *testing.T) {
+	db, err := Open(t.TempDir() + "/m149.db")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
 	var name string
-	if err := db.QueryRow(`SELECT name FROM schema_migrations WHERE version = 148`).Scan(&name); err != nil {
-		t.Fatalf("migration 148 not recorded: %v", err)
+	if err := db.QueryRow(`SELECT name FROM schema_migrations WHERE version = 149`).Scan(&name); err != nil {
+		t.Fatalf("migration 149 not recorded: %v", err)
 	}
-	if name != "0148_verify_accept.sql" {
-		t.Errorf("migration 148 name = %s", name)
+	if name != "0149_verify_accept.sql" {
+		t.Errorf("migration 149 name = %s", name)
 	}
 	if _, err := db.Exec(`INSERT INTO epic_phases (workspace_task_id, seq, name, doc_path, depends_on)
 		VALUES (1, 1, 'p', '/plan/phase-1.md', '[]')`); err != nil {

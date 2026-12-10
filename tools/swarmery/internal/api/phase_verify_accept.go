@@ -9,7 +9,7 @@ package api
 // evidence about the work. When grading again is pointless (the work already
 // landed, the verifier keeps failing on unchanged work) the operator accepts the
 // phase without a verdict and says why. The verdict is NOT rewritten: only the
-// two acceptance columns (migration 0148) are written, and the next verdict stamp
+// two acceptance columns (migration 0149) are written, and the next verdict stamp
 // clears them (internal/verify). Nothing about completion gating changes here.
 //
 // 400 an empty / blank / missing reason or a malformed body; 404 an unknown

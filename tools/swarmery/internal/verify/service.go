@@ -1046,7 +1046,7 @@ func (s *Service) stampByKey(key string, v Verdict, detail string, onlyIfUnset b
 	}
 	table, extra := "tasks", ""
 	if kind == KindPhase {
-		// A phase's operator acceptance (migration 0148) answered the previous
+		// A phase's operator acceptance (migration 0149) answered the previous
 		// verdict; a new one clears it, as stampPhaseVerdict does.
 		table, extra = "epic_phases", ", verify_accepted_at=NULL, verify_accept_reason=NULL"
 	}

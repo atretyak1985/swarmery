@@ -217,11 +217,39 @@ func UpsertStopDecision(q Querier, taskID, phaseID int64, question string, optio
 // (`"skip":true`) set the precedent of a marker instead.
 const DecisionTDDMarker = `"tdd":true`
 
-// The two halves of the stop source, as SQL predicates over guard_json.
+// DecisionDocConflictMarker tells a doc-conflict decision (phaserun/doc_conflict.go:
+// a copy-back that could not merge the executor's doc with edits made to the
+// workspace doc during the run) apart from the other stop-source decisions, on
+// the same reasoning as DecisionTDDMarker.
+const DecisionDocConflictMarker = `"docConflict":true`
+
+// The kinds of the stop source, as SQL predicates over guard_json: a test-first
+// decision, a doc-conflict decision, and the rest (guard decisions and
+// agent-declared stops), which refresh only each other.
 const (
-	isTDDDecision  = ` AND guard_json LIKE '%"tdd":true%'`
-	notTDDDecision = ` AND COALESCE(guard_json, '') NOT LIKE '%"tdd":true%'`
+	isTDDDecision         = ` AND guard_json LIKE '%"tdd":true%'`
+	isDocConflictDecision = ` AND guard_json LIKE '%"docConflict":true%'`
+	notTDDDecision        = ` AND COALESCE(guard_json, '') NOT LIKE '%"tdd":true%' AND COALESCE(guard_json, '') NOT LIKE '%"docConflict":true%'`
 )
+
+// IsDocConflictDecision reports whether d is a doc-conflict decision.
+func IsDocConflictDecision(d Decision) bool {
+	return d.Source == DecisionSourceStop && strings.Contains(d.GuardJSON, DecisionDocConflictMarker)
+}
+
+// UpsertDocConflictDecision records the open doc-conflict decision of one phase:
+// the run's copy-back found the workspace doc and the executor's copy changed in
+// the same section, wrote nothing, and asks the operator to take the run's text
+// or keep the workspace's. guardJSON must carry DecisionDocConflictMarker. Same
+// refresh-or-mint rule as UpsertStopDecision, over its own kind: a later
+// conflicting copy-back of the run refreshes it; a guard or stop decision never
+// does.
+func UpsertDocConflictDecision(q Querier, taskID, phaseID int64, question string, optionIDs []string, guardJSON, now string) (Decision, bool, error) {
+	if !strings.Contains(guardJSON, DecisionDocConflictMarker) {
+		return Decision{}, false, fmt.Errorf("store: a doc-conflict decision's guard_json must carry %s", DecisionDocConflictMarker)
+	}
+	return upsertPhaseDecision(q, DecisionSourceStop, isDocConflictDecision, taskID, phaseID, question, optionIDs, guardJSON, now)
+}
 
 // IsTDDDecision reports whether d is a test-first decision.
 func IsTDDDecision(d Decision) bool {

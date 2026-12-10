@@ -623,7 +623,7 @@ export type SessionsResponse = SessionsPage;
 export interface PendingSession {
   pending: true;
   sessionUuid: string;
-  source: 'phase' | 'review' | 'plan' | 'dispatch' | 'verify' | 'planning' | 'revision' | (string & {});
+  source: 'phase' | 'review' | 'test-writer' | 'plan' | 'dispatch' | 'verify' | 'planning' | 'revision' | (string & {});
   running: boolean;
   startedAt: string | null;
   label: string;
@@ -4266,6 +4266,15 @@ export type PhaseTddCheck = 'tests-only' | 'red' | 'green' | 'frozen' | '';
  *  reached an answer, so the branch is not what is wrong. */
 export type PhaseTddClass = 'history' | 'fixable' | 'blocked' | '';
 
+/** The strict test-writer stage's record on a phase (Go: api.testWriterDTO). */
+export interface PhaseTestWriter {
+  state: 'running' | 'done' | 'failed';
+  /** The stage's commit — the run's red commit; '' when it made none. */
+  commit: string;
+  /** Why the stage failed; '' otherwise. */
+  reason: string;
+}
+
 /** epic_phases.tdd_detail — what failed, where, and what the suite printed.
  *  Go: phaserun.tddDetailDTO. */
 export interface TddDetail {
@@ -4693,6 +4702,11 @@ export interface EpicPhase {
   tddMode: PhaseTddMode;
   tddVerdict: PhaseTddVerdict | null;
   tddDetail: TddDetail | null;
+  /** The strict test-writer stage of the phase's current run (Go:
+   *  api.testWriterDTO, migration 0148): an independent session that wrote the
+   *  failing tests before the executor. null when that run never ran it. Optional
+   *  so fixtures that predate the field still type-check. */
+  testWriter?: PhaseTestWriter | null;
   /** THE completion gate's answer (server-side, internal/phasegate): may this phase
    *  be called DONE? Read this instead of comparing checkboxesDone to
    *  checkboxesTotal — the client used to re-derive completion and could therefore
