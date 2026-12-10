@@ -734,6 +734,18 @@ read or change them. Every key, its env variable, default, bounds, the
 recommended preset, the phase-doc `**Resources:**` row and the known limitations
 are in [docs/guides/guide-resource-pool.md](docs/guides/guide-resource-pool.md).
 
+## Daemon settings
+
+Every `SWARMERY_*` key the daemon reads is listed on **Settings → This machine → Daemon
+settings**, with its effective value, its source (stored > env > default) and its
+reload mode (`live` on the next read, `restart` after a daemon restart). Editable
+keys are changed there and recorded in a change log; binaries, paths, trust and
+credentials (`CLAUDE_BIN`, for example) stay environment-only, and secrets show
+only set/unset. The full catalogue — every key at every scope (machine, project,
+phase), its type, default, reload mode and editability — is generated into
+[docs/settings.md](docs/settings.md) by `go run ./cmd/settingsdoc`; `make test`
+fails when it drifts.
+
 ## Notifications (webhook)
 
 `--notify-url` (env `SWARMERY_NOTIFY_URL`) turns on an outbound webhook;
