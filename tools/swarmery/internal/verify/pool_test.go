@@ -24,8 +24,8 @@ var verifyPoolMachine = poolcfg.Machine{NumCPU: 16, RAMMB: 49152}
 // The landed per-session numbers for verifyPoolMachine with four sessions and an
 // empty env: the default profile every kind inherits when nothing is stored.
 var (
-	vLandedWorkers, _ = runcore.TestWorkerBudget(verifyPoolMachine.NumCPU, runcore.DefaultMaxRuns, "")
-	vLandedMemMB, _   = runcore.SessionMemBudgetMB(verifyPoolMachine.RAMMB, runcore.DefaultMaxRuns, "")
+	vLandedWorkers, _ = runcore.TestWorkerBudget(verifyPoolMachine.NumCPU, poolcfg.LeaseDefaultMaxSessions, "")
+	vLandedMemMB, _   = runcore.SessionMemBudgetMB(verifyPoolMachine.RAMMB, poolcfg.LeaseDefaultMaxSessions, "")
 	vLandedTimeout, _ = runcore.CmdTimeout("")
 )
 
@@ -226,8 +226,8 @@ func TestPool_TaskVerifyRunsBesideAFullPool(t *testing.T) {
 		}
 		releases = append(releases, rel)
 	}
-	if len(releases) != runcore.DefaultMaxRuns {
-		t.Fatalf("filled %d slots, want %d", len(releases), runcore.DefaultMaxRuns)
+	if len(releases) != poolcfg.LeaseDefaultMaxSessions {
+		t.Fatalf("filled %d slots, want %d", len(releases), poolcfg.LeaseDefaultMaxSessions)
 	}
 	before := s.Slots.Usage()
 
