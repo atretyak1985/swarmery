@@ -73,7 +73,7 @@ func TestRaiseQualityOfferedByLevel(t *testing.T) {
 		want   bool
 	}{
 		{quality.Off, quality.SourceDefault, true}, // no quality block
-		{"", "", true},                             // a run stamped before the levels existed
+		{"", "", true}, // a run stamped before the levels existed
 		{quality.Standard, quality.SourceProject, true},
 		{quality.Standard, quality.SourceAuto, true},
 		{quality.Standard, quality.SourceHeader, true},
