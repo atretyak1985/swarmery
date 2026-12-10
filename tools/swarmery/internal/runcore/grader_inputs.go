@@ -38,6 +38,10 @@ type GraderInputs struct {
 	Hints        []string `json:"hints"` // guard-summary | look-first | check-first | blast-radius | focus-hint | round2-brief
 	Model        string   `json:"model,omitempty"`
 	PromptSHA256 string   `json:"promptSha256,omitempty"`
+	// BudgetSec is the hard timeout, in seconds, a phase verifier ran under
+	// (verify.Budget). A timed-out run's budget is what the next one doubles.
+	// Omitted for a review and for every row written before budgets existed.
+	BudgetSec int `json:"budgetSec,omitempty"`
 }
 
 // JSON is the column value: "{}" for the zero value (V==0); otherwise stable JSON

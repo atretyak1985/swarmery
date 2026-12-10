@@ -66,6 +66,12 @@ type RunSpec struct {
 	// task's verifier and the plan branch review carry an unpooled one. nil keeps
 	// the landed per-spawn budget. The verdict retry copies the spec, grant and all.
 	Grant *runcore.Grant
+
+	// Timeout, when > 0, is this run's hard wall clock, over ClaudeRunner.Timeout:
+	// a phase verifier's budget (Budget), sized from the suites its phase measured.
+	// 0 (every board card, every review) keeps the runner's own Timeout. The
+	// verdict retry copies the spec, so the resumed session gets the same bound.
+	Timeout time.Duration
 }
 
 // ReviewPermEnv is the phase and plan reviewers' --permission-mode knob. They
@@ -214,7 +220,10 @@ type ClaudeRunner struct {
 // The method is named Run, not Start, and stays that way: it is the Runner
 // interface the service depends on and the name every test stub implements.
 func (r ClaudeRunner) Run(ctx context.Context, spec RunSpec) (*Run, error) {
-	timeout := r.Timeout
+	timeout := spec.Timeout
+	if timeout <= 0 {
+		timeout = r.Timeout
+	}
 	if timeout <= 0 {
 		timeout = claudeTimeout
 	}

@@ -1595,17 +1595,18 @@ func (s *Service) verifyRun(phaseID int64, info phaseInfo, acq worktree.Acquired
 	// and this is a NEW read-only run with its own timeout — reusing the dead child's
 	// cancelled context would kill the verifier before it started.
 	if err := s.Verify.VerifyPhase(context.Background(), runcore.PhaseVerifyRequest{
-		PhaseID:         phaseID,
-		WorkspaceTaskID: info.WorkspaceTaskID,
-		Mode:            info.VerifyMode,
-		WorktreePath:    acq.Path,
-		Branch:          acq.Branch,
-		StartPoint:      s.verifyBaseFor(phaseID, acq.Path, acq.StartPoint, acq.Branch),
-		Title:           info.Name,
-		Prompt:          verifierContract(string(doc)),
-		ProjectPath:     info.ProjectPath,
-		ExtraDenied:     lentDocDenials(info.DocPath),
-		Inputs:          verifierInputs(string(doc), ""),
+		PhaseID:          phaseID,
+		WorkspaceTaskID:  info.WorkspaceTaskID,
+		Mode:             info.VerifyMode,
+		WorktreePath:     acq.Path,
+		Branch:           acq.Branch,
+		StartPoint:       s.verifyBaseFor(phaseID, acq.Path, acq.StartPoint, acq.Branch),
+		Title:            info.Name,
+		Prompt:           verifierContract(string(doc)),
+		CompletionReport: wsingest.ParseCompletionReport(string(doc)),
+		ProjectPath:      info.ProjectPath,
+		ExtraDenied:      lentDocDenials(info.DocPath),
+		Inputs:           verifierInputs(string(doc), ""),
 		// Inside the phase's own reservation, still held here (see stageGrant).
 		Grant: s.stageGrant(phaseID, ""),
 	}); err != nil {
@@ -1641,19 +1642,20 @@ func (s *Service) surpriseVerifyRun(phaseID int64, sessionUUID string, info phas
 	}
 	log.Printf("phaserun: phase=%d surprise auto-verify worktree=%q", phaseID, acq.Path)
 	if err := s.Verify.VerifyPhase(context.Background(), runcore.PhaseVerifyRequest{
-		PhaseID:         phaseID,
-		WorkspaceTaskID: info.WorkspaceTaskID,
-		Mode:            wsingest.VerifyNormal,
-		WorktreePath:    acq.Path,
-		Branch:          acq.Branch,
-		StartPoint:      s.verifyBaseFor(phaseID, acq.Path, acq.StartPoint, acq.Branch),
-		Title:           info.Name,
-		Prompt:          verifierContract(string(doc)),
-		ProjectPath:     info.ProjectPath,
-		FocusHint:       hint,
-		ExtraDenied:     lentDocDenials(info.DocPath),
-		Inputs:          verifierInputs(string(doc), hint),
-		Grant:           s.stageGrant(phaseID, ""),
+		PhaseID:          phaseID,
+		WorkspaceTaskID:  info.WorkspaceTaskID,
+		Mode:             wsingest.VerifyNormal,
+		WorktreePath:     acq.Path,
+		Branch:           acq.Branch,
+		StartPoint:       s.verifyBaseFor(phaseID, acq.Path, acq.StartPoint, acq.Branch),
+		Title:            info.Name,
+		Prompt:           verifierContract(string(doc)),
+		CompletionReport: wsingest.ParseCompletionReport(string(doc)),
+		ProjectPath:      info.ProjectPath,
+		FocusHint:        hint,
+		ExtraDenied:      lentDocDenials(info.DocPath),
+		Inputs:           verifierInputs(string(doc), hint),
+		Grant:            s.stageGrant(phaseID, ""),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d surprise verify: %v", phaseID, err)
 	}

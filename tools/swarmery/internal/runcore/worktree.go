@@ -84,6 +84,11 @@ type PhaseVerifyRequest struct {
 	// acceptance criteria live. ProjectPath is the project root the Claude account
 	// binding resolves from.
 	Title, Prompt, ProjectPath string
+	// CompletionReport is the phase doc's `## Completion Report` body
+	// (wsingest.ParseCompletionReport) — what Prompt was stripped of. The verifier
+	// never sees it: the verify engine only reads the suite durations it records
+	// (`ok <pkg> <secs>s`) to size the run's time budget. "" ⇒ nothing measured.
+	CompletionReport string
 	// FocusHint, when set, tells the verifier where to look first — the learning
 	// loop's surprise summary for a run that diverged from its forecast
 	// (internal/surprise). A HINT, not a narrowed contract: the verifier still
