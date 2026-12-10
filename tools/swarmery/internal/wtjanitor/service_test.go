@@ -388,6 +388,27 @@ func TestSweep_RemovesADaemonWorktreeUnderTheDaemonRoot(t *testing.T) {
 	}
 }
 
+// A checkout created before the DefaultRoot migration (phase-6, ".noindex"
+// darwin root) still sits at the pre-migration path. DaemonRootLegacy is
+// what keeps the sweep finding it there — DaemonRoot alone (now the new
+// root) would see it as a foreign, out-of-scope directory and skip it.
+func TestSweep_RemovesADaemonWorktreeUnderTheLegacyDaemonRoot(t *testing.T) {
+	db := testDB(t)
+	rem := &recordingRemover{}
+	wt := sweepable()
+	wt.Path = "/home/u/.swarmery/worktrees/repo/plan-1"
+	wt.Branch = "swarm/plan-1"
+	s := svc(t, db, &stubInspector{wts: []Worktree{wt}}, rem, idleLive{})
+	s.DaemonRoot = "/home/u/.swarmery/worktrees.noindex" // the new root; wt is NOT under it
+	s.DaemonRootLegacy = "/home/u/.swarmery/worktrees"   // but it IS under the legacy one
+	if _, err := s.Sweep(false); err != nil {
+		t.Fatalf("Sweep: %v", err)
+	}
+	if len(rem.removed) != 1 || rem.removed[0] != wt.Path {
+		t.Errorf("removed = %v, want the legacy-root daemon worktree %s", rem.removed, wt.Path)
+	}
+}
+
 func TestSalvage_RescuesContentThenTheWorktreeGoes(t *testing.T) {
 	repo, run := testRepo(t)
 	wtPath := filepath.Join(t.TempDir(), "agent-salvage")

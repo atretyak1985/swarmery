@@ -220,10 +220,11 @@ func (h *Handler) cleanupForcer() wtcleanup.Forcer {
 		mgr = &worktree.Manager{Git: worktree.ExecGit{}}
 	}
 	root, _ := mgr.RootDir()
+	legacyRoot, _ := mgr.LegacyRootDir()
 	return &wtjanitor.Service{
 		DB: h.DB, Git: wtjanitor.RepoGit{},
 		Live:       wtjanitor.ProcLiveness{Proc: procwatch.OsProvider{}, DB: h.DB},
-		DaemonRoot: root, Remover: wtjanitor.NewRealRemover(mgr),
+		DaemonRoot: root, DaemonRootLegacy: legacyRoot, Remover: wtjanitor.NewRealRemover(mgr),
 	}
 }
 

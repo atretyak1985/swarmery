@@ -90,7 +90,17 @@ var (
 const staleLockAge = 10 * time.Minute
 
 // DefaultRoot is the base directory for worktrees when Manager.Root is empty.
-const DefaultRoot = ".swarmery/worktrees"
+// Its value is platform-specific — see root_darwin.go / root_other.go — so that
+// every caller which joins home+DefaultRoot (accounts.go, duplicates.go,
+// doctor.go, claudeacct/worktreesrc.go) picks up the right path with no change
+// of its own.
+//
+// LegacyDefaultRoot is the one-time-migration companion: the pre-Spotlight-fix
+// root (identical to DefaultRoot everywhere this phase did not change it). The
+// janitor also scans it so a worktree created before the upgrade — still
+// sitting at the old path — is still found and cleaned (see
+// Manager.LegacyRootDir).
+const LegacyDefaultRoot = ".swarmery/worktrees"
 
 // Manager owns worktree lifecycle for a set of tasks. Git is the (mockable)
 // git boundary; Root is the base dir under which per-project/per-task worktrees
@@ -133,6 +143,22 @@ func (m *Manager) resolveRoot() (string, error) {
 // checkout this manager acquires lives under.
 func (m *Manager) RootDir() (string, error) {
 	return m.resolveRoot()
+}
+
+// LegacyRootDir is the pre-Spotlight-fix default root (LegacyDefaultRoot),
+// for a caller (the janitor) that must keep finding a worktree created before
+// the DefaultRoot migration. "" when Root is explicitly set: a caller that
+// chose its own root never used the default in the first place, so there is
+// no legacy path to reconcile.
+func (m *Manager) LegacyRootDir() (string, error) {
+	if m.Root != "" {
+		return "", nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("worktree: resolve home for legacy root: %w", err)
+	}
+	return filepath.Join(home, LegacyDefaultRoot), nil
 }
 
 // Path is the checkout Acquire derives for (projectSlug, taskID): the

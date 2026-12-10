@@ -200,9 +200,20 @@ func lentBindings(res claudeacct.Resolution) []Duplicate {
 	if err != nil || home == "" {
 		return nil
 	}
-	pattern := filepath.Join(home, filepath.FromSlash(worktree.DefaultRoot), "*", "*",
-		filepath.FromSlash(claudeacct.BindingFile))
-	matches, _ := filepath.Glob(pattern)
+	roots := []string{worktree.DefaultRoot}
+	if worktree.LegacyDefaultRoot != worktree.DefaultRoot {
+		// Pre-migration root too (phase-6-spotlight-worktrees moved new darwin
+		// worktrees under a ".noindex"-suffixed root): a lent binding under the
+		// old root predates that move and is still a real duplicate.
+		roots = append(roots, worktree.LegacyDefaultRoot)
+	}
+	var matches []string
+	for _, root := range roots {
+		pattern := filepath.Join(home, filepath.FromSlash(root), "*", "*",
+			filepath.FromSlash(claudeacct.BindingFile))
+		m, _ := filepath.Glob(pattern)
+		matches = append(matches, m...)
+	}
 	if len(matches) == 0 {
 		return nil
 	}

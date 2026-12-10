@@ -3390,14 +3390,16 @@ func cmdServe(args []string) error {
 	if wtjCfg.Enabled {
 		// No root (no $HOME) leaves only the harness's agent worktrees in scope.
 		wtRoot, _ := wtMgr.RootDir()
+		wtRootLegacy, _ := wtMgr.LegacyRootDir()
 		wtj := &wtjanitor.Service{
-			DB:         db,
-			Git:        wtjanitor.RepoGit{},
-			Live:       wtjanitor.ProcLiveness{Proc: procwatch.OsProvider{}, DB: db},
-			MinIdle:    wtjCfg.MinIdle,
-			DaemonRoot: wtRoot,
-			Remover:    wtjanitor.NewRealRemover(wtMgr),
-			Plugins:    &wtjanitor.PluginRecords{},
+			DB:               db,
+			Git:              wtjanitor.RepoGit{},
+			Live:             wtjanitor.ProcLiveness{Proc: procwatch.OsProvider{}, DB: db},
+			MinIdle:          wtjCfg.MinIdle,
+			DaemonRoot:       wtRoot,
+			DaemonRootLegacy: wtRootLegacy,
+			Remover:          wtjanitor.NewRealRemover(wtMgr),
+			Plugins:          &wtjanitor.PluginRecords{},
 		}
 		go func() {
 			sweep := func() {
@@ -3627,15 +3629,17 @@ func cmdWorktrees(args []string) error {
 	cfg := wtjanitor.ConfigFromEnv()
 	mgr := &worktree.Manager{Git: worktree.ExecGit{}}
 	wtRoot, _ := mgr.RootDir()
+	wtRootLegacy, _ := mgr.LegacyRootDir()
 	svc := &wtjanitor.Service{
-		DB:         db,
-		Git:        wtjanitor.RepoGit{},
-		Live:       wtjanitor.ProcLiveness{Proc: procwatch.OsProvider{}, DB: db},
-		MinIdle:    cfg.MinIdle,
-		OnlyRepo:   *repo,
-		DaemonRoot: wtRoot,
-		Remover:    wtjanitor.NewRealRemover(mgr),
-		Plugins:    &wtjanitor.PluginRecords{},
+		DB:               db,
+		Git:              wtjanitor.RepoGit{},
+		Live:             wtjanitor.ProcLiveness{Proc: procwatch.OsProvider{}, DB: db},
+		MinIdle:          cfg.MinIdle,
+		OnlyRepo:         *repo,
+		DaemonRoot:       wtRoot,
+		DaemonRootLegacy: wtRootLegacy,
+		Remover:          wtjanitor.NewRealRemover(mgr),
+		Plugins:          &wtjanitor.PluginRecords{},
 	}
 	// Stamp the journal cursor BEFORE sweeping so the report prints this pass's
 	// rows only, not the whole history.

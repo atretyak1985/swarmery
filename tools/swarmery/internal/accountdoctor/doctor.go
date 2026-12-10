@@ -390,15 +390,27 @@ func resolved(p string) string {
 }
 
 // underDaemonRoot reports whether path lies under the daemon's worktree root
-// (<home>/.swarmery/worktrees) — a run the daemon spawned, whose environment
-// comes from the spawn seam rather than from a terminal.
+// (<home>/.swarmery/worktrees, or its ".noindex"-suffixed darwin successor —
+// see phase-6-spotlight-worktrees) — a run the daemon spawned, whose
+// environment comes from the spawn seam rather than from a terminal. Checks
+// the legacy root too, so a worktree created before that migration is still
+// recognized as the daemon's own.
 func underDaemonRoot(path string) bool {
 	home, err := userHomeDir()
 	if err != nil || home == "" {
 		return false
 	}
-	root := filepath.Join(home, filepath.FromSlash(worktree.DefaultRoot))
-	return within(root, path) && root != path
+	roots := []string{worktree.DefaultRoot}
+	if worktree.LegacyDefaultRoot != worktree.DefaultRoot {
+		roots = append(roots, worktree.LegacyDefaultRoot)
+	}
+	for _, r := range roots {
+		root := filepath.Join(home, filepath.FromSlash(r))
+		if within(root, path) && root != path {
+			return true
+		}
+	}
+	return false
 }
 
 // within reports whether p is dir or a descendant of it.
