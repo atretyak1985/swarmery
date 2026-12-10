@@ -583,9 +583,21 @@ msgstr "a whole-plan run is executing this plan"
 msgid "Accept as is"
 msgstr "Accept as is"
 
+#: src/pages/plans/phaseChips.tsx
+msgid "accept the inconclusive grade without a re-grade — you give the reason; it is not a passing verdict"
+msgstr "accept the inconclusive grade without a re-grade — you give the reason; it is not a passing verdict"
+
+#: src/pages/plans/phaseChips.tsx
+msgid "Accept without verdict"
+msgstr "Accept without verdict"
+
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "acceptance criteria"
 msgstr "acceptance criteria"
+
+#: src/pages/plans/phaseChips.tsx
+msgid "accepting…"
+msgstr "accepting…"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "access missing"
@@ -3037,6 +3049,14 @@ msgstr "Ready to push — nothing pushed yet"
 msgid "ready to run."
 msgstr "ready to run."
 
+#: src/pages/plans/phaseChips.tsx
+msgid "reason (Enter to accept, Esc to cancel)"
+msgstr "reason (Enter to accept, Esc to cancel)"
+
+#: src/pages/plans/phaseChips.tsx
+msgid "Reason for accepting without a verdict"
+msgstr "Reason for accepting without a verdict"
+
 #: src/pages/plans/DecisionTable.tsx
 msgid "reason: {rowReason}"
 msgstr "reason: {rowReason}"
@@ -4164,6 +4184,10 @@ msgstr "the verification never landed"
 msgid "the verifier could not conclude (env or timeout) — this is not a failing grade"
 msgstr "the verifier could not conclude (env or timeout) — this is not a failing grade"
 
+#: src/pages/plans/VerifyVerdictChip.tsx
+msgid "the verifier could not conclude; accepted without a verdict on {date} — {reason}"
+msgstr "the verifier could not conclude; accepted without a verdict on {date} — {reason}"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "the whole plan is running{agentPart} (mode: {mode})"
 msgstr "the whole plan is running{agentPart} (mode: {mode})"
@@ -4335,6 +4359,10 @@ msgstr "verifier"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Verify"
 msgstr "Verify"
+
+#: src/pages/plans/VerifyVerdictChip.tsx
+msgid "verify accepted"
+msgstr "verify accepted"
 
 #: src/pages/plans/useReverify.ts
 msgid "Verify again"

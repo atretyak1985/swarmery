@@ -636,6 +636,10 @@ msgstr "Accept"
 msgid "accept into the Working queue — the dispatcher picks it up"
 msgstr "accept into the Working queue — the dispatcher picks it up"
 
+#: src/api/phasereport.ts
+msgid "accept without verdict failed"
+msgstr "accept without verdict failed"
+
 #: src/components/AccountSelector.tsx
 msgid "account"
 msgstr "account"

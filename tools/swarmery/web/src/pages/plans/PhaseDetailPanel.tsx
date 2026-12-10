@@ -32,7 +32,8 @@ import {
   stageLabel,
 } from './phaseLedgerModel';
 import { PhaseCard } from './PhaseCard';
-import { isUnresolvedOutcome, ReverifyButton } from './phaseChips';
+import { AcceptVerifyButton, isUnresolvedOutcome, ReverifyButton } from './phaseChips';
+import type { AcceptVerifyControl } from './useAcceptVerify';
 import { PhasePanel } from './PhasePanel';
 import {
   DocModelChip,
@@ -166,6 +167,7 @@ export function PhaseDetailPanel({
   onCancelRun,
   reverify,
   onReverify,
+  acceptVerify = null,
   now,
   onDocChanged,
   revisions,
@@ -197,6 +199,8 @@ export function PhaseDetailPanel({
   onCancelRun: () => void;
   reverify: Reverify;
   onReverify: (phaseId: number) => void;
+  /** Accept an inconclusive grade without a re-grade (shown when `canAcceptVerify`). */
+  acceptVerify?: AcceptVerifyControl | null;
   onDocChanged: () => void;
   /** The plan's revisions (fetched by EpicDetail) — feeds the "revised" note. */
   revisions: PlanRevision[] | null;
@@ -388,6 +392,7 @@ export function PhaseDetailPanel({
         </button>
       ) : null}
       <ReverifyButton action={again} size="panel" />
+      <AcceptVerifyButton phase={phase} accept={acceptVerify} size="panel" />
       {status === 'done' && prUrl !== null && safeHref(prUrl) !== null && (
         <a href={safeHref(prUrl) ?? undefined} target="_blank" rel="noreferrer" className={actionClass(undefined)}>
           <Trans>open {change} ↗</Trans>

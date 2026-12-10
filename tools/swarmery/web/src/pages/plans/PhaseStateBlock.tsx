@@ -38,7 +38,7 @@ import { SkipPhaseButton } from './SkipPhaseButton';
 import { PHASE_ANSWER_ID } from './usePhaseDecisionAnswer';
 import { DOT, Row, type RowTone } from './ReviewStateLedger';
 import { TddVerdict } from './TddVerdict';
-import { VerifyVerdictChip } from './VerifyVerdictChip';
+import { type VerifyAcceptance, VerifyVerdictChip } from './VerifyVerdictChip';
 
 /** Where "Skip phase" is offered: not while it runs, and not once settled. */
 const NO_SKIP: ReadonlySet<string> = new Set(['running', 'done', 'skipped']);
@@ -74,8 +74,14 @@ const VERDICT_TONE: Record<PhaseVerifyVerdict | '', RowTone> = {
   '': 'neutral',
 };
 
-function verdictStatus(v: PhaseVerifyVerdict | '', detail: string): JSX.Element {
-  return <VerifyVerdictChip verdict={v === '' ? null : v} detail={detail === '' ? null : detail} />;
+function verdictStatus(v: PhaseVerifyVerdict | '', detail: string, accepted: VerifyAcceptance | null = null): JSX.Element {
+  return <VerifyVerdictChip verdict={v === '' ? null : v} detail={detail === '' ? null : detail} accepted={accepted} />;
+}
+
+/** The operator's acceptance of an inconclusive verify grade, from the phase. */
+function verifyAcceptance(phase: Pick<EpicPhase, 'verifyAcceptedAt' | 'verifyAcceptReason'>): VerifyAcceptance | null {
+  const at = phase.verifyAcceptedAt ?? '';
+  return at === '' ? null : { at, reason: phase.verifyAcceptReason ?? '' };
 }
 
 /** Discard a branch-conflict blocker's dirty run branch outright — the "work
@@ -378,7 +384,16 @@ export function PhaseStateBlock({
           <Trans>Checks</Trans>
         </h3>
         <div className="mt-1">
-          <Row label={t`Verify`} tone={VERDICT_TONE[checks.verifyVerdict]} status={verdictStatus(checks.verifyVerdict, checks.verifyDetail)} testId="state-verify" />
+          <Row
+            label={t`Verify`}
+            tone={
+              checks.verifyVerdict === 'inconclusive' && verifyAcceptance(phase) !== null
+                ? 'neutral'
+                : VERDICT_TONE[checks.verifyVerdict]
+            }
+            status={verdictStatus(checks.verifyVerdict, checks.verifyDetail, verifyAcceptance(phase))}
+            testId="state-verify"
+          />
           <Row
             label={t`Review`}
             tone={VERDICT_TONE[checks.reviewVerdict]}

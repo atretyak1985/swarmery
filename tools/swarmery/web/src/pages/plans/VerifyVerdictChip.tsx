@@ -29,6 +29,21 @@ const VERDICT_CHIP: Record<PhaseVerifyVerdict, { cls: string; label: MessageDesc
   },
 };
 
+/** An inconclusive grade the operator accepted without a re-grade (POST
+ * …/verify/accept). Neutral, never green: nobody confirmed the work, a human only
+ * decided not to wait for a verifier that cannot conclude. */
+const ACCEPTED_CHIP = {
+  cls: 'border-line-strong bg-surface2 text-ink-2',
+  label: msg`verify accepted`,
+};
+
+/** When and why the operator accepted an inconclusive verdict. */
+export interface VerifyAcceptance {
+  /** RFC3339 timestamp of the acceptance. */
+  at: string;
+  reason: string;
+}
+
 /** The verification verdict, BESIDE the outcome chip and never instead of it: the
  * outcome answers "did work land?" (checkboxes — the single progress truth, decision
  * D5) and the verdict answers "was it confirmed?". Renders nothing when the phase was
@@ -36,12 +51,27 @@ const VERDICT_CHIP: Record<PhaseVerifyVerdict, { cls: string; label: MessageDesc
 export function VerifyVerdictChip({
   verdict,
   detail,
+  accepted = null,
 }: {
   verdict: PhaseVerifyVerdict | null;
   detail: string | null;
+  /** Set once the operator accepted an inconclusive verdict; ignored on any other. */
+  accepted?: VerifyAcceptance | null;
 }): JSX.Element | null {
   const { i18n } = useLingui();
   if (verdict === null) return null;
+  if (verdict === 'inconclusive' && accepted !== null) {
+    const date = accepted.at.slice(0, 10);
+    const reason = accepted.reason;
+    return (
+      <span
+        className={`rounded border px-1.5 py-px font-mono text-[9.5px] ${ACCEPTED_CHIP.cls}`}
+        data-tip={i18n._(msg`the verifier could not conclude; accepted without a verdict on ${date} — ${reason}`)}
+      >
+        {i18n._(ACCEPTED_CHIP.label)}
+      </span>
+    );
+  }
   const { cls, label, title } = VERDICT_CHIP[verdict];
   return (
     <span

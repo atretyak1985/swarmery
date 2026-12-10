@@ -4,10 +4,11 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { EpicPhase, PhaseRunOutcome, RunEvent } from '../../api/types';
 import type { PhaseCardAction } from './PhaseCard';
 import type { PhaseStatus } from './planModel';
+import type { AcceptVerifyControl } from './useAcceptVerify';
 
 /** Re-renders on an interval so elapsed labels (doc activity, running phases)
  * stay fresh. */
@@ -306,6 +307,99 @@ export function ReverifyButton({
       } ${className}`}
     >
       {action.label}
+    </button>
+  );
+}
+
+/** The **Accept without verdict** action of the phase row and the panel's Runs
+ *  tab: accept an inconclusive verification grade without a re-grade. Offered
+ *  only when the server says `canAcceptVerify` (null otherwise, and null without
+ *  a control — a site that cannot send the request offers nothing). Asks for the
+ *  reason in a labelled inline input, never a browser dialog: Enter submits a
+ *  non-empty reason, Escape cancels, and focus returns to the action. */
+export function AcceptVerifyButton({
+  phase,
+  accept,
+  size,
+  className = '',
+}: {
+  phase: Pick<EpicPhase, 'id' | 'canAcceptVerify'>;
+  accept?: AcceptVerifyControl | null | undefined;
+  size: 'row' | 'panel';
+  className?: string;
+}): JSX.Element | null {
+  const { t } = useLingui();
+  const [editing, setEditing] = useState(false);
+  const [reason, setReason] = useState('');
+  const inputId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Where focus goes on the next render: into the input when it opens, back to
+  // the action when it closes. Null after the first render, so mounting the
+  // button never steals focus.
+  const focusNext = useRef<'input' | 'button' | null>(null);
+  useEffect(() => {
+    if (focusNext.current === 'input') inputRef.current?.focus();
+    if (focusNext.current === 'button') buttonRef.current?.focus();
+    focusNext.current = null;
+  }, [editing]);
+
+  if (phase.canAcceptVerify !== true || accept === undefined || accept === null) return null;
+  const busy = accept.busy.has(phase.id);
+  const sizeCls = size === 'row' ? 'px-1.5 py-px text-[9.5px]' : 'px-2 py-1 text-[10px]';
+  const close = (): void => {
+    focusNext.current = 'button';
+    setEditing(false);
+    setReason('');
+  };
+
+  if (editing) {
+    return (
+      <span className={`inline-flex items-center gap-1 ${className}`} onClick={(e) => e.stopPropagation()}>
+        <label htmlFor={inputId} className="sr-only">
+          <Trans>Reason for accepting without a verdict</Trans>
+        </label>
+        <input
+          id={inputId}
+          ref={inputRef}
+          type="text"
+          value={reason}
+          maxLength={2000}
+          placeholder={t`reason (Enter to accept, Esc to cancel)`}
+          onChange={(e) => setReason(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              close();
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              const trimmed = reason.trim();
+              if (trimmed === '') return;
+              accept.start(phase.id, trimmed);
+              close();
+            }
+          }}
+          className={`w-56 rounded-md border border-line-strong bg-surface font-mono text-ink ${sizeCls}`}
+        />
+      </span>
+    );
+  }
+
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      disabled={busy}
+      data-tip={t`accept the inconclusive grade without a re-grade — you give the reason; it is not a passing verdict`}
+      onClick={(e) => {
+        e.stopPropagation();
+        focusNext.current = 'input';
+        setEditing(true);
+      }}
+      className={`rounded-md border border-line-strong font-mono text-ink-3 transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 ${sizeCls} ${className}`}
+    >
+      {busy ? t`accepting…` : t`Accept without verdict`}
     </button>
   );
 }

@@ -46,6 +46,8 @@ import { rerunText } from './phaseStateCopy';
 import type { PhaseDetailTab } from './plansTarget';
 import { TerminalBadge } from './TerminalBadge';
 import { reverifyAction, type Reverify } from './useReverify';
+import type { AcceptVerifyControl } from './useAcceptVerify';
+import { AcceptVerifyButton } from './phaseChips';
 
 /** Below `desk` the stage and the cost drop out: the note still says where it is.
  * Every line is its own grid, so no column may size to its content: an `auto` action
@@ -195,6 +197,9 @@ export interface LedgerRunControls {
   /** Re-grade a finished phase with the read-only verifier (no executor runs). */
   reverify: Reverify;
   onReverify: (phaseId: number) => void;
+  /** Accept an inconclusive grade without a re-grade; offered beside the row's
+   *  action when the server says `canAcceptVerify`. Optional: absent, nothing is offered. */
+  acceptVerify?: AcceptVerifyControl | null;
 }
 
 /** The one action a line needs now, or nothing when the phase can only wait. */
@@ -567,7 +572,8 @@ export function PhaseLedger({
                 <CostCell cost={costs[i] ?? null} maxCost={maxCost} band={phaseCostBand(p)} />
                 <CriteriaCell phase={p} href={phaseHref(p.seq, 'criteria')} />
                 {/* The action is a control of its own: using it does not open the phase. */}
-                <span className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+                <span className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                  <AcceptVerifyButton phase={p} accept={controls.acceptVerify} size="row" />
                   {actionProps !== null ? (
                     <StateAction props={actionProps} controls={controls} />
                   ) : (
