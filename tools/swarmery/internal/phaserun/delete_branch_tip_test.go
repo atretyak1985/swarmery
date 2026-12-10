@@ -1,9 +1,7 @@
 package phaserun
 
 import (
-	"bytes"
 	"errors"
-	"log"
 	"strings"
 	"testing"
 )
@@ -21,16 +19,8 @@ func (w *stubWtWithTip) BranchTip(repoRoot, branch string) (string, error) {
 	return w.tip, w.tipErr
 }
 
-// captureLog redirects the standard logger to a buffer for the duration of
-// the test and restores it on cleanup.
-func captureLog(t *testing.T) *bytes.Buffer {
-	t.Helper()
-	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(prev) })
-	return &buf
-}
+// captureLog (tdd_sweep_test.go) redirects the standard logger to a buffer for
+// the duration of the test and restores it on cleanup.
 
 // TestDeleteRunBranch_LogsTip: when the worktree manager can resolve the
 // deleted branch's tip, the log line names it — that SHA is what lets the

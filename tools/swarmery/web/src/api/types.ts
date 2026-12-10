@@ -4739,6 +4739,11 @@ export interface EpicPhase {
    *  `pass`, no run live. Gates the **Verify again** action — the client never
    *  re-derives it. Absent from a daemon older than the re-verify endpoint. */
   canReverify?: boolean;
+  /** The server's answer to "may the test-first check be run now?" — `**TDD:** on`, no
+   *  verdict yet, a run branch, not running, no run slot held, no whole-plan run active.
+   *  Gates the **Check test-first** action (POST …/tdd-check). Absent from a daemon older
+   *  than the endpoint. */
+  canCheckTDD?: boolean;
   /** When the operator accepted the inconclusive verdict without a re-grade
    *  (POST …/verify/accept, migration 0148). Absent until accepted; cleared by the
    *  next verdict stamp. The verdict itself is unchanged by an acceptance. */
