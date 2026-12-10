@@ -720,4 +720,15 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("POST /api/resource-pool/settings/recommended", requireDashboardSession(h.applyResourceRecommended))
 	mux.HandleFunc("PUT /api/resource-pool/settings/{key}", requireDashboardSession(h.putResourceSetting))
 	mux.HandleFunc("DELETE /api/resource-pool/settings/{key}", requireDashboardSession(h.deleteResourceSetting))
+
+	// daemon settings (internal/settings): every SWARMERY_* key the daemon
+	// reads with its value in force, one-key writes and resets of the editable
+	// ones, the change log, and the read-only project/phase catalogue
+	// (daemon_settings.go). Same fence as the pool: EVERY route, reads included,
+	// is behind requireDashboardSession — this is a write path to daemon config.
+	mux.HandleFunc("GET /api/settings/daemon", requireDashboardSession(h.getDaemonSettings))
+	mux.HandleFunc("GET /api/settings/daemon/log", requireDashboardSession(h.getDaemonSettingsLog))
+	mux.HandleFunc("PUT /api/settings/daemon/{env}", requireDashboardSession(h.putDaemonSetting))
+	mux.HandleFunc("DELETE /api/settings/daemon/{env}", requireDashboardSession(h.deleteDaemonSetting))
+	mux.HandleFunc("GET /api/settings/catalog", requireDashboardSession(h.getSettingsCatalog))
 }
