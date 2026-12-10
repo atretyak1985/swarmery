@@ -114,7 +114,7 @@ func (s *Service) TDDSweep(_ time.Time) (started []int64, err error) {
 			continue
 		}
 		log.Printf("phaserun: tdd sweep: phase=%d carries no test-first verdict — running the check", c.id)
-		s.Go(start)
+		s.spawn(start) // never s.Go directly: nil in production means a real `go`
 		started = append(started, c.id)
 		return started, nil
 	}
