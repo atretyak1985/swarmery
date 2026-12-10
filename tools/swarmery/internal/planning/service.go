@@ -30,6 +30,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrev"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
 )
@@ -243,9 +244,11 @@ func (s *Service) Start(projectID int64, idea, model, effort string) (sessionUUI
 	log.Printf("planning: start project=%d uuid=%s cwd=%q model=%s effort=%s (%d chars idea)", projectID, uuid, path.String, modelID, effortID, len(idea))
 	s.notify(projectID) // active=true → page shows the run
 
-	// The one project fact the prompt adapts to: whether a `**TDD:** on` would be
-	// checked at all.
-	promptOpts := PromptOptions{TDDSuites: len(tddcheck.Suites(filepath.Join(path.String, ".claude", "project.json"))) > 0}
+	// The project facts the prompt adapts to: whether a `**TDD:** on` would be
+	// checked at all, and the `quality.level` the planner proposes against.
+	projectJSON := filepath.Join(path.String, ".claude", "project.json")
+	promptOpts := PromptOptions{TDDSuites: len(tddcheck.Suites(projectJSON)) > 0}
+	promptOpts.Quality, promptOpts.QualitySet = quality.ProjectLevel(projectJSON)
 	spec := RunSpec{Prompt: BuildPromptWith(idea, s.WorkspaceRoot, promptOpts), SessionUUID: uuid, Cwd: path.String, Model: modelID, Effort: effortID,
 		WritableDirs: s.planWritable()}
 	s.spawn(func() { s.runAndHandle(ctx, cancel, projectID, spec) })

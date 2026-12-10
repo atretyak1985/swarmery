@@ -133,7 +133,7 @@ func TestReviewDecisionRaisedHeldAndAccepted(t *testing.T) {
 	}
 	d := ds[0]
 	if d.Source != store.DecisionSourceReview || d.Status != store.DecisionUndecided || d.PhaseID == nil || *d.PhaseID != p1 ||
-		strings.Join(d.OptionIDs, ",") != ReviewOptionRepeat+","+ReviewOptionAccept ||
+		strings.Join(d.OptionIDs, ",") != ReviewOptionRepeat+","+ReviewOptionAccept+","+QualityOptionRaise ||
 		!strings.Contains(d.Question, "Review round 2 did not settle: the review still fails after round 2") {
 		t.Fatalf("decision = %+v", d)
 	}
