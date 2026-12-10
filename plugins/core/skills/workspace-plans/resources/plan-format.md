@@ -146,6 +146,21 @@ Alongside what shipped, commits, verification output and deviations,
 > was already minimal" is a legitimate answer and must be written out rather than
 > left blank.
 
+At a phase whose effective quality level is `standard` or above (the
+`**Quality:**` row or the project's `quality.level`) the report carries a
+fourth mandatory field:
+
+> **Decisions not in the doc** — one line per behaviour the document did not
+> specify and the executor chose (edge case, error handling, data shape, default
+> value, ordering, concurrency, migration choice), written as
+> `- <what> — <file>:<line>`. "none" is a legitimate answer and is written out.
+> A line without `file:line` is kept but never matches the reviewer's list.
+
+The reviewer never sees the report; it lists what it found independently under
+`implicit_decisions:` in its `kind: review` block (see "`## Review`" below).
+A filled report without the field gets the advisory lint
+`report_decisions_missing`. At `off` nothing asks for the field.
+
 The last two exist because of a measured window in which one task produced 7
 successful delegations and another 5 recorded **zero** lessons — because nothing
 was reworked, and expense on its own was not treated as a finding. They are what
@@ -704,11 +719,23 @@ resolves: []             # ids from earlier rounds this round confirms fixed
 ids: []                  # - {id: <symbol/key the change relies on>, evidence: <file:line | missing>}
 drift: []                # - {criterion: <ticked but not true>, file: <path>, note: <why>}
 checked_callers: []      # call sites read for a changed signature (file:line)
+implicit_decisions: []   # quality ≥ standard: - {what: <observable behaviour the doc does not state>, file: <path>, line: <n>}
 ```
 ````
 
 `round` and `verdict` are required — without either the block is unparsable.
 `complete` defaults to `true`; every list may be `[]`.
+
+`implicit_decisions` is asked for only when the phase's effective quality level
+is `standard` or above: every behaviour the change fixes that the phase document
+does not state (an edge case, error handling, a data shape, a default value, an
+ordering, concurrency, a migration choice), observable by a user or a caller, at
+most 10 items, each `{what, file, line}`. They are not findings and never change
+the verdict; a malformed item is dropped, never makes the block unparsable. The
+daemon matches them against the executor's `**Decisions not in the doc**` lines
+(same file, lines at most 10 apart) and shows the unmatched ones as undeclared
+on the Review tab and on the phase's land card in Needs you — advice, never a
+hold.
 
 A finding's `type` is one of the five lenses or `spec`: the phase document
 itself is wrong — a criterion is unfalsifiable, contradicts another criterion or
