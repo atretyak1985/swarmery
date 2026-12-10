@@ -249,6 +249,11 @@ func resolveBaseWith(git worktree.Git, caps *gitCapability, repoRoot string, dep
 	upstreamTip := upstreamAhead(git, repoRoot, baseBranch, baseTip)
 	if upstreamTip != "" {
 		baseTip = upstreamTip
+	} else if tip, name := goneUpstreamDefault(git, caps, repoRoot, baseBranch, baseTip); tip != "" {
+		// The checkout sits on a feature branch that was merged and deleted on the
+		// remote. Its work is on the remote's default branch, and so is everything
+		// merged since — measure there, and start there.
+		upstreamTip, baseTip, baseBranch = tip, tip, name
 	}
 	res.BaseTip, res.BaseBranch = baseTip, baseBranch
 
@@ -469,6 +474,52 @@ func upstreamAhead(git worktree.Git, repoRoot, branch, localTip string) string {
 		return ""
 	}
 	return up
+}
+
+// goneUpstreamDefault covers the checkout left behind by a merged PR: the repo is
+// still on the feature branch, its configured upstream no longer exists (the
+// remote deleted it on merge — `git status` shows "[gone]"), and the work since
+// lands on the remote's default branch. Measuring "merged" against that stale
+// branch reports every dependency merged since as unmerged, and diverged.
+//
+// It returns the tip and the short name (e.g. "origin/main") of the remote's
+// default branch — refs/remotes/<remote>/HEAD — when ALL of these hold, and ""
+// otherwise:
+//   - branch has an upstream configured, and that upstream does not resolve;
+//   - the remote's default branch is known locally;
+//   - it provably holds localTip (ancestor, or merging localTip in changes
+//     nothing — a squash merge), so no local-only commit is dropped.
+//
+// Every "" keeps the behaviour before it: the checked-out branch's tip.
+func goneUpstreamDefault(git worktree.Git, caps *gitCapability, repoRoot, branch, localTip string) (tip, name string) {
+	if branch == "" {
+		return "", ""
+	}
+	remote, err := git.Run(repoRoot, "config", "--get", "branch."+branch+".remote")
+	remote = strings.TrimSpace(remote)
+	if err != nil || remote == "" || remote == "." {
+		return "", ""
+	}
+	if merge, err := git.Run(repoRoot, "config", "--get", "branch."+branch+".merge"); err != nil || strings.TrimSpace(merge) == "" {
+		return "", ""
+	}
+	if _, err := git.Run(repoRoot, "rev-parse", "--quiet", "--verify", branch+"@{upstream}"); err == nil {
+		return "", "" // the upstream is there: not gone
+	}
+	ref, err := git.Run(repoRoot, "symbolic-ref", "--quiet", "refs/remotes/"+remote+"/HEAD")
+	ref = strings.TrimSpace(ref)
+	if err != nil || ref == "" {
+		return "", ""
+	}
+	out, err := git.Run(repoRoot, "rev-parse", "--quiet", "--verify", ref)
+	tip = strings.TrimSpace(out)
+	if err != nil || tip == "" {
+		return "", ""
+	}
+	if holds, err := holdsCommit(git, caps, repoRoot, tip, localTip); err != nil || !holds {
+		return "", ""
+	}
+	return tip, strings.TrimPrefix(ref, "refs/remotes/")
 }
 
 // exitStatus is the exit status git itself reported, when the failure WAS git

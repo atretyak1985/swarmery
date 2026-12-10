@@ -1274,3 +1274,67 @@ func TestResolveBase_DepMergedOnlyUpstreamCountsAsMerged(t *testing.T) {
 		t.Errorf("StartRef=%s StackedOn=%q, want the upstream tip %s and no stacking", res.StartRef, res.StackedOn, upTip)
 	}
 }
+
+// goneUpstreamRepo builds the checkout the operator is left with after a PR is
+// squash-merged and GitHub deletes its branch: the repo sits on `feat`, whose
+// upstream origin/feat no longer exists, while origin/main holds a squash of feat
+// and, after it, squashes of the two dependency run branches. Nothing points at
+// origin/main locally except the remote-tracking refs. extra=true gives feat a
+// local-only commit after the squash.
+func goneUpstreamRepo(t *testing.T, extra bool) (r *tempRepo, originMain string) {
+	t.Helper()
+	r = newTempRepo(t)
+	r.branch("feat", "main", 1)
+	r.branch(depA, "main", 1)
+	r.branch(depB, "main", 1)
+	r.run("checkout", "-q", "-b", "remote-main", "main")
+	for _, b := range []string{"feat", depA, depB} {
+		r.run("merge", "-q", "--squash", b)
+		r.run("commit", "-q", "-m", "squash "+b)
+	}
+	originMain = r.tip("HEAD")
+	r.run("checkout", "-q", "feat")
+	r.run("branch", "-q", "-D", "remote-main")
+	r.run("update-ref", "refs/remotes/origin/main", originMain)
+	r.run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	r.run("config", "remote.origin.url", filepath.Join(r.dir, "no-such-remote"))
+	r.run("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+	r.run("config", "branch.feat.remote", "origin")
+	r.run("config", "branch.feat.merge", "refs/heads/feat")
+	if extra {
+		r.commit("feat local only")
+	}
+	return r, originMain
+}
+
+// The checkout is on a feature branch that was squash-merged and whose upstream is
+// gone; the dependencies landed on origin/main. Measuring "merged" against the
+// stale feature branch reports them diverged — the 2026-12-11 refusal for a plan
+// whose phases 1, 5 and 6 were all merged. The run starts on origin/main instead,
+// because every commit the stale branch has is already there.
+func TestResolveBase_GoneUpstreamFallsBackToRemoteDefault(t *testing.T) {
+	r, originMain := goneUpstreamRepo(t, false)
+
+	res, err := resolveBase(r.git, r.dir, []string{depA, depB})
+	if err != nil {
+		t.Fatalf("resolveBase: %v", err)
+	}
+	if res.StartRef != originMain || res.StackedOn != "" {
+		t.Errorf("StartRef=%s StackedOn=%q, want origin/main %s and no stacking", res.StartRef, res.StackedOn, originMain)
+	}
+	if res.BaseTip != originMain || res.BaseBranch != "origin/main" {
+		t.Errorf("base = %s (%q), want %s on origin/main", res.BaseTip, res.BaseBranch, originMain)
+	}
+}
+
+// A stale branch with work origin/main does not have keeps the old behaviour:
+// starting on origin/main would drop that commit.
+func TestResolveBase_GoneUpstreamWithLocalWorkKeepsLocalTip(t *testing.T) {
+	r, _ := goneUpstreamRepo(t, true)
+
+	_, err := resolveBase(r.git, r.dir, []string{depA, depB})
+	var du *DepsUnmergedError
+	if !errors.As(err, &du) || du.Base != "feat" {
+		t.Fatalf("err = %v, want a DepsUnmergedError measured against feat", err)
+	}
+}
