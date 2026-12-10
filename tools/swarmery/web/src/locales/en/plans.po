@@ -1019,6 +1019,10 @@ msgstr "Check first"
 msgid "Check now"
 msgstr "Check now"
 
+#: src/pages/plans/CheckTestFirstButton.tsx
+msgid "Check test-first"
+msgstr "Check test-first"
+
 #: src/pages/plans/LandingStatus.tsx
 msgid "checked {checkedAgo}"
 msgstr "checked {checkedAgo}"
@@ -1026,6 +1030,10 @@ msgstr "checked {checkedAgo}"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Checked automatically"
 msgstr "Checked automatically"
+
+#: src/pages/plans/CheckTestFirstButton.tsx
+msgid "checking test-first…"
+msgstr "checking test-first…"
 
 #: src/pages/plans/MergeCheck.tsx
 msgid "Checking…"
@@ -3366,6 +3374,10 @@ msgstr "run started"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "Run stopped: blocked"
 msgstr "Run stopped: blocked"
+
+#: src/pages/plans/CheckTestFirstButton.tsx
+msgid "run the test-first check on this phase's run branch now — no executor runs"
+msgstr "run the test-first check on this phase's run branch now — no executor runs"
 
 #: src/pages/plans/EpicDetail.tsx
 msgid "run this phase again even though nothing has changed since it blocked"

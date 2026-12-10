@@ -37,6 +37,7 @@ import { ReviewFindings } from './ReviewFindings';
 import { SkipPhaseButton } from './SkipPhaseButton';
 import { PHASE_ANSWER_ID } from './usePhaseDecisionAnswer';
 import { DOT, Row, type RowTone } from './ReviewStateLedger';
+import { CheckTestFirstButton } from './CheckTestFirstButton';
 import { TddVerdict } from './TddVerdict';
 import { VerifyVerdictChip } from './VerifyVerdictChip';
 
@@ -317,6 +318,10 @@ export function PhaseStateBlock({
           {nextControl}
           {deleteBranchControl}
           {FIND_PR.has(blocker.code) && <FindPrButton taskId={taskId} phaseId={phaseId} terms={terms} onFound={changed} />}
+          {/* A TDD-on phase whose check never ran: the one action that gets it
+              a verdict (POST …/tdd-check). Renders nothing unless the server
+              says the phase can be checked (canCheckTDD). */}
+          <CheckTestFirstButton taskId={taskId} phase={phase} onChecked={changed} />
           {!NO_SKIP.has(blocker.code) && <SkipPhaseButton taskId={taskId} phaseId={phaseId} onSkipped={changed} />}
         </div>
         {rerunNote !== null && (

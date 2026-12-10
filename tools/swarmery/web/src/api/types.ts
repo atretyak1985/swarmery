@@ -4710,6 +4710,11 @@ export interface EpicPhase {
    *  live. Gates the **Verify again** action — the client never re-derives it. Absent
    *  from a daemon older than the re-verify endpoint. */
   canReverify?: boolean;
+  /** The server's answer to "may the test-first check be run now?" — `**TDD:** on`, no
+   *  verdict yet, a run branch, not running, no run slot held, no whole-plan run active.
+   *  Gates the **Check test-first** action (POST …/tdd-check). Absent from a daemon older
+   *  than the endpoint. */
+  canCheckTDD?: boolean;
   /** A verification of this phase is in flight right now (verification_runs). */
   verifyRunning?: boolean;
   /** The doc's `## Forecast` blocks (migration 0079) — the PRIOR the planner wrote

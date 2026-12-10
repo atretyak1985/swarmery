@@ -1019,6 +1019,10 @@ msgstr "Перевірити спершу"
 msgid "Check now"
 msgstr "Перевірити зараз"
 
+#: src/pages/plans/CheckTestFirstButton.tsx
+msgid "Check test-first"
+msgstr "Перевірити «спершу тести»"
+
 #: src/pages/plans/LandingStatus.tsx
 msgid "checked {checkedAgo}"
 msgstr "перевірено {checkedAgo}"
@@ -1026,6 +1030,10 @@ msgstr "перевірено {checkedAgo}"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Checked automatically"
 msgstr "Перевірено автоматично"
+
+#: src/pages/plans/CheckTestFirstButton.tsx
+msgid "checking test-first…"
+msgstr "перевіряється «спершу тести»…"
 
 #: src/pages/plans/MergeCheck.tsx
 msgid "Checking…"
@@ -3366,6 +3374,10 @@ msgstr "запуск почато"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "Run stopped: blocked"
 msgstr "Запуск зупинено: блок"
+
+#: src/pages/plans/CheckTestFirstButton.tsx
+msgid "run the test-first check on this phase's run branch now — no executor runs"
+msgstr "запустити перевірку «спершу тести» на гілці запуску цієї фази зараз — виконавець не запускається"
 
 #: src/pages/plans/EpicDetail.tsx
 msgid "run this phase again even though nothing has changed since it blocked"
