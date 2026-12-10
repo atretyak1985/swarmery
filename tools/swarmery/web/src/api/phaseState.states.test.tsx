@@ -109,6 +109,23 @@ describe('usePhaseStates', () => {
     });
     expect(mocks.apiFetch).toHaveBeenCalledTimes(4);
   });
+
+  // A phase that leaves the list (it went `done` while a re-run of it started)
+  // is never re-read again: its last answer — `run` — must not outlive it, or
+  // the ledger keeps offering a Run the daemon refuses as already running.
+  it('drops the state of a phase that left the list', async () => {
+    mocks.apiFetch.mockImplementation(() => Promise.resolve(new Response(JSON.stringify(STATE), { status: 200 })));
+    const { rerender } = render(<Probe ids={[1, 2]} />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect([...(latest?.states.keys() ?? [])].sort()).toEqual([1, 2]);
+    await act(async () => {
+      rerender(<Probe ids={[1]} />);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect([...(latest?.states.keys() ?? [])]).toEqual([1]);
+  });
 });
 
 describe('depsOf', () => {
