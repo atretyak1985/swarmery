@@ -260,6 +260,14 @@ type epicPhaseDTO struct {
 	// its live gates, so the UI never re-derives the rule. Live conditions (a
 	// held slot, a plan run, a busy branch) are answered by the endpoint only.
 	CanReverify bool `json:"canReverify"`
+	// The operator's acceptance of an inconclusive verdict (migration 0148,
+	// POST …/verify/accept): when and why. Omitted until accepted; cleared by
+	// the next verdict stamp. The verdict itself is never rewritten by it.
+	VerifyAcceptedAt   *string `json:"verifyAcceptedAt,omitempty"`
+	VerifyAcceptReason string  `json:"verifyAcceptReason,omitempty"`
+	// CanAcceptVerify: the verdict is inconclusive and not yet accepted — the
+	// accept endpoint's own condition, so the UI never re-derives it.
+	CanAcceptVerify bool `json:"canAcceptVerify"`
 	// VerifyRunning: a verification of this phase is in flight right now (a
 	// verification_runs row in status 'running' for its target key) — whether a
 	// run's own grading or a re-verification.
@@ -1078,6 +1086,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		       COALESCE(e.run_branch, ''),
 		       e.blast_radius,
 		       e.decision_deps,
+		       e.verify_accepted_at, COALESCE(e.verify_accept_reason, ''),
 		       `+landingColumns+`
 		FROM epic_phases e
 		LEFT JOIN tasks bt ON bt.id = e.activated_board_task_id
@@ -1146,6 +1155,9 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			reviewDecision string
 			// phasegate.TDDDecisionSQL: the latest test-first decision's state.
 			tddDecision string
+			// epic_phases.verify_accepted_at (0148): NULL until the operator
+			// accepts an inconclusive verdict.
+			verifyAcceptedAt sql.NullString
 		)
 		dest := []any{&p.ID, &p.Seq, &p.Name, &p.DocPath, &depsJSON, &coversJSON,
 			&p.CheckboxesTotal, &p.CheckboxesDone, &docStatus, &docUpdatedAt,
@@ -1156,7 +1168,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			&p.VerifyMode, &verifyVerdict, &verifyDetail, &p.TDDMode, &tddVerdict, &tddDetail, &tddDecision,
 			&p.QualityHeader, &p.QualityLevel, &p.QualitySource,
 			&docModel, &runModel, &runBranch, &blastRadius,
-			&decisionDepsJSON}
+			&decisionDepsJSON, &verifyAcceptedAt, &p.VerifyAcceptReason}
 		if err := rows.Scan(append(dest, landing.dest()...)...); err != nil {
 			return nil, epicRollupDTO{}, nil, err
 		}
@@ -1217,6 +1229,8 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		if verifyDetail.Valid {
 			p.VerifyDetail = &verifyDetail.String
 		}
+		p.VerifyAcceptedAt = nullStrPtr(verifyAcceptedAt)
+		p.CanAcceptVerify = verifyVerdict.String == phasegate.VerdictInconclusive && !verifyAcceptedAt.Valid
 		// "" is "never checked", which must read as null rather than as a verdict
 		// whose name is the empty string — the chip keys off the null.
 		if tddVerdict != "" {
@@ -1270,6 +1284,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			CriteriaTotal: p.CheckboxesTotal,
 			LandOpen:      p.LandOpen,
 			ManualOpen:    p.ManualOpen,
+			Landed:        landing.landed(),
 		}) == nil
 		rollup.Done += p.CheckboxesDone
 		rollup.Total += p.CheckboxesTotal

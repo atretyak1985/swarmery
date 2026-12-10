@@ -21,7 +21,10 @@ import (
 // before the re-key writes the old row, and the carry copies the verdict onto the
 // successor; a stamp that lands after it misses the old id and follows the branch.
 func stampPhaseVerdict(db *sql.DB, phaseID, workspaceTaskID int64, branch string, v Verdict, detail string) (int64, error) {
-	const stamp = `UPDATE epic_phases SET verify_verdict=?, verify_detail=NULLIF(?, '') WHERE id=?`
+	// A new verdict also clears the operator's acceptance (migration 0148): it
+	// answered the previous verdict, never this one.
+	const stamp = `UPDATE epic_phases SET verify_verdict=?, verify_detail=NULLIF(?, ''),
+		verify_accepted_at=NULL, verify_accept_reason=NULL WHERE id=?`
 	res, err := db.Exec(stamp, string(v), detail, phaseID)
 	if err != nil {
 		return 0, err
