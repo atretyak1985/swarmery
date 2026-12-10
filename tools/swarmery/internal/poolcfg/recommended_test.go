@@ -135,25 +135,30 @@ func TestRecommendedValidates(t *testing.T) {
 	}
 }
 
-// TestRecommended16x48: matches the check in evidence/profiles.md.
+// TestRecommended16x48: lease.enabled defaults to true (Phase 4), so the
+// preset uses the lease-sized sessions.max (phase-5-pressure-gate):
+// clamp(floor(36864/4096), 2, 10) = 9. Workers stay the old per-session
+// division (max(1, pool/sessions)); the lease zeroes them out at admission
+// regardless of what the preset stores. Memory is an equal
+// poolMemMB/sessions.max share across every kind.
 func TestRecommended16x48(t *testing.T) {
 	want := map[string]string{
-		"sessions.max":                 "5",
+		"sessions.max":                 "9",
 		"pool.workers":                 "14",
 		"pool.mem_mb":                  "36864",
-		"profile.default.workers":      "3",
-		"profile.default.mem_mb":       "8960",
-		"profile.phase.workers":        "3",
-		"profile.phase.mem_mb":         "8960",
+		"profile.default.workers":      "1",
+		"profile.default.mem_mb":       "4096",
+		"profile.phase.workers":        "1",
+		"profile.phase.mem_mb":         "4096",
 		"profile.orchestrator.workers": "0",
-		"profile.orchestrator.mem_mb":  "1024",
-		"profile.verify.workers":       "3",
-		"profile.verify.mem_mb":        "9216",
+		"profile.orchestrator.mem_mb":  "4096",
+		"profile.verify.workers":       "1",
+		"profile.verify.mem_mb":        "4096",
 		"profile.planning.workers":     "0",
-		"profile.planning.mem_mb":      "1024",
+		"profile.planning.mem_mb":      "4096",
 		// The TDD check: one worker by contract, the equal memory share.
 		"profile.tdd.workers": "1",
-		"profile.tdd.mem_mb":  "9216",
+		"profile.tdd.mem_mb":  "4096",
 	}
 	got := poolcfg.Recommend(m16x48, poolcfg.Resolve(m16x48, nil, nil))
 	if len(got) != len(want) {
@@ -166,10 +171,62 @@ func TestRecommended16x48(t *testing.T) {
 	}
 }
 
+// TestRecommendedLeaseSessions: the three machines the phase doc names,
+// leases on — 48 GB → 36864/4096 = 9, ~16 GB → clamped down toward the
+// floor of 2, 128 GiB → clamped at the ceiling of 10.
+func TestRecommendedLeaseSessions(t *testing.T) {
+	// m8x16 is not a clean binary 16 GiB: chosen so baseMemMB (0.75 × RAM)
+	// lands just under the 2×4096 = 8192 MB boundary, giving floor() = 2
+	// before the clamp even applies — the clamp exists for machines smaller
+	// than this, not to force this one.
+	m8x16 := poolcfg.Machine{NumCPU: 8, RAMMB: 16000}
+	m32x128 := poolcfg.Machine{NumCPU: 32, RAMMB: 131072}
+	cases := []struct {
+		name string
+		m    poolcfg.Machine
+		want string
+	}{
+		{"16 cpu / 48 GB", m16x48, "9"},
+		{"8 cpu / ~16 GB", m8x16, "2"},
+		{"32 cpu / 128 GB", m32x128, "10"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := poolcfg.Recommend(c.m, poolcfg.Resolve(c.m, nil, nil))
+			if got["sessions.max"] != c.want {
+				t.Errorf("sessions.max = %q, want %q", got["sessions.max"], c.want)
+			}
+		})
+	}
+}
+
+// TestRecommendedOldFormulaWithLeaseOff: with lease.enabled stored false the
+// preset keeps the pre-phase-5 cap+1 formula and the pool-minus-light-kind
+// memory shares, unaffected by the machine's RAM.
+func TestRecommendedOldFormulaWithLeaseOff(t *testing.T) {
+	stored := map[string]string{poolcfg.KeyLeaseEnabled: "false"}
+	snap := poolcfg.Resolve(m16x48, stored, nil)
+	got := poolcfg.Recommend(m16x48, snap)
+	want := map[string]string{
+		"sessions.max":                "5",
+		"profile.default.workers":     "3",
+		"profile.default.mem_mb":      "8960",
+		"profile.orchestrator.mem_mb": "1024",
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %q, want %q (lease off: old formula unchanged)", k, got[k], v)
+		}
+	}
+}
+
 // TestRecommendedIgnoresStoredCap: the preset divides by the env-level cap, so
 // a stored sessions.max (the preset's own cap + 1 included) does not move it.
+// This exercises the OLD (non-lease) formula specifically, so lease.enabled
+// is stored false — with it on the preset would size sessions.max from RAM
+// instead (TestRecommendedLeaseSessions covers that).
 func TestRecommendedIgnoresStoredCap(t *testing.T) {
-	stored := map[string]string{"sessions.max": "8"}
+	stored := map[string]string{"sessions.max": "8", poolcfg.KeyLeaseEnabled: "false"}
 	s := poolcfg.Resolve(m16x48, stored, envOf(map[string]string{"SWARMERY_MAX_RUNS": "3"}))
 	if s.MaxSessions != 8 || s.EnvMaxSessions != 3 {
 		t.Fatalf("MaxSessions %d EnvMaxSessions %d, want 8 / 3", s.MaxSessions, s.EnvMaxSessions)
@@ -231,7 +288,9 @@ func TestApplyRecommended(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := r.Effective()
-	if s.MaxSessions != 5 || s.PoolWorkers != 14 || s.PoolMemMB != 36864 || len(s.Warnings) != 0 {
+	// lease.enabled defaults to true: the preset sizes sessions.max from RAM
+	// (phase-5-pressure-gate), 36864/4096 = 9 on this machine.
+	if s.MaxSessions != 9 || s.PoolWorkers != 14 || s.PoolMemMB != 36864 || len(s.Warnings) != 0 {
 		t.Errorf("after preset: cap %d pool %d/%d warnings %v", s.MaxSessions, s.PoolWorkers, s.PoolMemMB, s.Warnings)
 	}
 	orch, phase := s.Share("orchestrator"), s.Share("phase")
@@ -248,8 +307,9 @@ func TestApplyRecommended(t *testing.T) {
 			verifyRow = &log[i]
 		}
 	}
-	if verifyRow == nil || deref(verifyRow.OldValue) != "2" || deref(verifyRow.NewValue) != "3" ||
-		verifyRow.OldEffective != "2" || verifyRow.NewEffective != "3" {
+	// The preset's own verify-worker formula with 9 sessions: max(1, 14/9) = 1.
+	if verifyRow == nil || deref(verifyRow.OldValue) != "2" || deref(verifyRow.NewValue) != "1" ||
+		verifyRow.OldEffective != "2" || verifyRow.NewEffective != "1" {
 		t.Errorf("preset row for a key already stored = %+v", verifyRow)
 	}
 }

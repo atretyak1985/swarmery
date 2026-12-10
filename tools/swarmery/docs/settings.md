@@ -17,13 +17,13 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (163)
+## Machine — `SWARMERY_*` (166)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 153 |
+| daemon | 156 |
 | child | 6 |
 | family | 3 |
 | dev | 1 |
@@ -230,6 +230,9 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_MAX_WORKTREES` | daemon | int | `4` | restart | yes | Cap on live git worktrees before the dispatcher stops admitting board runs, in worktrees. |
 | `SWARMERY_POOL_MEM_MB` | daemon | int | — | restart | Resources (`pool.mem_mb`) | Total memory pool in MB shared by all sessions; unset derives floor(total RAM × 0.75). |
 | `SWARMERY_POOL_WORKERS` | daemon | int | — | restart | Resources (`pool.workers`) | Total test-worker pool shared by all sessions; unset derives max(1, NumCPU − 2). |
+| `SWARMERY_PRESSURE_ENABLED` | daemon | bool | `on` | restart | Resources (`pressure.enabled`) | Whether admission also checks the machine's real load and free RAM before a session starts, beside the fixed sessions/workers/memory limits. |
+| `SWARMERY_PRESSURE_LOAD_FACTOR` | daemon | float | `1.5` | restart | Resources (`pressure.load_factor`) | Admission refuses while the 1-minute load average is above load_factor × CPUs; resumes once load falls to 0.9 × that threshold. |
+| `SWARMERY_PRESSURE_MIN_FREE_MB` | daemon | int | `4096` | restart | Resources (`pressure.min_free_mb`) | Admission refuses while the machine's free RAM, in MB, is below this floor. |
 | `SWARMERY_PRICING` | daemon | string | — | restart | no | Path to a JSON pricing table that replaces the embedded config/pricing.json; unset uses the embedded table. |
 | `SWARMERY_QUOTA_FLOOR` | daemon | float | `10` | live | yes | Percent of quota headroom below which a headless run on that account is refused admission; 0 disables the gate. |
 | `SWARMERY_QUOTA_INTERVAL` | daemon | duration | `10m` | restart | yes | Cadence of the per-account quota poller; 0 or off disables it. |

@@ -21,6 +21,12 @@ const (
 	minShareMemMB = 256
 )
 
+// Float bounds of pressure.load_factor.
+const (
+	minLoadFactor = 0.5
+	maxLoadFactor = 4
+)
+
 // BoundsError is a value a key does not accept: out of range, unparsable, an
 // "off" where off is not allowed, or a share above the pool it draws from.
 // Min, Max and Unit always describe the key's accepted range.
@@ -46,6 +52,8 @@ func countBounds(key string, m Machine) (lo, hi int) {
 		return 1, m.cpus()
 	case KeyPoolMemMB, KeyOverrideMaxMemMB:
 		return minPoolMemMB, m.maxMemMB()
+	case KeyPressureMinFreeMB:
+		return 0, m.maxMemMB()
 	}
 	for _, k := range Kinds {
 		switch key {
@@ -68,18 +76,25 @@ func boundStrings(s keySpec, m Machine) (lo, hi string) {
 		return "1m", "24h"
 	case kindBool:
 		return "false", "true"
+	case kindFloat:
+		return formatFloat(minLoadFactor), formatFloat(maxLoadFactor)
 	}
 	l, h := countBounds(s.Key, m)
 	return strconv.Itoa(l), strconv.Itoa(h)
 }
 
-// parsed is one key's value: off, a count, a duration, or a bool.
+// parsed is one key's value: off, a count, a duration, a bool, or a float.
 type parsed struct {
 	off bool
 	n   int
 	d   time.Duration
 	b   bool
+	f   float64
 }
+
+// formatFloat is the canonical text form of a float value — the shortest
+// representation that round-trips, so "1.5" stays "1.5" and "2" stays "2".
+func formatFloat(f float64) string { return strconv.FormatFloat(f, 'g', -1, 64) }
 
 // canonical is the text form stored and logged.
 func (p parsed) canonical(s keySpec) string {
@@ -90,6 +105,8 @@ func (p parsed) canonical(s keySpec) string {
 		return p.d.String()
 	case s.kind == kindBool:
 		return strconv.FormatBool(p.b)
+	case s.kind == kindFloat:
+		return formatFloat(p.f)
 	default:
 		return strconv.Itoa(p.n)
 	}
@@ -121,6 +138,13 @@ func parseRaw(s keySpec, raw string) (parsed, string) {
 		}
 		return parsed{d: d}, ""
 	}
+	if s.kind == kindFloat {
+		f, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return parsed{}, "not a number"
+		}
+		return parsed{f: f}, ""
+	}
 	n, err := strconv.Atoi(raw)
 	if err != nil {
 		return parsed{}, "not an integer"
@@ -136,6 +160,9 @@ func inBounds(s keySpec, p parsed, m Machine) bool {
 	}
 	if s.kind == kindDuration {
 		return p.d >= minCmdTimeout && p.d <= maxCmdTimeout
+	}
+	if s.kind == kindFloat {
+		return p.f >= minLoadFactor && p.f <= maxLoadFactor
 	}
 	lo, hi := countBounds(s.Key, m)
 	return p.n >= lo && p.n <= hi
@@ -174,6 +201,9 @@ func parseStored(s keySpec, raw string, m Machine) (parsed, bool) {
 	if s.kind == kindDuration {
 		return p, p.d > 0
 	}
+	if s.kind == kindFloat {
+		return p, p.f >= minLoadFactor
+	}
 	lo, _ := countBounds(s.Key, m)
 	return p, p.n >= lo
 }
@@ -194,6 +224,8 @@ func parseEnv(s keySpec, raw string) (parsed, bool) {
 		return p, true
 	case s.kind == kindDuration:
 		return p, p.d > 0
+	case s.kind == kindFloat:
+		return p, p.f > 0
 	default:
 		return p, p.n > 0
 	}

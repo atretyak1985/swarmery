@@ -53,6 +53,10 @@ type NoSlotError struct {
 	Reserved  int
 	Free      int
 	Requested int
+	// Detail is set only for Resource == "pressure": the pressure hook's own
+	// reason ("machine busy (load 41/24)"), which Error() prints instead of
+	// the Limit/Reserved/Free/Requested numbers that have no meaning here.
+	Detail string
 }
 
 func (e *NoSlotError) Error() string {
@@ -61,9 +65,12 @@ func (e *NoSlotError) Error() string {
 		names = append(names, h.Key)
 	}
 	holders := strings.Join(names, ", ")
-	if e.Resource == "" {
+	switch {
+	case e.Resource == "" && e.Detail == "":
 		// Built by hand without the pool's evidence: the pre-pool wording.
 		return fmt.Sprintf("%s: %d/%d in flight (%s)", ErrNoSlot, len(e.Holders), e.Max, holders)
+	case e.Detail != "":
+		return fmt.Sprintf("%s: %s (%s)", ErrNoSlot, e.Detail, holders)
 	}
 	return fmt.Sprintf("%s: %s %d/%d reserved, %d free, %d requested (%s)",
 		ErrNoSlot, e.Resource, e.Reserved, e.Limit, e.Free, e.Requested, holders)
@@ -160,6 +167,7 @@ type Slots struct {
 	active   map[string]*slot
 	refusals []Refusal // oldest first, at most RefusalRingSize
 	ledger   *Ledger   // SetLedger; every grant written down (nil → none)
+	pressure func() (ok bool, reason string, free, want int) // SetPressure; nil → no pressure gate
 
 	// unpooled lists the sessions running outside the pool (TrackUnpooled),
 	// keyed by a per-entry sequence number so two may share a key. Bookkeeping

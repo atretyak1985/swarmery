@@ -2657,6 +2657,28 @@ func cmdServe(args []string) error {
 	api.AttachHostSampler(hostSampler)
 	api.AttachHostStorage(hoststat.NewStorageSampler(*dbPath, worktreesDir))
 
+	// The pressure gate (phase-5-pressure-gate): admission also checks the
+	// machine's real load and free RAM, read from the same sampler the host
+	// metrics API shows, before any of the fixed session/worker/memory
+	// limits above. Wired only when the settings resolver exists — without
+	// it runSlots keeps NewSlots's bare session cap, as it already did
+	// before SetLimits above.
+	if poolSettings != nil {
+		runSlots.SetPressure(runcore.NewPressureGate(
+			func() (runcore.PressureSample, bool) {
+				snap, ok := hostSampler.Latest()
+				if !ok {
+					return runcore.PressureSample{}, false
+				}
+				return runcore.PressureSample{
+					At: snap.At, Load1: snap.Load1, NumCPU: snap.NumCPU, RAMAvailMB: snap.RAMAvailMB,
+				}, true
+			},
+			func() runcore.PressureLimits { return poolSettings.Effective().Pressure() },
+			nil,
+		))
+	}
+
 	dispatchSvc := dispatch.NewService(
 		db, dispatch.ConfigFromEnv(),
 		dispatch.ClaudeRunner{AccountVerdict: runTruth.Record}, wtMgr,

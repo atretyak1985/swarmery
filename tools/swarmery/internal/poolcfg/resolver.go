@@ -19,6 +19,18 @@ import (
 const (
 	DefaultMaxSessions = 4
 	DefaultCmdTimeout  = 30 * time.Minute
+	// LeaseDefaultMaxSessions is the built-in sessions.max while lease.enabled
+	// is on (phase-5-pressure-gate): raised from DefaultMaxSessions because the
+	// pressure gate below now watches the machine's real load and memory before
+	// admitting, instead of only a fixed count.
+	LeaseDefaultMaxSessions = 6
+)
+
+// Pressure gate defaults (phase-5-pressure-gate).
+const (
+	DefaultPressureEnabled    = true
+	DefaultPressureLoadFactor = 1.5
+	DefaultPressureMinFreeMB  = 4096
 )
 
 // Profile is one kind's share of the pool. 0 workers reserves no worker; 0 MB
@@ -62,6 +74,13 @@ type Snapshot struct {
 	// default/phase/verify kinds reserve 0 workers at admission — see
 	// leaseManagedKind and Share/Request/Limits below.
 	LeaseEnabled bool
+
+	// Pressure gate (phase-5-pressure-gate): PressureEnabled on by default;
+	// PressureLoadFactor and PressureMinFreeMB size the admission-time check
+	// runcore.Slots.SetPressure installs. See Pressure() below.
+	PressureEnabled    bool
+	PressureLoadFactor float64
+	PressureMinFreeMB  int
 
 	Profiles map[string]Profile
 
@@ -109,6 +128,15 @@ func (s Snapshot) Limits() runcore.Limits {
 		WorkersOff:   s.WorkersOff,
 		MemOff:       s.MemOff,
 		DefaultShare: share,
+	}
+}
+
+// Pressure is this snapshot's pressure-gate configuration, in the shape
+// runcore.Slots.SetPressure's hook reads (poolcfg owns the stored values; the
+// hook itself lives in runcore so it can also read the host sampler).
+func (s Snapshot) Pressure() runcore.PressureLimits {
+	return runcore.PressureLimits{
+		Enabled: s.PressureEnabled, LoadFactor: s.PressureLoadFactor, MinFreeMB: s.PressureMinFreeMB,
 	}
 }
 
@@ -262,9 +290,24 @@ func Resolve(m Machine, stored map[string]string, getenv func(string) string) Sn
 		}
 	}
 
+	// 0. the heavy-command lease, resolved FIRST: the built-in session cap
+	// below depends on it (LeaseDefaultMaxSessions vs DefaultMaxSessions). The
+	// change-log record() call for this key stays at its original place
+	// (5b.) so the log keeps its historical row order; leaseSet is reused
+	// there rather than picked twice (pick() would log a duplicate warning).
+	leaseSet := pick(KeyLeaseEnabled)
+	snap.LeaseEnabled = true
+	if leaseSet.set() {
+		snap.LeaseEnabled = leaseSet.p.b
+	}
+
 	// 1. the session cap
+	defaultMaxSessions := DefaultMaxSessions
+	if snap.LeaseEnabled {
+		defaultMaxSessions = LeaseDefaultMaxSessions
+	}
 	capSet := pick(KeySessionsMax)
-	snap.MaxSessions = DefaultMaxSessions
+	snap.MaxSessions = defaultMaxSessions
 	if capSet.set() {
 		snap.MaxSessions = max(1, capSet.p.n)
 	}
@@ -272,7 +315,7 @@ func Resolve(m Machine, stored map[string]string, getenv func(string) string) Sn
 	sessions := snap.MaxSessions
 	snap.EnvMaxSessions = snap.MaxSessions
 	if capSet.src == SourceStored {
-		snap.EnvMaxSessions = DefaultMaxSessions
+		snap.EnvMaxSessions = defaultMaxSessions
 		if raw := strings.TrimSpace(getenv(EnvMaxRuns)); raw != "" {
 			if p, ok := parseEnv(specIndex[KeySessionsMax], raw); ok {
 				snap.EnvMaxSessions = p.n
@@ -388,13 +431,31 @@ func Resolve(m Machine, stored map[string]string, getenv func(string) string) Sn
 	record(KeyOverrideMaxWorkers, strconv.Itoa(snap.OverrideMaxWorkers), ow)
 	record(KeyOverrideMaxMemMB, countOrOff(snap.OverrideMaxMemMB, snap.OverrideMaxMemMB == 0), om)
 
-	// 5b. the heavy-command lease: on by default (D-set in the Phase 4 doc).
-	leaseSet := pick(KeyLeaseEnabled)
-	snap.LeaseEnabled = true
-	if leaseSet.set() {
-		snap.LeaseEnabled = leaseSet.p.b
-	}
+	// 5b. the heavy-command lease: on by default (D-set in the Phase 4 doc),
+	// resolved up at step 0 already — this only logs it in its historical slot.
 	record(KeyLeaseEnabled, strconv.FormatBool(snap.LeaseEnabled), leaseSet)
+
+	// 5c. the pressure gate (phase-5-pressure-gate): on by default.
+	peSet := pick(KeyPressureEnabled)
+	snap.PressureEnabled = DefaultPressureEnabled
+	if peSet.set() {
+		snap.PressureEnabled = peSet.p.b
+	}
+	record(KeyPressureEnabled, strconv.FormatBool(snap.PressureEnabled), peSet)
+
+	lfSet := pick(KeyPressureLoadFactor)
+	snap.PressureLoadFactor = DefaultPressureLoadFactor
+	if lfSet.set() {
+		snap.PressureLoadFactor = lfSet.p.f
+	}
+	record(KeyPressureLoadFactor, formatFloat(snap.PressureLoadFactor), lfSet)
+
+	mfSet := pick(KeyPressureMinFreeMB)
+	snap.PressureMinFreeMB = DefaultPressureMinFreeMB
+	if mfSet.set() {
+		snap.PressureMinFreeMB = mfSet.p.n
+	}
+	record(KeyPressureMinFreeMB, strconv.Itoa(snap.PressureMinFreeMB), mfSet)
 
 	// 6. the command time limit
 	ct := pick(KeyCmdTimeout)

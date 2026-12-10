@@ -33,6 +33,9 @@ var boundsTable = []boundsRow{
 	{"profile.planning.mem_mb", "256", "49152", "255", "49153", "MB"},
 	{"profile.tdd.workers", "1", "16", "0", "17", "workers"},
 	{"profile.tdd.mem_mb", "256", "49152", "255", "49153", "MB"},
+	{"pressure.enabled", "false", "true", "2", "bad", "bool"},
+	{"pressure.load_factor", "0.5", "4", "0.4", "4.1", "factor"},
+	{"pressure.min_free_mb", "0", "49152", "-1", "49153", "MB"},
 }
 
 func asBounds(t *testing.T, err error) *poolcfg.BoundsError {
@@ -67,7 +70,16 @@ func TestBoundsEveryKey(t *testing.T) {
 					t.Errorf("Validate(%s) = %v, want accepted", ok, err)
 				}
 			}
-			for _, bad := range []string{r.below, r.above, "junk", "", "1.5"} {
+			// "1.5" is a universal bad value for every integer key (not an
+			// integer) but a legitimate float — skip it for the one key whose
+			// value kind actually is a float.
+			bads := []string{r.below, r.above, "junk", ""}
+			if r.key != poolcfg.KeyPressureLoadFactor {
+				bads = append(bads, "1.5")
+			} else {
+				bads = append(bads, "notafloat")
+			}
+			for _, bad := range bads {
 				_, err := poolcfg.Validate(r.key, bad, m16x48)
 				be := asBounds(t, err)
 				checkBoundsErr(t, be, r)

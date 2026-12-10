@@ -155,6 +155,9 @@ var oldFallback = map[string]string{
 	"SWARMERY_PORT":                      itoa(claudeflags.DefaultDaemonPort),                      // cmd/swarmery/main.go:121 defaultPort
 	"SWARMERY_PREFLIGHT_PING":            "on",                                                     // runcore/breaker.go:227
 	"SWARMERY_PREFLIGHT_TTL":             dtoa(runcore.DefaultPreflightTTL),                        // runcore/breaker.go:55
+	"SWARMERY_PRESSURE_ENABLED":          "on",                                                     // poolcfg/resolver.go: new in phase-5-pressure-gate; defaults true
+	"SWARMERY_PRESSURE_LOAD_FACTOR":      ftoa(poolcfg.DefaultPressureLoadFactor),                  // poolcfg/resolver.go
+	"SWARMERY_PRESSURE_MIN_FREE_MB":      itoa(poolcfg.DefaultPressureMinFreeMB),                   // poolcfg/resolver.go
 	"SWARMERY_PRICING":                   "",                                                       // cost/cost.go:93 embedded table
 	"SWARMERY_PROBES_DIR":                "~/.swarmery/probes",                                     // channelprobe/channelprobe.go:103
 	"SWARMERY_PROBE_BENCH_EFFORT":        "medium",                                                 // probe/suite.go:92 opusTierEffort

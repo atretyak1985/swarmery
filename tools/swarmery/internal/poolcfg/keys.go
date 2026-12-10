@@ -30,6 +30,13 @@ const (
 	// The TDD kind is unaffected: it keeps its one reserved worker, because it is
 	// built to run alone, not to share.
 	KeyLeaseEnabled = "lease.enabled"
+	// Pressure gate keys (Phase 5, pressure-gate): the admission-time "is
+	// there room right now?" check beside the fixed session/worker/memory
+	// limits above. KeyPressureEnabled on by default; KeyPressureLoadFactor
+	// and KeyPressureMinFreeMB size it.
+	KeyPressureEnabled    = "pressure.enabled"
+	KeyPressureLoadFactor = "pressure.load_factor"
+	KeyPressureMinFreeMB  = "pressure.min_free_mb"
 )
 
 // Kinds are the session kinds that carry a share profile. "default" is the
@@ -80,6 +87,10 @@ const (
 	EnvPoolWorkers  = "SWARMERY_POOL_WORKERS"
 	EnvPoolMemMB    = "SWARMERY_POOL_MEM_MB"
 	EnvLeaseEnabled = "SWARMERY_LEASE_ENABLED"
+
+	EnvPressureEnabled    = "SWARMERY_PRESSURE_ENABLED"
+	EnvPressureLoadFactor = "SWARMERY_PRESSURE_LOAD_FACTOR"
+	EnvPressureMinFreeMB  = "SWARMERY_PRESSURE_MIN_FREE_MB"
 )
 
 // Origins of a write, as the change log records them.
@@ -102,6 +113,7 @@ const (
 	UnitMB       = "MB"
 	UnitDuration = "duration"
 	UnitBool     = "bool"
+	UnitFactor   = "factor"
 )
 
 // valueKind is how a key's raw text is parsed.
@@ -111,6 +123,7 @@ const (
 	kindCount    valueKind = iota // non-negative integer
 	kindDuration                  // Go duration
 	kindBool                      // true | false
+	kindFloat                     // non-negative float (pressure.load_factor)
 )
 
 // keySpec is everything the package knows about one key.
@@ -134,6 +147,9 @@ func buildSpecs() []keySpec {
 		{Key: KeyOverrideMaxWorkers, Unit: UnitWorkers},
 		{Key: KeyOverrideMaxMemMB, Unit: UnitMB},
 		{Key: KeyLeaseEnabled, EnvVar: EnvLeaseEnabled, Unit: UnitBool, kind: kindBool},
+		{Key: KeyPressureEnabled, EnvVar: EnvPressureEnabled, Unit: UnitBool, kind: kindBool},
+		{Key: KeyPressureLoadFactor, EnvVar: EnvPressureLoadFactor, Unit: UnitFactor, kind: kindFloat},
+		{Key: KeyPressureMinFreeMB, EnvVar: EnvPressureMinFreeMB, Unit: UnitMB},
 	}
 	for _, k := range Kinds {
 		w := keySpec{Key: ProfileWorkersKey(k), Unit: UnitWorkers}
