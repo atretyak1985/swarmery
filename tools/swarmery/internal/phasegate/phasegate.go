@@ -517,7 +517,8 @@ func Check(in Input) Result {
 			verificationUnmet = true
 			reasons = append(reasons,
 				"this phase asked to be verified (verify: "+in.VerifyMode+
-					") and carries no verdict — the grade never landed, so the ticked criteria are unconfirmed")
+					") and carries no verdict — the grade never landed, so the ticked criteria are unconfirmed; "+
+					"the daemon grades a recently finished run on its own within 10 minutes, or run it now with \"Verify again\"")
 		case VerdictInconclusive:
 			verificationUnmet = true
 			reasons = append(reasons,

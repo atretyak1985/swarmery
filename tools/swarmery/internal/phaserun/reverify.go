@@ -100,7 +100,11 @@ func ReverifyEligible(e Eligibility) *ReverifyRefusal {
 	case e.RunBranch == "":
 		return refuseReverify(http.StatusUnprocessableEntity, ReverifyCodeNoRunBranch,
 			"the phase has no recorded run branch to verify")
-	case e.Landed:
+	// Landed refuses only a phase that HAS a verdict — one the operator can accept.
+	// A landed phase that was never graded (a restart killed the settle before
+	// verification) has nothing to accept, so refusing it would leave it
+	// unverified for good; it is graded on the archived tip (LandedArchiveRef).
+	case e.Landed && e.VerifyVerdict != "":
 		return refuseReverify(http.StatusConflict, ReverifyCodeLanded,
 			"the phase's work is already on the default branch — there is nothing left to re-verify; accept the verdict instead")
 	// D7: a pass is final — the tree-hash cache would answer the same, and a button
@@ -205,7 +209,9 @@ func (s *Service) runBranchGoneRefusal(phaseID int64, info phaseInfo) *ReverifyR
 		log.Printf("warning: phaserun: phase=%d run branch probe: %v", phaseID, err)
 		return nil
 	}
-	if present {
+	// A landed phase's tip kept by DeleteRunBranch is restorable: admitOnRunBranch
+	// recreates the branch from it (restoreRunBranch).
+	if present || (s.phaseLanded(phaseID) && s.refResolves(root, LandedArchiveRef(info.RunBranch))) {
 		return nil
 	}
 	return refuseReverify(http.StatusUnprocessableEntity, ReverifyCodeNoRunBranch,

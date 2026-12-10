@@ -28,6 +28,11 @@ func TestReverifyEligibleLanded(t *testing.T) {
 		// …and landed outranks the ones after it.
 		{"landed and passed", with(func(e *Eligibility) { e.Landed = true; e.VerifyVerdict = "pass" }), ReverifyCodeLanded, http.StatusConflict},
 		{"landed and running", with(func(e *Eligibility) { e.Landed = true; e.RunState = "running" }), ReverifyCodeLanded, http.StatusConflict},
+		// A landed phase that was NEVER graded has no verdict to accept: refusing it
+		// would leave the phase unverified for good (phase 13 of the
+		// proportional-quality-gates plan sat exactly there). It is graded instead.
+		{"landed, never graded", with(func(e *Eligibility) { e.Landed = true; e.VerifyVerdict = "" }), "", 0},
+		{"landed, never graded, running", with(func(e *Eligibility) { e.Landed = true; e.VerifyVerdict = ""; e.RunState = "running" }), ReverifyCodeAlreadyRunning, http.StatusConflict},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

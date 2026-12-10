@@ -110,7 +110,7 @@ func (s *Service) TDDSweep(_ time.Time) (started []int64, err error) {
 				// The pool is full: nothing else could start this tick either.
 				return started, nil
 			}
-			s.logSweepRefusal(c.id, err)
+			s.logSweepRefusal("tdd", c.id, err)
 			continue
 		}
 		log.Printf("phaserun: tdd sweep: phase=%d carries no test-first verdict — running the check", c.id)
@@ -121,22 +121,22 @@ func (s *Service) TDDSweep(_ time.Time) (started []int64, err error) {
 	return started, nil
 }
 
-// logSweepRefusal logs a phase the sweep could not check, once per phase and
-// reason: the sweep runs every ten minutes, and the same refusal every tick
-// would bury the log.
-func (s *Service) logSweepRefusal(phaseID int64, err error) {
+// logSweepRefusal logs a phase a sweep (kind "tdd" or "verify") could not act
+// on, once per sweep, phase and reason: the sweeps run every ten minutes, and the
+// same refusal every tick would bury the log.
+func (s *Service) logSweepRefusal(kind string, phaseID int64, err error) {
 	var ref *ReverifyRefusal
 	code := err.Error()
 	if errors.As(err, &ref) {
 		code = ref.Code
 	}
-	key := fmt.Sprintf("%d/%s", phaseID, code)
-	if _, seen := s.tddSweepRefused.LoadOrStore(key, struct{}{}); seen {
+	key := fmt.Sprintf("%s/%d/%s", kind, phaseID, code)
+	if _, seen := s.sweepRefused.LoadOrStore(key, struct{}{}); seen {
 		return
 	}
 	if ref != nil {
-		log.Printf("warning: phaserun: tdd sweep: phase=%d not checked (%s): %s", phaseID, ref.Code, ref.Msg)
+		log.Printf("warning: phaserun: %s sweep: phase=%d not checked (%s): %s", kind, phaseID, ref.Code, ref.Msg)
 		return
 	}
-	log.Printf("warning: phaserun: tdd sweep: phase=%d not checked: %v", phaseID, err)
+	log.Printf("warning: phaserun: %s sweep: phase=%d not checked: %v", kind, phaseID, err)
 }
