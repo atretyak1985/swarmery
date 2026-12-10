@@ -388,7 +388,12 @@ func TestHollowOffIsTodaysVerdict(t *testing.T) {
 
 	unset := hollowCheck(t, f, "", []Suite{goSuite()}, nil, "ok")
 	off := hollowCheck(t, f, "off", []Suite{goSuite()}, nil, "ok")
-	if !unset.Pass || unset.Check != "" || !reflect.DeepEqual(unset, Passed()) {
+	// The red commit and its files are the check's subject (SC ↔ test trace),
+	// carried on every verdict past the history read; the outcome is what has
+	// to equal today's plain pass.
+	plain := unset
+	plain.RedCommit, plain.RedFiles = "", nil
+	if !unset.Pass || unset.Check != "" || !reflect.DeepEqual(plain, Passed()) {
 		t.Fatalf("unset quality: verdict = %+v, want today's plain pass", unset)
 	}
 	if !reflect.DeepEqual(off, unset) {

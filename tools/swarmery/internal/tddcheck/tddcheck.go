@@ -151,6 +151,14 @@ type Verdict struct {
 	// Pattern is the regex or glob a hollow finding matched (or, for no-assert,
 	// looked for and did not find); "" otherwise.
 	Pattern string
+	// RedCommit is the run's first commit and RedFiles the paths it touched,
+	// set on every verdict reached after the history was read — a pass AND
+	// every later failure — and "" / nil before that (no commits, unreadable
+	// history, no suites). Unlike Commit, which names what a FAILED check
+	// judged, these are the check's subject on any outcome: the SC ↔ test
+	// trace (internal/sctrace) reads its tags from exactly this commit.
+	RedCommit string
+	RedFiles  []string
 }
 
 // Passed builds a passing verdict.

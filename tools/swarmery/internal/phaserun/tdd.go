@@ -197,6 +197,9 @@ func (s *Service) tddCheck(phaseID int64, info phaseInfo, startPoint, branch str
 		Quality:  s.qualityLevelOf(phaseID),
 	})
 	s.stampTDD(phaseID, v, s.branchTip(info.RepoRoot, head))
+	// After the stamp, from the same answer: the SC ↔ test trace reads its tags
+	// from the red commit this verdict judged (spectrace.go).
+	s.specTraceTested(phaseID, info, v, suites)
 	if !v.Pass {
 		log.Printf("warning: phaserun: phase=%d test-first check FAILED %s/%s: %s",
 			phaseID, v.Class, v.Check, v.Reason)
