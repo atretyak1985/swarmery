@@ -260,6 +260,10 @@ type Service struct {
 	// what still sees the branch as taken. Lazily initialised; the zero value works.
 	reverifyMu       sync.Mutex
 	reverifyBranches map[string]struct{}
+	// tddSweepRefused is the missing-verdict sweep's once-per-reason log key set
+	// ("<phaseID>/<refusal code>", tdd_sweep.go), held in memory: a restart logs
+	// each refusal once more. The zero value works.
+	tddSweepRefused sync.Map
 	// Actuals records what a finished run actually did — files, lines, cost,
 	// outcome, verdict (internal/actuals, learning-loop phase 12). Called from the
 	// run's exit path AFTER stamp and verifyRun, so the row it reads carries this

@@ -223,6 +223,12 @@ func (s *Service) tddFollowUp(phaseID int64, info phaseInfo, v tddcheck.Verdict,
 		// automatic rounds; the open decision is refreshed with what failed now.
 		s.handOverTDD(phaseID, info, v, round)
 		return false
+	case info.LandingState == landingMerged:
+		// The phase's change request merged: new commits on its run branch land
+		// nowhere, so a fix round would spend an executor session on work that
+		// cannot reach main. The operator gets the decision instead (relaunch /
+		// accept / tdd-off) — a check started by the missing-verdict sweep on a
+		// landed phase is the case this exists for.
 	case v.Verdict == tddcheck.VerdictFail && v.Class == tddcheck.ClassFixable && round < maxAutoTDDRounds:
 		s.setTDDFixRound(phaseID, round+1)
 		return true
