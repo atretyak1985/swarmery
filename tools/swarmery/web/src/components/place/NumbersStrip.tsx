@@ -32,6 +32,10 @@ export interface NumberItem {
   barPercent?: number;
   /** Past its threshold: value, bar and label all turn red. */
   alarm?: boolean;
+  /** Makes the cell a button: the number opens what it counts. */
+  onClick?: () => void;
+  /** The button's accessible name and tooltip; the label alone when absent. */
+  actionLabel?: string;
 }
 
 export function NumbersStrip({ items }: { items: readonly NumberItem[] }): JSX.Element {
@@ -39,24 +43,42 @@ export function NumbersStrip({ items }: { items: readonly NumberItem[] }): JSX.E
     <div className="flex flex-wrap items-end gap-[26px]">
       {items.map((item) => {
         const tone = item.alarm === true ? 'red' : (item.tone ?? 'default');
-        return (
-          <div key={item.label} className="min-w-16" data-alarm={item.alarm === true ? '' : undefined}>
-            <div className={`font-mono text-[17px] leading-none font-medium ${VALUE_TONE[tone]}`}>{item.value}</div>
-            <div
-              className={`mt-1 font-mono text-[9.5px] leading-[normal] tracking-[0.06em] uppercase ${
+        const body = (
+          <>
+            <span className={`block font-mono text-[17px] leading-none font-medium ${VALUE_TONE[tone]}`}>{item.value}</span>
+            <span
+              className={`mt-1 block font-mono text-[9.5px] leading-[normal] tracking-[0.06em] uppercase ${
                 item.alarm === true ? 'text-red' : 'text-ink-faint'
               }`}
             >
               {item.label}
-            </div>
+            </span>
             {item.barPercent !== undefined && (
-              <div className="mt-[5px] h-[3px] w-16 overflow-hidden rounded-[2px] bg-line">
-                <div
-                  className={`h-full ${BAR_TONE[tone]}`}
+              <span className="mt-[5px] block h-[3px] w-16 overflow-hidden rounded-[2px] bg-line">
+                <span
+                  className={`block h-full ${BAR_TONE[tone]}`}
                   style={{ width: `${String(Math.min(Math.max(item.barPercent, 0), 100))}%` }}
                 />
-              </div>
+              </span>
             )}
+          </>
+        );
+        const alarm = item.alarm === true ? '' : undefined;
+        return item.onClick !== undefined ? (
+          <button
+            key={item.label}
+            type="button"
+            onClick={item.onClick}
+            aria-label={item.actionLabel ?? item.label}
+            data-tip={item.actionLabel}
+            data-alarm={alarm}
+            className="min-w-16 cursor-pointer text-left underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-brand"
+          >
+            {body}
+          </button>
+        ) : (
+          <div key={item.label} className="min-w-16" data-alarm={alarm}>
+            {body}
           </div>
         );
       })}
