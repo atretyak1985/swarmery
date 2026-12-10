@@ -19,10 +19,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasestate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
 // needsYouPhaseKind is the one phase kind of the queue.
@@ -66,6 +68,12 @@ type needsYouPhase struct {
 	PhaseID        int64  `json:"phaseId"`
 	Seq            int    `json:"seq"`
 	Name           string `json:"name"`
+	// UndeclaredDecisions counts what the reviewer found the change deciding
+	// that the doc does not state and the executor did not declare
+	// (wsingest.DocDecisions; proportional quality gates, phase 12). The land
+	// card says so in one line; it never holds the phase. 0 when the doc is
+	// unreadable or carries no reviewer list (always, below quality standard).
+	UndeclaredDecisions int `json:"undeclaredDecisions,omitempty"`
 }
 
 // needsYouLanded answers phasestate's already-landed fact for the queue: whether
@@ -106,7 +114,8 @@ func landedFor(db *sql.DB, phaseID int64, branch string) bool {
 // SQL, decides; a merged phase is done by definition and skipped.
 func queryNeedsYouPhaseStates(db *sql.DB, scope string, projArgs []any) ([]needsYouItem, error) {
 	q := `SELECT e.id, e.seq, e.name, t.id, COALESCE(t.external_id, ''), COALESCE(t.title, ''), p.slug,
-		       COALESCE(NULLIF(e.run_ended_at, ''), NULLIF(e.doc_updated_at, ''), t.started_at, t.created_at)
+		       COALESCE(NULLIF(e.run_ended_at, ''), NULLIF(e.doc_updated_at, ''), t.started_at, t.created_at),
+		       COALESCE(e.doc_path, '')
 		FROM epic_phases e
 		JOIN tasks t ON t.id = e.workspace_task_id
 		JOIN projects p ON p.id = t.project_id
@@ -129,12 +138,13 @@ func queryNeedsYouPhaseStates(db *sql.DB, scope string, projArgs []any) ([]needs
 		ph       needsYouPhase
 		slug     string
 		fallback string
+		docPath  string
 	}
 	var cands []candidate
 	for rows.Next() {
 		var c candidate
 		if err := rows.Scan(&c.ph.PhaseID, &c.ph.Seq, &c.ph.Name, &c.ph.TaskID, &c.ph.PlanExternalID,
-			&c.ph.PlanTitle, &c.slug, &c.fallback); err != nil {
+			&c.ph.PlanTitle, &c.slug, &c.fallback, &c.docPath); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -166,6 +176,7 @@ func queryNeedsYouPhaseStates(db *sql.DB, scope string, projArgs []any) ([]needs
 			continue
 		}
 		ph := c.ph
+		ph.UndeclaredDecisions = undeclaredDecisionCount(c.docPath)
 		it := needsYouItem{
 			Kind:          needsYouPhaseKind,
 			SessionName:   phaseItemTitle(ph),
@@ -182,6 +193,20 @@ func queryNeedsYouPhaseStates(db *sql.DB, scope string, projArgs []any) ([]needs
 		out = append(out, it)
 	}
 	return out, nil
+}
+
+// undeclaredDecisionCount is how many of the reviewers' implicit decisions the
+// doc at docPath leaves undeclared; 0 when it cannot be read.
+func undeclaredDecisionCount(docPath string) int {
+	if docPath == "" {
+		return 0
+	}
+	b, err := os.ReadFile(docPath)
+	if err != nil {
+		return 0
+	}
+	_, undeclared := wsingest.DocDecisions(string(b))
+	return len(undeclared)
 }
 
 // phaseWaits reports whether a phase item's action cannot be taken yet (a PR

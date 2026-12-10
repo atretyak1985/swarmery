@@ -299,6 +299,14 @@ type epicPhaseDTO struct {
 	// (migration 0123, review_findings.go), oldest round first, each with its
 	// findings. Never null; empty for a phase whose doc carries no block.
 	ReviewBlocks []reviewBlockDTO `json:"reviewBlocks"`
+	// DeclaredDecisions are the Completion Report's `**Decisions not in the doc**`
+	// lines; UndeclaredDecisions the reviewers' `implicit_decisions` none of them
+	// covers (same file, ±wsingest.DecisionMatchLines lines). Both from quality
+	// standard up (proportional quality gates, phase 12), empty at off. Advice
+	// only: nothing in CompletionState or the review verdict consults them.
+	// Never null.
+	DeclaredDecisions   []implicitDecisionDTO `json:"declaredDecisions"`
+	UndeclaredDecisions []implicitDecisionDTO `json:"undeclaredDecisions"`
 	// LegacyReview (D21): the phase was Done before review findings existed and
 	// carries no block — a badge, never a blocker.
 	LegacyReview bool `json:"legacyReview"`
@@ -323,6 +331,31 @@ type epicPhaseDTO struct {
 	// pool last granted the phase's run (shared-resource-pool plan, Phase 8).
 	// Always an object; each field is null when there is nothing to show.
 	Resources phaseResourcesDTO `json:"resources"`
+}
+
+// implicitDecisionDTO is one behaviour the phase doc did not specify: declared by
+// the executor or found by the reviewer. File is "" and Line 0 when not given.
+type implicitDecisionDTO struct {
+	What string `json:"what"`
+	File string `json:"file"`
+	Line int    `json:"line"`
+}
+
+// phaseDecisions is the phase's two decision lists at level: both empty (never
+// null) below standard.
+func phaseDecisions(docBody string, level quality.Level) (declared, undeclared []implicitDecisionDTO) {
+	declared, undeclared = []implicitDecisionDTO{}, []implicitDecisionDTO{}
+	if !quality.AtLeast(level, quality.Standard) {
+		return declared, undeclared
+	}
+	ds, us := wsingest.DocDecisions(docBody)
+	for _, d := range ds {
+		declared = append(declared, implicitDecisionDTO{What: d.What, File: d.File, Line: d.Line})
+	}
+	for _, u := range us {
+		undeclared = append(undeclared, implicitDecisionDTO{What: u.What, File: u.File, Line: u.Line})
+	}
+	return declared, undeclared
 }
 
 // phaseResourcesDTO: what a phase asks of the resource pool and what it got.
@@ -1216,6 +1249,10 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			Disabled: quality.GatesDisabled(),
 		})
 		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintPlanQuality(docBody, qres.Level)...)
+		// The report's `**Decisions not in the doc**` field, asked for at the same
+		// level, and the two decision lists it is matched into.
+		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintReportDecisions(docBody, qres.Level)...)
+		phases[i].DeclaredDecisions, phases[i].UndeclaredDecisions = phaseDecisions(docBody, qres.Level)
 		phases[i].Surprise = surprises[phases[i].ID]
 		phases[i].Reopens = reopens[phases[i].ID]
 		if phases[i].Reopens == nil {
