@@ -188,10 +188,10 @@ describe('Health', () => {
     expect(await screen.findByRole('rowheader', { name: 'reopened phases' })).toBeTruthy();
   });
 
-  it('opens the Advisor group from ?tab=advisor: seven groups, one open, one range', async () => {
+  it('opens the Advisor group from ?tab=advisor: eight groups, one open, one range', async () => {
     renderAt('/health?tab=advisor');
     const list = within(screen.getByRole('region', { name: 'Health' }));
-    expect(list.getAllByRole('tab')).toHaveLength(7);
+    expect(list.getAllByRole('tab')).toHaveLength(8);
     expect(list.getAllByRole('tab', { selected: true })).toHaveLength(1);
     expect(groupHeader('Advisor').getAttribute('aria-selected')).toBe('true');
     expect(groupHeader('Overview').getAttribute('aria-selected')).toBe('false');

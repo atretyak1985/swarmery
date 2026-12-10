@@ -42,6 +42,7 @@ import { useTriageRun } from '../inbox/useTriageRun';
 import { FrictionTriageStrip } from './FrictionTriageStrip';
 import { AgentDetail, DeniedDetail, ErrorDetail, FleetDetail, RecDetail, RemovableDetail } from './HealthOverview';
 import { PhaseRunsTab } from './PhaseRunsTab';
+import { ResourcesTab } from './ResourcesTab';
 import {
   DEFAULT_DAYS,
   HEALTH_PRESETS,
@@ -300,6 +301,12 @@ export function Health(): JSX.Element {
         return (
           <PageDetail kind={t`health · phase runs`} meta={windowLabel} title={t`How plan-phase runs ended.`}>
             <PhaseRunsTab from={range.from} to={range.to} />
+          </PageDetail>
+        );
+      case 'resources':
+        return (
+          <PageDetail kind={t`health · resources`} meta={windowLabel} title={t`How much of the machine Swarmery uses, and who else is on it.`}>
+            <ResourcesTab />
           </PageDetail>
         );
       case 'advisor': {
