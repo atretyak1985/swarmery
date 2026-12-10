@@ -88,7 +88,8 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
   useEffect(() => {
     if (!epicScopeReady) return;
     let live = true;
-    fetchEpics(projectId ?? undefined)
+    // No completion reports: Today never renders them, and they are most of the bytes.
+    fetchEpics(projectId ?? undefined, { reportsFor: [] })
       .then((e) => {
         if (live) setEpics(e);
       })

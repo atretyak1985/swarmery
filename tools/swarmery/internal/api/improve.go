@@ -334,7 +334,7 @@ func (h *Handler) listProposals(w http.ResponseWriter, r *http.Request) {
 	}
 	q += ` ORDER BY id DESC`
 
-	rows, err := h.DB.Query(q, args...)
+	rows, err := h.rdb().Query(q, args...)
 	if err != nil {
 		writeErr(w, err)
 		return

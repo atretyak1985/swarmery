@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -812,6 +813,56 @@ func TestListEpics_ClosureGate(t *testing.T) {
 	}
 	if epics[0].Status != "done" {
 		t.Errorf("plan status = %q, want done", epics[0].Status)
+	}
+}
+
+// reportsFor trims the completion reports — the bulk of the list — to the plans
+// it names, flags the rest reportsOmitted, and never changes what the reports
+// decide (completion state, plan status are computed before the trim).
+func TestListEpics_ReportsFor(t *testing.T) {
+	srv, db, taskID, _ := epicFixture(t)
+	if _, err := db.Exec(`UPDATE epic_phases SET checkboxes_done = checkboxes_total, verify_mode='off',
+		run_ended_at='2026-08-24T10:00:00Z', completion_report='Shipped it; make test green.'
+		WHERE workspace_task_id=?`, taskID); err != nil {
+		t.Fatal(err)
+	}
+	var full []epicDTO
+	getJSON(t, srv.URL+"/api/epics", &full)
+	if len(full) == 0 || full[0].ReportsOmitted || full[0].Phases[0].CompletionReport == nil {
+		t.Fatalf("no reportsFor must keep every report (the original contract): %+v", full)
+	}
+	ext := full[0].ExternalID
+
+	cases := []struct {
+		name     string
+		query    string
+		wantKept bool
+	}{
+		{"empty keeps none", "?reportsFor=", false},
+		{"other plan", "?reportsFor=some-other-plan", false},
+		{"by externalId", "?reportsFor=" + ext, true},
+		{"by task id among others", "?reportsFor=x," + strconv.FormatInt(taskID, 10), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []epicDTO
+			getJSON(t, srv.URL+"/api/epics"+tc.query, &got)
+			if got[0].ReportsOmitted == tc.wantKept {
+				t.Fatalf("reportsOmitted = %v, want %v", got[0].ReportsOmitted, !tc.wantKept)
+			}
+			for i, p := range got[0].Phases {
+				if (p.CompletionReport != nil) != tc.wantKept {
+					t.Errorf("phase %d report kept = %v, want %v", p.Seq, p.CompletionReport != nil, tc.wantKept)
+				}
+				if p.CompletionState != full[0].Phases[i].CompletionState {
+					t.Errorf("phase %d completionState = %q, want %q — trimming must not regate",
+						p.Seq, p.CompletionState, full[0].Phases[i].CompletionState)
+				}
+			}
+			if got[0].Status != full[0].Status {
+				t.Errorf("status = %q, want %q", got[0].Status, full[0].Status)
+			}
+		})
 	}
 }
 

@@ -476,7 +476,7 @@ export function PhaseDetailPanel({
         <div className="space-y-5">
           <ForecastStory phase={phase} />
           {phase.surprise == null && <ForecastSection phase={phase} />}
-          <PhaseSummary taskId={epic.taskId} phase={phase} doc={doc} />
+          <PhaseSummary taskId={epic.taskId} phase={phase} doc={doc} reportsPending={epic.reportsOmitted === true} />
         </div>
       ) : activeTab === 'plain' ? (
         doc === null ? (
@@ -597,10 +597,14 @@ function PhaseSummary({
   taskId,
   phase,
   doc,
+  reportsPending,
 }: {
   taskId: number;
   phase: EpicPhase;
   doc: string | null;
+  /** The list came without this plan's reports (they are fetched for the open
+   * plan only) — null does not yet mean "none written". */
+  reportsPending: boolean;
 }): JSX.Element {
   const { t } = useLingui();
   const checks = useMemo(() => (doc !== null ? extractChecks(doc) : []), [doc]);
@@ -610,7 +614,7 @@ function PhaseSummary({
     [doc],
   );
 
-  if (doc === null) return <Loading label={t`summary…`} />;
+  if (doc === null || reportsPending) return <Loading label={t`summary…`} />;
 
   const done = checks.filter((c) => c.done).length;
   const total = checks.length;

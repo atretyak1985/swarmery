@@ -561,7 +561,7 @@ one of exactly three ways:
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/epics` | List plans with their phases and rollup |
+| `GET /api/epics` | List plans with their phases and rollup; `?reportsFor=<externalId,…>` keeps completion reports only for the named plans (empty keeps none) and marks the rest `reportsOmitted` |
 | `GET`/`PUT`/`PATCH` `/api/epics/{taskId}/docs` | Read, save, or tick one checkbox in a plan document |
 | `POST /api/epics/{taskId}/run` | Run the whole plan (`{agent, mode}`) |
 | `POST /api/epics/{taskId}/phases/{phaseId}/run` | Run one phase |

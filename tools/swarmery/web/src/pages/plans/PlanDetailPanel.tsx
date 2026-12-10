@@ -429,7 +429,9 @@ function PlanSummary({
     };
   }, [epic.taskId, epic.hasSummary, epic.phases]);
 
-  if (docs === null) return <Loading label={t`summary…`} />;
+  // reportsOmitted: this plan's reports are still on their way (the list sends
+  // them for the open plan only) — null must not read as "none written" yet.
+  if (docs === null || epic.reportsOmitted === true) return <Loading label={t`summary…`} />;
 
   return (
     <div className="space-y-4">

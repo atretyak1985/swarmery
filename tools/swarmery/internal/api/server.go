@@ -170,7 +170,7 @@ func NewServer(db *sql.DB, watching bool) (http.Handler, error) {
 	// daemon — a request must name it in Host — is simpler to reason about
 	// than a public shell whose every fetch then fails.
 	mux.Handle("/", requireLocalHost(spaHandler(dist)))
-	return securityHeaders(mux), nil
+	return securityHeaders(gzipJSON(mux)), nil
 }
 
 // spaHandler serves static files from the embedded dist, falling back to

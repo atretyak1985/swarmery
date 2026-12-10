@@ -77,6 +77,14 @@ func TestHotGetsServeWhileWriterHeld(t *testing.T) {
 		// event — on the writer it queued behind ingest for seconds.
 		"/api/epics",
 		fmt.Sprintf("/api/epics?projectId=%d", projectID),
+		// The dashboard shell polls these on every page; measured live at
+		// 2–24 s each while ingest held the writer, and with six browser
+		// connections per origin they starved every other request.
+		"/api/accounts",
+		"/api/needs-you",
+		"/api/alerts",
+		"/api/lessons?status=candidate",
+		"/api/retro/proposals?status=proposed,needs_target",
 	} {
 		start := time.Now()
 		resp, err := client.Get(srv.URL + p)
