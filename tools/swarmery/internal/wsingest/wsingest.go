@@ -135,13 +135,19 @@ func New(db *sql.DB, cfg Config) *Scanner {
 // errors are logged, never fatal — the loop always keeps ticking (pattern:
 // internal/sysscan).
 func (s *Scanner) Run(ctx context.Context) error {
+	// The pass time is logged because the loop is serial: a doc change that lands
+	// while a pass runs waits for it to end, then for a whole new pass, so the
+	// index lags the doc by up to two of these. Without the number a slow pass
+	// looks like a missed fsnotify event.
 	scan := func() {
+		start := time.Now()
 		stats, err := s.Scan()
+		took := time.Since(start).Round(time.Millisecond)
 		if err != nil {
-			log.Printf("error: wsingest scan: %v", err)
+			log.Printf("error: wsingest scan (after %s): %v", took, err)
 			return
 		}
-		log.Printf("wsingest: %s", stats)
+		log.Printf("wsingest: %s took=%s", stats, took)
 	}
 
 	// Before the first pass, once per daemon start: fold the lesson titles that
