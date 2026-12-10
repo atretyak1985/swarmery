@@ -519,6 +519,45 @@ type epicDTO struct {
 	// two pages, and the chip is what makes that navigable instead of a coincidence
 	// of names.
 	CardExternalID *string `json:"cardExternalId"`
+	// ReportsOmitted is true when the request's reportsFor named other plans:
+	// every phase's completionReport is null here because it was left out, not
+	// because the phase has none. Clients must not read null as "no report".
+	ReportsOmitted bool `json:"reportsOmitted,omitempty"`
+}
+
+// reportsFilter is the parsed reportsFor query parameter of GET /api/epics.
+//
+// The completion reports are most of the list's bytes (~65% on a real
+// workspace) and only the plan open on the Plans page renders them, so the page
+// asks for that one plan's reports. Absent → every plan keeps its reports (the
+// original contract, for the CLI and any other caller). Present → only the
+// named plans keep them; an empty value keeps none. A name is an externalId or
+// a numeric task id.
+type reportsFilter struct {
+	active bool
+	keep   map[string]bool
+}
+
+func parseReportsFilter(r *http.Request) reportsFilter {
+	q := r.URL.Query()
+	if !q.Has("reportsFor") {
+		return reportsFilter{}
+	}
+	f := reportsFilter{active: true, keep: map[string]bool{}}
+	for _, v := range strings.Split(q.Get("reportsFor"), ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			f.keep[v] = true
+		}
+	}
+	return f
+}
+
+// omit reports whether this epic's completion reports are left out.
+func (f reportsFilter) omit(e *epicDTO) bool {
+	if !f.active {
+		return false
+	}
+	return !f.keep[e.ExternalID] && !f.keep[strconv.FormatInt(e.TaskID, 10)]
 }
 
 // linkedSessionDTO is one task_sessions row joined to its session, as the Plans
@@ -652,6 +691,7 @@ func (h *Handler) listEpics(w http.ResponseWriter, r *http.Request) {
 		args = append(args, pid)
 	}
 	q += ` ORDER BY t.started_at DESC, t.id DESC`
+	reports := parseReportsFilter(r)
 
 	rows, err := h.rdb().Query(q, args...)
 	if err != nil {
@@ -719,6 +759,12 @@ func (h *Handler) listEpics(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		applyExecutorState(phases, out[i].PlanRun)
+		if reports.omit(&out[i]) {
+			for j := range phases {
+				phases[j].CompletionReport = nil
+			}
+			out[i].ReportsOmitted = true
+		}
 		out[i].Phases = phases
 		out[i].Rollup = rollup
 		out[i].Spec = buildEpicSpec(specCriteria[out[i].TaskID], covers)

@@ -127,7 +127,7 @@ const needsYouSessionCols = `
 	p.slug, s.term_focus_url`
 
 func (h *Handler) needsYou(w http.ResponseWriter, r *http.Request) {
-	items, err := collectNeedsYou(h.DB, r, time.Now().UTC())
+	items, err := collectNeedsYou(h.rdb(), r, time.Now().UTC())
 	if err != nil {
 		writeErr(w, err)
 		return

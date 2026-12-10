@@ -332,7 +332,7 @@ func (h *Handler) bindingsByAccount() (bindingView, error) {
 // there is indistinguishable from a real one by content.
 func (h *Handler) discoverBindingView() (bindingView, error) {
 	v := bindingView{indexed: map[string][]string{}, unindexed: map[string][]string{}, ignored: []ignoredBindingDTO{}}
-	rows, err := h.DB.Query(`SELECT path FROM projects WHERE archived = 0 ORDER BY path`)
+	rows, err := h.rdb().Query(`SELECT path FROM projects WHERE archived = 0 ORDER BY path`)
 	if err != nil {
 		return v, err
 	}
@@ -505,7 +505,7 @@ func (h *Handler) listAccounts(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	runnable, err := store.AllAccountRunnable(h.DB)
+	runnable, err := store.AllAccountRunnable(h.rdb())
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -556,7 +556,7 @@ func (h *Handler) createAccount(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	runnable, err := store.AllAccountRunnable(h.DB)
+	runnable, err := store.AllAccountRunnable(h.rdb())
 	if err != nil {
 		writeErr(w, err)
 		return

@@ -5258,6 +5258,10 @@ export interface Epic {
   /** Set when this plan is a MICRO-PLAN: the external id of the board card whose
    * dispatch materialized it. The two are one unit of work seen from two pages. */
   cardExternalId: string | null;
+  /** True when the request's `reportsFor` left this plan's completion reports
+   * out: every phase's `completionReport` is null because it was not sent, NOT
+   * because the phase has none. Absent on a full response. */
+  reportsOmitted?: boolean;
   /** Every session task_sessions attaches to this plan: the daemon's own runs
    * (explicit) and the interactive sessions inferred from the plan files they
    * edited (heuristic). Never null — [] means nothing has worked on this plan,

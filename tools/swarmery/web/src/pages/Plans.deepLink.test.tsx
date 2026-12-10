@@ -499,8 +499,11 @@ describe('SC-4 — every click is one history entry; Back retraces them', () => 
     await back(r);
     await back(r);
     await settled(r, `${BASE}/${B.externalId}`);
-    // One fetch for the whole sequence: a remount would refetch the epics.
-    expect(epicFetches).toBe(1);
+    // One fetch per plan opened — the list carries the open plan's completion
+    // reports only, so /plans, its correction to Alpha, and Beta each ask once —
+    // and none for the phase, tab and Back moves inside Beta: a remount would
+    // refetch the epics there.
+    expect(epicFetches).toBe(3);
   });
 });
 

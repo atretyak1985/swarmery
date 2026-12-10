@@ -2618,11 +2618,20 @@ export async function runRoutine(id: string): Promise<{ status: string }> {
 
 // ── Epics (fusion phase 10) ─────────────────────────────────────────────────
 
-/** GET /api/epics?projectId= — epics (workspace plans) with phases + rollups. */
-export function fetchEpics(projectId?: number): Promise<Epic[]> {
+/**
+ * GET /api/epics?projectId=&reportsFor= — epics (workspace plans) with phases + rollups.
+ *
+ * `reportsFor` trims the phase completion reports (most of the payload) to the
+ * plans it names, by externalId or task id; `[]` keeps none. Omitted keeps
+ * every report. A trimmed plan comes back with `reportsOmitted: true`.
+ */
+export function fetchEpics(projectId?: number, opts: { reportsFor?: readonly string[] } = {}): Promise<Epic[]> {
   if (MOCK) return mockApi.epics(projectId);
-  const qs = projectId !== undefined ? `?projectId=${String(projectId)}` : '';
-  return get(`/api/epics${qs}`);
+  const q = new URLSearchParams();
+  if (projectId !== undefined) q.set('projectId', String(projectId));
+  if (opts.reportsFor !== undefined) q.set('reportsFor', opts.reportsFor.join(','));
+  const qs = q.toString();
+  return get(`/api/epics${qs === '' ? '' : `?${qs}`}`);
 }
 
 export type EpicLifecycleAction = 'pause' | 'resume' | 'archive' | 'restore';

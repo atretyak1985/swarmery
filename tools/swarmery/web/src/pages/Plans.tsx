@@ -45,6 +45,7 @@ import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { useProjectVcs } from '../lib/useProjectVcs';
 import { useLiveUpdates } from '../lib/ws';
 import { useProjectWorkspace } from '../workspace/ProjectContext';
+import { carryReports } from './plans/carryReports';
 import { EpicDetail } from './plans/EpicDetail';
 import { PHASE_RUN_EFFORT_KEY, PHASE_RUN_MODEL_KEY, type PhaseRunEffort, type PhaseRunModel, readStoredPhaseRunEffort, readStoredPhaseRunModel } from './plans/PhaseRunPickers';
 import { PlanList } from './plans/PlanList';
@@ -145,27 +146,61 @@ export function Plans(): JSX.Element {
     else if (navType !== 'REPLACE') setNotice(null);
   }, [stateNotice, navType]);
 
-  const reload = useCallback((): void => {
-    fetchingFor.current = projectId;
-    if (projectId === null) {
+  // The plan whose completion reports the page renders: the one the URL names.
+  // Every other plan's reports are left out of the list — they were ~65% of a
+  // multi-megabyte response re-fetched on every plan or task event.
+  const reportsFor = route.plan;
+  // What the next fetch asks for. Written by the effect below before it calls
+  // reload, so a reload fired by a WS frame or the poll asks the same thing.
+  const fetchKey = useRef<{ projectId: number | null; reportsFor: string | null }>({
+    projectId,
+    reportsFor,
+  });
+  // At most one list fetch in flight. Signals that arrive meanwhile (a burst of
+  // task_updated frames, the 5s poll, a selection change) collapse into ONE
+  // trailing fetch with the latest key. Before this every signal started its own
+  // fetch, and a slow daemon stacked a dozen of them over each other.
+  const inFlight = useRef(false);
+  const fetchAgain = useRef(false);
+
+  const reload = useCallback(function run(): void {
+    if (inFlight.current) {
+      fetchAgain.current = true;
+      return;
+    }
+    const { projectId: pid, reportsFor: plan } = fetchKey.current;
+    fetchingFor.current = pid;
+    if (pid === null) {
       setLoaded({ projectId: null, rows: [] });
       return;
     }
-    fetchEpics(projectId)
+    inFlight.current = true;
+    fetchEpics(pid, { reportsFor: plan === null ? [] : [plan] })
       .then((rows) => {
-        if (fetchingFor.current !== projectId) return;
-        setLoaded({ projectId, rows });
+        if (fetchingFor.current !== pid) return;
+        setLoaded((prev) => ({
+          projectId: pid,
+          rows: carryReports(prev !== null && prev.projectId === pid ? prev.rows : null, rows),
+        }));
         setError(null);
       })
       .catch((e: unknown) => {
-        if (fetchingFor.current !== projectId) return;
+        if (fetchingFor.current !== pid) return;
         setError(e instanceof Error ? e.message : String(e));
+      })
+      .finally(() => {
+        inFlight.current = false;
+        if (fetchAgain.current) {
+          fetchAgain.current = false;
+          run();
+        }
       });
-  }, [projectId]);
+  }, []);
 
   useEffect(() => {
+    fetchKey.current = { projectId, reportsFor };
     reload();
-  }, [reload]);
+  }, [projectId, reportsFor, reload]);
 
   // A board task changing (activation, a move to done) can change a phase's
   // gate, and plan_updated fires on checkbox flips / lifecycle transitions —
@@ -194,7 +229,10 @@ export function Plans(): JSX.Element {
   );
   useEffect(() => {
     if (!anyRunning) return;
-    const id = setInterval(reload, 5000);
+    // A hidden tab skips the safety-net poll; plan_updated frames still refresh it.
+    const id = setInterval(() => {
+      if (document.visibilityState !== 'hidden') reload();
+    }, 5000);
     return () => {
       clearInterval(id);
     };

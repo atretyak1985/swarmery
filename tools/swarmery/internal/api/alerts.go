@@ -100,7 +100,7 @@ func (h *Handler) listAlerts(w http.ResponseWriter, _ *http.Request) {
 	for i, rule := range AlertRules {
 		args[i] = rule
 	}
-	rows, err := h.DB.Query(`
+	rows, err := h.rdb().Query(`
 		SELECT id, rule, target, severity, message, detected_at
 		  FROM config_lint_findings
 		 WHERE resolved_at IS NULL
