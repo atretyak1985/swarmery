@@ -428,18 +428,32 @@ func VisibleSkills(db *sql.DB, projectID int64, plugins map[string]bool) ([]Skil
 	return out, rows.Err()
 }
 
+// observedMCPToolsQuery is a range seek on idx_events_tool_name (migration
+// 0145), not a LIKE: with no index on tool_name, `tool_name LIKE 'mcp\_\_%'
+// ESCAPE '\'` planned as a nested loop over every session — SEARCH events
+// USING INDEX idx_events_session once per session row, testing the LIKE on
+// whatever that seek touched — rather than going straight to the handful of
+// mcp__-prefixed rows. This runs once per project on every sysscan.Lint tick
+// (internal/sysscan/harnesslint.go lintAlwaysOnBudget), and profiled at
+// ~67-76% cumulative CPU share on the live-sized copy
+// (phase-1-profile-after.txt, pre-fix). "mcp_\x60" is the exclusive upper
+// bound for the "mcp__" prefix (second '_' = 0x5F incremented to '`' = 0x60),
+// equivalent to the escaped LIKE under BINARY collation but reachable as an
+// index range.
+const observedMCPToolsQuery = `
+	SELECT e.tool_name, MAX(s.project_id = ?)
+	  FROM events e JOIN sessions s ON s.id = e.session_id
+	 WHERE e.tool_name >= 'mcp__' AND e.tool_name < 'mcp_` + "\x60" + `' AND e.ts >= ?
+	 GROUP BY e.tool_name
+	 ORDER BY e.tool_name`
+
 // ObservedMCPTools lists the distinct MCP tools seen in tool calls since the
 // window start that a session of the project can be shown: every tool its own
 // sessions called (whatever server it came from — plugin and claude.ai servers
 // are in no local file), plus every tool of a server configured for it that was
 // called anywhere. Names only (Schema nil): see MCPTool.
 func ObservedMCPTools(db *sql.DB, projectID int64, servers []mcpcfg.ConfiguredServer, since time.Time) ([]MCPTool, error) {
-	rows, err := db.Query(`
-		SELECT e.tool_name, MAX(s.project_id = ?)
-		  FROM events e JOIN sessions s ON s.id = e.session_id
-		 WHERE e.ts >= ? AND e.tool_name LIKE 'mcp\_\_%' ESCAPE '\'
-		 GROUP BY e.tool_name
-		 ORDER BY e.tool_name`, projectID, since.UTC().Format("2006-01-02T15:04:05"))
+	rows, err := db.Query(observedMCPToolsQuery, projectID, since.UTC().Format("2006-01-02T15:04:05"))
 	if err != nil {
 		return nil, err
 	}

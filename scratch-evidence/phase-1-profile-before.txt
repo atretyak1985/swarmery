@@ -1,0 +1,51 @@
+Fetching profile over HTTP from http://127.0.0.1:6061/debug/pprof/profile?seconds=120
+Please wait... (2m0s)
+Saved profile in /Users/andriytretiak/pprof/pprof.swarmery.samples.cpu.001.pb.gz
+File: swarmery
+Type: cpu
+Time: 2026-12-09 23:30:21 EET
+Duration: 120.02s, Total samples = 69.05s (57.53%)
+Showing nodes accounting for 61.32s, 88.81% of 69.05s total
+Dropped 1221 nodes (cum <= 0.35s)
+Showing top 40 nodes out of 205
+      flat  flat%   sum%        cum   cum%
+    51.80s 75.02% 75.02%     51.81s 75.03%  syscall.rawsyscalln
+     1.43s  2.07% 77.09%      1.43s  2.07%  runtime.pthread_cond_wait
+     1.27s  1.84% 78.93%      1.27s  1.84%  modernc.org/sqlite/lib._pcache1PinPage (inline)
+     1.12s  1.62% 80.55%     47.17s 68.31%  modernc.org/sqlite/lib._sqlite3VdbeExec
+     1.02s  1.48% 82.03%      1.02s  1.48%  runtime.memclrNoHeapPointers
+     0.58s  0.84% 82.87%      0.63s  0.91%  runtime.tryDeferToSpanScan
+     0.57s  0.83% 83.69%      1.29s  1.87%  regexp.(*Regexp).tryBacktrack
+     0.56s  0.81% 84.50%      0.56s  0.81%  runtime.pthread_cond_signal
+     0.43s  0.62% 85.13%      0.43s  0.62%  runtime.usleep
+     0.42s  0.61% 85.73%      0.49s  0.71%  modernc.org/memory.(*Allocator).UintptrMalloc
+     0.39s  0.56% 86.30%      0.40s  0.58%  regexp/syntax.(*Inst).MatchRunePos
+     0.30s  0.43% 86.73%     40.79s 59.07%  modernc.org/sqlite/lib._sqlite3BtreeTableMoveto
+     0.25s  0.36% 87.10%      0.39s  0.56%  modernc.org/sqlite/lib._sqlite3VarintValue
+     0.14s   0.2% 87.30%      0.63s  0.91%  modernc.org/sqlite/lib._sqlite3MemMalloc
+     0.14s   0.2% 87.50%      0.52s  0.75%  runtime.scanObject
+     0.09s  0.13% 87.63%     41.71s 60.41%  modernc.org/sqlite/lib._getAndInitPage
+     0.09s  0.13% 87.76%      0.35s  0.51%  runtime.scanObjectsSmall
+     0.08s  0.12% 87.88%      1.56s  2.26%  regexp.(*Regexp).backtrack
+     0.07s   0.1% 87.98%      2.06s  2.98%  modernc.org/sqlite/lib._pcache1FetchNoMutex
+     0.06s 0.087% 88.07%      0.71s  1.03%  modernc.org/sqlite/lib._balance_nonroot
+     0.05s 0.072% 88.14%      0.48s   0.7%  modernc.org/sqlite/lib._moveToRoot
+     0.04s 0.058% 88.20%      0.37s  0.54%  github.com/atretyak1985/swarmery/tools/swarmery/internal/surprise.normArea
+     0.04s 0.058% 88.25%     39.48s 57.18%  modernc.org/libc.Xpread
+     0.04s 0.058% 88.31%      2.28s  3.30%  modernc.org/sqlite/lib._pcache1Fetch
+     0.04s 0.058% 88.37%      1.65s  2.39%  regexp.(*Regexp).replaceAll
+     0.04s 0.058% 88.43%      1.51s  2.19%  runtime.mallocgc
+     0.03s 0.043% 88.47%     39.44s 57.12%  golang.org/x/sys/unix.pread
+     0.03s 0.043% 88.52%     42.15s 61.04%  modernc.org/sqlite/lib._getPageNormal
+     0.03s 0.043% 88.56%      0.94s  1.36%  modernc.org/sqlite/lib._sqlite3BtreeInsert
+     0.03s 0.043% 88.60%     12.07s 17.48%  modernc.org/sqlite/lib._sqlite3BtreeNext
+     0.02s 0.029% 88.63%     39.50s 57.20%  modernc.org/sqlite/lib._seekAndRead
+     0.02s 0.029% 88.66%     39.41s 57.07%  modernc.org/sqlite/lib._sqlite3VdbeFinishMoveto
+     0.02s 0.029% 88.69%      0.36s  0.52%  modernc.org/sqlite/lib._yy_reduce
+     0.02s 0.029% 88.72%      0.42s  0.61%  regexp/syntax.(*Inst).MatchRune (inline)
+     0.01s 0.014% 88.73%      0.40s  0.58%  encoding/json/v2.makeMapArshaler.func3
+     0.01s 0.014% 88.75%     17.34s 25.11%  github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest.(*Scanner).Scan
+     0.01s 0.014% 88.76%      0.77s  1.12%  modernc.org/sqlite/lib._balance
+     0.01s 0.014% 88.78%     10.94s 15.84%  modernc.org/sqlite/lib._btreeNext
+     0.01s 0.014% 88.79%      1.87s  2.71%  modernc.org/sqlite/lib._pcache1FetchStage2
+     0.01s 0.014% 88.81%      2.24s  3.24%  modernc.org/sqlite/lib._pcache1FetchWithMutex

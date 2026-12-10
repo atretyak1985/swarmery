@@ -1,0 +1,51 @@
+Fetching profile over HTTP from http://127.0.0.1:6064/debug/pprof/profile?seconds=120
+Please wait... (2m0s)
+Saved profile in /Users/andriytretiak/pprof/pprof.swarmery.samples.cpu.005.pb.gz
+File: swarmery
+Type: cpu
+Time: 2026-12-09 23:56:21 EET
+Duration: 120.12s, Total samples = 8.31s ( 6.92%)
+Showing nodes accounting for 7.59s, 91.34% of 8.31s total
+Dropped 388 nodes (cum <= 0.04s)
+Showing top 40 nodes out of 266
+      flat  flat%   sum%        cum   cum%
+     6.42s 77.26% 77.26%      6.42s 77.26%  syscall.rawsyscalln
+     0.24s  2.89% 80.14%      0.24s  2.89%  runtime.pthread_cond_signal
+     0.17s  2.05% 82.19%      5.94s 71.48%  modernc.org/sqlite/lib._sqlite3VdbeExec
+     0.15s  1.81% 84.00%      0.15s  1.81%  runtime.pthread_cond_wait
+     0.10s  1.20% 85.20%      0.10s  1.20%  runtime.pthread_kill
+     0.07s  0.84% 86.04%      0.07s  0.84%  runtime.memclrNoHeapPointers
+     0.06s  0.72% 86.76%      0.06s  0.72%  modernc.org/memory.(*Allocator).UintptrMalloc
+     0.06s  0.72% 87.48%      0.06s  0.72%  runtime.usleep
+     0.05s   0.6% 88.09%      0.12s  1.44%  modernc.org/sqlite/lib._sqlite3MemMalloc
+     0.05s   0.6% 88.69%      0.05s   0.6%  runtime.kevent
+     0.05s   0.6% 89.29%      0.05s   0.6%  runtime.madvise
+     0.03s  0.36% 89.65%      4.09s 49.22%  modernc.org/sqlite/lib._sqlite3BtreeTableMoveto
+     0.02s  0.24% 89.89%      1.23s 14.80%  github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest.(*Scanner).Scan
+     0.02s  0.24% 90.13%      0.12s  1.44%  modernc.org/sqlite/lib._balance_nonroot
+     0.02s  0.24% 90.37%      0.05s   0.6%  modernc.org/sqlite/lib._getCellInfo
+     0.02s  0.24% 90.61%      4.36s 52.47%  modernc.org/sqlite/lib._moveToChild
+     0.02s  0.24% 90.85%      0.05s   0.6%  regexp.(*Regexp).tryBacktrack
+     0.01s  0.12% 90.97%      5.97s 71.84%  modernc.org/sqlite.(*conn).step
+     0.01s  0.12% 91.10%      0.11s  1.32%  modernc.org/sqlite/lib._sqlite3PcacheFetch
+     0.01s  0.12% 91.22%      0.13s  1.56%  runtime.goschedImpl
+     0.01s  0.12% 91.34%      0.05s   0.6%  runtime.lock2
+         0     0% 91.34%      0.37s  4.45%  database/sql.(*DB).Exec (inline)
+         0     0% 91.34%      0.37s  4.45%  database/sql.(*DB).ExecContext
+         0     0% 91.34%      0.37s  4.45%  database/sql.(*DB).ExecContext.func1
+         0     0% 91.34%      2.09s 25.15%  database/sql.(*DB).Query (inline)
+         0     0% 91.34%      2.46s 29.60%  database/sql.(*DB).QueryContext
+         0     0% 91.34%      2.46s 29.60%  database/sql.(*DB).QueryContext.func1
+         0     0% 91.34%      0.36s  4.33%  database/sql.(*DB).QueryRow
+         0     0% 91.34%      0.36s  4.33%  database/sql.(*DB).QueryRowContext (inline)
+         0     0% 91.34%      0.37s  4.45%  database/sql.(*DB).exec
+         0     0% 91.34%      0.37s  4.45%  database/sql.(*DB).execDC
+         0     0% 91.34%      0.37s  4.45%  database/sql.(*DB).execDC.func2
+         0     0% 91.34%      2.46s 29.60%  database/sql.(*DB).query
+         0     0% 91.34%      2.46s 29.60%  database/sql.(*DB).queryDC
+         0     0% 91.34%      2.46s 29.60%  database/sql.(*DB).queryDC.func1
+         0     0% 91.34%      2.83s 34.06%  database/sql.(*DB).retry
+         0     0% 91.34%      0.21s  2.53%  database/sql.(*Row).Scan
+         0     0% 91.34%      0.21s  2.53%  database/sql.(*Rows).Close
+         0     0% 91.34%      3.19s 38.39%  database/sql.(*Rows).Next
+         0     0% 91.34%      3.19s 38.39%  database/sql.(*Rows).Next.func1
