@@ -55,6 +55,14 @@ const maxDecisionNoteLen = 2000
 // Answers a test-first decision (a stop-source row marked `"tdd":true`) with
 // {option: "relaunch"|"accept"|"tdd-off"} — see answerTDDDecision.
 //
+// Answers a doc-conflict decision (a stop-source row marked `"docConflict":true`:
+// the run's copy-back and an edit made to the workspace doc during the run
+// changed the same section) with {option: "take-run"|"keep-workspace", note?}:
+// take-run writes the run's returned text over the workspace doc, keep-workspace
+// keeps the doc and applies the returned copy's ticks where labels match; both
+// append `- **D-n** (stop: doc-conflict) — … → … — answered by the operator`
+// (phaserun.AnswerDocConflictDecision).
+//
 // 200 the decided row; 400 a bad body, an unknown option, or a hand-over /
 // split-off with nothing left to act on; 404 an unknown phase or decision; 409 a
 // decision already answered (or not a guard decision), or — code phase-running —
@@ -117,6 +125,8 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 		if written {
 			return // a relaunch with no phase runner to carry it out
 		}
+	} else if gerr == nil && store.IsDocConflictDecision(existing) {
+		d, err = phaserun.AnswerDocConflictDecision(h.DB, taskID, phaseID, decisionID, ans, time.Now())
 	} else {
 		d, err = phaserun.AnswerGuardDecision(h.DB, taskID, phaseID, decisionID, ans, time.Now())
 	}

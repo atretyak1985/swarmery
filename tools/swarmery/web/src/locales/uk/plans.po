@@ -570,6 +570,10 @@ msgstr "документи плану зайняті запуском — рев
 msgid "a small"
 msgstr "мала"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "a test that existed before the run was deleted or weakened"
+msgstr "тест, що існував до запуску, видалено або послаблено"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
 msgid "a whole-plan run is executing this plan"
@@ -2448,6 +2452,10 @@ msgstr "поза планом"
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "off-plan {score} · {band}"
 msgstr "поза планом {score} · {band}"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "Old tests changed ({n})"
+msgstr "Змінені старі тести ({n})"
 
 #: src/pages/Routines.tsx
 msgid "on"

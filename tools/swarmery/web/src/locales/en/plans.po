@@ -570,6 +570,10 @@ msgstr "a run owns the plan docs — revise once it finishes"
 msgid "a small"
 msgstr "a small"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "a test that existed before the run was deleted or weakened"
+msgstr "a test that existed before the run was deleted or weakened"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
 msgid "a whole-plan run is executing this plan"
@@ -2448,6 +2452,10 @@ msgstr "off plan"
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "off-plan {score} · {band}"
 msgstr "off-plan {score} · {band}"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "Old tests changed ({n})"
+msgstr "Old tests changed ({n})"
 
 #: src/pages/Routines.tsx
 msgid "on"

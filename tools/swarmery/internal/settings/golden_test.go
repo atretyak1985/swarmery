@@ -216,6 +216,7 @@ var oldFallback = map[string]string{
 	"SWARMERY_VERIFY_EFFORT":             verify.DefaultEffort,                                     // verify/runner.go:119
 	"SWARMERY_VERIFY_MAX_DIFF_FILES":     itoa(verify.DefaultMaxDiffFiles),                         // verify/config.go:72
 	"SWARMERY_VERIFY_PERMISSION_MODE":    "",                                                       // verify/runner.go:247 dontAsk or bypass by allow-list
+	"SWARMERY_VERIFY_TIMEOUT_MAX_MIN":    minutes(verify.DefaultMaxRunTimeout),                     // verify/config.go DefaultMaxRunTimeout
 	"SWARMERY_VERIFY_TIMEOUT_MIN":        minutes(verify.DefaultRunTimeout),                        // verify/config.go:66
 	"SWARMERY_WATCHDOG_INTERACTIVE":      "off",                                                    // cmd/swarmery/watchdog.go:22
 	"SWARMERY_WORKSPACE_ROOT":            "~/swarmery-workspace",                                   // wsingest/wsingest.go:67 DefaultWorkspaceRoot
@@ -224,6 +225,11 @@ var oldFallback = map[string]string{
 	"SWARMERY_WTJANITOR_INTERVAL_MIN":    minutes(wtjanitor.DefaultTickInterval),                   // wtjanitor/config.go:14
 	"SWARMERY_WTJANITOR_MIN_IDLE_MIN":    minutes(wtjanitor.DefaultMinIdle),                        // wtjanitor/service.go:15
 	"SWARMERY_WTJANITOR_RETENTION_DAYS":  itoa(wtjanitor.DefaultRetentionDays),                     // wtjanitor/config.go:15
+
+	// The strict test-writer stage (phaserun/testwriter.go): unset falls back to
+	// the review's keys at runtime, so the registry default is "".
+	"SWARMERY_TESTWRITER_PERMISSION_MODE": "", // testWriterPermKnob: unset → SWARMERY_REVIEW_PERMISSION_MODE
+	"SWARMERY_TESTWRITER_TIMEOUT_MIN":     "", // testWriterTimeout: unset → the review's, the verifier's, 15
 }
 
 func daemonSpecs(t *testing.T) []settings.Spec {

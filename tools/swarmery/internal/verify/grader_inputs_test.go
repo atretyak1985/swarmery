@@ -68,6 +68,8 @@ func TestVerifyPhase_RecordsGraderInputs(t *testing.T) {
 		Hints:        []string{runcore.HintFocusHint},
 		Model:        DefaultModel,
 		PromptSHA256: runcore.SHA256Hex(runner.lastPrompt()),
+		// No measured suites: the budget formula's 10m, above the harness floor.
+		BudgetSec: 600,
 	}
 	if !reflect.DeepEqual(g, want) {
 		t.Errorf("inputs = %+v\nwant     %+v", g, want)

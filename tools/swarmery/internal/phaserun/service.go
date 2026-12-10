@@ -35,6 +35,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
@@ -226,6 +227,13 @@ type Service struct {
 	// the first cut stamping no verdict at all on every real run. Tests set it to
 	// observe the stage without a git fixture.
 	TDD TDDChecker
+	// TestWriter spawns the strict test-writer stage (testwriter.go): at an
+	// effective quality of strict with `**TDD:** on`, an independent session
+	// that writes the phase's failing tests and commits them BEFORE the executor
+	// starts — through the reviewer's runner, on its own writable allow-list. nil
+	// ⇒ the stage is not wired (every unit test that does not set it, and a valid
+	// production state): the executor writes its own tests, as below strict.
+	TestWriter verify.Runner
 	// ReviewDecisions opens the operator decision a review cycle that could not
 	// settle on its own asks for — an incomplete review, or one still failing
 	// after the automatic rounds (D20/D42; review_rounds.go). nil ⇒ the daemon's
@@ -503,6 +511,12 @@ type phaseInfo struct {
 	// to, and a rescan mid-run must not retroactively change it.
 	TDDMode  string
 	TDDAllow []string
+	// TestWriter is the strict test-writer stage's run-start decision
+	// (testWriterApplies), made ONCE by Start from the level it resolved — `auto`
+	// included — and TestWriterSuites the suites it was made with, which the stage
+	// writes for and checks against. false for a run Start did not open.
+	TestWriter       bool
+	TestWriterSuites []tddcheck.Suite
 	// DocModel is the RAW model the phase DOC declares (`**Model:** opus`,
 	// wsingest.ParseModel; epic_phases.doc_model, migration 0069) — rung 2 of the
 	// model ladder. "" when the doc declares nothing. Unvalidated on the way in:
@@ -1263,6 +1277,24 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	log.Printf("phaserun: start phase=%d task=%d uuid=%s worktree=%q quality=%s/%s", phaseID, info.WorkspaceTaskID, uuid, acq.Path,
 		qres.Level, qres.Source)
 	info.QualityLevel = qres.Level
+	// The strict test-writer stage (testwriter.go), decided ONCE per run start
+	// from the level just resolved and logged with its inputs. A run that starts
+	// a fresh branch forgets the previous run's stage: its commit is not on this
+	// branch. A continued branch keeps its record — its first commit is still the
+	// stage's.
+	if ownTip == "" {
+		s.clearTestWriter(phaseID)
+	}
+	if info.TDDMode == TDDOn || qres.Level == quality.Strict {
+		suites := tddcheck.Suites(projectJSONPaths(info)...)
+		applies, why := testWriterApplies(qres.Level, info.TDDMode, suites, ownTip == "")
+		if applies && s.TestWriter == nil {
+			log.Printf("warning: phaserun: phase=%d the test-writer stage applies (%s) but is not wired — the executor writes its own tests", phaseID, why)
+			applies = false
+		}
+		info.TestWriter, info.TestWriterSuites = applies, suites
+		log.Printf("phaserun: phase=%d test-writer=%v (%s source=%s)", phaseID, applies, why, qres.Source)
+	}
 	s.notify(info.WorkspaceTaskID)
 
 	// Lend the phase doc INTO the worktree and quote it by its relative path.
@@ -1371,24 +1403,21 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 	// and what was undone is recorded on the run for the reviewer. nil below
 	// standard, where the copy-back is byte for byte what it always was.
 	freeze := newCriteriaFreeze(info)
-	returnDocNow := func() {
+	// The copy-back merges (doc_conflict.go): the doc as lent is the first base,
+	// and each copy-back advances it. It reports whether the returned copy
+	// conflicted with edits made to the workspace doc during the run — nothing
+	// was written then, and a doc-conflict decision is open.
+	dr := &docReturn{base: info.LentDoc}
+	returnDocNow := func() (conflict bool) {
 		docReturned = true
-		unlock := lockDoc(info.DocPath)
-		defer unlock()
-		opts := worktree.ReturnOpts{}
-		if freeze != nil {
-			opts = freeze.opts(info.DocPath)
-		}
-		worktree.ReturnPlanDocLoggedWith(fmt.Sprintf("phaserun phase=%d", phaseID), acq.Path, docRel, info.DocPath, opts)
-		if freeze != nil {
-			freeze.record(s, phaseID, spec.SessionUUID)
-		}
+		conflict = s.copyBack(phaseID, info, spec.SessionUUID, acq.Path, docRel, freeze, dr)
 		// The final phase may also write the plan's SUMMARY.md beside its lent
 		// doc (phase-guard.sh lends exactly that path); carry it into the plan
 		// directory. A no-op for every phase that wrote none.
 		if info.DocPath != "" {
 			worktree.ReturnPlanSummaryLogged(fmt.Sprintf("phaserun phase=%d", phaseID), acq.Path, filepath.Dir(info.DocPath))
 		}
+		return conflict
 	}
 	returnDoc := func() {
 		if docReturned {
@@ -1408,6 +1437,9 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 	// last one to release its slot fires instead. Stamps outside a run (an adopted
 	// orphan, an operator's own stamp) keep the hook in stamp.
 	planReviewDue := false
+	// The strict test-writer stage's session (testwriter.go), "" when it did not
+	// run: linked to the plan at the exit, like the run's own, so its cost counts.
+	twSession := ""
 	stampRun := func(state, runError string) {
 		// The executor has handed the doc back for good: every arm stamps only
 		// after its last copy-back, and settle stamps only once it has decided not
@@ -1496,6 +1528,7 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// usually actually lands. Still not guaranteed — ingest is a separate pipeline
 		// with its own lag — which is why wsingest converges the rest.
 		runcore.LinkSession(s.DB, Engine, info.WorkspaceTaskID, spec.SessionUUID)
+		runcore.LinkSession(s.DB, Engine, info.WorkspaceTaskID, twSession)
 		s.notify(info.WorkspaceTaskID)
 		// After releaseSlot, never before: StartWith takes this phase's
 		// single-flight slot, and from inside the slot it would be refused as
@@ -1512,6 +1545,30 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 			s.maybePlanReview(phaseID, info.DocPath)
 		}
 	}()
+
+	// The strict test-writer stage, BEFORE the executor (testwriter.go): in this
+	// worktree, inside this run's slot. A failed stage hands the phase to the
+	// operator — the run is stamped blocked with cause test-writer, the defer's
+	// stop stage turns that into the operator's decision — and the executor never
+	// starts. A successful one leaves the failing tests as the branch's first
+	// commit, and the executor's prompt says they are frozen.
+	if info.TestWriter {
+		tw := s.testWriterStage(ctx, phaseID, info, acq, spec.Model, spec.Effort)
+		twSession = tw.SessionUUID
+		if !tw.OK {
+			returnDoc()
+			if errors.Is(ctx.Err(), context.Canceled) {
+				log.Printf("phaserun: phase=%d uuid=%s cancelled during the test-writer stage", phaseID, spec.SessionUUID)
+				endState = "failed"
+				stampRun("failed", "cancelled")
+				return
+			}
+			endState, endDetail = "blocked", HandoverTestWriter+": "+tw.Reason
+			stampRun(endState, endDetail)
+			return
+		}
+		spec.Prompt = withTestWriterNote(spec.Prompt, testFirstNote(info.TestWriterSuites), TestWriterNote(tw.Commit))
+	}
 
 	res, err := s.Run.Start(ctx, spec)
 	// Before the switch: every arm below stamps, and stamp counts the ticks in the
@@ -1599,17 +1656,18 @@ func (s *Service) verifyRun(phaseID int64, info phaseInfo, acq worktree.Acquired
 	// and this is a NEW read-only run with its own timeout — reusing the dead child's
 	// cancelled context would kill the verifier before it started.
 	if err := s.Verify.VerifyPhase(context.Background(), runcore.PhaseVerifyRequest{
-		PhaseID:         phaseID,
-		WorkspaceTaskID: info.WorkspaceTaskID,
-		Mode:            info.VerifyMode,
-		WorktreePath:    acq.Path,
-		Branch:          acq.Branch,
-		StartPoint:      s.verifyBaseFor(phaseID, acq.Path, acq.StartPoint, acq.Branch),
-		Title:           info.Name,
-		Prompt:          verifierContract(string(doc)),
-		ProjectPath:     info.ProjectPath,
-		ExtraDenied:     lentDocDenials(info.DocPath),
-		Inputs:          verifierInputs(string(doc), ""),
+		PhaseID:          phaseID,
+		WorkspaceTaskID:  info.WorkspaceTaskID,
+		Mode:             info.VerifyMode,
+		WorktreePath:     acq.Path,
+		Branch:           acq.Branch,
+		StartPoint:       s.verifyBaseFor(phaseID, acq.Path, acq.StartPoint, acq.Branch),
+		Title:            info.Name,
+		Prompt:           verifierContract(string(doc)),
+		CompletionReport: wsingest.ParseCompletionReport(string(doc)),
+		ProjectPath:      info.ProjectPath,
+		ExtraDenied:      lentDocDenials(info.DocPath),
+		Inputs:           verifierInputs(string(doc), ""),
 		// Inside the phase's own reservation, still held here (see stageGrant).
 		Grant: s.stageGrant(phaseID, ""),
 	}); err != nil {
@@ -1645,19 +1703,20 @@ func (s *Service) surpriseVerifyRun(phaseID int64, sessionUUID string, info phas
 	}
 	log.Printf("phaserun: phase=%d surprise auto-verify worktree=%q", phaseID, acq.Path)
 	if err := s.Verify.VerifyPhase(context.Background(), runcore.PhaseVerifyRequest{
-		PhaseID:         phaseID,
-		WorkspaceTaskID: info.WorkspaceTaskID,
-		Mode:            wsingest.VerifyNormal,
-		WorktreePath:    acq.Path,
-		Branch:          acq.Branch,
-		StartPoint:      s.verifyBaseFor(phaseID, acq.Path, acq.StartPoint, acq.Branch),
-		Title:           info.Name,
-		Prompt:          verifierContract(string(doc)),
-		ProjectPath:     info.ProjectPath,
-		FocusHint:       hint,
-		ExtraDenied:     lentDocDenials(info.DocPath),
-		Inputs:          verifierInputs(string(doc), hint),
-		Grant:           s.stageGrant(phaseID, ""),
+		PhaseID:          phaseID,
+		WorkspaceTaskID:  info.WorkspaceTaskID,
+		Mode:             wsingest.VerifyNormal,
+		WorktreePath:     acq.Path,
+		Branch:           acq.Branch,
+		StartPoint:       s.verifyBaseFor(phaseID, acq.Path, acq.StartPoint, acq.Branch),
+		Title:            info.Name,
+		Prompt:           verifierContract(string(doc)),
+		CompletionReport: wsingest.ParseCompletionReport(string(doc)),
+		ProjectPath:      info.ProjectPath,
+		FocusHint:        hint,
+		ExtraDenied:      lentDocDenials(info.DocPath),
+		Inputs:           verifierInputs(string(doc), hint),
+		Grant:            s.stageGrant(phaseID, ""),
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d surprise verify: %v", phaseID, err)
 	}
@@ -1792,7 +1851,7 @@ const blockedSentinel = "PHASE BLOCKED"
 // the loop's own copy-back, and the pass must judge what the executor wrote. A
 // run that asked a question skips the pass: the question must reach the operator,
 // not be settled away as `done`.
-func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func()) (state, detail string, asked bool) {
+func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func() bool) (state, detail string, asked bool) {
 	state, detail, asked = s.settleLoop(ctx, phaseID, info, spec, budget, returnDocNow)
 	if asked || (state != "blocked" && state != "partial") {
 		return state, detail, asked
@@ -1801,7 +1860,11 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 		log.Printf("phaserun: phase=%d uuid=%s auto-[LAND] skipped: %s", phaseID, spec.SessionUUID, why)
 		return state, detail, false
 	}
-	returnDocNow()
+	if returnDocNow() {
+		// The doc did not come back (a doc conflict): the pass would judge — and
+		// rewrite — a workspace doc the operator has yet to reconcile.
+		return state, detail, false
+	}
 	if st, d, ok := s.settleAutoLand(phaseID, info, spec.SessionUUID); ok {
 		log.Printf("phaserun: phase=%d uuid=%s %s → done after the auto-[LAND] pass (was: %s)",
 			phaseID, spec.SessionUUID, state, detail)
@@ -1811,12 +1874,12 @@ func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spe
 }
 
 // settleLoop is settle's completion loop proper (see settle).
-func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func()) (state, detail string, asked bool) {
+func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func() bool) (state, detail string, asked bool) {
 	// D1 ground truth (phase 9.3): what a continuation achieved, recorded
 	// against the decision taken just before it. No-op without a classifier.
 	d1 := s.Decide.Tracker()
 	for attempt := 0; ; attempt++ {
-		returnDocNow()
+		docConflict := returnDocNow()
 
 		// The TRANSCRIPT is read first and classified first. A `PHASE BLOCKED:`
 		// ending is evidence in its own right and must win even when the document
@@ -1872,6 +1935,18 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 				s.event(phaseID, spec.SessionUUID, runcore.EventDone, attempt, fmt.Sprintf("%d/%d criteria ticked after %d continuations", c.Done, c.Total, attempt))
 			}
 			return "done", c.classDetail(), false
+		}
+
+		// The copy-back conflicted with edits made to the workspace doc during
+		// the run (doc_conflict.go): the doc shows none of the executor's ticks,
+		// so a continuation could only repeat work already done. The run settles
+		// partial and waits on the operator's doc-conflict decision.
+		if docConflict {
+			detail := "the phase doc was edited during the run in the same section as the run's copy; " +
+				"nothing was copied back — answer the doc-conflict decision"
+			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, detail)
+			log.Printf("warning: phaserun: phase=%d uuid=%s partial: %s", phaseID, spec.SessionUUID, detail)
+			return "partial", detail, false
 		}
 
 		// Measured BEFORE the classifier: its latency (up to the local backend's
@@ -2320,6 +2395,16 @@ func (s *Service) HealStale() error {
 	}
 	if n > 0 {
 		log.Printf("swarmery phaserun: healed %d orphaned running phase(s) to failed", n)
+	}
+	// A test-writer stage the restart cut short (testwriter.go) stays `running`
+	// on its row for ever otherwise: its run was just healed to failed (the
+	// executor never started, so there was nothing to adopt). An adopted survivor
+	// is still running and keeps its record.
+	if _, err := s.DB.Exec(`UPDATE epic_phases
+		   SET testwriter_state = ?, testwriter_reason = 'the daemon restarted during the test-writer stage',
+		       testwriter_finished_at = ?
+		 WHERE testwriter_state = ? AND run_state <> 'running'`, TestWriterFailed, s.ts(), TestWriterRunning); err != nil {
+		log.Printf("warning: swarmery phaserun: heal orphaned test-writer stages: %v", err)
 	}
 	// A `blocked` whose criteria were all ticked or whose branch was merged after
 	// the run is stale (D-7, heal_blocked.go). After the orphan heal: a row it

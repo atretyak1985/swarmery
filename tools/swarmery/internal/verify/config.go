@@ -34,8 +34,13 @@ type Config struct {
 	// Concurrency is the verification semaphore size (default 1) so parallel tasks
 	// don't stack compiles/test runs. SWARMERY_VERIFY_CONCURRENCY.
 	Concurrency int
-	// RunTimeout is the hard per-run wall clock. SWARMERY_VERIFY_TIMEOUT_MIN.
+	// RunTimeout is the hard per-run wall clock of a board task's verifier, and
+	// the FLOOR of a phase verifier's budget (Budget). SWARMERY_VERIFY_TIMEOUT_MIN.
 	RunTimeout time.Duration
+	// MaxRunTimeout is the CEILING of a phase verifier's budget: the measured
+	// suites scale the budget up to here and no further, because a long budget
+	// holds the verification slot that long. SWARMERY_VERIFY_TIMEOUT_MAX_MIN.
+	MaxRunTimeout time.Duration
 	// MaxDiffFiles refuses verification of a change spanning more files than a
 	// bounded read-only pass can conclude on, stamping INCONCLUSIVE with the count
 	// instead of spending a whole RunTimeout to reach the same answer.
@@ -75,6 +80,15 @@ const (
 	DefaultDaemonPort = claudeflags.DefaultDaemonPort
 )
 
+// DefaultMaxRunTimeout caps a phase verifier's budget (Budget's ceiling) when
+// SWARMERY_VERIFY_TIMEOUT_MAX_MIN is unset. It stays under DefaultStaleAfter, so
+// the reaper never marks a verifier still inside its budget as stalled.
+//
+// A typed variable rather than a constant: the phase's test-first suite compares
+// it against a literal in one boolean expression, which go vet's bools check
+// reports as suspect when both sides are constants. Treat it as read-only.
+var DefaultMaxRunTimeout = 90 * time.Minute
+
 // ConfigFromEnv builds a Config from SWARMERY_* env, falling back to the
 // conservative defaults for any unset/invalid value.
 func ConfigFromEnv() Config {
@@ -83,7 +97,9 @@ func ConfigFromEnv() Config {
 		Concurrency: DefaultConcurrency,
 		RunTimeout:  DefaultRunTimeout,
 		RetryBudget: DefaultRetryBudget,
-		StaleAfter:  DefaultStaleAfter,
+
+		MaxRunTimeout: DefaultMaxRunTimeout,
+		StaleAfter:    DefaultStaleAfter,
 
 		MaxDiffFiles: DefaultMaxDiffFiles,
 		DaemonPort:   DefaultDaemonPort,
@@ -93,6 +109,9 @@ func ConfigFromEnv() Config {
 	}
 	if v := envPositiveInt("SWARMERY_VERIFY_TIMEOUT_MIN"); v > 0 {
 		c.RunTimeout = time.Duration(v) * time.Minute
+	}
+	if v := envPositiveInt("SWARMERY_VERIFY_TIMEOUT_MAX_MIN"); v > 0 {
+		c.MaxRunTimeout = time.Duration(v) * time.Minute
 	}
 	// -1 (or any negative) disables the bound explicitly; envPositiveInt cannot
 	// express that, so read the raw value for the disable case.

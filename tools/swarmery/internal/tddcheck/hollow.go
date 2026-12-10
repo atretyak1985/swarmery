@@ -56,6 +56,10 @@ type HollowRules struct {
 	Assert      []string `json:"assert,omitempty"`
 	Skip        []string `json:"skip,omitempty"`
 	ConfigGlobs []string `json:"configGlobs,omitempty"`
+	// TestFunc overrides the CHURN check's test-declaration patterns (churn.go):
+	// regexes whose first non-empty capture group is the test's name. hollow
+	// itself does not read it — its own test-function patterns stay fixed.
+	TestFunc []string `json:"testFunc,omitempty"`
 
 	testFunc   []string // a line that declares one test
 	cmdFilter  []string // a filter flag in a suite command
