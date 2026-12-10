@@ -387,6 +387,7 @@ msgstr "{title} — колонка {column}, без залежностей"
 msgid "{used}% used"
 msgstr "використано {used}%"
 
+#: src/api/daemonSettings.ts
 #: src/api/resourcePool.ts
 msgid "{what} failed: {status}"
 msgstr "{what}: помилка {status}"
@@ -601,6 +602,14 @@ msgstr "запит потребує рішення"
 #: src/pages/Settings.tsx
 msgid "A request needs a decision"
 msgstr "Запит чекає на рішення"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "A secret's value never leaves the daemon: set it in the daemon's environment."
+msgstr "Значення секрету ніколи не залишає демон: задайте його в середовищі демона."
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "a value is required — use Reset to drop the stored one"
+msgstr "потрібне значення — щоб прибрати збережене, натисніть «Скинути»"
 
 #: src/components/OutcomePicker.tsx
 msgid "abandoned"
@@ -1063,6 +1072,10 @@ msgstr "поведінка {behavior} · обв’язка {harness} · інфр
 msgid "billing, infra"
 msgstr "білінг, інфра"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "Binaries, paths, trust and credentials are set through the daemon's environment only, so a dashboard session cannot change what the daemon runs, where it writes or whom it trusts."
+msgstr "Бінарні файли, шляхи, довіра й облікові дані задаються лише через середовище демона, тож сесія дашборду не може змінити, що демон запускає, куди пише й кому довіряє."
+
 #: src/components/AccountSelector.tsx
 msgid "binding ignored: {ignoredReason}"
 msgstr "прив’язку проігноровано: {ignoredReason}"
@@ -1200,6 +1213,10 @@ msgstr "причина"
 #: src/pages/settings/PoolChangeLog.tsx
 msgid "change log"
 msgstr "журнал змін"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "changed from default only"
+msgstr "лише змінені від типових"
 
 #: src/components/DashboardLockedBanner.tsx
 msgid "Changes and the terminal need an unlocked dashboard. Run <0>swarmery open</0> in a terminal, or choose <1>Open dashboard</1> in the notch menu."
@@ -1625,8 +1642,8 @@ msgid "daemon"
 msgstr "демон"
 
 #: src/pages/Settings.tsx
-msgid "daemon · worktrees · connectors"
-msgstr "демон · робочі дерева · конектори"
+msgid "daemon · worktrees · connectors · settings"
+msgstr "демон · worktree · конектори · налаштування"
 
 #: src/App.tsx
 #: src/components/HealthFooter.tsx
@@ -1634,6 +1651,14 @@ msgstr "демон · робочі дерева · конектори"
 #: src/workspace/WorkspaceShell.tsx
 msgid "daemon healthy"
 msgstr "демон здоровий"
+
+#: src/pages/Settings.tsx
+msgid "daemon settings"
+msgstr "налаштування демона"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "daemon settings unavailable: {error}"
+msgstr "налаштування демона недоступні: {error}"
 
 #: src/App.tsx
 #: src/components/HealthFooter.tsx
@@ -1664,6 +1689,7 @@ msgstr "темний помаранч горна"
 
 #: src/components/AccountSelector.tsx
 #: src/components/AccountsSection.tsx
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "default"
 msgstr "типовий"
@@ -1752,6 +1778,10 @@ msgstr "залежить від: {dep}"
 #: src/components/SessionLinkChips.tsx
 msgid "derived from transcript"
 msgstr "виведено з транскрипту"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "description"
+msgstr "опис"
 
 #: src/components/place/DecisionCard.tsx
 msgid "destructive"
@@ -1975,9 +2005,17 @@ msgstr "редагувати"
 msgid "Edit"
 msgstr "Редагувати"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "edit on Resources"
+msgstr "змінити в «Ресурсах»"
+
 #: src/components/ProjectActions.tsx
 msgid "edit project tags"
 msgstr "редагувати теги проєкту"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "edited in"
+msgstr "де змінюють"
 
 #: src/theme/palettes.ts
 msgid "Ember"
@@ -1990,6 +2028,10 @@ msgstr "діє"
 #: src/pages/Settings.tsx
 msgid "English · Українська"
 msgstr "English · Українська"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "env"
+msgstr "env"
 
 #. placeholder {0}: value.envVar
 #: src/pages/settings/PoolSettingsEditor.tsx
@@ -2238,6 +2280,10 @@ msgstr "з GitHub"
 msgid "from session #{id}"
 msgstr "із сесії #{id}"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "from the daemon's environment"
+msgstr "із середовища демона"
+
 #: src/components/DetachModal.tsx
 msgid "full offboard — also remove <0>project.json</0> and the statusline scripts (local agents/skills are never touched)"
 msgstr "повне відключення — також видалити <0>project.json</0> і скрипти statusline (локальні агенти й скіли не чіпаються)"
@@ -2302,6 +2348,11 @@ msgstr "Сховати {label}"
 #: src/components/ProjectActions.tsx
 msgid "Hide <0>{projectName}</0> from the projects list. Nothing is deleted — its sessions and transcripts are kept, and you can restore it from “show archived”."
 msgstr "Сховати <0>{projectName}</0> зі списку проєктів. Нічого не видаляється — сесії й транскрипти лишаються, а повернути проєкт можна через «показати архівні»."
+
+#. placeholder {0}: changes.length
+#: src/components/settings/DaemonSettings.tsx
+msgid "hide change log ({0})"
+msgstr "сховати журнал змін ({0})"
 
 #: src/components/ProjectActions.tsx
 msgid "hide from the projects list (reversible)"
@@ -2480,6 +2531,7 @@ msgstr "залишити роботу"
 msgid "kept in step with a GitHub issue or pull request"
 msgstr "синхронізується з issue або pull request на GitHub"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolChangeLog.tsx
 #: src/pages/settings/PoolUsage.tsx
 msgid "key"
@@ -2571,6 +2623,10 @@ msgstr "Оновлено: {updatedAt}"
 msgid "later"
 msgstr "пізніше"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "learning"
+msgstr "навчання"
+
 #: src/components/CommandPalette.tsx
 #: src/lib/nav.ts
 msgid "Learning"
@@ -2625,6 +2681,14 @@ msgstr "пов’язано евристично · перетин {overlap}%"
 msgid "linked via the task card (logs/sessions.md)"
 msgstr "пов’язано через картку задачі (logs/sessions.md)"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "Linux (systemd):"
+msgstr "Linux (systemd):"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "live"
+msgstr "наживо"
+
 #: src/components/SessionLinkChips.tsx
 msgid "live from session mod"
 msgstr "наживо від мода сесії"
@@ -2669,6 +2733,7 @@ msgstr "завантаження використання"
 msgid "loading worktrees…"
 msgstr "завантаження worktree…"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/main.tsx
 msgid "loading…"
 msgstr "завантаження…"
@@ -2684,6 +2749,10 @@ msgstr "де шукали ({sourceCount})"
 #: src/terminal/closeReason.ts
 msgid "Lost the connection to the swarmery daemon. It was probably restarted."
 msgstr "Зв'язок із демоном swarmery обірвався. Найімовірніше, його перезапустили."
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "macOS (launchd):"
+msgstr "macOS (launchd):"
 
 #: src/pages/settings/WorktreesPanel.tsx
 msgid "main"
@@ -2777,6 +2846,10 @@ msgstr "модель"
 msgid "model chosen at dispatch"
 msgstr "модель обирається при відправленні"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "models & effort"
+msgstr "моделі й зусилля"
+
 #: src/workspace/task/TaskActions.tsx
 msgid "more actions"
 msgstr "більше дій"
@@ -2814,6 +2887,27 @@ msgstr "перемістити в"
 msgid "Move to group {n}"
 msgstr "Перемістити в групу {n}"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "must be a duration such as 90s or 15m"
+msgstr "має бути тривалість, наприклад 90s або 15m"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "must be a number"
+msgstr "має бути число"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "must be a whole number"
+msgstr "має бути ціле число"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "must be on or off"
+msgstr "має бути on або off"
+
+#. placeholder {0}: v.enum.join(', ')
+#: src/components/settings/DaemonSettings.tsx
+msgid "must be one of: {0}"
+msgstr "має бути одне з: {0}"
+
 #: src/theme/palettes.ts
 msgid "muted green canopy"
 msgstr "приглушена зелень крон"
@@ -2847,6 +2941,10 @@ msgstr "Потребує вас →"
 #: src/pages/Settings.tsx
 msgid "needs-you · finished · failed"
 msgstr "потрібні ви · завершено · невдало"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "network"
+msgstr "мережа"
 
 #: src/components/PermissionPresets.tsx
 msgid "Network (web fetch/search)"
@@ -2940,6 +3038,10 @@ msgstr "жодна сесія не торкалася цього файлу"
 #: src/pages/settings/PoolChangeLog.tsx
 msgid "no setting has been changed yet"
 msgstr "жодне налаштування ще не змінювали"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "no setting matches"
+msgstr "жодне налаштування не підходить"
 
 #: src/api/lessons.ts
 msgid "no such lesson {id}"
@@ -3041,6 +3143,7 @@ msgstr "нічого відновлювати"
 msgid "notification preferences"
 msgstr "налаштування сповіщень"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/Settings.tsx
 msgid "notifications"
 msgstr "сповіщення"
@@ -3204,6 +3307,10 @@ msgstr "збереження результату не вдалося: {status}"
 msgid "over budget: {sentence}"
 msgstr "понад бюджет: {sentence}"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "override order: default → machine → project → phase"
+msgstr "порядок перевизначення: типове → машина → проєкт → фаза"
+
 #: src/components/CommandPalette.tsx
 msgid "Overview"
 msgstr "Огляд"
@@ -3253,6 +3360,10 @@ msgstr "оновлення рекомендації не вдалося: {status
 msgid "patch task failed: {status}"
 msgstr "оновлення задачі не вдалося: {status}"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "paths"
+msgstr "шляхи"
+
 #: src/workspace/StatusBar.tsx
 msgid "pause"
 msgstr "пауза"
@@ -3282,6 +3393,10 @@ msgstr "чекає на ваше рішення"
 msgid "pending"
 msgstr "очікує"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "pending restart"
+msgstr "чекає перезапуску"
+
 #: src/components/PermissionPresets.tsx
 msgid "per-category overrides apply only under the unrestricted preset"
 msgstr "перевизначення за категоріями діють лише в пресеті «без обмежень»"
@@ -3295,6 +3410,7 @@ msgid "Permission"
 msgstr "Дозвіл"
 
 #: src/components/PermissionPresets.tsx
+#: src/components/settings/DaemonSettings.tsx
 msgid "permissions"
 msgstr "дозволи"
 
@@ -3306,6 +3422,7 @@ msgstr "дозволи…"
 msgid "Personal access token"
 msgstr "Персональний токен доступу"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/lib/sessionsView.ts
 msgid "phase"
 msgstr "фаза"
@@ -3419,6 +3536,10 @@ msgstr "Структура плану: README над графом докумен
 msgid "plan unknown"
 msgstr "план невідомий"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "plan-format docs"
+msgstr "документація формату плану"
+
 #: src/lib/glossary.ts
 msgid "planner's guess"
 msgstr "здогад планувальника"
@@ -3525,8 +3646,13 @@ msgstr "Процес уже завершився — нічого зупинят
 
 #: src/components/CommandPalette.tsx
 #: src/components/ProjectDropdown.tsx
+#: src/components/settings/DaemonSettings.tsx
 msgid "project"
 msgstr "проєкт"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "Project and phase settings"
+msgstr "Налаштування проєкту й фази"
 
 #: src/components/ProjectActions.tsx
 msgid "project is outside SWARMERY_ONBOARD_ROOTS — detach is fenced to the allow-list"
@@ -3539,6 +3665,10 @@ msgstr "перевизначення проєкту"
 #: src/workspace/StatusBar.tsx
 msgid "project paused"
 msgstr "проєкт на паузі"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "Project settings"
+msgstr "Налаштування проєкту"
 
 #: src/workspace/ProjectDetailRedirect.tsx
 msgid "project…"
@@ -3691,6 +3821,10 @@ msgstr "лише читання · з <0>claude mcp list</0> на акаунті
 #: src/components/PermissionPresets.tsx
 msgid "Read-only (read, grep, git status/log/diff)"
 msgstr "Лише читання (read, grep, git status/log/diff)"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "Read-only here: a project's settings are edited in its Project settings, a phase's in its plan document's header rows."
+msgstr "Тут лише для читання: налаштування проєкту змінюють у його «Налаштуваннях проєкту», налаштування фази — в рядках заголовка її документа плану."
 
 #: src/components/AccountsSection.tsx
 msgid "readiness check failed: {probeError}"
@@ -3852,6 +3986,7 @@ msgstr "зарезервовано більше за ліміт — нові с�
 msgid "reset"
 msgstr "скинути"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "Reset"
 msgstr "Скинути"
@@ -3884,6 +4019,7 @@ msgstr "Змінити розмір панелей"
 msgid "resource"
 msgstr "ресурс"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/Settings.tsx
 msgid "resources"
 msgstr "ресурси"
@@ -3892,6 +4028,10 @@ msgstr "ресурси"
 msgid "Resources"
 msgstr "Ресурси"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "restart"
+msgstr "перезапуск"
+
 #: src/terminal/TerminalDock.tsx
 msgid "Restart"
 msgstr "Перезапустити"
@@ -3899,6 +4039,10 @@ msgstr "Перезапустити"
 #: src/terminal/TerminalDock.tsx
 msgid "Restart Claude Code"
 msgstr "Перезапустити Claude Code"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "restart the daemon to apply the values written since it started:"
+msgstr "перезапустіть демон, щоб застосувати значення, записані після його старту:"
 
 #: src/components/ProjectActions.tsx
 msgid "restore"
@@ -3939,6 +4083,10 @@ msgstr "продовжити"
 #: src/workspace/StatusBar.tsx
 msgid "resume this project"
 msgstr "зняти проєкт з паузи"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "retention"
+msgstr "зберігання"
 
 #: src/lib/docFigures.tsx
 msgid "Retries for the BLE handshake"
@@ -4052,6 +4200,7 @@ msgid "running as"
 msgstr "працює як"
 
 #: src/components/ImproveModal.tsx
+#: src/components/settings/DaemonSettings.tsx
 msgid "runs"
 msgstr "запуски"
 
@@ -4062,6 +4211,7 @@ msgstr "запуски"
 msgid "save"
 msgstr "зберегти"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "Save"
 msgstr "Зберегти"
@@ -4087,6 +4237,10 @@ msgstr "збереження…"
 msgid "Schema + migration"
 msgstr "Схема + міграція"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "scope"
+msgstr "область"
+
 #: src/components/CommandPalette.tsx
 msgid "Search"
 msgstr "Пошук"
@@ -4098,6 +4252,14 @@ msgstr "пошук і дії"
 #: src/components/Sidebar.tsx
 msgid "Search & actions"
 msgstr "Пошук і дії"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "search by env name or description"
+msgstr "пошук за назвою змінної або описом"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "search daemon settings"
+msgstr "пошук у налаштуваннях демона"
 
 #: src/workspace/ProjectSwitcher.tsx
 msgid "search projects"
@@ -4226,6 +4388,10 @@ msgstr "Сесії, що торкалися файлу"
 msgid "sessions touching this file…"
 msgstr "сесії, що торкалися цього файлу…"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "set"
+msgstr "задано"
+
 #: src/api.ts
 msgid "set account failed: {status}"
 msgstr "зміна акаунта не вдалася: {status}"
@@ -4234,6 +4400,11 @@ msgstr "зміна акаунта не вдалася: {status}"
 msgid "set preset failed: {status}"
 msgstr "зміна пресета не вдалася: {status}"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "set via environment only"
+msgstr "задається лише через середовище"
+
+#: src/api/daemonSettings.ts
 #: src/api/resourcePool.ts
 msgid "setting refused"
 msgstr "налаштування відхилено"
@@ -4268,6 +4439,11 @@ msgstr "Команди оболонки (будь-який Bash)"
 #: src/components/usage/UsageWindowRow.tsx
 msgid "Show {label}"
 msgstr "Показати {label}"
+
+#. placeholder {0}: changes.length
+#: src/components/settings/DaemonSettings.tsx
+msgid "show change log ({0})"
+msgstr "показати журнал змін ({0})"
 
 #: src/components/ImproveModal.tsx
 msgid "Show full evidence sent to the model"
@@ -4470,10 +4646,15 @@ msgstr "Зупинено вами"
 msgid "stopping…"
 msgstr "зупинка…"
 
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolChangeLog.tsx
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "stored"
 msgstr "збережене"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "stored by the dashboard; overrides the environment"
+msgstr "збережене дашбордом; має перевагу над середовищем"
 
 #: src/components/QuestionForm.tsx
 msgid "submit answers"
@@ -4584,6 +4765,14 @@ msgstr "забрати з черги — ще нічого не запускал
 msgid "Take over here"
 msgstr "Забрати сюди"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "takes effect after a daemon restart"
+msgstr "діє після перезапуску демона"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "takes effect on its next read"
+msgstr "діє з наступного читання"
+
 #: src/workspace/TaskCard.tsx
 #: src/workspace/TaskModal.tsx
 msgid "task"
@@ -4641,6 +4830,10 @@ msgstr "аналіз впав без записаної причини"
 #: src/lib/docFigures.tsx
 msgid "The board's three lanes"
 msgstr "Три доріжки дошки"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "the built-in default"
+msgstr "вбудоване типове значення"
 
 #: src/components/VcsSignInDialog.tsx
 msgid "The code expired before it was entered. Get a new one."
@@ -4961,7 +5154,12 @@ msgstr "Сортування"
 msgid "Try again"
 msgstr "Спробувати ще"
 
+#: src/components/settings/DaemonSettings.tsx
+msgid "turns every quality gate off for all projects"
+msgstr "вимикає всі гейти якості для всіх проєктів"
+
 #: src/components/SessionLabelChips.tsx
+#: src/components/settings/DaemonSettings.tsx
 msgid "type"
 msgstr "тип"
 
@@ -4990,6 +5188,7 @@ msgid "Unrestricted"
 msgstr "Без обмежень"
 
 #: src/components/AccountSelector.tsx
+#: src/components/settings/DaemonSettings.tsx
 #: src/pages/settings/PoolChangeLog.tsx
 msgid "unset"
 msgstr "не задано"
@@ -5044,6 +5243,10 @@ msgstr "вердикт FAIL"
 #: src/workspace/boardModel.ts
 msgid "verdict FAIL: {clipped}"
 msgstr "вердикт FAIL: {clipped}"
+
+#: src/components/settings/DaemonSettings.tsx
+msgid "verification"
+msgstr "перевірка"
 
 #: src/lib/needsYou.ts
 msgid "Verification failed — retry the phase"
