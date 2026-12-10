@@ -143,6 +143,34 @@ End with exactly one final line, nothing after it:
 VERDICT: PASS | FAIL | INCONCLUSIVE
 FAIL when any P0/P1 stands; INCONCLUSIVE only when you genuinely could not assess (missing files, no diff) — name what was missing.`
 
+// verdictRuleAnchor opens reviewerRole's closing paragraph — the verdict line's
+// rule. Level-gated paragraphs are inserted right before it.
+const verdictRuleAnchor = "\n\nEnd with exactly one final line"
+
+// implicitDecisionsParagraph asks the reviewer, from quality standard up, for
+// the behaviours the change fixes that the doc does not state (proportional
+// quality gates, phase 12). The reviewer never sees the executor's Completion
+// Report (graderDoc), so the two lists are independent; the daemon matches them.
+const implicitDecisionsParagraph = `implicit_decisions — add one more key to the kind: review block: every behaviour this change fixes that the phase document does not state — an edge case, error handling, a data shape, a default value, an ordering, concurrency, a migration choice. Only behaviour a user or a caller can observe, at most 10 items, each {what, file, line} at the place the change fixes it:
+
+` + "```yaml" + `
+implicit_decisions:      # [] when the document states everything the change does
+  - {what: "an empty export returns 204, not an empty file", file: src/lib/export/handler.ts, line: 41}
+  - {what: "a retried upload overwrites the earlier object instead of failing", file: src/lib/export/writer.ts, line: 97}
+` + "```" + `
+
+They are not findings: they never change the verdict, and they stay out of the findings list.`
+
+// reviewerRoleAt is reviewerRole at a phase's effective quality level: from
+// standard up with implicitDecisionsParagraph before the verdict rule; at off
+// (or an unknown level) reviewerRole byte for byte.
+func reviewerRoleAt(level quality.Level) string {
+	if !quality.AtLeast(level, quality.Standard) {
+		return reviewerRole
+	}
+	return strings.Replace(reviewerRole, verdictRuleAnchor, "\n\n"+implicitDecisionsParagraph+verdictRuleAnchor, 1)
+}
+
 // reviewPrompt renders the reviewer's prompt: the guard check's summary FIRST when
 // it found anything (GuardResult.Summary — the reviewer reads what the run did to
 // protected paths before anything the run says about itself), the role and the
@@ -160,6 +188,13 @@ func reviewPrompt(guardSummary, title, doc, diff string, daemonPort, round int, 
 // reviewPromptWithDecisions is reviewPrompt with the plan's decided D-n
 // (planDecisionsBrief; "" for none) between the blast radius and the phase doc.
 func reviewPromptWithDecisions(guardSummary, title, doc, diff, decisions string, daemonPort, round int, lookFirst workaround.PhaseHits, checkFirst string) string {
+	return reviewPromptAt(quality.Off, guardSummary, title, doc, diff, decisions, daemonPort, round, lookFirst, checkFirst)
+}
+
+// reviewPromptAt is reviewPromptWithDecisions at the phase's effective quality
+// level: the role is reviewerRoleAt(level). At off it renders
+// reviewPromptWithDecisions' prompt byte for byte (testdata/review_prompt_off.golden).
+func reviewPromptAt(level quality.Level, guardSummary, title, doc, diff, decisions string, daemonPort, round int, lookFirst workaround.PhaseHits, checkFirst string) string {
 	// The doc a grader sees: no Completion Report, no posterior, no earlier review
 	// rounds (grader_doc.go) — the reviewer judges the diff against the criteria,
 	// not against anyone's account of it.
@@ -169,7 +204,7 @@ func reviewPromptWithDecisions(guardSummary, title, doc, diff, decisions string,
 		b.WriteString(g)
 		b.WriteString("\n\n")
 	}
-	b.WriteString(reviewerPreamble(daemonPort))
+	b.WriteString(reviewerRoleAt(level) + "\n\n" + verify.DaemonAPINotice(daemonPort))
 	b.WriteString("\n\n")
 	b.WriteString(reviewerInputNote)
 	b.WriteString("\n\nREVIEW ROUND: ")
@@ -740,7 +775,11 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 		hints.lookFirst = lookFirstSection(lookFirst) != ""
 		hints.checkFirst = strings.TrimSpace(checkFirst) != ""
 		hints.blastRadius = wsingest.ParseBlastRadius(clean) != ""
-		prompt = reviewPromptWithDecisions(summary, info.Name, string(doc), s.reviewDiff(acq.Path, acq.StartPoint),
+		level := quality.Off // no store, no stamped level: the prompt stays as it was
+		if s.DB != nil {
+			level = quality.Level(s.qualityLevelOf(phaseID))
+		}
+		prompt = reviewPromptAt(level, summary, info.Name, string(doc), s.reviewDiff(acq.Path, acq.StartPoint),
 			planDecisionsBrief(info.DocPath), s.DaemonPort, reviewRound, lookFirst, checkFirst)
 	}
 	in.Hints, in.PromptSHA256 = hints.list(), runcore.SHA256Hex(prompt)

@@ -833,6 +833,22 @@ describe('NeedsYou page — a phase answered here', () => {
     expect(alert.textContent).toContain('The phase is still running — land it once the run has finished.');
   });
 
+  it('a land card names the undeclared decisions in one line, and still lands', async () => {
+    serve([{ ...NOT_PUSHED, phase: { ...(NOT_PUSHED.phase as NonNullable<NeedsYouItem['phase']>), undeclaredDecisions: 2 } }]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    expect(within(card).getByTestId('undeclared-decisions').textContent).toBe(
+      '2 decisions the doc did not make were not declared by the agent — see the Review tab before landing.',
+    );
+    expect((within(card).getByRole('button', { name: /^Push/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('a land card without undeclared decisions carries no such line', async () => {
+    serve([NOT_PUSHED]);
+    await renderPage();
+    expect(within(screen.getByTestId('needs-you-detail')).queryByTestId('undeclared-decisions')).toBeNull();
+  });
+
   it('a step that waits is a disabled button saying on what', async () => {
     const base = NOT_PUSHED.state as NonNullable<NeedsYouItem['state']>;
     serve([{ ...NOT_PUSHED, state: { ...base, next: { id: 'push-pr', enabled: false, waitingFor: { code: 'executor-running' } } } }]);

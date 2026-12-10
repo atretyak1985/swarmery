@@ -894,6 +894,10 @@ msgstr "заповнено заднім числом"
 msgid "bands & outcome"
 msgstr "діапазони й результат"
 
+#: src/pages/plans/ImplicitDecisions.tsx
+msgid "Behaviour the phase document left open and the change settled. Marked: the reviewer found it, the executor did not declare it. A place to read, not a verdict."
+msgstr "Поведінка, яку документ фази залишив відкритою, а зміна визначила. Позначене знайшов рецензент, а виконавець не задекларував. Це місце, яке варто прочитати, а не вердикт."
+
 #: src/pages/plans/graderInputs.ts
 msgid "Blast radius"
 msgstr "Зона впливу"
@@ -1240,6 +1244,10 @@ msgstr "Рішення й критерії"
 #: src/pages/plans/DecisionTable.tsx
 msgid "Decisions and criteria: {total} ids"
 msgstr "Рішення й критерії: {total} ідентифікаторів"
+
+#: src/pages/plans/ImplicitDecisions.tsx
+msgid "Decisions the doc did not make"
+msgstr "Рішення, яких не ухвалив документ"
 
 #: src/pages/Routines.tsx
 msgid "Delete"
@@ -2325,6 +2333,10 @@ msgstr "ніхто (воно вийшло)"
 #: src/pages/plans/TddVerdict.tsx
 msgid "not checked yet — this phase asked for the test-first check and carries no verdict"
 msgstr "ще не перевірено — ця фаза просила перевірку «спершу тести» і не має вердикту"
+
+#: src/pages/plans/ImplicitDecisions.tsx
+msgid "not declared"
+msgstr "не задекларовано"
 
 #: src/pages/PlanningMode.tsx
 msgid "not delivered"

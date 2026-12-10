@@ -330,6 +330,10 @@ msgstr "{tools, plural, one {used {count} tool} few {used {count} tools} many {u
 msgid "{topCount, plural, one {# tool caused {topShare}% of it.} few {# tools caused {topShare}% of it.} many {# tools caused {topShare}% of it.} other {# tools caused {topShare}% of it.}}"
 msgstr "{topCount, plural, one {# tool caused {topShare}% of it.} few {# tools caused {topShare}% of it.} many {# tools caused {topShare}% of it.} other {# tools caused {topShare}% of it.}}"
 
+#: src/pages/NeedsYou.tsx
+msgid "{undeclared, plural, one {# decision the doc did not make was not declared by the agent — see the Review tab before landing.} few {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} many {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} other {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.}}"
+msgstr "{undeclared, plural, one {# decision the doc did not make was not declared by the agent — see the Review tab before landing.} few {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} many {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} other {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.}}"
+
 #: src/pages/today/loopModel.ts
 msgid "{verifiedChanges, plural, one {{count} change proved it helped.} few {{count} changes proved they helped.} many {{count} changes proved they helped.} other {{count} changes proved they helped.}}"
 msgstr "{verifiedChanges, plural, one {{count} change proved it helped.} few {{count} changes proved they helped.} many {{count} changes proved they helped.} other {{count} changes proved they helped.}}"

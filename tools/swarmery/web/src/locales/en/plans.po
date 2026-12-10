@@ -894,6 +894,10 @@ msgstr "backfilled"
 msgid "bands & outcome"
 msgstr "bands & outcome"
 
+#: src/pages/plans/ImplicitDecisions.tsx
+msgid "Behaviour the phase document left open and the change settled. Marked: the reviewer found it, the executor did not declare it. A place to read, not a verdict."
+msgstr "Behaviour the phase document left open and the change settled. Marked: the reviewer found it, the executor did not declare it. A place to read, not a verdict."
+
 #: src/pages/plans/graderInputs.ts
 msgid "Blast radius"
 msgstr "Blast radius"
@@ -1240,6 +1244,10 @@ msgstr "Decisions and criteria"
 #: src/pages/plans/DecisionTable.tsx
 msgid "Decisions and criteria: {total} ids"
 msgstr "Decisions and criteria: {total} ids"
+
+#: src/pages/plans/ImplicitDecisions.tsx
+msgid "Decisions the doc did not make"
+msgstr "Decisions the doc did not make"
 
 #: src/pages/Routines.tsx
 msgid "Delete"
@@ -2325,6 +2333,10 @@ msgstr "nobody (it shipped)"
 #: src/pages/plans/TddVerdict.tsx
 msgid "not checked yet — this phase asked for the test-first check and carries no verdict"
 msgstr "not checked yet — this phase asked for the test-first check and carries no verdict"
+
+#: src/pages/plans/ImplicitDecisions.tsx
+msgid "not declared"
+msgstr "not declared"
 
 #: src/pages/PlanningMode.tsx
 msgid "not delivered"

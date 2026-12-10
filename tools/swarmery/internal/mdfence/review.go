@@ -63,6 +63,11 @@ type Review struct {
 	IDs            []IDEvidence
 	Drift          []Drift
 	CheckedCallers []string // call sites the reviewer read for a changed signature
+	// ImplicitDecisions are the behaviours the change fixes that the phase doc
+	// (as the grader saw it, without the Completion Report) does not state —
+	// asked for from quality standard up (proportional quality gates, phase 12).
+	// Not findings: they never touch the verdict. nil when the key is absent.
+	ImplicitDecisions []ImplicitDecision
 	// Source is who wrote the block: "daemon" (the review stage), "interactive"
 	// (run-plan's orchestrator) or "backfill" (an operator, after the fact). ""
 	// when absent — a reviewer copying the contract never writes it; the engine
@@ -87,6 +92,15 @@ type Finding struct {
 	TestCaught bool // an existing test fails because of it
 	Evidence   string
 	Note       string
+}
+
+// ImplicitDecision is one behaviour the change fixes that the phase doc does not
+// state (an edge case, error handling, a data shape, a default, an ordering, …),
+// where the reviewer saw it. Line is 0 when not given.
+type ImplicitDecision struct {
+	What string
+	File string
+	Line int
 }
 
 // IDEvidence is an identifier the change relies on (a function, config key, flag,
@@ -252,7 +266,36 @@ func decodeReview(b Block) (Review, *ParseError) {
 			Note:      firstNonEmpty(it.str("note"), it.str("how")),
 		})
 	}
+	r.ImplicitDecisions = implicitDecisions(keys["implicit_decisions"])
 	return r, nil
+}
+
+// implicitDecisions reads the `implicit_decisions:` list. It is advice, not part
+// of the verdict, so it never makes a block unparsable: a key of the wrong shape
+// yields nil, and an item that is not a map with a `what` (or whose line is not
+// a number) is dropped. Absent or empty ⇒ nil.
+func implicitDecisions(n *yaml.Node) []ImplicitDecision {
+	if isNull(n) || n.Kind != yaml.SequenceNode {
+		return nil
+	}
+	var out []ImplicitDecision
+	for _, c := range n.Content {
+		if c.Kind != yaml.MappingNode {
+			continue
+		}
+		it := mapItem{keys: mappingKeys(c)}
+		d := ImplicitDecision{What: strings.TrimSpace(it.str("what")), File: strings.TrimSpace(it.str("file"))}
+		if d.What == "" {
+			continue
+		}
+		if ln := it.keys["line"]; !isNull(ln) {
+			if ln.Kind != yaml.ScalarNode || ln.Decode(&d.Line) != nil {
+				continue
+			}
+		}
+		out = append(out, d)
+	}
+	return out
 }
 
 // firstNonEmpty is the first of vs that is not "".
