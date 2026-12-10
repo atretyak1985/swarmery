@@ -4720,10 +4720,19 @@ export interface EpicPhase {
    *  one gate cites every reason it has. */
   completionBlockers: string[];
   /** The server's answer to "may this phase be graded again?" (phaserun.ReverifyEligible):
-   *  verification on, every criterion ticked, a run branch, verdict not `pass`, no run
-   *  live. Gates the **Verify again** action — the client never re-derives it. Absent
-   *  from a daemon older than the re-verify endpoint. */
+   *  verification on, every criterion ticked, a run branch, not landed, verdict not
+   *  `pass`, no run live. Gates the **Verify again** action — the client never
+   *  re-derives it. Absent from a daemon older than the re-verify endpoint. */
   canReverify?: boolean;
+  /** When the operator accepted the inconclusive verdict without a re-grade
+   *  (POST …/verify/accept, migration 0148). Absent until accepted; cleared by the
+   *  next verdict stamp. The verdict itself is unchanged by an acceptance. */
+  verifyAcceptedAt?: string;
+  /** The reason the operator gave for that acceptance. Absent until accepted. */
+  verifyAcceptReason?: string;
+  /** The verdict is `inconclusive` and not yet accepted — the accept endpoint's own
+   *  condition. Absent from a daemon older than the accept endpoint. */
+  canAcceptVerify?: boolean;
   /** A verification of this phase is in flight right now (verification_runs). */
   verifyRunning?: boolean;
   /** The doc's `## Forecast` blocks (migration 0079) — the PRIOR the planner wrote

@@ -1044,12 +1044,14 @@ func (s *Service) stampByKey(key string, v Verdict, detail string, onlyIfUnset b
 	if onlyIfUnset {
 		guard = ` AND (verify_verdict IS NULL OR verify_verdict='')`
 	}
-	table := "tasks"
+	table, extra := "tasks", ""
 	if kind == KindPhase {
-		table = "epic_phases"
+		// A phase's operator acceptance (migration 0149) answered the previous
+		// verdict; a new one clears it, as stampPhaseVerdict does.
+		table, extra = "epic_phases", ", verify_accepted_at=NULL, verify_accept_reason=NULL"
 	}
 	if _, err := s.DB.Exec(
-		`UPDATE `+table+` SET verify_verdict=?, verify_detail=? WHERE id=?`+guard,
+		`UPDATE `+table+` SET verify_verdict=?, verify_detail=?`+extra+` WHERE id=?`+guard,
 		string(v), detail, id); err != nil {
 		log.Printf("error: verify: stamp %s: %v", key, err)
 		return

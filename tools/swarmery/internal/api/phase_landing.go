@@ -117,6 +117,13 @@ func (l *landingRow) dest() []any {
 	return []any{&l.state, &l.prURL, &l.prNumber, &l.prProvider, &l.prStatus, &l.landedAt, &l.le}
 }
 
+// landed reports whether the phase's work reached the default branch — the
+// same rule phaserun's reverifyRow reads off the row
+// (landing_state = 'merged' OR landed_at IS NOT NULL).
+func (l landingRow) landed() bool {
+	return l.state == landingMerged || l.landedAt.Valid
+}
+
 // dto renders the row, deriving `ready` from runState.
 func (l landingRow) dto(runState string) landingDTO {
 	d := landingDTO{State: l.state}

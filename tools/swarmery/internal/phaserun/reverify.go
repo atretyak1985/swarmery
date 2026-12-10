@@ -37,6 +37,7 @@ const (
 	ReverifyCodeVerifyOff      = "verify-off"
 	ReverifyCodeCriteriaOpen   = "criteria-open"
 	ReverifyCodeNoRunBranch    = "no-run-branch"
+	ReverifyCodeLanded         = "landed"
 	ReverifyCodeAlreadyPassed  = "already-passed"
 	ReverifyCodeAlreadyRunning = "already-running"
 	ReverifyCodePlanRunning    = "plan-running"
@@ -56,6 +57,10 @@ type Eligibility struct {
 	// executor's work, so the verifier has nothing to grade in them — a phase whose
 	// only open criteria are classed is as re-gradable as a fully ticked one.
 	LandOpen, ManualOpen int
+	// Landed: the phase's work reached the default branch
+	// (landing_state = 'merged' OR landed_at IS NOT NULL). Grading the branch of
+	// merged work as a phase has no point — nothing on it can still change.
+	Landed bool
 }
 
 // executableMet reports whether every criterion that is NOT an open `[LAND]` /
@@ -81,7 +86,7 @@ func refuseReverify(status int, code, msg string) *ReverifyRefusal {
 
 // ReverifyEligible is the one pure eligibility predicate (decision D5): nil means
 // the row may be re-verified. Order: verify-off, criteria-open, no-run-branch,
-// already-passed, already-running. Live conditions (the slot, a plan run, a busy
+// landed, already-passed, already-running. Live conditions (the slot, a plan run, a busy
 // branch) are not row facts and are checked only by AdmitReverify.
 func ReverifyEligible(e Eligibility) *ReverifyRefusal {
 	switch {
@@ -95,6 +100,9 @@ func ReverifyEligible(e Eligibility) *ReverifyRefusal {
 	case e.RunBranch == "":
 		return refuseReverify(http.StatusUnprocessableEntity, ReverifyCodeNoRunBranch,
 			"the phase has no recorded run branch to verify")
+	case e.Landed:
+		return refuseReverify(http.StatusConflict, ReverifyCodeLanded,
+			"the phase's work is already on the default branch — there is nothing left to re-verify; accept the verdict instead")
 	// D7: a pass is final — the tree-hash cache would answer the same, and a button
 	// there only invites spend. A fail IS re-gradable: the branch may have been
 	// fixed by hand.
@@ -109,14 +117,16 @@ func ReverifyEligible(e Eligibility) *ReverifyRefusal {
 }
 
 // reverifyRow reads the row facts eligibility needs beyond what loadPhase
-// carries: the stamped verdict and the criteria counts, classed-open included.
+// carries: the stamped verdict, the criteria counts (classed-open included) and
+// whether the phase landed.
 func (s *Service) reverifyRow(phaseID int64, info phaseInfo) (Eligibility, error) {
 	el := Eligibility{VerifyMode: info.VerifyMode, RunState: info.RunState, RunBranch: info.RunBranch}
 	err := s.DB.QueryRow(`
 		SELECT COALESCE(verify_verdict, ''), checkboxes_done, checkboxes_total,
-		       COALESCE(criteria_land_open, 0), COALESCE(criteria_manual_open, 0)
+		       COALESCE(criteria_land_open, 0), COALESCE(criteria_manual_open, 0),
+		       (landing_state = 'merged' OR landed_at IS NOT NULL)
 		  FROM epic_phases WHERE id = ?`, phaseID).Scan(&el.VerifyVerdict, &el.CriteriaDone, &el.CriteriaTotal,
-		&el.LandOpen, &el.ManualOpen)
+		&el.LandOpen, &el.ManualOpen, &el.Landed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return el, ErrPhaseNotFound
 	}
@@ -144,6 +154,9 @@ func (s *Service) AdmitReverify(phaseID int64) (start func(), err error) {
 	if ref := ReverifyEligible(el); ref != nil {
 		return nil, ref
 	}
+	if ref := s.runBranchGoneRefusal(phaseID, info); ref != nil {
+		return nil, ref
+	}
 	if busy, err := s.planRunActive(info.WorkspaceTaskID); err != nil {
 		return nil, err
 	} else if busy {
@@ -157,6 +170,35 @@ func (s *Service) AdmitReverify(phaseID int64) (start func(), err error) {
 	return s.admitOnRunBranch(phaseID, info, opReverify, func(acq worktree.Acquired) {
 		s.reverifyBody(phaseID, info, acq)
 	})
+}
+
+// runBranchGoneRefusal is the live half of no-run-branch: the row records a run
+// branch, but it is gone from the run root — neither refs/heads/<branch> nor
+// origin/<branch> (branchProber, the probe RunBranchGone uses). Checked before
+// every other live gate, so a deleted branch is answered as what it is rather
+// than as a busy plan or a missing verifier. Best effort: without a probing
+// manager, a resolvable run root, or a probe answer, it stays silent and
+// admitOnRunBranch's own ref check (with its restore from a remote copy) decides.
+func (s *Service) runBranchGoneRefusal(phaseID int64, info phaseInfo) *ReverifyRefusal {
+	prober, ok := s.Wt.(branchProber)
+	if !ok || info.RunBranch == "" || info.ProjectPath == "" {
+		return nil
+	}
+	root, err := s.runRoot(info)
+	if err != nil {
+		return nil // admitOnRunBranch resolves it again and reports the error
+	}
+	present, err := prober.BranchPresent(root, info.RunBranch)
+	if err != nil {
+		log.Printf("warning: phaserun: phase=%d run branch probe: %v", phaseID, err)
+		return nil
+	}
+	if present {
+		return nil
+	}
+	return refuseReverify(http.StatusUnprocessableEntity, ReverifyCodeNoRunBranch,
+		fmt.Sprintf("the run branch %s no longer exists in %s (neither locally nor on origin) — there is nothing to re-verify",
+			info.RunBranch, root))
 }
 
 // runBranchOp words the refusals of admitOnRunBranch for the operation asking.
