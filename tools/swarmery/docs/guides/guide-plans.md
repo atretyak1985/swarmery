@@ -544,7 +544,8 @@ one of exactly three ways:
 | `SWARMERY_MICRO_PLANS` | on | Write a one-phase plan for every dispatched card; `0` disables it |
 | `SWARMERY_AUTOVERIFY` | on | Automatic verification after a run; manual verify still works when off |
 | `SWARMERY_VERIFY_MAX_DIFF_FILES` | `40` | Diff-size bound above which verification returns inconclusive |
-| `SWARMERY_VERIFY_TIMEOUT_MIN` | `15` | Minutes before a verification run is abandoned |
+| `SWARMERY_VERIFY_TIMEOUT_MIN` | `15` | Minutes before a card's verification run is abandoned; the floor of a phase verification's budget |
+| `SWARMERY_VERIFY_TIMEOUT_MAX_MIN` | `90` | Ceiling of a phase verification's budget: 1.5 × the test time its Completion Report measured + 10 min, doubled after a timed-out run |
 | `SWARMERY_VERIFY_PERMISSION_MODE` | `dontAsk` when the phase doc declares a Verify block, else `bypassPermissions` | Permission mode of the read-only verifier (falls back to `SWARMERY_PERMISSION_MODE`). With a Verify block it may run only the declared commands plus read-only git, and a denied check is graded `inconclusive`; the edit tools stay disallowed in every mode, `off` omits the flag |
 | `SWARMERY_REVIEW_PERMISSION_MODE` | `dontAsk` | Permission mode of the phase and plan reviewers; they get Read/Grep/Glob only |
 | `SWARMERY_PLANNING_PERMISSION_MODE` | `dontAsk` | Permission mode of the planner, which runs in your primary checkout: it reads anything, runs only `git log`/`git show`, and writes only under the workspace root |

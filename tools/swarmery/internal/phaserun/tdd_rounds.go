@@ -350,7 +350,7 @@ func (s *Service) stampedTDD(phaseID int64) (v tddcheck.Verdict, round int) {
 	_ = json.Unmarshal([]byte(detail), &d)
 	return tddcheck.Verdict{Verdict: verdict, Class: d.Class, Check: d.Check, Files: d.Files,
 		Commit: d.Commit, Output: d.Output, Suite: d.Suite, Reason: d.Reason,
-		Fix: d.Fix, Line: d.Line, Pattern: d.Pattern}, round
+		Fix: d.Fix, Line: d.Line, Pattern: d.Pattern, Churn: d.Churn}, round
 }
 
 // AnswerTDDDecision records the operator's answer to a test-first decision of

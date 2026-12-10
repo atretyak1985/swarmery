@@ -623,7 +623,7 @@ export type SessionsResponse = SessionsPage;
 export interface PendingSession {
   pending: true;
   sessionUuid: string;
-  source: 'phase' | 'review' | 'plan' | 'dispatch' | 'verify' | 'planning' | 'revision' | (string & {});
+  source: 'phase' | 'review' | 'test-writer' | 'plan' | 'dispatch' | 'verify' | 'planning' | 'revision' | (string & {});
   running: boolean;
   startedAt: string | null;
   label: string;
@@ -4258,13 +4258,22 @@ export type PhaseTddVerdict = 'pass' | 'fail' | 'not-applicable' | 'error';
 
 /** Which of the four questions the check failed on. '' for an `error`, which
  *  reached none of them. */
-export type PhaseTddCheck = 'tests-only' | 'red' | 'green' | 'frozen' | '';
+export type PhaseTddCheck = 'tests-only' | 'red' | 'green' | 'frozen' | 'hollow' | 'churn' | '';
 
 /** Whether the failure can still be fixed on this branch: `history` is a property
  *  of commits already made (the run has to be redone), `fixable` of the current
  *  tip (the next run can put it right). `blocked` is neither — the check never
  *  reached an answer, so the branch is not what is wrong. */
 export type PhaseTddClass = 'history' | 'fixable' | 'blocked' | '';
+
+/** The strict test-writer stage's record on a phase (Go: api.testWriterDTO). */
+export interface PhaseTestWriter {
+  state: 'running' | 'done' | 'failed';
+  /** The stage's commit — the run's red commit; '' when it made none. */
+  commit: string;
+  /** Why the stage failed; '' otherwise. */
+  reason: string;
+}
 
 /** epic_phases.tdd_detail — what failed, where, and what the suite printed.
  *  Go: phaserun.tddDetailDTO. */
@@ -4282,6 +4291,21 @@ export interface TddDetail {
   suite: string;
   /** One line for a case with no file and no command behind it. */
   reason: string;
+  /** The churn check's edits to tests that existed before the run (quality
+   *  standard and up); absent when the check did not run or found nothing. */
+  churn?: TddChurnEntry[];
+}
+
+/** One edit to a test that existed before the run. Go: tddcheck.ChurnEntry. */
+export interface TddChurnEntry {
+  file: string;
+  /** Line in the tip file for an edit; in the base file for a deletion. */
+  line: number;
+  /** deleted / weakened fail the check; changed is listed for the reviewer. */
+  kind: 'deleted' | 'weakened' | 'changed';
+  /** The expectation line before and after the edit; '' when there is none. */
+  old: string;
+  new: string;
 }
 
 /** One reason a phase did not progress — mirrors phasediag.Blocker. */
@@ -4693,6 +4717,11 @@ export interface EpicPhase {
   tddMode: PhaseTddMode;
   tddVerdict: PhaseTddVerdict | null;
   tddDetail: TddDetail | null;
+  /** The strict test-writer stage of the phase's current run (Go:
+   *  api.testWriterDTO, migration 0148): an independent session that wrote the
+   *  failing tests before the executor. null when that run never ran it. Optional
+   *  so fixtures that predate the field still type-check. */
+  testWriter?: PhaseTestWriter | null;
   /** THE completion gate's answer (server-side, internal/phasegate): may this phase
    *  be called DONE? Read this instead of comparing checkboxesDone to
    *  checkboxesTotal — the client used to re-derive completion and could therefore
@@ -4706,10 +4735,19 @@ export interface EpicPhase {
    *  one gate cites every reason it has. */
   completionBlockers: string[];
   /** The server's answer to "may this phase be graded again?" (phaserun.ReverifyEligible):
-   *  verification on, every criterion ticked, a run branch, verdict not `pass`, no run
-   *  live. Gates the **Verify again** action — the client never re-derives it. Absent
-   *  from a daemon older than the re-verify endpoint. */
+   *  verification on, every criterion ticked, a run branch, not landed, verdict not
+   *  `pass`, no run live. Gates the **Verify again** action — the client never
+   *  re-derives it. Absent from a daemon older than the re-verify endpoint. */
   canReverify?: boolean;
+  /** When the operator accepted the inconclusive verdict without a re-grade
+   *  (POST …/verify/accept, migration 0148). Absent until accepted; cleared by the
+   *  next verdict stamp. The verdict itself is unchanged by an acceptance. */
+  verifyAcceptedAt?: string;
+  /** The reason the operator gave for that acceptance. Absent until accepted. */
+  verifyAcceptReason?: string;
+  /** The verdict is `inconclusive` and not yet accepted — the accept endpoint's own
+   *  condition. Absent from a daemon older than the accept endpoint. */
+  canAcceptVerify?: boolean;
   /** A verification of this phase is in flight right now (verification_runs). */
   verifyRunning?: boolean;
   /** The doc's `## Forecast` blocks (migration 0079) — the PRIOR the planner wrote

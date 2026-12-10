@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -17,6 +18,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/workaround"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
@@ -779,6 +781,12 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 		if s.DB != nil {
 			level = quality.Level(s.qualityLevelOf(phaseID))
 		}
+		// From standard up the reviewer also reads the test-first check's churn
+		// list: every edit to a test that existed before the run (phase 13).
+		// Placed after the lessons, before the diff the entries point into.
+		if quality.AtLeast(level, quality.Standard) {
+			checkFirst += preexistingTestsSection(s.stampedChurn(phaseID))
+		}
 		prompt = reviewPromptAt(level, summary, info.Name, string(doc), s.reviewDiff(acq.Path, acq.StartPoint),
 			planDecisionsBrief(info.DocPath), s.DaemonPort, reviewRound, lookFirst, checkFirst)
 	}
@@ -840,6 +848,51 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 		return inconclusive(o, ClassReviewerMutatedTree, detail)
 	}
 	return concludeReview(o, run, rerr)
+}
+
+// preexistingTestsCap bounds the churn entries the brief lists one by one; the
+// rest is a count (the prompt is one argv element; see reviewDiffMaxBytes).
+const preexistingTestsCap = 60
+
+// preexistingTestsSection renders the churn list for the round-1 brief, or ""
+// when there is none. Tests cannot say whether their own changes were needed
+// (Osmani, "Comprehension debt"), so the reviewer is asked to: each entry is
+// either required by a criterion or a D-n, or it is a `quality` finding.
+func preexistingTestsSection(entries []tddcheck.ChurnEntry) string {
+	if len(entries) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("PRE-EXISTING TESTS CHANGED — this run edited tests that existed before it (the test-first check's churn list). ")
+	b.WriteString("For EACH entry, either cite the acceptance criterion or the D-n that requires the change, ")
+	b.WriteString("or raise a finding of type `quality` naming the file and line: a test changed to fit the code is the change this list exists to catch.\n")
+	for i, e := range entries {
+		if i == preexistingTestsCap {
+			fmt.Fprintf(&b, "- … and %d more (read the diff of the test files)\n", len(entries)-i)
+			break
+		}
+		fmt.Fprintf(&b, "- %s:%d (%s): `%s` → `%s`\n", e.File, e.Line, e.Kind, e.Old, e.New)
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
+// stampedChurn is the churn list of the phase's stamped TDD detail; nil when
+// the phase carries none (no check, quality off, nothing changed).
+func (s *Service) stampedChurn(phaseID int64) []tddcheck.ChurnEntry {
+	if s.DB == nil {
+		return nil
+	}
+	var detail string
+	if err := s.DB.QueryRow(`SELECT COALESCE(tdd_detail, '') FROM epic_phases WHERE id = ?`, phaseID).Scan(&detail); err != nil || detail == "" {
+		return nil
+	}
+	var d tddDetailDTO
+	if err := json.Unmarshal([]byte(detail), &d); err != nil {
+		log.Printf("warning: phaserun: phase=%d tdd_detail unparsable for the review brief: %v", phaseID, err)
+		return nil
+	}
+	return d.Churn
 }
 
 // concludeReview turns what the runner returned into the outcome's verdict and

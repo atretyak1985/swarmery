@@ -520,6 +520,9 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// "Verify again" (phase_reverify.go): grade a finished phase's existing run
 	// branch with the read-only verifier — no executor, nothing a run owns changes.
 	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/verify", requireLocalOrigin(h.reverifyPhase))
+	// Accept an inconclusive verdict with a reason (phase_verify_accept.go): writes
+	// only the acceptance beside the verdict, never the verdict itself.
+	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/verify/accept", requireLocalOrigin(h.acceptPhaseVerify))
 	// Why a run achieved nothing (derived outcome + deterministic blockers), and
 	// the escape hatch for the branch-dirty 409 the run endpoint returns.
 	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/diagnosis", h.phaseDiagnosis)

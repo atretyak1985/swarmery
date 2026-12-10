@@ -277,7 +277,15 @@ type tddDetailDTO struct {
 	Fix     string `json:"fix,omitempty"`
 	Line    int    `json:"line,omitempty"`
 	Pattern string `json:"pattern,omitempty"`
+	// Churn is the churn check's list of edits to tests that existed before the
+	// run (tddcheck.ChurnEntry). omitempty for the same reason: a verdict the
+	// check did not run for (quality off) stamps the detail it always did.
+	Churn []tddcheck.ChurnEntry `json:"churn,omitempty"`
 }
+
+// TDDDetailJSON is the epic_phases.tdd_detail a verdict stamps — exported so
+// the API's tests can stamp a row exactly as the stage does.
+func TDDDetailJSON(v tddcheck.Verdict) string { return tddDetail(v) }
 
 // tddDetail renders a verdict's detail JSON. Always valid JSON, including for a
 // pass: the reader is a UI that parses the column, and a "" would make every
@@ -287,6 +295,7 @@ func tddDetail(v tddcheck.Verdict) string {
 		Class: v.Class, Check: v.Check, Commit: v.Commit,
 		Output: v.Output, Suite: v.Suite, Reason: v.Reason,
 		Files: v.Files, Fix: v.Fix, Line: v.Line, Pattern: v.Pattern,
+		Churn: v.Churn,
 	}
 	if d.Files == nil {
 		d.Files = []string{}
