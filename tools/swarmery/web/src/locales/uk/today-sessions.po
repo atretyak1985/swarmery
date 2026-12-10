@@ -330,6 +330,10 @@ msgstr "{tools, plural, one {використано {count} інструмент
 msgid "{topCount, plural, one {# tool caused {topShare}% of it.} few {# tools caused {topShare}% of it.} many {# tools caused {topShare}% of it.} other {# tools caused {topShare}% of it.}}"
 msgstr "{topCount, plural, one {# інструмент спричинив {topShare}% цього часу.} few {# інструменти спричинили {topShare}% цього часу.} many {# інструментів спричинили {topShare}% цього часу.} other {# інструмента спричинили {topShare}% цього часу.}}"
 
+#: src/pages/NeedsYou.tsx
+msgid "{undeclared, plural, one {# decision the doc did not make was not declared by the agent — see the Review tab before landing.} few {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} many {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} other {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.}}"
+msgstr "{undeclared, plural, one {# рішення, якого не ухвалив документ, агент не задекларував — перегляньте вкладку Рев’ю перед злиттям.} few {# рішення, яких не ухвалив документ, агент не задекларував — перегляньте вкладку Рев’ю перед злиттям.} many {# рішень, яких не ухвалив документ, агент не задекларував — перегляньте вкладку Рев’ю перед злиттям.} other {# рішення, яких не ухвалив документ, агент не задекларував — перегляньте вкладку Рев’ю перед злиттям.}}"
+
 #: src/pages/today/loopModel.ts
 msgid "{verifiedChanges, plural, one {{count} change proved it helped.} few {{count} changes proved they helped.} many {{count} changes proved they helped.} other {{count} changes proved they helped.}}"
 msgstr "{verifiedChanges, plural, one {{count} зміна довела, що допомогла.} few {{count} зміни довели, що допомогли.} many {{count} змін довели, що допомогли.} other {{count} зміни довели, що допомогли.}}"

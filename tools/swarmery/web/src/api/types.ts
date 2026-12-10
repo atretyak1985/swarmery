@@ -1956,6 +1956,17 @@ export interface NeedsYouPhase {
   phaseId: number;
   seq: number;
   name: string;
+  /** Reviewer-found decisions the executor did not declare; absent = 0. */
+  undeclaredDecisions?: number;
+}
+
+/** One behaviour the phase doc did not specify (Go implicitDecisionDTO): declared
+ *  by the executor in its Completion Report, or found by the reviewer. `file` is
+ *  '' and `line` 0 when not given. */
+export interface ImplicitDecision {
+  what: string;
+  file: string;
+  line: number;
 }
 
 // The phase state types (PhaseState, PhaseStateBlocker, …) live with the phase
@@ -4737,6 +4748,13 @@ export interface EpicPhase {
   /** D21: the phase was Done before review findings existed and carries no
    *  block. A badge on the Review tab — never a blocker. */
   legacyReview?: boolean;
+  /** The Completion Report's `**Decisions not in the doc**` lines (quality ≥
+   *  standard; [] at off). Absent from an older daemon — read `?? []`. */
+  declaredDecisions?: ImplicitDecision[];
+  /** The reviewers' `implicit_decisions` no declared line covers (same file,
+   *  ±10 lines). Advice: it never holds the phase. Absent from an older daemon —
+   *  read `?? []`. */
+  undeclaredDecisions?: ImplicitDecision[];
   /** Where the phase's agent said it changed course (migration 0120, D23):
    *  workaround words in its assistant prose, oldest first, at most 50 per
    *  session with text. Absent from an older daemon — read `?? []`. */

@@ -834,6 +834,9 @@ function PhaseAnswer({
   );
 }
 
+/** The next steps that land a phase: its card carries the undeclared-decisions line. */
+const LAND_STEPS: ReadonlySet<string> = new Set(['push-pr', 'open-pr', 'close-phase', 'merge-pr']);
+
 /** Every other phase item: the next step, run here when the card can (push, open
  *  the PR, close the phase), else a way to where it is done. */
 function PhaseNextStep({ ctx }: { ctx: CardContext }): JSX.Element {
@@ -921,6 +924,25 @@ function PhaseNextStep({ ctx }: { ctx: CardContext }): JSX.Element {
     default:
       body = t`This is done in the phase's details.`;
       primary = { label: t`open phase`, onClick: goTo(phaseTo), disabled: phaseTo === null };
+  }
+  // The reviewer found the change deciding things the doc never said and the
+  // executor never declared: one line on the land card, read before landing.
+  // Advice only — the card's action stays exactly what it was.
+  const undeclared = phase?.undeclaredDecisions ?? 0;
+  if (undeclared > 0 && LAND_STEPS.has(next?.id ?? '')) {
+    body = (
+      <>
+        {body}
+        <span data-testid="undeclared-decisions" className="mt-1.5 block text-amber">
+          {plural(undeclared, {
+            one: '# decision the doc did not make was not declared by the agent — see the Review tab before landing.',
+            few: '# decisions the doc did not make were not declared by the agent — see the Review tab before landing.',
+            many: '# decisions the doc did not make were not declared by the agent — see the Review tab before landing.',
+            other: '# decisions the doc did not make were not declared by the agent — see the Review tab before landing.',
+          })}
+        </span>
+      </>
+    );
   }
   const branch = blocker === undefined ? null : paramStr(blocker.params, 'branch');
   const facts = [branch, waiting].filter((f): f is string => f !== null).join(' · ');
