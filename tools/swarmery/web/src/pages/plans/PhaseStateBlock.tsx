@@ -32,6 +32,7 @@ import { phaseRuns } from './phaseLedgerModel';
 import { RunRow, runSpan } from './PhaseLedger';
 import { FindPrButton, PhaseNextAction } from './PhaseNextAction';
 import { blockerShortLabel, blockerTitle, isRunNote, paramNum, paramStr, rerunText } from './phaseStateCopy';
+import { ImplicitDecisions } from './ImplicitDecisions';
 import { ReviewFindings } from './ReviewFindings';
 import { SkipPhaseButton } from './SkipPhaseButton';
 import { PHASE_ANSWER_ID } from './usePhaseDecisionAnswer';
@@ -406,6 +407,14 @@ export function PhaseStateBlock({
               decision={phase.reviewDecision ?? null}
               onAnswered={changed}
             />
+          </div>
+        )}
+        {/* What the doc left open and the change settled: the executor's
+            declared list beside the reviewer's undeclared finds (quality ≥
+            standard). Advice only — it never holds the phase. */}
+        {((phase.declaredDecisions?.length ?? 0) > 0 || (phase.undeclaredDecisions?.length ?? 0) > 0) && (
+          <div className="mt-2">
+            <ImplicitDecisions declared={phase.declaredDecisions ?? []} undeclared={phase.undeclaredDecisions ?? []} />
           </div>
         )}
       </div>
