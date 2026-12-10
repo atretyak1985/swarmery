@@ -108,6 +108,11 @@ type Runner struct {
 	CmdTimeout time.Duration
 	// Runs is the call log, appended to in call order.
 	Runs []SuiteRun
+
+	// red / redFiles are the current check's first commit and its files, once
+	// read (Check copies them onto the verdict).
+	red      string
+	redFiles []string
 }
 
 // Check answers the four questions, in the order that reports the most useful
@@ -126,6 +131,15 @@ type Runner struct {
 // git rules between frozen and green, its count rule after green (it compares
 // against the output green printed). Every fail and every error carries a Fix.
 func (r *Runner) Check(ctx context.Context, req Request) Verdict {
+	r.red, r.redFiles = "", nil
+	v := r.check(ctx, req)
+	v.RedCommit, v.RedFiles = r.red, r.redFiles
+	return v
+}
+
+// check is Check's body; it records the red commit and its files on the Runner
+// as soon as it has read them, so Check can stamp them on whatever it answers.
+func (r *Runner) check(ctx context.Context, req Request) Verdict {
 	if len(req.Suites) == 0 {
 		return NotApplicable("the project declares no tdd.suites, so there is nothing to check")
 	}
@@ -162,6 +176,7 @@ func (r *Runner) Check(ctx context.Context, req Request) Verdict {
 		return Errored("the first commit's files could not be read: " + err.Error()).
 			WithFix(fixReRun("check that git can read commit " + shortSHA(red) + " (`git diff-tree -r " + shortSHA(red) + "`)"))
 	}
+	r.red, r.redFiles = red, SortedPaths(files)
 	if ok, others := TestsOnly(req.Suites, files); !ok {
 		v := Fail(ClassHistory, CheckTestsOnly,
 			"the run's first commit changed files that are not tests, so the tests were not written first").

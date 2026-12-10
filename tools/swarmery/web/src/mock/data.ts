@@ -2024,8 +2024,8 @@ const mockEpics: Epic[] = [
     hasSpec: true,
     spec: {
       criteria: [
-        { cid: 'SC-1', text: 'plan dirs are scanned into epics', done: false, coveredBy: [1] },
-        { cid: 'SC-2', text: 'lifecycle controls act on plan files', done: false, coveredBy: [2] },
+        { cid: 'SC-1', text: 'plan dirs are scanned into epics', done: false, coveredBy: [1], state: 'verified', tests: ['internal/wsingest/epics_test.go'], testPhase: 1 },
+        { cid: 'SC-2', text: 'lifecycle controls act on plan files', done: false, coveredBy: [2], state: 'partial', tests: ['internal/api/epics_test.go'], testPhase: 2 },
         { cid: 'SC-3', text: 'plan status derives from checkbox rollups', done: false, coveredBy: [] },
       ],
       covered: 2,

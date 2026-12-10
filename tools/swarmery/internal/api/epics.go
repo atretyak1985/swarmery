@@ -420,6 +420,16 @@ type specCriterionDTO struct {
 	Text      string `json:"text"`
 	Done      bool   `json:"done"`
 	CoveredBy []int  `json:"coveredBy"` // phase seqs declaring this cid; empty = uncovered
+	// State is the SC ↔ test trace (spec_trace, internal/sctrace): verified |
+	// partial | none, or null when nothing was computed (quality off, or no
+	// phase covering it has run yet). Separate from CoveredBy on purpose — a
+	// phase's claim never reads as a verified test.
+	State *string `json:"state"`
+	// Tests are the test paths backing State; [] (never null) without a trace.
+	Tests []string `json:"tests"`
+	// TestPhase is the seq of the phase that set State; null without a trace,
+	// or when that phase's row is gone (a renamed doc mints a new id).
+	TestPhase *int `json:"testPhase"`
 }
 
 // specUnknownRefDTO is a phase Covers reference to an id the spec never
@@ -846,10 +856,15 @@ func (h *Handler) planRunsByTask() (map[int64]*planRunDTO, error) {
 // in spec.md order. Plans with a spec are rare enough that one whole-table
 // fetch is cheaper (and pool-safer) than a per-epic lookup.
 func (h *Handler) specCriteriaByTask() (map[int64][]specCriterionDTO, error) {
+	// LEFT JOINs: a criterion without a trace row is still a criterion, and a
+	// trace whose phase row was replaced keeps its state with a null phase.
 	rows, err := h.rdb().Query(`
-		SELECT workspace_task_id, cid, text, done
-		  FROM spec_criteria
-		 ORDER BY workspace_task_id, pos`)
+		SELECT sc.workspace_task_id, sc.cid, sc.text, sc.done,
+		       st.state, COALESCE(st.tests_json, '[]'), ep.seq
+		  FROM spec_criteria sc
+		  LEFT JOIN spec_trace st ON st.task_id = sc.workspace_task_id AND st.sc_id = sc.cid
+		  LEFT JOIN epic_phases ep ON ep.id = st.phase_id
+		 ORDER BY sc.workspace_task_id, sc.pos`)
 	if err != nil {
 		return nil, err
 	}
@@ -857,13 +872,26 @@ func (h *Handler) specCriteriaByTask() (map[int64][]specCriterionDTO, error) {
 	out := map[int64][]specCriterionDTO{}
 	for rows.Next() {
 		var (
-			taskID int64
-			c      specCriterionDTO
+			taskID    int64
+			c         specCriterionDTO
+			state     sql.NullString
+			testsJSON string
+			seq       sql.NullInt64
 		)
-		if err := rows.Scan(&taskID, &c.Cid, &c.Text, &c.Done); err != nil {
+		if err := rows.Scan(&taskID, &c.Cid, &c.Text, &c.Done, &state, &testsJSON, &seq); err != nil {
 			return nil, err
 		}
 		c.CoveredBy = []int{} // empty array, not null — "uncovered" is a value
+		if state.Valid {
+			c.State = &state.String
+		}
+		if err := json.Unmarshal([]byte(testsJSON), &c.Tests); err != nil || c.Tests == nil {
+			c.Tests = []string{}
+		}
+		if seq.Valid {
+			n := int(seq.Int64)
+			c.TestPhase = &n
+		}
 		out[taskID] = append(out[taskID], c)
 	}
 	return out, rows.Err()

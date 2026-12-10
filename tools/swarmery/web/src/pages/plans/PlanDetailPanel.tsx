@@ -13,6 +13,7 @@ import { Markdown } from '../../lib/markdown';
 import { ORIGIN_LABEL, RevisionReview } from '../planning/RevisionReview';
 import { DecisionTable } from './DecisionTable';
 import { RailSection } from './ForecastVsActual';
+import { SpecTraceChip } from './SpecTraceChip';
 import { PHASE_CHIP, phaseChip, ProgressBar } from './phaseChips';
 import { PlainSummary } from './PlainSummary';
 import { DetailShell, DetailTabs, DocEditor } from './planDetailShell';
@@ -288,7 +289,8 @@ function PlanReadme({ epic }: { epic: Epic }): JSX.Element {
 
 /** Spec tab body — the rendered plan/spec.md under a coverage rail: progress
  * bar plus one row per criterion (tick glyph, cid chip, text, then the phase
- * chips whose `**Covers:**` line claims it — or an amber `uncovered`). Phase
+ * chips whose `**Covers:**` line claims it — or an amber `uncovered` — and,
+ * beside them, the SC ↔ test state chip with its test paths). Phase
  * `Covers` references to ids the spec never declared surface as amber notes
  * (speculation signal). The rail exists only when the scanner parsed criteria
  * rows (`epic.spec`); a spec.md without SC lines still renders as markdown. */
@@ -350,6 +352,7 @@ function PlanSpec({ epic }: { epic: Epic }): JSX.Element {
                     <Trans>uncovered</Trans>
                   </span>
                 )}
+                <SpecTraceChip state={c.state} tests={c.tests} testPhase={c.testPhase} />
               </li>
             ))}
           </ul>
