@@ -174,8 +174,8 @@ func resourcePoolStatus(slots *runcore.Slots) resourcePoolDTO {
 		OverReserved: u.Sessions > lim.MaxSessions ||
 			(!lim.WorkersOff && u.Workers > lim.Workers) ||
 			(!lim.MemOff && u.MemMB > lim.MemMB),
-		Holders:  make([]poolHolderDTO, 0, len(u.Holders)),
-		Refusals: make([]poolRefusalDTO, 0, len(u.Refusals)),
+		Holders:    make([]poolHolderDTO, 0, len(u.Holders)),
+		Refusals:   make([]poolRefusalDTO, 0, len(u.Refusals)),
 		Warnings:   []string{},
 		Unpooled:   make([]poolUnpooledDTO, 0, len(u.Unpooled)),
 		Leases:     []poolLeaseDTO{},
