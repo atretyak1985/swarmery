@@ -811,9 +811,27 @@ func (m *Manager) ownsWorktreePath(p, taskID string) bool {
 	return samePath(filepath.Dir(filepath.Dir(p)), root)
 }
 
+// ownsLegacyWorktreePath is ownsWorktreePath against LegacyRootDir: a checkout
+// this manager cut at <legacy root>/<slug>/<taskID> before DefaultRoot moved.
+// false when there is no legacy root (Root set explicitly).
+func (m *Manager) ownsLegacyWorktreePath(p, taskID string) bool {
+	legacy, err := m.LegacyRootDir()
+	if err != nil || legacy == "" {
+		return false
+	}
+	p = filepath.Clean(p)
+	if filepath.Base(p) != taskID {
+		return false
+	}
+	return samePath(filepath.Dir(filepath.Dir(p)), legacy)
+}
+
 // OwnCheckoutOf reports the worktree path holding branch when that worktree is
-// one THIS manager created for the branch's own task (<Root>/<slug>/<taskID>),
-// and ok=false otherwise — no such checkout, a foreign one, or git unreadable.
+// one THIS manager created for the branch's own task (<Root>/<slug>/<taskID>,
+// or the same layout under LegacyRootDir — a checkout cut before the root
+// moved is still this manager's, and a merged phase's leftover there would
+// otherwise hold its branch forever), and ok=false otherwise — no such
+// checkout, a foreign one, or git unreadable.
 //
 // It exists for the READ-ONLY diagnosis side. A branch with commits means two very
 // different things: a crash leftover checked out at the run's own path retries
@@ -837,7 +855,7 @@ func (m *Manager) OwnCheckoutOf(repoRoot, branch string) (string, bool) {
 		return "", false
 	}
 	path, ok := parseWorktreeList(list).pathForBranch(branch)
-	if !ok || !m.ownsWorktreePath(path, taskID) {
+	if !ok || !(m.ownsWorktreePath(path, taskID) || m.ownsLegacyWorktreePath(path, taskID)) {
 		return "", false
 	}
 	return path, true

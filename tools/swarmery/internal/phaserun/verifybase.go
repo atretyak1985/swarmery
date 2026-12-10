@@ -162,22 +162,25 @@ func (s *Service) refResolves(repoRoot, ref string) bool {
 }
 
 // archiveLandedTip keeps tip under LandedArchiveRef(branch) when the phase has
-// landed, just before its run branch is deleted. Best effort: a failure is
-// logged and the delete goes on — the archive is the net under a later grade,
-// not a precondition of cleaning up.
-func (s *Service) archiveLandedTip(phaseID int64, repoRoot, branch, tip string) {
+// landed, just before its run branch is deleted. Best effort for DeleteRunBranch:
+// a failure is logged and the delete goes on — the archive is the net under a
+// later grade, not a precondition of cleaning up. ReleaseMergedCheckout reads
+// archived: it removes a checkout whose branch carries unpushed commits only
+// once the tip is kept here.
+func (s *Service) archiveLandedTip(phaseID int64, repoRoot, branch, tip string) (archived bool) {
 	if s.Git == nil || tip == "" {
-		return
+		return false
 	}
 	if !s.phaseLanded(phaseID) {
-		return
+		return false
 	}
 	ref := LandedArchiveRef(branch)
 	if _, err := s.Git.Run(repoRoot, "update-ref", ref, tip); err != nil {
 		log.Printf("warning: phaserun: phase=%d landed archive %s: %v", phaseID, ref, err)
-		return
+		return false
 	}
 	log.Printf("phaserun: kept landed run branch %s at %s as %s (phase=%d)", branch, shortSHA(tip), ref, phaseID)
+	return true
 }
 
 // phaseLanded reports whether the phase's work reached the default branch

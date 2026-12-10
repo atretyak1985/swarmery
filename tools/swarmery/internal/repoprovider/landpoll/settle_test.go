@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // fakeBranches is the RunBranches seam: gone lists the phases whose run branch
@@ -239,5 +240,73 @@ func TestMergedReleaseRefusalIsLogged(t *testing.T) {
 	}
 	if len(h.logs) == 0 || !strings.Contains(h.logs[0], "left in place") {
 		t.Fatalf("logs = %q, want the refusal logged", h.logs)
+	}
+}
+
+// mergedPhase is a phase already stored as merged at landedAt ("" ⇒ NULL, the
+// settle path) whose run branch was never cleaned up.
+func (h *harness) mergedPhase(seq int, landedAt string) int64 {
+	h.t.Helper()
+	id := h.phase(seq, StateMerged, "github", 100+seq, "")
+	var la any
+	if landedAt != "" {
+		la = landedAt
+	}
+	h.exec(`UPDATE epic_phases SET run_branch = ?, landed_at = ? WHERE id = ?`,
+		fmt.Sprintf("swarm/phase-%d", seq), la, id)
+	return id
+}
+
+// A merged phase whose branch survived the flip's cleanup (a checkout held it,
+// a lock) is retried on a later tick: before this nothing ever looked again and
+// squash-merged phases piled up as local branches. Only the success is logged.
+func TestCleanupRetryDeletesLingeringMergedBranch(t *testing.T) {
+	h := newHarness(t)
+	id := h.mergedPhase(1, "2026-10-08T12:00:00Z")
+	rb := &releasingBranches{}
+	h.poller.Branches = rb
+
+	h.runOnce()
+	if got := strings.Join(rb.calls, ","); got != "release,delete" {
+		t.Fatalf("calls = %q, want release,delete", got)
+	}
+	if len(rb.deleted) != 1 || rb.deleted[0] != id {
+		t.Fatalf("deleted = %v, want [%d]", rb.deleted, id)
+	}
+	if len(h.logs) != 2 || !strings.Contains(h.logs[1], "deleted run branch") {
+		t.Fatalf("logs = %q, want the release and the delete logged", h.logs)
+	}
+}
+
+// A retry that fails again stays quiet: the flip already logged the reason,
+// and a line per phase per tick would bury everything else.
+func TestCleanupRetryFailureIsQuiet(t *testing.T) {
+	h := newHarness(t)
+	h.mergedPhase(1, "2026-10-08T12:00:00Z")
+	h.poller.Branches = &releasingBranches{
+		fakeBranches: fakeBranches{deleteErr: errors.New("branch is checked out")},
+		releaseErr:   errors.New("the run's checkout holds uncommitted work"),
+	}
+	h.runOnce()
+	if len(h.logs) != 0 {
+		t.Fatalf("logs = %q, want none for a repeated failure", h.logs)
+	}
+}
+
+// Not retried: a branch already gone, a phase settled without a merge time
+// (landed_at NULL — its branch is gone by definition), and one that landed
+// before CleanupRetryWindow.
+func TestCleanupRetrySkipsGoneSettledAndOld(t *testing.T) {
+	h := newHarness(t)
+	gone := h.mergedPhase(1, "2026-10-08T12:00:00Z")
+	h.mergedPhase(2, "")
+	old := t0.Add(-CleanupRetryWindow - time.Hour).Format(time.RFC3339)
+	h.mergedPhase(3, old)
+	fb := &fakeBranches{gone: map[int64]bool{gone: true}}
+	h.poller.Branches = fb
+
+	h.runOnce()
+	if len(fb.deleted) != 0 {
+		t.Fatalf("deleted = %v, want none", fb.deleted)
 	}
 }
