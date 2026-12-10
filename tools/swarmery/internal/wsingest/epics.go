@@ -617,7 +617,7 @@ func ParseEffort(md string) string {
 // observed on a shipped phase that displayed 7/11 with every real criterion ticked
 // and the four strays living in two ```markdown examples.
 func CountCheckboxes(text string) (done, total int) {
-	forEachLineOutsideFences(text, func(_ int, line string) {
+	forEachCriterionLine(text, func(_ int, line string) {
 		m := checkboxRe.FindStringSubmatch(line)
 		if m == nil {
 			return
@@ -652,7 +652,7 @@ const untickedLabelCap = 160
 // unticked, this is the list it is resumed with.
 func UntickedCheckboxes(text string) []string {
 	var out []string
-	forEachLineOutsideFences(text, func(_ int, line string) {
+	forEachCriterionLine(text, func(_ int, line string) {
 		loc := checkboxRe.FindStringSubmatchIndex(line)
 		if loc == nil {
 			return

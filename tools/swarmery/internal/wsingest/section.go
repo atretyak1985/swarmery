@@ -85,7 +85,7 @@ func atxHeading(line string) (level int, title string, ok bool) {
 // request body.
 func TickedCheckboxes(text string) []string {
 	var out []string
-	forEachLineOutsideFences(text, func(_ int, line string) {
+	forEachCriterionLine(text, func(_ int, line string) {
 		loc := checkboxRe.FindStringSubmatchIndex(line)
 		if loc == nil {
 			return

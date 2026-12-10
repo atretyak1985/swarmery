@@ -53,6 +53,7 @@ Status: Pending
 ## Risks                      ← first bullet: the `Blast radius:` line; see "## Risks" below
 ## Notes
 ## Guard                      ← the planner's `kind: guard` block; see "## Guard" below
+## Attempts                   ← daemon-written on a relaunch, never by hand; see "## Attempts" below
 ## Forecast                   ← optional; see "## Forecast" below
 ## Review                     ← appended per review round; see "## Review" below
 ## Completion Report          ← empty stub, ALWAYS the last section
@@ -730,6 +731,35 @@ message or another reviewer's verdict. The ticks stay: they are the executor's
 claims, and checking them is the reviewer's job. Round 2 is the deliberate
 exception: it exists to carry round 1's open findings. The absence of those
 sections from a brief is not a finding.
+
+## `## Attempts` (daemon-written on a relaunch, never by hand)
+
+When the operator answers a phase decision with a clean relaunch — the
+test-first `relaunch`, or `raise-quality` — the daemon discards the run branch
+and starts the phase again. Before it deletes anything it archives the branch
+tip as the local ref `refs/swarmery/attempts/phase-<id>/<n>` (never pushed) and
+appends one entry to the phase doc's `## Attempts` section, created right
+before `## Forecast` (or before `## Completion Report` when there is no
+Forecast), so `## Completion Report` stays the last section:
+
+```markdown
+## Attempts
+
+### Attempt 1 — 2026-12-10T08:00:00Z
+- Outcome: test-first fail — check tests-only, class history
+- Decision: D-4 answered `relaunch from a clean branch` by operator
+- Commits: `refs/swarmery/attempts/phase-7/1` @ 0123456789ab (base ba5eba5eba5e)
+- Criteria unticked: 2
+- Previous Completion Report:
+  > what the attempt's executor wrote, each line quoted
+```
+
+`Commits: none (branch already gone)` when there was no branch left to archive.
+The attempt's Completion Report moves into its entry and the stub is left
+empty for the fresh run. Entries are append-only; earlier ones are never
+edited. The section is inert: a `- [x]` line inside it is history, never a
+criterion — progress counts, the criteria lists and the phase lints skip it.
+A planner never writes it, and an executor leaves it as it is.
 
 ## Verification hooks for planners
 

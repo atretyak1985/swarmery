@@ -29,7 +29,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -464,44 +463,58 @@ func (s *Service) RelaunchTDD(phaseID int64) (sessionUUID string, err error) {
 		stamped.Verdict != tddcheck.VerdictFail {
 		return "", ErrTDDRelaunchNotAnswered
 	}
-	return s.relaunchClean(phaseID, info, d.DecisionID, "test-first relaunch")
+	return s.relaunchClean(phaseID, info, d, "test-first relaunch")
 }
 
 // relaunchClean is the reset an operator's relaunch answer authorises — the
 // test-first relaunch (RelaunchTDD) and the raise-quality one (RelaunchRaised)
-// share it: the doc's executable criteria unticked, the run branch and its
-// commits deleted, the stamped test-first verdict and both round counters
-// cleared, then a fresh run. The caller has checked the answer; why names it in
-// the log.
-func (s *Service) relaunchClean(phaseID int64, info phaseInfo, decisionID, why string) (string, error) {
-	// The doc first: its ticks describe work that is about to stop existing, and
-	// a fresh run reading them as done would have nothing left to do.
-	if body, rerr := os.ReadFile(info.DocPath); rerr == nil {
-		var labels []string
-		for _, c := range wsingest.ListCriteria(string(body)) {
-			if c.Done && c.Class == "" {
-				labels = append(labels, c.Label)
-			}
-		}
-		if len(labels) > 0 {
-			if _, uerr := wsingest.UntickCriteria(info.DocPath, labels); uerr != nil {
-				log.Printf("warning: phaserun: phase=%d relaunch could not untick the doc's criteria: %v", phaseID, uerr)
-			}
-		}
-	}
-	branch, existed, err := s.DeleteRunBranch(phaseID)
-	if err != nil && !errors.Is(err, ErrNoRunBranch) {
-		return "", err
-	}
-	if existed {
-		log.Printf("phaserun: phase=%d %s (%s): run branch %s discarded on the operator's answer", phaseID, why, decisionID, branch)
-	}
-	if _, err := s.DB.Exec(`UPDATE epic_phases SET tdd_verdict = '', tdd_detail = '', tdd_head = '', tdd_fix_round = 0, review_fix_round = 0 WHERE id = ?`,
-		phaseID); err != nil {
+// share it. In this order, steps 1–5 under the doc's lock (AD-14):
+//
+//  1. the run branch's tip archived under refs/swarmery/attempts/phase-<id>/<n>
+//     (archiveAttempt) — refused ⇒ the relaunch is refused, nothing touched;
+//  2. the `## Attempts` entry appended, the old Completion Report moved into it,
+//  3. and the doc's executable criteria unticked — 2 and 3 in one write; a
+//     write error is returned (the ref stays, harmless);
+//  4. the run branch and its commits deleted;
+//  5. the stamped test-first verdict and both round counters cleared;
+//  6. a fresh run.
+//
+// A crash between steps leaves extra history, never less. d is the answered
+// decision the caller checked; why names it in the log.
+func (s *Service) relaunchClean(phaseID int64, info phaseInfo, d store.Decision, why string) (string, error) {
+	if err := s.resetForRelaunch(phaseID, info, d, why); err != nil {
 		return "", err
 	}
 	s.notify(info.WorkspaceTaskID)
 	return s.StartWith(phaseID, StartOptions{Force: true})
+}
+
+// resetForRelaunch is relaunchClean's steps 1–5, under lockDoc.
+func (s *Service) resetForRelaunch(phaseID int64, info phaseInfo, d store.Decision, why string) error {
+	unlock := lockDoc(info.DocPath)
+	defer unlock()
+	a, err := s.archiveAttempt(info, s.attemptOutcome(phaseID, d), d.DecisionID, d.Answer)
+	if err != nil {
+		return fmt.Errorf("relaunch refused: %w", err)
+	}
+	if err := recordAttempt(info.DocPath, a); err != nil {
+		return fmt.Errorf("relaunch: record attempt %d: %w", a.N, err)
+	}
+	if a.Ref != "" {
+		log.Printf("phaserun: phase=%d %s (%s): attempt %d archived as %s at %s", phaseID, why, d.DecisionID, a.N, a.Ref, a.Tip)
+	}
+	branch, existed, err := s.DeleteRunBranch(phaseID)
+	if err != nil && !errors.Is(err, ErrNoRunBranch) {
+		return err
+	}
+	if existed {
+		log.Printf("phaserun: phase=%d %s (%s): run branch %s discarded on the operator's answer", phaseID, why, d.DecisionID, branch)
+	}
+	if _, err := s.DB.Exec(`UPDATE epic_phases SET tdd_verdict = '', tdd_detail = '', tdd_head = '', tdd_fix_round = 0, review_fix_round = 0 WHERE id = ?`,
+		phaseID); err != nil {
+		return err
+	}
+	return nil
 }
 
 // containsString reports whether xs holds x.

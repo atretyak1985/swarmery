@@ -55,7 +55,7 @@ func tickAllCheckboxes(text string) (string, int) {
 	// CountCheckboxes skips them, and here the stakes are higher: a doc quoting a
 	// template would have its EXAMPLE rewritten on disk, silently turning the
 	// documentation of an empty checklist into a ticked one.
-	forEachLineOutsideFences(text, func(i int, line string) {
+	forEachCriterionLine(text, func(i int, line string) {
 		loc := checkboxRe.FindStringSubmatchIndex(line)
 		if loc == nil {
 			return
