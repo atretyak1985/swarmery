@@ -62,6 +62,16 @@ func TestParseTDDAllow(t *testing.T) {
 			want: []string{"internal/a_test.go", "web/src/b.test.tsx"},
 		},
 		{
+			name: "a path with a reason, as the churn Fix writes it",
+			doc:  "# Phase 1\n**TDD allow:** `internal/old_test.go` — TestOld covered a removed flag, web/src/b.test.tsx — renamed, see D-2\n",
+			want: []string{"internal/old_test.go", "web/src/b.test.tsx"},
+		},
+		{
+			name: "a comma inside a reason is not a path",
+			doc:  "# Phase 1\n**TDD allow:** internal/old_test.go — obsolete, the flag is gone\n",
+			want: []string{"internal/old_test.go"},
+		},
+		{
 			name: "a single path",
 			doc:  "# Phase 1\n**TDD allow:** internal/a_test.go\n",
 			want: []string{"internal/a_test.go"},

@@ -4258,7 +4258,7 @@ export type PhaseTddVerdict = 'pass' | 'fail' | 'not-applicable' | 'error';
 
 /** Which of the four questions the check failed on. '' for an `error`, which
  *  reached none of them. */
-export type PhaseTddCheck = 'tests-only' | 'red' | 'green' | 'frozen' | '';
+export type PhaseTddCheck = 'tests-only' | 'red' | 'green' | 'frozen' | 'hollow' | 'churn' | '';
 
 /** Whether the failure can still be fixed on this branch: `history` is a property
  *  of commits already made (the run has to be redone), `fixable` of the current
@@ -4291,6 +4291,21 @@ export interface TddDetail {
   suite: string;
   /** One line for a case with no file and no command behind it. */
   reason: string;
+  /** The churn check's edits to tests that existed before the run (quality
+   *  standard and up); absent when the check did not run or found nothing. */
+  churn?: TddChurnEntry[];
+}
+
+/** One edit to a test that existed before the run. Go: tddcheck.ChurnEntry. */
+export interface TddChurnEntry {
+  file: string;
+  /** Line in the tip file for an edit; in the base file for a deletion. */
+  line: number;
+  /** deleted / weakened fail the check; changed is listed for the reviewer. */
+  kind: 'deleted' | 'weakened' | 'changed';
+  /** The expectation line before and after the edit; '' when there is none. */
+  old: string;
+  new: string;
 }
 
 /** One reason a phase did not progress — mirrors phasediag.Blocker. */

@@ -16,7 +16,7 @@
 
 import { plural, t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import type { PhaseTddCheck, PhaseTddMode, PhaseTddVerdict, TddDetail } from '../../api/types';
+import type { PhaseTddCheck, PhaseTddMode, PhaseTddVerdict, TddChurnEntry, TddDetail } from '../../api/types';
 
 /** How many of a failure's files are listed before the rest become a count. The
  *  block is a nudge toward the right file, not a report. */
@@ -42,6 +42,8 @@ export function tddCheckLabel(check: PhaseTddCheck): string {
       return t`the tests still fail at the last commit`;
     case 'frozen':
       return t`test files changed after the first commit`;
+    case 'churn':
+      return t`a test that existed before the run was deleted or weakened`;
     default:
       return t`the test-first check did not pass`;
   }
@@ -56,6 +58,42 @@ function classLabel(cls: string): string {
   return cls === 'history'
     ? t`history — no further work on this branch can change it; the run has to be redone`
     : t`fixable — the next run on this branch can put it right`;
+}
+
+/** How many churn entries the list renders; the rest become a count. */
+const MAX_CHURN = 30;
+
+/** The churn check's edits to tests that existed before the run, collapsed: on
+ *  a pass they are the reviewer's read, not the headline, and on a churn failure
+ *  the headline already names the check. Renders nothing for an empty list. */
+function ChurnList({ entries }: { entries: TddChurnEntry[] }): JSX.Element | null {
+  const { t } = useLingui();
+  if (entries.length === 0) return null;
+  const n = entries.length;
+  const shown = entries.slice(0, MAX_CHURN);
+  const rest = n - shown.length;
+  return (
+    <details className="text-[10.5px] text-ink-dim">
+      <summary className="cursor-pointer">{t`Old tests changed (${n})`}</summary>
+      <ul className="m-0 mt-1 list-none space-y-1 p-0">
+        {shown.map((e, i) => (
+          <li key={`${e.file}:${e.line}:${i}`} className="break-all">
+            <span className="text-ink">
+              {e.file}:{e.line}
+            </span>{' '}
+            <span className="text-ink-faint">({e.kind})</span>
+            {e.old !== '' && <div className="text-red">− {e.old}</div>}
+            {e.new !== '' && <div className="text-green">+ {e.new}</div>}
+          </li>
+        ))}
+        {rest > 0 && (
+          <li className="text-ink-faint">
+            {plural(rest, { one: '+# more', few: '+# more', many: '+# more', other: '+# more' })}
+          </li>
+        )}
+      </ul>
+    </details>
+  );
 }
 
 export interface TddVerdictProps {
@@ -78,10 +116,16 @@ export function TddVerdict({ mode, verdict, detail }: TddVerdictProps): JSX.Elem
     </div>
   );
 
+  const churn = detail?.churn ?? [];
   if (verdict === 'pass') {
     return shell(
       'border-green/40 bg-green/10 text-green',
-      <Trans>test-first confirmed — the tests were written first, failed, and pass now</Trans>,
+      <div className="space-y-1">
+        <div>
+          <Trans>test-first confirmed — the tests were written first, failed, and pass now</Trans>
+        </div>
+        <ChurnList entries={churn} />
+      </div>,
     );
   }
   if (verdict === 'not-applicable') {
@@ -164,6 +208,7 @@ export function TddVerdict({ mode, verdict, detail }: TddVerdictProps): JSX.Elem
           {detail.output}
         </pre>
       )}
+      <ChurnList entries={churn} />
     </div>,
   );
 }
