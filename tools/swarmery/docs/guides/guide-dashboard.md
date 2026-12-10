@@ -188,6 +188,19 @@ not govern, recent refusals, and the settings themselves — the session cap, th
 test-worker and memory pools, each kind's share, the recommended preset and the
 change log. How the pool behaves is in the [resource pool guide](guide-resource-pool.md).
 
+**Settings → This machine → Daemon settings** lists every `SWARMERY_*` key the
+daemon reads, grouped by area. Each row shows its effective value, where that value
+comes from (**stored** by the dashboard, which overrides **env**, the daemon's
+environment, which overrides the built-in **default**) and when a change takes
+effect: **live** keys on their next read, **restart** keys only after a daemon
+restart (a banner then gives the restart command; there is no restart button).
+Editable keys get an inline editor that checks the value's type before saving, and
+**Reset** drops a stored value. Binaries, paths, trust settings and credentials
+(`CLAUDE_BIN`, for example) are locked — *set via environment only* — and a secret
+shows only set / unset. Pool-owned keys link to **Resources**, where they are
+edited. The change log sits below the list. Every key, its default and its reload
+mode is in the generated [settings catalogue](../settings.md).
+
 ## Search from anywhere
 
 **⌘K** (Ctrl+K elsewhere) opens a palette that searches sessions, message text,
