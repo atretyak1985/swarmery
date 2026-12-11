@@ -49,7 +49,8 @@ func cmdDevLoadsim(args []string, stdout, stderr io.Writer) int {
 	idle := fs.Int("idle-transcripts", 3234, "idle transcripts beside the sessions (the live root held 3 234 on 2026-12-11)")
 	fixtures := fs.String("fixtures", "testdata/fixtures", "the transcript fixtures dir (tools/swarmery/testdata/fixtures)")
 	rate := fs.Float64("lines-per-min", 0, "main transcript lines per minute per session (0 = the fixture's own pace)")
-	poll := fs.Duration("poll-every", 0, "flatten every dashboard read to this period (0 = the dashboard's own periods)")
+	client := fs.String("client", loadsim.ClientPlan, `dashboard reads: "plan" (sessions, epics, resources every 5 s) or "dashboard" (the web app's own periods)`)
+	poll := fs.Duration("poll-every", 0, "flatten every dashboard read to this period (0 = each read's own period)")
 	profile := fs.Int("profile-seconds", 60, "CPU profile length, taken mid-window")
 	claudeDir := fs.String("claude-dir", sysscan.DefaultClaudeDir(), "~/.claude the scratch daemon's sysscan reads (read-only)")
 	wsRoot := fs.String("workspace-root", wsingest.Root(), "workspace the scratch daemon's wsingest reads (read-only)")
@@ -85,6 +86,7 @@ func cmdDevLoadsim(args []string, stdout, stderr io.Writer) int {
 		SubagentFixture: filepath.Join(*fixtures, "subagent-session", "subagents", "agent-ab12cd34ef56ab78d.jsonl"),
 		IdleFixture:     filepath.Join(*fixtures, "simple-session.jsonl"),
 		LinesPerMin:     *rate,
+		Client:          *client,
 		PollEvery:       *poll,
 		ProfileSeconds:  *profile,
 		ClaudeDir:       *claudeDir,

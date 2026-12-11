@@ -12,8 +12,9 @@
 //     command lease taken through POST /api/lease/acquire every LeaseEvery;
 //   - a few thousand idle transcripts (the live projects root's file count)
 //     sit beside them, so the ingest rescan stats as many files as live;
-//   - one open dashboard: its periodic reads on the dashboard's own periods
-//     (DashboardPolls) and one WebSocket held on /api/ws.
+//   - one open dashboard: periodic reads (PlanPolls by default — the phase
+//     contract's 5 s poller; DashboardPolls with Client "dashboard") and one
+//     WebSocket held on /api/ws.
 //
 // It measures the daemon's CPU (ps -o time across the window; the kernel's
 // rusage at exit), its child spawns per call site (GET /api/debug/spawns,
@@ -62,7 +63,8 @@ type Config struct {
 	IdleFixture     string  // what an idle transcript holds
 	LinesPerMin     float64 // per session; 0 = the main fixture's own pace
 
-	PollEvery      time.Duration // 0 = each DashboardPolls entry on its own period
+	Client         string        // ClientPlan (default) or ClientDashboard
+	PollEvery      time.Duration // 0 = each read on its own period
 	LeaseEvery     time.Duration
 	LeaseHold      time.Duration
 	ProfileSeconds int
@@ -114,6 +116,13 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 		IdleTranscripts: cfg.IdleTranscripts, DBFrom: cfg.DBFrom}
 	if cfg.Sessions < 0 || cfg.Duration <= 0 || cfg.Out == "" || cfg.Binary == "" || cfg.DBFrom == "" {
 		return rep, errors.New("loadsim: sessions ≥ 0, a positive duration, --out, --db-from and a binary are required")
+	}
+	if Polls(cfg.Client) == nil {
+		return rep, fmt.Errorf("loadsim: unknown client %q (want %q or %q)", cfg.Client, ClientPlan, ClientDashboard)
+	}
+	rep.Client = cfg.Client
+	if rep.Client == "" {
+		rep.Client = ClientPlan
 	}
 	mainT, err := LoadTemplate(cfg.MainFixture)
 	if err != nil {
@@ -403,6 +412,35 @@ type Poll struct {
 	Every time.Duration
 }
 
+// Client names a dashboard read pattern.
+const (
+	// ClientPlan is the phase contract's client: /api/sessions, /api/epics and
+	// /api/system/resources every 5 s (the default, so runs stay comparable
+	// across the plan's phases).
+	ClientPlan = "plan"
+	// ClientDashboard is what the shipped web app reads on its own
+	// (DashboardPolls) — fewer reads; a sensitivity check on the api share.
+	ClientDashboard = "dashboard"
+)
+
+// PlanPolls is ClientPlan's read set.
+var PlanPolls = []Poll{
+	{"/api/sessions", 5 * time.Second},
+	{"/api/epics", 5 * time.Second},
+	{"/api/system/resources", 5 * time.Second},
+}
+
+// Polls returns a client's read set (unknown → nil).
+func Polls(client string) []Poll {
+	switch client {
+	case ClientPlan, "":
+		return PlanPolls
+	case ClientDashboard:
+		return DashboardPolls
+	}
+	return nil
+}
+
 // DashboardPolls is what one open dashboard reads on its own while a run is
 // live: the Sessions page (its file-contention banner refetches on every
 // session_updated, debounced to at most every 10 s under a steady stream —
@@ -421,11 +459,11 @@ var DashboardPolls = []Poll{
 	{"/api/stats/today", time.Minute},
 }
 
-// poll runs every dashboard read on its own period (PollEvery > 0 flattens
-// them all to that one period).
+// poll runs every read of the configured client on its own period
+// (PollEvery > 0 flattens them all to that one period).
 func (r *run) poll(ctx context.Context) {
 	var wg sync.WaitGroup
-	for _, p := range DashboardPolls {
+	for _, p := range Polls(r.cfg.Client) {
 		every := p.Every
 		if r.cfg.PollEvery > 0 {
 			every = r.cfg.PollEvery
