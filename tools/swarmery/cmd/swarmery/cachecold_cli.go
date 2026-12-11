@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"flag"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/guards"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/handoff"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/proflabel"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
@@ -46,7 +48,7 @@ func cacheColdConfig() cachecold.Config {
 // startCacheColdTick runs cachecold.Sync every cacheColdTick and announces each
 // session whose flag opened or cleared. bus may be nil (serve --no-ingest).
 func startCacheColdTick(db *sql.DB, bus *ingest.Bus, cfg cachecold.Config) {
-	go func() {
+	proflabel.Go("cachecold", func(context.Context) {
 		tick := func() {
 			res, err := cachecold.Sync(db, time.Now(), cfg)
 			if err != nil {
@@ -69,7 +71,7 @@ func startCacheColdTick(db *sql.DB, bus *ingest.Bus, cfg cachecold.Config) {
 		for range t.C {
 			tick()
 		}
-	}()
+	})
 	log.Printf("swarmery cache-cold tick started (interval %s, ttl subscription %dm / api %dm)",
 		cacheColdTick, cfg.ColdMinutes.Subscription, cfg.ColdMinutes.API)
 }

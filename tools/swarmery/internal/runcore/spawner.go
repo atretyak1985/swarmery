@@ -14,6 +14,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procgroup"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procreap"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // resolveBin is the default executable resolver for a Spec that leaves Bin nil,
@@ -137,7 +138,7 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	}
 
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, bin, Args(spec)...)
+	cmd := spawncount.CommandContext(ctx, "runcore.claude", bin, Args(spec)...)
 	cmd.Dir = spec.Cwd
 	// The env comes from the caller's RESOLUTION, never from cmd.Dir: cmd.Dir is
 	// usually a worktree, and the caller resolved the run's PROJECT once — account

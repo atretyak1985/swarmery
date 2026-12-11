@@ -19,9 +19,10 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Git is the git command boundary. ExecGit is the real implementation; tests
@@ -62,7 +63,7 @@ func (g ExecGit) Run(dir string, args ...string) (string, error) {
 	defer cancel()
 
 	full := append([]string{"-C", dir}, args...)
-	cmd := exec.CommandContext(ctx, "git", full...)
+	cmd := spawncount.CommandContext(ctx, "worktree.git", "git", full...)
 	// Optional locks off: a read like `status` otherwise takes index.lock to
 	// write back its refreshed stat cache, and a run killed at its deadline
 	// leaves that 0-byte lock behind with no holder. Commands that must write

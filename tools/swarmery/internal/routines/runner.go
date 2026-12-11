@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"os"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // permEnv is this spawn site's --permission-mode knob (internal/claudeflags owns
@@ -147,7 +147,7 @@ func (r ClaudeRunner) RunGranted(ctx context.Context, cwd, prompt, model string,
 		return "", err
 	}
 
-	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd := spawncount.CommandContext(ctx, "routines.claude", bin, args...)
 	cmd.Dir = cwd
 	// cwd doubles as the account lookup key here: for a project-scoped routine it
 	// IS the project's real directory (projects.path, resolved by

@@ -37,6 +37,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procgroup"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Status is the authoritative answer to "can the CLI run under this config dir?".
@@ -141,7 +142,7 @@ func ProbeEnv(ctx context.Context, env []string) Result {
 		defer cancel()
 	}
 
-	cmd := exec.CommandContext(ctx, bin, probeArgs...)
+	cmd := spawncount.CommandContext(ctx, "claudeprobe.auth", bin, probeArgs...)
 	cmd.Env = env
 	var out bytes.Buffer
 	cmd.Stdout = &out
@@ -244,7 +245,7 @@ func ProbeRun(ctx context.Context, env []string, dir string) Result {
 		defer cancel()
 	}
 
-	cmd := exec.CommandContext(ctx, bin, pingArgs()...)
+	cmd := spawncount.CommandContext(ctx, "claudeprobe.ping", bin, pingArgs()...)
 	cmd.Dir = dir
 	cmd.Env = env
 	var stdout, stderr bytes.Buffer

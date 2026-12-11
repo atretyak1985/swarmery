@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // defaultStepTimeout bounds a command/ai-prompt step when it sets no override
@@ -271,7 +271,7 @@ func (s *Service) stepContext(ctx context.Context, step Step) (context.Context, 
 // (curl … | jq, &&-chains). Combined stdout+stderr is returned as the output.
 // extraEnv is appended to the daemon's environment (nil = inherit it as is).
 func (s *Service) runCommand(ctx context.Context, cwd, command string, extraEnv ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "sh", "-c", command)
+	cmd := spawncount.CommandContext(ctx, "routines.sh", "sh", "-c", command)
 	cmd.Dir = cwd
 	if len(extraEnv) > 0 {
 		cmd.Env = append(os.Environ(), extraEnv...)

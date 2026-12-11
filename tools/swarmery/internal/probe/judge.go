@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -72,7 +72,7 @@ func (j ClaudeJudge) Judge(ctx context.Context, prompt string) (string, float64,
 	args := []string{"-p", "--model", model}
 	args = append(args, claudeflags.EffortArgs(judgeEffortEnv, DefaultJudgeEffort)...)
 	args = append(args, "--output-format", "json", "--setting-sources", "project,local")
-	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd := spawncount.CommandContext(ctx, "probe.claude", bin, args...)
 	systemspawn.Attach(cmd)
 	out, err := systemspawn.Run(ctx, cmd, prompt)
 	if err != nil {

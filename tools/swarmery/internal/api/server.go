@@ -14,6 +14,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/improve"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plainsum"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/probe"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/proflabel"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/provision"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/retroanalysis"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/taskcap"
@@ -170,7 +171,9 @@ func NewServer(db *sql.DB, watching bool) (http.Handler, error) {
 	// daemon — a request must name it in Host — is simpler to reason about
 	// than a public shell whose every fetch then fails.
 	mux.Handle("/", requireLocalHost(spaHandler(dist)))
-	return securityHeaders(gzipJSON(mux)), nil
+	// Every request runs under the pprof label subsystem=api (internal/proflabel),
+	// so a daemon CPU profile splits request handling from the background loops.
+	return proflabel.Middleware("api", securityHeaders(gzipJSON(mux))), nil
 }
 
 // spaHandler serves static files from the embedded dist, falling back to

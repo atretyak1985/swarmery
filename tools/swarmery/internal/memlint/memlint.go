@@ -41,7 +41,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -50,6 +49,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/memconsolidate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Claim is one line of one memory file that names a PR and says it is open.
@@ -156,7 +156,7 @@ func MergedIn(repo string, pr int) (sha, at string, ok bool) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", repo, "log", "--all", "--max-count=1",
+	cmd := spawncount.CommandContext(ctx, "memlint.git", "git", "-C", repo, "log", "--all", "--max-count=1",
 		"--format=%H%x09%cI", "--fixed-strings",
 		fmt.Sprintf("--grep=Merge pull request #%d ", pr),
 		fmt.Sprintf("--grep=(#%d)", pr))

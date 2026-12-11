@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Source values for ModDir.Source and the mods.source column.
@@ -399,7 +400,7 @@ func Validate(ctx context.Context, claudeBin, dir string) (Report, error) {
 	ctx, cancel := context.WithTimeout(ctx, ValidateTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, claudeBin, "plugin", "validate", "--strict", "--json", dir)
+	cmd := spawncount.CommandContext(ctx, "modscan.claude-validate", claudeBin, "plugin", "validate", "--strict", "--json", dir)
 	cmd.WaitDelay = 2 * time.Second // a grandchild holding stdout must not outlive the kill
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

@@ -83,6 +83,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // trackVerdict is what the provenance probe concluded about one path.
@@ -246,7 +248,7 @@ var runGitProbe = func(dir, name string) gitProbeResult {
 	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout())
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "git",
+	cmd := spawncount.CommandContext(ctx, "claudeacct.git", "git",
 		"--no-pager",
 		"-c", "core.fsmonitor=",
 		"-c", "core.hooksPath=/dev/null",

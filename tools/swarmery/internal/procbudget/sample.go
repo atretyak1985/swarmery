@@ -29,6 +29,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Proc is one process-table row.
@@ -69,7 +71,7 @@ func psEnv() []string { return append(os.Environ(), "LC_ALL=C") }
 // Snapshot reads the whole process table in one `ps` call. -ww turns off ps's
 // width truncation (a truncated line would hide the words that classify it).
 func Snapshot(ctx context.Context) ([]Proc, error) {
-	cmd := exec.CommandContext(ctx, "ps", "-A", "-ww", "-o", psColumns)
+	cmd := spawncount.CommandContext(ctx, "procbudget.ps-snapshot", "ps", "-A", "-ww", "-o", psColumns)
 	cmd.Env = psEnv()
 	out, err := cmd.Output()
 	if err != nil {
@@ -201,7 +203,7 @@ func readIdentities(pids []int) (map[int]identity, error) {
 	for i, p := range pids {
 		list[i] = strconv.Itoa(p)
 	}
-	cmd := exec.Command("ps", "-o", "pid=,pgid=,stat=,lstart=", "-p", strings.Join(list, ","))
+	cmd := spawncount.Command("procbudget.ps-verify", "ps", "-o", "pid=,pgid=,stat=,lstart=", "-p", strings.Join(list, ","))
 	cmd.Env = psEnv()
 	raw, err := cmd.Output()
 	if err != nil {

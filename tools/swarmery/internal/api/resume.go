@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"strings"
 	"syscall"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // resumePermEnv is this spawn site's --permission-mode knob (internal/claudeflags
@@ -171,7 +171,7 @@ func runSessionMessage(ctx context.Context, cancel context.CancelFunc, id int64,
 	publishSessionUpdated(id) // resumeInFlight is now true → composer shows Stop
 
 	res, o := resumeSettings(cwd, o)
-	cmd := exec.CommandContext(ctx, bin, resumeArgs(sessionUUID, text, o)...)
+	cmd := spawncount.CommandContext(ctx, "api.resume-claude", bin, resumeArgs(sessionUUID, text, o)...)
 	cmd.Dir = cwd
 	// The two axes come from two different places, and this is the one seam
 	// where that is visible:

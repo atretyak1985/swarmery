@@ -8,12 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Sentinel outcomes of LoadCreds. Neither is a failure the caller should log
@@ -345,7 +345,7 @@ func CredentialSourcesFor(src Source) []string {
 func readKeychainCreds(ctx context.Context, service string) *Creds {
 	ctx, cancel := context.WithTimeout(ctx, keychainTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, securityBin, keychainArgs(service)...).Output()
+	out, err := spawncount.CommandContext(ctx, "usage.keychain", securityBin, keychainArgs(service)...).Output()
 	if err != nil {
 		return nil
 	}

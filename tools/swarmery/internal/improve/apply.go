@@ -9,12 +9,12 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/gitstat"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Exec is the git/gh + filesystem boundary of the apply pipeline. Real code
@@ -577,7 +577,7 @@ func (e OSExec) Run(ctx context.Context, dir, name string, args ...string) (stri
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := spawncount.CommandContext(ctx, "improve.apply", name, args...)
 	cmd.Dir = dir
 	if filepath.Base(name) == "git" {
 		// Optional locks off: `git show`/`ls-tree`/`fetch` run in the

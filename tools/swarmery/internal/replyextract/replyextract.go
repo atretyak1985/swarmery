@@ -25,7 +25,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +32,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/route"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -267,7 +267,7 @@ func spawnClaude(ctx context.Context, prompt string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	cmd := exec.CommandContext(ctx, bin, "-p", "--model", route.ModelHaiku, "--effort", Effort,
+	cmd := spawncount.CommandContext(ctx, "replyextract.claude", bin, "-p", "--model", route.ModelHaiku, "--effort", Effort,
 		"--output-format", "text", "--setting-sources", "project,local")
 	systemspawn.Attach(cmd)
 	return systemspawn.Run(ctx, cmd, prompt)
