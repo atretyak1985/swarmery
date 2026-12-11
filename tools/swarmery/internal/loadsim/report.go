@@ -65,6 +65,10 @@ type CPUSample struct {
 	AtS       float64 `json:"atS"`       // seconds since the measured window opened (negative: warm-up)
 	CPUSec    float64 `json:"cpuSec"`    // cumulative user+sys seconds (ps -o time)
 	PctOfCore float64 `json:"pctOfCore"` // rate since the previous sample
+	// Load1 is the host's 1-minute load average at the sample: a contended
+	// host (a sync storm, a parallel build) inflates the daemon's CPU per unit
+	// of work and stretches the run's own timing, so a reader can discount it.
+	Load1 float64 `json:"load1"`
 }
 
 // WriteFile writes r as indented JSON.

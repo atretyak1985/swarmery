@@ -241,7 +241,7 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 		}
 		c, at := r.cpu(), time.Now()
 		timeline = append(timeline, CPUSample{AtS: -round2(cfg.Warmup.Seconds() - at.Sub(warmStart).Seconds()),
-			CPUSec: round2(c), PctOfCore: CPUPctOfCore(c-prevCPU, at.Sub(prevAt))})
+			CPUSec: round2(c), PctOfCore: CPUPctOfCore(c-prevCPU, at.Sub(prevAt)), Load1: HostLoad1()})
 		prevCPU, prevAt = c, at
 		cfg.Logf("loadsim: warm-up %s: %.0f%% of a core", at.Sub(warmStart).Round(time.Second), timeline[len(timeline)-1].PctOfCore)
 		if ex, err := sc.Exited(); ex {
@@ -306,10 +306,10 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 		}
 		c, at := r.cpu(), time.Now()
 		timeline = append(timeline, CPUSample{AtS: round2(at.Sub(start).Seconds()), CPUSec: round2(c),
-			PctOfCore: CPUPctOfCore(c-prevCPU, at.Sub(prevAt))})
+			PctOfCore: CPUPctOfCore(c-prevCPU, at.Sub(prevAt)), Load1: HostLoad1()})
 		prevCPU, prevAt = c, at
-		cfg.Logf("loadsim: t+%s: %.0f%% of a core, %d line(s) written", at.Sub(start).Round(time.Second),
-			timeline[len(timeline)-1].PctOfCore, sumWritten(sessions))
+		cfg.Logf("loadsim: t+%s: %.0f%% of a core, %d line(s) written, host load %.1f", at.Sub(start).Round(time.Second),
+			timeline[len(timeline)-1].PctOfCore, sumWritten(sessions), timeline[len(timeline)-1].Load1)
 		if ex, err := sc.Exited(); ex {
 			wcancel()
 			wg.Wait()

@@ -17,6 +17,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite" // the scratch copy is sanitized through database/sql
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/hoststat"
 )
 
 // Scratch is one isolated daemon instance (AD-1): its own port, DB copy,
@@ -345,6 +347,29 @@ func (s *Scratch) ClaudeStubCalls() int {
 		return 0
 	}
 	return strings.Count(string(b), "\n")
+}
+
+// HostLoad1 reads the host's 1-minute load average (darwin: `sysctl -n
+// vm.loadavg`, linux: /proc/loadavg). 0 when it cannot be read: the field is
+// context for a reader, never a gate.
+func HostLoad1() float64 {
+	var (
+		l1  float64
+		err error
+	)
+	if b, rerr := os.ReadFile("/proc/loadavg"); rerr == nil {
+		l1, _, _, err = hoststat.ParseLoadavgLinux(b)
+	} else {
+		out, xerr := exec.Command("sysctl", "-n", "vm.loadavg").Output()
+		if xerr != nil {
+			return 0
+		}
+		l1, _, _, err = hoststat.ParseLoadavgDarwin(out)
+	}
+	if err != nil {
+		return 0
+	}
+	return round2(l1)
 }
 
 // ProcessCPUSec reads pid's cumulative CPU (user+sys) with `ps -o time=`.
