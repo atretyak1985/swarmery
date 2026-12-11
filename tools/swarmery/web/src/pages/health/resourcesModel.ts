@@ -3,10 +3,14 @@
 // SystemResources payload, so it is unit-tested on plain objects, same as
 // healthModel.ts.
 //
-// CPU shares (host.cpuBusyPct, swarmery.*.cpuPct, OtherGroup.cpuPct) share one
-// convention: percent of the machine's total capacity (0–100, not per-core),
-// the same scale host.cpuBusyPct is already reported in — Go DTOs:
-// internal/api/system_resources.go win over this comment if they diverge.
+// CPU shares do NOT share one scale: host.cpuBusyPct is already normalized to
+// the machine's total capacity (0–100), but swarmery.*.cpuPct and
+// OtherGroup.cpuPct are raw ps-style per-process sums (can exceed 100 on a
+// multi-core box) — see internal/hoststat/sampler.go's sumCPUPct/NumCPU split.
+// cpuMeter() divides the swarmery share by numCpu before comparing it with
+// cpuBusyPct; the process table shows the raw per-core sum unchanged. Go
+// DTOs: internal/api/system_resources.go win over this comment if they
+// diverge.
 
 import type { HistoryPoint, HostUsage, OtherGroup, SwarmeryStorage, SwarmeryUsage, SystemResources } from '../../api/systemResources';
 
@@ -42,7 +46,8 @@ export function freeTone(freePct: number): MeterTone {
 
 export function cpuMeter(host: HostUsage, swarmeryCpuPct: number): MeterSplit {
   const busy = host.cpuBusyPct;
-  const swarmeryPct = Math.min(clamp0(swarmeryCpuPct), busy);
+  const swarmeryShare = clamp0(swarmeryCpuPct) / Math.max(host.numCpu, 1);
+  const swarmeryPct = Math.min(swarmeryShare, busy);
   const otherPct = clamp0(busy - swarmeryPct);
   const freePct = clamp0(100 - busy);
   return { valuePct: busy, swarmeryPct, otherPct, freePct, tone: cpuTone(host.load[0], host.numCpu) };

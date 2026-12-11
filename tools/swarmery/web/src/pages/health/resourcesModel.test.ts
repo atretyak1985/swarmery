@@ -53,7 +53,8 @@ describe('freeTone', () => {
 
 describe('cpuMeter', () => {
   it('splits busy% into swarmery vs other, free is the rest', () => {
-    const m = cpuMeter(host(), 4.2);
+    // swarmeryCpuPct is a raw per-core-sum (ps convention): 42 / numCpu(10) = 4.2 machine-share.
+    const m = cpuMeter(host(), 42);
     expect(m.valuePct).toBe(23.5);
     expect(m.swarmeryPct).toBe(4.2);
     expect(m.otherPct).toBeCloseTo(19.3, 5);
@@ -61,13 +62,24 @@ describe('cpuMeter', () => {
     expect(m.tone).toBe('ok'); // load1 1.2 is well under numCpu 10
   });
   it('tone follows load, not the busy split', () => {
-    const m = cpuMeter(host({ load: [12, 12, 12] }), 4.2);
+    const m = cpuMeter(host({ load: [12, 12, 12] }), 42);
     expect(m.tone).toBe('amber');
   });
   it('clamps swarmery share to the busy total', () => {
-    const m = cpuMeter(host({ cpuBusyPct: 3 }), 10);
+    const m = cpuMeter(host({ cpuBusyPct: 3 }), 100);
     expect(m.swarmeryPct).toBe(3);
     expect(m.otherPct).toBe(0);
+  });
+  it('normalizes a per-core-sum swarmery total by numCpu before comparing', () => {
+    // 374% across cores on a 10-core box is a 37.4% machine share, well under a 34.3% busy host.
+    const m = cpuMeter(host({ cpuBusyPct: 34.3, numCpu: 10 }), 374);
+    expect(m.swarmeryPct).toBeCloseTo(34.3, 5);
+    expect(m.otherPct).toBe(0);
+  });
+  it('never divides by zero cores', () => {
+    const m = cpuMeter(host({ cpuBusyPct: 50, numCpu: 0 }), 20);
+    expect(m.swarmeryPct).toBe(20);
+    expect(m.otherPct).toBe(30);
   });
 });
 
