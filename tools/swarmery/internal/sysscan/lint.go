@@ -445,6 +445,24 @@ func (s *Scanner) lintSkillAudit(byRule map[string][]lintFinding, skipped map[st
 	return nil
 }
 
+// unusedMCPCallsQuery lists the distinct (MCP tool, project) pairs called in the
+// last 30 days.
+//
+// `mcp__` prefix as a half-open range (`'mcp_' || '`'` is the next string
+// after every `mcp__…` name in BINARY order), the shape firstreq's
+// observedMCPToolsQuery uses: the range SEARCHes idx_events_tool_name
+// (migration 0150), where `LIKE 'mcp\_\_%' ESCAPE '\'` is served by no index and
+// planned as a walk over EVERY session's last-30-day events through
+// idx_events_session, reading each fat events row just to test its tool_name
+// (daemon-cpu-under-load phase 2; TestUnusedMCPCallsQuerySeeksToolNameIndex
+// pins the plan). The range is case-sensitive where LIKE was not; tool names
+// are emitted lowercase `mcp__<server>__<tool>`, and the match below is an
+// exact-case HasPrefix anyway.
+const unusedMCPCallsQuery = `SELECT DISTINCT e.tool_name, s.project_id
+	 FROM events e JOIN sessions s ON s.id = e.session_id
+	 WHERE e.tool_name >= 'mcp__' AND e.tool_name < 'mcp_` + "\x60" + `'
+	   AND e.ts > date('now','-30 day')`
+
 // lintUnusedMCPServers flags every MCP server a config FILE declares for a
 // live project (mcpcfg.ReadConfigured — user, local and project scope; never
 // `claude mcp list`, which would spawn each server to health-check it) that has
@@ -465,10 +483,7 @@ func (s *Scanner) lintUnusedMCPServers(byRule map[string][]lintFinding) error {
 		projectID int64
 	}
 	var calls []call
-	rows, err := s.db.Query(
-		`SELECT DISTINCT e.tool_name, s.project_id
-		 FROM events e JOIN sessions s ON s.id = e.session_id
-		 WHERE e.ts > date('now','-30 day') AND e.tool_name LIKE 'mcp\_\_%' ESCAPE '\'`)
+	rows, err := s.db.Query(unusedMCPCallsQuery)
 	if err != nil {
 		return err
 	}

@@ -17,16 +17,28 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/surprise"
 )
 
+// phaseSurprisesQuery reads the scores of a task's phases' CURRENT runs: the
+// phase_surprise rows whose (phase_id, session_uuid) is one of the task's
+// (epic_phases.id, run_session_uuid) pairs. One argument: the task id.
+//
+// The row-value IN is what makes it cheap, and TestPhaseSurprisesQuerySeeksByRunSession
+// pins the plan: the task's phases come off idx_epic_phases_task and each run's
+// score is a seek on phase_surprise's UNIQUE(session_uuid). The earlier
+// `WHERE EXISTS (… e.id = s.phase_id …)` shape planned as a SCAN of every
+// scored run of every plan, fat JSON columns included, once per task on every
+// /api/epics poll (daemon-cpu-under-load phase 2: ≈ 13 % of sqlite samples).
+const phaseSurprisesQuery = surprise.SelectStored + ` s
+	 WHERE (s.phase_id, s.session_uuid) IN (
+	        SELECT e.id, e.run_session_uuid FROM epic_phases e
+	         WHERE e.workspace_task_id = ?)`
+
 // phaseSurprises returns, per phase id of this task, the stored score of the
 // phase's current run. One query for the whole task, issued AFTER the phase
 // cursor is closed (single SQLite connection — see phaseForecasts). Errors
 // degrade to an empty map: a score is a decoration on a page that must render.
 func (h *Handler) phaseSurprises(taskID int64) map[int64]*surprise.Stored {
 	out := map[int64]*surprise.Stored{}
-	rows, err := h.rdb().Query(surprise.SelectStored+` s
-		 WHERE EXISTS (SELECT 1 FROM epic_phases e
-		                WHERE e.id = s.phase_id AND e.run_session_uuid = s.session_uuid
-		                  AND e.workspace_task_id = ?)`, taskID)
+	rows, err := h.rdb().Query(phaseSurprisesQuery, taskID)
 	if err != nil {
 		log.Printf("warning: epics: phase surprise unreadable (task %d): %v", taskID, err)
 		return out
