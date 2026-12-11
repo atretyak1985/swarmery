@@ -256,7 +256,7 @@ Declared in `plugins/core/requirements.json` `projectConfig`; listed here read-o
 | `quality` | object | — | Quality level: Sets how strictly the daemon checks each phase's work. | `project-settings#quality` |
 | `tdd` | object | — | Test-first check: The daemon checks a `**TDD:** on` phase against its own git history — first commit tests-only, failing there, passing at the tip, untouched in between. | `project-settings#tdd` |
 
-## Phase — phase-doc header rows (6)
+## Phase — phase-doc header rows (7)
 
 Defined by the header-rows table of `plugins/core/skills/workspace-plans/resources/plan-format.md`; listed here read-only. Edited in the phase doc itself.
 
@@ -267,4 +267,5 @@ Defined by the header-rows table of `plugins/core/skills/workspace-plans/resourc
 | `**TDD:**` | `on` \| `off — <reason>` | `off` | The phase claims it is written test-first, and the daemon checks the claim against the run branch's own history once the run ends `done`: the first commit holds only test files, the suites it touches fail at that commit and pass at the branch tip, and those tests are not changed in between. |
 | `**TDD allow:**` | string | — | First-commit test files this phase may still change afterwards without failing the check, and pre-existing test files it may delete tests from or weaken without failing `churn` (their edits are still listed for the reviewer). |
 | `**Effort:**` | `low` \| `medium` \| `high` \| `xhigh` | — | The reasoning depth the phase's run gets (`--effort`), chosen together with the model the phase needs. |
+| `**Quality:**` | `off` \| `standard` \| `strict` \| `auto` | — | How strictly the daemon's gates check this phase — its *effective quality level*, stamped when the run starts. |
 | `**Resources:**` | string | — | The share of the pool this phase's run reserves instead of its kind's profile; a key left out takes the profile's value. |

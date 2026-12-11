@@ -40,6 +40,7 @@ Status: Pending
 **Review:** off             ← on | off
 **TDD:** off — <reason>     ← on | off — <reason>; only in a project that declares tdd.suites
 **Effort:** high            ← low | medium | high | xhigh — required (see "Header rows")
+**Quality:** standard — <reason>   ← optional: off | standard | strict | auto (see "Header rows")
 **Resources:** workers=6 mem=16g   ← optional (see "Header rows")
 ## In plain words           ← 3–6 jargon-free sentences; see below
 ## Goal
@@ -73,6 +74,39 @@ user-friendly, clean, fast, should; коректно, правильно, доб
 швидко, як очікується) with no backtick code span and no digit is linted
 `criterion_vague` at quality `standard` and above. Both lints are advice: they
 never refuse an ingest or a run.
+
+**Frozen criteria** (quality `standard` and above): an executor may tick its
+criteria, never edit them. Every copy-back of the lent phase doc compares its
+`## Acceptance Criteria` section with the one that was lent: a reworded
+criterion gets its lent label back with the executor's tick kept, a deleted one
+is restored unticked where it was, and an added one is kept unticked. The undone
+edits are recorded as a `criteria_tampered` run event and listed in the
+reviewer's brief. Nothing outside that section is touched, and an operator
+revision that re-lends the doc mid-run moves the baseline instead of being
+reverted. To change a criterion, revise the plan — never in the run.
+
+**The `hollow` check** (quality `standard` and above, with `**TDD:** on`): a
+test that cannot fail is not a red commit. Beyond red-then-green, the test-first
+check fails a test file that asserts nothing, skips or filters its own tests,
+or changes the suite's configuration to run fewer of them. A finding names the
+file, the line and the pattern. Fix the test rather than the check; release a
+file the check flags for a stated reason with `**TDD allow:**`, and tune the
+patterns per suite with `tdd.suites[].hollow` (`assert`, `skip`, `configGlobs`,
+`testFunc`) in `.claude/project.json` — an empty list switches that sub-rule off.
+
+**The strict test-writer** (quality `strict` with `**TDD:** on`, in a project
+that declares `tdd.suites`, on a run that starts a fresh branch): before the
+executor starts, an independent session writes the phase's failing tests in the
+run's worktree. Its brief is the phase's intent and promises only —
+`## In plain words`, `## Goal`, `## Acceptance Criteria`, `## Out of scope`, the
+spec criteria `**Covers:**` names, and the suites — never the implementation
+details or the agent prompt. It may write only files the suites' globs match,
+commits once, and the daemon checks that commit like any test-first red commit
+(tests only, red at the commit, not `hollow`). On success the executor's prompt
+says the tests are already committed and frozen; on failure the phase goes to
+the operator with cause `test-writer` and the executor never starts. So at
+`strict` the doc's Goal and criteria must be enough to write the tests from: a
+criterion that names its check is one a test can pin.
 
 The copy-paste agent prompt is one fenced block, self-contained: repo path +
 branch, a "read first for conventions" file list, numbered tasks,
@@ -187,13 +221,13 @@ agents skip.
 The final phase of a multi-phase plan is always a quality gate
 (`kind: quality-gate`).
 
-### Header rows: `**Verify:**`, `**Review:**`, `**TDD:**`, `**Effort:**` and `**Resources:**`
+### Header rows: `**Verify:**`, `**Review:**`, `**TDD:**`, `**Effort:**`, `**Quality:**` and `**Resources:**`
 
 All of them are read from the phase doc's header only — the lines before the first
 `## ` section, within the first 15 lines — so a `**Verify:**` line quoted in an
 agent prompt further down never counts. Put them on their own lines directly
-after the `**Repo:** …` line, with `**Resources:**` directly after `**Effort:**`
-so it stays inside the 15-line header.
+after the `**Repo:** …` line, with `**Quality:**` and `**Resources:**` directly after
+`**Effort:**` so they stay inside the 15-line header.
 
 | Row | Values | Meaning | Default |
 |---|---|---|---|
@@ -202,6 +236,7 @@ so it stays inside the 15-line header.
 | `**TDD:**` | `on` \| `off — <reason>` | The phase claims it is written test-first, and the daemon checks the claim against the run branch's own history once the run ends `done`: the first commit holds only test files, the suites it touches fail at that commit and pass at the branch tip, and those tests are not changed in between. At quality `standard` or `strict` two more checks run: `hollow` (the tests assert something, nothing skips, filters or reconfigures them) and `churn` (tests that existed before the run: a deleted test file or test function, or a file left with fewer assert lines than it had, fails; every other edit to such a test is listed for the reviewer, who must cite the criterion or D-n that requires it or raise a `quality` finding). A failure a new commit can repair sends the phase back to its executor on its own, twice at most; any other failure, or one that survives those rounds, becomes an operator decision — relaunch from a clean branch, accept as is, or turn the check off for this phase (which rewrites the row to `off — operator, D-n`). A suite that never reached its tests — a missing tool, a failed `setup`, a timeout at the first commit — is a check that could not run, held with its reason, never a failure the executor is sent to fix. A phase whose check never ran (a daemon restart mid-check, a run finished by hand, a landed phase) is re-checked by the daemon on its own within ten minutes, or at once with **Check test-first** — turning the check off after the fact is for a check that cannot pass, not for one that never ran. The text after the dash is for the reader. A missing value means `off`. | Only in a project that declares `tdd.suites` in its `.claude/project.json`; elsewhere omit the row — `on` with no suites is linted `tdd_without_suites` and the run stamps `not-applicable`. There: `on` for a phase that changes behaviour a test can pin, `off — <reason>` for docs, configuration, renames and generated files. |
 | `**TDD allow:**` | comma-separated repo-relative paths, each optionally followed by ` — <reason>` | First-commit test files this phase may still change afterwards without failing the check, and pre-existing test files it may delete tests from or weaken without failing `churn` (their edits are still listed for the reviewer). Read only when `**TDD:**` is `on`. | Omit. Add a path only when the phase's own design requires rewriting a test it starts with, and say why in the Goal. |
 | `**Effort:**` | `low` \| `medium` \| `high` \| `xhigh` | The reasoning depth the phase's run gets (`--effort`), chosen together with the model the phase needs. A value the CLI does not accept fails the run before it starts, naming the doc. Required: a doc without it runs at the daemon's default effort and is linted `phase_effort_missing`. | `low`/`medium` for mechanical edits and config, `high` for ordinary implementation, `xhigh` for design-heavy or cross-cutting work. |
+| `**Quality:**` | `off` \| `standard` \| `strict` \| `auto` | How strictly the daemon's gates check this phase — its *effective quality level*, stamped when the run starts. It overrides the project's `quality.level` (`.claude/project.json`) for this one phase. An explicit project `standard` or `strict` is a **floor**: a row may raise a phase above it, never lower it — a lower row is ignored — except `off — operator`, the operator's own word, which the planner never writes. `auto` resolves to `strict` for a phase whose prior `## Forecast` `size_band` is L or XL and to `standard` otherwise. With no row and no `quality` block the level is `off` and the phase runs exactly as it did before quality levels existed. At `standard` and above: the `hollow` and `churn` test checks (see `**TDD:**`), frozen criteria, the `criterion_vague` and `out_of_scope_missing` lints, the Completion Report's **Decisions not in the doc** field and SC ↔ test traceability. At `strict` additionally: the independent test-writer stage when `**TDD:**` is `on`. The daemon-wide `SWARMERY_QUALITY_GATES=off` forces every phase to `off`. The text after the dash (`**Quality:** strict — <reason>`) is the reason. A value that is not a level is treated as absent. | Omit when the project's level fits. With no `quality` block the planner writes rows only after it asked the one quality question (a migration, auth, payments or data deletion), each citing that `D-n` (`**Quality:** strict — D-3 (migration)`); with `auto`, every phase carries a row (`**Quality:** standard — no risk signal`). |
 | `**Resources:**` | `workers=<n>` and/or `mem=<n>[m\|g]`, space-separated (`mem` in MB, `g` = GB × 1024) | The share of the pool this phase's run reserves instead of its kind's profile; a key left out takes the profile's value. Outside the daemon's bounds the run is refused before it starts, naming the doc, the value and the range — never reduced to fit. A row that does not parse is linted `phase_resources_invalid`. | Omit — the profile applies; add it only for a phase that runs a repository-wide gate or one that runs no tests. |
 
 ### The header's `**Branch:**` is informational
@@ -410,6 +445,17 @@ The WHAT/WHY: short problem statement, user stories, and an
 spec.md exists, every phase doc MUST carry a `**Covers:** SC-…` line; every
 SC id must be covered by ≥1 phase and no phase may cover an undeclared id —
 the platform lints coverage.
+
+**SC tags — tests that prove a criterion.** A test file mentions the criterion
+id it proves — in a comment or a test name, spelled exactly `SC-<n>` (upper
+case; `sc-3` in prose is not a tag). At effective quality `standard` and above,
+once a phase's run finishes, the daemon traces each id its `**Covers:**` row
+names and the Spec tab shows a state per criterion: `verified` — a test in the
+run's red commit (the test-first check's first commit) carries the tag and the
+check passed; `partial` — a tagged test exists but nothing proved it test-first
+(`**TDD:** off`, or a verdict other than pass); `none` — no test carries the
+tag. A later phase upgrades a criterion's state and never downgrades it. At
+`off` nothing is traced and the Spec tab is unchanged.
 
 ## `## Decisions` (README, whenever the plan rests on answered or open questions)
 

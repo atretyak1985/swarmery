@@ -48,6 +48,21 @@ deviates from the format ships work the operator cannot see.
 - Optional `plan/spec.md` with `- [ ] **SC-n** — <criterion>` lines; then
   every phase doc carries a `**Covers:** SC-…` header line (coverage is
   linted).
+- Every phase doc has an `## Out of scope` section (what it must not touch,
+  one line each), and every acceptance criterion names its check — a command,
+  file, number or exact string. At quality `standard` and above the daemon
+  lints `out_of_scope_missing` and `criterion_vague` (advice, never a refusal).
+- Quality level: the optional `**Quality:**` header row (off | standard |
+  strict | auto, then ` — <reason>`) overrides the project's `quality.level`
+  for one phase; an explicit project `standard`/`strict` is a floor a row never
+  lowers, and `off — operator` is the operator's word only. No row and no
+  `quality` block means `off` — the phase runs exactly as before. At
+  `standard` and above: frozen criteria (an executor ticks, never rewords,
+  adds or deletes), the `hollow`/`churn` test checks, SC ↔ test traceability
+  (a test file tagged `SC-n`), and the report's **Decisions not in the doc**
+  field; at `strict` with `**TDD:** on`, an independent test-writer commits
+  the failing tests before the executor starts. Details:
+  `resources/plan-format.md` → "Header rows".
 - Completeness: every row of the sequencing table has its doc on disk, and
   every spec criterion is covered by a doc that exists. The "run plan" button
   refuses a plan that breaks this. Work that does not fit goes under
@@ -66,8 +81,8 @@ awaiting merge, and ticks `[LAND]` itself when the pull request for the run
 branch merges — whether landed through the Review tab or opened outside the
 platform and found by the landing poll or "Find PR". When the PR comes from
 any other branch, its `[LAND]` criteria are ticked by hand. The header rows
-`**Verify:**` (off | normal | strict), `**Review:**` (on | off) and the required `**Effort:**` (low | medium | high | xhigh)
-sit directly after `**Repo:** …`; L/XL phases default to `normal` / `on`. Details: `resources/plan-format.md` → "Criterion classes"
+`**Verify:**` (off | normal | strict), `**Review:**` (on | off), the required `**Effort:**` (low | medium | high | xhigh)
+and the optional `**Quality:**` sit directly after `**Repo:** …`; L/XL phases default to `normal` / `on`. Details: `resources/plan-format.md` → "Criterion classes"
 and "Header rows".
 
 Criteria that lean on the engine follow five rules in `resources/plan-format.md`:

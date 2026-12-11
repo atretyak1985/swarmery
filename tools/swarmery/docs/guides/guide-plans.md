@@ -128,6 +128,35 @@ archived.)
 > a number matching no phase is discarded, but one that happens to match a real phase
 > is not.
 
+### Quality levels
+
+How hard the daemon checks a phase's work is its **quality level**: `off`,
+`standard` or `strict`. A project sets its default in `.claude/project.json`:
+
+```json
+{ "quality": { "level": "auto" } }
+```
+
+`auto` means `strict` for a phase forecast L or XL and `standard` for the rest.
+A project with no `quality` block runs at `off` — exactly as it did before
+quality levels existed. One phase can be raised with a `**Quality:**` header row
+(`**Quality:** strict — D-3 (migration)`); an explicit project `standard` or
+`strict` is a floor that a row cannot lower, except the operator's own
+`off — operator`.
+
+| At | What the daemon adds |
+|---|---|
+| `off` | Nothing. |
+| `standard` | The test-first check also fails *hollow* tests (no asserts, skipped or filtered tests) and weakened or deleted old tests; criteria are frozen — the executor ticks them but cannot reword, add or delete them; the planning lints `criterion_vague` and `out_of_scope_missing`; the Completion Report must list **Decisions not in the doc**; and each spec criterion gets a test state on the Spec tab — `verified`, `partial` or `none` — from test files tagged `SC-n`. |
+| `strict` | All of `standard`, and — for a phase with `**TDD:** on` — an independent test-writer commits the failing tests from the Goal and criteria before the executor starts, so the code's author never writes its own judge. |
+
+When the project has no `quality` block, the planner asks one cheap question
+about the level only when the request carries a strong risk signal (a
+migration, auth, payments or data deletion). To silence every gate at once
+without editing any project, set `SWARMERY_QUALITY_GATES=off` for the daemon.
+The full contract is in the core workspace-plans skill's
+`resources/plan-format.md` → "Header rows".
+
 ## Reading a plan
 
 Opening a plan shows its detail with up to six tabs:
