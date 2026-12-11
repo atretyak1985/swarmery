@@ -74,6 +74,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/link"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/linksig"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/loadsim"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/logbuf"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mcpcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/memconsolidate"
@@ -126,6 +127,9 @@ import (
 const defaultPort = 7777
 
 func main() {
+	// A synthetic session's process tree (`swarmery dev loadsim`) runs this
+	// binary as its sleeper: with LOADSIM_SLEEPER=1 it sleeps until killed.
+	loadsim.SleeperMain()
 	log.SetFlags(0)
 	if len(os.Args) < 2 {
 		usage()
@@ -253,6 +257,9 @@ func main() {
 		os.Exit(cmdLease(os.Args[2:], os.Stdout, os.Stderr))
 	case "open":
 		os.Exit(cmdOpen(os.Args[2:], os.Stdout, os.Stderr))
+	case "dev":
+		// Developer tooling (loadsim_cli.go): `swarmery dev loadsim`.
+		os.Exit(cmdDev(os.Args[2:], os.Stdout, os.Stderr))
 	case "-h", "--help", "help":
 		usage()
 	default:
