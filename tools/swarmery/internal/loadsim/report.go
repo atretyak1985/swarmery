@@ -34,6 +34,7 @@ type Report struct {
 	Client                string      `json:"client,omitempty"`
 	Fixture               string      `json:"fixture,omitempty"`
 	LinesPerMinPerSession float64     `json:"linesPerMinPerSession"`
+	MeanLineBytes         float64     `json:"meanLineBytes"`
 	IdleTranscripts       int         `json:"idleTranscripts"`
 	WarmupS               float64     `json:"warmupS"`
 	ProfileSeconds        int         `json:"profileSeconds"`
@@ -46,6 +47,11 @@ type Report struct {
 	WSMessages            int64       `json:"wsMessages"`
 	Leases                int64       `json:"leases"`
 	LeaseErrors           int64       `json:"leaseErrors"`
+	LinkPosts             int64       `json:"linkPosts"`
+	LinkEvents            int64       `json:"linkEvents"`
+	LinkPostErrors        int64       `json:"linkPostErrors"`
+	LinkPolls             int64       `json:"linkPolls"`
+	LinkPollErrors        int64       `json:"linkPollErrors"`
 	ClaudeStubCalls       int         `json:"claudeStubCalls"`
 	DBFrom                string      `json:"dbFrom,omitempty"`
 	DBBytes               int64       `json:"dbBytes"`

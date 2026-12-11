@@ -119,6 +119,9 @@ type Session struct {
 	Main        *Template // the main transcript's template
 	Subagent    *Template // nil: no subagent transcript
 	LinesPerMin float64   // main lines per minute; a subagent line follows every second one
+	// OnLine, when set, sees every line right after it is written (main: the
+	// main transcript, else the subagent's) — the link mod's event source.
+	OnLine func(main bool, line []byte)
 
 	written atomic.Int64
 }
@@ -268,17 +271,25 @@ func (s *Session) Run(ctx context.Context, max int) (int64, error) {
 		if ctx.Err() != nil {
 			return written, nil
 		}
-		if _, err := mainF.Write(mainR.line(time.Now())); err != nil {
+		l := mainR.line(time.Now())
+		if _, err := mainF.Write(l); err != nil {
 			return written, err
 		}
 		written++
 		s.written.Add(1)
+		if s.OnLine != nil {
+			s.OnLine(true, l)
+		}
 		if subR != nil && (i+1)%2 == 0 {
-			if _, err := subF.Write(subR.line(time.Now())); err != nil {
+			l := subR.line(time.Now())
+			if _, err := subF.Write(l); err != nil {
 				return written, err
 			}
 			written++
 			s.written.Add(1)
+			if s.OnLine != nil {
+				s.OnLine(false, l)
+			}
 		}
 	}
 	return written, nil

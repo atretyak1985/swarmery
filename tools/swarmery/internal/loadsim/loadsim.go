@@ -62,6 +62,8 @@ type Config struct {
 	SubagentFixture string  // the subagent transcript template
 	IdleFixture     string  // what an idle transcript holds
 	LinesPerMin     float64 // per session; 0 = the main fixture's own pace
+	LineBytes       int     // mean transcript line the templates are padded to (0 = as written)
+	NoLink          bool    // drop the per-session link-mod traffic (link.go)
 
 	Client         string        // ClientPlan (default) or ClientDashboard
 	PollEvery      time.Duration // 0 = each read on its own period
@@ -140,6 +142,15 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 	if rate <= 0 {
 		rate = mainT.LinesPerMin()
 	}
+	// Pad after the pace is read: padding changes bytes, never the timestamps.
+	if mainT, err = mainT.PadTo(cfg.LineBytes); err != nil {
+		return rep, err
+	}
+	if subT, err = subT.PadTo(cfg.LineBytes); err != nil {
+		return rep, err
+	}
+	// A session writes two main lines per subagent line.
+	rep.MeanLineBytes = round2((2*meanLine(mainT) + meanLine(subT)) / 3)
 	rep.Fixture, rep.LinesPerMinPerSession = mainT.Name, round2(rate)
 	if err := os.MkdirAll(cfg.Out, 0o755); err != nil {
 		return rep, err
@@ -240,8 +251,16 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 	// Warm-up samples sit at AtS ≤ 0; the window's own start is not a sample.
 	cpu0, start := r.cpu(), time.Now()
 	prevCPU, prevAt = cpu0, start
+	var lst linkStats
+	linkClient := linksig.NewClient(linksig.KeyPath(sc.Home), time.Minute)
 	for i, s := range sessions {
 		s, tree := s, trees[i]
+		if !cfg.NoLink {
+			q := &linkQueue{}
+			s.OnLine = func(_ bool, l []byte) { q.add(s, l) }
+			wg.Add(1)
+			go func() { defer wg.Done(); linkLoop(wctx, linkClient, sc.BaseURL(), s, q, &lst) }()
+		}
 		wg.Add(2)
 		go func() { defer wg.Done(); _, _ = s.Run(wctx, 0) }()
 		go func() { defer wg.Done(); r.leaseLoop(wctx, s.UUID, tree.PID()) }()
@@ -306,6 +325,8 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 	rep.CPUTimeline = timeline
 	rep.Polls, rep.PollErrors, rep.WSMessages = r.polls.Load(), r.pollErrs.Load(), r.wsMsgs.Load()
 	rep.Leases, rep.LeaseErrors = r.leases.Load(), r.leaseErrs.Load()
+	rep.LinkPosts, rep.LinkEvents, rep.LinkPostErrors = lst.posts.Load(), lst.events.Load(), lst.postErrs.Load()
+	rep.LinkPolls, rep.LinkPollErrors = lst.polls.Load(), lst.pollErrs.Load()
 	if perr != nil {
 		rep.Notes = append(rep.Notes, "cpu profile: "+perr.Error())
 	} else if f, err := os.Open(filepath.Join(cfg.Out, "cpu.pprof")); err == nil {
