@@ -54,6 +54,7 @@ func cmdDevLoadsim(args []string, stdout, stderr io.Writer) int {
 	lineBytes := fs.Int("line-bytes", loadsim.LiveLineBytes, "pad tool output so the mean transcript line is this many bytes (the live 8-run window's mean; 0 = the fixture as written)")
 	client := fs.String("client", loadsim.ClientPlan, `dashboard reads: "plan" (sessions, epics, resources every 5 s) or "dashboard" (the web app's own periods)`)
 	poll := fs.Duration("poll-every", 0, "flatten every dashboard read to this period (0 = each read's own period)")
+	clients := fs.Int("clients", 1, "open dashboards: each holds its own WebSocket and runs --client's reads")
 	profile := fs.Int("profile-seconds", 60, "CPU profile length, taken mid-window")
 	claudeDir := fs.String("claude-dir", sysscan.DefaultClaudeDir(), "~/.claude the scratch daemon's sysscan reads (read-only)")
 	wsRoot := fs.String("workspace-root", wsingest.Root(), "workspace the scratch daemon's wsingest reads (read-only)")
@@ -92,6 +93,7 @@ func cmdDevLoadsim(args []string, stdout, stderr io.Writer) int {
 		LineBytes:       *lineBytes,
 		Client:          *client,
 		PollEvery:       *poll,
+		Clients:         *clients,
 		ProfileSeconds:  *profile,
 		ClaudeDir:       *claudeDir,
 		WorkspaceRoot:   *wsRoot,

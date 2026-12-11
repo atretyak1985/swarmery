@@ -70,8 +70,13 @@ type Config struct {
 	// that project. "" = BusiestProject; "-" = a fresh cwd outside any project.
 	Project string
 
-	Client         string        // ClientPlan (default) or ClientDashboard
-	PollEvery      time.Duration // 0 = each read on its own period
+	Client    string        // ClientPlan (default) or ClientDashboard
+	PollEvery time.Duration // 0 = each read on its own period
+	// Clients is how many dashboards are open at once (default 1, the
+	// contract's one). Each holds its own WebSocket and runs Client's reads,
+	// staggered across a period (ClientStagger): the daemon builds every WS
+	// frame per connection and answers every tab's reads on its own.
+	Clients        int
 	LeaseEvery     time.Duration
 	LeaseHold      time.Duration
 	ProfileSeconds int
@@ -88,6 +93,9 @@ type Config struct {
 func (c *Config) Defaults() {
 	if c.Warmup == 0 {
 		c.Warmup = 4 * time.Minute
+	}
+	if c.Clients == 0 {
+		c.Clients = 1
 	}
 	if c.LeaseEvery == 0 {
 		c.LeaseEvery = time.Minute
@@ -127,7 +135,7 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 	if Polls(cfg.Client) == nil {
 		return rep, fmt.Errorf("loadsim: unknown client %q (want %q or %q)", cfg.Client, ClientPlan, ClientDashboard)
 	}
-	rep.Client = cfg.Client
+	rep.Client, rep.Clients = cfg.Client, cfg.Clients
 	if rep.Client == "" {
 		rep.Client = ClientPlan
 	}
@@ -253,9 +261,16 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 	// The window.
 	wctx, wcancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() { defer wg.Done(); r.poll(wctx) }()
-	go func() { defer wg.Done(); r.ws(wctx) }()
+	for i := range cfg.Clients {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			if sleepCtx(wctx, ClientStagger(i, cfg.Clients, 5*time.Second)) == nil {
+				r.poll(wctx)
+			}
+		}()
+		go func() { defer wg.Done(); r.ws(wctx) }()
+	}
 
 	spawns0, err := r.spawns()
 	if err != nil {
@@ -494,6 +509,15 @@ var DashboardPolls = []Poll{
 	{"/api/sessions", time.Minute},
 	{"/api/health", time.Minute},
 	{"/api/stats/today", time.Minute},
+}
+
+// ClientStagger is when open dashboard i of clients starts its reads: spread
+// evenly across period, as tabs opened at different moments are.
+func ClientStagger(i, clients int, period time.Duration) time.Duration {
+	if clients <= 1 {
+		return 0
+	}
+	return time.Duration(i) * period / time.Duration(clients)
 }
 
 // poll runs every read of the configured client on its own period
