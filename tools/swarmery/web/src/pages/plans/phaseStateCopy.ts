@@ -291,7 +291,47 @@ const OPTION_LABEL_FALLBACK: Record<string, () => string> = {
   relaunch: () => t`Relaunch from a clean branch`,
   accept: () => t`Accept as is`,
   'tdd-off': () => t`Turn the test-first check off for this phase`,
+  'rerun-check': () => t`Re-run the check`,
+  // Offered below strict by a review or test-first decision (phaserun/raise_quality.go).
+  'raise-quality': () => t`Raise this phase to strict and relaunch from a clean branch`,
 };
+
+/** Who a hand-over blames, as the Needs-you card's chip says it. */
+export type HandoverBlame = 'doc' | 'executor' | 'test-writer';
+
+/** A decision's hand-over cause, read from the words the daemon itself writes
+ *  (the decision carries no cause field): a review decision whose question
+ *  quotes phaserun.HandoverSpecReason — "the review says the phase doc itself
+ *  is wrong (spec)" — blames the doc; one that says "still fails after round"
+ *  blames the executor; a stop whose question or reason starts with the
+ *  test-writer stage's run_error prefix ("test-writer:") blames the test
+ *  writer. Anything else — a guard, an agent stop, an incomplete review — is
+ *  not a hand-over the chip names, and gets null. */
+export function handoverCause(source: string | null, question: string | null): HandoverBlame | null {
+  const q = (question ?? '').trim();
+  if (source === 'review') {
+    // The daemon's own words (phaserun/review_rounds.go), matched, never shown.
+    // i18n-ignore
+    if (q.includes('the phase doc itself is wrong')) return 'doc';
+    // i18n-ignore
+    if (q.includes('still fails after round')) return 'executor';
+    return null;
+  }
+  if (/^test-writer:/i.test(q)) return 'test-writer';
+  return null;
+}
+
+/** The chip's words for a cause. */
+export function handoverBlameLabel(c: HandoverBlame): string {
+  switch (c) {
+    case 'doc':
+      return t`doc`;
+    case 'executor':
+      return t`executor`;
+    default:
+      return t`test-writer`;
+  }
+}
 
 /** The daemon's own answers to a criterion-impossible stop, which lead its
  *  option list: the two ways on that need no new run of the same doc. */

@@ -27,6 +27,7 @@ import { PlanDetailPanel } from './PlanDetailPanel';
 import { PlanHeader } from './PlanHeader';
 import { computeResolvedSeqs, phaseStatus, planComplete } from './planModel';
 import { PlanSessions, usePlanSessions } from './PlanSessions';
+import { decisionAnchor } from './DecisionTable';
 import type { DetailSel, PhaseDetailTab } from './plansTarget';
 import type { PlanDetailTab } from './plansUrl';
 import { useTerminalSessions } from './TerminalBadge';
@@ -330,6 +331,7 @@ export function EpicDetail({
               now={now}
               phaseHref={phaseHref}
               onRunPhase={onRun}
+              decisionHref={(id) => `${planHref('plan')}#${decisionAnchor(id)}`}
             />
           ) : detail?.kind === 'plan' ? (
             <PlanDetailPanel

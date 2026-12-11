@@ -48,7 +48,7 @@ func Open(path string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	dsn := "file:" + dsnPath(path) + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
@@ -75,6 +75,16 @@ func Open(path string) (*sql.DB, error) {
 	return db, nil
 }
 
+// dsnPath escapes a file path for the `file:` URI every DSN here builds. A
+// SQLite URI reads `#` as the start of a fragment and `?` as the start of the
+// query, so a path holding either (a test's t.TempDir() of a subtest named
+// "#00", a checkout under "C#/") opened a DIFFERENT file — the path cut at that
+// character — and failed later with "no such table". Percent-escapes are
+// decoded by SQLite in a URI path, so `%`, `#` and `?` go in escaped.
+func dsnPath(path string) string {
+	return strings.NewReplacer("%", "%25", "#", "%23", "?", "%3F").Replace(path)
+}
+
 // OpenNoMigrate opens the database at path with exactly Open's DSN (WAL,
 // foreign keys, busy timeout) and single-connection pool, but applies NO
 // migration. It is the CLI's handle: `swarmery account switch|move-session`
@@ -94,7 +104,7 @@ func OpenNoMigrate(path string) (*sql.DB, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
-	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	dsn := "file:" + dsnPath(path) + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
@@ -126,7 +136,7 @@ func OpenReader(path string) (*sql.DB, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("open sqlite reader: %w", err)
 	}
-	dsn := "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=query_only(1)"
+	dsn := "file:" + dsnPath(path) + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=query_only(1)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite reader: %w", err)

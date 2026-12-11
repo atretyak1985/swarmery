@@ -43,6 +43,7 @@ import type {
   FileSessionsResponse,
   FunnelResp,
   HealthResponse,
+  ReviewHandovers,
   MatrixResp,
   DuplicatePlaybookResponse,
   MemoryConsolidateResp,
@@ -572,6 +573,20 @@ export function fetchStatsOverview(day: string, project?: string): Promise<Stats
 export function fetchHealth(): Promise<HealthResponse> {
   if (MOCK) return mockApi.health();
   return get('/api/health');
+}
+
+/**
+ * GET /api/reviews/handovers[?project=<slug>] — review hand-overs counted by
+ * cause (spec | executor | incomplete | test-writer): overall, per project and
+ * per plan. Every cause is present in every count, zero included.
+ */
+export function fetchReviewHandovers(project?: string): Promise<ReviewHandovers> {
+  if (MOCK) {
+    const zero = { spec: 0, executor: 0, incomplete: 0, 'test-writer': 0 };
+    return Promise.resolve({ handoversByCause: zero, byProject: [], byPlan: [] });
+  }
+  const q = project !== undefined && project !== '' ? `?project=${encodeURIComponent(project)}` : '';
+  return get(`/api/reviews/handovers${q}`);
 }
 
 // --- analytics ----------------------------------------------------------------

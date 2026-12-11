@@ -44,6 +44,7 @@ import {
   RunModelChip,
 } from './PhaseRunPickers';
 import { PhaseStateBlock } from './PhaseStateBlock';
+import { CriterionRestoredMark, restoredCriteria } from './CriterionRestoredMark';
 import { PlainSummary } from './PlainSummary';
 import { type Check, DocEditor, extractChecks } from './planDetailShell';
 import {
@@ -175,6 +176,7 @@ export function PhaseDetailPanel({
   terms,
   phaseHref,
   onRunPhase,
+  decisionHref,
 }: {
   epic: Epic;
   phase: EpicPhase;
@@ -212,6 +214,8 @@ export function PhaseDetailPanel({
   phaseHref?: ((seq: number, tab: PhaseDetailTab) => string) | undefined;
   /** Start another phase's run — a dependency's own action in the state block. */
   onRunPhase?: ((phaseId: number) => void) | undefined;
+  /** The plan decision-table row of a `D-n` (the Quality row's cited decision). */
+  decisionHref?: ((id: string) => string) | undefined;
   /** The page's clock tick: run spans and the elapsed time follow it. */
   now: number;
 }): JSX.Element {
@@ -225,6 +229,9 @@ export function PhaseDetailPanel({
   const running = phase.runState === 'running';
   const [doc, setDoc] = usePlanDoc(epic.taskId, phase.docRelPath, phase.docUpdatedAt);
   const checks = useMemo(() => (doc !== null ? extractChecks(doc) : null), [doc]);
+  // The run's restored criteria (a `criteria_tampered` event): the list marks
+  // each one, its tooltip the executor's text.
+  const restored = useMemo(() => restoredCriteria(phase.runEvents ?? []), [phase.runEvents]);
   // A done phase retires its Edit tab (the doc is the record of shipped work); a
   // stale `edit` selection degrades to Report instead of a dead panel.
   const editable = status !== 'done';
@@ -448,6 +455,7 @@ export function PhaseDetailPanel({
         phaseHref={phaseHref === undefined ? null : (seq) => phaseHref(seq, 'story')}
         planPhases={epic.phases}
         onRunPhase={onRunPhase ?? null}
+        decisionHref={decisionHref ?? null}
         detail={activeTab === 'review'}
       />
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -539,19 +547,22 @@ export function PhaseDetailPanel({
                 onToggle={toggle}
                 busyLine={busyLine}
                 lint={(c) => (
-                  <CriterionLint
-                    taskId={epic.taskId}
-                    path={phase.docRelPath}
-                    line={c.line}
-                    text={c.text}
-                    done={c.done}
-                    // `checks` is derived from `doc`, so it is never null here.
-                    docText={doc ?? ''}
-                    onMarked={(d) => {
-                      setDoc(d.content);
-                      onDocChanged();
-                    }}
-                  />
+                  <>
+                    <CriterionRestoredMark text={c.text} restored={restored} />
+                    <CriterionLint
+                      taskId={epic.taskId}
+                      path={phase.docRelPath}
+                      line={c.line}
+                      text={c.text}
+                      done={c.done}
+                      // `checks` is derived from `doc`, so it is never null here.
+                      docText={doc ?? ''}
+                      onMarked={(d) => {
+                        setDoc(d.content);
+                        onDocChanged();
+                      }}
+                    />
+                  </>
                 )}
                 action={(c) => (
                   <LandCriterionAction

@@ -40,7 +40,9 @@ import type { Epic, PlanRunMode, WSMessage } from '../api/types';
 import { PlanBranchDirtyModal, type PlanBranchDirty } from '../components/PlanBranchDirtyModal';
 import { tabParamHref } from '../components/Tabs';
 import { PlaceLayout } from '../components/place/PlaceLayout';
+import { QualityGatesBanner } from '../components/quality/QualityGatesBanner';
 import { Empty, ErrorBox, Loading } from '../components/ui';
+import { useHealth } from '../lib/health';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { useProjectVcs } from '../lib/useProjectVcs';
 import { useLiveUpdates } from '../lib/ws';
@@ -56,6 +58,8 @@ import { useAcceptVerify } from './plans/useAcceptVerify';
 
 export function Plans(): JSX.Element {
   const { t, i18n } = useLingui();
+  // The quality gates' kill switch, for the banner over the plans.
+  const { health } = useHealth();
   const { slug, project, projectId, loading: projLoading } = useProjectWorkspace();
   // The project's code host, fetched once per plan page (cached 60s by the
   // daemon): its `terms` label every landing control in the Review tab.
@@ -509,6 +513,8 @@ export function Plans(): JSX.Element {
         detail={
           // No padding above: the plan's and the phase's bands start at the column's top.
           <>
+            {/* The quality gates' kill switch is off: every phase runs at level off. */}
+            <QualityGatesBanner qualityGates={health?.qualityGates} />
             {actionError !== null && (
               <div
                 role="alert"

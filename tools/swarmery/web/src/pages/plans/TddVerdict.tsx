@@ -44,6 +44,8 @@ export function tddCheckLabel(check: PhaseTddCheck): string {
       return t`test files changed after the first commit`;
     case 'churn':
       return t`a test that existed before the run was deleted or weakened`;
+    case 'hollow':
+      return t`the tests can pass without proving anything`;
     default:
       return t`the test-first check did not pass`;
   }
@@ -58,6 +60,26 @@ function classLabel(cls: string): string {
   return cls === 'history'
     ? t`history — no further work on this branch can change it; the run has to be redone`
     : t`fixable — the next run on this branch can put it right`;
+}
+
+/** A hollow finding's sub-rule (no-assert | skip | runner-config | filter |
+ *  count), read from the reason's `hollow/<rule>:` prefix the check writes;
+ *  null when the reason carries none. */
+export function hollowRule(reason: string): string | null {
+  return /^hollow\/([a-z-]+)/.exec(reason.trim())?.[1] ?? null;
+}
+
+/** The verdict's remedy, before its reason: the reason says what went wrong,
+ *  this says what to do — and the operator reads the first line first. */
+function FixLine({ fix }: { fix: string }): JSX.Element {
+  return (
+    <div data-testid="tdd-fix" className="text-[10.5px] break-words text-ink">
+      <span className="font-semibold">
+        <Trans>what to do:</Trans>
+      </span>{' '}
+      {fix}
+    </div>
+  );
 }
 
 /** How many churn entries the list renders; the rest become a count. */
@@ -100,12 +122,15 @@ export interface TddVerdictProps {
   mode: PhaseTddMode;
   verdict: PhaseTddVerdict | null;
   detail: TddDetail | null;
+  /** Needs you, where the open test-first decision is answered (its
+   *  rerun-check re-runs a check that could not run). null: no link. */
+  needsYouHref?: string | null;
 }
 
 /** The phase's test-first check. Renders nothing at all for a phase whose doc did
  *  not opt in — which is every phase until an author writes `**TDD:** on`, and
  *  the reason the whole mechanism is invisible to existing plans. */
-export function TddVerdict({ mode, verdict, detail }: TddVerdictProps): JSX.Element | null {
+export function TddVerdict({ mode, verdict, detail, needsYouHref = null }: TddVerdictProps): JSX.Element | null {
   const { t } = useLingui();
   if (mode !== 'on') return null;
 
@@ -117,6 +142,7 @@ export function TddVerdict({ mode, verdict, detail }: TddVerdictProps): JSX.Elem
   );
 
   const churn = detail?.churn ?? [];
+  const fix = detail?.fix ?? '';
   if (verdict === 'pass') {
     return shell(
       'border-green/40 bg-green/10 text-green',
@@ -156,12 +182,25 @@ export function TddVerdict({ mode, verdict, detail }: TddVerdictProps): JSX.Elem
         <div className="font-semibold">
           <Trans>the test-first check could not run</Trans>
         </div>
-        {detail !== null && detail.reason !== '' && <div className="text-[10.5px] break-words">{detail.reason}</div>}
+        {fix !== '' && <FixLine fix={fix} />}
+        {detail !== null && detail.reason !== '' && (
+          <div data-testid="tdd-reason" className="text-[10.5px] break-words">
+            {detail.reason}
+          </div>
+        )}
         <div className="text-[10.5px] text-ink-dim">
           <Trans>
-            the phase is held until it can: nothing confirms the tests came first. Fix what stopped the check, then run
-            the phase again
+            the phase is held until it can: nothing confirms the tests came first. Fix what stopped the check, then
+            re-run the check from the open test-first decision
           </Trans>
+          {needsYouHref !== null && (
+            <>
+              {' — '}
+              <a href={needsYouHref} className="text-brand underline-offset-2 hover:underline">
+                <Trans>answer it in Needs you →</Trans>
+              </a>
+            </>
+          )}
         </div>
       </div>,
     );
@@ -171,13 +210,40 @@ export function TddVerdict({ mode, verdict, detail }: TddVerdictProps): JSX.Elem
   const files = detail?.files ?? [];
   const shown = files.slice(0, MAX_FILES);
   const rest = files.length - shown.length;
+  const hollow = detail !== null && detail.check === 'hollow';
+  const rule = detail !== null && hollow ? hollowRule(detail.reason) : null;
+  const line = detail?.line ?? 0;
+  const pattern = detail?.pattern ?? '';
+  const at = hollow && line > 0 && files.length > 0 ? `${files[0] ?? ''}:${String(line)}` : null;
   return shell(
     'border-red/40 bg-red/10 text-red',
     <div className="space-y-1">
-      <div className="font-semibold">{tddCheckLabel(detail?.check ?? '')}</div>
+      <div className="font-semibold">
+        {tddCheckLabel(detail?.check ?? '')}
+        {rule !== null && (
+          <span data-testid="tdd-hollow-rule" className="ml-1.5 rounded border border-red/40 px-1 py-px text-[10px] font-normal">
+            {rule}
+          </span>
+        )}
+      </div>
       {detail !== null && detail.class !== '' && <div className="text-[10.5px] text-ink-dim">{classLabel(detail.class)}</div>}
-      {detail !== null && detail.reason !== '' && <div className="text-[10.5px] break-words">{detail.reason}</div>}
-      {shown.length > 0 && (
+      {fix !== '' && <FixLine fix={fix} />}
+      {detail !== null && detail.reason !== '' && (
+        <div data-testid="tdd-reason" className="text-[10.5px] break-words">
+          {detail.reason}
+        </div>
+      )}
+      {(at !== null || pattern !== '') && (
+        <div className="flex flex-wrap gap-x-3 text-[10.5px]">
+          {at !== null && <span className="break-all">{at}</span>}
+          {pattern !== '' && (
+            <span className="break-all text-ink-dim">
+              <Trans>pattern</Trans> <code>{pattern}</code>
+            </span>
+          )}
+        </div>
+      )}
+      {shown.length > 0 && (at === null || files.length > 1) && (
         <ul className="m-0 list-none space-y-px p-0 text-[10.5px]">
           {shown.map((f) => (
             <li key={f} className="break-all">

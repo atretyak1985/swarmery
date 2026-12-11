@@ -23,6 +23,12 @@ package api
 // own counters (sql.DB.Stats). It runs no query, so it is the one part of this
 // response that stays true while the store's single connection is held by
 // someone else — the first thing to read when health itself is slow.
+//
+// qualityGates is the proportional quality gates' kill switch
+// (SWARMERY_QUALITY_GATES): "off" when it forces every phase's level to off,
+// else "on". Read live on every probe — the same quality.GatesDisabled every
+// run start reads — so the dashboard's banner follows a settings change
+// without a restart.
 
 import (
 	"context"
@@ -32,6 +38,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/automode"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/version"
 )
 
@@ -76,6 +83,17 @@ type healthDTO struct {
 	// query. The store runs on one connection (internal/store.Open), so a
 	// waitCount climbing while inUse stays 1 names a long holder of it.
 	DB healthDBPool `json:"db"`
+	// QualityGates is the kill switch's state: "on" | "off" (qualityGatesState).
+	QualityGates string `json:"qualityGates"`
+}
+
+// qualityGatesState is /api/health's qualityGates: "off" exactly when
+// quality.GatesDisabled, "on" otherwise (unset and unknown values included).
+func qualityGatesState() string {
+	if quality.GatesDisabled() {
+		return "off"
+	}
+	return "on"
 }
 
 // healthDBPool is the subset of sql.DBStats that tells a starved pool from a
@@ -178,6 +196,7 @@ func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
 
 		AutoModeClassifier: slow.autoMode,
 		DB:                 pool,
+		QualityGates:       qualityGatesState(),
 	}
 	if !processStart.IsZero() {
 		dto.UptimeSec = int64(time.Since(processStart).Seconds())

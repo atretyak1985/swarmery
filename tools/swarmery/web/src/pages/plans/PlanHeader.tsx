@@ -14,7 +14,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import type { Epic, PlanRunMode, TerminalSession } from '../../api/types';
+import type { Epic, EpicPhase, PlanRunMode, TerminalSession } from '../../api/types';
 import type { EpicLifecycleAction } from '../../api';
 import { CopyIdBadge } from '../../components/CopyIdBadge';
 import { BlockerBanner, DetailHeader, NoticeBand } from '../../components/place/DetailHeader';
@@ -164,6 +164,26 @@ export interface PlanHeaderProps {
   onBack?: () => void;
 }
 
+/** The plan's phases counted by effective quality level, strictest first —
+ *  "3 strict · 5 standard · 1 off" — skipping a level no phase is at. A phase
+ *  that never ran under a level counts as off. null when every phase is off: a
+ *  project without a `quality` block shows the header it always had. The level
+ *  names are the config's own values, untranslated. */
+export function planQualitySummary(phases: readonly Pick<EpicPhase, 'qualityLevel'>[]): string | null {
+  const n = { strict: 0, standard: 0, off: 0 };
+  for (const p of phases) {
+    const l = p.qualityLevel;
+    if (l === 'strict') n.strict++;
+    else if (l === 'standard') n.standard++;
+    else n.off++;
+  }
+  if (n.strict === 0 && n.standard === 0) return null;
+  return (['strict', 'standard', 'off'] as const)
+    .filter((k) => n[k] > 0)
+    .map((k) => `${String(n[k])} ${k}`)
+    .join(' · ');
+}
+
 export function PlanHeader({
   epic,
   resolvedSeqs,
@@ -204,6 +224,7 @@ export function PlanHeader({
   const spent = planSpent(epic);
   const segments = epic.phases.map((phase) => ({ phase, state: segmentState(phase, resolvedSeqs) }));
   const legend = planLegend(segments.map((s) => s.state));
+  const quality = planQualitySummary(epic.phases);
 
   const lifecycle = (action: EpicLifecycleAction) => (): void => onLifecycle(epic, action);
   const menu: MenuItem[] = [];
@@ -364,6 +385,17 @@ export function PlanHeader({
                 <>
                   <span aria-hidden="true">·</span>
                   <span>{t`board card ${card}`}</span>
+                </>
+              )}
+              {quality !== null && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span
+                    data-testid="plan-quality-summary"
+                    data-tip={t`the phases' quality levels, as their last runs resolved them`}
+                  >
+                    {quality}
+                  </span>
                 </>
               )}
               {/* The chip is taller than this line and must not push the title down. */}

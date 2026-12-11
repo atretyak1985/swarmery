@@ -22,7 +22,7 @@ import { useDiscardGuard } from './useDiscardGuard';
 /** The subset of JSON Schema the contract allows (Phase 1): string / integer
  * leaves, object nesting, required + default + minimum. Everything else on
  * the wire is ignored. */
-interface SchemaNode {
+export interface SchemaNode {
   type?: string;
   description?: string;
   properties?: Record<string, SchemaNode>;
@@ -52,12 +52,12 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function isObjectSchema(schema: SchemaNode): schema is SchemaNode & { properties: Record<string, SchemaNode> } {
+export function isObjectSchema(schema: SchemaNode): schema is SchemaNode & { properties: Record<string, SchemaNode> } {
   return schema.type === 'object' && schema.properties !== undefined;
 }
 
 /** Immutable set at a dotted path — intermediate objects are shallow-cloned. */
-function setAt(obj: FormValue, path: string[], value: unknown): FormValue {
+export function setAt(obj: FormValue, path: string[], value: unknown): FormValue {
   const [head, ...rest] = path;
   if (head === undefined) return obj;
   const next: FormValue = { ...obj };
@@ -621,7 +621,10 @@ function ProbeRow({
   );
 }
 
-function SchemaFields({
+/** The generated form's fields for one object schema — exported so a page can
+ * render one config key inline (Project settings → Quality) with the same
+ * leaves the modal uses. */
+export function SchemaFields({
   schema,
   path,
   value,

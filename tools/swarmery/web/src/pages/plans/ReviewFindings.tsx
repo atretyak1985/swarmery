@@ -158,6 +158,14 @@ export function roundText(round: string): string {
   return round === 'plan' ? t`Plan round` : t`Round ${round}`;
 }
 
+/** A finding's type as the row labels it. `spec` blames the phase DOC, not the
+ *  code (proportional quality gates, phase 4): a fix round cannot repair it, so
+ *  it reads "doc problem" in its own tone rather than one more code type. */
+export function findingTypeLabel(type: string): string {
+  if (type === 'spec') return t`doc problem`;
+  return type === '' ? '—' : type;
+}
+
 /** The finding's location: `file:line`, the bare file, or "—". */
 function location(f: ReviewFinding): string {
   if (f.file === '') return '—';
@@ -181,7 +189,14 @@ function FindingRow({ f }: { f: ReviewFinding }): JSX.Element {
       <span className="font-mono text-[11px] font-bold text-ink-2">{f.id}</span>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-ink-faint">
-          <span>{f.type === '' ? '—' : f.type}</span>
+          <span
+            data-testid="finding-type"
+            data-tone={f.type === 'spec' ? 'spec' : 'code'}
+            className={f.type === 'spec' ? 'rounded border border-brand/40 px-1 text-brand' : undefined}
+            title={f.type === 'spec' ? t`the review says the phase doc itself is wrong — revise the plan, a rerun cannot fix it` : undefined}
+          >
+            {findingTypeLabel(f.type)}
+          </span>
           <span className="break-all">{location(f)}</span>
           {f.criterion !== '' && <span className="text-ink-2">{f.criterion}</span>}
           {f.testCaught ? <span className="text-green">{t`test caught`}</span> : <span>{t`no test caught`}</span>}

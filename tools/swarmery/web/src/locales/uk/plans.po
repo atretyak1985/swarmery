@@ -718,6 +718,10 @@ msgstr "відповісти →"
 msgid "answer it ↑"
 msgstr "відповісти ↑"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "answer it in Needs you →"
+msgstr "відповісти в «Потребує вас» →"
+
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Answer otherwise"
 msgstr "Відповісти інакше"
@@ -1411,6 +1415,7 @@ msgid "dispatch an implementer + a fresh reviewer per phase"
 msgstr "на кожну фазу відправляти виконавця + свіжого рев’юера"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "doc"
 msgstr "документ"
@@ -1420,6 +1425,10 @@ msgstr "документ"
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "doc copy mismatch"
 msgstr "копія документа не збігається"
+
+#: src/pages/plans/ReviewFindings.tsx
+msgid "doc problem"
+msgstr "проблема документа"
 
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "doc: {shortName}"
@@ -1589,6 +1598,7 @@ msgstr "режим виконання"
 msgid "execution record"
 msgstr "запис виконання"
 
+#: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/runsModel.ts
 #: src/pages/plans/StalledBadge.tsx
 msgid "executor"
@@ -2623,6 +2633,10 @@ msgstr "понад 4 год"
 msgid "partial"
 msgstr "частково"
 
+#: src/pages/plans/TddVerdict.tsx
+msgid "pattern"
+msgstr "шаблон"
+
 #: src/pages/plans/PlanHeader.tsx
 msgid "Pause plan"
 msgstr "Призупинити план"
@@ -3008,6 +3022,10 @@ msgstr "Пушить гілку запуску й відкриває для не
 msgid "pushing…"
 msgstr "пушимо…"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Quality"
+msgstr "Якість"
+
 #: src/pages/planning/HistoryDrawer.tsx
 msgid "Questions, answers, and AI reasoning for each plan update."
 msgstr "Питання, відповіді й міркування ШІ для кожного оновлення плану."
@@ -3015,6 +3033,10 @@ msgstr "Питання, відповіді й міркування ШІ для �
 #: src/pages/Board.tsx
 msgid "Queued — waiting for a dispatch slot"
 msgstr "У черзі — чекає слот диспетчера"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Raise this phase to strict and relaunch from a clean branch"
+msgstr "Підняти цю фазу до strict і перезапустити з чистої гілки"
 
 #: src/pages/plans/phaseChips.tsx
 msgid "ran · {done}/{total}"
@@ -3027,6 +3049,10 @@ msgstr "виконано · без прогресу"
 #: src/pages/plans/PhaseCard.tsx
 msgid "ran {span}"
 msgstr "виконувалась {span}"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Re-run the check"
+msgstr "Перезапустити перевірку"
 
 #: src/pages/plans/PlanRunControls.tsx
 msgid "read from each phase doc's Status line, which the run sets when it starts a phase"
@@ -3210,6 +3236,18 @@ msgstr "відновити доступ"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Restore access"
 msgstr "Відновити доступ"
+
+#: src/pages/plans/CriterionRestoredMark.tsx
+msgid "restored"
+msgstr "відновлено"
+
+#: src/pages/plans/CriterionRestoredMark.tsx
+msgid "restored: the executor deleted this criterion; the copy-back put it back unticked"
+msgstr "відновлено: виконавець видалив цей критерій; повернення документа поставило його назад без позначки"
+
+#: src/pages/plans/CriterionRestoredMark.tsx
+msgid "restored: the executor reworded this criterion to \"{after}\"; the copy-back put the original back"
+msgstr "відновлено: виконавець переписав цей критерій як «{after}»; повернення документа поставило оригінал назад"
 
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "retry"
@@ -3883,6 +3921,11 @@ msgstr "тестові файли змінено після першого ко�
 msgid "test-first confirmed — the tests were written first, failed, and pass now"
 msgstr "«спершу тести» підтверджено — тести написано першими, вони падали, а тепер проходять"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+#: src/pages/plans/phaseStateCopy.ts
+msgid "test-writer"
+msgstr "автор тестів"
+
 #: src/pages/plans/SpecTraceChip.tsx
 msgid "tests from phase {phase} are tagged but not proven test-first: {list}"
 msgstr "тести фази {phase} позначено, але «спершу тести» не доведено: {list}"
@@ -4049,8 +4092,8 @@ msgid "the phase guard refused these calls — see .swarmery/guard.log"
 msgstr "phase guard відхилив ці виклики — див. .swarmery/guard.log"
 
 #: src/pages/plans/TddVerdict.tsx
-msgid "the phase is held until it can: nothing confirms the tests came first. Fix what stopped the check, then run the phase again"
-msgstr "фазу утримано, доки перевірка не зможе пройти: ніщо не підтверджує, що тести були першими. Усуньте те, що зупинило перевірку, і запустіть фазу ще раз"
+msgid "the phase is held until it can: nothing confirms the tests came first. Fix what stopped the check, then re-run the check from the open test-first decision"
+msgstr "фазу притримано, доки перевірка не зможе запуститися: ніщо не підтверджує, що тести були першими. Виправте те, що зупинило перевірку, і перезапустіть її з відкритого рішення «спершу тести»"
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "The phase is held until the operator decides: repeat the review, or accept it as is. The daemon runs at most {max} review rounds on its own."
@@ -4067,6 +4110,10 @@ msgstr "Фаза ще виконується — здайте її, коли з�
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "the phase waits on your answer"
 msgstr "фаза чекає на вашу відповідь"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "the phases' quality levels, as their last runs resolved them"
+msgstr "рівні якості фаз — такі, як їх визначили останні запуски"
 
 #: src/pages/PlanningMode.tsx
 msgid "the plan"
@@ -4107,6 +4154,10 @@ msgstr "Планувальник був упевнений на {percent} %"
 #: src/pages/plans/PlanHeader.tsx
 msgid "the README holds the phase table: reorder, rename by hand"
 msgstr "таблиця фаз у README: міняйте порядок і назви вручну"
+
+#: src/pages/plans/ReviewFindings.tsx
+msgid "the review says the phase doc itself is wrong — revise the plan, a rerun cannot fix it"
+msgstr "рев'ю каже, що помилка в самому документі фази — переглядайте план, повторний запуск цього не виправить"
 
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "the review waits on you · {id}"
@@ -4183,6 +4234,10 @@ msgstr "перевірку «спершу тести» не пройдено"
 #: src/pages/plans/TddVerdict.tsx
 msgid "the tests already passed at the first commit"
 msgstr "тести вже проходили на першому коміті"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "the tests can pass without proving anything"
+msgstr "тести можуть проходити, нічого не доводячи"
 
 #: src/pages/plans/TddVerdict.tsx
 msgid "the tests still fail at the last commit"
@@ -4482,6 +4537,10 @@ msgstr "що проскочило"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "What the agent did"
 msgstr "Що зробив агент"
+
+#: src/pages/plans/TddVerdict.tsx
+msgid "what to do:"
+msgstr "що робити:"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
