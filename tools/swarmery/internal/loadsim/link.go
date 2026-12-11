@@ -15,8 +15,8 @@ import (
 )
 
 // The swarmery-link mod runs inside every session that loads user settings —
-// interactive ones and the daemon's phase runs alike (runcore passes no
-// --setting-sources to a phase run). It is per-session daemon traffic the
+// interactive ones and the daemon's phase runs alike (runcore restricts no
+// setting source of a phase run). It is per-session daemon traffic the
 // transcripts do not carry: an event batch every FlushEvery while events are
 // queued (plugins/swarmery-link/hooks/lib/client.ts FLUSH_EVERY_MS) and a
 // held command long-poll (lib/control.ts, wait=25 s, ≥ 1 s between polls).
