@@ -740,6 +740,10 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// Swarmery itself uses right now, and how much is free. Same fence as
 	// the pool routes above — the operator's dashboard only.
 	mux.HandleFunc("GET /api/system/resources", requireDashboardSession(h.getSystemResources))
+	// …and the child processes the daemon itself started, per call site
+	// (debug_spawns.go, internal/spawncount) — the load simulator's spawn
+	// rates. Same fence: the operator's dashboard only.
+	mux.HandleFunc("GET /api/debug/spawns", requireDashboardSession(h.debugSpawns))
 
 	// daemon settings (internal/settings): every SWARMERY_* key the daemon
 	// reads with its value in force, one-key writes and resets of the editable

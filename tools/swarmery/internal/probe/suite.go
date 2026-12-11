@@ -21,6 +21,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -141,7 +142,7 @@ func (r PromptfooRunner) RunCase(ctx context.Context, tree string, c Case) (Case
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := spawncount.CommandContext(ctx, "probe.suite", argv[0], argv[1:]...)
 	cmd.Dir = filepath.Join(tree, "evals")
 	cmd.Env = promptfooEnv(tree)
 	var combined bytes.Buffer

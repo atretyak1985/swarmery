@@ -27,7 +27,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -36,6 +35,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -405,7 +405,7 @@ func (r ScriptBenchRunner) RunTask(ctx context.Context, tree string, side BenchS
 	defer cancel()
 
 	out := filepath.Join(work, "result.json")
-	cmd := exec.CommandContext(ctx, "bash", filepath.Join(tree, "evals", "bench", "run.sh"), out,
+	cmd := spawncount.CommandContext(ctx, "probe.bench", "bash", filepath.Join(tree, "evals", "bench", "run.sh"), out,
 		envOr(BenchModelEnv, opusTierModel), envOr(BenchEffortEnv, opusTierEffort), t.ID)
 	cmd.Dir = tree
 	// INT lets run.sh's trap take the session's whole process group down; the
@@ -483,7 +483,7 @@ func benchEnv(claude string, side BenchSide, tmp string) []string {
 // repo is throwaway, so staging into its index is fine.
 func diffStat(ctx context.Context, dir string) string {
 	git := func(args ...string) (string, error) {
-		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd := spawncount.CommandContext(ctx, "probe.git", "git", args...)
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_CEILING_DIRECTORIES="+filepath.Dir(dir))
 		out, err := cmd.Output()

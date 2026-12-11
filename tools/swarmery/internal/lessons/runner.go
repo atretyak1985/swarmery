@@ -6,13 +6,13 @@ package lessons
 
 import (
 	"context"
-	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -62,7 +62,7 @@ func (r ClaudeRunner) Run(ctx context.Context, prompt string) (string, error) {
 	args := []string{"-p", "--model", model}
 	args = append(args, claudeflags.EffortArgsWith(r.Effort, EnvEffort, DefaultEffort)...)
 	args = append(args, "--output-format", "text", "--setting-sources", "project,local")
-	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd := spawncount.CommandContext(ctx, "lessons.claude", bin, args...)
 	systemspawn.Attach(cmd)
 	return systemspawn.Run(ctx, cmd, prompt)
 }

@@ -32,6 +32,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Git is the git seam — satisfied by worktree.ExecGit, which is what the daemon
@@ -630,7 +632,7 @@ func execArgv(ctx context.Context, dir string, s Suite, timeout time.Duration, e
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(cctx, argv[0], argv[1:]...)
+	cmd := spawncount.CommandContext(cctx, "tddcheck.suite", argv[0], argv[1:]...)
 	cmd.Dir = dir
 	// env is SuiteEnv-shaped: CI=1 so a suite that would otherwise open a watcher
 	// or a TUI runs once and exits, the daemon's own SWARMERY_* dropped, the rest

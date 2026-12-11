@@ -4,12 +4,12 @@ import (
 	"context"
 	"log"
 	"os"
-	"os/exec"
 	"runtime"
 	"sync"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procbudget"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // DefaultInterval is the sampler's tick: fine enough for a trend, coarse
@@ -77,8 +77,10 @@ func New(cfg Config) *Sampler {
 // darwin, /proc files on linux, unix.Statfs for disk space.
 func ProductionReaders() Readers {
 	return Readers{
-		Sysctl:   func(args ...string) ([]byte, error) { return exec.Command("sysctl", args...).Output() },
-		VMStat:   func() ([]byte, error) { return exec.Command("vm_stat").Output() },
+		Sysctl: func(args ...string) ([]byte, error) {
+			return spawncount.Command("hoststat.sysctl", "sysctl", args...).Output()
+		},
+		VMStat:   func() ([]byte, error) { return spawncount.Command("hoststat.vm_stat", "vm_stat").Output() },
 		ReadFile: os.ReadFile,
 		Statfs:   statDisk,
 	}

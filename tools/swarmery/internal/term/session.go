@@ -28,6 +28,8 @@ import (
 
 	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 const (
@@ -371,7 +373,7 @@ func foregroundComm(proc process) string {
 	if pgid <= 0 {
 		return ""
 	}
-	out, err := exec.Command("ps", "-o", "comm=", "-p", strconv.Itoa(pgid)).Output()
+	out, err := spawncount.Command("term.ps", "ps", "-o", "comm=", "-p", strconv.Itoa(pgid)).Output()
 	if err != nil {
 		return ""
 	}
@@ -1000,7 +1002,7 @@ func hasLocale(env []string) bool {
 }
 
 func (osPTYStarter) start(shell, cwd string, env []string, cols, rows uint16) (ptyFile, process, error) {
-	cmd := exec.Command(shell, "-l")
+	cmd := spawncount.Command("term.shell", shell, "-l")
 	cmd.Dir = cwd
 	cmd.Env = ptyEnv(env)
 	// pty.StartWithSize forces Setsid=true + Setctty=true, so the child becomes a

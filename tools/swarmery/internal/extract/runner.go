@@ -2,11 +2,11 @@ package extract
 
 import (
 	"context"
-	"os/exec"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/systemspawn"
 )
 
@@ -87,7 +87,7 @@ func (r ClaudeRunner) Run(ctx context.Context, prompt string) (string, error) {
 	args := []string{"-p", "--model", model}
 	args = append(args, claudeflags.EffortArgsWith(r.Effort, effortEnv, DefaultEffort)...)
 	args = append(args, "--output-format", "text", "--setting-sources", "project,local")
-	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd := spawncount.CommandContext(ctx, "extract.claude", bin, args...)
 	// Cwd and account in one decision, both taken from the System project home:
 	// see internal/systemspawn for why they are inseparable and why a missing
 	// home means neither.

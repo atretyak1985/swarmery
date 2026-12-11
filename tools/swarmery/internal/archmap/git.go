@@ -36,6 +36,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // gitTimeout bounds every git invocation. A repo big enough to need longer
@@ -261,7 +263,7 @@ func safeRev(rev string) error {
 func runGit(ctx context.Context, repo string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, gitTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := spawncount.CommandContext(ctx, "archmap.git", "git", args...)
 	cmd.Dir = repo
 	// Optional locks off: this runs on a settle-poll under a 5 s deadline, and
 	// a killed read must not leave an index.lock behind in the operator's repo.

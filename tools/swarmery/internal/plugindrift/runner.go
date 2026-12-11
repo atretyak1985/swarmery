@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // execTimeout bounds one CLI call. `claude plugin list --json` measures ~300 ms
@@ -20,7 +22,7 @@ type ExecRunner struct{ Bin string }
 func (r ExecRunner) Run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, execTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, r.Bin, args...)
+	cmd := spawncount.CommandContext(ctx, "plugindrift.claude", r.Bin, args...)
 	if dir != "" {
 		cmd.Dir = dir
 	}

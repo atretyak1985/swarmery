@@ -28,7 +28,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -39,6 +38,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/github"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/gitlab"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/providers"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // reviewMaxPatchBytes caps the unified patch a diff response carries. Past this
@@ -179,7 +179,7 @@ func (execReview) Run(dir string, timeout time.Duration, name string, args ...st
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := spawncount.CommandContext(ctx, "api.tasks-diff", name, args...)
 	cmd.Dir = dir
 	if filepath.Base(name) == reviewGitBinary {
 		// Optional locks off: these are reads of the project repo root, and a

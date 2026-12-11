@@ -3,11 +3,11 @@ package wtjanitor
 import (
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 )
 
@@ -29,7 +29,7 @@ func run(dir string, args ...string) (string, error) {
 // (" M path"), and trimming it shifts every subsequent field by one — which
 // silently truncates the first dirty path's name.
 func runRaw(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	cmd := spawncount.Command("wtjanitor.git", "git", args...)
 	cmd.Dir = dir
 	// Optional locks off: the sweep runs `status` in worktrees every tick, and
 	// that read must never take (or strand) an index.lock under a live session.

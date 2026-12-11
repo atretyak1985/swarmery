@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/githead"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 const (
@@ -159,7 +159,7 @@ func readBranch(root string) string {
 func runGit(root string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), anchorGitTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-optional-locks", "-C", root}, args...)...)
+	cmd := spawncount.CommandContext(ctx, "handoff.git", "git", append([]string{"--no-optional-locks", "-C", root}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 	// A grandchild (an fsmonitor hook) holding stdout open must not stretch the
 	// timeout: after the kill, Output gives up on the pipe within WaitDelay.

@@ -17,11 +17,11 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os/exec"
 	"strings"
 	"unicode"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Transport is the MCP wire transport of a server.
@@ -123,7 +123,7 @@ func execRunner(ctx context.Context, args ...string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrClaudeNotFound, err)
 	}
-	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd := spawncount.CommandContext(ctx, "mcpcfg.claude", bin, args...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return out, fmt.Errorf("claude %s: %w: %s",

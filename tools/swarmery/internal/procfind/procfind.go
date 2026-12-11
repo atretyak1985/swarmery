@@ -15,9 +15,10 @@ package procfind
 
 import (
 	"log"
-	"os/exec"
 	"strconv"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // BySessionUUID returns the pid of a live `claude` process whose argv carries the
@@ -31,7 +32,7 @@ func BySessionUUID(sessionUUID string) (int, bool) {
 	if uuid == "" {
 		return 0, false // nothing to match on — never guess
 	}
-	out, err := exec.Command("ps", "-axww", "-o", "pid=,command=").Output()
+	out, err := spawncount.Command("procfind.ps", "ps", "-axww", "-o", "pid=,command=").Output()
 	if err != nil {
 		// A failed scan is "unknown", not "dead". Callers treat false as "no live
 		// process", so log loudly enough that a systematically broken ps is visible.

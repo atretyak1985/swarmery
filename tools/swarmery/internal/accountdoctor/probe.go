@@ -27,6 +27,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/channelprobe"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // ProbeScriptEnv points --probe at a harness on disk instead of the copy
@@ -41,7 +42,7 @@ var claudeBin = claudebin.Resolve
 // returns the exit code (-1 when the process could not run). A seam: tests
 // inject a runner and never start a real CLI.
 var runHarness = func(ctx context.Context, script string, env []string) (int, error) {
-	cmd := exec.CommandContext(ctx, "/bin/bash", script, "--json")
+	cmd := spawncount.CommandContext(ctx, "accountdoctor.probe", "/bin/bash", script, "--json")
 	cmd.Env = env
 	cmd.Dir = filepath.Dir(script)
 	cmd.Stdin = nil

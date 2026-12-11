@@ -3,10 +3,11 @@ package spawnpath
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // EnvNodeDir names the dir whose `node` every daemon-spawned session gets first
@@ -74,7 +75,7 @@ func IsExecutable(path string) bool {
 func NodeVersion(bin string, timeout time.Duration) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, "--version").Output()
+	out, err := spawncount.CommandContext(ctx, "spawnpath.node-version", bin, "--version").Output()
 	if err != nil {
 		return "", err
 	}

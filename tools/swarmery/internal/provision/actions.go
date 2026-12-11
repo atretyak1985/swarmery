@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/githead"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plugindrift"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // GenerateAction is a pack's optional post-install artifact step.
@@ -103,7 +103,7 @@ func architectureRefresh(ctx context.Context, s *Service, projectPath string) er
 	}
 	rctx, cancel := context.WithTimeout(ctx, architectureRefreshTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(rctx, "bash", build, "--json", jsonPath, "--out", filepath.Join(out, "architecture-map.html"))
+	cmd := spawncount.CommandContext(rctx, "provision.archmap", "bash", build, "--json", jsonPath, "--out", filepath.Join(out, "architecture-map.html"))
 	cmd.Dir = projectPath
 	if b, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("re-render viewer with architecture-pack %s: %w: %s", in.Version, err, strings.TrimSpace(string(b)))

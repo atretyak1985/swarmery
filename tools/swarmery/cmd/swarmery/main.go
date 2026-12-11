@@ -40,6 +40,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"runtime/pprof"
 	"slices"
 	"strconv"
 	"strings"
@@ -73,6 +74,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/link"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/linksig"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/loadsim"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/logbuf"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mcpcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/memconsolidate"
@@ -89,6 +91,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/pprofopt"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procwatch"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/proflabel"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/prune"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quota"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/redact"
@@ -124,6 +127,9 @@ import (
 const defaultPort = 7777
 
 func main() {
+	// A synthetic session's process tree (`swarmery dev loadsim`) runs this
+	// binary as its sleeper: with LOADSIM_SLEEPER=1 it sleeps until killed.
+	loadsim.SleeperMain()
 	log.SetFlags(0)
 	if len(os.Args) < 2 {
 		usage()
@@ -251,6 +257,9 @@ func main() {
 		os.Exit(cmdLease(os.Args[2:], os.Stdout, os.Stderr))
 	case "open":
 		os.Exit(cmdOpen(os.Args[2:], os.Stdout, os.Stderr))
+	case "dev":
+		// Developer tooling (loadsim_cli.go): `swarmery dev loadsim`.
+		os.Exit(cmdDev(os.Args[2:], os.Stdout, os.Stderr))
 	case "-h", "--help", "help":
 		usage()
 	default:
@@ -1913,6 +1922,10 @@ func cmdServe(args []string) error {
 	wsCfg := wsingestFlags(fs)
 	sysCfg := sysscanFlags(fs)
 	fs.Parse(args)
+	// pprof attribution (internal/proflabel): everything this goroutine starts
+	// without a subsystem label of its own is recorded as subsystem=serve, so a
+	// CPU profile names an unlabelled loop instead of losing it.
+	pprof.SetGoroutineLabels(pprof.WithLabels(context.Background(), pprof.Labels(proflabel.Key, "serve")))
 	// The executor sites' deny list keeps agents off THIS daemon's API; record the
 	// port it serves before anything can spawn (claudeflags.AgentDenyArgs).
 	claudeflags.SetDaemonPort(*port)
@@ -2105,11 +2118,11 @@ func cmdServe(args []string) error {
 		bus = ingest.NewBus()
 		api.AttachBus(bus)
 		pipeline := ingest.NewPipeline(db, *cfg, bus)
-		go func() {
-			if err := pipeline.Run(context.Background()); err != nil && err != context.Canceled {
+		proflabel.Go("ingest", func(ctx context.Context) {
+			if err := pipeline.Run(ctx); err != nil && err != context.Canceled {
 				log.Printf("error: ingest pipeline stopped: %v", err)
 			}
-		}()
+		})
 		log.Printf("swarmery ingest pipeline watching %s (rescan %s)",
 			strings.Join(cfg.ProjectsRoots, ", "), cfg.RescanInterval)
 
@@ -2128,11 +2141,11 @@ func cmdServe(args []string) error {
 			}
 		}
 		scanner := wsingest.New(db, *wsCfg)
-		go func() {
-			if err := scanner.Run(context.Background()); err != nil && err != context.Canceled {
+		proflabel.Go("wsingest", func(ctx context.Context) {
+			if err := scanner.Run(ctx); err != nil && err != context.Canceled {
 				log.Printf("error: wsingest scanner stopped: %v", err)
 			}
-		}()
+		})
 		// plan-revision phase 3: a revision Apply pokes the SAME scanner pass
 		// that converges plan-doc writes — once, after all writes and renames —
 		// so the Plans page never renders a half-applied plan.
@@ -2152,18 +2165,18 @@ func cmdServe(args []string) error {
 				Root:  wsCfg.WorkspaceRoot,
 				Since: plainsum.FillSince,
 			}
-			go filler.Run(context.Background())
+			proflabel.Go("plainsum", func(ctx context.Context) { filler.Run(ctx) })
 		}
 
 		// phase 4: system registry — read-only scanner of the agent-system
 		// config (agents/skills/hooks/commands) with fsnotify + periodic
 		// rescan. Never writes to ~/.claude or any project's .claude/.
 		sys = sysscan.New(db, *sysCfg, bus)
-		go func() {
-			if err := sys.Run(context.Background()); err != nil && err != context.Canceled {
+		proflabel.Go("sysscan", func(ctx context.Context) {
+			if err := sys.Run(ctx); err != nil && err != context.Canceled {
 				log.Printf("error: sysscan scanner stopped: %v", err)
 			}
-		}()
+		})
 		log.Printf("swarmery system scanner watching %s (rescan %s)", sysCfg.ClaudeDir, sysscan.DefaultRescanInterval)
 		// mods-swarmery-link phase 9: POST /api/system/mods/rescan forces a
 		// re-validate on this same scanner (its passes are serialized, so a
@@ -2239,7 +2252,7 @@ func cmdServe(args []string) error {
 					Body:    message,
 				})
 			}
-			go dt.Run(context.Background())
+			proflabel.Go("plugindrift", func(ctx context.Context) { dt.Run(ctx) })
 			log.Printf("swarmery plugin-drift scanner started (interval %s, claude %s)", *driftInterval, bin)
 		}
 	}
@@ -2249,7 +2262,7 @@ func cmdServe(args []string) error {
 	// events and raised as ONE auto_mode_no_verdict finding per burst (Inbox
 	// alert + /api/health autoModeClassifier). Read-only over events; it changes
 	// nothing about how a run behaves.
-	go (&automode.Ticker{DB: db}).Run(context.Background())
+	proflabel.Go("automode", (&automode.Ticker{DB: db}).Run)
 	log.Printf("swarmery auto-mode outage watch started (interval %s, alert at %d no-verdict checks / %s)",
 		automode.DefaultInterval, automode.AlertMin(), automode.AlertWindow)
 
@@ -2264,15 +2277,15 @@ func cmdServe(args []string) error {
 	// breakers too — the reset time is a hint the real limit can beat — with
 	// the full probe alone, every 10m. SWARMERY_PREFLIGHT_TTL=0 switches both
 	// off with the pre-flight.
-	go (&runcore.BreakerTicker{
+	proflabel.Go("breaker", (&runcore.BreakerTicker{
 		DB: db, LoginProbe: runcore.ProbeLogin, RunProbe: runcore.ProbeAccount,
-	}).Run(context.Background())
+	}).Run)
 
 	// retro phase 3: the advisor rule engine — deterministic recommendations
 	// (R1..R6) refreshed once at startup and every 24h, plus on demand via
 	// POST /api/retro/advise. Works purely off the DB, so it runs with or
 	// without ingest; failures are logged, never fatal.
-	go func() {
+	proflabel.Go("advisor", func(context.Context) {
 		runAdvisor := func() {
 			if err := trajeval.Compute(db, time.Now()); err != nil {
 				log.Printf("trajeval.Compute: %v", err)
@@ -2299,7 +2312,7 @@ func cmdServe(args []string) error {
 		for range ticker.C {
 			runAdvisor()
 		}
-	}()
+	})
 	log.Printf("swarmery advisor started (interval 24h)")
 
 	// fat-session handoff (migration 0039): when a live session's context crosses
@@ -2321,7 +2334,7 @@ func cmdServe(args []string) error {
 		// The «continue from handoff» action of a cache-cold session generates
 		// through the same runner and model (api/handoff_generate.go).
 		api.AttachHandoff(handoff.ClaudeRunner{Model: handoffModel})
-		go func() {
+		proflabel.Go("handoff", func(context.Context) {
 			runHandoff := func() {
 				cands, dropped, err := handoff.Candidates(db, time.Now())
 				if err != nil {
@@ -2351,7 +2364,7 @@ func cmdServe(args []string) error {
 			for range ticker.C {
 				runHandoff()
 			}
-		}()
+		})
 		log.Printf("swarmery handoff started (interval 30m, model %s)", handoffModel)
 	}
 
@@ -2372,7 +2385,7 @@ func cmdServe(args []string) error {
 	if inboxTTL := envInboxTTL(); inboxTTL <= 0 {
 		log.Printf("swarmery inbox sweeper disabled (SWARMERY_INBOX_TTL=%q)", settings.Getenv("SWARMERY_INBOX_TTL"))
 	} else {
-		go func() {
+		proflabel.Go("inbox-sweep", func(context.Context) {
 			sweepInbox := func() {
 				n, err := taskcap.SweepStaleInbox(db, inboxTTL, time.Now())
 				if err != nil {
@@ -2389,7 +2402,7 @@ func cmdServe(args []string) error {
 			for range ticker.C {
 				sweepInbox()
 			}
-		}()
+		})
 		log.Printf("swarmery inbox sweeper started (interval 1h, ttl %s)", inboxTTL)
 	}
 
@@ -2397,7 +2410,7 @@ func cmdServe(args []string) error {
 	// decision — probe only when ~/.swarmery/probes/<V>.json is absent — lives in
 	// accountdoctor; this only wires the ticker. SWARMERY_CHANNEL_PROBE=0 disables it.
 	if channelProbeEnabled() {
-		go func() {
+		proflabel.Go("channel-probe", func(context.Context) {
 			probe := func() {
 				ran, err := accountdoctor.ProbeIfNewVersion(context.Background())
 				switch {
@@ -2413,7 +2426,7 @@ func cmdServe(args []string) error {
 			for range ticker.C {
 				probe()
 			}
-		}()
+		})
 		log.Printf("swarmery channel-probe ticker started (interval 6h, runs only on a CLI version change)")
 	}
 
@@ -2443,7 +2456,7 @@ func cmdServe(args []string) error {
 	// behind a hosts entry, a compose service name, a port-forward) is trusted
 	// only when the operator opts it in here.
 	api.AttachTrustedOrigins(trustedOrigins())
-	go svc.RunSweeper(context.Background())
+	proflabel.Go("approvals", svc.RunSweeper)
 
 	// phase 4: system — GET /api/system/overlays reads overlays/*/project.json
 	// live from this dir on every request (empty disables the listing).
@@ -2708,7 +2721,7 @@ func cmdServe(args []string) error {
 		// job. Without this the task would wait for the poll fallback.
 		dispatchSvc.Poke()
 	}
-	go pw.Run(context.Background())
+	proflabel.Go("procwatch", pw.Run)
 	log.Printf("swarmery procwatch ticker started (interval 30s)")
 	api.AttachDispatch(dispatchSvc)
 
@@ -2863,7 +2876,7 @@ func cmdServe(args []string) error {
 	} else if st.Superseded > 0 || st.ContentNulled > 0 {
 		log.Printf("revision prune: superseded=%d content_nulled=%d", st.Superseded, st.ContentNulled)
 	}
-	go func() {
+	proflabel.Go("prune", func(context.Context) {
 		tick := func() {
 			if st, err := prune.PruneRevisions(db, time.Now()); err != nil {
 				log.Printf("error: revision prune: %v", err)
@@ -2920,7 +2933,7 @@ func cmdServe(args []string) error {
 		for range ticker.C {
 			tick()
 		}
-	}()
+	})
 
 	// interactive planning v2 phase 5: phase runs — execute ONE plan phase
 	// headlessly in an isolated worktree straight from its phase doc (state on
@@ -3090,14 +3103,14 @@ func cmdServe(args []string) error {
 	phaserunSvc.CheckFirst = lessonInjector.ForReviewer
 	reviewLessons := lessons.NewReviewProposer(db, lessonCfg)
 	phaserunSvc.ReviewRecorded = func(int64) { reviewLessons.Kick() }
-	go func() {
+	proflabel.Go("lessons-review", func(context.Context) {
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
 		for {
 			reviewLessons.RunLogged()
 			<-ticker.C
 		}
-	}()
+	})
 	// Learning loop phase 16: re-measure every active lesson's effectiveness
 	// (median area surprise before vs after activation) and PROPOSE retirements
 	// (ineffective, stale, unused 60 days, superseded) into the Lessons page's
@@ -3110,24 +3123,24 @@ func cmdServe(args []string) error {
 	api.AttachLessonVerify(verifyCfg)
 	lessonVerifier := lessons.NewVerifier(db, wtMgr.Git, repopath.Resolve, verifyCfg)
 	log.Printf("lesson verification: %s", verifyCfg)
-	go func() {
+	proflabel.Go("lessons-verify", func(context.Context) {
 		ticker := time.NewTicker(6 * time.Hour)
 		defer ticker.Stop()
 		for {
 			lessonVerifier.RunLogged()
 			<-ticker.C
 		}
-	}()
+	})
 	// Complexity routing phase 3: settle route_decisions outcomes once at start
 	// (runs that ended while the daemon was down); GET /api/route/report settles
 	// again on every request. Pull-based, bounded, advisory — a failure is logged.
-	go func() {
+	proflabel.Go("route-settle", func(context.Context) {
 		if n, err := route.Settle(db); err != nil {
 			log.Printf("warn: route settle at start: %v", err)
 		} else if n > 0 {
 			log.Printf("route: settled %d decision row(s) at start", n)
 		}
-	}()
+	})
 	// The diagnosis endpoint reads git directly (branch ancestry) through the same
 	// boundary the worktree manager uses.
 	api.AttachPhaseDiag(wtMgr.Git, wtMgr)
@@ -3169,7 +3182,7 @@ func cmdServe(args []string) error {
 	api.AttachDecide(decideEng)
 	log.Printf("decide: %s", decideCfg)
 	if decideEng.Configured() {
-		go func() {
+		proflabel.Go("decide", func(context.Context) {
 			labeler := &decide.Labeler{E: decideEng}
 			ticker := time.NewTicker(15 * time.Minute)
 			defer ticker.Stop()
@@ -3181,7 +3194,7 @@ func cmdServe(args []string) error {
 				}
 				<-ticker.C
 			}
-		}()
+		})
 	}
 
 	// The change-request status poller (landpoll.go): built and announced here,
@@ -3228,7 +3241,7 @@ func cmdServe(args []string) error {
 	// Process-tree watchdog: one ps per tick for every tracked session; stops the
 	// one Bash-tool command subtree that keeps a session over its worker, memory
 	// or command-time budget.
-	go watchdog.Run(ctx)
+	go proflabel.Run(ctx, "watchdog", watchdog.Run)
 	log.Print(watchdog.String())
 
 	// The heavy-command lease's reaper: once per tick, force-release any lease
@@ -3236,7 +3249,7 @@ func cmdServe(args []string) error {
 	// older than the pool's timeout — the same pid-identity guard the watchdog
 	// above uses (internal/procbudget), applied to leases instead of command
 	// subtrees.
-	go func() {
+	go proflabel.Run(ctx, "lease-reaper", func(ctx context.Context) {
 		ticker := time.NewTicker(10 * time.Second)
 		defer ticker.Stop()
 		for {
@@ -3254,25 +3267,29 @@ func cmdServe(args []string) error {
 				}
 			}
 		}
-	}()
+	})
 
 	// Host metrics sampler: one reading every 10s, kept as a 1h ring buffer
 	// (internal/hoststat), stops with the daemon context like the watchdog.
-	go hostSampler.Run(ctx)
+	go proflabel.Run(ctx, "hoststat", hostSampler.Run)
 
 	// Landing status poller (landpoll.go): first pass 30s after boot, then every
 	// landpollEvery, until shutdown.
 	if landpollOn {
-		go runLandpoll(ctx, landPoller.RunOnce, landpollFirstPass, landpollEvery, log.Printf)
+		go proflabel.Run(ctx, "landpoll", func(ctx context.Context) {
+			runLandpoll(ctx, landPoller.RunOnce, landpollFirstPass, landpollEvery, log.Printf)
+		})
 	}
 
 	// Planner statistics (store.Optimize): without sqlite_stat1 SQLite guesses
 	// between indexes and has picked ones that held the single connection for
 	// seconds per query. Best-effort, and off the boot path — see
 	// storeOptimizeFirstDelay.
-	go runStoreOptimize(ctx, func(ctx context.Context, startup bool) error {
-		return store.Optimize(ctx, db, startup)
-	}, storeOptimizeFirstDelay, storeOptimizeEvery, log.Printf)
+	go proflabel.Run(ctx, "store-optimize", func(ctx context.Context) {
+		runStoreOptimize(ctx, func(ctx context.Context, startup bool) error {
+			return store.Optimize(ctx, db, startup)
+		}, storeOptimizeFirstDelay, storeOptimizeEvery, log.Printf)
+	})
 
 	// Background rescrub (internal/redact/rescrub.go): masks secret-shaped
 	// values in rows stored before ingest redacted them — small batches,
@@ -3284,17 +3301,17 @@ func cmdServe(args []string) error {
 	for _, w := range rescrubWarns {
 		log.Printf("warn: %s", w)
 	}
-	go redact.RunRescrub(ctx, db, rescrubCfg, log.Printf)
+	go proflabel.Run(ctx, "rescrub", func(ctx context.Context) { redact.RunRescrub(ctx, db, rescrubCfg, log.Printf) })
 
 	// fusion phase 3: run the dispatcher poll-fallback ticker under the shutdown
 	// context. It runs an initial Schedule immediately (drains any Todo backlog
 	// on restart) then sweeps every PollInterval; the event fast path is the
 	// board handlers' pokeDispatch(). Exits when ctx is cancelled.
-	go dispatchSvc.StartScheduler(ctx)
+	go proflabel.Run(ctx, "dispatch", dispatchSvc.StartScheduler)
 
 	// link control channel: expire overdue stop/prompt commands between mod
 	// polls so the dashboard hears `expired` on time (polls also sweep inline).
-	go linkCmds.Run(ctx, link.SweepEvery)
+	go proflabel.Run(ctx, "link", func(ctx context.Context) { linkCmds.Run(ctx, link.SweepEvery) })
 
 	// Quota poller: per-account headroom into account_quota, the signal
 	// `swarmery account switch` gates on. SWARMERY_QUOTA_INTERVAL=0|off is a
@@ -3307,7 +3324,7 @@ func cmdServe(args []string) error {
 		log.Printf("swarmery quota poller disabled (SWARMERY_QUOTA_INTERVAL=%q)", settings.Getenv("SWARMERY_QUOTA_INTERVAL"))
 	} else {
 		poller := &quota.Poller{DB: db, Interval: quotaInterval, Accounts: claudeacct.DiscoverWithDefault}
-		go poller.Run(ctx)
+		go proflabel.Run(ctx, "quota", poller.Run)
 		log.Printf("swarmery quota poller started (interval %s, %d accounts)", quotaInterval, len(claudeacct.DiscoverWithDefault()))
 	}
 
@@ -3316,7 +3333,7 @@ func cmdServe(args []string) error {
 	// runs older than the stale window (2h) as error and stamps their task
 	// inconclusive so it never parks forever. Runs on a 10-minute ticker under the
 	// shutdown context; a first pass fires immediately.
-	go func() {
+	go proflabel.Run(ctx, "verify-reaper", func(ctx context.Context) {
 		reap := func() {
 			if _, err := verifySvc.Reap(); err != nil {
 				log.Printf("error: verify reaper: %v", err)
@@ -3333,7 +3350,7 @@ func cmdServe(args []string) error {
 				reap()
 			}
 		}
-	}()
+	})
 	log.Printf("swarmery verify reaper started (interval 10m)")
 
 	// tdd-verdict-never-orphaned (phase 16): the missing-verdict sweep. A
@@ -3344,7 +3361,7 @@ func cmdServe(args []string) error {
 	// right after HealStale: by now every phaserunSvc seam a check's follow-up
 	// reads (Verify, Review, Decide, …) is assigned, so a check started on its own
 	// goroutine never races the wiring above.
-	go func() {
+	go proflabel.Run(ctx, "tdd-sweep", func(ctx context.Context) {
 		sweep := func() {
 			if _, err := phaserunSvc.TDDSweep(time.Now()); err != nil {
 				log.Printf("error: tdd sweep: %v", err)
@@ -3367,7 +3384,7 @@ func cmdServe(args []string) error {
 				sweep()
 			}
 		}
-	}()
+	})
 	log.Printf("swarmery tdd + verify sweeps started (interval 10m)")
 
 	// fusion phase 7: run the routines scheduler (60s cron ticker) under the same
@@ -3375,11 +3392,11 @@ func cmdServe(args []string) error {
 	// touches disjoint tables (routines/routine_runs); a create-task step hands
 	// off to the dispatcher through the shared board (pokeDispatch inside the
 	// TaskCreator), so the two schedulers never contend on a lock.
-	go routinesSvc.StartScheduler(ctx)
+	go proflabel.Run(ctx, "routines", routinesSvc.StartScheduler)
 
 	// fusion phase 15: reap PTYs idle past the timeout (4h) on a 1-minute ticker
 	// under the shutdown context.
-	go termMgr.Reap(ctx.Done())
+	go proflabel.Run(ctx, "term", func(ctx context.Context) { termMgr.Reap(ctx.Done()) })
 
 	// worktree janitor: agent worktrees — the harness's
 	// <repo>/.claude/worktrees/agent-<hex> and our own under the manager's root,
@@ -3407,7 +3424,7 @@ func cmdServe(args []string) error {
 			Remover:          wtjanitor.NewRealRemover(wtMgr),
 			Plugins:          &wtjanitor.PluginRecords{},
 		}
-		go func() {
+		go proflabel.Run(ctx, "wtjanitor", func(ctx context.Context) {
 			sweep := func() {
 				res, err := wtj.Sweep(false)
 				switch {
@@ -3429,7 +3446,7 @@ func cmdServe(args []string) error {
 					sweep()
 				}
 			}
-		}()
+		})
 		log.Printf("swarmery worktree janitor started (interval %s, min-idle %s)",
 			wtjCfg.TickInterval, wtjCfg.MinIdle)
 	}
@@ -3468,20 +3485,24 @@ func cmdServe(args []string) error {
 				}
 			},
 		}
-		go stallTicker.Run(ctx)
+		go proflabel.Run(ctx, "stall", stallTicker.Run)
 		log.Printf("swarmery stall detector started (interval %s, stallMinutes %d, playbook overrides %v)",
 			stall.DefaultInterval, g.StallMinutes, g.PlaybookOverrides)
 	}
 
 	srv := api.NewHTTPServer(addr, handler)
 	errCh := make(chan error, 1)
-	go func() { errCh <- srv.ListenAndServe() }()
+	// Connection goroutines inherit the listener's label; every request is
+	// labelled subsystem=api again by the handler (api.NewServer).
+	proflabel.Go("api", func(context.Context) { errCh <- srv.ListenAndServe() })
 	// verify-inconclusive-lifecycle phase 4: re-queue, once, each phase
 	// verification the restart interrupted — after phase runs are attached
 	// (AttachPhaseRun + phaserunSvc.Verify above) and the server is up, in its own
 	// goroutine so startup is not blocked. Board cards are not re-queued.
 	if len(healedVerifies) > 0 {
-		go requeueInterruptedVerifies(healedVerifies, phaserunSvc.AdmitReverifyRequeued, log.Printf)
+		proflabel.Go("verify-requeue", func(context.Context) {
+			requeueInterruptedVerifies(healedVerifies, phaserunSvc.AdmitReverifyRequeued, log.Printf)
+		})
 	}
 	select {
 	case err := <-errCh:

@@ -22,6 +22,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // State is the lifecycle phase of one managed process.
@@ -146,7 +148,7 @@ func (m *Manager) Start(projectID int64, projectDir string) error {
 	ln.Close()
 
 	bin, args := m.cfg.Command(projectDir, mcpPort)
-	cmd := exec.Command(bin, args...)
+	cmd := spawncount.Command("toolproc.tool", bin, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
 	// Merge stdout+stderr through one pipe; being *os.File keeps cmd.Wait

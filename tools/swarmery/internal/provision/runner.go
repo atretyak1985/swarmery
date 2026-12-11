@@ -8,13 +8,13 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudebin"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Runner executes the claude binary. It is the ONLY seam that touches a real
@@ -79,7 +79,7 @@ func (ClaudeRunner) Claude(ctx context.Context, dir, stdin string, args ...strin
 			args = append([]string{"--settings", f}, args...)
 		}
 	}
-	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd := spawncount.CommandContext(ctx, "provision.claude", bin, args...)
 	// Resolving the account from `dir` is correct HERE — and only here and in
 	// planning. A provision run's dir IS the project path, so it carries the
 	// project's .claude/settings.local.json. dispatch and verify look the same but

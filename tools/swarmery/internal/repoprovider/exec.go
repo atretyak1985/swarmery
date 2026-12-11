@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Timeouts, split by what a command waits on (the same split as the board
@@ -48,7 +50,7 @@ func (OSExec) Run(ctx context.Context, dir string, env []string, name string, ar
 		ctx, cancel = context.WithTimeout(ctx, LocalTimeout)
 		defer cancel()
 	}
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := spawncount.CommandContext(ctx, "repoprovider."+filepath.Base(name), name, args...)
 	cmd.Dir = dir
 	if filepath.Base(name) == "git" {
 		// Optional locks off: a read like `remote get-url` or `rev-parse` runs

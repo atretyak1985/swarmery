@@ -257,23 +257,33 @@ func classify(cf *censusFile, gitConsts map[string]bool) {
 	})
 }
 
-// execProgramArg reports whether call is an `exec.X(...)` call and, for
-// exec.Command / exec.CommandContext, the index of the program argument
-// (-1 for any other exec function).
+// execProgramArg reports whether call is an `exec.X(...)` call — or a call
+// through the daemon's counting seam, `spawncount.Command(site, name, …)` /
+// `spawncount.CommandContext(ctx, site, name, …)`, which builds the same
+// *exec.Cmd — and, for the two Command shapes, the index of the program
+// argument (-1 for any other function of either package).
 func execProgramArg(call *ast.CallExpr) (int, bool) {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
 		return -1, false
 	}
 	pkg, ok := sel.X.(*ast.Ident)
-	if !ok || pkg.Name != "exec" {
+	if !ok {
+		return -1, false
+	}
+	var shift int // spawncount's leading site argument
+	switch pkg.Name {
+	case "exec":
+	case "spawncount":
+		shift = 1
+	default:
 		return -1, false
 	}
 	switch sel.Sel.Name {
 	case "Command":
-		return 0, true
+		return 0 + shift, true
 	case "CommandContext":
-		return 1, true
+		return 1 + shift, true
 	}
 	return -1, true
 }

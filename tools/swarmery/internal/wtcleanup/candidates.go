@@ -49,6 +49,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wtjanitor"
 )
 
@@ -544,7 +545,7 @@ func gitOut(dir string, env []string, args ...string) (string, error) {
 }
 
 func gitOutRaw(dir string, env []string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
+	cmd := spawncount.Command("wtcleanup.git", "git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(append(os.Environ(), "GIT_OPTIONAL_LOCKS=0"), env...)
 	out, err := cmd.Output()

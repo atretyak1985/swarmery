@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"runtime"
 	"slices"
 	"strconv"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore/cpucap"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // The session budget: how much of the machine ONE spawned session may use, so
@@ -452,7 +452,7 @@ func CurrentSessionBudget() SessionBudget {
 func TotalRAMMB() (int, error) { return totalRAMMB() }
 
 func sysctlMemsize() ([]byte, error) {
-	return exec.Command("sysctl", "-n", "hw.memsize").Output()
+	return spawncount.Command("runcore.sysctl-memsize", "sysctl", "-n", "hw.memsize").Output()
 }
 
 func procMeminfo() ([]byte, error) { return os.ReadFile("/proc/meminfo") }

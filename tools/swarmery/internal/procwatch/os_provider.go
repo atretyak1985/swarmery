@@ -3,16 +3,17 @@ package procwatch
 import (
 	"bytes"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // OsProvider is the real Provider using ps and lsof on macOS/Linux.
 type OsProvider struct{}
 
 func (OsProvider) Info(pid int) (*ProcInfo, error) {
-	out, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "pid=,lstart=,tty=,comm=").Output()
+	out, err := spawncount.Command("procwatch.ps-info", "ps", "-p", strconv.Itoa(pid), "-o", "pid=,lstart=,tty=,comm=").Output()
 	if err != nil {
 		return nil, nil // process gone — ps exits non-zero when PID not found
 	}
@@ -32,7 +33,7 @@ func (OsProvider) Info(pid int) (*ProcInfo, error) {
 }
 
 func (OsProvider) IsOrphaned(pid int) (bool, error) {
-	out, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "ppid=,tty=").Output()
+	out, err := spawncount.Command("procwatch.ps-ppid", "ps", "-p", strconv.Itoa(pid), "-o", "ppid=,tty=").Output()
 	if err != nil {
 		return false, nil
 	}
@@ -49,7 +50,7 @@ func (OsProvider) IsOrphaned(pid int) (bool, error) {
 // controlling tty. A stopped process that still has a live tty (Ctrl+Z in an
 // ordinary terminal) is reachable with `fg` and is not detached.
 func (OsProvider) IsDetached(pid int) (bool, error) {
-	out, err := exec.Command("ps", "-p", strconv.Itoa(pid), "-o", "stat=,tty=").Output()
+	out, err := spawncount.Command("procwatch.ps-stat", "ps", "-p", strconv.Itoa(pid), "-o", "stat=,tty=").Output()
 	if err != nil {
 		return false, nil
 	}
@@ -69,7 +70,7 @@ func isDetachedStat(stat, tty string) bool {
 
 func (OsProvider) MatchByDir(dir string) ([]int, error) {
 	// Step 1: find PIDs of processes whose command contains "claude"
-	out, err := exec.Command("ps", "-A", "-o", "pid=,comm=").Output()
+	out, err := spawncount.Command("procwatch.ps-all", "ps", "-A", "-o", "pid=,comm=").Output()
 	if err != nil {
 		return nil, fmt.Errorf("procwatch: ps -A: %w", err)
 	}
@@ -92,7 +93,7 @@ func (OsProvider) MatchByDir(dir string) ([]int, error) {
 	// Step 2: check each candidate's cwd via lsof
 	var matched []int
 	for _, pid := range candidates {
-		cwdOut, err := exec.Command("lsof", "-a", "-p", strconv.Itoa(pid), "-d", "cwd", "-F", "n").Output()
+		cwdOut, err := spawncount.Command("procwatch.lsof-cwd", "lsof", "-a", "-p", strconv.Itoa(pid), "-d", "cwd", "-F", "n").Output()
 		if err != nil {
 			continue
 		}

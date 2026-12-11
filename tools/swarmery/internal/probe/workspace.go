@@ -17,10 +17,11 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
 
 // Source materializes repo paths into dst, laid out like the repo root.
@@ -45,7 +46,7 @@ func (g GitSource) Export(ctx context.Context, dst string, paths []string) error
 		ref = "origin/main"
 	}
 	args := append([]string{"archive", "--format=tar", ref, "--"}, paths...)
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := spawncount.CommandContext(ctx, "probe.git", "git", args...)
 	cmd.Dir = g.Repo
 	// git archive only reads objects; never let it take index.lock in the repo.
 	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
@@ -163,7 +164,7 @@ func applyDiff(ctx context.Context, scratch, dir, diff, target string) error {
 		return err
 	}
 	git := func(args ...string) (string, error) {
-		cmd := exec.CommandContext(ctx, "git", args...)
+		cmd := spawncount.CommandContext(ctx, "probe.git", "git", args...)
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_CEILING_DIRECTORIES="+filepath.Dir(dir))
 		out, err := cmd.CombinedOutput()
