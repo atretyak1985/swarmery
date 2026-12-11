@@ -64,6 +64,11 @@ type Config struct {
 	LinesPerMin     float64 // per session; 0 = the main fixture's own pace
 	LineBytes       int     // mean transcript line the templates are padded to (0 = as written)
 	NoLink          bool    // drop the per-session link-mod traffic (link.go)
+	// Project is the slug of the project the sessions run in, as a phase run
+	// does: each cwd is a dispatcher worktree <scratch home>/.swarmery/
+	// worktrees.noindex/<slug>/loadsim-<id>, which attribution folds into
+	// that project. "" = BusiestProject; "-" = a fresh cwd outside any project.
+	Project string
 
 	Client         string        // ClientPlan (default) or ClientDashboard
 	PollEvery      time.Duration // 0 = each read on its own period
@@ -179,6 +184,16 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 	if err := seedIdle(sc.Projects, cfg.IdleTranscripts, idleT); err != nil {
 		return rep, fmt.Errorf("loadsim: seed idle transcripts: %w", err)
 	}
+	cwdBase := filepath.Join(sc.Dir, "cwd")
+	if rep.Project = cfg.Project; rep.Project == "" {
+		if rep.Project, err = BusiestProject(sc.DBPath); err != nil {
+			return rep, err
+		}
+	}
+	if rep.Project != "-" {
+		// The daemon's worktree base follows its HOME — the scratch home.
+		cwdBase = filepath.Join(sc.Home, ".swarmery", "worktrees.noindex", rep.Project)
+	}
 
 	// The session trees exist before the daemon starts, so procwatch can bind
 	// each session to its process the first time it sees the transcript.
@@ -191,7 +206,7 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 	}()
 	for i := range sessions {
 		id := NewUUID()
-		cwd := filepath.Join(sc.Dir, "cwd", id)
+		cwd := filepath.Join(cwdBase, "loadsim-"+id[:8])
 		sessions[i] = &Session{Root: sc.Projects, UUID: id, CWD: cwd, Main: mainT, Subagent: subT, LinesPerMin: rate}
 		t, err := SpawnTree(TreeConfig{UUID: id, Dir: cwd, BinDir: sc.BinDir, Children: 3, Sleeper: cfg.Binary})
 		if err != nil {
@@ -372,6 +387,7 @@ func (r *run) cleanup() {
 	}
 	_ = os.RemoveAll(r.sc.Projects)
 	_ = os.RemoveAll(filepath.Join(r.sc.Dir, "cwd"))
+	_ = os.RemoveAll(filepath.Join(r.sc.Home, ".swarmery", "worktrees.noindex"))
 	_ = os.RemoveAll(r.sc.RunDir)
 }
 

@@ -168,6 +168,26 @@ func Sanitize(dbPath string) ([]string, error) {
 	return notes, nil
 }
 
+// BusiestProject is the slug of the copy's project with the most sessions,
+// leaving out the System dir (<home>/.swarmery, where the daemon's own
+// headless helpers run) and the idle seeds — the project a burst of phase
+// runs lands in. Its history is what per-project reads walk.
+func BusiestProject(dbPath string) (string, error) {
+	db, err := sql.Open("sqlite", "file:"+dbPath+"?_pragma=busy_timeout(30000)&_pragma=query_only(1)")
+	if err != nil {
+		return "", err
+	}
+	defer db.Close()
+	var slug string
+	err = db.QueryRow(`SELECT p.slug FROM projects p JOIN sessions s ON s.project_id = p.id
+		WHERE p.path NOT LIKE '%/.swarmery' AND p.path NOT LIKE '/loadsim/%'
+		GROUP BY p.id ORDER BY COUNT(*) DESC, p.id LIMIT 1`).Scan(&slug)
+	if err != nil {
+		return "", fmt.Errorf("loadsim: busiest project in the copy: %w", err)
+	}
+	return slug, nil
+}
+
 // killSwitches are the scratch daemon's environment: every engine that would
 // spawn a run, call a model, touch a repository or post a notification is off.
 var killSwitches = []string{

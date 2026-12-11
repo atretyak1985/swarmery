@@ -49,6 +49,7 @@ func cmdDevLoadsim(args []string, stdout, stderr io.Writer) int {
 	idle := fs.Int("idle-transcripts", 3234, "idle transcripts beside the sessions (the live root held 3 234 on 2026-12-11)")
 	fixtures := fs.String("fixtures", "testdata/fixtures", "the transcript fixtures dir (tools/swarmery/testdata/fixtures)")
 	rate := fs.Float64("lines-per-min", 0, "main transcript lines per minute per session (0 = the fixture's own pace)")
+	project := fs.String("project", "", `slug of the project the sessions run in, as phase runs do ("" = the copy's busiest project; "-" = none)`)
 	linkOn := fs.Bool("link", true, "drive each session's swarmery-link mod traffic (event batches every 2 s, command long-poll)")
 	lineBytes := fs.Int("line-bytes", loadsim.LiveLineBytes, "pad tool output so the mean transcript line is this many bytes (the live 8-run window's mean; 0 = the fixture as written)")
 	client := fs.String("client", loadsim.ClientPlan, `dashboard reads: "plan" (sessions, epics, resources every 5 s) or "dashboard" (the web app's own periods)`)
@@ -96,6 +97,7 @@ func cmdDevLoadsim(args []string, stdout, stderr io.Writer) int {
 		WorkspaceRoot:   *wsRoot,
 		KeepScratch:     *keep,
 		NoLink:          !*linkOn,
+		Project:         *project,
 		Logf:            logger.Printf,
 	})
 	if err != nil {

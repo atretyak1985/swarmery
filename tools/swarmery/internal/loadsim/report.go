@@ -32,6 +32,7 @@ type Report struct {
 
 	SpawnsTotalPerMin     float64     `json:"spawnsTotalPerMin"`
 	Client                string      `json:"client,omitempty"`
+	Project               string      `json:"project,omitempty"`
 	Fixture               string      `json:"fixture,omitempty"`
 	LinesPerMinPerSession float64     `json:"linesPerMinPerSession"`
 	MeanLineBytes         float64     `json:"meanLineBytes"`
