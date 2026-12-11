@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -19,26 +20,30 @@ import (
 
 // wsBus is the ingest notification source, attached once at daemon startup
 // (a package variable so wave A does not have to touch the Handler struct).
-var wsBus *ingest.Bus
+// atomic.Pointer because tests detach/reattach it (AttachBus(nil) in
+// t.Cleanup) while a prior test's still-live httptest.Server goroutine may
+// be reading it from ws() — a real, -race-detected race, not contention.
+var wsBus atomic.Pointer[ingest.Bus]
 
 // AttachBus wires the ingest event bus into the /api/ws endpoint.
-func AttachBus(b *ingest.Bus) { wsBus = b }
+func AttachBus(b *ingest.Bus) { wsBus.Store(b) }
 
 // wsClientCount reports the number of live WS subscribers for GET /api/health's
 // wsClients field (fusion phase 9). 0 when the bus is not attached.
 func wsClientCount() int {
-	if wsBus == nil {
+	b := wsBus.Load()
+	if b == nil {
 		return 0
 	}
-	return wsBus.SubscriberCount()
+	return b.SubscriberCount()
 }
 
 // publishSessionUpdated notifies WS subscribers that a session row changed so
 // the dashboard reflects it without waiting for the next procwatch tick. A
 // no-op when the bus is not attached (e.g. serve --no-ingest).
 func publishSessionUpdated(id int64) {
-	if wsBus != nil {
-		wsBus.Publish(ingest.Notification{Type: ingest.NoteSessionUpdated, SessionID: id})
+	if b := wsBus.Load(); b != nil {
+		b.Publish(ingest.Notification{Type: ingest.NoteSessionUpdated, SessionID: id})
 	}
 }
 
@@ -47,8 +52,8 @@ func publishSessionUpdated(id int64) {
 // without waiting for the next rescan tick. A no-op when the bus is not
 // attached (e.g. serve --no-ingest).
 func publishPlanUpdated(taskID int64) {
-	if wsBus != nil {
-		wsBus.Publish(ingest.Notification{Type: ingest.NotePlanUpdated, TaskID: taskID})
+	if b := wsBus.Load(); b != nil {
+		b.Publish(ingest.Notification{Type: ingest.NotePlanUpdated, TaskID: taskID})
 	}
 }
 
@@ -104,7 +109,8 @@ type wsSwarmClaimPayload struct {
 
 // GET /api/ws — upgrades to WebSocket and streams WSMessage JSON text frames.
 func (h *Handler) ws(w http.ResponseWriter, r *http.Request) {
-	if wsBus == nil {
+	b := wsBus.Load()
+	if b == nil {
 		http.Error(w, `{"error":"live updates unavailable (ingest pipeline not running)"}`,
 			http.StatusServiceUnavailable)
 		return
@@ -131,7 +137,7 @@ func (h *Handler) ws(w http.ResponseWriter, r *http.Request) {
 	// side and cancels ctx when the peer disconnects.
 	ctx := c.CloseRead(r.Context())
 
-	ch, cancel := wsBus.Subscribe(wsSubscriberBuffer)
+	ch, cancel := b.Subscribe(wsSubscriberBuffer)
 	defer cancel()
 
 	for {
