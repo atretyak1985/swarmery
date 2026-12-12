@@ -1431,6 +1431,11 @@ func TestLandPhaseCleanBranchPushSucceeds(t *testing.T) {
 }
 
 func TestLandPhaseStripRemovesLentFileThenPushSucceeds(t *testing.T) {
+	// The strip commits on the daemon's side; a CI runner has no git identity.
+	t.Setenv("GIT_AUTHOR_NAME", "t")
+	t.Setenv("GIT_AUTHOR_EMAIL", "t@example.invalid")
+	t.Setenv("GIT_COMMITTER_NAME", "t")
+	t.Setenv("GIT_COMMITTER_EMAIL", "t@example.invalid")
 	f := newPhaseLandingFixture(t, "done")
 	addLentFileToBranch(t, f.repo, landTestBranch, landTestLentFile)
 	fake := useFakePhaseLand(t, phaseLandOK())
