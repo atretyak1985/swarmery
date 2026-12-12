@@ -126,6 +126,13 @@ type Input struct {
 	// VerifyVerdict is the stamped grade: "" (never graded) | pass | fail |
 	// inconclusive.
 	VerifyVerdict string
+	// VerifyAccepted is epic_phases.verify_accepted_at IS NOT NULL: the operator
+	// accepted an inconclusive verdict (POST …/verify/accept) — the route a
+	// landed phase is sent to, since it can no longer be re-verified. Only
+	// DependencySatisfied reads it: an accepted inconclusive verdict releases the
+	// phase's dependents, while Check (what is recorded as complete) still shows
+	// the verdict as unconfirmed.
+	VerifyAccepted bool
 	// LegacyDone marks a legacy activated board task that reached done/archived.
 	// Those predate acceptance-criteria counting and prove completion by their
 	// column; the gate honours that rather than retroactively re-opening them.
@@ -484,6 +491,12 @@ func DependencySatisfied(in Input) bool {
 	// The hand checks count as met for the rest of the gate.
 	in.CriteriaDone = in.CriteriaTotal
 	in.ClosureRequired = false
+	// A landed phase cannot be re-verified; its inconclusive verdict is closed by
+	// the operator's acceptance. Without this the dependents of every landed,
+	// inconclusive phase wait forever (accept is the only action left to them).
+	if in.VerifyAccepted && in.VerifyVerdict == VerdictInconclusive {
+		in.VerifyVerdict = VerdictPass
+	}
 	return Check(in).Complete()
 }
 

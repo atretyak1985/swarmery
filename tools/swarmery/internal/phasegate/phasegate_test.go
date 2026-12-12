@@ -347,6 +347,14 @@ func TestReviewDecisionOpenHolds(t *testing.T) {
 // D-3: the dependency gate counts only what a run can close. Open [MANUAL] hand
 // checks do not hold a dependent back; an open [LAND] (the merge) does; and the
 // verification and review conditions are Check's own, unchanged.
+func TestCheckKeepsAcceptedInconclusiveUnverified(t *testing.T) {
+	in := Input{CriteriaDone: 3, CriteriaTotal: 3, VerifyMode: "normal", Dispatched: true,
+		VerifyVerdict: VerdictInconclusive, VerifyAccepted: true}
+	if got := Check(in).State; got != StateUnverified {
+		t.Fatalf("Check state = %v, want %v: acceptance only releases dependents", got, StateUnverified)
+	}
+}
+
 func TestDependencySatisfied(t *testing.T) {
 	ticked := func(mut func(*Input)) Input {
 		in := Input{CriteriaDone: 3, CriteriaTotal: 3}
@@ -377,6 +385,17 @@ func TestDependencySatisfied(t *testing.T) {
 		{"verify owed, inconclusive", ticked(func(in *Input) {
 			in.CriteriaDone, in.ManualOpen = 2, 1
 			in.VerifyMode, in.VerifyVerdict, in.Dispatched = "strict", VerdictInconclusive, true
+		}), false},
+		// A landed phase can only accept its inconclusive verdict; acceptance
+		// releases its dependents.
+		{"verify owed, inconclusive, accepted", ticked(func(in *Input) {
+			in.VerifyMode, in.VerifyVerdict, in.Dispatched = "normal", VerdictInconclusive, true
+			in.VerifyAccepted = true
+		}), true},
+		// Acceptance answers an inconclusive verdict only, never a missing one.
+		{"verify owed, no verdict, accepted flag", ticked(func(in *Input) {
+			in.VerifyMode, in.Dispatched = "normal", true
+			in.VerifyAccepted = true
 		}), false},
 		{"verify owed, pass", ticked(func(in *Input) {
 			in.CriteriaDone, in.ManualOpen = 2, 1

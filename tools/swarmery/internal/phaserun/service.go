@@ -2542,7 +2542,8 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 		                WHERE r.task_id = e.workspace_task_id),
 		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`,
 		       `+phasegate.SkipReleasedSQL+`,
-		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_verdict, ''), `+phasegate.TDDDecisionSQL+`
+		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_verdict, ''), `+phasegate.TDDDecisionSQL+`,
+		       e.verify_accepted_at IS NOT NULL
 		  FROM epic_phases e
 		  LEFT JOIN tasks bt ON bt.id = e.activated_board_task_id
 		 WHERE e.workspace_task_id = ? AND e.seq = ?`, taskID, seq)
@@ -2565,10 +2566,11 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 			skipReleased        bool
 			tddMode, tddVerdict string
 			tddDecision         string
+			verifyAccepted      bool
 		)
 		if err := rows.Scan(&done, &total, &manualOpen, &verifyMode, &verdict, &report, &dispatched,
 			&boardCol, &archived, &lesson, &reviewHold, &legacyReview, &reviewDecision, &skipReleased,
-			&tddMode, &tddVerdict, &tddDecision); err != nil {
+			&tddMode, &tddVerdict, &tddDecision, &verifyAccepted); err != nil {
 			return false, err
 		}
 		// ClosureRequired is deliberately FALSE here, and this is the one place
@@ -2598,6 +2600,7 @@ func (s *Service) depSatisfied(taskID int64, seq int) (bool, error) {
 			SkipReleased:    skipReleased,
 			VerifyMode:      verifyMode,
 			VerifyVerdict:   verdict,
+			VerifyAccepted:  verifyAccepted,
 			Dispatched:      dispatched,
 			LegacyDone:      boardCol == "done" || archived,
 			ClosureRequired: false,

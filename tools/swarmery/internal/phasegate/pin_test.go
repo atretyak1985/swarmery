@@ -42,6 +42,11 @@ package phasegate
 // `accept` is the one way a failed TDD verdict stops holding, and an open
 // decision is named in the hold. Read only where the check is owed (TDDOwed), so
 // a phase that never opted in is untouched.
+//
+// VerifyAccepted (2026-12-12) likewise touches only DependencySatisfied. A
+// landed phase can no longer be re-verified (the daemon answers 409 "landed —
+// accept the verdict instead"), so an accepted inconclusive verdict releases
+// its dependents; Check still reads the phase as unverified.
 
 var _ = Input{
 	CriteriaDone:       0,
@@ -50,6 +55,7 @@ var _ = Input{
 	SkipReleased:       false,
 	VerifyMode:         "",
 	VerifyVerdict:      "",
+	VerifyAccepted:     false,
 	LegacyDone:         false,
 	CompletionReport:   "",
 	Ran:                false,
@@ -77,6 +83,7 @@ var _ = struct {
 	SkipReleased       bool
 	VerifyMode         string
 	VerifyVerdict      string
+	VerifyAccepted     bool
 	LegacyDone         bool
 	CompletionReport   string
 	Ran                bool
