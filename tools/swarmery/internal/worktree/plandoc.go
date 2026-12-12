@@ -98,6 +98,16 @@ func CollectReport(worktreePath string) string {
 // An empty docPath returns "" with no error: a card without a plan document is
 // the normal case, not a failure.
 func LendPlanDoc(worktreePath, docPath string) (string, error) {
+	// Runs even for a docless card (docPath == ""): ReportPath and the guard
+	// log are lent into every worktree regardless of whether a plan document
+	// exists, so git must be told to ignore them regardless too. Logged, not
+	// fatal — a worktree that is not a git checkout at all (most of this
+	// package's own unit tests) must still lend a document successfully.
+	if worktreePath != "" {
+		if err := ensureLentExcluded(worktreePath); err != nil {
+			log.Printf("warning: worktree: could not exclude lent files from git add -A in %s: %v", worktreePath, err)
+		}
+	}
 	if worktreePath == "" || docPath == "" {
 		return "", nil
 	}
