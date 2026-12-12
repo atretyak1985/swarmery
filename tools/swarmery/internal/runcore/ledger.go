@@ -152,8 +152,69 @@ func (l *Ledger) CloseAllExcept(keys []string, reason string) (int64, error) {
 	return n, nil
 }
 
+// grantCols is the column list one and LatestByKeys scan, in scanGrant's order.
+const grantCols = `id, slot_key, session_uuid, kind, workers, mem_mb,
+		budget_workers, budget_mem_mb, cmd_timeout_s, requested_workers, requested_mem_mb,
+		share_source, counts_cap, admitted_at`
+
 // one reads a single row selected by where into a Grant.
 func (l *Ledger) one(where string, args ...any) (Grant, bool, error) {
+	g, err := scanGrant(l.db.QueryRow(`SELECT `+grantCols+`
+		FROM session_reservations `+where, args...).Scan)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Grant{}, false, nil
+	}
+	if err != nil {
+		return Grant{}, false, fmt.Errorf("ledger: read: %w", err)
+	}
+	return g, true, nil
+}
+
+// LatestByKeys is ByKeyLatest(key, kind) for many keys in ONE read: per key,
+// its newest row of kind; a key with no such row is absent from the map.
+//
+// Why it exists (daemon-cpu-under-load phase 2): GET /api/epics asked
+// ByKeyLatest once per phase — 431 statements per poll on the live store — and
+// in the N = 8 loadsim profile nearly all of that time was not the lookup but
+// the WAL read-lock syscalls each statement's read transaction pays to begin
+// (walTryBeginRead → unixShmLock → fcntl). One statement per plan pays them
+// once. idx_session_reservations_key_kind (0151) serves each key's seek.
+func (l *Ledger) LatestByKeys(keys []string, kind string) (map[string]Grant, error) {
+	out := make(map[string]Grant, len(keys))
+	if len(keys) == 0 {
+		return out, nil
+	}
+	args := make([]any, 0, len(keys)+1)
+	args = append(args, kind)
+	for _, k := range keys {
+		args = append(args, k)
+	}
+	// Newest first, so the first row seen for a key is its latest.
+	rows, err := l.db.Query(`SELECT `+grantCols+`
+		FROM session_reservations
+		WHERE kind = ? AND slot_key IN (?`+strings.Repeat(",?", len(keys)-1)+`)
+		ORDER BY id DESC`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("ledger: read: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		g, err := scanGrant(rows.Scan)
+		if err != nil {
+			return nil, fmt.Errorf("ledger: read: %w", err)
+		}
+		if _, seen := out[g.Key]; !seen {
+			out[g.Key] = g
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("ledger: read: %w", err)
+	}
+	return out, nil
+}
+
+// scanGrant decodes one grantCols row.
+func scanGrant(scan func(dest ...any) error) (Grant, error) {
 	var (
 		g          Grant
 		timeoutS   int64
@@ -161,18 +222,11 @@ func (l *Ledger) one(where string, args ...any) (Grant, bool, error) {
 		countsCap  int
 		admitted   string
 	)
-	err := l.db.QueryRow(`SELECT id, slot_key, session_uuid, kind, workers, mem_mb,
-		budget_workers, budget_mem_mb, cmd_timeout_s, requested_workers, requested_mem_mb,
-		share_source, counts_cap, admitted_at
-		FROM session_reservations `+where, args...).Scan(
+	if err := scan(
 		&g.LedgerID, &g.Key, &g.UUID, &g.Kind, &g.Share.Workers, &g.Share.MemMB,
 		&g.BudgetWorkers, &g.BudgetMemMB, &timeoutS, &reqW, &reqM,
-		&g.Source, &countsCap, &admitted)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Grant{}, false, nil
-	}
-	if err != nil {
-		return Grant{}, false, fmt.Errorf("ledger: read: %w", err)
+		&g.Source, &countsCap, &admitted); err != nil {
+		return Grant{}, err
 	}
 	g.CmdTimeout = time.Duration(timeoutS) * time.Second
 	g.CountsCap = countsCap != 0
@@ -184,7 +238,7 @@ func (l *Ledger) one(where string, args ...any) (Grant, bool, error) {
 	} else {
 		log.Printf("warning: runcore: ledger: row %d (%s): unreadable admitted_at %q: %v", g.LedgerID, g.Key, admitted, perr)
 	}
-	return g, true, nil
+	return g, nil
 }
 
 func boolInt(b bool) int {
