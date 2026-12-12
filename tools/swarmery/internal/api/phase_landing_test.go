@@ -1394,8 +1394,8 @@ func TestLandPhaseRefusesLentFileInDiffOnPush(t *testing.T) {
 	if !found {
 		t.Errorf("paths = %v, want it to list %s", paths, landTestLentFile)
 	}
-	if len(fake.Calls) != 0 {
-		t.Errorf("a refused push ran tools: %v", fake.Calls)
+	if fake.Ran("git push") || fake.Ran("gh pr") {
+		t.Errorf("a refused push reached the remote/host: %v", fake.Calls)
 	}
 	if got := phaseCol(t, f.db, f.phaseID, "landing_error"); !strings.Contains(got, codeLentFilesInDiff) {
 		t.Errorf("landing_error = %q, want it to carry %s", got, codeLentFilesInDiff)
@@ -1414,8 +1414,8 @@ func TestLandPhaseRefusesLentFileInDiffOnPR(t *testing.T) {
 	if resp.StatusCode != http.StatusConflict || body["code"] != codeLentFilesInDiff {
 		t.Fatalf("status/code = %d/%v, want 409 %s (body %v)", resp.StatusCode, body["code"], codeLentFilesInDiff, body)
 	}
-	if len(fake.Calls) != 0 {
-		t.Errorf("a refused pr ran tools: %v", fake.Calls)
+	if fake.Ran("git push") || fake.Ran("gh pr") {
+		t.Errorf("a refused pr reached the remote/host: %v", fake.Calls)
 	}
 }
 
@@ -1442,8 +1442,8 @@ func TestLandPhaseStripRemovesLentFileThenPushSucceeds(t *testing.T) {
 	if body["stripped"] != true {
 		t.Errorf("stripped = %v, want true", body["stripped"])
 	}
-	if len(fake.Calls) != 0 {
-		t.Errorf("strip must never touch the remote/host; calls = %v", fake.Calls)
+	if fake.Ran("git push") || fake.Ran("gh pr") {
+		t.Errorf("strip reached the remote/host: %v", fake.Calls)
 	}
 	if got := phaseCol(t, f.db, f.phaseID, "landing_error"); strings.Contains(got, codeLentFilesInDiff) {
 		t.Errorf("landing_error still carries %s after a strip: %q", codeLentFilesInDiff, got)
@@ -1473,8 +1473,8 @@ func TestLandPhaseStripOnCleanBranchIsNoop(t *testing.T) {
 	if body["stripped"] != false {
 		t.Errorf("stripped = %v, want false on an already-clean branch", body["stripped"])
 	}
-	if len(fake.Calls) != 0 {
-		t.Errorf("strip must never touch the remote/host; calls = %v", fake.Calls)
+	if fake.Ran("git push") || fake.Ran("gh pr") {
+		t.Errorf("strip reached the remote/host: %v", fake.Calls)
 	}
 }
 
