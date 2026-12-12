@@ -1364,3 +1364,50 @@ func TestDiagnoseAnsweredStopDecidesTheBranchReading(t *testing.T) {
 		})
 	}
 }
+
+// The phase's own branch is measured the way the retry's reclaim measures it
+// (worktree.ReclaimEmptyBranchAt): commits the run's recorded start point
+// already reaches are not the run's work. Live case 2026-12-12: phase 3 failed
+// with no commits of its own, its branch cut from origin/main's tip while the
+// primary checkout's local main lagged three merges behind — the diagnosis read
+// "3 commits ahead", the state offered push + PR, and the host refused to open
+// a change request with no commits. The retry would have reclaimed the branch.
+func TestDiagnoseOwnBranchExcludesRecordedStartPoint(t *testing.T) {
+	f := newFixture(t)
+	id := f.addPhase(t, 3, "Phase 3", "[]", 5, 0)
+	branch := fmt.Sprintf("swarm/phase-%d", id)
+	const start = "4bb2fdc681c4e229cef2c3c45a7135d5718a92f3"
+	f.setRun(t, id, "failed", "", 0)
+	mustExec(t, f.db, `UPDATE epic_phases SET run_branch=?, run_start_point=? WHERE id=?`, branch, start, id)
+
+	// Against the stale local base alone the branch reads 3 ahead; with the
+	// start point excluded it holds nothing of its own.
+	git := newGit("main").branchExists("main", branch, 3, "recover a", "recover b", "phase 1")
+	git.on("rev-parse --verify --quiet "+start+"^{commit}", start+"\n", nil)
+	git.on("rev-list --count refs/heads/"+branch+" ^main ^"+start, "0\n", nil)
+
+	d, err := Diagnose(f.db, git, nil, id)
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	for _, b := range d.Blockers {
+		if b.Kind == KindBranchDirty {
+			t.Fatalf("branch-dirty %q: the start point's commits are not this run's work", b.Summary)
+		}
+	}
+	if b := blockerOf(t, d, KindBranchBlocksRetry); !strings.Contains(b.Detail, "0 commits") {
+		t.Fatalf("detail %q, want 0 commits", b.Detail)
+	}
+
+	// A start point that no longer resolves falls back to the base-only count:
+	// the larger number, the refusing direction.
+	gone := newGit("main").branchExists("main", branch, 3, "recover a", "recover b", "phase 1")
+	gone.on("rev-parse --verify --quiet "+start+"^{commit}", "", errors.New("exit 1"))
+	d, err = Diagnose(f.db, gone, nil, id)
+	if err != nil {
+		t.Fatalf("Diagnose: %v", err)
+	}
+	if b := blockerOf(t, d, KindBranchDirty); b.CommitsAhead != 3 {
+		t.Fatalf("commitsAhead = %d, want the base-only 3", b.CommitsAhead)
+	}
+}
