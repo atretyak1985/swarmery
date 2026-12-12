@@ -1,105 +1,128 @@
 package procwatch
 
 import (
-	"bytes"
-	"fmt"
-	"strconv"
+	"path/filepath"
+	"sort"
 	"strings"
+	"sync"
+	"time"
 
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procinfo"
 )
 
-// OsProvider is the real Provider using ps and lsof on macOS/Linux.
+// OsProvider is the real Provider. Liveness (Info, IsOrphaned, IsDetached)
+// reads the kernel in-process through procinfo — the same fields
+// `ps -o lstart=,ppid=,tty=,stat=,comm=` printed, without forking a ps per
+// question. MatchByDir reads the process table in-process too and only asks
+// for the working directories of processes whose command is the claude binary.
 type OsProvider struct{}
 
+// live reads pid, treating a free pid and a zombie alike as gone.
+func live(pid int) (procinfo.Proc, bool) {
+	p, err := procinfo.Get(pid)
+	if err != nil || p.Zombie {
+		return procinfo.Proc{}, false
+	}
+	return p, true
+}
+
 func (OsProvider) Info(pid int) (*ProcInfo, error) {
-	out, err := spawncount.Command("procwatch.ps-info", "ps", "-p", strconv.Itoa(pid), "-o", "pid=,lstart=,tty=,comm=").Output()
-	if err != nil {
-		return nil, nil // process gone — ps exits non-zero when PID not found
+	p, ok := live(pid)
+	if !ok {
+		return nil, nil // process gone
 	}
-	fields := strings.Fields(string(bytes.TrimSpace(out)))
-	// lstart on macOS: "Mon Jan  2 15:04:05 2006" = 5 tokens after pid
-	// pid(1) + lstart(5) + tty(1) + comm(1+) = at least 8 tokens
-	if len(fields) < 8 {
-		return nil, fmt.Errorf("procwatch: ps: unexpected output for pid %d: %q", pid, string(out))
-	}
-	startTime := strings.Join(fields[1:6], " ")
-	tty := fields[6]
-	if tty == "??" {
-		tty = "" // ps's own "no controlling tty" marker — normalize to absent
-	}
-	command := strings.Join(fields[7:], " ")
-	return &ProcInfo{PID: pid, StartTime: startTime, Command: command, TTY: tty}, nil
+	return &ProcInfo{
+		PID:       pid,
+		StartTime: p.Lstart(),
+		Command:   procinfo.Command(p),
+		TTY:       procinfo.TTYName(p),
+	}, nil
 }
 
 func (OsProvider) IsOrphaned(pid int) (bool, error) {
-	out, err := spawncount.Command("procwatch.ps-ppid", "ps", "-p", strconv.Itoa(pid), "-o", "ppid=,tty=").Output()
-	if err != nil {
+	p, ok := live(pid)
+	if !ok {
 		return false, nil
 	}
-	fields := strings.Fields(string(bytes.TrimSpace(out)))
-	if len(fields) < 2 {
-		return false, nil
-	}
-	ppid, _ := strconv.Atoi(fields[0])
-	tty := fields[1]
-	return ppid == 1 || tty == "??" || tty == "", nil
+	return p.PPID == 1 || !p.HasTTY, nil
 }
 
 // IsDetached reports whether pid is stopped (ps STAT contains "T") with no
 // controlling tty. A stopped process that still has a live tty (Ctrl+Z in an
 // ordinary terminal) is reachable with `fg` and is not detached.
 func (OsProvider) IsDetached(pid int) (bool, error) {
-	out, err := spawncount.Command("procwatch.ps-stat", "ps", "-p", strconv.Itoa(pid), "-o", "stat=,tty=").Output()
-	if err != nil {
+	p, ok := live(pid)
+	if !ok {
 		return false, nil
 	}
-	fields := strings.Fields(string(bytes.TrimSpace(out)))
-	if len(fields) < 2 {
-		return false, nil
-	}
-	return isDetachedStat(fields[0], fields[1]), nil
+	return p.Stopped && !p.HasTTY, nil
 }
 
-// isDetachedStat is the pure classification `ps -o stat=,tty=` is reduced to —
-// factored out so the STAT/tty table is unit-testable without shelling out.
+// isDetachedStat is the classification `ps -o stat=,tty=` reduces to: stopped
+// ("T") and no controlling tty ("??" or empty). IsDetached answers the same
+// from kinfo; the ps parity tests use this table as their oracle.
 func isDetachedStat(stat, tty string) bool {
 	noTTY := tty == "??" || tty == ""
 	return strings.Contains(stat, "T") && noTTY
 }
 
-func (OsProvider) MatchByDir(dir string) ([]int, error) {
-	// Step 1: find PIDs of processes whose command contains "claude"
-	out, err := spawncount.Command("procwatch.ps-all", "ps", "-A", "-o", "pid=,comm=").Output()
-	if err != nil {
-		return nil, fmt.Errorf("procwatch: ps -A: %w", err)
-	}
-	var candidates []int
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
-			continue
-		}
-		if !strings.Contains(strings.ToLower(fields[1]), "claude") {
-			continue
-		}
-		pid, err := strconv.Atoi(fields[0])
-		if err != nil {
-			continue
-		}
-		candidates = append(candidates, pid)
-	}
+// isClaudeBinary is the MatchByDir candidate test: the command's base name is
+// "claude" — the CLI however it was installed (native binary behind a
+// versioned symlink, node with process.title "claude"). A path that merely
+// contains the word (the desktop app's helpers under Claude.app) is not one.
+func isClaudeBinary(command string) bool {
+	return strings.EqualFold(filepath.Base(command), "claude")
+}
 
-	// Step 2: check each candidate's cwd via lsof
-	var matched []int
-	for _, pid := range candidates {
-		cwdOut, err := spawncount.Command("procwatch.lsof-cwd", "lsof", "-a", "-p", strconv.Itoa(pid), "-d", "cwd", "-F", "n").Output()
-		if err != nil {
-			continue
+// dirScanTTL is how long one claude-cwd scan answers MatchByDir: every unbound
+// session of a heuristicMatch pass (one Ticker tick, every 30 s) shares a single
+// process-table read and at most one cwd lookup, instead of one per session.
+const dirScanTTL = 2 * time.Second
+
+var dirScan struct {
+	mu   sync.Mutex
+	at   time.Time
+	cwds map[int]string
+	err  error
+}
+
+// claudeCwds maps every live claude process to its working directory, reusing
+// a scan younger than dirScanTTL.
+func claudeCwds() (map[int]string, error) {
+	dirScan.mu.Lock()
+	defer dirScan.mu.Unlock()
+	if !dirScan.at.IsZero() && time.Since(dirScan.at) < dirScanTTL {
+		return dirScan.cwds, dirScan.err
+	}
+	all, err := procinfo.All()
+	var cwds map[int]string
+	if err == nil {
+		var pids []int
+		for _, p := range all {
+			if p.Zombie || !isClaudeBinary(procinfo.Command(p)) {
+				continue
+			}
+			pids = append(pids, p.PID)
 		}
-		if strings.Contains(string(cwdOut), dir) {
+		cwds = cwdsOf(pids)
+	}
+	dirScan.at, dirScan.cwds, dirScan.err = time.Now(), cwds, err
+	return cwds, err
+}
+
+// MatchByDir returns the pids of claude processes whose working directory
+// contains dir, in ascending order.
+func (OsProvider) MatchByDir(dir string) ([]int, error) {
+	cwds, err := claudeCwds()
+	if err != nil {
+		return nil, err
+	}
+	var matched []int
+	for pid, cwd := range cwds {
+		if strings.Contains(cwd, dir) {
 			matched = append(matched, pid)
 		}
 	}
+	sort.Ints(matched)
 	return matched, nil
 }

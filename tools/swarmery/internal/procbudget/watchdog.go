@@ -74,7 +74,13 @@ type Config struct {
 	Logf   func(format string, args ...any)
 
 	// Seams (nil = production).
-	Snapshot   func(ctx context.Context) ([]Proc, error)
+	Snapshot func(ctx context.Context) ([]Proc, error)
+	// FindTaggedMany resolves every due run's env tag in one pass
+	// (procreap.FindMany); a uuid with no live process may be absent from
+	// the result. nil = FindTagged per uuid when that is set, else
+	// procreap.FindMany.
+	FindTaggedMany func(uuids []string) (map[string][]int, error)
+	// FindTagged is the per-uuid form, kept for callers that set only it.
 	FindTagged func(uuid string) ([]int, error)
 	Signaller  Signaller
 	Now        func() time.Time
@@ -145,8 +151,12 @@ func New(cfg Config) *Watchdog {
 	if cfg.Snapshot == nil {
 		cfg.Snapshot = Snapshot
 	}
-	if cfg.FindTagged == nil {
-		cfg.FindTagged = findTagged
+	if cfg.FindTaggedMany == nil {
+		if cfg.FindTagged != nil {
+			cfg.FindTaggedMany = perUUID(cfg.FindTagged)
+		} else {
+			cfg.FindTaggedMany = findTaggedMany
+		}
 	}
 	if cfg.Signaller == nil {
 		cfg.Signaller = osSignaller{}
@@ -168,16 +178,38 @@ func (w *Watchdog) Interval() time.Duration { return w.cfg.Interval }
 // Interactive reports whether interactive sessions are enforced.
 func (w *Watchdog) Interactive() bool { return w.cfg.Interactive }
 
-func findTagged(uuid string) ([]int, error) {
-	procs, err := procreap.Find(uuid)
+// findTaggedMany is the production tag lookup: one process-table read for
+// every due run, each process's environment read once per process lifetime.
+func findTaggedMany(uuids []string) (map[string][]int, error) {
+	found, err := procreap.FindMany(uuids)
 	if err != nil {
 		return nil, err
 	}
-	pids := make([]int, len(procs))
-	for i, p := range procs {
-		pids[i] = p.PID
+	out := make(map[string][]int, len(found))
+	for uuid, procs := range found {
+		pids := make([]int, len(procs))
+		for i, p := range procs {
+			pids[i] = p.PID
+		}
+		out[uuid] = pids
 	}
-	return pids, nil
+	return out, nil
+}
+
+// perUUID adapts a per-uuid lookup to the batch seam; the first error fails
+// the batch.
+func perUUID(find func(string) ([]int, error)) func([]string) (map[string][]int, error) {
+	return func(uuids []string) (map[string][]int, error) {
+		out := make(map[string][]int, len(uuids))
+		for _, u := range uuids {
+			pids, err := find(u)
+			if err != nil {
+				return nil, fmt.Errorf("uuid=%s: %w", u, err)
+			}
+			out[u] = pids
+		}
+		return out, nil
+	}
 }
 
 // Track enforces b on the session whose claude runs as claudePID. It replaces
@@ -293,20 +325,31 @@ func (w *Watchdog) Tick(ctx context.Context) {
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].uuid < list[j].uuid })
 
-	// The env-tag scan (procreap.Find) is the costly one: every TagScanEvery
-	// per run, cached in between. Interactive sessions carry no tag.
+	// The env-tag scan is the costly one: every TagScanEvery per run, cached
+	// in between, and ONE batch for every run due this tick (one process-table
+	// read, each environment read once — procreap.FindMany). Interactive
+	// sessions carry no tag.
+	var due []*session
 	for _, s := range list {
-		if s.origin != fromRun || now.Sub(s.tagScanAt) < w.cfg.TagScanEvery {
-			continue
+		if s.origin == fromRun && now.Sub(s.tagScanAt) >= w.cfg.TagScanEvery {
+			due = append(due, s)
 		}
-		pids, err := w.cfg.FindTagged(s.uuid)
+	}
+	if len(due) > 0 {
+		uuids := make([]string, len(due))
+		for i, s := range due {
+			uuids[i] = s.uuid
+		}
+		found, err := w.cfg.FindTaggedMany(uuids)
 		if err != nil {
-			w.cfg.Logf("warning: watchdog: uuid=%s: tag scan: %v", s.uuid, err)
-			continue
+			w.cfg.Logf("warning: watchdog: tag scan of %d run(s): %v", len(due), err)
+		} else {
+			w.mu.Lock()
+			for _, s := range due {
+				s.tagged, s.tagScanAt = found[s.uuid], now
+			}
+			w.mu.Unlock()
 		}
-		w.mu.Lock()
-		s.tagged, s.tagScanAt = pids, now
-		w.mu.Unlock()
 	}
 
 	procs, err := w.cfg.Snapshot(ctx)

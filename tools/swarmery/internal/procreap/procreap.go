@@ -30,6 +30,7 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -62,6 +63,11 @@ type Proc struct {
 type entry struct {
 	Proc
 	zombie bool
+	// comm is the kernel's accounting name. It changes at exec while the
+	// start stamp (set at fork) does not, so it is part of the env cache key:
+	// an environment read between a fork and its exec is never served for the
+	// exec'd image.
+	comm string
 }
 
 // Platform seams, assigned by the per-OS scan_*.go file.
@@ -128,6 +134,111 @@ func Find(uuid string) ([]Proc, error) {
 		return nil, err
 	}
 	return findIn(table, uuid), nil
+}
+
+// FindMany is Find for many runs at once: ONE process-table read for all of
+// them, and each process's environment read once per process lifetime rather
+// than once per uuid per call — reads are cached by (pid, start, comm) and the
+// cache drops every process that has left the table. The result maps each valid
+// uuid that has live tagged processes to them; invalid ids are ignored. With no
+// valid uuid there is no scan at all. An unreadable environment is never ours,
+// exactly as in Find.
+func FindMany(uuids []string) (map[string][]Proc, error) {
+	want := make(map[string]string, len(uuids))
+	for _, u := range uuids {
+		if ValidUUID(u) {
+			want[Entry(u)] = u
+		}
+	}
+	if len(want) == 0 {
+		return nil, nil
+	}
+	table, err := listProcs()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]Proc{}
+	envs.Lock()
+	defer envs.Unlock()
+	envs.prune(table)
+	for pid, e := range table {
+		if e.zombie || excluded(pid) {
+			continue
+		}
+		for _, kv := range envs.tags(pid, e) {
+			if u, ok := want[kv]; ok {
+				out[u] = append(out[u], e.Proc)
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// envKey identifies one process image: a recycled pid (new start) or an exec
+// (new comm) is a new key.
+type envKey struct {
+	pid         int
+	start, comm string
+}
+
+// envSlot is one image's cached read: the Tag entries of its environment once
+// read, or how many reads have failed.
+type envSlot struct {
+	tags   []string
+	read   bool
+	misses int
+}
+
+// maxEnvMisses is how many failed or empty reads make a process "unreadable"
+// for good: another user's process, or an Apple platform binary whose
+// environment kern.procargs2 hides. A single miss is never final, because a
+// process caught in the instant around its exec may not have its environment
+// in place yet.
+const maxEnvMisses = 2
+
+// envs is FindMany's environment cache, bounded by the process table.
+var envs = &envCache{slots: map[envKey]*envSlot{}}
+
+type envCache struct {
+	sync.Mutex
+	slots map[envKey]*envSlot
+}
+
+// prune drops every slot whose process image is no longer in table.
+func (c *envCache) prune(table map[int]entry) {
+	for k := range c.slots {
+		if e, ok := table[k.pid]; !ok || e.Start != k.start || e.comm != k.comm {
+			delete(c.slots, k)
+		}
+	}
+}
+
+// tags returns the Tag entries of e's environment, reading it at most once
+// per process image (a miss is retried until maxEnvMisses).
+func (c *envCache) tags(pid int, e entry) []string {
+	k := envKey{pid: pid, start: e.Start, comm: e.comm}
+	s := c.slots[k]
+	if s == nil {
+		s = &envSlot{}
+		c.slots[k] = s
+	}
+	if s.read || s.misses >= maxEnvMisses {
+		return s.tags
+	}
+	env, err := envOf(pid)
+	if err != nil || len(env) == 0 {
+		s.misses++
+		return nil
+	}
+	prefix := Tag + "="
+	for _, kv := range env {
+		if strings.HasPrefix(kv, prefix) {
+			s.tags = append(s.tags, kv)
+		}
+	}
+	s.read = true
+	return s.tags
 }
 
 func findIn(table map[int]entry, uuid string) []Proc {

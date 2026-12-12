@@ -40,8 +40,8 @@ func listProcsOS() (map[int]entry, error) {
 // 2) is parenthesised and may itself contain spaces and parentheses, so fields
 // are counted from the LAST ')'.
 func parseStat(pid int, s string) (entry, bool) {
-	r := strings.LastIndexByte(s, ')')
-	if r < 0 {
+	l, r := strings.IndexByte(s, '('), strings.LastIndexByte(s, ')')
+	if l < 0 || r < l {
 		return entry{}, false
 	}
 	f := strings.Fields(s[r+1:])
@@ -56,6 +56,7 @@ func parseStat(pid int, s string) (entry, bool) {
 	return entry{
 		Proc:   Proc{PID: pid, PPID: ppid, Start: f[19]},
 		zombie: f[0] == "Z" || f[0] == "X",
+		comm:   s[l+1 : r],
 	}, true
 }
 
