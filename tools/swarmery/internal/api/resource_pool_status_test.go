@@ -358,3 +358,37 @@ func TestNoRunSlotOverHTTPNamesWorkers(t *testing.T) {
 // procbudget is imported for the watchdog fixture's type; keep the compiler
 // honest if fakeTreeStats ever moves.
 var _ TreeStatser = fakeTreeStats(map[string]procbudget.TreeStats{})
+
+// A refusal by the machine-pressure gate is about the HOST, not the session
+// cap: it carries no Limit, so rendering it as the cap's sentence read "the
+// daemon is already running as many agents as it is allowed to (0)" while 8
+// sessions were allowed and one was running (2026-12-12). The gate's own
+// reason must reach the operator, in `error` and as `detail`.
+func TestNoRunSlotBodyNamesMachinePressure(t *testing.T) {
+	slots := runcore.NewSlots(8)
+	slots.SetPressure(func() (bool, string, int, int) { return false, "machine busy (load 38.2/24.0)", 0, 0 })
+	_, _, err := slots.Reserve(runcore.Request{Key: runcore.SlotKey("phaserun", 4), Kind: poolcfg.KindPhase,
+		Share: runcore.Share{Workers: 1, MemMB: 100}, CountsCap: true})
+	var ns *runcore.NoSlotError
+	if !errors.As(err, &ns) {
+		t.Fatalf("err = %v, want a NoSlotError", err)
+	}
+	rec := httptest.NewRecorder()
+	writeNoRunSlot(rec, ns)
+	var b struct {
+		noRunSlotBody
+		Detail string `json:"detail"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &b); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Code != http.StatusConflict || b.Code != codeNoRunSlot || b.Resource != runcore.ResourcePressure {
+		t.Fatalf("body = %d %s, want 409 no-free-run-slot resource pressure", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(b.Error, "as many agents") || !strings.Contains(b.Error, "machine busy (load 38.2/24.0)") {
+		t.Errorf("error = %q, want the gate's reason and not the session-cap sentence", b.Error)
+	}
+	if b.Detail != "machine busy (load 38.2/24.0)" || b.Max != 8 {
+		t.Errorf("detail %q max %d, want the gate's reason and max 8", b.Detail, b.Max)
+	}
+}

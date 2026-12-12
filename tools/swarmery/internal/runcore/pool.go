@@ -40,6 +40,9 @@ const (
 	ResourceSessions = "sessions"
 	ResourceWorkers  = "workers"
 	ResourceMemory   = "memory"
+	// ResourcePressure is the machine-health gate's refusal (SetPressure): the
+	// host is too busy right now. It carries no Limit — Detail says why.
+	ResourcePressure = "pressure"
 )
 
 // KindDefault is the kind TryAcquire and Adopt record: a caller that has not yet
@@ -540,7 +543,7 @@ func (s *Slots) reserveLocked(req Request, lim Limits) (*slot, error) {
 		if ok, reason, free, want := s.pressure(); !ok {
 			e := &NoSlotError{
 				Max: lim.MaxSessions, Holders: s.snapshotLocked(),
-				Resource: "pressure", Free: free, Requested: want, Detail: reason,
+				Resource: ResourcePressure, Free: free, Requested: want, Detail: reason,
 			}
 			s.recordRefusalLocked(Refusal{
 				At: time.Now(), Key: req.Key, Kind: req.Kind,

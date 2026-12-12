@@ -199,7 +199,7 @@ const (
 // client can switch on once:
 //
 //	{"error", "code": "no-free-run-slot", "resource", "limit", "reserved",
-//	 "free", "requested", "max", "holders": [{engine, id, since, uuid, kind,
+//	 "free", "requested", "max", "detail"?, "holders": [{engine, id, since, uuid, kind,
 //	 workers, memMb}]}
 //
 // limit/reserved/free/requested are in the short resource's unit (sessions,
@@ -223,7 +223,7 @@ func writeNoRunSlot(w http.ResponseWriter, err *runcore.NoSlotError) {
 		resource, limit, reserved, requested = runcore.ResourceSessions, err.Max, len(err.Holders), 1
 		free = max(0, limit-reserved)
 	}
-	writeConflictFields(w, codeNoRunSlot, noRunSlotMessage(resource, limit, free, requested), map[string]any{
+	fields := map[string]any{
 		"holders":   holders,
 		"max":       err.Max,
 		"resource":  resource,
@@ -231,15 +231,27 @@ func writeNoRunSlot(w http.ResponseWriter, err *runcore.NoSlotError) {
 		"reserved":  reserved,
 		"free":      free,
 		"requested": requested,
-	})
+	}
+	if err.Detail != "" {
+		fields["detail"] = err.Detail
+	}
+	writeConflictFields(w, codeNoRunSlot, noRunSlotMessage(resource, limit, free, requested, err.Detail), fields)
 }
 
 // noRunSlotMessage is the refusal's sentence: which resource is short and, for
 // a pool resource, how much is free against how much was asked. Always a whole
 // sentence — a client that shows only `error` still tells the operator why.
-func noRunSlotMessage(resource string, limit, free, requested int) string {
+func noRunSlotMessage(resource string, limit, free, requested int, detail string) string {
 	const retry = " Nothing was started — retry when a run finishes."
 	switch resource {
+	case runcore.ResourcePressure:
+		// The host, not the pool: no limit to quote, and waiting for a run to
+		// finish is not the remedy — the load has to fall.
+		if detail == "" {
+			detail = "machine busy"
+		}
+		return "the machine is too busy to start another agent right now: " + detail +
+			". Nothing was started — retry when the load drops."
 	case runcore.ResourceWorkers:
 		return fmt.Sprintf("not enough test workers: the shared pool has %d free, this run asked for %d.", free, requested) + retry
 	case runcore.ResourceMemory:
