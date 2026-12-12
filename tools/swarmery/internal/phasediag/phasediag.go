@@ -261,6 +261,7 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		// The TDD columns (0142), NOT NULL with '' defaults.
 		tddMode, tddVerdict string
 		tddDecision         string
+		startPoint          sql.NullString
 	)
 	err := db.QueryRow(`
 		SELECT e.workspace_task_id, e.seq, e.name, e.doc_path, e.depends_on,
@@ -273,7 +274,8 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		                WHERE r.task_id = e.workspace_task_id),
 		       p.path,
 		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`,
-		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_verdict, ''), `+phasegate.TDDDecisionSQL+`
+		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_verdict, ''), `+phasegate.TDDDecisionSQL+`,
+		       e.run_start_point
 		  FROM epic_phases e
 		  JOIN tasks t ON t.id = e.workspace_task_id
 		  JOIN projects p ON p.id = t.project_id
@@ -282,7 +284,7 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		&total, &don, &runState, &uuid,
 		&startedAt, &endedAt, &runErr, &before, &after,
 		&verifyMode, &verdict, &vDetail, &completionReport, &lessonRecorded, &projPath,
-		&reviewHold, &legacyReview, &reviewDecision, &tddMode, &tddVerdict, &tddDecision)
+		&reviewHold, &legacyReview, &reviewDecision, &tddMode, &tddVerdict, &tddDecision, &startPoint)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Diagnosis{}, ErrPhaseNotFound
 	}
@@ -413,7 +415,7 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 	// (own-worktree), where a retry simply continues it.
 	if branchesKnown {
 		branch := branchName(phaseID)
-		exists, ahead, subjects := branchAhead(git, repoRoot, base, branch)
+		exists, ahead, subjects := ownBranchAhead(git, repoRoot, base, branch, startPoint.String)
 		ownPath := ""
 		if exists && ahead > 0 && own != nil {
 			if p, ok := own.OwnCheckoutOf(repoRoot, branch); ok {
@@ -885,6 +887,51 @@ func branchAhead(git worktree.Git, repoRoot, base, branch string) (exists bool, 
 	if err != nil {
 		return false, 0, nil
 	}
+	for _, line := range strings.Split(strings.TrimSpace(log), "\n") {
+		if s := strings.TrimSpace(line); s != "" {
+			subjects = append(subjects, s)
+		}
+	}
+	return true, n, subjects
+}
+
+// ownBranchAhead is branchAhead for the phase's OWN run branch, measured the way
+// the retry's reclaim measures it (worktree.ReclaimEmptyBranchAt): commits the
+// run's recorded start point already reaches belong to whatever the branch was
+// cut from — a dependency it was stacked on, or a base newer than the primary
+// checkout's — not to this run. Without the exclusion a failed run with no
+// commits of its own, cut from origin's tip while the local base lagged, read
+// as branch-dirty and was offered push + PR, which the host then refused for
+// having no commits (2026-12-12).
+//
+// startPoint "" or one that no longer resolves leaves the base-only count: the
+// larger number, the refusing direction — the same fallback reclaim takes.
+func ownBranchAhead(git worktree.Git, repoRoot, base, branch, startPoint string) (exists bool, ahead int, subjects []string) {
+	exists, ahead, subjects = branchAhead(git, repoRoot, base, branch)
+	if !exists || ahead == 0 || startPoint == "" {
+		return exists, ahead, subjects
+	}
+	if _, err := git.Run(repoRoot, "rev-parse", "--verify", "--quiet", startPoint+"^{commit}"); err != nil {
+		return exists, ahead, subjects
+	}
+	ref := "refs/heads/" + branch
+	out, err := git.Run(repoRoot, "rev-list", "--count", ref, "^"+base, "^"+startPoint)
+	if err != nil {
+		return exists, ahead, subjects
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(out))
+	if err != nil || n < 0 || n >= ahead {
+		return exists, ahead, subjects
+	}
+	if n == 0 {
+		return true, 0, nil
+	}
+	log, err := git.Run(repoRoot, "log", "--format=%s",
+		"--max-count="+strconv.Itoa(maxSubjects), ref, "^"+base, "^"+startPoint)
+	if err != nil {
+		return exists, ahead, subjects
+	}
+	subjects = nil
 	for _, line := range strings.Split(strings.TrimSpace(log), "\n") {
 		if s := strings.TrimSpace(line); s != "" {
 			subjects = append(subjects, s)
