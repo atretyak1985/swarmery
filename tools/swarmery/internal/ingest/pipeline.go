@@ -663,6 +663,11 @@ func (p *Pipeline) Run(ctx context.Context) error {
 		fsEvents = make(chan fsnotify.Event, 256)
 		go p.forwardEvents(watcher.Events, watcher.Errors, fsEvents)
 	}
+	// A transcript created after Backfill listed the roots but before the
+	// watches took hold sent no event and is in no recent set; on a big root
+	// that window is the whole backfill (tens of seconds). One full sweep now
+	// closes it — anything written from here on has a watch.
+	p.fullSweep(p.now())
 
 	rescanT := time.NewTicker(p.cfg.RescanInterval)
 	defer rescanT.Stop()
