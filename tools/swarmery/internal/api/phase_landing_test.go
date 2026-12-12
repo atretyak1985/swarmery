@@ -1347,3 +1347,146 @@ func TestLandPhasePRAfterClosedOpensNew(t *testing.T) {
 		t.Errorf("pr_status = %q, want the closed PR's status dropped until the new one is polled", got)
 	}
 }
+
+// ── land: a lent file swept into the branch refuses push/pr, strip clears it ──
+//
+// phase 1 ("lent docs never land"): an executor's `git add -A` run before
+// info/exclude carried the three lent lines (or a project that pre-dates this
+// fix) can still catch a lent plan document in a commit. Landing must refuse
+// to push or open a change request for such a branch — carrying that document
+// into the project's main branch is the exact incident ("bloomblum") this
+// phase exists to stop — and the "strip" action must be able to clear it
+// without going anywhere near the remote.
+
+// addLentFileToBranch commits a file under a lent path onto branch (checked
+// out temporarily, then returned to main) — the shape a run leaves behind when
+// a lent document rides a `git add -A` into a commit.
+func addLentFileToBranch(t *testing.T, repo, branch, relPath string) {
+	t.Helper()
+	gitFixture(t, repo, "checkout", "-q", branch)
+	if err := os.MkdirAll(filepath.Join(repo, filepath.Dir(relPath)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeRepoFile(t, repo, relPath, "lent\n")
+	gitFixture(t, repo, "add", relPath)
+	gitFixture(t, repo, "commit", "-qm", "oops: a lent file rode git add -A into this branch")
+	gitFixture(t, repo, "checkout", "-q", "main")
+}
+
+const landTestLentFile = ".swarmery/plan/x.md"
+
+func TestLandPhaseRefusesLentFileInDiffOnPush(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	addLentFileToBranch(t, f.repo, landTestBranch, landTestLentFile)
+	fake := useFakePhaseLand(t, phaseLandOK())
+
+	resp, body := f.land(t, `{"action":"push"}`)
+	if resp.StatusCode != http.StatusConflict || body["code"] != codeLentFilesInDiff {
+		t.Fatalf("status/code = %d/%v, want 409 %s (body %v)", resp.StatusCode, body["code"], codeLentFilesInDiff, body)
+	}
+	paths, _ := body["paths"].([]any)
+	found := false
+	for _, p := range paths {
+		if p == landTestLentFile {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("paths = %v, want it to list %s", paths, landTestLentFile)
+	}
+	if len(fake.Calls) != 0 {
+		t.Errorf("a refused push ran tools: %v", fake.Calls)
+	}
+	if got := phaseCol(t, f.db, f.phaseID, "landing_error"); !strings.Contains(got, codeLentFilesInDiff) {
+		t.Errorf("landing_error = %q, want it to carry %s", got, codeLentFilesInDiff)
+	}
+	if got := phaseCol(t, f.db, f.phaseID, "landing_state"); got != landingNone {
+		t.Errorf("landing_state = %q, want unchanged (none) on a refusal", got)
+	}
+}
+
+func TestLandPhaseRefusesLentFileInDiffOnPR(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	addLentFileToBranch(t, f.repo, landTestBranch, landTestLentFile)
+	fake := useFakePhaseLand(t, phaseLandOK())
+
+	resp, body := f.land(t, `{"action":"pr"}`)
+	if resp.StatusCode != http.StatusConflict || body["code"] != codeLentFilesInDiff {
+		t.Fatalf("status/code = %d/%v, want 409 %s (body %v)", resp.StatusCode, body["code"], codeLentFilesInDiff, body)
+	}
+	if len(fake.Calls) != 0 {
+		t.Errorf("a refused pr ran tools: %v", fake.Calls)
+	}
+}
+
+// A clean branch is never refused — only the three lent paths trip the check.
+func TestLandPhaseCleanBranchPushSucceeds(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	useFakePhaseLand(t, phaseLandOK())
+
+	resp, body := f.land(t, `{"action":"push"}`)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %v)", resp.StatusCode, body)
+	}
+}
+
+func TestLandPhaseStripRemovesLentFileThenPushSucceeds(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	addLentFileToBranch(t, f.repo, landTestBranch, landTestLentFile)
+	fake := useFakePhaseLand(t, phaseLandOK())
+
+	resp, body := f.land(t, `{"action":"strip"}`)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("strip status = %d, want 200 (body %v)", resp.StatusCode, body)
+	}
+	if body["stripped"] != true {
+		t.Errorf("stripped = %v, want true", body["stripped"])
+	}
+	if len(fake.Calls) != 0 {
+		t.Errorf("strip must never touch the remote/host; calls = %v", fake.Calls)
+	}
+	if got := phaseCol(t, f.db, f.phaseID, "landing_error"); strings.Contains(got, codeLentFilesInDiff) {
+		t.Errorf("landing_error still carries %s after a strip: %q", codeLentFilesInDiff, got)
+	}
+
+	resp2, body2 := f.land(t, `{"action":"push"}`)
+	if resp2.StatusCode != http.StatusOK {
+		t.Fatalf("push after strip = %d, want 200 (body %v)", resp2.StatusCode, body2)
+	}
+	if l := landingOf(t, body2); l["state"] != landingPushed {
+		t.Errorf("landing = %v, want pushed", l)
+	}
+	if !fake.Ran("git push -u origin " + landTestBranch) {
+		t.Errorf("branch not pushed after a successful strip; calls = %v", fake.Calls)
+	}
+}
+
+// A strip on a branch that never carried a lent file commits nothing.
+func TestLandPhaseStripOnCleanBranchIsNoop(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	fake := useFakePhaseLand(t, phaseLandOK())
+
+	resp, body := f.land(t, `{"action":"strip"}`)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("strip status = %d, want 200 (body %v)", resp.StatusCode, body)
+	}
+	if body["stripped"] != false {
+		t.Errorf("stripped = %v, want false on an already-clean branch", body["stripped"])
+	}
+	if len(fake.Calls) != 0 {
+		t.Errorf("strip must never touch the remote/host; calls = %v", fake.Calls)
+	}
+}
+
+func TestLandPhaseStripRefusesRunningPhase(t *testing.T) {
+	f := newPhaseLandingFixture(t, "running")
+	fake := useFakePhaseLand(t, phaseLandOK())
+
+	resp, body := f.land(t, `{"action":"strip"}`)
+	if resp.StatusCode != http.StatusConflict || body["code"] != codePhaseRunning {
+		t.Fatalf("status/code = %d/%v, want 409 %s", resp.StatusCode, body["code"], codePhaseRunning)
+	}
+	if len(fake.Calls) != 0 {
+		t.Errorf("a running phase ran tools: %v", fake.Calls)
+	}
+}
