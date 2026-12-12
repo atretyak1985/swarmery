@@ -44,6 +44,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/linksig"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
 // Config is one load run.
@@ -81,6 +82,10 @@ type Config struct {
 	LeaseHold      time.Duration
 	ProfileSeconds int
 	SampleEvery    time.Duration
+	// IngestSettle bounds the wait, after the writers stop, for the daemon to
+	// ingest every line written (default 45s: past one targeted rescan, so a
+	// line whose fsnotify event was dropped still counts as ingested).
+	IngestSettle time.Duration
 
 	ClaudeDir     string // real ~/.claude, read by sysscan
 	WorkspaceRoot string // real workspace root, read by wsingest
@@ -105,6 +110,9 @@ func (c *Config) Defaults() {
 	}
 	if c.ProfileSeconds == 0 {
 		c.ProfileSeconds = 60
+	}
+	if c.IngestSettle == 0 {
+		c.IngestSettle = 45 * time.Second
 	}
 	if c.SampleEvery == 0 {
 		c.SampleEvery = time.Minute
@@ -352,6 +360,18 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 	}
 	rep.SpawnsTotalPerMin = round2(tot)
 	rep.LinesWritten = sumWritten(sessions)
+	if rdb, err := store.OpenReader(sc.DBPath); err != nil {
+		rep.Notes = append(rep.Notes, "ingested lines: "+err.Error())
+	} else {
+		got, waited, err := awaitIngested(ctx, rdb, transcriptPaths(sessions), rep.LinesWritten, cfg.IngestSettle)
+		rdb.Close()
+		rep.IngestedLines = got
+		rep.Notes = append(rep.Notes, fmt.Sprintf("ingested %d of %d written line(s) %.1fs after the writers stopped",
+			got, rep.LinesWritten, waited.Seconds()))
+		if err != nil {
+			rep.Notes = append(rep.Notes, "ingested lines: "+err.Error())
+		}
+	}
 	rep.CPUTimeline = timeline
 	rep.Polls, rep.PollErrors, rep.WSMessages = r.polls.Load(), r.pollErrs.Load(), r.wsMsgs.Load()
 	rep.Leases, rep.LeaseErrors = r.leases.Load(), r.leaseErrs.Load()
@@ -724,8 +744,8 @@ func (r Report) Summary() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "sessions=%d window=%.0fs daemon cpu=%.1fs → %.1f%% of a core\n",
 		r.Sessions, r.DurationS, r.DaemonCPUSec, r.DaemonCPUPctOfCore)
-	fmt.Fprintf(&b, "spawns/min total=%.1f  sqlite=%.1f%%  gc=%.1f%%  unlabeled=%.1f%%  lines=%d\n",
-		r.SpawnsTotalPerMin, r.SQLitePct, r.GCPct, r.UnlabeledPct, r.LinesWritten)
+	fmt.Fprintf(&b, "spawns/min total=%.1f  sqlite=%.1f%%  gc=%.1f%%  unlabeled=%.1f%%  lines=%d ingested=%d\n",
+		r.SpawnsTotalPerMin, r.SQLitePct, r.GCPct, r.UnlabeledPct, r.LinesWritten, r.IngestedLines)
 	for _, k := range sortedKeys(r.SubsystemPct) {
 		fmt.Fprintf(&b, "  subsystem %-16s %6.2f%%\n", k, r.SubsystemPct[k])
 	}
