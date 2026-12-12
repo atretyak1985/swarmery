@@ -48,7 +48,7 @@ func Open(path string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	dsn := "file:" + dsnPath(path) + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	dsn := "file:" + dsnPath(path) + "?" + dsnPragmas
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
@@ -74,6 +74,21 @@ func Open(path string) (*sql.DB, error) {
 	}
 	return db, nil
 }
+
+// dsnPragmas is the pragma tail every store DSN shares (Open, OpenNoMigrate,
+// OpenReader). A DSN pragma runs on EVERY connection the pool opens, which is
+// what the per-connection settings below need.
+//
+// cache_size and mmap_size (daemon-cpu-under-load D-3): with sqlite's default
+// 2 MB page cache over a ~4 GB file, half the daemon's CPU under load was
+// pread re-reading the same pages (plan evidence/baseline.md, finding 2).
+// -32768 is 32 MB per connection (a negative cache_size counts KiB), so the
+// writer plus ReaderConns readers hold at most 160 MB of cache; mmap_size lets
+// sqlite read the first 256 MB of the file straight from the OS page cache
+// instead of copying it through pread. Mapped pages count toward the daemon's
+// RSS — expected, and shared with the OS cache rather than duplicated.
+const dsnPragmas = "_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)" +
+	"&_pragma=cache_size(-32768)&_pragma=mmap_size(268435456)"
 
 // dsnPath escapes a file path for the `file:` URI every DSN here builds. A
 // SQLite URI reads `#` as the start of a fragment and `?` as the start of the
@@ -104,7 +119,7 @@ func OpenNoMigrate(path string) (*sql.DB, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
-	dsn := "file:" + dsnPath(path) + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	dsn := "file:" + dsnPath(path) + "?" + dsnPragmas
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
@@ -136,7 +151,7 @@ func OpenReader(path string) (*sql.DB, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("open sqlite reader: %w", err)
 	}
-	dsn := "file:" + dsnPath(path) + "?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=query_only(1)"
+	dsn := "file:" + dsnPath(path) + "?" + dsnPragmas + "&_pragma=query_only(1)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite reader: %w", err)

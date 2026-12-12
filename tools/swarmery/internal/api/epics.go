@@ -442,7 +442,7 @@ type phaseResourceGrantDTO struct {
 // reservation ledger. A doc that cannot be read ("" body) shows no declaration;
 // a ledger read that fails shows no grant (logged) — advisory fields, never a
 // reason to fail the plan read.
-func (h *Handler) phaseResources(phaseID int64, body string) phaseResourcesDTO {
+func (h *Handler) phaseResources(phaseID int64, body string, grants phaseGrants) phaseResourcesDTO {
 	var out phaseResourcesDTO
 	if declared := wsingest.ParseResources(body); declared != "" {
 		out.Declared = &declared
@@ -452,16 +452,37 @@ func (h *Handler) phaseResources(phaseID int64, body string) phaseResourcesDTO {
 			out.Requested = &asked
 		}
 	}
-	g, ok, err := runcore.NewLedger(h.rdb()).ByKeyLatest(runcore.SlotKey(phaserun.Engine, phaseID), poolcfg.KindPhase)
-	if err != nil {
-		log.Printf("warning: epics: phase %d: resource grant: %v", phaseID, err)
-	} else if ok {
+	if g, ok := grants[runcore.SlotKey(phaserun.Engine, phaseID)]; ok {
 		out.Granted = &phaseResourceGrantDTO{
 			Workers: g.Share.Workers, MemMB: g.Share.MemMB, Source: g.Source,
 			AdmittedAt: g.AdmittedAt.UTC().Format(time.RFC3339),
 		}
 	}
 	return out
+}
+
+// phaseGrants is a plan's latest phase-kind resource grants keyed by slot key
+// (runcore.SlotKey(phaserun.Engine, phase id)).
+type phaseGrants map[string]runcore.Grant
+
+// planPhaseGrants reads the latest phase-kind grant of every phase in ONE
+// statement (runcore.(*Ledger).LatestByKeys), after the phase cursor is closed
+// like the other per-plan reads. It used to be one ByKeyLatest per phase: 431
+// read transactions per /api/epics poll on the live store, whose WAL read-lock
+// syscalls were ≈ 40 % of the daemon's sqlite samples after the 0151 index
+// (daemon-cpu-under-load phase 2). A failed read is logged and shows no grant —
+// an advisory field, never a reason to fail the plan read.
+func (h *Handler) planPhaseGrants(phases []epicPhaseDTO) phaseGrants {
+	keys := make([]string, 0, len(phases))
+	for _, p := range phases {
+		keys = append(keys, runcore.SlotKey(phaserun.Engine, p.ID))
+	}
+	g, err := runcore.NewLedger(h.rdb()).LatestByKeys(keys, poolcfg.KindPhase)
+	if err != nil {
+		log.Printf("warning: epics: resource grants: %v", err)
+		return phaseGrants{}
+	}
+	return g
 }
 
 // phaseForecastDTO is one stored `## Forecast` block. Every text field is
@@ -1357,6 +1378,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 	reviewDecs := h.phaseReviewDecisions(taskID)      // and again
 	stalls := h.phaseStalls(taskID, time.Now().UTC()) // and again
 	tddSuites := h.planDeclaresTDDSuites(taskID)      // and again
+	grants := h.planPhaseGrants(phases)               // and again
 
 	// Same project.json files as tddSuites, read once for the whole plan.
 	projQuality, projQualitySet := h.planProjectQuality(taskID)
@@ -1426,7 +1448,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		}
 		phases[i].GuardDecision = guards[phases[i].ID]
 		phases[i].ReviewDecision = reviewDecs[phases[i].ID]
-		phases[i].Resources = h.phaseResources(phases[i].ID, docBody)
+		phases[i].Resources = h.phaseResources(phases[i].ID, docBody, grants)
 	}
 	if rollup.Total > 0 {
 		rollup.Pct = float64(rollup.Done) / float64(rollup.Total) * 100

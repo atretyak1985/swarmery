@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -461,5 +462,75 @@ func TestLedger_ByKeyLatest(t *testing.T) {
 	}
 	if _, ok, _ := l.ByKeyLatest("phaserun:2", "phase"); ok {
 		t.Error("another key's rows leaked into phaserun:2")
+	}
+}
+
+// LatestByKeys answers exactly what ByKeyLatest(key, kind) answers, for many
+// keys in one read: the newest row of the kind per key, keys without one absent.
+func TestLedger_LatestByKeysMatchesByKeyLatest(t *testing.T) {
+	db := ledgerDB(t)
+	l := NewLedger(db)
+	if got, err := l.LatestByKeys(nil, "phase"); err != nil || len(got) != 0 {
+		t.Fatalf("no keys: %v err=%v, want empty", got, err)
+	}
+	open := func(key, kind, uuid string) Grant {
+		g := sampleGrant(key)
+		g.Kind, g.UUID = kind, uuid
+		if err := l.Open(&g); err != nil {
+			t.Fatal(err)
+		}
+		if err := l.Close(g.LedgerID, ReleaseExit); err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	open("phaserun:1", "phase", "a")
+	newest1 := open("phaserun:1", "phase", "b")
+	open("phaserun:1", "verify", "c") // newer, other kind: not the answer
+	newest2 := open("phaserun:2", "phase", "d")
+	open("phaserun:3", "verify", "e") // no phase row at all
+	open("phaserun:9", "phase", "f")  // not asked for
+
+	keys := []string{"phaserun:1", "phaserun:2", "phaserun:3", "phaserun:4"}
+	got, err := l.LatestByKeys(keys, "phase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range keys {
+		want, wantOK, err := l.ByKeyLatest(k, "phase")
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, ok := got[k]
+		if ok != wantOK || (ok && (g.LedgerID != want.LedgerID || g.UUID != want.UUID ||
+			g.Share != want.Share || !g.AdmittedAt.Equal(want.AdmittedAt) || g.Source != want.Source)) {
+			t.Errorf("%s: LatestByKeys %+v ok=%v, ByKeyLatest %+v ok=%v", k, g, ok, want, wantOK)
+		}
+	}
+	if got["phaserun:1"].LedgerID != newest1.LedgerID || got["phaserun:2"].LedgerID != newest2.LedgerID {
+		t.Errorf("want the newest phase rows %d/%d, got %+v", newest1.LedgerID, newest2.LedgerID, got)
+	}
+	if len(got) != 2 {
+		t.Errorf("want exactly phaserun:1 and phaserun:2, got %d keys: %+v", len(got), got)
+	}
+
+	// One seek per key on the 0151 index, never a scan of the ledger.
+	rows, err := db.Query(`EXPLAIN QUERY PLAN SELECT `+grantCols+` FROM session_reservations
+		WHERE kind = ? AND slot_key IN (?,?) ORDER BY id DESC`, "phase", "a", "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var plan strings.Builder
+	for rows.Next() {
+		var id, parent, notused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &notused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan.WriteString(detail + "\n")
+	}
+	if p := plan.String(); strings.Contains(p, "SCAN session_reservations") || !strings.Contains(p, "idx_session_reservations_key_kind") {
+		t.Errorf("want a SEARCH on idx_session_reservations_key_kind — plan:\n%s", p)
 	}
 }
