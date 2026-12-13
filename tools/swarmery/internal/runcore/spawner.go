@@ -168,6 +168,10 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	budget := spawnBudget(spec.Grant)
 	pin := CurrentNodePin()
 	cmd.Env = spawnEnv(os.Environ(), spec.Resolution, budget, capFilePath(), pin.Dir)
+	// The caller's own per-spawn additions (phaserun's SWARMERY_PHASE_DOC today)
+	// — after every composed layer above, so none of them can drop or shadow a
+	// value the engine deliberately set.
+	cmd.Env = append(cmd.Env, spec.ExtraEnv...)
 	// The ownership tag (D-7), composed LAST — after spawnEnv's account, scrub and
 	// session-budget layers — so nothing above can drop or replace it: every
 	// process this run starts inherits SWARMERY_RUN_SESSION=<uuid>, which is how
