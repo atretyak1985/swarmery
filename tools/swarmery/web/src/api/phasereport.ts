@@ -142,6 +142,25 @@ export async function acceptPhaseVerify(
   return (await res.json()) as { phaseId: number; verifyAcceptedAt: string; verifyAcceptReason: string };
 }
 
+/** POST …/follow-up — merged-before-verdict's own fix: move the named open
+ *  criteria (positions in the Criteria tab's own order) into a new phase that
+ *  depends on this one; this phase is marked done once it lands. A refusal
+ *  (no criteria, an unknown index) throws the server's own message. */
+export async function createPhaseFollowUp(
+  taskId: number,
+  phaseId: number,
+  body: { criteria: number[]; reason?: string },
+): Promise<{ seq: number; docPath: string; docName: string; moved: string[] }> {
+  if (MOCK) return { seq: 0, docPath: '', docName: '', moved: [] };
+  const res = await apiFetch(phasePath(taskId, phaseId, 'follow-up'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await errorText(res, t`creating the follow-up phase failed`));
+  return (await res.json()) as { seq: number; docPath: string; docName: string; moved: string[] };
+}
+
 /** "Check test-first" — POST …/phases/{id}/tdd-check: run the deterministic test-first
  *  check on a phase that carries no verdict, without a decision to answer (202). A refusal
  *  throws with the server's message (tdd-off, already-running, plan-running, …). */

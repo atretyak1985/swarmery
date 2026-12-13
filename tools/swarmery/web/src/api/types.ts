@@ -4465,7 +4465,11 @@ export type PhaseStateBlockerCode =
   | 'done'
   /** The operator skipped the phase (`Status: Skipped`): the only blocker, no
    *  action — reopen undoes it. Sent by a daemon with POST …/skip. */
-  | 'skipped';
+  | 'skipped'
+  /** The change request merged while verification was still running, never
+   *  ran, or came back FAIL (Go phasestate.CodeMergedBeforeVerdict) — params
+   *  carry `verdict` ("" | "pending" | "fail") and, when known, `prNumber`. */
+  | 'merged-before-verdict';
 
 export type PhaseStateActionId =
   | 'run'
@@ -4481,6 +4485,9 @@ export type PhaseStateActionId =
   | 'merge-pr'
   | 'close-phase'
   | 'manual-tick'
+  /** merged-before-verdict's own fix: POST …/follow-up for the named open
+   *  criteria. */
+  | 'create-follow-up'
   | 'wait';
 
 /** One dependency a `deps` blocker waits on (Go phasestate.Dep), with that
@@ -4521,7 +4528,7 @@ export interface PhaseSkipRef {
   name: string;
 }
 
-export type PhaseStateWaitCode = 'executor-running' | 'settling' | 'ci-pending' | 'status-unread';
+export type PhaseStateWaitCode = 'executor-running' | 'settling' | 'ci-pending' | 'status-unread' | 'verify-pending';
 
 /** One answer `answer-decision` offers (phasestate.Option). `label` is "" for
  *  the daemon's own guard/review options (the UI labels them); non-empty for
