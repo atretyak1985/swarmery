@@ -1412,6 +1412,9 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		// phase's own files (D-6: a lint, never an automatic allow).
 		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintOperatorUnmarked(docBody)...)
 		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintGuardOwnFiles(docBody)...)
+		// A Verify block a non-carriable command voids: the verifier runs with
+		// the bypass fallback and nothing else told the doc's author that.
+		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintVerifyBlockVoid(docBody)...)
 		// `**TDD:** on` in a project with nothing to run: said before the phase
 		// runs, because afterwards it is only a `not-applicable` chip.
 		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintTDDWithoutSuites(docBody, tddSuites)...)
