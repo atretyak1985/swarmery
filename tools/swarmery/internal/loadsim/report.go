@@ -29,6 +29,9 @@ type Report struct {
 	SQLitePct          float64            `json:"sqlitePct"`
 	GCPct              float64            `json:"gcPct"`
 	LinesWritten       int64              `json:"linesWritten"`
+	// IngestedLines is how many of LinesWritten the daemon had read (its
+	// file_offsets) once the writers stopped and the pickup lag settled.
+	IngestedLines int64 `json:"ingestedLines"`
 
 	SpawnsTotalPerMin     float64     `json:"spawnsTotalPerMin"`
 	Client                string      `json:"client,omitempty"`

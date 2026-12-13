@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
@@ -24,11 +25,18 @@ type Config struct {
 	// ~/.claude, ~/.claude-<account>, … owns its own projects/ subtree, and a
 	// single-root daemon is blind to all but one of them. A one-element list
 	// behaves exactly like the old single root.
-	ProjectsRoots  []string      // e.g. [~/.claude/projects, ~/.claude-work/projects]
-	RescanInterval time.Duration // fallback full rescan cadence (default 2s)
-	StatusInterval time.Duration // session-status ticker cadence (default 10s)
-	Thresholds     Thresholds    // active/idle windows (default 2m/30m)
-	Exclude        ExcludeList   // project path globs to skip (see exclude.go)
+	ProjectsRoots []string // e.g. [~/.claude/projects, ~/.claude-work/projects]
+	// RescanInterval is the targeted-rescan cadence (default 30s): the safety
+	// net under fsnotify re-stats only the transcripts written within
+	// Thresholds.Idle plus the ones in directories that had an fsnotify event.
+	RescanInterval time.Duration
+	// FullRescanInterval is the full-sweep cadence (default 5m): every
+	// transcript under every root is listed and stat'ed again. An fsnotify
+	// burst overflow forces one at once.
+	FullRescanInterval time.Duration
+	StatusInterval     time.Duration // session-status ticker cadence (default 10s)
+	Thresholds         Thresholds    // active/idle windows (default 2m/30m)
+	Exclude            ExcludeList   // project path globs to skip (see exclude.go)
 
 	// OnSessionTerminal fires once per status-ticker transition to
 	// 'completed', with the COUNT of the session's status='error' events —
@@ -44,9 +52,22 @@ type Config struct {
 	OnAwaitingReply func(sessionID int64)
 }
 
+// DefaultRescanInterval and DefaultFullRescanInterval are the rescan safety
+// net's cadences. fsnotify is the primary path; the net only catches what it
+// drops, so it runs rarely and narrowly: a stat of every transcript (thousands
+// on a long-lived machine) every two seconds used to be the ingest
+// subsystem's largest CPU cost.
+const (
+	DefaultRescanInterval     = 30 * time.Second
+	DefaultFullRescanInterval = 5 * time.Minute
+)
+
 func (c Config) withDefaults() Config {
 	if c.RescanInterval <= 0 {
-		c.RescanInterval = 2 * time.Second
+		c.RescanInterval = DefaultRescanInterval
+	}
+	if c.FullRescanInterval <= 0 {
+		c.FullRescanInterval = DefaultFullRescanInterval
 	}
 	if c.StatusInterval <= 0 {
 		c.StatusInterval = 10 * time.Second
@@ -107,6 +128,30 @@ type Pipeline struct {
 	state    map[string]fileState // in-memory mirror of file_offsets
 	errUntil map[string]time.Time // per-file error backoff
 	metrics  Metrics
+
+	// Seams: the clock and stat the rescan net uses, and the watcher factory
+	// (tests inject a fake clock, a counting stat, a failing watcher).
+	now        func() time.Time
+	stat       func(string) (os.FileInfo, error)
+	newWatcher func() (*fsnotify.Watcher, error)
+
+	// fullDue is raised by an fsnotify burst overflow (any goroutine); the
+	// next rescan swaps it back and runs a full sweep. overflow wakes the Run
+	// loop so that rescan happens at once rather than at the next tick.
+	fullDue  atomic.Bool
+	overflow chan struct{}
+
+	// Owned by the goroutine that runs Backfill/rescan (the Run loop): the
+	// transcripts the targeted rescan visits, the directories with an
+	// fsnotify event since the last rescan, and when the last full sweep ran.
+	recent   map[string]struct{}
+	fsDirs   map[string]struct{}
+	lastFull time.Time
+	// unwatched are directories fsnotify refused to watch (kqueue fd limits):
+	// no event will ever name them, so every targeted rescan re-lists them.
+	// rescanOnly means no watcher at all: every rescan is a full sweep.
+	unwatched  map[string]struct{}
+	rescanOnly bool
 }
 
 const errBackoff = 15 * time.Second
@@ -119,6 +164,14 @@ func NewPipeline(db *sql.DB, cfg Config, bus *Bus) *Pipeline {
 		bus:      bus,
 		state:    map[string]fileState{},
 		errUntil: map[string]time.Time{},
+
+		now:        time.Now,
+		stat:       os.Stat,
+		newWatcher: fsnotify.NewWatcher,
+		overflow:   make(chan struct{}, 1),
+		recent:     map[string]struct{}{},
+		fsDirs:     map[string]struct{}{},
+		unwatched:  map[string]struct{}{},
 	}
 }
 
@@ -248,6 +301,7 @@ func (p *Pipeline) Backfill(ctx context.Context) Metrics {
 		}
 		p.tailOne(f.path, false)
 	}
+	p.seedRecent(files)
 	m := p.Metrics()
 	log.Printf("ingest: backfill of %s done in %s — scanned=%d %s",
 		strings.Join(p.cfg.ProjectsRoots, ", "), time.Since(start).Round(time.Millisecond), len(files), m)
@@ -331,22 +385,198 @@ func (p *Pipeline) tailOne(path string, logPickup bool) {
 	}
 }
 
-// rescan is the 2s safety net: stat every discovered file and tail the ones
-// whose size or inode disagree with the cached offset state.
+// rescan is the safety net under fsnotify. Every RescanInterval it runs a
+// targeted pass over the recently written transcripts; once FullRescanInterval
+// has passed since the last full sweep — or at once after an fsnotify burst
+// overflow — it runs a full sweep of every root instead.
 func (p *Pipeline) rescan() {
+	now := p.now()
+	if p.fullDue.Swap(false) || p.rescanOnly || now.Sub(p.lastFull) >= p.cfg.FullRescanInterval {
+		p.fullSweep(now)
+		return
+	}
+	p.targetedRescan(now)
+}
+
+// fullSweep lists every transcript under every root (discover order: mains
+// before sidechains), tails the ones whose size or inode disagree with the
+// cached offset state, and rebuilds the recent set from their mtimes.
+func (p *Pipeline) fullSweep(now time.Time) {
+	cutoff := now.Add(-p.cfg.Thresholds.Idle)
+	recent := map[string]struct{}{}
 	for _, f := range p.discover() {
-		fi, err := os.Stat(f.path)
+		fi, err := p.stat(f.path)
 		if err != nil {
-			continue // vanished mid-scan — next rescan sorts it out
+			continue // vanished mid-scan — the next sweep sorts it out
 		}
-		p.mu.Lock()
-		st, ok := p.state[f.path]
-		p.mu.Unlock()
-		if ok && st.offset == fi.Size() && st.inode == inodeOf(fi) {
+		if !fi.ModTime().Before(cutoff) {
+			recent[f.path] = struct{}{}
+		}
+		if p.unchanged(f.path, fi) {
 			continue
 		}
 		p.tailOne(f.path, true)
 	}
+	p.recent = recent
+	p.fsDirs = map[string]struct{}{}
+	p.lastFull = now
+}
+
+// targetedRescan re-lists the directories that had an fsnotify event since
+// the last rescan (and the ones fsnotify could not watch), then stats only
+// the recent transcripts: the ones whose
+// mtime was within Thresholds.Idle when last seen. A transcript that has
+// aged past the window leaves the set; the next full sweep is its net.
+func (p *Pipeline) targetedRescan(now time.Time) {
+	for _, dirs := range []map[string]struct{}{p.fsDirs, p.unwatched} {
+		for dir := range dirs {
+			for _, path := range p.transcriptsIn(dir) {
+				p.recent[path] = struct{}{}
+			}
+		}
+	}
+	p.fsDirs = map[string]struct{}{}
+
+	paths := make([]string, 0, len(p.recent))
+	for path := range p.recent {
+		paths = append(paths, path)
+	}
+	// Mains before sidechains, as discover orders them: a sidechain's parent
+	// subagent_start event should exist before the sidechain is ingested.
+	sort.Slice(paths, func(i, j int) bool {
+		si, sj := isSidechainPath(paths[i]), isSidechainPath(paths[j])
+		if si != sj {
+			return !si
+		}
+		return paths[i] < paths[j]
+	})
+	cutoff := now.Add(-p.cfg.Thresholds.Idle)
+	for _, path := range paths {
+		fi, err := p.stat(path)
+		if err != nil {
+			delete(p.recent, path) // gone; a recreated file reappears via fsnotify or the full sweep
+			continue
+		}
+		if !p.unchanged(path, fi) {
+			p.tailOne(path, true)
+		}
+		if fi.ModTime().Before(cutoff) {
+			delete(p.recent, path)
+		}
+	}
+}
+
+// unchanged reports whether fi matches the cached offset state for path.
+func (p *Pipeline) unchanged(path string, fi os.FileInfo) bool {
+	p.mu.Lock()
+	st, ok := p.state[path]
+	p.mu.Unlock()
+	return ok && st.offset == fi.Size() && st.inode == inodeOf(fi)
+}
+
+// seedRecent records the transcripts a backfill just read whose mtime is
+// within the idle window, and counts the backfill as the last full sweep.
+func (p *Pipeline) seedRecent(files []scanned) {
+	now := p.now()
+	cutoff := now.Add(-p.cfg.Thresholds.Idle)
+	for _, f := range files {
+		if fi, err := p.stat(f.path); err == nil && !fi.ModTime().Before(cutoff) {
+			p.recent[f.path] = struct{}{}
+		}
+	}
+	p.lastFull = now
+}
+
+// noteFSEvent records an fsnotify event's directory for the next targeted
+// rescan, and a transcript it names joins the recent set. Called from the
+// Run loop.
+func (p *Pipeline) noteFSEvent(name string) {
+	p.fsDirs[filepath.Dir(name)] = struct{}{}
+	if root := p.rootFor(name); root != "" && isTranscriptUnder(root, name) && !p.excludedUnder(root, name) {
+		p.recent[name] = struct{}{}
+	}
+}
+
+// noteOverflow is the fsnotify burst-overflow signal: the next rescan is a
+// full sweep, and the Run loop is woken to run it now. Safe from any
+// goroutine; a burst raises it once.
+func (p *Pipeline) noteOverflow() {
+	p.fullDue.Store(true)
+	select {
+	case p.overflow <- struct{}{}:
+	default:
+	}
+}
+
+// forwardEvents moves watcher events onto the loop's bounded queue until
+// either watcher channel closes. A full queue drops the event and raises the
+// overflow signal: the full sweep it triggers covers whatever was dropped.
+func (p *Pipeline) forwardEvents(events <-chan fsnotify.Event, errs <-chan error, out chan<- fsnotify.Event) {
+	for {
+		select {
+		case ev, ok := <-events:
+			if !ok {
+				return
+			}
+			select {
+			case out <- ev:
+			default:
+				p.noteOverflow()
+			}
+		case werr, ok := <-errs:
+			if !ok {
+				return
+			}
+			// fsnotify.ErrEventOverflow is the kernel's own queue overflowing:
+			// events are lost the same way, so the same full sweep answers it.
+			if errors.Is(werr, fsnotify.ErrEventOverflow) {
+				p.noteOverflow()
+			}
+			log.Printf("warn: ingest: fsnotify: %v", werr)
+		}
+	}
+}
+
+// transcriptsIn lists the transcripts directly inside dir (the layout
+// discover globs: <root>/<project>/*.jsonl and
+// <root>/<project>/<session>/subagents/agent-*.jsonl), excluded projects
+// dropped.
+func (p *Pipeline) transcriptsIn(dir string) []string {
+	root := p.rootFor(dir)
+	if root == "" {
+		return nil
+	}
+	matches, _ := filepath.Glob(filepath.Join(dir, "*.jsonl"))
+	out := matches[:0]
+	for _, m := range matches {
+		if isTranscriptUnder(root, m) && !p.excludedUnder(root, m) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// isTranscriptUnder reports whether path is a transcript in discover's layout
+// below root.
+func isTranscriptUnder(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	if err != nil || !strings.HasSuffix(rel, ".jsonl") {
+		return false
+	}
+	parts := strings.Split(rel, string(filepath.Separator))
+	switch len(parts) {
+	case 2:
+		return parts[0] != ".."
+	case 4:
+		return parts[0] != ".." && parts[2] == "subagents" && strings.HasPrefix(parts[3], "agent-")
+	}
+	return false
+}
+
+// isSidechainPath reports whether path is a subagent transcript
+// (…/subagents/agent-*.jsonl).
+func isSidechainPath(path string) bool {
+	return filepath.Base(filepath.Dir(path)) == "subagents" && strings.HasPrefix(filepath.Base(path), "agent-")
 }
 
 // recomputeStatuses ages sessions (active→idle→completed), emits
@@ -403,7 +633,9 @@ func (p *Pipeline) recomputeStatuses() {
 
 // Run executes the pipeline until ctx is done: initial backfill, then
 // fsnotify watches (best-effort; macOS kqueue needs per-directory watches and
-// can hit fd limits on big roots) with the periodic rescan as the safety net.
+// can hit fd limits on big roots) with the periodic rescan as the safety net:
+// a targeted pass every RescanInterval, a full sweep every FullRescanInterval
+// and right after an event overflow.
 func (p *Pipeline) Run(ctx context.Context) error {
 	// A configured root that is not on THIS machine is logged and skipped, not
 	// fatal: a roots list is shared across machines (dotfiles, launchd plists)
@@ -421,32 +653,15 @@ func (p *Pipeline) Run(ctx context.Context) error {
 	// fsnotify is a latency optimization; on any setup failure the pipeline
 	// silently degrades to rescan-only operation.
 	var fsEvents chan fsnotify.Event
-	watcher, err := fsnotify.NewWatcher()
+	watcher, err := p.newWatcher()
 	if err != nil {
 		log.Printf("warn: ingest: fsnotify unavailable (%v) — rescan-only mode", err)
+		p.rescanOnly = true
 	} else {
 		defer watcher.Close()
 		p.addWatchTree(watcher)
 		fsEvents = make(chan fsnotify.Event, 256)
-		go func() {
-			for {
-				select {
-				case ev, ok := <-watcher.Events:
-					if !ok {
-						return
-					}
-					select {
-					case fsEvents <- ev:
-					default: // burst overflow — rescan covers it
-					}
-				case werr, ok := <-watcher.Errors:
-					if !ok {
-						return
-					}
-					log.Printf("warn: ingest: fsnotify: %v", werr)
-				}
-			}
-		}()
+		go p.forwardEvents(watcher.Events, watcher.Errors, fsEvents)
 	}
 
 	rescanT := time.NewTicker(p.cfg.RescanInterval)
@@ -467,9 +682,13 @@ func (p *Pipeline) Run(ctx context.Context) error {
 			return ctx.Err()
 
 		case ev := <-fsEvents:
+			p.noteFSEvent(ev.Name)
 			if ev.Op.Has(fsnotify.Create) {
 				if fi, err := os.Stat(ev.Name); err == nil && fi.IsDir() {
 					p.watchDir(watcher, ev.Name)
+					// Files created before the watch took hold sent no event:
+					// the next targeted rescan lists the new directory itself.
+					p.fsDirs[ev.Name] = struct{}{}
 					continue
 				}
 			}
@@ -485,6 +704,10 @@ func (p *Pipeline) Run(ctx context.Context) error {
 			}
 
 		case <-rescanT.C:
+			p.rescan()
+
+		case <-p.overflow:
+			log.Printf("ingest: fsnotify overflow — full rescan sweep now")
 			p.rescan()
 
 		case <-statusT.C:
@@ -527,7 +750,10 @@ func (p *Pipeline) addWatchTree(w *fsnotify.Watcher) {
 func (p *Pipeline) watchDir(w *fsnotify.Watcher, dir string) {
 	if err := w.Add(dir); err != nil {
 		log.Printf("warn: ingest: watch %s: %v (rescan covers it)", dir, err)
+		p.unwatched[dir] = struct{}{}
+		return
 	}
+	delete(p.unwatched, dir)
 }
 
 func shortPath(path, root string) string {

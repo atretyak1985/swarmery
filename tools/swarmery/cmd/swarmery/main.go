@@ -281,7 +281,7 @@ func usage() {
   swarmery ingest   [--db <path>] <file.jsonl>
   swarmery backfill [--db <path>] [--projects-root <dir>] [--rebuild-text]
   swarmery serve    [--db <path>] [--port <n>] [--bind <addr>] [--projects-root <dir>]
-                    [--rescan <dur>] [--status-tick <dur>] [--approval-timeout <dur>]
+                    [--rescan <dur>] [--full-rescan <dur>] [--status-tick <dur>] [--approval-timeout <dur>]
                     [--active-window <dur>] [--idle-window <dur>] [--no-ingest]
                     [--exclude-projects <globs>]  (default '/tmp/*,/private/tmp/*')
                     [--answer-delivery <updated-input|deny-message>]
@@ -597,7 +597,10 @@ func pipelineFlagsWithRoots(fs *flag.FlagSet, roots []string) *ingest.Config {
 		"Claude Code projects root(s) to ingest — comma-separated, repeatable "+
 			"(env: SWARMERY_PROJECTS_ROOTS, 'auto' = every ~/.claude*/projects; "+
 			"legacy singular: SWARMERY_PROJECTS_ROOT)")
-	fs.DurationVar(&cfg.RescanInterval, "rescan", 2*time.Second, "fallback rescan interval")
+	fs.DurationVar(&cfg.RescanInterval, "rescan", ingest.DefaultRescanInterval,
+		"targeted fallback rescan interval (recently written transcripts only)")
+	fs.DurationVar(&cfg.FullRescanInterval, "full-rescan", ingest.DefaultFullRescanInterval,
+		"full fallback rescan interval (every transcript under every root)")
 	fs.DurationVar(&cfg.StatusInterval, "status-tick", 10*time.Second, "session-status recompute interval")
 	fs.DurationVar(&cfg.Thresholds.Active, "active-window", 2*time.Minute, "session considered active within this window")
 	fs.DurationVar(&cfg.Thresholds.Idle, "idle-window", 30*time.Minute, "session considered idle within this window")
@@ -2123,8 +2126,8 @@ func cmdServe(args []string) error {
 				log.Printf("error: ingest pipeline stopped: %v", err)
 			}
 		})
-		log.Printf("swarmery ingest pipeline watching %s (rescan %s)",
-			strings.Join(cfg.ProjectsRoots, ", "), cfg.RescanInterval)
+		log.Printf("swarmery ingest pipeline watching %s (rescan %s, full %s)",
+			strings.Join(cfg.ProjectsRoots, ", "), cfg.RescanInterval, cfg.FullRescanInterval)
 
 		// phase 3.5: workspaces — read-only periodic scan of the agent-work.sh
 		// workspace repo (tasks + task↔session links). Missing root is not
