@@ -128,10 +128,10 @@ type Input struct {
 	VerifyVerdict string
 	// VerifyAccepted is epic_phases.verify_accepted_at IS NOT NULL: the operator
 	// accepted an inconclusive verdict (POST …/verify/accept) — the route a
-	// landed phase is sent to, since it can no longer be re-verified. Only
-	// DependencySatisfied reads it: an accepted inconclusive verdict releases the
-	// phase's dependents, while Check (what is recorded as complete) still shows
-	// the verdict as unconfirmed.
+	// landed phase is sent to, since it can no longer be re-verified. An
+	// accepted inconclusive verdict counts as settled everywhere: it releases
+	// the phase's dependents and Check records the phase complete. It never
+	// answers a missing verdict or a FAIL.
 	VerifyAccepted bool
 	// LegacyDone marks a legacy activated board task that reached done/archived.
 	// Those predate acceptance-criteria counting and prove completion by their
@@ -533,6 +533,13 @@ func Check(in Input) Result {
 					") and carries no verdict — the grade never landed, so the ticked criteria are unconfirmed; "+
 					"the daemon grades a recently finished run on its own within 10 minutes, or run it now with \"Verify again\"")
 		case VerdictInconclusive:
+			// An operator-accepted inconclusive verdict is closed: the phase
+			// landed (it can no longer be re-verified) and the operator
+			// recorded why the work stands. Holding it as unverified hid the
+			// phase's landed state and report forever (bloomblum 13.12.2026).
+			if in.VerifyAccepted {
+				break
+			}
 			verificationUnmet = true
 			reasons = append(reasons,
 				"verification could not conclude, so the ticked criteria are unconfirmed — "+

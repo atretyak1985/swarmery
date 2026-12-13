@@ -262,6 +262,7 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		tddMode, tddVerdict string
 		tddDecision         string
 		startPoint          sql.NullString
+		verifyAccepted      bool
 	)
 	err := db.QueryRow(`
 		SELECT e.workspace_task_id, e.seq, e.name, e.doc_path, e.depends_on,
@@ -275,7 +276,7 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		       p.path,
 		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`,
 		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_verdict, ''), `+phasegate.TDDDecisionSQL+`,
-		       e.run_start_point
+		       e.run_start_point, e.verify_accepted_at IS NOT NULL
 		  FROM epic_phases e
 		  JOIN tasks t ON t.id = e.workspace_task_id
 		  JOIN projects p ON p.id = t.project_id
@@ -284,7 +285,7 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		&total, &don, &runState, &uuid,
 		&startedAt, &endedAt, &runErr, &before, &after,
 		&verifyMode, &verdict, &vDetail, &completionReport, &lessonRecorded, &projPath,
-		&reviewHold, &legacyReview, &reviewDecision, &tddMode, &tddVerdict, &tddDecision, &startPoint)
+		&reviewHold, &legacyReview, &reviewDecision, &tddMode, &tddVerdict, &tddDecision, &startPoint, &verifyAccepted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Diagnosis{}, ErrPhaseNotFound
 	}
@@ -530,6 +531,7 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 		CriteriaTotal:    total,
 		VerifyMode:       verifyMode.String,
 		VerifyVerdict:    verdict.String,
+		VerifyAccepted:   verifyAccepted,
 		CompletionReport: completionReport.String,
 		Ran:              endedAt.Valid,
 		Dispatched:       startedAt.Valid,

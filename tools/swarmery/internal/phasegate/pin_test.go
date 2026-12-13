@@ -43,10 +43,10 @@ package phasegate
 // decision is named in the hold. Read only where the check is owed (TDDOwed), so
 // a phase that never opted in is untouched.
 //
-// VerifyAccepted (2026-12-12) likewise touches only DependencySatisfied. A
-// landed phase can no longer be re-verified (the daemon answers 409 "landed —
-// accept the verdict instead"), so an accepted inconclusive verdict releases
-// its dependents; Check still reads the phase as unverified.
+// VerifyAccepted (2026-12-12): a landed phase can no longer be re-verified (the
+// daemon answers 409 "landed — accept the verdict instead"), so an accepted
+// inconclusive verdict releases its dependents and, since 2026-12-13, Check
+// records the phase complete as well.
 
 var _ = Input{
 	CriteriaDone:       0,
