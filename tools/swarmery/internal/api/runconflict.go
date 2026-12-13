@@ -164,6 +164,15 @@ const (
 	// (push to a fork, open the change request against upstream) is reserved and
 	// not implemented, so landing refuses rather than pushing to the wrong remote.
 	codeForkUnsupported = "fork-workflow-unsupported"
+	// codeLentFilesInDiff (phase 1, lent-docs-never-land): the run branch's diff
+	// against its base still carries a file under one of worktree.LentExcludeLines
+	// — a plan document, report or guard log that was only ever LENT into the run
+	// worktree (never tracked on purpose) but rode a `git add -A` into a commit
+	// anyway. Landing refuses to push or open a change request for it: carrying a
+	// lent document into the project's default branch is the exact incident this
+	// phase exists to stop. The body's `paths` names every offending file; action
+	// "strip" removes them from the branch without touching the remote.
+	codeLentFilesInDiff = "lent-files-in-diff"
 	// codePhaseMerged: a "return" for a phase whose change request is already
 	// merged. Its work is in the base branch; sending it back would continue a
 	// branch nothing will land again — the follow-up belongs in a new phase.
@@ -191,6 +200,11 @@ const (
 	codeProviderUnknown     = "provider-unknown"
 	codePushFailed          = "push-failed"
 	codeChangeRequestFailed = "change-request-failed"
+	// codeStripFailed: action "strip" (codeLentFilesInDiff's remedy) could not
+	// remove the lent files from the run branch — a local git failure only (it
+	// never reaches the network), so unlike the codes above it carries no stage
+	// already reached.
+	codeStripFailed = "strip-failed"
 )
 
 // writeNoRunSlot renders a refused admission: a retriable 409 that names the

@@ -51,6 +51,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/credstore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/providers"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
@@ -77,6 +78,11 @@ const (
 	landActionPush   = "push"
 	landActionPR     = "pr"
 	landActionReturn = "return" // send the phase back to its agent with feedback
+	// landActionStrip (phase 1, lent-docs-never-land): remove whatever a lent
+	// path carries on the run branch's tip, committing the removal LOCALLY —
+	// never a push, a PR or a merge, so it is not a [LAND] step itself. The
+	// remedy for a codeLentFilesInDiff refusal.
+	landActionStrip = "strip"
 )
 
 // landingDTO is a phase's landing lifecycle (camelCase, mirrored in
@@ -508,8 +514,8 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := strings.TrimSpace(body.Action)
-	if action != landActionPush && action != landActionPR && action != landActionReturn {
-		writeClientErr(w, http.StatusBadRequest, `unknown action: choose "push", "pr" or "return"`)
+	if action != landActionPush && action != landActionPR && action != landActionReturn && action != landActionStrip {
+		writeClientErr(w, http.StatusBadRequest, `unknown action: choose "push", "pr", "strip" or "return"`)
 		return
 	}
 	feedback := strings.TrimSpace(body.Feedback)
@@ -568,6 +574,10 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if action == landActionStrip {
+		h.stripPhaseLentFiles(w, t, repoDir)
+		return
+	}
 	cfg := repoprovider.LoadConfig(t.ProjectPath)
 	if cfg.ForkRemote != "" {
 		writeConflict(w, codeForkUnsupported,
@@ -617,6 +627,13 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 			"the run branch "+branch+" is the base branch, so landing would push straight onto it. "+
 				"Set swarmery.vcs.allowPushToBase=true in .claude/settings.local.json to allow it.",
 			map[string]any{"branch": branch, "base": base.Name})
+		return
+	}
+	if lent, err := lentFilesInDiff(repoDir, base.Name, branch); err != nil {
+		writeErr(w, err)
+		return
+	} else if len(lent) > 0 {
+		h.refuseLentFilesInDiff(w, t, base.Name, lent)
 		return
 	}
 
@@ -743,6 +760,115 @@ func (h *Handler) refuseGoneRunBranch(w http.ResponseWriter, r *http.Request, t 
 			"the phase is counted as landed (its work reached the base another way)",
 		map[string]any{"branch": t.RunBranch, "landing": landing})
 	return true
+}
+
+// lentFilesInDiff lists the files branch carries on top of base whose path is
+// one of worktree.LentExcludeLines (phase 1, lent-docs-never-land) — a plan
+// document, report or guard log that was only ever LENT into a run worktree,
+// never tracked on purpose, but rode a `git add -A` into a commit anyway.
+// Narrower than the whole .swarmery/ directory on purpose: a project that
+// tracks something else under there is left alone (see the phase doc's Risks
+// section).
+func lentFilesInDiff(repoDir, base, branch string) ([]string, error) {
+	out, stderr, err := gitReview(repoDir, "diff", "--name-only", base+"..."+branch, "--")
+	if err != nil {
+		return nil, fmt.Errorf("git diff --name-only %s..%s: %w: %s", base, branch, err, gitReason(stderr, err))
+	}
+	var lent []string
+	for _, name := range strings.Split(strings.TrimSpace(out), "\n") {
+		if name != "" && worktree.IsLentPath(name) {
+			lent = append(lent, name)
+		}
+	}
+	return lent, nil
+}
+
+// refuseLentFilesInDiff answers a push/pr (or a strip that did not clear the
+// branch) with 409 lent-files-in-diff, naming every offending path and
+// stamping the phase's landing_error so the project's landing surface can show
+// it without the operator re-running the check.
+func (h *Handler) refuseLentFilesInDiff(w http.ResponseWriter, t landingTarget, base string, lent []string) {
+	list := strings.Join(lent, ", ")
+	if _, err := h.DB.Exec(`UPDATE epic_phases SET landing_error = ? WHERE id = ?`,
+		codeLentFilesInDiff+": "+list, t.PhaseID); err == nil {
+		publishPlanUpdated(t.TaskID)
+	}
+	writeConflictFields(w, codeLentFilesInDiff,
+		"the diff between "+base+" and "+t.RunBranch+" still carries files that were only lent into the run worktree, "+
+			"never tracked on purpose: "+list+". Use action \"strip\" to remove them from this branch, then land again.",
+		map[string]any{"paths": lent})
+}
+
+// stripPhaseLentFiles — action "strip": removes whatever worktree.IsLentPath
+// matches on the run branch's tip (stripLentFiles), committing the removal
+// LOCALLY, then re-runs the SAME check push/pr uses so the response is honest
+// about whether the branch is clean now. Never pushes, opens a change request
+// or touches the remote — only [LAND] steps do that.
+func (h *Handler) stripPhaseLentFiles(w http.ResponseWriter, t landingTarget, repoDir string) {
+	stripped, err := stripLentFiles(repoDir, t.RunBranch)
+	if err != nil {
+		writeLandingUnprocessable(w, codeStripFailed, "could not strip the lent files",
+			"the lent files were not removed from "+t.RunBranch+". Remove them by hand in a checkout of that branch:\n"+
+				"git rm --cached -r --ignore-unmatch .swarmery && git commit -m \"chore: drop lent swarmery files\"",
+			landDetail(err))
+		return
+	}
+	base := resolveLandingBase(context.Background(), landExec, repoDir, repoprovider.LoadConfig(t.ProjectPath), t.RunStartPoint)
+	lent, err := lentFilesInDiff(repoDir, base.Name, t.RunBranch)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if len(lent) > 0 {
+		h.refuseLentFilesInDiff(w, t, base.Name, lent)
+		return
+	}
+	if _, err := h.DB.Exec(`UPDATE epic_phases SET landing_error = NULL WHERE id = ? AND landing_error LIKE ?`,
+		t.PhaseID, codeLentFilesInDiff+"%"); err != nil {
+		writeErr(w, err)
+		return
+	}
+	publishPlanUpdated(t.TaskID)
+	landing, err := h.phaseLanding(t.PhaseID)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{
+		"branch": t.RunBranch, "stripped": stripped, "action": landActionStrip, "landing": landing,
+	}, nil)
+}
+
+// stripLentFiles removes everything git tracks under .swarmery/ from branch's
+// tip, committing the removal with "chore: drop lent swarmery files" — through
+// a throwaway linked worktree (git worktree add/remove) so it works whether or
+// not branch happens to be checked out anywhere; landing's own review reads a
+// run branch that is NOT checked out (reviewRepo's own shape), and a phase's
+// run worktree may already be reclaimed by the time landing runs. Reports
+// whether anything was actually removed — a branch that never carried a lent
+// path commits nothing.
+func stripLentFiles(repoDir, branch string) (bool, error) {
+	tmp, err := os.MkdirTemp("", "swarmery-strip-*")
+	if err != nil {
+		return false, fmt.Errorf("create scratch dir: %w", err)
+	}
+	defer os.RemoveAll(tmp)
+	wt := filepath.Join(tmp, "wt")
+	if _, stderr, err := gitReview(repoDir, "worktree", "add", "--quiet", wt, branch); err != nil {
+		return false, fmt.Errorf("git worktree add %s: %w: %s", branch, err, gitReason(stderr, err))
+	}
+	defer gitReview(repoDir, "worktree", "remove", "--force", wt)
+
+	if _, stderr, err := gitReview(wt, "rm", "--cached", "-r", "--ignore-unmatch", ".swarmery"); err != nil {
+		return false, fmt.Errorf("git rm --cached: %w: %s", err, gitReason(stderr, err))
+	}
+	if _, _, err := gitReview(wt, "diff", "--cached", "--quiet"); err == nil {
+		return false, nil // nothing staged: this branch carried no lent path
+	}
+	if _, stderr, err := gitReview(wt, "commit", "-m", "chore: drop lent swarmery files"); err != nil {
+		return false, fmt.Errorf("git commit: %w: %s", err, gitReason(stderr, err))
+	}
+	return true, nil
 }
 
 // landFailureHints are the stage-specific sentences of a land 422.
