@@ -36,6 +36,7 @@ func listProcsOS() (map[int]entry, error) {
 				Start: fmt.Sprintf("%d.%06d", st.Sec, st.Usec),
 			},
 			zombie: kp.Proc.P_stat == sZomb,
+			comm:   commOf(kp.Proc.P_comm[:]),
 		}
 	}
 	return out, nil
@@ -99,4 +100,12 @@ func parseProcArgs2(buf []byte) ([]string, error) {
 		rest = rest[j+1:]
 	}
 	return env, nil
+}
+
+// commOf is p_comm up to its NUL.
+func commOf(b []byte) string {
+	if i := bytes.IndexByte(b, 0); i >= 0 {
+		b = b[:i]
+	}
+	return string(b)
 }
