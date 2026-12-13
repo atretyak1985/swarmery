@@ -347,11 +347,26 @@ func TestReviewDecisionOpenHolds(t *testing.T) {
 // D-3: the dependency gate counts only what a run can close. Open [MANUAL] hand
 // checks do not hold a dependent back; an open [LAND] (the merge) does; and the
 // verification and review conditions are Check's own, unchanged.
-func TestCheckKeepsAcceptedInconclusiveUnverified(t *testing.T) {
+func TestCheckAcceptedInconclusiveIsComplete(t *testing.T) {
 	in := Input{CriteriaDone: 3, CriteriaTotal: 3, VerifyMode: "normal", Dispatched: true,
 		VerifyVerdict: VerdictInconclusive, VerifyAccepted: true}
+	if got := Check(in).State; got != StateComplete {
+		t.Fatalf("Check state = %v, want %v: an accepted inconclusive verdict is settled", got, StateComplete)
+	}
+	in.VerifyAccepted = false
 	if got := Check(in).State; got != StateUnverified {
-		t.Fatalf("Check state = %v, want %v: acceptance only releases dependents", got, StateUnverified)
+		t.Fatalf("Check state = %v, want %v without acceptance", got, StateUnverified)
+	}
+	// Acceptance never answers a missing verdict.
+	in = Input{CriteriaDone: 3, CriteriaTotal: 3, VerifyMode: "normal", Dispatched: true, VerifyAccepted: true}
+	if got := Check(in).State; got != StateUnverified {
+		t.Fatalf("Check state = %v, want %v: no verdict stays unverified", got, StateUnverified)
+	}
+	// An accepted verdict still owes the report where one is owed.
+	in = Input{CriteriaDone: 3, CriteriaTotal: 3, VerifyMode: "normal", Dispatched: true, Ran: true,
+		ClosureRequired: true, VerifyVerdict: VerdictInconclusive, VerifyAccepted: true}
+	if got := Check(in).State; got != StateUnreported {
+		t.Fatalf("Check state = %v, want %v: the report is still owed", got, StateUnreported)
 	}
 }
 

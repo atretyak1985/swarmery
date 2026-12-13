@@ -298,7 +298,8 @@ func (h *Handler) phasesAllComplete(taskID int64) (bool, error) {
 		       e.run_started_at IS NOT NULL,
 		       COALESCE(bt.board_column,''), bt.archived_at IS NOT NULL,
 		       `+phasegate.ReviewHoldSQL+`, e.legacy_review, `+phasegate.ReviewDecisionSQL+`,
-		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_verdict, ''), `+phasegate.TDDDecisionSQL+`
+		       COALESCE(e.tdd_mode, 'off'), COALESCE(e.tdd_verdict, ''), `+phasegate.TDDDecisionSQL+`,
+		       e.verify_accepted_at IS NOT NULL
 		  FROM epic_phases e
 		  LEFT JOIN tasks bt ON bt.id = e.activated_board_task_id
 		 WHERE e.workspace_task_id = ?`, taskID)
@@ -320,9 +321,10 @@ func (h *Handler) phasesAllComplete(taskID int64) (bool, error) {
 			reviewDecision      string
 			tddMode, tddVerdict string
 			tddDecision         string
+			verifyAccepted      bool
 		)
 		if err := rows.Scan(&done, &total, &verifyMode, &verdict, &report, &ran, &dispatched, &boardCol, &archived,
-			&reviewHold, &legacyReview, &reviewDecision, &tddMode, &tddVerdict, &tddDecision); err != nil {
+			&reviewHold, &legacyReview, &reviewDecision, &tddMode, &tddVerdict, &tddDecision, &verifyAccepted); err != nil {
 			return false, err
 		}
 		in := phasegate.Input{
@@ -330,6 +332,7 @@ func (h *Handler) phasesAllComplete(taskID int64) (bool, error) {
 			CriteriaTotal:    total,
 			VerifyMode:       verifyMode,
 			VerifyVerdict:    verdict,
+			VerifyAccepted:   verifyAccepted,
 			LegacyDone:       boardCol == "done" || archived,
 			CompletionReport: report,
 			Ran:              ran,

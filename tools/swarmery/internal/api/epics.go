@@ -1306,6 +1306,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			CriteriaTotal:    p.CheckboxesTotal,
 			VerifyMode:       p.VerifyMode,
 			VerifyVerdict:    verifyVerdict.String,
+			VerifyAccepted:   verifyAcceptedAt.Valid,
 			LegacyDone:       boardCol.String == "done" || (p.BoardTaskID != nil && p.ActivatedAt != nil && boardCol.String == "archived"),
 			CompletionReport: completion.String,
 			Ran:              runEndedAt.Valid,
