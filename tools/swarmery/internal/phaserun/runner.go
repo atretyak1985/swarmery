@@ -116,6 +116,17 @@ type RunSpec struct {
 	// continuation alike. nil — a service with no Requests seam — keeps the
 	// landed per-spawn budget.
 	Grant *runcore.Grant
+
+	// PhaseDocRel is this run's own lent phase doc, relative to the worktree
+	// root — worktree.LendPlanDoc's own return value, which the service already
+	// computes (docRel) before building this spec. The runner puts it on
+	// SWARMERY_PHASE_DOC so plugins/core/hooks/phase-guard.sh can scope its
+	// protected paths to THIS run's doc instead of scanning every *.md under
+	// the plan directory, which blocked a run on a doc a checkpoint commit left
+	// tracked from an unrelated, possibly finished phase (phase 2 — phase-guard
+	// reads only the run's own doc). "" (a lend failure, or any RunSpec that
+	// never sets it) omits the flag — see phaseDocEnv below.
+	PhaseDocRel string
 }
 
 // Run is the outcome of a completed phase-run process.
@@ -144,6 +155,12 @@ const (
 	timeoutEnv = "SWARMERY_PHASERUN_TIMEOUT"
 	permEnv    = "SWARMERY_PHASERUN_PERMISSION_MODE"
 )
+
+// phaseDocEnv carries RunSpec.PhaseDocRel to the child. Not a knob an operator
+// sets — the daemon fills it on every spawn — but named beside the knobs above
+// because it is the other half of the SAME seam: an env var the run env
+// composes on top of runcore's spawn.
+const phaseDocEnv = "SWARMERY_PHASE_DOC"
 
 // DefaultEffort pins how hard a phase run thinks when neither the request nor
 // the phase doc nor SWARMERY_PHASERUN_EFFORT says otherwise. A phase is real
@@ -219,6 +236,11 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		tailBytes = runcore.StderrTailBytes
 	}
 
+	var extraEnv []string
+	if d := strings.TrimSpace(spec.PhaseDocRel); d != "" {
+		extraEnv = append(extraEnv, phaseDocEnv+"="+d)
+	}
+
 	res, err := runcore.ClaudeRunner{Engine: "phaserun"}.Start(ctx, runcore.Spec{
 		Prompt:      spec.Prompt,
 		SessionUUID: spec.SessionUUID,
@@ -246,6 +268,8 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		StdoutTailBytes: tailBytes,
 		// The admission grant: the session budget (env + watchdog) it fixed.
 		Grant: spec.Grant,
+		// SWARMERY_PHASE_DOC, only when the service resolved a lent doc path.
+		ExtraEnv: extraEnv,
 		// Bin left nil: runcore resolves through claudebin by default (launchd's
 		// minimal PATH omits npm/homebrew, so a bare lookup would miss).
 	})
