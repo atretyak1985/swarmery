@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
@@ -153,5 +154,30 @@ func TestPhaseDecisionStartRefusalCodes(t *testing.T) {
 		if code != tc.code || msg == "" || msg == codeLowQuota {
 			t.Errorf("%v → (%q, %q), want code %q with a sentence", tc.err, code, msg, tc.code)
 		}
+	}
+}
+
+// allow-add-to-scope on a stop that named no paths: 400 allow-needs-paths
+// without `paths`, the guard widened with them.
+func TestPhaseDecisionAllowNeedsPaths(t *testing.T) {
+	payload := `{"hasGuard":true,"protectedPaths":["**/*_test.go"],` +
+		`"stop":{"trigger":"protected-path","reason":"the new test file does not exist yet",` +
+		`"options":[{"id":"allow-add-to-scope","label":"Allow"},{"id":"skip","label":"Skip"}]}}`
+	f, _ := rerunFixture(t, []string{"allow-add-to-scope", "skip"}, payload)
+	if err := os.WriteFile(f.docPath, []byte("# Phase 1 — Schema\n\n## Acceptance criteria\n- [ ] a\n\n## Guard\n\n"+
+		"```yaml\nkind: guard\nprotected_paths:\n  - \"**/*_test.go\"\nstop_if:\n  - protected path\n```\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, body := f.answer(t, `{"option":"allow-add-to-scope"}`)
+	if code != http.StatusBadRequest || !strings.Contains(body, `"code":"allow-needs-paths"`) {
+		t.Fatalf("no paths: %d %s, want 400 allow-needs-paths", code, body)
+	}
+	code, body = f.answer(t, `{"option":"allow-add-to-scope","paths":["docs/**"]}`)
+	if code != http.StatusBadRequest {
+		t.Fatalf("path outside the guard: %d %s, want 400", code, body)
+	}
+	code, body = f.answer(t, `{"option":"allow-add-to-scope","paths":["pkg/new/**/*_test.go"]}`)
+	if code != http.StatusOK {
+		t.Fatalf("with paths: %d %s, want 200", code, body)
 	}
 }
