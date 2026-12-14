@@ -12,6 +12,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 )
 
 // PhaseDocLint is one thing wrong with a phase doc's header. Code is stable
@@ -335,6 +336,43 @@ func LintPlanQuality(md string, level quality.Level) []ForecastLint {
 		return []ForecastLint{}
 	}
 	return append(LintCriteriaVague(md), LintOutOfScope(md)...)
+}
+
+// LintVerifyBlockVoidCode: the doc's `Verify:` block is voided by a command a
+// prefix rule cannot carry (verify.VoidReason) — the verifier runs it with the
+// bypass fallback instead of a least-privilege allow-list, and nothing told the
+// doc's author that happened.
+const LintVerifyBlockVoidCode = "verify-block-void"
+
+// verifyCommandMaxLen is how much of the offending command's text the lint
+// message quotes.
+const verifyCommandMaxLen = 120
+
+// LintVerifyBlockVoid reports the one command (verify.FirstVoidCommand) that
+// voids the doc's Verify block, naming the command text (truncated to
+// verifyCommandMaxLen) and the character verify.VoidReason blamed. nil when the
+// doc declares no block, the block lists nothing, every command is carriable,
+// or the Completion Report is already filled (history, as LintPhaseDoc treats
+// it). Advice only, on the forecast channel like every other doclint finding —
+// nothing here refuses an ingest or a run. Pure; unit-tested.
+func LintVerifyBlockVoid(md string) []ForecastLint {
+	out := []ForecastLint{}
+	if ParseCompletionReport(md) != "" {
+		return out
+	}
+	cmd, char, found := verify.FirstVoidCommand(md)
+	if !found {
+		return out
+	}
+	if len(cmd) > verifyCommandMaxLen {
+		cmd = cmd[:verifyCommandMaxLen]
+	}
+	return append(out, ForecastLint{
+		Code: LintVerifyBlockVoidCode,
+		Message: fmt.Sprintf("the Verify block is voided: `%s` cannot be carried by a prefix rule (%q) — "+
+			"the verifier falls back to bypassPermissions for this phase instead of a least-privilege allow-list; "+
+			"rewrite the command as one plain invocation (no %q, no compound shape) or accept the fallback", cmd, char, char),
+	})
 }
 
 // LintReportDecisionsMissing: the Completion Report is filled but carries no

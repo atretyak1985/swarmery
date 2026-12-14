@@ -1345,6 +1345,10 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		// The admission grant: the session budget fixed at the reservation above.
 		// Continuations copy the spec, so a resumed session keeps it too.
 		Grant: grant,
+		// The SAME path just lent above, so phase-guard.sh can scope itself to
+		// this run's own doc (phase 2). "" when the lend failed — the runner
+		// then omits the flag and the hook falls back to its pre-phase-2 scan.
+		PhaseDocRel: docRel,
 	}
 	if spec.SettingsFile != "" {
 		log.Printf("phaserun: phase=%d inheriting project settings %s (worktree is a checkout of %s)",

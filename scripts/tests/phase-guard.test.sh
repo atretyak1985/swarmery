@@ -23,6 +23,10 @@ READ_GREP_MSG="read it with Read/Grep, changes to it are outside this phase's sc
 # The hook also walks up from $CLAUDE_PROJECT_DIR; a session running this suite
 # may export one that points at a real run root. Every case sets its own.
 unset CLAUDE_PROJECT_DIR
+# Likewise SWARMERY_PHASE_DOC: a session running this suite INSIDE a phase run
+# (this one, once phase 2 is deployed) would otherwise leak its own doc into
+# every case below that does not set the variable itself.
+unset SWARMERY_PHASE_DOC
 
 pass=0
 fail=0
@@ -352,6 +356,47 @@ printf '# P\n\n```yaml\nkind: guard\nprotected_paths:\n  - "**/*_test.go"\nstop_
 expect 0 "allow: an allowed protected file is editable"       "$A" Edit "$A/pkg/trap_test.go"
 expect 2 "allow: another file under the same glob still blocks" "$A" Edit "$A/trap_test.go" "$READ_GREP_MSG"
 expect 2 "allow: never exempts an implicit glob"               "$A" Bash "echo x > .swarmery/guard.log" "implicit"
+
+# ── SWARMERY_PHASE_DOC: the hook reads only the run's own doc ────
+# Two phase docs lent into one root: ok.md (this run's own doc) and a FOREIGN
+# doc protecting a path ok.md does not.
+OWN=$(mkroot phasedoc-own ok.md)
+mkdir -p "$OWN/other"
+: > "$OWN/other/secret.go"
+printf '# Foreign\n\n```yaml\nkind: guard\nprotected_paths:\n  - "other/secret.go"\nstop_if: [x]\n```\n' > "$OWN/.swarmery/plan/foreign.md"
+ERR=$(payload "$OWN" Edit "$OWN/other/secret.go" | SWARMERY_PHASE_DOC=".swarmery/plan/ok.md" "$HOOK" 2>&1 >/dev/null); RC=$?
+if [ "$RC" -eq 0 ]; then ok "SWARMERY_PHASE_DOC: a path protected only by a foreign doc is allowed"
+else bad "SWARMERY_PHASE_DOC foreign-only path: rc=$RC ($ERR)"; fi
+ERR=$(payload "$OWN" Edit "$OWN/pkg/trap_test.go" | SWARMERY_PHASE_DOC=".swarmery/plan/ok.md" "$HOOK" 2>&1 >/dev/null); RC=$?
+if [ "$RC" -eq 2 ] && [[ "$ERR" == *"$READ_GREP_MSG"* ]]; then ok "SWARMERY_PHASE_DOC: a path protected by the own doc is still refused"
+else bad "SWARMERY_PHASE_DOC own path: rc=$RC ($ERR)"; fi
+ERR=$(payload "$OWN" Edit "$OWN/pkg/trap_test.go" | SWARMERY_PHASE_DOC="$OWN/.swarmery/plan/ok.md" "$HOOK" 2>&1 >/dev/null); RC=$?
+if [ "$RC" -eq 2 ]; then ok "SWARMERY_PHASE_DOC: an absolute path to the own doc is honoured too"
+else bad "SWARMERY_PHASE_DOC absolute path: rc=$RC ($ERR)"; fi
+ERR=$(payload "$OWN" Edit "$OWN/pkg/trap_test.go" | SWARMERY_PHASE_DOC=".swarmery/plan/foreign.md" "$HOOK" 2>&1 >/dev/null); RC=$?
+if [ "$RC" -eq 0 ]; then ok "SWARMERY_PHASE_DOC: naming the foreign doc drops ok.md's own protection"
+else bad "SWARMERY_PHASE_DOC named-foreign: rc=$RC ($ERR)"; fi
+ERR=$(payload "$OWN" Edit "$OWN/other/secret.go" | SWARMERY_PHASE_DOC="../ok.md" "$HOOK" 2>&1 >/dev/null); RC=$?
+if [ "$RC" -eq 2 ]; then ok "SWARMERY_PHASE_DOC: a value containing .. is rejected outright (falls back to scanning)"
+else bad "SWARMERY_PHASE_DOC traversal: rc=$RC ($ERR)"; fi
+
+# ── unset SWARMERY_PHASE_DOC: a TRACKED doc guards nothing, untracked still does ──
+TR=$(mkroot phasedoc-tracked -)
+mkdir -p "$TR/.swarmery/plan"
+cp "$FIX/ok.md" "$TR/.swarmery/plan/tracked.md"
+printf '# Untracked foreign\n\n```yaml\nkind: guard\nprotected_paths:\n  - "untracked-only.go"\nstop_if: [x]\n```\n' > "$TR/.swarmery/plan/untracked.md"
+: > "$TR/untracked-only.go"
+(cd "$TR" && git init -q && git -c user.email=t@t.t -c user.name=t add .swarmery/plan/tracked.md \
+  && git -c user.email=t@t.t -c user.name=t commit -q -m tracked) >/dev/null 2>&1
+ERR=$(payload "$TR" Edit "$TR/pkg/trap_test.go" | "$HOOK" 2>&1 >/dev/null); RC=$?
+if [ "$RC" -eq 0 ]; then ok "no SWARMERY_PHASE_DOC: a TRACKED doc guards nothing"
+else bad "tracked doc still guarding: rc=$RC ($ERR)"; fi
+ERR=$(payload "$TR" Edit "$TR/untracked-only.go" | "$HOOK" 2>&1 >/dev/null); RC=$?
+if [ "$RC" -eq 2 ] && [[ "$ERR" == *"$READ_GREP_MSG"* ]]; then ok "no SWARMERY_PHASE_DOC: an untracked doc still guards"
+else bad "untracked doc not guarding: rc=$RC ($ERR)"; fi
+ERR=$(payload "$TR" Bash "cat .swarmery/plan/tracked.md" | "$HOOK" 2>&1 >/dev/null); RC=$?
+if [ "$RC" -eq 2 ] && [[ "$ERR" == *"Read/Grep"* ]]; then ok "no SWARMERY_PHASE_DOC: the guard's own implicit globs still cover a tracked doc"
+else bad "implicit glob on tracked doc: rc=$RC ($ERR)"; fi
 
 # ── speed: a long heredoc stays far inside the 5 s hook timeout ───
 big="cat > /tmp/out.txt <<'EOF'"$'\n'

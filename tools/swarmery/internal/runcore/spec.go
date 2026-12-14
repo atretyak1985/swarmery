@@ -98,6 +98,14 @@ type Spec struct {
 	// today; it exists so a sixth frontend does not have to reopen Args.
 	ExtraArgs []string
 
+	// ExtraEnv is appended to cmd.Env verbatim, after spawnEnv's account, token
+	// scrub, budget and node-pin layers — one or more "KEY=VALUE" entries this
+	// package does not interpret. phaserun uses it for SWARMERY_PHASE_DOC (see
+	// RunSpec.PhaseDocRel): the engine owns what the variable means, runcore
+	// only owns getting it to the child. Nil adds nothing, so a Spec that never
+	// sets it spawns byte-identical to before this field existed.
+	ExtraEnv []string
+
 	// CaptureStdout keeps the child's FULL stdout in Result.Output. Only verify
 	// wants it — the verdict lives in the transcript. Everyone else ingests the
 	// transcript out of band and must leave stdout discarded.

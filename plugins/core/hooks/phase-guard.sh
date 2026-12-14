@@ -137,7 +137,7 @@ case "$tool" in
   *) exit 0 ;;
 esac
 
-# ── The protected globs: the guard's own inputs, then every doc's block ──
+# ── The protected globs: the guard's own inputs, then the selected doc(s) ──
 # kinds[i] says where globs[i] came from; it is the guard.log reason.
 globs=(".swarmery/plan/**" ".swarmery/guard.log" ".swarmery/plan" ".swarmery")
 kinds=("implicit" "implicit" "implicit" "implicit")
@@ -147,11 +147,13 @@ allows=()
 # shellcheck source=lib/guard-parse.sh
 . "$HOOK_DIR/lib/guard-parse.sh"
 
-for doc in "$root/.swarmery/plan"/*.md; do
-  [ -f "$doc" ] || continue
-  # The plan summary is written by the run (see _plan_summary_write_ok), so it
-  # is never a source of guard rules — an `allow:` in it would open the guard.
-  [ "${doc##*/}" = "SUMMARY.md" ] && continue
+# process_doc <doc path> — fold one phase doc's guard block into globs/kinds/
+# allows, or block every call outright when its guard cannot be read. The SAME
+# body the loop below always ran, now shared between the "own doc only" path
+# and the "every untracked doc" fallback so the two selection strategies stay
+# byte-identical in what they do with a doc once picked.
+process_doc() {
+  local doc="$1" out rc g what
   out=$(guard_parse "$doc")
   rc=$?
   case "$rc" in
@@ -177,7 +179,61 @@ for doc in "$root/.swarmery/plan"/*.md; do
         "phase-guard: every Edit, Write and Bash call is blocked until the planner fixes it; read files with Read/Grep (see .swarmery/plan/)"
       ;;
   esac
-done
+}
+
+# own_doc — the run's OWN lent phase doc, resolved from SWARMERY_PHASE_DOC (set
+# by the daemon on every phase run to worktree.LendPlanDoc's own return value).
+# Set only when the variable names a real, non-symlinked file directly under
+# .swarmery/plan/ (never ".." — that is rejected outright, before any
+# filesystem check, so a value that merely LOOKS like it escapes the root never
+# gets as far as a stat). Anything else — unset, blank, a symlink, a path
+# outside .swarmery/plan/, a typo — leaves own_doc empty and the loop below
+# falls back to its pre-phase-2 behaviour, minus every doc a checkpoint commit
+# has since tracked (see the loop's own comment). That fallback, not a hard
+# block, is deliberate: an executor that cleared its own env must not thereby
+# turn the guard off.
+own_doc=""
+phase_doc_raw="${SWARMERY_PHASE_DOC:-}"
+case "$phase_doc_raw" in
+  *..*) phase_doc_raw="" ;;
+esac
+if [ -n "$phase_doc_raw" ]; then
+  case "$phase_doc_raw" in
+    /*) phase_doc_cand="$phase_doc_raw" ;;
+    *) phase_doc_cand="$root/$phase_doc_raw" ;;
+  esac
+  if [ -f "$phase_doc_cand" ] && [ ! -L "$phase_doc_cand" ]; then
+    case "$phase_doc_cand" in
+      "$root"/.swarmery/plan/*)
+        [ "${phase_doc_cand##*/}" = "SUMMARY.md" ] || own_doc="$phase_doc_cand"
+        ;;
+    esac
+  fi
+fi
+
+if [ -n "$own_doc" ]; then
+  process_doc "$own_doc"
+else
+  for doc in "$root/.swarmery/plan"/*.md; do
+    [ -f "$doc" ] || continue
+    # The plan summary is written by the run (see _plan_summary_write_ok), so
+    # it is never a source of guard rules — an `allow:` in it would open the
+    # guard.
+    [ "${doc##*/}" = "SUMMARY.md" ] && continue
+    # No SWARMERY_PHASE_DOC (or an unusable one): every OTHER phase run's doc
+    # still lands here on a shared checkout, so a doc a checkpoint commit has
+    # since made TRACKED is skipped — it belongs to a finished or foreign run,
+    # not this session — while an untracked (freshly lent, or hand-authored)
+    # doc still guards exactly as before. One `git ls-files` per doc, only on
+    # this path: a session with no .swarmery/plan/ at all never pays for it
+    # (the early exit above), and a run that DID get its own doc selected never
+    # reaches this branch at all.
+    if git -C "$root" ls-files --error-unmatch -- "${doc#"$root"/}" >/dev/null 2>&1; then
+      continue
+    fi
+    process_doc "$doc"
+  done
+fi
 
 # ── Path arithmetic (no forks: a heredoc can carry hundreds of tokens) ──
 

@@ -35,11 +35,27 @@ var bulletLine = regexp.MustCompile(`^(?:[-*]|\d+[.)])\s+(.+)$`)
 // not one invocation. One unusable command voids the whole block on purpose —
 // a list that silently missed a check would turn that check into a denial.
 func ParseVerifyCommands(doc string) (cmds []string, ok bool) {
+	for _, cmd := range verifyBlockCommands(doc) {
+		if !carriable(cmd) {
+			return nil, false
+		}
+		cmds = append(cmds, cmd)
+	}
+	return cmds, len(cmds) > 0
+}
+
+// verifyBlockCommands returns the raw command text of every bullet in the
+// doc's first Verify block, in order, stripped of a wrapping pair of
+// backticks — before carriable is asked about any of them. The one block scan
+// both ParseVerifyCommands and FirstVoidCommand read, so they can never find a
+// different block.
+func verifyBlockCommands(doc string) []string {
 	lines := strings.Split(doc, "\n")
 	for i, raw := range lines {
 		if !verifyHeading.MatchString(strings.TrimSpace(raw)) {
 			continue
 		}
+		var cmds []string
 		for _, next := range lines[i+1:] {
 			line := strings.TrimSpace(next)
 			if line == "" {
@@ -56,14 +72,26 @@ func ParseVerifyCommands(doc string) (cmds []string, ok bool) {
 			if len(cmd) >= 2 && strings.HasPrefix(cmd, "`") && strings.HasSuffix(cmd, "`") {
 				cmd = strings.TrimSpace(cmd[1 : len(cmd)-1])
 			}
-			if !carriable(cmd) {
-				return nil, false
-			}
 			cmds = append(cmds, cmd)
 		}
-		return cmds, len(cmds) > 0
+		return cmds
 	}
-	return nil, false
+	return nil
+}
+
+// FirstVoidCommand returns the first command in doc's first Verify block that
+// VoidReason voids, together with the offending char, and found=true. found is
+// false when the doc declares no block, the block lists nothing, or every
+// command is carriable — the same three cases ParseVerifyCommands treats as "no
+// usable block" (a doc with no block or an empty one is not voided; it simply
+// has nothing to run).
+func FirstVoidCommand(doc string) (cmd, char string, found bool) {
+	for _, c := range verifyBlockCommands(doc) {
+		if ch, void := VoidReason(c); void {
+			return c, ch, true
+		}
+	}
+	return "", "", false
 }
 
 // envPrefix matches a leading `NAME=value` assignment (`FOO=1 make test`).
@@ -83,16 +111,44 @@ var envPrefix = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 // `xargs `, `exec `, `nice `, `command `), which put a different program in
 // front of the declared check.
 func carriable(cmd string) bool {
-	if cmd == "" || strings.ContainsAny(cmd, ",()`\n;|&<>") || strings.Contains(cmd, "$(") ||
-		strings.HasSuffix(cmd, `\`) {
+	if cmd == "" {
 		return false
+	}
+	_, void := VoidReason(cmd)
+	return !void
+}
+
+// voidChars are the individual characters that break the comma-joined
+// --allowedTools value or signal a multi-line/compound shape on their own
+// (a backtick, a newline, the pipe/redirect/control operators).
+const voidChars = ",()`\n;|&<>"
+
+// VoidReason reports why cmd cannot be carried by one `Bash(<cmd>*)` prefix
+// rule: the first offending character or prefix found, in the same order
+// carriable checked them before this split, so the two can never disagree. ok
+// is false (char is "") for a carriable command AND for the empty string —
+// cmd == "" has no offending character to name; carriable refuses it directly.
+func VoidReason(cmd string) (char string, ok bool) {
+	for _, c := range voidChars {
+		if strings.ContainsRune(cmd, c) {
+			return string(c), true
+		}
+	}
+	if strings.Contains(cmd, "$(") {
+		return "$(", true
+	}
+	if strings.HasSuffix(cmd, `\`) {
+		return `\`, true
 	}
 	for _, p := range wrapperPrefixes {
 		if strings.HasPrefix(cmd, p) {
-			return false
+			return strings.TrimSpace(p), true
 		}
 	}
-	return !envPrefix.MatchString(cmd)
+	if envPrefix.MatchString(cmd) {
+		return "=", true
+	}
+	return "", false
 }
 
 // wrapperPrefixes are the leading words that make a line not one plain

@@ -556,6 +556,27 @@ func TestStart_SpecResolutionReachesChildEnv(t *testing.T) {
 	}
 }
 
+// TestStart_ExtraEnvReachesChildEnv is phase 2's daemon-side pin: Spec.ExtraEnv
+// is the generic seam phaserun uses to put SWARMERY_PHASE_DOC on the child
+// without runcore having to know what that variable means. Every entry must
+// reach the real spawned process, appended on top of everything spawnEnv and
+// the account/budget composition already add.
+func TestStart_ExtraEnvReachesChildEnv(t *testing.T) {
+	res, err := ClaudeRunner{Engine: "test"}.Start(context.Background(), Spec{
+		Prompt: "p", SessionUUID: "u-extra-env", Cwd: t.TempDir(),
+		ExtraEnv:      []string{"SWARMERY_PHASE_DOC=.swarmery/plan/phase-2-guard-own-doc.md"},
+		Bin:           fakeBin(t, `printf '%s\n' "${SWARMERY_PHASE_DOC:-ABSENT}"`+"\n"),
+		Timeout:       30 * time.Second,
+		CaptureStdout: true,
+	})
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if got := strings.TrimSpace(res.Output); got != ".swarmery/plan/phase-2-guard-own-doc.md" {
+		t.Errorf("child saw SWARMERY_PHASE_DOC=%q, want the ExtraEnv value", got)
+	}
+}
+
 // budgetKeys are the ONLY entries spawnEnv may add on top of the account
 // composition and the token scrub.
 var budgetKeys = []string{TestBudgetEnv, goFlagsEnv, CPUCapEnv, nodeOptionsEnv, SessionMemEnv, CmdTimeoutEnv}
