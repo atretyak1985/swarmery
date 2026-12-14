@@ -226,6 +226,28 @@ describe('planUpdatedAt / planBranch', () => {
   });
 });
 
+// phasesLanded feeds the plan header's "N of M phases landed" count and the
+// rollup; it must count a merged phase whose inconclusive verdict the operator
+// accepted the same way it counts a plain pass — and must NOT count one still
+// unaccepted (bloomblum 13.12.2026).
+describe('phasesLanded', () => {
+  const merged = (completionState: EpicPhase['completionState']): EpicPhase =>
+    phase({ completionState, landing: { state: 'merged', prNumber: 42 } as EpicPhase['landing'] });
+
+  it('counts a merged phase with an accepted inconclusive verdict as landed', () => {
+    const epic1 = epic({ phases: [merged('complete')] });
+    expect(phasesLanded(epic1, computeResolvedSeqs(epic1.phases))).toBe(1);
+  });
+  it('counts a merged phase with a pass verdict as landed', () => {
+    const epic1 = epic({ phases: [merged('complete')] });
+    expect(phasesLanded(epic1, computeResolvedSeqs(epic1.phases))).toBe(1);
+  });
+  it('does not count a merged phase whose inconclusive verdict nobody accepted', () => {
+    const epic1 = epic({ phases: [merged('unverified')] });
+    expect(phasesLanded(epic1, computeResolvedSeqs(epic1.phases))).toBe(0);
+  });
+});
+
 describe('planGlyph', () => {
   const needs = phase({ checkboxesDone: 2, checkboxesTotal: 3, manualOpen: 1 });
   const running = phase({ runState: 'running' });

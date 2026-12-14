@@ -98,6 +98,22 @@ describe('phaseNote', () => {
     expect(note(merged, [], '', null)).toBe('landed · #311');
     expect(note(done)).toBe('landed');
   });
+  it('reads a merged phase with an accepted inconclusive verdict as landed, same as a pass', () => {
+    const acceptedInconclusive = {
+      ...phase({ completionState: 'complete', checkboxesDone: 3 }),
+      landing: { state: 'merged', prNumber: 77 } as EpicPhase['landing'],
+    };
+    expect(stage(acceptedInconclusive)).toBe('landed');
+    expect(note(acceptedInconclusive)).toBe('landed · PR #77');
+  });
+  it('keeps a merged phase with an unaccepted inconclusive verdict off the landed stage', () => {
+    const unaccepted = {
+      ...phase({ completionState: 'unverified', checkboxesDone: 3, verifyVerdict: 'inconclusive' }),
+      landing: { state: 'merged', prNumber: 77 } as EpicPhase['landing'],
+    } as unknown as EpicPhase;
+    expect(stage(unaccepted)).not.toBe('landed');
+    expect(note(unaccepted)).toBe('verification could not conclude');
+  });
   it('counts how often a phase came back', () => {
     const once = { ...done, reopens: [{}] } as unknown as EpicPhase;
     const twice = { ...done, reopens: [{}, {}] } as unknown as EpicPhase;

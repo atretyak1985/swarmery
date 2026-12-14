@@ -49,6 +49,18 @@ type Facts struct {
 
 	VerifyVerdict string
 	VerifyDetail  string
+	// VerifyAccepted is epic_phases.verify_accepted_at IS NOT NULL: the operator
+	// accepted an inconclusive verdict without a re-grade (POST …/verify/accept
+	// — the route a landed phase is sent to, since it can no longer be
+	// re-verified). Mirrors phasegate.Input.VerifyAccepted (#940); this is the
+	// same acceptance, read for a different consumer (this phase's own state,
+	// not the plan-wide completion gate).
+	VerifyAccepted bool
+	// VerifyAcceptedAt is epic_phases.verify_accepted_at, "" when never accepted.
+	VerifyAcceptedAt string
+	// VerifyAcceptReason is the operator's own reason text for POST
+	// …/verify/accept, "" when absent.
+	VerifyAcceptReason string
 	// VerifyMode is the doc's `**Verify:**` opt-in (off | normal | strict), "" when
 	// absent — the same normalisation phasegate.Input.VerifyMode reads. Needed to
 	// tell a phase that never asked to be graded apart from one whose grade is
@@ -287,8 +299,9 @@ func ExpandDeps(db *sql.DB, f Facts) (Facts, error) {
 func loadFacts(db *sql.DB, phaseID int64) (Facts, error) {
 	f := Facts{PhaseID: phaseID}
 	var (
-		runUUID  string
-		prStatus sql.NullString
+		runUUID          string
+		prStatus         sql.NullString
+		verifyAcceptedAt sql.NullString
 	)
 	err := db.QueryRow(`
 		SELECT e.workspace_task_id, e.doc_path, COALESCE(e.doc_status, ''), COALESCE(e.run_state, ''),
@@ -297,14 +310,16 @@ func loadFacts(db *sql.DB, phaseID int64) (Facts, error) {
 		       e.checkboxes_total, e.checkboxes_done,
 		       COALESCE(e.criteria_land_open, 0), COALESCE(e.criteria_manual_open, 0),
 		       COALESCE(e.landing_state, 'none'), COALESCE(e.pr_url, ''), COALESCE(e.pr_number, 0), e.pr_status,
-		       COALESCE(e.verify_verdict, ''), COALESCE(e.verify_detail, ''), COALESCE(e.verify_mode, '')
+		       COALESCE(e.verify_verdict, ''), COALESCE(e.verify_detail, ''), COALESCE(e.verify_mode, ''),
+		       e.verify_accepted_at, COALESCE(e.verify_accept_reason, '')
 		  FROM epic_phases e
 		 WHERE e.id = ?`, phaseID).Scan(
 		&f.TaskID, &f.DocPath, &f.DocStatus, &f.RunState,
 		&f.RunBranch, &runUUID, &f.RunStartedAt, &f.RunEndedAt,
 		&f.CriteriaTotal, &f.CriteriaDone, &f.LandOpen, &f.ManualOpen,
 		&f.LandingState, &f.PRURL, &f.PRNumber, &prStatus,
-		&f.VerifyVerdict, &f.VerifyDetail, &f.VerifyMode)
+		&f.VerifyVerdict, &f.VerifyDetail, &f.VerifyMode,
+		&verifyAcceptedAt, &f.VerifyAcceptReason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Facts{}, ErrPhaseNotFound
 	}
@@ -313,6 +328,8 @@ func loadFacts(db *sql.DB, phaseID int64) (Facts, error) {
 	}
 	f.InFlight = f.RunState == "running"
 	f.ExecutorInFlight = f.InFlight
+	f.VerifyAccepted = verifyAcceptedAt.Valid
+	f.VerifyAcceptedAt = verifyAcceptedAt.String
 	if prStatus.Valid {
 		var st repoprovider.ChangeStatus
 		if json.Unmarshal([]byte(prStatus.String), &st) == nil {

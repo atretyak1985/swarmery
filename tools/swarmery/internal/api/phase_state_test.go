@@ -140,6 +140,25 @@ func TestPhaseState_GET200Shape(t *testing.T) {
 	}
 }
 
+// TestPhaseState_ChecksCarryVerifyAcceptance: an accepted inconclusive verdict
+// (bloomblum 13.12.2026) must show up in GET …/state's checks, not just in the
+// plan list's completion gate — the operator's reason for accepting it lives
+// nowhere else a client can read it from.
+func TestPhaseState_ChecksCarryVerifyAcceptance(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	f.landOnly(t)
+	if _, err := f.db.Exec(`UPDATE epic_phases SET verify_mode = 'normal', verify_verdict = 'inconclusive',
+		verify_accepted_at = '2026-12-13T09:00:00Z', verify_accept_reason = 'env flaky' WHERE id = ?`, f.phaseID); err != nil {
+		t.Fatal(err)
+	}
+	_, body := f.state(t, f.phaseID)
+	checks, _ := body["checks"].(map[string]any)
+	if checks["verifyVerdict"] != "inconclusive" || checks["verifyAcceptedAt"] != "2026-12-13T09:00:00Z" ||
+		checks["verifyAcceptReason"] != "env flaky" {
+		t.Errorf("checks = %v", checks)
+	}
+}
+
 func TestPhaseState_GET404(t *testing.T) {
 	f := newPhaseLandingFixture(t, "done")
 	if resp, body := f.state(t, 99999); resp.StatusCode != http.StatusNotFound {
