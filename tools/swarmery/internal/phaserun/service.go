@@ -1490,6 +1490,9 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// The guard check before the review: the reviewer's prompt opens with what
 		// it found, and a run that touched protected paths raises its decision
 		// whatever it reported (D25 — no kill mid-run, the decision comes after).
+		// The run branch follows the executor's commits (AD-5) before anything
+		// reads it: the guard diff, the review, the verifier and landing.
+		s.branchDriftStage(phaseID, info, spec.SessionUUID, acq)
 		guard := s.guardStage(phaseID, info, acq.StartPoint, acq.Path)
 		// An agent-declared stop (a blocked run's `kind: stop` block) becomes its
 		// decision right after the guard check, so a protected-path stop and the
