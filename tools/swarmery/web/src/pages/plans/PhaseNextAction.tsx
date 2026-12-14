@@ -473,7 +473,8 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
           <button
             type="button"
             data-primary="action"
-            disabled={runDisabled}
+            disabled={runDisabled || phase.operatorOnly === true}
+            title={phase.operatorOnly === true ? phase.operatorOnlyReason : undefined}
             onClick={(e) => {
               e.stopPropagation();
               onRun();

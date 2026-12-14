@@ -4689,6 +4689,11 @@ export interface EpicPhase {
    *  criteria are ALL manual is refused a run (409 `manual-only`) and listed in
    *  Needs you. Still inside checkboxesTotal. */
   manualOpen: number;
+  /** Every open criterion is the operator's ([MANUAL], [LAND] or worded like a
+   *  screenshot): a run is refused (409 `operator-only`), so Run is disabled
+   *  with `operatorOnlyReason` — the refusal's own message. */
+  operatorOnly?: boolean;
+  operatorOnlyReason?: string;
   /** The phase doc's own `Status:` header marker (normalized); null when the
    * doc carries none. Lets an executor flag "working on this now" before the
    * first checkbox tick. */

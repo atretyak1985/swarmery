@@ -95,6 +95,25 @@ func (e *ManualOnlyError) Error() string {
 
 func (e *ManualOnlyError) Is(target error) bool { return target == ErrManualOnly }
 
+// ErrOperatorOnly: every open criterion of the phase is the operator's —
+// [MANUAL], [LAND] or operator-worded (a screenshot, an API key) — and at least
+// one is an unmarked operator-worded one (AD-6). A headless run can close none
+// of them (409 operator-only). Returned as an *OperatorOnlyError.
+var ErrOperatorOnly = errors.New("only operator criteria are open")
+
+// OperatorOnlyError lists the open criteria, marker kept.
+type OperatorOnlyError struct {
+	Criteria []string
+}
+
+func (e *OperatorOnlyError) Error() string {
+	return "every open criterion of this phase is the operator's, so a headless run can close none of them: " +
+		strings.Join(e.Criteria, "; ") +
+		" — do them yourself and tick them, or reword a criterion an agent can close"
+}
+
+func (e *OperatorOnlyError) Is(target error) bool { return target == ErrOperatorOnly }
+
 // ErrNotYetEarliest: the phase doc declares an `Earliest:` date that has not
 // come yet (409 not-yet-earliest). Returned as a *NotYetEarliestError, which
 // errors.Is-matches this sentinel.
@@ -1795,7 +1814,8 @@ func criteriaInDoc(docPath string) (criteria, bool) {
 // admitDocGates refuses a start the phase doc itself says cannot succeed now:
 // *NotYetEarliestError while the doc's `Earliest:` date is in the future, and
 // *ManualOnlyError when no open criterion is the executor's and at least one is
-// [MANUAL]. A RETURNED run skips the manual-only gate: the operator's feedback is
+// [MANUAL], and *OperatorOnlyError when every open criterion is the operator's
+// (wsingest.OperatorOnlyOpen). A RETURNED run skips both gates: the operator's feedback is
 // the work that run is for, whatever the checkboxes say.
 //
 // now is read only when the doc declares a date, so an ungated doc costs no
@@ -1811,6 +1831,9 @@ func admitDocGates(doc string, returned bool, now func() time.Time) error {
 	}
 	if c := wsingest.CountCriteria(doc); c.ManualOpen > 0 && len(wsingest.UntickedExecutable(doc)) == 0 {
 		return &ManualOnlyError{ManualOpen: c.ManualOpen}
+	}
+	if open, ok := wsingest.OperatorOnlyOpen(doc); ok {
+		return &OperatorOnlyError{Criteria: open}
 	}
 	return nil
 }

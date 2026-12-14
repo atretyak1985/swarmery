@@ -230,6 +230,7 @@ func writePhaseStartRefusal(w http.ResponseWriter, err error) {
 	var docEffortErr *phaserun.DocEffortError
 	var docResourcesErr *phaserun.DocResourcesError
 	var manualOnlyErr *phaserun.ManualOnlyError
+	var operatorOnlyErr *phaserun.OperatorOnlyError
 	var earliestErr *phaserun.NotYetEarliestError
 	var decisionErr *phaserun.DecisionUndecidedError
 	// Start wraps the reclaim/acquire failures (fmt.Errorf("reclaim run branch:
@@ -293,6 +294,11 @@ func writePhaseStartRefusal(w http.ResponseWriter, err error) {
 			"detail":    decisionErr.Detail,
 			"holds":     holds,
 			"hint":      hintDecisionUndecided,
+		})
+	case errors.As(err, &operatorOnlyErr):
+		writeConflictFields(w, codeOperatorCriteriaOnly, operatorOnlyErr.Error(), map[string]any{
+			"criteria": operatorOnlyErr.Criteria,
+			"hint":     hintOperatorOnly,
 		})
 	case errors.As(err, &manualOnlyErr):
 		writeConflictFields(w, codeManualOnly, manualOnlyErr.Error(), map[string]any{

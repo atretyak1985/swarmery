@@ -39,6 +39,44 @@ var operatorRe = regexp.MustCompile(`(?i)(?:paid|billable|API key|credential|к�
 // money, access, eyes or material (operatorRe). Pure.
 func OperatorWorded(text string) bool { return operatorRe.MatchString(text) }
 
+// IsOperatorCriterion reports whether a criterion's label (as the doc writes
+// it, marker included) is the operator's to close: a `[MANUAL]` or `[LAND]`
+// marker, or operator wording (OperatorWorded: a screenshot, money, access,
+// material only the operator supplies). Pure.
+func IsOperatorCriterion(text string) bool {
+	return criterionClass(text) != "" || OperatorWorded(text)
+}
+
+// OperatorOnlyOpen reports a phase whose open criteria a headless run cannot
+// close (AD-6): at least one is open, every open one is IsOperatorCriterion,
+// and at least one of them is operator-WORDED and unmarked — a doc whose open
+// criteria are only [MANUAL] is ErrManualOnly's case, and one with only [LAND]
+// open is the landing flow's. open lists every open criterion, marker kept, in
+// document order. Pure.
+func OperatorOnlyOpen(doc string) (open []string, ok bool) {
+	worded := false
+	for _, c := range ListCriteria(doc) {
+		if c.Done {
+			continue
+		}
+		label := c.Label
+		if c.Class != "" {
+			label = "[" + c.Class + "] " + label
+		}
+		if !IsOperatorCriterion(label) {
+			return nil, false
+		}
+		if c.Class == "" {
+			worded = true
+		}
+		open = append(open, label)
+	}
+	if !worded {
+		return nil, false
+	}
+	return open, true
+}
+
 // LandWorded reports whether text names a landing step (push, PR, merge).
 // ClassHint's raw half, for callers that weigh many texts at once (the baseline
 // report reads a whole transcript, where both halves may match).
