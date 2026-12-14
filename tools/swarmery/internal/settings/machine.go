@@ -149,6 +149,8 @@ var machine = []Spec{
 	{Env: "SWARMERY_PHASERUN_PERMISSION_MODE", Kind: KindDaemon, Group: GroupPermissions, Type: TypeEnum, Enum: []string{"acceptEdits", "auto", "bypassPermissions", "dontAsk", "manual", "plan"}, Default: "bypassPermissions", Reload: ReloadLive, Editable: true, Description: "--permission-mode for phase runs, overriding SWARMERY_PERMISSION_MODE; off omits the flag."},
 	// read per phase run: internal/phaserun/runner.go:159 (timeoutFromEnv called at runner.go:202 and service.go:1206)
 	{Env: "SWARMERY_PHASERUN_TIMEOUT", Kind: KindDaemon, Group: GroupRuns, Type: TypeDuration, Default: "4h", Reload: ReloadLive, Editable: true, Description: "Wall-clock bound on one phase run, as a Go duration; an invalid value falls back to the default."},
+	// set per phase-run spawn: internal/phaserun/runner.go:163 (phaseDocEnv, written into the child env at runner.go:271); read by plugins/core/hooks/phase-guard.sh
+	{Env: "SWARMERY_PHASE_DOC", Kind: KindChild, Group: GroupRuns, Type: TypeString, Default: "", Reload: ReloadLive, Description: "Workspace-relative path of the phase doc a phase run was lent, set on the spawned claude process so the core plugin's phase-guard hook scopes its checks to that one doc; empty when the run has no lent doc."},
 	// read per retelling spawn: internal/plainsum/runner.go:70 (EffortArgsWith with an empty runner Effort)
 	{Env: "SWARMERY_PLAIN_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "low", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to the runs that retell plan docs in plain words; off omits the flag."},
 	// read once at startup: cmd/swarmery/main.go:2132
