@@ -63,6 +63,12 @@ export function blockerTitle(blocker: PhaseStateBlocker, terms: ProviderTerms): 
     }
     case 'verify-failed':
       return t`Verification failed`;
+    case 'merged-before-verdict': {
+      const verdict = paramStr(p, 'verdict');
+      if (verdict === 'fail') return t`Merged, but verification came back FAIL`;
+      if (verdict === 'pending') return t`Merged — verification is still running`;
+      return t`Merged before verification could confirm the work`;
+    }
     case 'branch-conflict': {
       const branch = paramStr(p, 'branch');
       const ahead = paramNum(p, 'commitsAhead');
@@ -107,6 +113,8 @@ export function blockerShortLabel(code: string): string {
       return t`dependencies`;
     case 'verify-failed':
       return t`verify failed`;
+    case 'merged-before-verdict':
+      return t`merged before verdict`;
     case 'branch-conflict':
       return t`branch conflict`;
     case 'already-landed':
@@ -139,6 +147,8 @@ export function waitText(code: PhaseStateWaitCode | string): string {
       return t`checks have not finished`;
     case 'status-unread':
       return t`status not read yet`;
+    case 'verify-pending':
+      return t`a verification of this phase is still running`;
     default:
       return t`waiting`;
   }
@@ -167,6 +177,8 @@ export function actionLabel(id: PhaseStateActionId | string, terms: ProviderTerm
       return t`Close phase`;
     case 'manual-tick':
       return t`Go to criteria`;
+    case 'create-follow-up':
+      return t`Create follow-up phase`;
     case 'wait':
       return t`Waiting…`;
     default:
@@ -198,6 +210,8 @@ export function compactActionLabel(id: PhaseStateActionId | string, terms: Provi
       return t`close phase`;
     case 'manual-tick':
       return t`tick criteria`;
+    case 'create-follow-up':
+      return t`follow-up`;
     default:
       return id;
   }

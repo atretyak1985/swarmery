@@ -526,6 +526,10 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// Accept an inconclusive verdict with a reason (phase_verify_accept.go): writes
 	// only the acceptance beside the verdict, never the verdict itself.
 	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/verify/accept", requireLocalOrigin(h.acceptPhaseVerify))
+	// Open a follow-up phase for a merged-before-verdict phase
+	// (phase_follow_up.go): moves the named criteria into a new phase at the
+	// end of the plan and marks this one done so its dependents release.
+	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/follow-up", requireLocalOrigin(h.createPhaseFollowUp))
 	// Why a run achieved nothing (derived outcome + deterministic blockers), and
 	// the escape hatch for the branch-dirty 409 the run endpoint returns.
 	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/diagnosis", h.phaseDiagnosis)

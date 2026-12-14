@@ -12,6 +12,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 )
 
 // ErrPhaseNotFound: no epic_phases row (joined to its plan and project) has the id.
@@ -48,6 +49,15 @@ type Facts struct {
 
 	VerifyVerdict string
 	VerifyDetail  string
+	// VerifyMode is the doc's `**Verify:**` opt-in (off | normal | strict), "" when
+	// absent — the same normalisation phasegate.Input.VerifyMode reads. Needed to
+	// tell a phase that never asked to be graded apart from one whose grade is
+	// missing: mergedBeforeVerdict must never fire on the former.
+	VerifyMode string
+	// VerifyRunning: a verification of this phase is in flight right now (a
+	// verification_runs row in status 'running' under its target key,
+	// verify.PhaseKey) — whether a run's own grading or a re-verification.
+	VerifyRunning bool
 	// VerifyFailed is phasediag's verify-failed blocker: a FAIL that belongs to
 	// the current run, not merely the stored verdict.
 	VerifyFailed   bool
@@ -157,7 +167,40 @@ func (f Facts) done() bool {
 	if f.autoOpen() > 0 {
 		return false
 	}
+	if mb, _ := f.mergedBeforeVerdict(); mb {
+		return false
+	}
 	return f.DocStatus == "done" || f.landingIs(landingMerged) || phasediag.CriteriaMet(f.CriteriaDone, f.CriteriaTotal)
+}
+
+// mergedBeforeVerdict reports whether this phase's change request merged while
+// its own grade never confirmed the work: the doc opted into verification
+// (VerifyMode on) and the newest verdict for this head is still running,
+// missing, or a FAIL (bloomblum 12.12.2026 — a PR merged while verify was still
+// in flight, then came back FAIL, and the phase kept reading done). verdict
+// names the param the merged-before-verdict blocker carries: "pending" while a
+// verification runs, else the stored VerifyVerdict ("" or "fail").
+//
+// A doc that never asked to be graded (VerifyMode "" or "off") is exempt — it
+// has no verdict to miss, and treating every merged, ungraded phase as blocked
+// would stall every plan that does not use verification.
+//
+// Only fail and missing hold here, never inconclusive: an inconclusive verdict
+// is an absence of evidence the operator may accept (POST …/verify/accept), not
+// a grade against the work, and #940 already made an ACCEPTED inconclusive
+// verdict read as settled. An unaccepted inconclusive one is read as done too —
+// it is not in the "missing, running or fail" set this blocker exists for.
+func (f Facts) mergedBeforeVerdict() (bool, string) {
+	if !f.landingIs(landingMerged) || f.VerifyMode == "" || f.VerifyMode == "off" {
+		return false, ""
+	}
+	if f.VerifyRunning {
+		return true, "pending"
+	}
+	if f.VerifyVerdict == "" || f.VerifyVerdict == "fail" {
+		return true, f.VerifyVerdict
+	}
+	return false, f.VerifyVerdict
 }
 
 // landingIs reports whether the stored landing state is one of states ("" reads
@@ -254,14 +297,14 @@ func loadFacts(db *sql.DB, phaseID int64) (Facts, error) {
 		       e.checkboxes_total, e.checkboxes_done,
 		       COALESCE(e.criteria_land_open, 0), COALESCE(e.criteria_manual_open, 0),
 		       COALESCE(e.landing_state, 'none'), COALESCE(e.pr_url, ''), COALESCE(e.pr_number, 0), e.pr_status,
-		       COALESCE(e.verify_verdict, ''), COALESCE(e.verify_detail, '')
+		       COALESCE(e.verify_verdict, ''), COALESCE(e.verify_detail, ''), COALESCE(e.verify_mode, '')
 		  FROM epic_phases e
 		 WHERE e.id = ?`, phaseID).Scan(
 		&f.TaskID, &f.DocPath, &f.DocStatus, &f.RunState,
 		&f.RunBranch, &runUUID, &f.RunStartedAt, &f.RunEndedAt,
 		&f.CriteriaTotal, &f.CriteriaDone, &f.LandOpen, &f.ManualOpen,
 		&f.LandingState, &f.PRURL, &f.PRNumber, &prStatus,
-		&f.VerifyVerdict, &f.VerifyDetail)
+		&f.VerifyVerdict, &f.VerifyDetail, &f.VerifyMode)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Facts{}, ErrPhaseNotFound
 	}
@@ -275,6 +318,15 @@ func loadFacts(db *sql.DB, phaseID int64) (Facts, error) {
 		if json.Unmarshal([]byte(prStatus.String), &st) == nil {
 			f.PRStatus = &st
 		}
+	}
+	switch err := db.QueryRow(`SELECT 1 FROM verification_runs WHERE status = 'running' AND target_key = ?`,
+		verify.PhaseKey(phaseID)).Scan(new(int)); {
+	case err == nil:
+		f.VerifyRunning = true
+	case errors.Is(err, sql.ErrNoRows):
+		f.VerifyRunning = false
+	default:
+		return Facts{}, fmt.Errorf("phasestate: verify running of phase %d: %w", phaseID, err)
 	}
 
 	// phasediag without git: the database-derivable blockers (decision, deps

@@ -42,6 +42,7 @@ import type {
 import { DecisionCard } from '../../components/place/DecisionCard';
 import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
+import { CreateFollowUpPanel } from './CreateFollowUpPanel';
 import { DepsList } from './DepsList';
 import { LandFailure, findMissSentence } from './LandFailure';
 import { ManualChecklist } from './ManualChecklist';
@@ -68,7 +69,7 @@ function errMessage(e: unknown): string {
 }
 
 /** What a compact row unfolds under itself; null when its action fits the pill. */
-export type AnswerPanelKind = 'decision' | 'access' | 'manual' | 'reopen';
+export type AnswerPanelKind = 'decision' | 'access' | 'manual' | 'reopen' | 'followup';
 
 export function answerPanelKind(state: PhaseState): AnswerPanelKind | null {
   const { blocker, next } = state;
@@ -77,6 +78,7 @@ export function answerPanelKind(state: PhaseState): AnswerPanelKind | null {
   if (blocker.code === 'access-missing' && next.id === 'restore-access') return 'access';
   if (next.id === 'answer-decision' && (next.options?.length ?? 0) > 0) return 'decision';
   if (next.id === 'manual-tick') return 'manual';
+  if (next.id === 'create-follow-up') return 'followup';
   return null;
 }
 
@@ -372,6 +374,10 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
       if (compact) return toggle(label('manual-tick'));
       return <AnswerPanel kind="manual" {...props} />;
     }
+    if (next.id === 'create-follow-up') {
+      if (compact) return toggle(label('create-follow-up'));
+      return <AnswerPanel kind="followup" {...props} />;
+    }
     if (next.id === 'merge-pr') {
       const href = safeHref(next.href);
       // Beside the merge control (never in the ledger's pill): read the change
@@ -568,6 +574,12 @@ function AnswerPanel({ kind, ...props }: PhaseNextActionProps & { kind: AnswerPa
       return (
         <div data-primary="action" className="w-full">
           <ManualChecklist taskId={taskId} path={phase.docRelPath} version={phase.docUpdatedAt} onChanged={onChanged} />
+        </div>
+      );
+    case 'followup':
+      return (
+        <div data-primary="action" className="w-full">
+          <CreateFollowUpPanel taskId={taskId} phaseId={phase.id} path={phase.docRelPath} version={phase.docUpdatedAt} onChanged={onChanged} />
         </div>
       );
     case 'decision': {

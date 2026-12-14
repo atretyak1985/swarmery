@@ -18,6 +18,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -73,12 +74,27 @@ func (h *Handler) acceptPhaseVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !accepted {
-		writeConflict(w, codeNotInconclusive,
-			"only an inconclusive verdict can be accepted — this phase's verdict is not inconclusive")
+		writeConflict(w, codeNotInconclusive, h.verifyAcceptRefusalMessage(phaseID))
 		return
 	}
 	publishPlanUpdated(taskID)
 	writeJSON(w, verifyAcceptResponse{PhaseID: phaseID, VerifyAcceptedAt: now, VerifyAcceptReason: reason}, nil)
+}
+
+// verifyAcceptRefusalMessage is the not-inconclusive refusal's sentence. A
+// FAIL verdict names the follow-up endpoint (POST …/follow-up) instead of
+// leaving the operator to find it: that FAIL may belong to work whose change
+// request already merged (merged-before-verdict), and a follow-up phase — not
+// acceptance — is the one fix for criteria a merge left unconfirmed.
+func (h *Handler) verifyAcceptRefusalMessage(phaseID int64) string {
+	const base = "only an inconclusive verdict can be accepted — this phase's verdict is "
+	var verdict string
+	if err := h.DB.QueryRow(`SELECT COALESCE(verify_verdict, '') FROM epic_phases WHERE id = ?`, phaseID).
+		Scan(&verdict); err != nil || verdict != "fail" {
+		return base + "not inconclusive"
+	}
+	return base + "fail. If the work already merged, open a follow-up phase for what is still unconfirmed " +
+		"instead: POST …/phases/" + strconv.FormatInt(phaseID, 10) + "/follow-up"
 }
 
 // stampVerifyAccept writes the acceptance in one transaction, guarded on the

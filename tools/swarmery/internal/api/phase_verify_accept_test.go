@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -123,6 +124,37 @@ func TestPhaseVerifyAccept_409NotInconclusive(t *testing.T) {
 				t.Errorf("columns = (%v, %v), want untouched NULLs", at, reason)
 			}
 		})
+	}
+}
+
+// TestPhaseVerifyAccept_409Fail_NamesFollowUpEndpoint: a FAIL verdict is still
+// refused (decision D5 / bloomblum 12.12.2026 — the landed-before-verdict fix
+// is a new phase, not an acceptance), and the refusal's message points at the
+// follow-up endpoint instead of leaving the operator to guess.
+func TestPhaseVerifyAccept_409Fail_NamesFollowUpEndpoint(t *testing.T) {
+	srv, db, taskID, _ := epicFixture(t)
+	p1, _ := fixturePhaseIDs(t, db, taskID)
+	makeReverifiable(t, db, p1)
+	if _, err := db.Exec(`UPDATE epic_phases SET verify_verdict='fail' WHERE id=?`, p1); err != nil {
+		t.Fatal(err)
+	}
+
+	resp := postPhaseBody(t, phaseVerifyAcceptURL(srv, taskID, p1), `{"reason":"looks fine"}`)
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", resp.StatusCode)
+	}
+	var body struct {
+		Error string `json:"error"`
+		Code  string `json:"code"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "not-inconclusive" {
+		t.Errorf("code = %q, want not-inconclusive", body.Code)
+	}
+	if !strings.Contains(body.Error, "/follow-up") {
+		t.Errorf("error = %q, want it to name the follow-up endpoint", body.Error)
 	}
 }
 

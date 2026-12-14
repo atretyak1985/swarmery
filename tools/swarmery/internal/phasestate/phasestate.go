@@ -24,18 +24,26 @@ import (
 // Blocker and every other one that holds in Others. A closed vocabulary — the
 // UI renders these and the action routes are tested against them.
 const (
-	CodeRunning        = "running"
-	CodeAccessMissing  = "access-missing"
-	CodeDecisionOpen   = "decision-open"
-	CodeDeps           = "deps"
-	CodeVerifyFailed   = "verify-failed"
-	CodeBranchConflict = "branch-conflict"
-	CodeAlreadyLanded  = "already-landed"
-	CodeNotPushed      = "not-pushed"
-	CodePROpen         = "pr-open"
-	CodeManualOpen     = "manual-open"
-	CodeNotStarted     = "not-started"
-	CodeDone           = "done"
+	CodeRunning       = "running"
+	CodeAccessMissing = "access-missing"
+	CodeDecisionOpen  = "decision-open"
+	CodeDeps          = "deps"
+	CodeVerifyFailed  = "verify-failed"
+	// CodeMergedBeforeVerdict: the change request merged while verification was
+	// still running, never ran, or came back FAIL — so "done" would be a lie
+	// about work nobody confirmed (bloomblum 12.12.2026). Ranks above
+	// verify-failed and the landing-done codes: once this holds, the merge
+	// already happened and none of those actions (retry, close, push) apply —
+	// the only ways on are waiting for a running verification or opening a
+	// follow-up phase for the criteria it left unconfirmed.
+	CodeMergedBeforeVerdict = "merged-before-verdict"
+	CodeBranchConflict      = "branch-conflict"
+	CodeAlreadyLanded       = "already-landed"
+	CodeNotPushed           = "not-pushed"
+	CodePROpen              = "pr-open"
+	CodeManualOpen          = "manual-open"
+	CodeNotStarted          = "not-started"
+	CodeDone                = "done"
 	// CodeSkipped: the operator skipped the phase (`Status: Skipped`). It is
 	// the only blocker and asks for nothing — reopen undoes it.
 	CodeSkipped = "skipped"
@@ -59,7 +67,12 @@ const (
 	ActionMergePR    = "merge-pr"
 	ActionClosePhase = "close-phase"
 	ActionManualTick = "manual-tick"
-	ActionWait       = "wait"
+	// ActionCreateFollowUp: merged-before-verdict's one fix — POST …/follow-up
+	// moves the criteria the merge left unconfirmed into a new phase that
+	// depends on this one, and marks this phase done (superseded-by-follow-up)
+	// so its own dependents release.
+	ActionCreateFollowUp = "create-follow-up"
+	ActionWait           = "wait"
 )
 
 // Wait codes — what a disabled action waits on.
@@ -77,6 +90,10 @@ const (
 	// Distinct from ci-pending so the dashboard never claims checks are running
 	// on a change request nobody has asked about yet.
 	WaitStatusUnread = "status-unread"
+	// WaitVerifyPending: a verification of this merged phase is running right
+	// now — the merged-before-verdict blocker's own wait while the grade it is
+	// missing is already on its way.
+	WaitVerifyPending = "verify-pending"
 )
 
 // Option consequence codes (answer-decision): what an answer does to the stopped
@@ -349,6 +366,22 @@ func candidates(f Facts) []candidate {
 	if len(f.Deps) > 0 && needsRun {
 		add(Blocker{Code: CodeDeps, Params: map[string]any{"deps": f.Deps}},
 			&Action{ID: ActionWait})
+	}
+
+	// merged-before-verdict ranks above verify-failed and every landing-done
+	// code: the merge already happened, so retry/close/push no longer apply —
+	// the only ways on are waiting for a running grade or opening a follow-up
+	// phase for the criteria it left unconfirmed.
+	if mb, verdict := f.mergedBeforeVerdict(); mb {
+		params := map[string]any{"verdict": verdict}
+		if f.PRNumber > 0 {
+			params["prNumber"] = f.PRNumber
+		}
+		next := &Action{ID: ActionCreateFollowUp, Enabled: true}
+		if verdict == "pending" {
+			next = &Action{ID: ActionWait, WaitingFor: &Wait{Code: WaitVerifyPending}}
+		}
+		add(Blocker{Code: CodeMergedBeforeVerdict, Params: params, Since: f.RunEndedAt}, next)
 	}
 
 	if f.VerifyFailed {
