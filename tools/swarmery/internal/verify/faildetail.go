@@ -108,6 +108,24 @@ func DecodeFailDetail(stored string) (reasons string, fd FailDetail, ok bool) {
 	return reasons, FailDetail{Command: parts[0], ExitCode: code, OutputTail: parts[2]}, true
 }
 
+// VisibleDetail is a stored verify_detail with any EncodeFailDetail suffix
+// stripped back to its plain reasons text. Every surface that shows the
+// column's text to a person or embeds it in another document (a board card,
+// a phase's landing/epics API response, a landed PR body) must read it
+// through here instead of the raw column — the encoded suffix's marker and
+// \x1f field separators are an internal wire format, not something an
+// operator or a PR description should ever see. The structured
+// failedCommand/exitCode/outputTail are available separately via
+// DecodeFailDetail for callers that render them explicitly (the phase card's
+// verify-failed blocker).
+func VisibleDetail(stored string) string {
+	reasons, _, ok := DecodeFailDetail(stored)
+	if !ok {
+		return stored
+	}
+	return reasons
+}
+
 // TruncateDetail caps a stamped verdict's detail at n bytes, the way every
 // stamping path (finishRun, stampVerdict) must before it reaches a 4KB
 // schema column. A plain-text detail (no encoded FailDetail suffix) keeps

@@ -13,6 +13,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 )
 
@@ -318,6 +319,12 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 	// chip go through stays exactly as wide as it was.
 	d.RunOutcome = OutcomeFromRow(runState, total, don, before, after)
 	d.VerifyVerdict = nullStr(verdict)
+	// A FAIL's verify_detail may carry verify.EncodeFailDetail's structured
+	// suffix (marker + \x1f field separators); the diagnosis modal shows only
+	// the plain reasons.
+	if vDetail.Valid {
+		vDetail.String = verify.VisibleDetail(vDetail.String)
+	}
 	d.VerifyDetail = nullStr(vDetail)
 	d.Blockers = []Blocker{} // always a JSON array, never null
 

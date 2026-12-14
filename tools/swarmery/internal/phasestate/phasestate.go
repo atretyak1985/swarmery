@@ -528,8 +528,5 @@ func nilIfEmpty(m map[string]any) map[string]any {
 // structured failedCommand/exitCode/outputTail live only in the verify-failed
 // blocker's own params (candidates, above).
 func verifyReasons(detail string) string {
-	if reasons, _, ok := verify.DecodeFailDetail(detail); ok {
-		return reasons
-	}
-	return detail
+	return verify.VisibleDetail(detail)
 }

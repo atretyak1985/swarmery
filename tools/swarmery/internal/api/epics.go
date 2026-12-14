@@ -44,6 +44,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/surprise"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/workaround"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
@@ -1276,7 +1277,11 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			p.VerifyVerdict = &verifyVerdict.String
 		}
 		if verifyDetail.Valid {
-			p.VerifyDetail = &verifyDetail.String
+			// A FAIL's verify_detail may carry verify.EncodeFailDetail's structured
+			// suffix (marker + \x1f field separators); the API's readers (the
+			// plan list, landing, PR bodies) see only the plain reasons.
+			visible := verify.VisibleDetail(verifyDetail.String)
+			p.VerifyDetail = &visible
 		}
 		p.VerifyAcceptedAt = nullStrPtr(verifyAcceptedAt)
 		p.CanAcceptVerify = verifyVerdict.String == phasegate.VerdictInconclusive && !verifyAcceptedAt.Valid

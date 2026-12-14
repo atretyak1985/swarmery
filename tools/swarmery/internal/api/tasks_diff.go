@@ -39,6 +39,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/gitlab"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/providers"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 )
 
 // reviewMaxPatchBytes caps the unified patch a diff response carries. Past this
@@ -304,7 +305,10 @@ func (h *Handler) loadReviewTarget(w http.ResponseWriter, id int64) (reviewTarge
 	t.WorktreePath = strings.TrimSpace(wtPath.String)
 	t.ProjectPath = strings.TrimSpace(projectPath.String)
 	t.VerifyVerdict = verifyVerdict.String
-	t.VerifyDetail = verifyDetail.String
+	// A FAIL's verify_detail may carry verify.EncodeFailDetail's structured
+	// suffix (marker + \x1f field separators); landPRBody must only ever embed
+	// the plain reasons in a landed PR's body.
+	t.VerifyDetail = verify.VisibleDetail(verifyDetail.String)
 	return t, true
 }
 
