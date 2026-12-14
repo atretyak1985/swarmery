@@ -24,11 +24,11 @@ import (
 // Blocker and every other one that holds in Others. A closed vocabulary — the
 // UI renders these and the action routes are tested against them.
 const (
-	CodeRunning        = "running"
-	CodeAccessMissing  = "access-missing"
-	CodeDecisionOpen   = "decision-open"
-	CodeDeps           = "deps"
-	CodeVerifyFailed   = "verify-failed"
+	CodeRunning       = "running"
+	CodeAccessMissing = "access-missing"
+	CodeDecisionOpen  = "decision-open"
+	CodeDeps          = "deps"
+	CodeVerifyFailed  = "verify-failed"
 	// CodeMergedBeforeVerdict: the change request merged while verification was
 	// still running, never ran, or came back FAIL — so "done" would be a lie
 	// about work nobody confirmed (bloomblum 12.12.2026). Ranks above
@@ -38,12 +38,12 @@ const (
 	// follow-up phase for the criteria it left unconfirmed.
 	CodeMergedBeforeVerdict = "merged-before-verdict"
 	CodeBranchConflict      = "branch-conflict"
-	CodeAlreadyLanded  = "already-landed"
-	CodeNotPushed      = "not-pushed"
-	CodePROpen         = "pr-open"
-	CodeManualOpen     = "manual-open"
-	CodeNotStarted     = "not-started"
-	CodeDone           = "done"
+	CodeAlreadyLanded       = "already-landed"
+	CodeNotPushed           = "not-pushed"
+	CodePROpen              = "pr-open"
+	CodeManualOpen          = "manual-open"
+	CodeNotStarted          = "not-started"
+	CodeDone                = "done"
 	// CodeSkipped: the operator skipped the phase (`Status: Skipped`). It is
 	// the only blocker and asks for nothing — reopen undoes it.
 	CodeSkipped = "skipped"
