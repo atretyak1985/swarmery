@@ -44,6 +44,13 @@ func ParseVerifyCommands(doc string) (cmds []string, ok bool) {
 	return cmds, len(cmds) > 0
 }
 
+// VerifyBlockCommands is verifyBlockCommands, exported for doclint's
+// verify-path-missing lint (wsingest.LintVerifyPathMissing), which has to
+// judge every declared command's path — carriable or not — against the repo,
+// unlike ParseVerifyCommands/FirstVoidCommand which only ever see carriable
+// ones used for the allow-list.
+func VerifyBlockCommands(doc string) []string { return verifyBlockCommands(doc) }
+
 // verifyBlockCommands returns the raw command text of every bullet in the
 // doc's first Verify block, in order, stripped of a wrapping pair of
 // backticks — before carriable is asked about any of them. The one block scan
@@ -216,6 +223,11 @@ func WithRunScope(contract string, cmds []string, projectPath, worktreePath stri
 	for _, c := range cmds {
 		b.WriteString("  - " + c + "\n")
 	}
-	b.WriteString("- If a check you need is denied or cannot run, the verdict is INCONCLUSIVE — name the denied command. A denial is never evidence that the work is wrong, so it is never FAIL.")
+	b.WriteString("- If a check you need is denied or cannot run, the verdict is INCONCLUSIVE — name the denied command. A denial is never evidence that the work is wrong, so it is never FAIL.\n")
+	b.WriteString("- If a declared command FAILS (non-zero exit), write exactly this block right before your VERDICT line, naming the command that actually failed:\n")
+	b.WriteString("  VERIFY_FAILED_COMMAND: <the exact command, as declared above>\n")
+	b.WriteString("  VERIFY_EXIT_CODE: <its exit code>\n")
+	b.WriteString("  VERIFY_OUTPUT_TAIL:\n")
+	b.WriteString("  <up to 40 lines of its output, the part that shows the failure>")
 	return b.String()
 }

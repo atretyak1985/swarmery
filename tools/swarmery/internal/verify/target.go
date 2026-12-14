@@ -108,6 +108,14 @@ type Target struct {
 	// Strictness is the bar the prompt is built at. strictnessOff makes VerifyTarget
 	// a no-op before any row is written (nothing graded, nothing stamped).
 	Strictness Strictness
+	// Force makes VerifyTarget skip the tree-hash cache gate entirely and run
+	// the Verify block again even on an unchanged tree. Set by an explicit
+	// operator re-verify (the "Verify again" button): before this field
+	// existed, a phase doc fixed after a FAIL kept answering the same stale
+	// cached verdict forever — "verified from cache (unchanged tree)" — because
+	// nothing distinguished an operator-requested re-grade from the automatic
+	// post-run one. false (every automatic verify) behaves exactly as before.
+	Force bool
 	// Stamp writes the verdict + detail onto whichever row this target represents
 	// (tasks for a card, epic_phases for a phase). Required: a target with no way to
 	// record its answer has nothing to run for. The detail handed here is already

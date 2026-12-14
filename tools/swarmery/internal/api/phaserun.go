@@ -373,11 +373,18 @@ func writePhaseStartRefusal(w http.ResponseWriter, err error) {
 	// named): "2 commits ahead" is only actionable once the user knows ahead of what.
 	// Same four fields runPlan emits, so both run surfaces parse as one shape.
 	case errors.As(err, &dirtyErr):
-		writeConflictFields(w, codeBranchDirty, dirtyErr.Error(), map[string]any{
-			"branch":       dirtyErr.Branch,
-			"commitsAhead": dirtyErr.CommitsAhead,
-			"base":         dirtyErr.Base,
-		})
+		// phase 13: this refusal used to leave the phase with no working action
+		// at all — the run is refused, and the branch cannot be re-verified
+		// either (that call answered from a stale cache). Re-verify now really
+		// runs (reverify.go's Force), so naming it here gives the operator
+		// something to click instead of a dead end.
+		writeConflictFields(w, codeBranchDirty,
+			dirtyErr.Error()+" — verify it instead: POST …/verify grades the branch as it stands, without touching it",
+			map[string]any{
+				"branch":       dirtyErr.Branch,
+				"commitsAhead": dirtyErr.CommitsAhead,
+				"base":         dirtyErr.Base,
+			})
 	case isWtConflict:
 		writeConflict(w, wtCode, wtMsg)
 	default:

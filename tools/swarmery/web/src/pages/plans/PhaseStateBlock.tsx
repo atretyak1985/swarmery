@@ -336,6 +336,13 @@ export function PhaseStateBlock({
   // branch-conflict's "work you don't want" secondary path — never routed
   // through `next` (the daemon only ever offers push-pr/retry for it), so it
   // renders alongside whatever next offers, not instead of it.
+  // phase 13: a FAIL names the command that failed it, its exit code and the
+  // tail of its output (verify.FailDetail) — shown under the blocker, not
+  // just the bare "Verification failed" title.
+  const verifyFailedCommand = blocker.code === 'verify-failed' ? paramStr(blocker.params, 'failedCommand') : null;
+  const verifyFailedExitCode = blocker.code === 'verify-failed' ? paramNum(blocker.params, 'exitCode') : null;
+  const verifyFailedTail = blocker.code === 'verify-failed' ? paramStr(blocker.params, 'outputTail') : null;
+
   const branchToDelete = blocker.code === 'branch-conflict' ? paramStr(blocker.params, 'branch') : null;
   const deleteBranchControl =
     branchToDelete !== null ? (
@@ -385,6 +392,25 @@ export function PhaseStateBlock({
           <p role="status" className="mt-1.5 font-mono text-[11px] text-amber">
             {rerunNote}
           </p>
+        )}
+        {verifyFailedCommand !== null && (
+          <div
+            data-testid="verify-failed-command"
+            className="mt-1.5 rounded border border-line bg-surface-2 px-2 py-1.5 font-mono text-[11px] text-ink-2"
+          >
+            <div>
+              <Trans>failed:</Trans> <span className="text-ink">{verifyFailedCommand}</span>
+              {verifyFailedExitCode !== null && (
+                <span className="text-ink-faint">
+                  {' '}
+                  <Trans>(exit {verifyFailedExitCode})</Trans>
+                </span>
+              )}
+            </div>
+            {verifyFailedTail !== null && verifyFailedTail !== '' && (
+              <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-ink-faint">{verifyFailedTail}</pre>
+            )}
+          </div>
         )}
       </div>
 

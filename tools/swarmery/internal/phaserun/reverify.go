@@ -556,6 +556,10 @@ func (s *Service) reverifyBodyFrom(phaseID int64, info phaseInfo, acq worktree.A
 		Inputs:           requeuedInputs(verifierInputs(string(doc), ""), requeuedFrom),
 		// Inside the "verify" reservation this re-verification was admitted with.
 		Grant: s.stageGrant(phaseID, ""),
+		// Every re-verification is explicit — an operator's "Verify again" or the
+		// daemon's own requeue of one it interrupted — so it must always run the
+		// Verify block again, never answer from the cache (phase 13).
+		Force: true,
 	}); err != nil {
 		log.Printf("error: phaserun: phase=%d reverify: %v", phaseID, err)
 		return

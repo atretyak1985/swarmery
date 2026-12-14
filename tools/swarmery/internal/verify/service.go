@@ -2,7 +2,9 @@ package verify
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -319,18 +321,30 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 		}
 	}
 
-	// Step 2: tree-hash gate. A cache hit for (tree_hash, target_key) stamps the
+	// Step 2: tree-hash gate. A cache hit for (cacheKey, target_key) stamps the
 	// cached verdict and records a detail='cache' run WITHOUT spawning. A
 	// tree-hash error (worktree vanished mid-flight — the RemoveWorktreeFor race)
-	// degrades to INCONCLUSIVE, not FAIL.
+	// degrades to INCONCLUSIVE, not FAIL. cacheKey folds in a hash of the
+	// target's own Verify block (cacheKeyFor), so editing the doc's declared
+	// commands invalidates a cached verdict even on an unchanged tree — the
+	// phase that introduced Force fixed the matching bug: a stale cached FAIL
+	// from a doc that named a package the repo never had kept answering
+	// "verified from cache" after the doc was rewritten to fix it.
+	//
+	// t.Force (an explicit re-verify) skips this gate entirely: the whole point
+	// of the operator's "Verify again" is that it runs, not that it answers from
+	// whatever the cache remembers.
 	treeHash, err := s.Trees.TreeHash(t.WorktreePath)
 	if err != nil {
 		return s.stampInconclusive(t, runID, "", ClassUnverifiable, "could not read worktree tree ("+err.Error()+"): worktree may have been reclaimed")
 	}
-	if cached, ok, cerr := s.cacheGet(treeHash, t.Key); cerr != nil {
-		return cerr
-	} else if ok {
-		return s.stampCached(t, runID, treeHash, cached)
+	cacheKey := cacheKeyFor(treeHash, t.Prompt)
+	if !t.Force {
+		if cached, ok, cerr := s.cacheGet(cacheKey, t.Key); cerr != nil {
+			return cerr
+		} else if ok {
+			return s.stampCached(t, runID, treeHash, cached)
+		}
 	}
 
 	// Step 2.5: scope gate. A change too large for a bounded read-only pass is
@@ -439,14 +453,18 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 
 	verdict, reasons := ParseVerdict(run.Output)
 
-	// Step 4 + 5: stamp the verdict, cache pass/fail (never inconclusive), and on
-	// FAIL hand off to the target's own fail follow-up (the board's fix-task chain;
-	// a nil hook — every phase target — stamps and stops).
+	// Step 4 + 5: stamp the verdict, cache ONLY a pass (never fail, never
+	// inconclusive — see cachePut), and on FAIL hand off to the target's own
+	// fail follow-up (the board's fix-task chain; a nil hook — every phase
+	// target — stamps and stops). A FAIL's detail carries the failed
+	// command/exit code/output tail WithRunScope asked the verifier to name,
+	// when it did (failDetail; "" for a FAIL the model called without one).
 	switch verdict {
 	case VerdictPass:
-		return s.stampVerdict(t, runID, treeHash, VerdictPass, reasons, true /*cache*/)
+		return s.stampVerdict(t, runID, treeHash, cacheKey, VerdictPass, reasons, true /*cache*/)
 	case VerdictFail:
-		if err := s.stampVerdict(t, runID, treeHash, VerdictFail, reasons, true /*cache*/); err != nil {
+		detail := failDetail(reasons, run.Output)
+		if err := s.stampVerdict(t, runID, treeHash, cacheKey, VerdictFail, detail, true /*cache*/); err != nil {
 			return err
 		}
 		return t.onFail(reasons)
@@ -471,9 +489,9 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 			if verdict, reasons, ok := s.retryForVerdict(ctx, t, spec, run); ok {
 				switch verdict {
 				case VerdictPass:
-					return s.stampVerdict(t, runID, treeHash, VerdictPass, reasons, true /*cache*/)
+					return s.stampVerdict(t, runID, treeHash, cacheKey, VerdictPass, reasons, true /*cache*/)
 				case VerdictFail:
-					if err := s.stampVerdict(t, runID, treeHash, VerdictFail, reasons, true /*cache*/); err != nil {
+					if err := s.stampVerdict(t, runID, treeHash, cacheKey, VerdictFail, reasons, true /*cache*/); err != nil {
 						return err
 					}
 					return t.onFail(reasons)
@@ -513,6 +531,7 @@ func (s *Service) VerifyPhase(ctx context.Context, req runcore.PhaseVerifyReques
 		ExtraDenied:  req.ExtraDenied,
 		Inputs:       req.Inputs,
 		Grant:        req.Grant,
+		Force:        req.Force,
 		Strictness:   StrictnessFromMode(req.Mode),
 		// The row may have been re-keyed (archive, doc rename) while grading ran;
 		// stampPhaseVerdict follows the run branch onto its successor.
@@ -715,19 +734,19 @@ func (s *Service) lastTimedOutBudget(key string) time.Duration {
 
 // stampVerdict writes the verdict + detail onto the target's own row (Target.Stamp:
 // tasks for a card, epic_phases for a phase), finalizes the run row, optionally
-// caches a pass/fail verdict, and nudges the target's live surface. It NEVER caches
-// inconclusive (guarded by the caller passing cache=false for that path).
+// caches a PASS verdict (never FAIL, never inconclusive — see cachePut), and nudges
+// the target's live surface.
 //
 // The detail is truncated HERE, once, before it reaches any Stamp — the 4KB budget is
 // the schema's, not the board's, and a second stamper that forgot the cap would park
 // an unbounded model transcript in a column.
-func (s *Service) stampVerdict(t Target, runID int64, treeHash string, v Verdict, detail string, cache bool) error {
+func (s *Service) stampVerdict(t Target, runID int64, treeHash, cacheKey string, v Verdict, detail string, cache bool) error {
 	if err := t.Stamp(v, truncate(detail, verdictReasonsCap)); err != nil {
 		return err
 	}
 	s.finishRun(runID, string(v), treeHash, detail)
-	if cache && treeHash != "" && (v == VerdictPass || v == VerdictFail) {
-		s.cachePut(treeHash, t.Key, v)
+	if cache && cacheKey != "" {
+		s.cachePut(cacheKey, t.Key, v)
 	}
 	t.notify()
 	return nil
@@ -826,12 +845,14 @@ func (s *Service) stampInconclusive(t Target, runID int64, treeHash, class, deta
 		// which is the one thing it never means.
 		detail = "no detail reported by the verifier"
 	}
-	return s.stampVerdict(t, runID, treeHash, VerdictInconclusive, class+": "+detail, false /*never cache*/)
+	return s.stampVerdict(t, runID, treeHash, "", VerdictInconclusive, class+": "+detail, false /*never cache*/)
 }
 
 // stampCached stamps a cache-hit verdict without spawning: it finalizes the run
 // row with detail='cache' and stamps the target with the memoized verdict. The
-// cache only ever holds pass/fail, so this never produces inconclusive.
+// cache only ever holds PASS (cachePut), so this path is reached only for a
+// PASS going forward; a FAIL already in the cache from before this change is
+// still handled below (legacy rows, never written again).
 func (s *Service) stampCached(t Target, runID int64, treeHash string, v Verdict) error {
 	if err := t.Stamp(v, "verified from cache (unchanged tree)"); err != nil {
 		return err
@@ -848,11 +869,42 @@ func (s *Service) stampCached(t Target, runID int64, treeHash string, v Verdict)
 
 // ── tree-hash cache (single-writer inline SQL) ──
 
-func (s *Service) cacheGet(treeHash, targetKey string) (Verdict, bool, error) {
+// cacheKeyFor is the tree-hash memo's ACTUAL key: the worktree's git tree hash,
+// plus a short hash of the target's declared Verify commands when it has any.
+// Without this, a cached verdict survives editing the doc's Verify block as
+// long as the tree itself does not change — which is exactly how a stale
+// cached FAIL (a command naming a package the repo never had) kept answering
+// "verified from cache" after the doc was rewritten to fix it.
+//
+// Stored in the verification_cache.tree_hash column (TEXT, no migration
+// needed) — not a real git tree hash once a Verify block exists, by design;
+// finishRun's own treeHash column (verification_runs) is untouched and still
+// the real one, for display/audit.
+func cacheKeyFor(treeHash, contract string) string {
+	cmds := VerifyBlockCommands(contract)
+	if len(cmds) == 0 {
+		return treeHash
+	}
+	sum := sha256.Sum256([]byte(strings.Join(cmds, "\x00")))
+	return treeHash + "#" + hex.EncodeToString(sum[:8])
+}
+
+// failDetail folds ParseFailDetail's answer (WithRunScope's prompt convention)
+// into the verdict's stored detail, when the verifier named a failing command.
+// Plain reasons, unchanged, when it did not — every FAIL before this phase,
+// and a FAIL the model called without naming a command.
+func failDetail(reasons, output string) string {
+	if fd, ok := ParseFailDetail(output); ok {
+		return EncodeFailDetail(reasons, fd)
+	}
+	return reasons
+}
+
+func (s *Service) cacheGet(key, targetKey string) (Verdict, bool, error) {
 	var v string
 	err := s.DB.QueryRow(
 		`SELECT verdict FROM verification_cache WHERE tree_hash=? AND target_key=?`,
-		treeHash, targetKey).Scan(&v)
+		key, targetKey).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}
@@ -862,17 +914,19 @@ func (s *Service) cacheGet(treeHash, targetKey string) (Verdict, bool, error) {
 	return Verdict(v), true, nil
 }
 
-// cachePut memoizes a pass/fail verdict for (tree_hash, target_key). INSERT OR
-// IGNORE: a concurrent identical put is harmless. Never called for inconclusive
-// (the CHECK constraint would also reject it). Best-effort — a cache write
-// failure must not fail the verdict.
-func (s *Service) cachePut(treeHash, targetKey string, v Verdict) {
-	if v != VerdictPass && v != VerdictFail {
+// cachePut memoizes a PASS verdict for (key, target_key). INSERT OR IGNORE: a
+// concurrent identical put is harmless. A FAIL is deliberately never cached —
+// the phase's own incident was a stale cached fail outliving the fix that made
+// it pass — and inconclusive never reaches here (the CHECK constraint would
+// also reject it). Best-effort — a cache write failure must not fail the
+// verdict.
+func (s *Service) cachePut(key, targetKey string, v Verdict) {
+	if v != VerdictPass {
 		return
 	}
 	if _, err := s.DB.Exec(
 		`INSERT OR IGNORE INTO verification_cache(tree_hash, target_key, verdict, created_at)
-		 VALUES(?,?,?,?)`, treeHash, targetKey, string(v), s.ts()); err != nil {
+		 VALUES(?,?,?,?)`, key, targetKey, string(v), s.ts()); err != nil {
 		log.Printf("error: verify: cache put (%s): %v", targetKey, err)
 	}
 }

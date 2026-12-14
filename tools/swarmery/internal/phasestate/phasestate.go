@@ -17,6 +17,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
@@ -284,7 +285,7 @@ func Derive(f Facts) PhaseState {
 		},
 		Checks: Checks{
 			VerifyVerdict:  f.VerifyVerdict,
-			VerifyDetail:   f.VerifyDetail,
+			VerifyDetail:   verifyReasons(f.VerifyDetail),
 			ReviewVerdict:  f.ReviewVerdict,
 			ReviewFindings: f.ReviewFindings,
 		},
@@ -386,8 +387,15 @@ func candidates(f Facts) []candidate {
 
 	if f.VerifyFailed {
 		params := map[string]any{}
-		if f.VerifyDetail != "" {
-			params["detail"] = f.VerifyDetail
+		detail := f.VerifyDetail
+		if reasons, fd, ok := verify.DecodeFailDetail(f.VerifyDetail); ok {
+			detail = reasons
+			params["failedCommand"] = fd.Command
+			params["exitCode"] = fd.ExitCode
+			params["outputTail"] = fd.OutputTail
+		}
+		if detail != "" {
+			params["detail"] = detail
 		}
 		add(Blocker{Code: CodeVerifyFailed, Params: nilIfEmpty(params), Since: f.RunEndedAt},
 			&Action{ID: ActionRetry, Enabled: true})
@@ -512,4 +520,16 @@ func nilIfEmpty(m map[string]any) map[string]any {
 		return nil
 	}
 	return m
+}
+
+// verifyReasons is f.VerifyDetail with any verify.FailDetail suffix
+// (verify.EncodeFailDetail) stripped, so every surface that shows the
+// verdict's reasons — Checks.VerifyDetail included — sees readable text; the
+// structured failedCommand/exitCode/outputTail live only in the verify-failed
+// blocker's own params (candidates, above).
+func verifyReasons(detail string) string {
+	if reasons, _, ok := verify.DecodeFailDetail(detail); ok {
+		return reasons
+	}
+	return detail
 }

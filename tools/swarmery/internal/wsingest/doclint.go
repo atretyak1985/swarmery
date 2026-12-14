@@ -7,6 +7,8 @@ package wsingest
 import (
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -373,6 +375,85 @@ func LintVerifyBlockVoid(md string) []ForecastLint {
 			"the verifier falls back to bypassPermissions for this phase instead of a least-privilege allow-list; "+
 			"rewrite the command as one plain invocation (no %q, no compound shape) or accept the fallback", cmd, char, char),
 	})
+}
+
+// LintVerifyPathMissingCode: a Verify command names a Go package pattern
+// (`./x/y/...`) or a `cd`/npm directory that does not exist in the phase's
+// repo at plan time. This is the lint the phase's own incident needed: a
+// Verify block ran `go test ./internal/plan/...`, a package the repo never
+// had, and the only way to learn that was to read the executor's Completion
+// Report after the run hung at verify-failed — not before the plan shipped.
+const LintVerifyPathMissingCode = "verify-path-missing"
+
+// goPkgPattern matches a Go relative-import pattern ending in `/...`
+// (`./internal/plan/...`), the shape `go test`/`go vet`/`go build` take.
+var goPkgPattern = regexp.MustCompile(`\.(?:/[\w.-]+)+/\.\.\.`)
+
+// cdDirPattern matches a leading `cd <dir>` — the shape a Verify command takes
+// when it must change directory before running an npm/make/go command there.
+var cdDirPattern = regexp.MustCompile(`(?:^|&&\s*)cd\s+(\S+)`)
+
+// LintVerifyPathMissing reports each command in the doc's first Verify block
+// that names a Go package pattern or a `cd` directory absent from repoRoot at
+// plan time. nil when the doc declares no block, the Completion Report is
+// already filled (history, as LintPhaseDoc treats it), or repoRoot is unknown
+// ("" — an unresolved project; guessing would blame the doc for a project
+// lookup failure, not the doc's own mistake). Every command the doc declares
+// is checked, carriable or not (verify.VerifyBlockCommands, not
+// ParseVerifyCommands) — a void command (one that falls back to bypass) can
+// still name a path that does not exist.
+//
+// Best-effort on the filesystem check itself: an os.Stat error OTHER than "not
+// a directory" (a permission problem, a symlink loop) is read as "cannot
+// tell" and skipped, never as a false positive on an environment problem
+// nothing in the doc caused.
+func LintVerifyPathMissing(md, repoRoot string) []ForecastLint {
+	out := []ForecastLint{}
+	if repoRoot == "" || ParseCompletionReport(md) != "" {
+		return out
+	}
+	for _, cmd := range verify.VerifyBlockCommands(md) {
+		base := repoRoot
+		if m := cdDirPattern.FindStringSubmatch(cmd); m != nil {
+			dir := m[1]
+			if !isExistingDir(dir) {
+				out = append(out, verifyPathMissingLint(cmd, dir))
+				continue
+			}
+			base = dir
+		}
+		if m := goPkgPattern.FindString(cmd); m != "" {
+			pkgDir := strings.TrimSuffix(m, "/...")
+			full := pkgDir
+			if !filepath.IsAbs(pkgDir) {
+				full = filepath.Join(base, pkgDir)
+			}
+			if !isExistingDir(full) {
+				out = append(out, verifyPathMissingLint(cmd, pkgDir))
+			}
+		}
+	}
+	return out
+}
+
+func verifyPathMissingLint(cmd, path string) ForecastLint {
+	return ForecastLint{
+		Code: LintVerifyPathMissingCode,
+		Message: fmt.Sprintf("the Verify command `%s` names %s, which does not exist in this repo — "+
+			"fix the path, or the verifier (or a human) will only find out once it runs", cmd, path),
+	}
+}
+
+// isExistingDir reports whether path is a directory. A permission error reads
+// as "exists" — the lint's job is to catch a path that is DEFINITELY not
+// there, never to flag one an unreadable filesystem merely could not confirm.
+// A missing path (the common case this lint exists for) reads as false.
+func isExistingDir(path string) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return os.IsPermission(err)
+	}
+	return info.IsDir()
 }
 
 // LintReportDecisionsMissing: the Completion Report is filled but carries no

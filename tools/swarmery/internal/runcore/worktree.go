@@ -110,6 +110,11 @@ type PhaseVerifyRequest struct {
 	// stage runs, so the stage reserves nothing extra. nil spawns grant-less,
 	// on the landed per-spawn budget.
 	Grant *Grant
+	// Force skips the tree-hash cache gate and runs the Verify block again
+	// even on an unchanged tree — set for every explicit re-verify (the
+	// "Verify again" button and the daemon's own startup re-queue of one it
+	// interrupted), never for the automatic post-run verification.
+	Force bool
 }
 
 // PhaseVerifier grades a finished phase run in place. Declared here for the same
