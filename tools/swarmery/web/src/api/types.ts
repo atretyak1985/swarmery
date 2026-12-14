@@ -4538,6 +4538,9 @@ export interface PhaseStateOption {
   label?: string;
   /** `keeps-branch` | `drops-branch`, "" when the answer does not touch one. */
   consequence?: string;
+  /** allow-add-to-scope on a decision that names no path to open: the answer
+   *  must carry the operator's own `paths` (globs allowed). */
+  needsPaths?: boolean;
 }
 
 export interface PhaseStateWait {

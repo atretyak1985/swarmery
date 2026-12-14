@@ -54,8 +54,22 @@ export interface PhaseDecisionAnswer {
   setNote: (next: string) => void;
   /** The field's hint, which says when the note is required. */
   notePlaceholder: string;
-  /** What to send, or null while nothing is picked (or an own answer is empty). */
-  payload: { option: string; note: string } | null;
+  /** The picked option needs the operator's own paths (allow on a pathless stop). */
+  needsPaths: boolean;
+  /** The paths field's raw text: entries split on commas, spaces or newlines. */
+  paths: string;
+  setPaths: (next: string) => void;
+  /** What to send, or null while nothing is picked (or an own answer is empty,
+   *  or a pathless allow has no paths). */
+  payload: { option: string; note: string; paths: string[] } | null;
+}
+
+/** The paths field's entries: split on commas and whitespace, blanks dropped. */
+export function splitPaths(raw: string): string[] {
+  return raw
+    .split(/[\s,]+/)
+    .map((p) => p.trim())
+    .filter((p) => p !== '');
 }
 
 export function usePhaseDecisionAnswer(
@@ -64,6 +78,7 @@ export function usePhaseDecisionAnswer(
 ): PhaseDecisionAnswer {
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNoteRaw] = useState('');
+  const [paths, setPaths] = useState('');
 
   // The daemon's own answers to a criterion-impossible stop (hand over, split
   // off) lead the list, each saying what it does: they are the ways on that
@@ -91,7 +106,12 @@ export function usePhaseDecisionAnswer(
   const current = picked !== null && choices.some((c) => c.id === picked) ? picked : null;
   const own = current === OWN_ANSWER;
   const text = note.trim();
-  const payload = current === null || (own && text === '') ? null : { option: current, note: text };
+  const needsPaths = current !== null && options.some((o) => o.id === current && o.needsPaths === true);
+  const entries = needsPaths ? splitPaths(paths) : [];
+  const payload =
+    current === null || (own && text === '') || (needsPaths && entries.length === 0)
+      ? null
+      : { option: current, note: text, paths: entries };
 
   return {
     choices,
@@ -100,6 +120,9 @@ export function usePhaseDecisionAnswer(
     note,
     setNote: (next) => setNoteRaw(next.slice(0, DECISION_NOTE_MAX)),
     notePlaceholder: own ? t`your answer, in your own words (required)` : t`a note for the agent (optional)`,
+    needsPaths,
+    paths,
+    setPaths,
     payload,
   };
 }

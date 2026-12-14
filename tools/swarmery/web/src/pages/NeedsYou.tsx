@@ -41,6 +41,7 @@
 // (D-4), so a stray key never allows or answers anything; `x` runs the card's
 // secondary button where it carries the key; `o`/→ go into the pane, ← back.
 
+import { AllowPathsField } from './plans/AllowPathsField';
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import {
@@ -828,7 +829,11 @@ function PhaseAnswer({
     if (payload === null) return;
     // A 409 (the executor still runs, or the decision was answered elsewhere) is
     // the page's error line; the refetch drops an item that is gone.
-    run(() => answerPhaseDecision(phase.taskId, phase.phaseId, decisionId, payload.option, payload.note));
+    run(() =>
+      payload.paths.length > 0
+        ? answerPhaseDecision(phase.taskId, phase.phaseId, decisionId, payload.option, payload.note, false, payload.paths)
+        : answerPhaseDecision(phase.taskId, phase.phaseId, decisionId, payload.option, payload.note),
+    );
   };
   // A doc hand-over: the answer is the secondary (x), the revise the primary.
   useCardKeys(ctx, docProblem && form.payload !== null ? submit : undefined);
@@ -893,6 +898,7 @@ function PhaseAnswer({
           : { primary: { label: t`Answer`, onClick: submit, disabled: busy || form.payload === null } })}
         {...openPhaseLink(ctx, t`open phase →`)}
       />
+      <AllowPathsField form={form} />
       {docProblem && (
         <ReviseModal
           open={revising}

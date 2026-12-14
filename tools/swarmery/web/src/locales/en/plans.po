@@ -4685,3 +4685,11 @@ msgstr "Your refinement"
 #: src/pages/planning/HistoryDrawer.tsx
 msgid "Your response"
 msgstr "Your response"
+
+#: src/pages/plans/AllowPathsField.tsx
+msgid "The stop named no file. Paths or globs to open (each under a protected glob):"
+msgstr "The stop named no file. Paths or globs to open (each under a protected glob):"
+
+#: src/pages/plans/AllowPathsField.tsx
+msgid "paths to open"
+msgstr "paths to open"

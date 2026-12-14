@@ -109,6 +109,9 @@ func (p *StopPayload) OptionLabel(id string) string {
 type stopRecord struct {
 	GuardResult
 	Stop *StopPayload `json:"stop,omitempty"`
+	// operatorAllow are the operator's own allow entries for a stop that named
+	// no releasable path (answerStopDecision); never stored.
+	operatorAllow []string
 }
 
 func decodeStopRecord(guardJSON string) stopRecord {
@@ -461,6 +464,19 @@ func answerStopDecision(db *sql.DB, d store.Decision, rec stopRecord, docPath st
 		return store.Decision{}, fmt.Errorf("%w %q (want one of %s)", ErrDecisionBadOption, ans.Option, strings.Join(want, ", "))
 	}
 
+	if opt == GuardOptionAllow && len(stopAllowPaths(rec)) == 0 {
+		// A stop that named nothing the allow could release: the operator names
+		// what to open, or the allow opens nothing and the next run asks again.
+		if len(ans.Paths) == 0 {
+			return store.Decision{}, ErrAllowNeedsPaths
+		}
+		extra, err := operatorAllowPaths(docPath, ans.Paths)
+		if err != nil {
+			return store.Decision{}, err
+		}
+		rec.operatorAllow = extra
+		answer += ": " + strings.Join(extra, ", ")
+	}
 	return writeStopAnswer(db, d, rec, docPath, opt, answer, now)
 }
 
@@ -485,7 +501,11 @@ func stopAnswerDoc(body string, d store.Decision, rec stopRecord, opt, answer st
 	doc := wsingest.AppendPhaseDecision(body,
 		wsingest.FormatPhaseDecisionLine(d.Seq, stopSource(rec.Stop.Trigger), d.Question, answer))
 	if opt == GuardOptionAllow {
-		if paths := stopAllowPaths(rec); len(paths) > 0 {
+		paths := stopAllowPaths(rec)
+		if len(paths) == 0 {
+			paths = rec.operatorAllow
+		}
+		if len(paths) > 0 {
 			widened, perr := mdfence.AddGuardAllow(doc, paths)
 			switch {
 			case perr == nil:
