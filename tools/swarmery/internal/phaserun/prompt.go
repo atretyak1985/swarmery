@@ -93,7 +93,8 @@ const (
 		"put the command, the start-point SHA and the identical failure in `reason`."
 	// PromptStopCriteria: the stopNote sentence for criterion-impossible stops.
 	PromptStopCriteria = "For criterion-impossible, list the exact labels of the criteria you cannot close under `criteria:`. " +
-		"The operator can hand them over or split them off — do not offer those two yourself."
+		"The operator can hand them over or split them off — do not offer those two yourself. " +
+		"Write every `paths:` and `criteria:` item as a double-quoted string, so a colon in it cannot break the block."
 )
 
 // BuildPrompt renders the phase-run prompt for one phase doc. Template
@@ -321,7 +322,7 @@ func stopNote(doc string) string {
 	b.WriteString("The block is a fenced ```yaml block in your final reply; `trigger` is one of " +
 		strings.Join(mdfence.StopTriggers, ", ") + ":\n")
 	b.WriteString("```yaml\nkind: stop\ntrigger: <trigger>\nreason: <one sentence: what you found and why it stops you>\n" +
-		"paths:\n  - <protected-path only: each file you need to edit>\n" +
+		"paths:\n  - \"<protected-path only: each file you need to edit>\"\n" +
 		"options:\n  - id: <short-kebab-id>\n    label: <what the operator lets you do>\n    consequence: <what follows from it>\n" +
 		"  - id: <short-kebab-id>\n    label: <the alternative>\n    consequence: <what follows from it>\n```\n")
 	b.WriteString(PromptStopCriteria + "\n")

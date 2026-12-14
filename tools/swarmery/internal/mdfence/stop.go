@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -231,12 +232,80 @@ func KnownStopTrigger(trigger string) bool {
 // up in the phase doc and in the next run's prompt: every scalar returned is
 // flattened onto one line (flatScalar), and the trigger and option ids — the
 // tokens printed bare — lose their backticks too (token).
+//
+// A block that fails to parse is retried once with every unquoted `criteria:` /
+// `paths:` list item wrapped as a yaml double-quoted scalar (requoteStopLists):
+// an executor copies criterion text verbatim, and a ": " inside it turns the
+// item into a nested mapping yaml rejects. A block that is still broken after
+// that reports the FIRST parse's error — the one at the agent's own text.
 func ParseStop(output string) (*Stop, error) {
 	blocks := kindBlocks(output, StopKind)
 	if len(blocks) == 0 {
 		return nil, nil
 	}
 	b := blocks[len(blocks)-1]
+	st, err := parseStopBlock(b)
+	if err == nil {
+		return st, nil
+	}
+	if fixed, changed := requoteStopLists(b.Content); changed {
+		rb := b
+		rb.Content = fixed
+		if st2, err2 := parseStopBlock(rb); err2 == nil {
+			return st2, nil
+		}
+	}
+	return nil, err
+}
+
+// stopListKeyRe matches a top-level `criteria:` or `paths:` key opening a block
+// list (nothing after the colon but an optional comment).
+var stopListKeyRe = regexp.MustCompile(`^(criteria|paths):\s*(#.*)?$`)
+
+// stopListItemRe matches a block-list item: indent, "- ", the text.
+var stopListItemRe = regexp.MustCompile(`^(\s*)-\s+(.*?)\s*$`)
+
+// requoteStopLists rewrites a stop block body so every item of a top-level
+// `criteria:` / `paths:` block list that is not already quoted becomes a yaml
+// double-quoted scalar (backslash and double quote escaped). It reports whether
+// anything changed. Only those two lists are touched: their items are free text
+// the agent copies, everything else in the block has a fixed shape.
+func requoteStopLists(content string) (string, bool) {
+	lines := strings.Split(content, "\n")
+	inList, changed := false, false
+	for i, line := range lines {
+		trimmed := strings.TrimRight(line, " \t\r")
+		if stopListKeyRe.MatchString(trimmed) {
+			inList = true
+			continue
+		}
+		if trimmed == "" {
+			continue
+		}
+		if line[0] != ' ' && line[0] != '\t' && line[0] != '-' {
+			inList = false // the next top-level key ends the list
+			continue
+		}
+		if !inList {
+			continue
+		}
+		m := stopListItemRe.FindStringSubmatch(trimmed)
+		if m == nil {
+			continue
+		}
+		item := m[2]
+		if item == "" || item[0] == '"' || item[0] == '\'' {
+			continue
+		}
+		q := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(item)
+		lines[i] = m[1] + `- "` + q + `"`
+		changed = true
+	}
+	return strings.Join(lines, "\n"), changed
+}
+
+// parseStopBlock is ParseStop's reading of one block, without the re-quote retry.
+func parseStopBlock(b Block) (*Stop, error) {
 	m, perr := decodeMapping(b)
 	if perr != nil {
 		return nil, perr
