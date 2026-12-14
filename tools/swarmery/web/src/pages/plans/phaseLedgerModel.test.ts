@@ -128,6 +128,9 @@ describe('phaseNote', () => {
     expect(note(phase())).toBe('not started');
     expect(note(phase({ runState: 'running' }), [], '18m')).toBe('running · 18m');
   });
+  it('reads a skipped phase as skipped, not as waiting on its dependency', () => {
+    expect(note(phase({ dependsOn: [80], docStatus: 'skipped' }), [80])).toBe('skipped');
+  });
 });
 
 describe('phaseRuns / phaseCost', () => {
