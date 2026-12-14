@@ -7,16 +7,19 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procbudget"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procfind"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procgroup"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
@@ -98,7 +101,37 @@ type Service struct {
 	// (runcore.Slots.TrackUnpooled) for as long as it runs. nil lists nothing.
 	Slots *runcore.Slots
 
+	// LimitEvents returns the procbudget limit events the watchdog recorded for
+	// one verifier session (limit-events.jsonl in the run dir). nil reads them
+	// from procbudget.DefaultRunDir. Test seam.
+	LimitEvents func(sessionUUID string) []procbudget.Event
+	// Getenv reads daemon settings (SWARMERY_VERIFY_MEM_MB). nil ⇒
+	// settings.Getenv. Test seam.
+	Getenv func(string) string
+
 	sem chan struct{} // verification concurrency cap (Cfg.Concurrency)
+}
+
+func (s *Service) getenv(k string) string {
+	if s.Getenv != nil {
+		return s.Getenv(k)
+	}
+	return settings.Getenv(k)
+}
+
+func (s *Service) limitEvents(uuid string) []procbudget.Event {
+	if s.LimitEvents != nil {
+		return s.LimitEvents(uuid)
+	}
+	dir, err := procbudget.DefaultRunDir()
+	if err != nil {
+		return nil
+	}
+	evs, err := procbudget.ReadEvents(dir, uuid)
+	if err != nil {
+		log.Printf("warning: verify: limit events of %s unreadable: %v", uuid, err)
+	}
+	return evs
 }
 
 // unpooledKeyPrefix names a board task's verifier in the pool's unpooled list:
@@ -111,17 +144,37 @@ const unpooledKeyPrefix = "verify:"
 // its parent is already a holder. A board task with the Requests seam wired
 // gets an unpooled grant from the "verify" profile, listed while it runs.
 // Anything else spawns grant-less, exactly as before the pool.
+//
+// SWARMERY_VERIFY_MEM_MB (AD-3) gives the verification its own memory budget: a
+// phase stage's copied grant takes it in place of the phase's session budget,
+// and a grant-less spawn gets a grant from the current session budget with it.
+// A board task's unpooled grant takes it over the "verify" profile's budget.
 func (s *Service) runGrant(t Target, uuid string) (*runcore.Grant, func()) {
+	raw := s.getenv(runcore.VerifyMemEnv)
 	if t.Grant != nil {
 		g := *t.Grant
 		g.UUID = uuid
+		g.BudgetMemMB = runcore.VerifyMemBudget(g.BudgetMemMB, raw)
 		return &g, func() {}
 	}
 	if t.TaskID == 0 || s.Requests == nil {
-		return nil, func() {}
+		if strings.TrimSpace(raw) == "" {
+			return nil, func() {}
+		}
+		b := runcore.CurrentSessionBudget()
+		mem := runcore.VerifyMemBudget(b.MemMB, raw)
+		if mem == b.MemMB {
+			return nil, func() {} // junk: the landed per-spawn budget, unchanged
+		}
+		g := runcore.UnpooledGrant(runcore.Request{
+			Kind: poolcfg.KindVerify, Key: unpooledKeyPrefix + t.Key, UUID: uuid,
+			BudgetWorkers: b.Workers, BudgetMemMB: mem, CmdTimeout: b.Timeout,
+		})
+		return &g, func() {}
 	}
 	req := s.Requests(poolcfg.KindVerify, nil)
 	req.Key, req.UUID = unpooledKeyPrefix+t.Key, uuid
+	req.BudgetMemMB = runcore.VerifyMemBudget(req.BudgetMemMB, raw)
 	g := runcore.UnpooledGrant(req)
 	if s.Slots == nil {
 		return &g, func() {}
@@ -451,6 +504,11 @@ func (s *Service) VerifyTarget(ctx context.Context, t Target) error {
 		}
 		return t.onFail(reasons)
 	default: // VerdictInconclusive
+		// A command the budget's watchdog stopped is the likeliest reason a
+		// verifier could not conclude, and the one with a known remedy: name it.
+		if class, detail, ok := s.limitKill(uuid, spec.Grant, run.Output); ok {
+			return s.stampInconclusive(t, runID, treeHash, class, detail)
+		}
 		// Two different events land here, and the operator has to be able to tell
 		// them apart: a verifier that ran and declined to call it, versus one that
 		// exited without saying anything at all (the 1.1s-and-blank rows in the
@@ -760,6 +818,13 @@ const (
 	// ClassCouldNotConclude — the verifier ran, reported, and declined to call it.
 	// The only class that is a statement about the WORK rather than the machinery.
 	ClassCouldNotConclude = "could-not-conclude"
+	// ClassMemoryCap — the session budget's watchdog stopped a command of the
+	// verification because its process tree held more memory than the budget
+	// (exit 144). The work was not measured; run lighter or raise the budget.
+	ClassMemoryCap = "verifier-memory-cap"
+	// ClassWorkerCap — the watchdog stopped a command for running more test
+	// workers than the budget allows.
+	ClassWorkerCap = "verifier-worker-cap"
 )
 
 // verdictRetryPrompt is the ONLY thing said to a verifier that produced a report
@@ -812,6 +877,48 @@ func (s *Service) retryForVerdict(ctx context.Context, t Target, spec RunSpec, f
 	verdict, reasons := ParseVerdict(first.Output + "\n" + run.Output)
 	log.Printf("verify: %s: verdict recovered by one resume: %s", t.Key, verdict)
 	return verdict, reasons, true
+}
+
+// exit144Re finds a command's exit 144 in a verifier transcript — the code a
+// process tree stopped by the session budget's watchdog dies with.
+var exit144Re = regexp.MustCompile(`(?i)\bexit(?:ed)?(?: with)?(?: code| status)?:?\s*144\b`)
+
+// limitKill reports whether the verification lost a command to the session
+// budget (AD-3), as an inconclusive class and its detail: the recorded limit
+// event first — the last memory or worker stop, with its budget and the
+// watchdog's own rerun hint — and only when none is recorded, an exit 144 in
+// the transcript under a memory budget.
+func (s *Service) limitKill(uuid string, g *runcore.Grant, output string) (class, detail string, ok bool) {
+	evs := s.limitEvents(uuid)
+	for i := len(evs) - 1; i >= 0; i-- {
+		ev := evs[i]
+		cmd := ""
+		if c := strings.TrimSpace(ev.Command); c != "" {
+			cmd = " `" + c + "`"
+		}
+		switch ev.Limit {
+		case procbudget.LimitMemory:
+			return ClassMemoryCap, fmt.Sprintf(
+				"the session budget stopped the verification's command%s at %d MB against a budget of %d MB, so the work was not measured; %s; SWARMERY_VERIFY_MEM_MB raises the budget for verifications only",
+				cmd, ev.Observed, ev.Budget, ev.Rerun), true
+		case procbudget.LimitWorkers:
+			return ClassWorkerCap, fmt.Sprintf(
+				"the session budget stopped the verification's command%s: it ran %d workers against a budget of %d, so the work was not measured; %s",
+				cmd, ev.Observed, ev.Budget, ev.Rerun), true
+		}
+	}
+	mem := 0
+	if g != nil {
+		mem = g.BudgetMemMB
+	} else {
+		mem = runcore.CurrentSessionBudget().MemMB
+	}
+	if mem > 0 && exit144Re.MatchString(output) {
+		return ClassMemoryCap, fmt.Sprintf(
+			"a command of the verification exited 144 — the code of a process tree the session budget stopped — under a budget of %d MB (no limit event was recorded); %s; SWARMERY_VERIFY_MEM_MB raises the budget for verifications only",
+			mem, procbudget.Rerun(procbudget.LimitMemory, "", 1, 0, 0, mem)), true
+	}
+	return "", "", false
 }
 
 // stampInconclusive is the fail-safe stamp: verdict inconclusive, run finalized,

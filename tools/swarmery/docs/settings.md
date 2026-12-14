@@ -17,13 +17,13 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (170)
+## Machine — `SWARMERY_*` (171)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 159 |
+| daemon | 160 |
 | child | 7 |
 | family | 3 |
 | dev | 1 |
@@ -247,6 +247,7 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_USAGE_LIMITS` | daemon | string | — | live | yes | JSON object of token quota windows that enables the telemetry-estimate usage card; unset emits no estimate card. |
 | `SWARMERY_USAGE_OAUTH` | daemon | bool | secret | live | no | On unless set to 0, which switches off the whole OAuth usage surface: no credential read, no login flow. |
 | `SWARMERY_VERIFY_CONCURRENCY` | daemon | int | `1` | restart | yes | Size of the verification semaphore, so parallel tasks do not stack compiles and test runs. |
+| `SWARMERY_VERIFY_MEM_MB` | daemon | int | — | live | no | Memory budget of one verification's process tree in MB (positive integer or off); unset uses the session budget. Lets a verifier run a heavier suite than the executor. |
 
 ## Project — `.claude/project.json` (2)
 

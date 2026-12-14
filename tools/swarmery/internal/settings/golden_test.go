@@ -218,6 +218,7 @@ var oldFallback = map[string]string{
 	"SWARMERY_VERIFY_CONCURRENCY":        itoa(verify.DefaultConcurrency),                          // verify/config.go:65
 	"SWARMERY_VERIFY_EFFORT":             verify.DefaultEffort,                                     // verify/runner.go:119
 	"SWARMERY_VERIFY_MAX_DIFF_FILES":     itoa(verify.DefaultMaxDiffFiles),                         // verify/config.go:72
+	"SWARMERY_VERIFY_MEM_MB":             "",                                                       // runcore/testbudget.go VerifyMemBudget: unset = the session budget
 	"SWARMERY_VERIFY_PERMISSION_MODE":    "",                                                       // verify/runner.go:247 dontAsk or bypass by allow-list
 	"SWARMERY_VERIFY_TIMEOUT_MAX_MIN":    minutes(verify.DefaultMaxRunTimeout),                     // verify/config.go DefaultMaxRunTimeout
 	"SWARMERY_VERIFY_TIMEOUT_MIN":        minutes(verify.DefaultRunTimeout),                        // verify/config.go:66
