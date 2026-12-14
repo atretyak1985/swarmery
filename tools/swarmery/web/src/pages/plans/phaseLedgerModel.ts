@@ -47,7 +47,18 @@ export function phaseStage(p: EpicPhase, status: PhaseStatus): PhaseStage {
   if (heldByDecision(p)) return 'decision';
   if (phaseNeedsYou(p)) return 'manual';
   if (status === 'done') return 'landed';
-  if (p.verifyRunning === true || p.landing?.state === 'pushed' || p.landing?.state === 'pr_open') return 'review';
+  // A merged phase has landed whatever the gate says about its verdict — the
+  // stage comes from landing first, same as a phase still moving through
+  // pr_open (phase 11: a phase stuck on an unaccepted inconclusive verdict
+  // must never fall through to 'exec' and render as "Not started").
+  if (
+    p.verifyRunning === true ||
+    p.landing?.state === 'pushed' ||
+    p.landing?.state === 'pr_open' ||
+    p.landing?.state === 'merged'
+  ) {
+    return 'review';
+  }
   if (
     p.runState === 'running' ||
     p.executorState === 'running' ||
@@ -81,8 +92,10 @@ export function phaseGlyph(p: EpicPhase, status: PhaseStatus): GlyphState {
   if (phaseNeedsYou(p)) return 'needs';
   if (p.runState === 'running' || p.verifyRunning === true || p.executorState === 'running') return 'working';
   if (status === 'done') return 'done';
-  // Its stage reads review: the run ended, and the work is still moving through landing.
-  if (p.landing?.state === 'pushed' || p.landing?.state === 'pr_open') return 'working';
+  // Its stage reads review: the run ended, and the work is still moving through
+  // landing — including a merge whose verdict the gate has not settled yet
+  // (phase 11): that phase has landed and must never read 'pending'.
+  if (p.landing?.state === 'pushed' || p.landing?.state === 'pr_open' || p.landing?.state === 'merged') return 'working';
   if (p.runState === 'failed' || p.runOutcome === 'failed') return 'failed';
   if (p.runState === 'blocked' || p.executorState === 'blocked') return 'stopped';
   return 'pending';

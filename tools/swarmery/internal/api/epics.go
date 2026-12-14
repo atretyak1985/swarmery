@@ -285,7 +285,9 @@ type epicPhaseDTO struct {
 	VerifyAcceptedAt   *string `json:"verifyAcceptedAt,omitempty"`
 	VerifyAcceptReason string  `json:"verifyAcceptReason,omitempty"`
 	// CanAcceptVerify: the verdict is inconclusive and not yet accepted — the
-	// accept endpoint's own condition, so the UI never re-derives it.
+	// accept endpoint's own condition, so the UI never re-derives it — AND no
+	// run for this phase is live (its own run, or a re-verification): the
+	// action is hidden rather than offered mid-run (phase 11).
 	CanAcceptVerify bool `json:"canAcceptVerify"`
 	// VerifyRunning: a verification of this phase is in flight right now (a
 	// verification_runs row in status 'running' for its target key) — whether a
@@ -1279,7 +1281,12 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			p.VerifyDetail = &verifyDetail.String
 		}
 		p.VerifyAcceptedAt = nullStrPtr(verifyAcceptedAt)
-		p.CanAcceptVerify = verifyVerdict.String == phasegate.VerdictInconclusive && !verifyAcceptedAt.Valid
+		// A phase run live for THIS phase also hides it (merged phases are never
+		// re-run, but a stale 'running' row from before the merge should not
+		// offer an acceptance mid-run); VerifyRunning (a re-verification in
+		// flight) is folded in below, once that batched query has run.
+		p.CanAcceptVerify = verifyVerdict.String == phasegate.VerdictInconclusive &&
+			!verifyAcceptedAt.Valid && p.RunState != "running"
 		// "" is "never checked", which must read as null rather than as a verdict
 		// whose name is the empty string — the chip keys off the null.
 		if tddVerdict != "" {
@@ -1386,6 +1393,11 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 	for i := range phases {
 		phases[i].Stalled = stalls[phases[i].ID]
 		phases[i].VerifyRunning = verifying[phases[i].ID]
+		// VerifyRunning only resolves here (a batched query run after the main
+		// loop), so CanAcceptVerify's live-run exclusion is finished off here too.
+		if phases[i].VerifyRunning {
+			phases[i].CanAcceptVerify = false
+		}
 		phases[i].VerifyInputs = verifyInputs[phases[i].ID]
 		phases[i].RunEvents = runEventsOrEmpty(runcore.RunEvents(h.rdb(), phaserun.Engine, phases[i].ID))
 		used := usage[phases[i].ID]
