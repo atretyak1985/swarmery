@@ -663,7 +663,7 @@ func (s *Service) finishRun(runID int64, status string, treeHash, detail string)
 		UPDATE verification_runs
 		   SET status=?, tree_hash=NULLIF(?, ''), detail=NULLIF(?, ''), finished_at=?
 		 WHERE id=?`,
-		status, treeHash, truncate(detail, verdictReasonsCap), s.ts(), runID); err != nil {
+		status, treeHash, TruncateDetail(detail, verdictReasonsCap), s.ts(), runID); err != nil {
 		log.Printf("error: verify: finish run %d: %v", runID, err)
 	}
 }
@@ -741,7 +741,7 @@ func (s *Service) lastTimedOutBudget(key string) time.Duration {
 // the schema's, not the board's, and a second stamper that forgot the cap would park
 // an unbounded model transcript in a column.
 func (s *Service) stampVerdict(t Target, runID int64, treeHash, cacheKey string, v Verdict, detail string, cache bool) error {
-	if err := t.Stamp(v, truncate(detail, verdictReasonsCap)); err != nil {
+	if err := t.Stamp(v, TruncateDetail(detail, verdictReasonsCap)); err != nil {
 		return err
 	}
 	s.finishRun(runID, string(v), treeHash, detail)

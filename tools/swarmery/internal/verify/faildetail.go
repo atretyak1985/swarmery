@@ -107,3 +107,38 @@ func DecodeFailDetail(stored string) (reasons string, fd FailDetail, ok bool) {
 	code, _ := strconv.Atoi(parts[1])
 	return reasons, FailDetail{Command: parts[0], ExitCode: code, OutputTail: parts[2]}, true
 }
+
+// TruncateDetail caps a stamped verdict's detail at n bytes, the way every
+// stamping path (finishRun, stampVerdict) must before it reaches a 4KB
+// schema column. A plain-text detail (no encoded FailDetail suffix) keeps
+// its last n bytes, same as truncate() always did.
+//
+// A detail carrying an EncodeFailDetail suffix is handled differently: a
+// blind tail-keep on the WHOLE string can slice through the marker itself —
+// OutputTail alone can run to 40 unbounded lines, easily over n bytes on its
+// own — leaving DecodeFailDetail unable to find the marker at all and
+// silently dropping failedCommand/exitCode/outputTail from the stored
+// verdict. Instead, the fixed-size marker/command/exitCode overhead is
+// reserved first, and the remaining budget is split between the reasons
+// prose and the output tail (favoring the tail, since the failing command's
+// own output is what names the regression), each truncated independently and
+// re-encoded — so the structured suffix always survives a cap.
+func TruncateDetail(detail string, n int) string {
+	reasons, fd, ok := DecodeFailDetail(detail)
+	if !ok {
+		return truncate(detail, n)
+	}
+	overhead := len(failDetailSuffixMarker) + len(fd.Command) + 2*len(failDetailFieldSep) + len(strconv.Itoa(fd.ExitCode))
+	budget := n - overhead
+	if budget < 0 {
+		budget = 0
+	}
+	tailBudget := budget * 2 / 3
+	if tailBudget > len(fd.OutputTail) {
+		tailBudget = len(fd.OutputTail)
+	}
+	reasonBudget := budget - tailBudget
+	fd.OutputTail = truncate(fd.OutputTail, tailBudget)
+	reasons = truncate(reasons, reasonBudget)
+	return EncodeFailDetail(reasons, fd)
+}

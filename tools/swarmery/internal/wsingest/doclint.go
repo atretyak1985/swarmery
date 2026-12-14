@@ -416,11 +416,15 @@ func LintVerifyPathMissing(md, repoRoot string) []ForecastLint {
 		base := repoRoot
 		if m := cdDirPattern.FindStringSubmatch(cmd); m != nil {
 			dir := m[1]
-			if !isExistingDir(dir) {
+			full := dir
+			if !filepath.IsAbs(dir) {
+				full = filepath.Join(repoRoot, dir)
+			}
+			if !isExistingDir(full) {
 				out = append(out, verifyPathMissingLint(cmd, dir))
 				continue
 			}
-			base = dir
+			base = full
 		}
 		if m := goPkgPattern.FindString(cmd); m != "" {
 			pkgDir := strings.TrimSuffix(m, "/...")
