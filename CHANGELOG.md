@@ -11,7 +11,7 @@ Two things ship from this repository on separate clocks:
   `plugins/<name>/.claude-plugin/plugin.json` and reach consumers through
   `/plugin update`, not through these tags. Current: `core` 3.12.0,
   `infra-pack` 1.5.0, `architecture-pack` 1.6.0, `iot-pack` 1.3.0,
-  `uav-pack` 1.4.0, `web-pack` 1.4.0, `claude-eng-pack` 1.1.1,
+  `uav-pack` 1.4.0, `web-pack` 1.5.0, `claude-eng-pack` 1.1.1,
   `graphify-pack` 1.1.1, `lsp-pack` 1.0.0, `jira-pack` 0.7.0,
   `design-pack` 0.5.0, `accounts-pack` 0.3.4, `graft-pack` 0.1.0. The
   marketplace's `metadata.version` tracks `core`.
@@ -20,6 +20,12 @@ Two things ship from this repository on separate clocks:
 
 ### Added
 
+- **SEO and GEO in three pull requests (web-pack 1.5.0).** The new `seo-geo`
+  skill audits what a site serves to search engines and AI assistants (canonical,
+  `robots.txt`, sitemap, `noindex`, Open Graph, JSON-LD, duplicate hosts), sends
+  the owner one recommendation, and after a yes implements a technical base,
+  structured data and answer-first pages as draft pull requests, each verified
+  on a production build. `/seo-geo [site-url|repo-path]` is its thin entry point.
 - **Reviewers are briefed blind (core 3.32.0).** `run-plan` gains rule 14: a
   round-1 reviewer, or a repeat the operator asks for, gets the phase doc
   without its `## Completion Report`, the executor's posterior forecast and
