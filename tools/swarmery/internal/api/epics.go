@@ -1330,7 +1330,10 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		if p.CompletionBlockers == nil {
 			p.CompletionBlockers = []string{} // [] not null: the UI maps over it
 		}
-		if gate.HoldsPlanBack(gateIn) {
+		// A skipped phase (`Status: Skipped`) has left the plan: neither its
+		// criteria nor its gate count toward the rollup.
+		skipped := p.DocStatus != nil && *p.DocStatus == wsingest.DocStatusSkipped
+		if gate.HoldsPlanBack(gateIn) && !skipped {
 			rollup.IncompletePhases++
 		}
 		// The endpoint's own row predicate, never a copy of it.
@@ -1349,8 +1352,10 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		// as not checkable, so the button does not reappear while the check runs.
 		p.CanCheckTDD = phaserun.TDDCheckEligible(p.TDDMode, tddVerdict, p.RunState, runBranch) &&
 			(phaserunSvc == nil || !phaserunSvc.InFlight(p.ID))
-		rollup.Done += p.CheckboxesDone
-		rollup.Total += p.CheckboxesTotal
+		if !skipped {
+			rollup.Done += p.CheckboxesDone
+			rollup.Total += p.CheckboxesTotal
+		}
 		phases = append(phases, p)
 	}
 	if err := rows.Err(); err != nil {

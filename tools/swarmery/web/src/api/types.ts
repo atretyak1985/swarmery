@@ -4700,7 +4700,7 @@ export interface EpicPhase {
   /** The phase doc's own `Status:` header marker (normalized); null when the
    * doc carries none. Lets an executor flag "working on this now" before the
    * first checkbox tick. */
-  docStatus: 'pending' | 'in_progress' | 'blocked' | 'done' | null;
+  docStatus: 'pending' | 'in_progress' | 'blocked' | 'done' | 'skipped' | null;
   /** What the agent driving a WHOLE-PLAN run says about this phase, off the doc's
    * `Status:` marker — such a run never stamps the phase's own run fields, so
    * without this the ledger cannot tell which phase it is on. `running`: a plan

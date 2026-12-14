@@ -97,6 +97,8 @@ export function phaseNote(
   /** The host's word for a change request ("PR"); null until it loads. */
   changeShort: string | null,
 ): string {
+  // A skipped phase has left the plan: it waits on nothing.
+  if (p.docStatus === 'skipped') return t`skipped`;
   const guard = p.guardDecision ?? null;
   if (guard !== null) {
     const id = guard.decisionId;

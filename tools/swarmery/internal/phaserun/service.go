@@ -1497,7 +1497,7 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// An agent-declared stop (a blocked run's `kind: stop` block) becomes its
 		// decision right after the guard check, so a protected-path stop and the
 		// guard's own finding on the same run share one open decision.
-		s.stopStage(phaseID, info, runEnd{State: endState, Detail: endDetail, Asked: endAsked}, spec.SessionUUID, acq.Path, guard)
+		s.stopStage(phaseID, info, runEnd{State: endState, Detail: endDetail, Asked: endAsked, StartPoint: acq.StartPoint}, spec.SessionUUID, acq.Path, guard)
 		// The deterministic test-first check BEFORE the two agent stages: a phase
 		// whose history is not test-first already has its answer from git, and
 		// grading it first would spend two sessions on a verdict the operator is
