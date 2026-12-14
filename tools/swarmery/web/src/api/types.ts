@@ -4615,6 +4615,11 @@ export interface PhaseStateChecks {
   reviewVerdict: PhaseVerifyVerdict | '';
   /** Review findings no later round resolved. */
   reviewFindings: number;
+  /** When the operator accepted an inconclusive verdict without a re-grade
+   *  (POST …/verify/accept); absent when never accepted. */
+  verifyAcceptedAt?: string;
+  /** The operator's own reason text for that acceptance. */
+  verifyAcceptReason?: string;
 }
 
 /** The one answer per phase — GET/POST …/phases/{id}/state|close (Go
