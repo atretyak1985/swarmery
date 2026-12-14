@@ -27,7 +27,7 @@ kind: stop
 trigger: <trigger>
 reason: <one sentence: what you found and why it stops you>
 paths:
-  - <protected-path only: each file you need to edit>
+  - "<protected-path only: each file you need to edit>"
 options:
   - id: <short-kebab-id>
     label: <what the operator lets you do>
@@ -36,7 +36,7 @@ options:
     label: <the alternative>
     consequence: <what follows from it>
 ```
-For criterion-impossible, list the exact labels of the criteria you cannot close under `criteria:`. The operator can hand them over or split them off — do not offer those two yourself.
+For criterion-impossible, list the exact labels of the criteria you cannot close under `criteria:`. The operator can hand them over or split them off — do not offer those two yourself. Write every `paths:` and `criteria:` item as a double-quoted string, so a colon in it cannot break the block.
 For access-error, also list under `needs:` every action a human has to take before a re-run can get further (at most 8, each with a `label`): `kind: login` with an optional one-line `command` the operator runs themself, `kind: operator-check` for what they must check where you cannot reach, `kind: external` with `ref:` the https URL of the change that must merge first:
 ```yaml
 needs:
