@@ -17,7 +17,8 @@ export function AllowPathsField({ form }: { form: PhaseDecisionAnswer }): JSX.El
         aria-label={t`paths to open`}
         value={form.paths}
         onChange={(e) => form.setPaths(e.target.value)}
-        placeholder="apps/client/src/app/**"
+        // i18n-ignore: an example glob, not prose
+        placeholder="src/**/*.go"
         className="mt-1 block w-full rounded border border-line bg-transparent px-2 py-1 font-mono text-[11px] text-ink"
       />
     </label>
