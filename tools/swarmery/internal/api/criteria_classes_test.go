@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
@@ -57,6 +58,8 @@ func TestWritePhaseStartRefusal_DocGates(t *testing.T) {
 		{&phaserun.NotYetEarliestError{Earliest: "2026-11-03"}, codeNotYetEarliest, "earliest", "2026-11-03"},
 		{&phaserun.DecisionUndecidedError{Detail: "decision-undecided: D-3 (Which store?)", Decisions: []string{"D-3"}},
 			codeDecisionUndecided, "detail", "decision-undecided: D-3 (Which store?)"},
+		{&phaserun.OperatorOnlyError{Criteria: []string{"screenshots attached", "[LAND] merged"}}, codeOperatorOnly, "criteria",
+			[]any{"screenshots attached", "[LAND] merged"}},
 		// Wrapped still maps: errors.As is what the arm uses.
 		{fmt.Errorf("admission: %w", &phaserun.ManualOnlyError{ManualOpen: 1}), codeManualOnly, "manualOpen", 1.0},
 	}
@@ -74,7 +77,7 @@ func TestWritePhaseStartRefusal_DocGates(t *testing.T) {
 		if body["code"] != c.code {
 			t.Errorf("code = %v, want %s", body["code"], c.code)
 		}
-		if body[c.field] != c.want {
+		if !reflect.DeepEqual(body[c.field], c.want) {
 			t.Errorf("%s: %s = %v, want %v", c.code, c.field, body[c.field], c.want)
 		}
 		if h, _ := body["hint"].(string); h == "" {

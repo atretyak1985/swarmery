@@ -1798,3 +1798,32 @@ func TestAdmitDocGates_ReturnedSkipsManualOnly(t *testing.T) {
 		t.Errorf("ungated doc: %v", err)
 	}
 }
+
+// TestStart_OperatorOnlyRefused409: a phase whose open criteria are all
+// operator-class (a screenshot, a [LAND]) is refused a headless run, with
+// every open criterion listed; one agent-doable criterion admits it.
+func TestStart_OperatorOnlyRefused409(t *testing.T) {
+	db, _, p1, _ := fixture(t)
+	doc := phaseDocPath(t, db, p1)
+	mustWriteDoc(t, doc, "# Phase 1 — Schema\n\n- [x] a\n- [ ] screenshots of the browse page attached\n- [ ] [LAND] phase PR merged into main\n")
+
+	r := &stubRunner{}
+	wt := &stubWt{}
+	s := newTestService(db, r, wt)
+	_, err := s.StartWith(p1, StartOptions{Force: true})
+	var op *OperatorOnlyError
+	if !errors.As(err, &op) || !errors.Is(err, ErrOperatorOnly) {
+		t.Fatalf("StartWith err = %v, want *OperatorOnlyError", err)
+	}
+	if len(op.Criteria) != 2 || op.Criteria[0] != "screenshots of the browse page attached" || op.Criteria[1] != "[LAND] phase PR merged into main" {
+		t.Errorf("Criteria = %q", op.Criteria)
+	}
+	if r.specCount() != 0 || wt.acquiredCount() != 0 {
+		t.Errorf("spawned %d / acquired %d, want nothing", r.specCount(), wt.acquiredCount())
+	}
+
+	mustWriteDoc(t, doc, "# Phase 1 — Schema\n\n- [ ] a\n- [ ] screenshots of the browse page attached\n- [ ] [LAND] phase PR merged into main\n")
+	if _, err := s.StartWith(p1, StartOptions{}); errors.Is(err, ErrOperatorOnly) {
+		t.Errorf("phase with agent work refused operator-only")
+	}
+}
