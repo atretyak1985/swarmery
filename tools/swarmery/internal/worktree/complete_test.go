@@ -176,3 +176,36 @@ func TestAcquireRefusesWhenCompletenessProbeFails(t *testing.T) {
 		t.Error("a failed probe removed the leftover — a refusal must leave it as found")
 	}
 }
+
+// TestAcquireExistingRecreatesFullyRemovedWorktreeIntegration replays the
+// 14.12.2026 incident (phase 13 of this plan): the janitor removed a phase's
+// worktree DIRECTORY entirely (not a partial teardown) while its run branch
+// still held unmerged commits. A re-verification of that phase must recreate
+// the worktree from the branch's own tip rather than refuse or treat the
+// directory as a registered-but-dirty leftover.
+func TestAcquireExistingRecreatesFullyRemovedWorktreeIntegration(t *testing.T) {
+	const taskID = "phase-108682"
+	r := newPartialRepo(t, taskID)
+	r.run(t, r.acq.Path, "commit", "--allow-empty", "-q", "-m", "unmerged work")
+
+	if err := os.RemoveAll(r.acq.Path); err != nil {
+		t.Fatalf("remove worktree dir: %v", err)
+	}
+
+	acq, err := r.m.AcquireExisting(r.repo, "proj", taskID)
+	if err != nil {
+		t.Fatalf("AcquireExisting after full removal = %v, want a fresh checkout", err)
+	}
+	if acq.Branch != "swarm/"+taskID {
+		t.Errorf("Branch = %q, want swarm/%s", acq.Branch, taskID)
+	}
+	if !fileExists(filepath.Join(acq.Path, "go.mod")) {
+		t.Error("recreated worktree is missing tracked files")
+	}
+	// The branch's commit (the "unmerged work" one) must still be there — a
+	// re-verification grades this exact branch, never a fresh cut of it.
+	log := r.run(t, acq.Path, "log", "--oneline", "-1")
+	if !strings.Contains(log, "unmerged work") {
+		t.Errorf("recreated worktree's HEAD = %q, want the branch's own unmerged commit", log)
+	}
+}

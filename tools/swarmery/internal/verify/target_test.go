@@ -412,3 +412,123 @@ func TestVerifyTarget_RefusesATargetWithNowhereToStamp(t *testing.T) {
 		t.Errorf("%d run row(s) opened for an unstampable target, want 0", runs)
 	}
 }
+
+// ── explicit re-verify bypasses the cache (phase 13) ──
+
+func withVerifyBlock(req runcore.PhaseVerifyRequest, cmd string) runcore.PhaseVerifyRequest {
+	req.Prompt = req.Prompt + "\n\nVerify:\n- " + cmd
+	return req
+}
+
+// TestVerifyPhase_ForceBypassesCache: a cached PASS normally answers a second
+// VerifyPhase call without spawning (TestVerifyPhase_CacheHitDoesNotSpawn). An
+// explicit re-verify (Force) must run the Verify block again instead — the
+// "Verify again" button used to return "verified from cache (unchanged tree)"
+// forever on a phase whose doc had since been fixed.
+func TestVerifyPhase_ForceBypassesCache(t *testing.T) {
+	db := testDB(t)
+	runner := &stubRunner{out: "VERDICT: PASS"}
+	s := newTestService(t, db, runner, stubTrees{hash: "force-tree"})
+	phaseID, epicID := insertPhase(t, db, "normal")
+	req := phaseReq(phaseID, epicID, "normal")
+
+	if err := s.VerifyPhase(context.Background(), req); err != nil {
+		t.Fatalf("first VerifyPhase: %v", err)
+	}
+	if runner.count() != 1 {
+		t.Fatalf("runner calls after first verify = %d, want 1", runner.count())
+	}
+
+	// A plain re-verify on the same tree answers from the cache.
+	if err := s.VerifyPhase(context.Background(), req); err != nil {
+		t.Fatalf("second VerifyPhase: %v", err)
+	}
+	if runner.count() != 1 {
+		t.Fatalf("runner calls after an un-forced re-verify = %d, want 1 (cache hit)", runner.count())
+	}
+
+	// An explicit re-verify (Force) must spawn again even though the tree and
+	// the Verify block are both unchanged.
+	forced := req
+	forced.Force = true
+	if err := s.VerifyPhase(context.Background(), forced); err != nil {
+		t.Fatalf("forced VerifyPhase: %v", err)
+	}
+	if runner.count() != 2 {
+		t.Fatalf("runner calls after a forced re-verify = %d, want 2", runner.count())
+	}
+	if _, d := phaseVerdict(t, db, phaseID); strings.Contains(d, "cache") {
+		t.Errorf("verify_detail = %q, a forced re-verify must not stamp a cache note", d)
+	}
+}
+
+// TestVerifyTarget_FailIsNeverCached: a FAIL verdict must never be served back
+// from the cache — the phase's own incident was exactly this: an edited doc
+// kept answering the SAME old fail because the cache held it.
+func TestVerifyTarget_FailIsNeverCached(t *testing.T) {
+	db := testDB(t)
+	runner := &stubRunner{out: "- it failed\nVERDICT: FAIL"}
+	s := newTestService(t, db, runner, stubTrees{hash: "fail-tree"})
+	phaseID, epicID := insertPhase(t, db, "normal")
+	req := phaseReq(phaseID, epicID, "normal")
+
+	if err := s.VerifyPhase(context.Background(), req); err != nil {
+		t.Fatalf("first VerifyPhase: %v", err)
+	}
+	if runner.count() != 1 {
+		t.Fatalf("runner calls = %d, want 1", runner.count())
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM verification_cache WHERE target_key=?`, PhaseKey(phaseID)).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Fatalf("a FAIL verdict wrote %d cache row(s), want 0", n)
+	}
+
+	// Same tree, un-forced — since nothing was cached, this must run again
+	// (not answer from a stale cache entry).
+	if err := s.VerifyPhase(context.Background(), req); err != nil {
+		t.Fatalf("second VerifyPhase: %v", err)
+	}
+	if runner.count() != 2 {
+		t.Fatalf("runner calls after a second verify of an uncached fail = %d, want 2", runner.count())
+	}
+}
+
+// TestVerifyTarget_CacheKeyIncludesVerifyBlockHash: the SAME tree hash, graded
+// against two DIFFERENT Verify blocks, must not share a cache entry — editing
+// the doc's declared commands has to invalidate a cached verdict even though
+// nothing in the worktree changed.
+func TestVerifyTarget_CacheKeyIncludesVerifyBlockHash(t *testing.T) {
+	db := testDB(t)
+	runner := &stubRunner{out: "VERDICT: PASS"}
+	s := newTestService(t, db, runner, stubTrees{hash: "block-hash-tree"})
+	phaseID, epicID := insertPhase(t, db, "normal")
+
+	first := withVerifyBlock(phaseReq(phaseID, epicID, "normal"), "go test ./internal/foo/...")
+	if err := s.VerifyPhase(context.Background(), first); err != nil {
+		t.Fatalf("first VerifyPhase: %v", err)
+	}
+	if runner.count() != 1 {
+		t.Fatalf("runner calls = %d, want 1", runner.count())
+	}
+
+	// Same tree, same block → cache hit.
+	if err := s.VerifyPhase(context.Background(), first); err != nil {
+		t.Fatalf("repeat VerifyPhase: %v", err)
+	}
+	if runner.count() != 1 {
+		t.Fatalf("runner calls after a repeat of the same block = %d, want 1 (cache hit)", runner.count())
+	}
+
+	// Same tree, EDITED block → must run again, not answer from the first
+	// block's cache entry.
+	edited := withVerifyBlock(phaseReq(phaseID, epicID, "normal"), "go test ./internal/bar/...")
+	if err := s.VerifyPhase(context.Background(), edited); err != nil {
+		t.Fatalf("edited VerifyPhase: %v", err)
+	}
+	if runner.count() != 2 {
+		t.Fatalf("runner calls after editing the Verify block = %d, want 2", runner.count())
+	}
+}
