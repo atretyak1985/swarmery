@@ -436,12 +436,16 @@ func TestDerive_StoryAndChecksCarryTheFacts(t *testing.T) {
 	f.RunOutcome, f.CriteriaBefore, f.CriteriaAfter = "completed", &before, 3
 	f.GuardBlocks, f.Runs = 2, 3
 	f.VerifyVerdict, f.VerifyDetail, f.ReviewVerdict, f.ReviewFindings = "pass", "ok", "fail", 4
+	f.VerifyAccepted, f.VerifyAcceptedAt, f.VerifyAcceptReason = true, "2026-12-13T09:00:00Z", "env flaky"
 	st := Derive(f)
 	if st.Story.RunOutcome != "completed" || *st.Story.CriteriaBefore != 1 || st.Story.CriteriaAfter != 3 ||
 		st.Story.CriteriaTotal != 3 || st.Story.GuardBlocks != 2 || st.Story.Runs != 3 {
 		t.Errorf("story = %+v", st.Story)
 	}
-	if st.Checks != (Checks{VerifyVerdict: "pass", VerifyDetail: "ok", ReviewVerdict: "fail", ReviewFindings: 4}) {
+	if st.Checks != (Checks{
+		VerifyVerdict: "pass", VerifyDetail: "ok", ReviewVerdict: "fail", ReviewFindings: 4,
+		VerifyAcceptedAt: "2026-12-13T09:00:00Z", VerifyAcceptReason: "env flaky",
+	}) {
 		t.Errorf("checks = %+v", st.Checks)
 	}
 

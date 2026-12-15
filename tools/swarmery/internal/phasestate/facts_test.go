@@ -137,6 +137,40 @@ func TestLoadFacts_ReadsTheRow(t *testing.T) {
 	}
 }
 
+// TestLoadFacts_VerifyAcceptance covers the bloomblum 13.12.2026 gap: a phase
+// whose inconclusive verdict the operator accepted (POST …/verify/accept)
+// must carry that acceptance where /state reads it, not just where phasegate
+// reads it for the plan list.
+func TestLoadFacts_VerifyAcceptance(t *testing.T) {
+	f := newFixture(t, "/repo")
+	id := f.phase(t, 1, "[]", 3, 3)
+	mustExec(t, f.db, `UPDATE epic_phases SET verify_mode = 'normal', verify_verdict = 'inconclusive',
+		verify_accepted_at = '2026-12-13T09:00:00Z', verify_accept_reason = 'env flaky' WHERE id = ?`, id)
+	got, err := LoadFacts(f.db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.VerifyAccepted || got.VerifyAcceptedAt != "2026-12-13T09:00:00Z" || got.VerifyAcceptReason != "env flaky" {
+		t.Errorf("verify acceptance = accepted=%v at=%q reason=%q", got.VerifyAccepted, got.VerifyAcceptedAt, got.VerifyAcceptReason)
+	}
+}
+
+// TestLoadFacts_VerifyAcceptanceAbsent: an inconclusive verdict nobody accepted
+// yet reads VerifyAccepted false with an empty timestamp and reason — never a
+// zero value that could be mistaken for "accepted at the epoch".
+func TestLoadFacts_VerifyAcceptanceAbsent(t *testing.T) {
+	f := newFixture(t, "/repo")
+	id := f.phase(t, 1, "[]", 3, 3)
+	mustExec(t, f.db, `UPDATE epic_phases SET verify_mode = 'normal', verify_verdict = 'inconclusive' WHERE id = ?`, id)
+	got, err := LoadFacts(f.db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.VerifyAccepted || got.VerifyAcceptedAt != "" || got.VerifyAcceptReason != "" {
+		t.Errorf("verify acceptance = accepted=%v at=%q reason=%q, want all empty", got.VerifyAccepted, got.VerifyAcceptedAt, got.VerifyAcceptReason)
+	}
+}
+
 func TestLoadFacts_RunningAndUnreadablePRStatus(t *testing.T) {
 	f := newFixture(t, "/repo")
 	id := f.phase(t, 1, "[]", 2, 0)

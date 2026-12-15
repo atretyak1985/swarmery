@@ -219,6 +219,11 @@ type Checks struct {
 	ReviewVerdict string `json:"reviewVerdict"`
 	// ReviewFindings counts the review findings no later round resolved.
 	ReviewFindings int `json:"reviewFindings"`
+	// VerifyAcceptedAt is when the operator accepted an inconclusive verdict
+	// without a re-grade (POST …/verify/accept), "" when never accepted.
+	VerifyAcceptedAt string `json:"verifyAcceptedAt,omitempty"`
+	// VerifyAcceptReason is the operator's own reason text for that acceptance.
+	VerifyAcceptReason string `json:"verifyAcceptReason,omitempty"`
 }
 
 // candidate is one blocker that holds, with the action it implies.
@@ -284,10 +289,12 @@ func Derive(f Facts) PhaseState {
 			Runs:           f.Runs,
 		},
 		Checks: Checks{
-			VerifyVerdict:  f.VerifyVerdict,
-			VerifyDetail:   verifyReasons(f.VerifyDetail),
-			ReviewVerdict:  f.ReviewVerdict,
-			ReviewFindings: f.ReviewFindings,
+			VerifyVerdict:      f.VerifyVerdict,
+			VerifyDetail:       verifyReasons(f.VerifyDetail),
+			ReviewVerdict:      f.ReviewVerdict,
+			ReviewFindings:     f.ReviewFindings,
+			VerifyAcceptedAt:   f.VerifyAcceptedAt,
+			VerifyAcceptReason: f.VerifyAcceptReason,
 		},
 	}
 	for _, c := range found[1:] {
