@@ -64,6 +64,17 @@ describe('phaseStage', () => {
     expect(stage({ ...done, reviewDecision: guard })).toBe('decision');
     expect(stage(phase({ guardDecision: guard }))).toBe('decision');
   });
+  // Phase 11: a merged phase whose verification could not conclude (or never
+  // graded) is not complete per the gate, but it already landed — its stage
+  // comes from the landing, the same as a phase still moving through pr_open.
+  it('reads a merged-but-unverified phase as review, never none', () => {
+    const merged = phase({
+      completionState: 'unverified',
+      checkboxesDone: 3,
+      landing: { state: 'merged', prNumber: 311 } as EpicPhase['landing'],
+    });
+    expect(stage(merged)).toBe('review');
+  });
 });
 
 describe('phaseGlyph', () => {
@@ -80,6 +91,17 @@ describe('phaseGlyph', () => {
     expect(glyph(phase({ runState: 'failed' }))).toBe('failed');
     expect(glyph(phase({ runState: 'blocked' }))).toBe('stopped');
     expect(glyph(phase())).toBe('pending');
+  });
+
+  // Phase 11: a merged phase never reads 'pending' (the glyph behind "Not
+  // started") just because its verdict could not settle the gate.
+  it('keeps a merged-but-unverified phase at working, never pending', () => {
+    const merged = phase({
+      completionState: 'unverified',
+      checkboxesDone: 3,
+      landing: { state: 'merged', prNumber: 311 } as EpicPhase['landing'],
+    });
+    expect(glyph(merged)).toBe('working');
   });
 });
 
