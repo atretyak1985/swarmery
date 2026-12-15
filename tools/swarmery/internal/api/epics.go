@@ -442,7 +442,7 @@ type phaseResourceGrantDTO struct {
 // reservation ledger. A doc that cannot be read ("" body) shows no declaration;
 // a ledger read that fails shows no grant (logged) — advisory fields, never a
 // reason to fail the plan read.
-func (h *Handler) phaseResources(phaseID int64, body string, grants phaseGrants) phaseResourcesDTO {
+func (h *epicsReq) phaseResources(phaseID int64, body string, grants phaseGrants) phaseResourcesDTO {
 	var out phaseResourcesDTO
 	if declared := wsingest.ParseResources(body); declared != "" {
 		out.Declared = &declared
@@ -472,12 +472,12 @@ type phaseGrants map[string]runcore.Grant
 // syscalls were ≈ 40 % of the daemon's sqlite samples after the 0151 index
 // (daemon-cpu-under-load phase 2). A failed read is logged and shows no grant —
 // an advisory field, never a reason to fail the plan read.
-func (h *Handler) planPhaseGrants(phases []epicPhaseDTO) phaseGrants {
+func (h *epicsReq) planPhaseGrants(phases []epicPhaseDTO) phaseGrants {
 	keys := make([]string, 0, len(phases))
 	for _, p := range phases {
 		keys = append(keys, runcore.SlotKey(phaserun.Engine, p.ID))
 	}
-	g, err := runcore.NewLedger(h.rdb()).LatestByKeys(keys, poolcfg.KindPhase)
+	g, err := runcore.LatestGrantsByKeys(h.rq(), keys, poolcfg.KindPhase)
 	if err != nil {
 		log.Printf("warning: epics: resource grants: %v", err)
 		return phaseGrants{}
@@ -757,12 +757,25 @@ func planStatus(archived bool, taskStatus string, done, total int, allPhasesComp
 // listEpics returns every workspace task that has ≥1 epic_phase, optionally
 // scoped by projectId, newest first, each with its phases and checkbox rollup.
 //
-// It and every helper below it read through h.rdb(), like the other hot GETs:
+// It and every helper below it read through h.rq(), like the other hot GETs:
 // the listing is ~15 queries per plan, and on the single writer connection each
 // one queued behind ingest, so the Plans page waited seconds (minutes under a
 // busy fleet) for what takes ~0.3 s on an idle connection. Nothing on this path
 // writes; TestEpicsServeWhileWriterHeld holds the writer to keep it that way.
 func (h *Handler) listEpics(w http.ResponseWriter, r *http.Request) {
+	req := h.reader()
+	// Only on the read pool: a transaction on the single writer connection
+	// would hold it for the whole request.
+	if h.RO != nil {
+		if tx, err := h.RO.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true}); err == nil {
+			defer tx.Rollback() //nolint:errcheck // read-only: nothing to keep
+			req.q = tx
+		}
+	}
+	req.listEpics(w, r)
+}
+
+func (h *epicsReq) listEpics(w http.ResponseWriter, r *http.Request) {
 	q := `
 		SELECT t.id, COALESCE(t.external_id,''), t.project_id, p.slug, t.title,
 		       t.status, t.archived_at IS NOT NULL, t.started_at,
@@ -779,7 +792,7 @@ func (h *Handler) listEpics(w http.ResponseWriter, r *http.Request) {
 	q += ` ORDER BY t.started_at DESC, t.id DESC`
 	reports := parseReportsFilter(r)
 
-	rows, err := h.rdb().Query(q, args...)
+	rows, err := h.rq().Query(q, args...)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -854,7 +867,7 @@ func (h *Handler) listEpics(w http.ResponseWriter, r *http.Request) {
 		out[i].Phases = phases
 		out[i].Rollup = rollup
 		out[i].Spec = buildEpicSpec(specCriteria[out[i].TaskID], covers)
-		if out[i].Evidence, err = wsingest.LoadDecisionTable(h.rdb(), out[i].TaskID); err != nil {
+		if out[i].Evidence, err = wsingest.LoadDecisionTable(h.rq(), out[i].TaskID); err != nil {
 			writeErr(w, err)
 			return
 		}
@@ -888,8 +901,8 @@ func (h *Handler) listEpics(w http.ResponseWriter, r *http.Request) {
 // Joined through tasks.workspace_dir rather than a foreign key because that column
 // holds the dir, which is the durable identity: a workspace task row is re-derived
 // from the tree, so an id cached at mint time would go stale on the first rename.
-func (h *Handler) microPlanCardsByTask() (map[int64]string, error) {
-	rows, err := h.rdb().Query(`
+func (h *epicsReq) microPlanCardsByTask() (map[int64]string, error) {
+	rows, err := h.rq().Query(`
 		SELECT ta.task_id, c.external_id
 		  FROM tasks c
 		  JOIN task_artifacts ta ON ta.kind = 'plan' AND ta.path = c.workspace_dir || '/plan'
@@ -923,8 +936,8 @@ func (h *Handler) microPlanCardsByTask() (map[int64]string, error) {
 // Cost comes from the session's turns (SUM(cost_usd), null while nothing is priced),
 // the same expression the sessions list uses, so a session's cost reads identically
 // in both places.
-func (h *Handler) linkedSessionsByTask() (map[int64][]linkedSessionDTO, error) {
-	rows, err := h.rdb().Query(`
+func (h *epicsReq) linkedSessionsByTask() (map[int64][]linkedSessionDTO, error) {
+	rows, err := h.rq().Query(`
 		SELECT ts.task_id, se.session_uuid, ts.link_source, ts.confidence,
 		       (SELECT SUM(t.cost_usd) FROM turns t WHERE t.session_id = se.id),
 		       se.started_at, se.ended_at
@@ -967,8 +980,8 @@ func (h *Handler) linkedSessionsByTask() (map[int64][]linkedSessionDTO, error) {
 // planRunsByTask loads every plan_runs row keyed by workspace task id. Plan
 // runs are rare (one row per plan that has ever been run), so the whole table is
 // cheaper to fetch once than to look up per epic.
-func (h *Handler) planRunsByTask() (map[int64]*planRunDTO, error) {
-	rows, err := h.rdb().Query(`
+func (h *epicsReq) planRunsByTask() (map[int64]*planRunDTO, error) {
+	rows, err := h.rq().Query(`
 		SELECT workspace_task_id, agent, mode, run_state, run_session_uuid, run_started_at, run_error
 		  FROM plan_runs`)
 	if err != nil {
@@ -1006,7 +1019,7 @@ func (h *Handler) planRunsByTask() (map[int64]*planRunDTO, error) {
 	// single-connection deadlock this ordering avoids.
 	rows.Close()
 	for taskID, dto := range out {
-		dto.RunEvents = runEventsOrEmpty(runcore.RunEvents(h.rdb(), planrun.Engine, taskID))
+		dto.RunEvents = runEventsOrEmpty(runcore.RunEventsFrom(h.rq(), planrun.Engine, taskID))
 	}
 	return out, nil
 }
@@ -1014,10 +1027,10 @@ func (h *Handler) planRunsByTask() (map[int64]*planRunDTO, error) {
 // specCriteriaByTask loads every spec_criteria row keyed by workspace task id,
 // in spec.md order. Plans with a spec are rare enough that one whole-table
 // fetch is cheaper (and pool-safer) than a per-epic lookup.
-func (h *Handler) specCriteriaByTask() (map[int64][]specCriterionDTO, error) {
+func (h *epicsReq) specCriteriaByTask() (map[int64][]specCriterionDTO, error) {
 	// LEFT JOINs: a criterion without a trace row is still a criterion, and a
 	// trace whose phase row was replaced keeps its state with a null phase.
-	rows, err := h.rdb().Query(`
+	rows, err := h.rq().Query(`
 		SELECT sc.workspace_task_id, sc.cid, sc.text, sc.done,
 		       st.state, COALESCE(st.tests_json, '[]'), ep.seq
 		  FROM spec_criteria sc
@@ -1107,13 +1120,13 @@ func buildEpicSpec(criteria []specCriterionDTO, covers []phaseCovers) *epicSpecD
 // minted) plus the checkbox rollup and each phase's Covers declaration. planDir
 // is used to compute each phase's path relative to plan/ (the ?path= the doc
 // endpoints accept).
-func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epicRollupDTO, []phaseCovers, error) {
+func (h *epicsReq) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epicRollupDTO, []phaseCovers, error) {
 	// Whether the closure condition applies at all is a process-level fact,
 	// resolved once. (It used to also resolve a per-plan lesson here; that
 	// condition was removed from the gate — see phasegate.Check.)
 	closureRequired := phasegate.ClosureGateEnabled()
 
-	rows, err := h.rdb().Query(`
+	rows, err := h.rq().Query(`
 		SELECT e.id, e.seq, e.name, e.doc_path, e.depends_on, e.covers,
 		       e.checkboxes_total, e.checkboxes_done, e.doc_status, e.doc_updated_at,
 		       e.criteria_land_open, e.criteria_manual_open, e.legacy_review,
@@ -1387,7 +1400,7 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		phases[i].Stalled = stalls[phases[i].ID]
 		phases[i].VerifyRunning = verifying[phases[i].ID]
 		phases[i].VerifyInputs = verifyInputs[phases[i].ID]
-		phases[i].RunEvents = runEventsOrEmpty(runcore.RunEvents(h.rdb(), phaserun.Engine, phases[i].ID))
+		phases[i].RunEvents = runEventsOrEmpty(runcore.RunEventsFrom(h.rq(), phaserun.Engine, phases[i].ID))
 		used := usage[phases[i].ID]
 		if used == nil {
 			used = []phaseModelUseDTO{} // [] not null: the UI maps over it
@@ -1532,9 +1545,9 @@ func nonNilStrs(v []string) []string {
 // Errors degrade to an empty map, like phaseRunModels: a forecast is a decoration
 // on a page that must still render, and it is the one field on the row that must
 // never be able to take the Plans page down.
-func (h *Handler) phaseForecasts(taskID int64) map[int64][]storedForecast {
+func (h *epicsReq) phaseForecasts(taskID int64) map[int64][]storedForecast {
 	out := map[int64][]storedForecast{}
-	rows, err := h.rdb().Query(`
+	rows, err := h.rq().Query(`
 		SELECT f.phase_id, f.kind, f.written_at, f.areas_json, f.files_json,
 		       f.size_band, f.duration_band, f.outcome, f.risks_json,
 		       f.confidence, f.post_hoc, f.doc_hash, f.post_hoc_reason
@@ -1591,9 +1604,9 @@ type phaseModelUseDTO struct {
 // this run finished on", which is the number the chip shows, and a
 // frequency-ordered list would put it anywhere. Errors degrade to an empty map —
 // this is a decoration on a page that must still render.
-func (h *Handler) phaseRunModels(taskID int64) map[int64][]phaseModelUseDTO {
+func (h *epicsReq) phaseRunModels(taskID int64) map[int64][]phaseModelUseDTO {
 	out := map[int64][]phaseModelUseDTO{}
-	rows, err := h.rdb().Query(`
+	rows, err := h.rq().Query(`
 		SELECT e.id, tr.model, COUNT(*) AS turns, MIN(tr.seq) AS first_seq
 		  FROM epic_phases e
 		  JOIN sessions se ON se.session_uuid = e.run_session_uuid
@@ -2103,7 +2116,7 @@ func runEventsOrEmpty(evs []runcore.RunEvent) []runcore.RunEvent {
 // attachDecisionHolds sets each phase's DecisionHold from ONE read of the plan's
 // decisions, judged by the same phasegate call the phase-run start gate makes.
 // Best-effort: a failed read leaves every hold null (the start gate still refuses).
-func (h *Handler) attachDecisionHolds(taskID int64, phases []epicPhaseDTO, deps map[int64][]string) {
+func (h *epicsReq) attachDecisionHolds(taskID int64, phases []epicPhaseDTO, deps map[int64][]string) {
 	declared := false
 	for _, d := range deps {
 		if len(d) > 0 {
@@ -2114,7 +2127,7 @@ func (h *Handler) attachDecisionHolds(taskID int64, phases []epicPhaseDTO, deps 
 	if !declared {
 		return
 	}
-	ds, err := store.ListTaskDecisions(h.rdb(), taskID)
+	ds, err := store.ListTaskDecisions(h.rq(), taskID)
 	if err != nil {
 		log.Printf("warn: api: decisions for task %d: %v", taskID, err)
 		return
@@ -2134,7 +2147,7 @@ func (h *Handler) attachDecisionHolds(taskID int64, phases []epicPhaseDTO, deps 
 		}
 		if !slugRead { // one read, and only for a plan that has a hold at all
 			slugRead = true
-			_ = h.rdb().QueryRow(`SELECT COALESCE(p.slug, '') FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
+			_ = h.rq().QueryRow(`SELECT COALESCE(p.slug, '') FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
 				WHERE t.id = ?`, taskID).Scan(&slug)
 		}
 		dto := &decisionHoldDTO{Detail: hold.Detail, Decisions: []decisionHoldRefDTO{}}

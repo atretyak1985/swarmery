@@ -228,9 +228,9 @@ func (h *Handler) ackReview(w http.ResponseWriter, r *http.Request) {
 // dropped — up to 64 KB each, on every epic refetch; the Runs tab fetches them for
 // the latest review only (listPhaseReviews). Best-effort, like phaseReopens: a read
 // error yields an empty map and the phases render without a review.
-func (h *Handler) phaseReviews(taskID int64) map[int64][]reviewDTO {
+func (h *epicsReq) phaseReviews(taskID int64) map[int64][]reviewDTO {
 	out := map[int64][]reviewDTO{}
-	rows, err := h.rdb().Query(reviewSelect+`
+	rows, err := h.rq().Query(reviewSelect+`
 		 WHERE r.scope = 'phase' AND r.workspace_task_id = ?
 		 ORDER BY r.id DESC LIMIT ?`, strconv.FormatInt(taskID, 10), reviewListMax)
 	if err != nil {

@@ -19,7 +19,7 @@ import (
 //
 // Best-effort like the other per-plan reads: an unreadable project reads as
 // "declares suites", so a broken query never paints a lint on every phase.
-func (h *Handler) planDeclaresTDDSuites(taskID int64) bool {
+func (h *epicsReq) planDeclaresTDDSuites(taskID int64) bool {
 	paths, err := h.planProjectJSONPaths(taskID)
 	if err != nil {
 		log.Printf("warning: epics: project of task %d unreadable for the tdd.suites lint: %v", taskID, err)
@@ -33,7 +33,7 @@ func (h *Handler) planDeclaresTDDSuites(taskID int64) bool {
 // input the planning-time lints' level gate (wsingest.LintPlanQuality) needs and
 // a doc cannot know. An unreadable project reads as "no quality block": the
 // phase's own `**Quality:**` row can still raise it.
-func (h *Handler) planProjectQuality(taskID int64) (quality.Level, bool) {
+func (h *epicsReq) planProjectQuality(taskID int64) (quality.Level, bool) {
 	paths, err := h.planProjectJSONPaths(taskID)
 	if err != nil {
 		log.Printf("warning: epics: project of task %d unreadable for the quality lints: %v", taskID, err)
@@ -44,9 +44,9 @@ func (h *Handler) planProjectQuality(taskID int64) (quality.Level, bool) {
 
 // planProjectJSONPaths lists the plan's project .claude/project.json and its
 // workspace overlay, in the order the run reads them.
-func (h *Handler) planProjectJSONPaths(taskID int64) ([]string, error) {
+func (h *epicsReq) planProjectJSONPaths(taskID int64) ([]string, error) {
 	var path, wsRoot sql.NullString
-	if err := h.rdb().QueryRow(`
+	if err := h.rq().QueryRow(`
 		SELECT p.path, w.root_path
 		  FROM tasks t
 		  JOIN projects p ON p.id = t.project_id

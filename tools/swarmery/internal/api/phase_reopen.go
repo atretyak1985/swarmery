@@ -242,13 +242,13 @@ func (h *Handler) listPhaseReopens(w http.ResponseWriter, r *http.Request) {
 //
 // Like phaseForecasts it degrades to an empty map on error: the ledger decorates
 // the Plans page and must never take it down.
-func (h *Handler) phaseReopens(taskID int64, docs map[int64]string) map[int64][]reopenDTO {
+func (h *epicsReq) phaseReopens(taskID int64, docs map[int64]string) map[int64][]reopenDTO {
 	out := map[int64][]reopenDTO{}
 	byDoc := map[string]int64{}
 	for id, doc := range docs {
 		byDoc[doc] = id
 	}
-	rows, err := h.rdb().Query(`
+	rows, err := h.rq().Query(`
 		SELECT id, phase_id, doc_path, reason, fix_url, caught_by, criteria_json, created_at
 		  FROM phase_reopens WHERE workspace_task_id = ? ORDER BY id`, taskID)
 	if err != nil {

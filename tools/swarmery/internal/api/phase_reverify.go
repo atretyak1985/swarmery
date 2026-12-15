@@ -29,7 +29,7 @@ import (
 // status 'running' under its target key (verify.PhaseKey). Advisory like the
 // other per-plan side reads — an unreadable table logs and reads as "nothing
 // running" rather than failing the plan list.
-func (h *Handler) phasesVerifying(phases []epicPhaseDTO) map[int64]bool {
+func (h *epicsReq) phasesVerifying(phases []epicPhaseDTO) map[int64]bool {
 	out := map[int64]bool{}
 	if len(phases) == 0 {
 		return out
@@ -38,7 +38,7 @@ func (h *Handler) phasesVerifying(phases []epicPhaseDTO) map[int64]bool {
 	for _, p := range phases {
 		byKey[verify.PhaseKey(p.ID)] = p.ID
 	}
-	rows, err := h.rdb().Query(
+	rows, err := h.rq().Query(
 		`SELECT target_key FROM verification_runs WHERE status = 'running' AND target_key LIKE 'phase:%'`)
 	if err != nil {
 		log.Printf("warning: epics: running verifications unreadable: %v", err)
@@ -66,7 +66,7 @@ func (h *Handler) phasesVerifying(phases []epicPhaseDTO) map[int64]bool {
 // that is no longer running. A phase never verified is absent from the map.
 // Advisory like phasesVerifying: an unreadable table logs and reads as "nothing
 // recorded"; an invalid cell reads as {}.
-func (h *Handler) phasesVerifyInputs(phases []epicPhaseDTO) map[int64]json.RawMessage {
+func (h *epicsReq) phasesVerifyInputs(phases []epicPhaseDTO) map[int64]json.RawMessage {
 	out := map[int64]json.RawMessage{}
 	if len(phases) == 0 {
 		return out
@@ -78,7 +78,7 @@ func (h *Handler) phasesVerifyInputs(phases []epicPhaseDTO) map[int64]json.RawMe
 		byKey[key] = p.ID
 		args = append(args, key)
 	}
-	rows, err := h.rdb().Query(`
+	rows, err := h.rq().Query(`
 		SELECT target_key, inputs_json FROM verification_runs
 		 WHERE id IN (SELECT MAX(id) FROM verification_runs
 		               WHERE status != 'running'

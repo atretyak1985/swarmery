@@ -92,6 +92,36 @@ func AttachReader(ro *sql.DB) { readPool = ro }
 // rdb is the handle a read-only request reads through: the read pool when the
 // daemon attached one, the writer otherwise (tests, a pool that failed to
 // open). Only for reads — a write through the pool fails with SQLITE_READONLY.
+// readQuerier is the read side shared by *sql.DB and *sql.Tx.
+type readQuerier interface {
+	Query(query string, args ...any) (*sql.Rows, error)
+	QueryRow(query string, args ...any) *sql.Row
+	// Exec is here only because store.Querier asks for it; through a read
+	// transaction or the read pool a write fails with SQLITE_READONLY.
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
+// rq is rdb() as a readQuerier; epicsReq shadows it with the request's
+// read transaction.
+func (h *Handler) rq() readQuerier { return h.rdb() }
+
+// epicsReq is one GET /api/epics request: the Handler plus the querier every
+// read on the path goes through. listEpics points q at one read-only
+// transaction on the read pool, so the WAL read lock is taken once per request
+// instead of once per statement (the per-statement lock was 40 % of the idle
+// daemon's API CPU; daemon-cpu-under-load phase 6). A Handler is not copied
+// for this — it holds locks — so the path's helpers take this receiver.
+type epicsReq struct {
+	*Handler
+	q readQuerier
+}
+
+// rq shadows Handler.rq: the request's querier.
+func (r *epicsReq) rq() readQuerier { return r.q }
+
+// reader is the plain read path (no transaction), for the helpers' other callers.
+func (h *Handler) reader() *epicsReq { return &epicsReq{Handler: h, q: h.rdb()} }
+
 func (h *Handler) rdb() *sql.DB {
 	if h.RO != nil {
 		return h.RO
@@ -206,4 +236,22 @@ func spaHandler(dist fs.FS) http.Handler {
 		w.Header().Set("Cache-Control", cacheControlNoCache)
 		w.Write(index)
 	})
+}
+
+// The plain-read entry points of epicsReq helpers that other paths (and
+// tests) call on the Handler itself.
+func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epicRollupDTO, []phaseCovers, error) {
+	return h.reader().epicPhases(taskID, planDir)
+}
+
+func (h *Handler) phaseReopens(taskID int64, docs map[int64]string) map[int64][]reopenDTO {
+	return h.reader().phaseReopens(taskID, docs)
+}
+
+func (h *Handler) phaseGuardDecisions(taskID int64) map[int64]*needsYouDecision {
+	return h.reader().phaseGuardDecisions(taskID)
+}
+
+func (h *Handler) phaseReviewDecisions(taskID int64) map[int64]*needsYouDecision {
+	return h.reader().phaseReviewDecisions(taskID)
 }

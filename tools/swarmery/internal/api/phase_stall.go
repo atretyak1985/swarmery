@@ -27,9 +27,9 @@ type phaseStallDTO struct {
 // one stall per phase, so a phase never has two rows; should it (a ledger row the
 // next tick has not cleared yet), the oldest stall wins. A read failure is logged
 // and reads as "no stalls" — a badge is a hint, never a reason to fail the plan.
-func (h *Handler) phaseStalls(taskID int64, now time.Time) map[int64]*phaseStallDTO {
+func (h *epicsReq) phaseStalls(taskID int64, now time.Time) map[int64]*phaseStallDTO {
 	out := map[int64]*phaseStallDTO{}
-	rows, err := h.rdb().Query(`
+	rows, err := h.rq().Query(`
 		SELECT n.phase_id, n.stage, n.reason, n.since, n.session_uuid, n.request_id
 		  FROM stall_notices n
 		  JOIN epic_phases e ON e.id = n.phase_id

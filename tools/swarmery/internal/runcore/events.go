@@ -60,7 +60,19 @@ func RunEvents(db *sql.DB, engine string, subjectID int64) []RunEvent {
 	if db == nil {
 		return nil
 	}
-	rows, err := db.Query(`
+	return RunEventsFrom(db, engine, subjectID)
+}
+
+// RowQuerier is the read side shared by *sql.DB and *sql.Tx.
+type RowQuerier interface {
+	Query(query string, args ...any) (*sql.Rows, error)
+}
+
+// RunEventsFrom is RunEvents over any querier — a read transaction included,
+// so a caller reading many subjects pays the WAL read lock once. q must not be
+// nil.
+func RunEventsFrom(q RowQuerier, engine string, subjectID int64) []RunEvent {
+	rows, err := q.Query(`
 		SELECT id, session_uuid, kind, attempt, detail, created_at
 		  FROM run_events
 		 WHERE engine=? AND subject_id=?
