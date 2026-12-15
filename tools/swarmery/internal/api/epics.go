@@ -122,6 +122,11 @@ type epicPhaseDTO struct {
 	// when the operator ticks it.
 	LandOpen   int `json:"landOpen"`
 	ManualOpen int `json:"manualOpen"`
+	// OperatorOnly: every open criterion is the operator's (AD-6) — a run would
+	// be refused 409 operator-only; OperatorOnlyReason is that refusal's
+	// message, for the disabled Run button. false / "" otherwise.
+	OperatorOnly       bool   `json:"operatorOnly"`
+	OperatorOnlyReason string `json:"operatorOnlyReason"`
 	// RunBranch is the branch the phase's last run committed on
 	// (epic_phases.run_branch, migration 0043) — the only branch landing ever
 	// pushes. "" when the phase was never run by the daemon: the Criteria tab
@@ -1350,7 +1355,10 @@ func (h *epicsReq) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epi
 		if p.CompletionBlockers == nil {
 			p.CompletionBlockers = []string{} // [] not null: the UI maps over it
 		}
-		if gate.HoldsPlanBack(gateIn) {
+		// A skipped phase (`Status: Skipped`) has left the plan: neither its
+		// criteria nor its gate count toward the rollup.
+		skipped := p.DocStatus != nil && *p.DocStatus == wsingest.DocStatusSkipped
+		if gate.HoldsPlanBack(gateIn) && !skipped {
 			rollup.IncompletePhases++
 		}
 		// The endpoint's own row predicate, never a copy of it.
@@ -1369,8 +1377,10 @@ func (h *epicsReq) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epi
 		// as not checkable, so the button does not reappear while the check runs.
 		p.CanCheckTDD = phaserun.TDDCheckEligible(p.TDDMode, tddVerdict, p.RunState, runBranch) &&
 			(phaserunSvc == nil || !phaserunSvc.InFlight(p.ID))
-		rollup.Done += p.CheckboxesDone
-		rollup.Total += p.CheckboxesTotal
+		if !skipped {
+			rollup.Done += p.CheckboxesDone
+			rollup.Total += p.CheckboxesTotal
+		}
 		phases = append(phases, p)
 	}
 	if err := rows.Err(); err != nil {
@@ -1441,6 +1451,10 @@ func (h *epicsReq) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epi
 			docBody = string(b)
 		}
 		phases[i].Attempts = attemptDTOs(docBody)
+		if open, ok := wsingest.OperatorOnlyOpen(docBody); ok {
+			phases[i].OperatorOnly = true
+			phases[i].OperatorOnlyReason = (&phaserun.OperatorOnlyError{Criteria: open}).Error()
+		}
 		phases[i].ForecastLints = append(wsingest.LintForecasts(only),
 			wsingest.LintBlastRadius(only, blastRadii[phases[i].ID])...)
 		// Plan-authoring lints on the same advisory channel: an operator-worded

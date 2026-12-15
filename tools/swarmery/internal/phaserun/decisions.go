@@ -33,6 +33,11 @@ func (e *DecisionUndecidedError) Error() string {
 	return e.Detail
 }
 
+// DecisionKindBranchDrift names a phase decision raised when the executor
+// committed on a branch that does not descend from the run branch
+// (branchdrift.go): the stop trigger and the marker of its guard_json.
+const DecisionKindBranchDrift = "branch-drift"
+
 // querier is the read half of *sql.DB / *sql.Tx.
 type querier interface {
 	Query(query string, args ...any) (*sql.Rows, error)

@@ -37,6 +37,10 @@ const (
 	// SessionMemEnv is the memory budget of one session's process tree, in MB
 	// (positive integer | off | unset = derived).
 	SessionMemEnv = "SWARMERY_SESSION_MEM_MB"
+	// VerifyMemEnv is a verification's own memory budget in MB (positive
+	// integer | off | unset = the session budget): a verifier often runs a
+	// heavier suite than the executor that wrote the code (VerifyMemBudget).
+	VerifyMemEnv = "SWARMERY_VERIFY_MEM_MB"
 	// CmdTimeoutEnv is the wall-clock limit of one Bash-tool command subtree
 	// that runs a test or build runner (Go duration | off | unset = 30m).
 	CmdTimeoutEnv = "SWARMERY_CMD_TIMEOUT"
@@ -106,6 +110,20 @@ func sessionMemBudgetMB(totalRAMMB, maxRuns int, raw string) (int, string) {
 		maxRuns = DefaultMaxRuns
 	}
 	return max(1, totalRAMMB*3/(4*maxRuns)), src
+}
+
+// VerifyMemBudget is a verification's memory budget: raw is
+// SWARMERY_VERIFY_MEM_MB — a positive integer replaces sessionMB, "off" turns
+// the rule off (0), and unset or junk keeps sessionMB, never "unbounded".
+func VerifyMemBudget(sessionMB int, raw string) int {
+	switch v, src := parseCount(raw); src {
+	case sourceOff:
+		return 0
+	case sourceEnv:
+		return v
+	default:
+		return sessionMB
+	}
 }
 
 // CmdTimeout is D-11's limit: 30m by default; raw is SWARMERY_CMD_TIMEOUT, a

@@ -25,6 +25,7 @@
 // row renders PhaseAnswerPanel under itself — the answer unfolds in place, no
 // navigation, no side panel.
 
+import { AllowPathsField } from './AllowPathsField';
 import { useLingui } from '@lingui/react/macro';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -116,7 +117,12 @@ export function DecisionAnswer({
     if (payload === null) return;
     setBusy(true);
     setError(null);
-    answerPhaseDecision(taskId, phaseId, decisionId, payload.option, payload.note, rerun)
+    // paths ride along only for an allow on a pathless stop, so every other
+    // answer keeps its exact call.
+    (payload.paths.length > 0
+      ? answerPhaseDecision(taskId, phaseId, decisionId, payload.option, payload.note, rerun, payload.paths)
+      : answerPhaseDecision(taskId, phaseId, decisionId, payload.option, payload.note, rerun)
+    )
       .then((r) => onAnswered(r))
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));
@@ -138,6 +144,7 @@ export function DecisionAnswer({
         secondary={{ label: t`Only answer`, onClick: () => submit(false), disabled: off }}
         secondaryKey={false}
       />
+      <AllowPathsField form={form} />
       {error !== null && (
         <p role="alert" className="mt-1.5 font-mono text-[10.5px] text-red">
           {error}
@@ -473,7 +480,8 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
           <button
             type="button"
             data-primary="action"
-            disabled={runDisabled}
+            disabled={runDisabled || phase.operatorOnly === true}
+            title={phase.operatorOnly === true ? phase.operatorOnlyReason : undefined}
             onClick={(e) => {
               e.stopPropagation();
               onRun();

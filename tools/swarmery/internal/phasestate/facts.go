@@ -491,6 +491,11 @@ func decisionOptions(source, optJSON, guardJSON string) []Option {
 		}
 	}
 	for i := range out {
+		if out[i].ID == phaserun.GuardOptionAllow && source == DecisionSourceStop {
+			if paths, _ := phaserun.DecisionAllowPaths(guardJSON); len(paths) == 0 {
+				out[i].NeedsPaths = true
+			}
+		}
 		// raise-quality (phaserun/raise_quality.go) is the daemon's own answer:
 		// labelled here, and — like relaunch — it discards the run's commits.
 		if out[i].ID == phaserun.QualityOptionRaise {

@@ -14,6 +14,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
@@ -57,6 +58,13 @@ type StopPayload struct {
 	// did, every open executable criterion of the doc then. They are what a
 	// hand-over marks [MANUAL] and a split-off moves into a new phase.
 	Criteria []string `json:"criteria,omitempty"`
+	// NoCommit: the stopped run made no commit on its branch. A split-off that
+	// leaves the phase a shell ([MANUAL]/[LAND] only) then hands the follow-up
+	// its [LAND] and the phase's own dependencies (planSplitOff).
+	NoCommit bool `json:"no_commit,omitempty"`
+	// NoSplitOff: the stop names a guard precondition and the phase already has
+	// an open follow-up, so split-off is not offered (splitOffCannotHelp).
+	NoSplitOff bool `json:"no_split_off,omitempty"`
 }
 
 // offersPlanAnswers reports whether the stop takes the daemon's hand-over and
@@ -109,6 +117,9 @@ func (p *StopPayload) OptionLabel(id string) string {
 type stopRecord struct {
 	GuardResult
 	Stop *StopPayload `json:"stop,omitempty"`
+	// operatorAllow are the operator's own allow entries for a stop that named
+	// no releasable path (answerStopDecision); never stored.
+	operatorAllow []string
 }
 
 func decodeStopRecord(guardJSON string) stopRecord {
@@ -159,6 +170,8 @@ type runEnd struct {
 	// Asked: D1 handed the run to the operator because it asked a question
 	// (decide.D1Outcome.Asked) — a `partial` run that still waits on an answer.
 	Asked bool
+	// StartPoint is the commit the run's worktree started from ("" unknown).
+	StartPoint string
 }
 
 // raisesStop reports whether the run ended waiting on the operator: blocked
@@ -199,7 +212,20 @@ func (s *Service) stopStage(phaseID int64, info phaseInfo, end runEnd, sessionUU
 	case st == nil:
 		st = synthesizeStop(text, end.State, end.Detail)
 	}
-	s.raiseStopDecision(phaseID, info, st, guard, worktreeDirProbe(s.reviewGit(), worktreePath))
+	noCommit := runMadeNoCommit(s.reviewGit(), worktreePath, end.StartPoint)
+	s.raiseRunStopDecision(phaseID, info, st, guard, worktreeDirProbe(s.reviewGit(), worktreePath), noCommit)
+}
+
+// runMadeNoCommit reports whether the run's worktree HEAD is still its start
+// point. Unknown (no git, worktree or start point, or git fails) reads false:
+// a run is only taken for commit-less on evidence.
+func runMadeNoCommit(git worktree.Git, wt, start string) bool {
+	start = strings.TrimSpace(start)
+	if git == nil || wt == "" || start == "" || strings.HasPrefix(start, "-") {
+		return false
+	}
+	out, err := git.Run(wt, "rev-list", "--count", start+"..HEAD")
+	return err == nil && strings.TrimSpace(out) == "0"
 }
 
 // Bounds of a synthesized stop's reason, in runes.
@@ -289,6 +315,11 @@ var (
 		ID: mdfence.StopOptionSplitOff, Label: "Винести в нову фазу",
 		Consequence: "пункти переїжджають у нову фазу в кінці плану, що залежить від цієї",
 	}
+	// stopWaitOption replaces split-off when it cannot help (NoSplitOff).
+	stopWaitOption = mdfence.StopOption{
+		ID: "wait-precondition", Label: "Чекати на передумову",
+		Consequence: "фаза лишається зупиненою, доки передумову не виконано; нова фаза не створюється",
+	}
 )
 
 // stopOptions are the options stop st offers: the agent's, with the daemon's
@@ -311,6 +342,9 @@ func stopOptions(st *StopPayload, guard GuardResult) []mdfence.StopOption {
 		case plan && o.ID == mdfence.StopOptionHandOver:
 			o = stopHandOverOption
 		case plan && o.ID == mdfence.StopOptionSplitOff:
+			if st.NoSplitOff {
+				continue
+			}
 			o = stopSplitOffOption
 		}
 		out = append(out, o)
@@ -322,7 +356,10 @@ func stopOptions(st *StopPayload, guard GuardResult) []mdfence.StopOption {
 			}
 		}
 	}
-	if plan {
+	switch {
+	case plan && st.NoSplitOff:
+		add(stopHandOverOption, stopWaitOption)
+	case plan:
 		add(stopHandOverOption, stopSplitOffOption)
 	}
 	if guard.Actionable() {
@@ -347,6 +384,12 @@ func StopOptionsOf(guardJSON string) []mdfence.StopOption {
 // agent's block. isDir probes the run's worktree (worktreeDirProbe; nil skips
 // it). Best-effort, like the guard decision.
 func (s *Service) raiseStopDecision(phaseID int64, info phaseInfo, st *mdfence.Stop, guard GuardResult, isDir func(string) bool) {
+	s.raiseRunStopDecision(phaseID, info, st, guard, isDir, false)
+}
+
+// raiseRunStopDecision is raiseStopDecision for a run whose commit-lessness is
+// known (stopStage).
+func (s *Service) raiseRunStopDecision(phaseID int64, info phaseInfo, st *mdfence.Stop, guard GuardResult, isDir func(string) bool, noCommit bool) {
 	paths, rejected := vetAllowPaths(st.Paths, guard.ProtectedPaths, guard.Paths(), isDir)
 	flags := append([]string(nil), st.Flags...)
 	if _, guardRejected := guard.releasable(); guardRejected {
@@ -367,6 +410,8 @@ func (s *Service) raiseStopDecision(phaseID int64, info phaseInfo, st *mdfence.S
 		if unmatched && !slices.Contains(payload.Flags, mdfence.LintStopCriteriaUnmatched) {
 			payload.Flags = append(payload.Flags, mdfence.LintStopCriteriaUnmatched)
 		}
+		payload.NoCommit = noCommit
+		payload.NoSplitOff = splitOffCannotHelpOnDisk(st.Reason, info.DocPath)
 	}
 	flags = payload.Flags
 	payload.Options = stopOptions(payload, guard)
@@ -442,7 +487,7 @@ func answerStopDecision(db *sql.DB, d store.Decision, rec stopRecord, docPath st
 	// splitoff.go) and write their own D-n line.
 	case opt == mdfence.StopOptionHandOver && st.offersPlanAnswers():
 		return answerHandOver(db, d, rec, docPath, note, now)
-	case opt == mdfence.StopOptionSplitOff && st.offersPlanAnswers():
+	case opt == mdfence.StopOptionSplitOff && st.offersPlanAnswers() && !st.NoSplitOff:
 		return answerSplitOff(db, d, rec, docPath, note, now)
 	case opt == mdfence.StopOptionOther:
 		if note == "" {
@@ -461,6 +506,19 @@ func answerStopDecision(db *sql.DB, d store.Decision, rec stopRecord, docPath st
 		return store.Decision{}, fmt.Errorf("%w %q (want one of %s)", ErrDecisionBadOption, ans.Option, strings.Join(want, ", "))
 	}
 
+	if opt == GuardOptionAllow && len(stopAllowPaths(rec)) == 0 {
+		// A stop that named nothing the allow could release: the operator names
+		// what to open, or the allow opens nothing and the next run asks again.
+		if len(ans.Paths) == 0 {
+			return store.Decision{}, ErrAllowNeedsPaths
+		}
+		extra, err := operatorAllowPaths(docPath, ans.Paths)
+		if err != nil {
+			return store.Decision{}, err
+		}
+		rec.operatorAllow = extra
+		answer += ": " + strings.Join(extra, ", ")
+	}
 	return writeStopAnswer(db, d, rec, docPath, opt, answer, now)
 }
 
@@ -485,7 +543,11 @@ func stopAnswerDoc(body string, d store.Decision, rec stopRecord, opt, answer st
 	doc := wsingest.AppendPhaseDecision(body,
 		wsingest.FormatPhaseDecisionLine(d.Seq, stopSource(rec.Stop.Trigger), d.Question, answer))
 	if opt == GuardOptionAllow {
-		if paths := stopAllowPaths(rec); len(paths) > 0 {
+		paths := stopAllowPaths(rec)
+		if len(paths) == 0 {
+			paths = rec.operatorAllow
+		}
+		if len(paths) > 0 {
 			widened, perr := mdfence.AddGuardAllow(doc, paths)
 			switch {
 			case perr == nil:

@@ -20,8 +20,19 @@ import (
 // maxDecisionNoteLen bounds the operator's free-text note on an answer.
 const maxDecisionNoteLen = 2000
 
+// maxAllowPaths bounds the operator's own allow entries on one answer.
+const maxAllowPaths = 32
+
+// codeAllowNeedsPaths: allow-add-to-scope on a decision that named no path to
+// open, sent without `paths` (400) — the allow would open nothing.
+const codeAllowNeedsPaths = "allow-needs-paths"
+
 // answerPhaseDecision — POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}
-// {option: "allow-add-to-scope"|"reject", note?, rerun?}. requireLocalOrigin.
+// {option: "allow-add-to-scope"|"reject", note?, rerun?, paths?}. requireLocalOrigin.
+//
+// paths: on allow-add-to-scope for a decision that names no releasable path,
+// the operator's own `allow:` entries (globs allowed, each under one of the
+// doc's protected globs); without them 400 code allow-needs-paths.
 //
 // rerun (D-1, "answer and rerun"): once the answer is recorded, the phase's
 // state is derived again and, when its next action is run or retry, the run is
@@ -76,12 +87,17 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 	taskID, _ := strconv.ParseInt(r.PathValue("taskId"), 10, 64) // validated by parsePhaseRunParams
 	decisionID := strings.TrimSpace(r.PathValue("decisionId"))
 	var body struct {
-		Option string `json:"option"`
-		Note   string `json:"note"`
-		Rerun  bool   `json:"rerun"`
+		Option string   `json:"option"`
+		Note   string   `json:"note"`
+		Rerun  bool     `json:"rerun"`
+		Paths  []string `json:"paths"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body); err != nil {
-		writeClientErr(w, http.StatusBadRequest, "body must be {option, note?, rerun?}")
+		writeClientErr(w, http.StatusBadRequest, "body must be {option, note?, rerun?, paths?}")
+		return
+	}
+	if len(body.Paths) > maxAllowPaths {
+		writeClientErr(w, http.StatusBadRequest, "too many paths")
 		return
 	}
 	if len(body.Note) > maxDecisionNoteLen {
@@ -100,7 +116,7 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 		writeConflict(w, codePhaseRunning, "the phase is running — answer once its run has finished")
 		return
 	}
-	ans := phaserun.GuardAnswer{Option: body.Option, Note: body.Note}
+	ans := phaserun.GuardAnswer{Option: body.Option, Note: body.Note, Paths: body.Paths}
 	var (
 		d   store.Decision
 		err error
@@ -131,6 +147,9 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 		d, err = phaserun.AnswerGuardDecision(h.DB, taskID, phaseID, decisionID, ans, time.Now())
 	}
 	switch {
+	case errors.Is(err, phaserun.ErrAllowNeedsPaths):
+		writeJSONStatus(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "code": codeAllowNeedsPaths})
+		return
 	case errors.Is(err, phaserun.ErrDecisionBadOption):
 		writeClientErr(w, http.StatusBadRequest, err.Error())
 		return

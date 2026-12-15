@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
@@ -182,6 +184,79 @@ type GuardAnswer struct {
 	Option string
 	// Note is optional free text, appended to the recorded answer.
 	Note string
+	// Paths are the operator's own `allow:` entries (globs allowed) for an
+	// allow-add-to-scope on a decision that names no releasable path; each must
+	// sit under one of the doc's protected globs (operatorAllowPaths).
+	Paths []string
+}
+
+// ErrAllowNeedsPaths: allow-add-to-scope on a decision that named no path the
+// allow could release, answered without the operator's own paths — the allow
+// would open nothing and the next run would stop on the same question (400
+// allow-needs-paths).
+var ErrAllowNeedsPaths = errors.New("this decision names no path to open: allow-add-to-scope needs the paths (or globs) to add to the guard's allow list")
+
+// operatorAllowPaths vets the operator's own allow entries against the phase
+// doc's CURRENT guard: each is a repo-relative path or glob (no `..`, no leading
+// `/`, nothing under .swarmery, nothing unprintable) and sits under one of the
+// protected globs — the entry with every glob segment stood in for by a literal
+// name must match one. An entry that fails is ErrDecisionBadOption naming it.
+func operatorAllowPaths(docPath string, paths []string) ([]string, error) {
+	body, err := os.ReadFile(docPath)
+	if err != nil {
+		return nil, err
+	}
+	g, perr := mdfence.ParseGuard(string(body))
+	if perr != nil {
+		return nil, fmt.Errorf("%w: the phase doc's guard cannot take an allow list: %v", ErrDecisionBadOption, perr)
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, raw := range paths {
+		p := strings.TrimSpace(raw)
+		if !operatorAllowEntryOK(p) || !underProtectedGlob(g.ProtectedPaths, globSample(p)) {
+			return nil, fmt.Errorf("%w: %q is not a repo path under one of the guard's protected globs (%s)",
+				ErrDecisionBadOption, p, strings.Join(g.ProtectedPaths, ", "))
+		}
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	if len(out) == 0 {
+		return nil, ErrAllowNeedsPaths
+	}
+	return out, nil
+}
+
+// operatorAllowEntryOK is mdfence.LiteralRepoPath's shape check with glob
+// characters allowed: an operator may open a tree (`apps/client/src/app/**`).
+func operatorAllowEntryOK(p string) bool {
+	if p == "" || strings.HasPrefix(p, "/") || strings.HasPrefix(p, "./") || len(p) > 512 {
+		return false
+	}
+	for _, seg := range strings.Split(p, "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return false
+		}
+	}
+	first := strings.SplitN(p, "/", 2)[0]
+	if strings.EqualFold(first, ".swarmery") {
+		return false
+	}
+	for _, r := range p {
+		if r < 0x20 || r == 0x7f || unicode.Is(unicode.Cf, r) {
+			return false
+		}
+	}
+	return true
+}
+
+// globSample stands a literal name in for every glob character of p, so
+// "apps/client/src/app/**" reads as "apps/client/src/app/x" — a path the
+// protected globs can be matched against.
+func globSample(p string) string {
+	return strings.NewReplacer("**", "x", "*", "x", "?", "x", "[", "x", "]", "x", "{", "x", "}", "x").Replace(p)
 }
 
 // AnswerGuardDecision records the operator's answer to a guard decision of phase
@@ -228,6 +303,14 @@ func AnswerGuardDecision(db *sql.DB, taskID, phaseID int64, decisionID string, a
 	// Only vetted paths: guard.Paths() is file names and guard.log fields the
 	// run wrote, and an `allow:` entry acts as a glob.
 	paths, _ := guard.releasable()
+	if ans.Option == GuardOptionAllow && len(paths) == 0 {
+		if len(ans.Paths) == 0 {
+			return store.Decision{}, ErrAllowNeedsPaths
+		}
+		if paths, err = operatorAllowPaths(docPath, ans.Paths); err != nil {
+			return store.Decision{}, err
+		}
+	}
 
 	answer := "reject"
 	if ans.Option == GuardOptionAllow {

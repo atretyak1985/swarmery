@@ -1,6 +1,7 @@
 package procbudget
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -84,6 +85,34 @@ func AppendEvent(runDir, uuid string, ev Event) (string, error) {
 		return "", err
 	}
 	return file, f.Close()
+}
+
+// ReadEvents returns the limit events recorded for one session, oldest first.
+// A missing file is no events; a line that is not an event is skipped (the file
+// is append-only and a torn last line must not hide the ones before it). Only a
+// canonical uuid names a directory, as in AppendEvent.
+func ReadEvents(runDir, uuid string) ([]Event, error) {
+	if !validUUID(uuid) {
+		return nil, fmt.Errorf("procbudget: events of non-uuid session %q not read", uuid)
+	}
+	f, err := os.Open(filepath.Join(runDir, uuid, EventsFile))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var out []Event
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for sc.Scan() {
+		var ev Event
+		if json.Unmarshal(sc.Bytes(), &ev) == nil && ev.Limit != "" {
+			out = append(out, ev)
+		}
+	}
+	return out, sc.Err()
 }
 
 // validUUID mirrors procreap.ValidUUID without importing it for one function.

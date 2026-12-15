@@ -4685,3 +4685,11 @@ msgstr "Ваше уточнення"
 #: src/pages/planning/HistoryDrawer.tsx
 msgid "Your response"
 msgstr "Ваша відповідь"
+
+#: src/pages/plans/AllowPathsField.tsx
+msgid "The stop named no file. Paths or globs to open (each under a protected glob):"
+msgstr "Зупинка не назвала жодного файлу. Шляхи або glob-и, які відкрити (кожен під захищеним glob-ом):"
+
+#: src/pages/plans/AllowPathsField.tsx
+msgid "paths to open"
+msgstr "шляхи, які відкрити"

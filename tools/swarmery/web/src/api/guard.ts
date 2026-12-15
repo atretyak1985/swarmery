@@ -34,6 +34,7 @@ export async function answerGuardDecision(
   option: string,
   note: string,
   rerun = false,
+  paths: readonly string[] = [],
 ): Promise<PhaseDecisionRerun | null> {
   if (MOCK) return rerun ? { started: true } : null;
   const path = `/api/epics/${String(taskId)}/phases/${String(phaseId)}/decisions/${encodeURIComponent(decisionId)}`;
@@ -42,7 +43,13 @@ export async function answerGuardDecision(
     headers: { 'Content-Type': 'application/json' },
     // The flag is sent only when asked, so a plain answer's body stays the one
     // every daemon has always accepted.
-    body: JSON.stringify(rerun ? { option, note, rerun: true } : { option, note }),
+    // `paths` likewise only when there are some (allow on a pathless stop).
+    body: JSON.stringify({
+      option,
+      note,
+      ...(rerun ? { rerun: true } : {}),
+      ...(paths.length > 0 ? { paths } : {}),
+    }),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };

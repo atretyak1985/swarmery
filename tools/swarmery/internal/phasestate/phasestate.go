@@ -192,6 +192,9 @@ type Option struct {
 	// Consequence is a code (ConsequenceKeepsBranch | ConsequenceDropsBranch) on a
 	// stop decision's options; "" where the answer does not touch a branch.
 	Consequence string `json:"consequence,omitempty"`
+	// NeedsPaths marks allow-add-to-scope on a decision that names no path the
+	// allow could release: the answer must carry the operator's own `paths`.
+	NeedsPaths bool `json:"needsPaths,omitempty"`
 }
 
 // Story is what the last run did, for the phase's narrative.

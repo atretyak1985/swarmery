@@ -393,6 +393,11 @@ const (
 	// human can close what is left (a production check, a console, a hand test).
 	// The body adds `manualOpen`.
 	codeManualOnly = "manual-only"
+	// codeOperatorCriteriaOnly (wire value operator-only; not session.go's
+	// operator_only route code): every open criterion is the operator's — [MANUAL],
+	// [LAND] or operator-worded (a screenshot) — so a headless run can close
+	// none of them. The body lists them under `criteria` (AD-6).
+	codeOperatorCriteriaOnly = "operator-only"
 	// codeNotYetEarliest: the phase doc's `Earliest:` date is still in the
 	// future. The body adds `earliest` (YYYY-MM-DD, as written).
 	codeNotYetEarliest = "not-yet-earliest"
@@ -405,6 +410,8 @@ const (
 
 // Hints for the two doc gates — the sentence that tells the operator what to do.
 const (
+	hintOperatorOnly = "A headless run cannot take screenshots, use your access or decide for you. Do the listed criteria and tick them, " +
+		"or reword one an agent can close."
 	hintManualOnly = "Only a human can close the open criteria of this phase. Do the [MANUAL] checks, " +
 		"tick them in the phase doc's Criteria; any [LAND] criteria are ticked when the branch lands. No run is needed."
 	hintNotYetEarliest = "This phase is date-gated by its doc's Earliest: line. Run it on or after that date, " +
