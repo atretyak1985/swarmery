@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 )
 
 func phaseVerifyAcceptURL(srv *httptest.Server, taskID, phaseID int64) string {
@@ -223,6 +225,50 @@ func TestEpicsPayload_MergedInconclusive_VerifyAcceptOffered(t *testing.T) {
 	}
 	if p = phaseFromEpics(t, srv, p1); p.CanReverify {
 		t.Error("canReverify = true with landed_at set, want false")
+	}
+}
+
+// TestEpicsPayload_MergedInconclusive_AcceptHiddenWhileLive — phase 11: a
+// merged, unaccepted, inconclusive phase offers the acceptance only while no
+// run for it is live. A phase run (run_state='running') and a re-verification
+// in flight (verification_runs status='running') each hide it; once neither
+// is live, it is offered again.
+func TestEpicsPayload_MergedInconclusive_AcceptHiddenWhileLive(t *testing.T) {
+	srv, db, taskID, _ := epicFixture(t)
+	p1, _ := fixturePhaseIDs(t, db, taskID)
+	makeReverifiable(t, db, p1)
+	if _, err := db.Exec(`UPDATE epic_phases SET landing_state='merged', landed_at='2026-12-01T00:00:00Z' WHERE id=?`, p1); err != nil {
+		t.Fatal(err)
+	}
+
+	p := phaseFromEpics(t, srv, p1)
+	if !p.CanAcceptVerify {
+		t.Fatal("canAcceptVerify = false for a merged, unaccepted, inconclusive phase with no live run, want true")
+	}
+
+	if _, err := db.Exec(`UPDATE epic_phases SET run_state='running' WHERE id=?`, p1); err != nil {
+		t.Fatal(err)
+	}
+	if p = phaseFromEpics(t, srv, p1); p.CanAcceptVerify {
+		t.Error("canAcceptVerify = true while the phase's own run is live, want false")
+	}
+	if _, err := db.Exec(`UPDATE epic_phases SET run_state='done' WHERE id=?`, p1); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := db.Exec(`INSERT INTO verification_runs (target_key, status, started_at) VALUES (?, 'running', '2026-12-01T00:00:00Z')`,
+		verify.PhaseKey(p1)); err != nil {
+		t.Fatal(err)
+	}
+	if p = phaseFromEpics(t, srv, p1); p.CanAcceptVerify {
+		t.Error("canAcceptVerify = true while a re-verification is live, want false")
+	}
+
+	if _, err := db.Exec(`UPDATE verification_runs SET status='fail' WHERE target_key=?`, verify.PhaseKey(p1)); err != nil {
+		t.Fatal(err)
+	}
+	if p = phaseFromEpics(t, srv, p1); !p.CanAcceptVerify {
+		t.Error("canAcceptVerify = false once no run is live, want true")
 	}
 }
 
