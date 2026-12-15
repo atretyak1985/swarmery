@@ -59,7 +59,7 @@ const roundOrder = `CASE WHEN round = 'plan' THEN 1000000000 ELSE CAST(round AS 
 // columns both tables share), keyed by doc path, oldest round first, with their
 // findings. Two queries, whatever the number of docs, run one after the other —
 // the store has a single connection, so they must never nest.
-func loadReviewBlocks(db *sql.DB, where string, args ...any) (map[string][]reviewBlockDTO, error) {
+func loadReviewBlocks(db readQuerier, where string, args ...any) (map[string][]reviewBlockDTO, error) {
 	out := map[string][]reviewBlockDTO{}
 	rows, err := db.Query(`
 		SELECT doc_path, round, verdict, complete, scope_left_json, checked_callers_json, resolves_json,
@@ -138,9 +138,9 @@ func jsonStrings(raw string) []string {
 // phaseReviewBlocks loads every review round of taskID's phases for the epic
 // payload, keyed by phase id via docs (phase id → doc path). Best-effort, like
 // phaseReviews: a read error yields an empty map.
-func (h *Handler) phaseReviewBlocks(taskID int64, docs map[int64]string) map[int64][]reviewBlockDTO {
+func (h *epicsReq) phaseReviewBlocks(taskID int64, docs map[int64]string) map[int64][]reviewBlockDTO {
 	out := map[int64][]reviewBlockDTO{}
-	byDoc, err := loadReviewBlocks(h.rdb(), `workspace_task_id = ?`, taskID)
+	byDoc, err := loadReviewBlocks(h.rq(), `workspace_task_id = ?`, taskID)
 	if err != nil {
 		log.Printf("warning: epics: review blocks unreadable (task %d): %v", taskID, err)
 		return out

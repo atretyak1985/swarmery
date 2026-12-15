@@ -36,9 +36,9 @@ const phaseSurprisesQuery = surprise.SelectStored + ` s
 // phase's current run. One query for the whole task, issued AFTER the phase
 // cursor is closed (single SQLite connection — see phaseForecasts). Errors
 // degrade to an empty map: a score is a decoration on a page that must render.
-func (h *Handler) phaseSurprises(taskID int64) map[int64]*surprise.Stored {
+func (h *epicsReq) phaseSurprises(taskID int64) map[int64]*surprise.Stored {
 	out := map[int64]*surprise.Stored{}
-	rows, err := h.rdb().Query(phaseSurprisesQuery, taskID)
+	rows, err := h.rq().Query(phaseSurprisesQuery, taskID)
 	if err != nil {
 		log.Printf("warning: epics: phase surprise unreadable (task %d): %v", taskID, err)
 		return out

@@ -180,6 +180,12 @@ func (l *Ledger) one(where string, args ...any) (Grant, bool, error) {
 // (walTryBeginRead → unixShmLock → fcntl). One statement per plan pays them
 // once. idx_session_reservations_key_kind (0151) serves each key's seek.
 func (l *Ledger) LatestByKeys(keys []string, kind string) (map[string]Grant, error) {
+	return LatestGrantsByKeys(l.db, keys, kind)
+}
+
+// LatestGrantsByKeys is Ledger.LatestByKeys over any querier, a read
+// transaction included.
+func LatestGrantsByKeys(q RowQuerier, keys []string, kind string) (map[string]Grant, error) {
 	out := make(map[string]Grant, len(keys))
 	if len(keys) == 0 {
 		return out, nil
@@ -190,7 +196,7 @@ func (l *Ledger) LatestByKeys(keys []string, kind string) (map[string]Grant, err
 		args = append(args, k)
 	}
 	// Newest first, so the first row seen for a key is its latest.
-	rows, err := l.db.Query(`SELECT `+grantCols+`
+	rows, err := q.Query(`SELECT `+grantCols+`
 		FROM session_reservations
 		WHERE kind = ? AND slot_key IN (?`+strings.Repeat(",?", len(keys)-1)+`)
 		ORDER BY id DESC`, args...)

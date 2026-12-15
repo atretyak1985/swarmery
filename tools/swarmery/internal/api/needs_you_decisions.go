@@ -144,21 +144,21 @@ func decisionOptions(optJSON string) []needsYouDecisionOption {
 // phaseGuardDecisions maps each phase of a plan to its open guard decision —
 // the newest one, should a phase hold several. Best-effort, like the other
 // per-plan reads: a failed read leaves every phase without one.
-func (h *Handler) phaseGuardDecisions(taskID int64) map[int64]*needsYouDecision {
+func (h *epicsReq) phaseGuardDecisions(taskID int64) map[int64]*needsYouDecision {
 	return h.phaseOpenDecisions(taskID, store.DecisionSourceStop)
 }
 
 // phaseReviewDecisions maps each phase of a plan to its open review decision
 // (verify-not-trust phase 9) — the Review tab answers it inline.
-func (h *Handler) phaseReviewDecisions(taskID int64) map[int64]*needsYouDecision {
+func (h *epicsReq) phaseReviewDecisions(taskID int64) map[int64]*needsYouDecision {
 	return h.phaseOpenDecisions(taskID, store.DecisionSourceReview)
 }
 
 // phaseOpenDecisions maps each phase of a plan to its newest open decision of
 // source.
-func (h *Handler) phaseOpenDecisions(taskID int64, source string) map[int64]*needsYouDecision {
+func (h *epicsReq) phaseOpenDecisions(taskID int64, source string) map[int64]*needsYouDecision {
 	out := map[int64]*needsYouDecision{}
-	ds, err := store.ListTaskDecisions(h.rdb(), taskID)
+	ds, err := store.ListTaskDecisions(h.rq(), taskID)
 	if err != nil {
 		log.Printf("warning: epics: guard decisions unreadable (task %d): %v", taskID, err)
 		return out

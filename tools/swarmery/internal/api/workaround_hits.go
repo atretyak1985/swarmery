@@ -30,8 +30,8 @@ func (h *Handler) listWorkaroundHits(w http.ResponseWriter, r *http.Request) {
 // phaseWorkaroundHits is the epic payload's batch read: one query for the whole
 // plan, after the phases cursor is closed. Like phaseReopens it degrades to an
 // empty map — the list decorates the Plans page and must never take it down.
-func (h *Handler) phaseWorkaroundHits(taskID int64) map[int64]workaround.PhaseHits {
-	out, err := workaround.ForTask(h.rdb(), taskID)
+func (h *epicsReq) phaseWorkaroundHits(taskID int64) map[int64]workaround.PhaseHits {
+	out, err := workaround.ForTask(h.rq(), taskID)
 	if err != nil {
 		return map[int64]workaround.PhaseHits{}
 	}

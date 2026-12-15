@@ -43,6 +43,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/linksig"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
@@ -139,6 +140,9 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 		IdleTranscripts: cfg.IdleTranscripts, DBFrom: cfg.DBFrom}
 	if cfg.Sessions < 0 || cfg.Duration <= 0 || cfg.Out == "" || cfg.Binary == "" || cfg.DBFrom == "" {
 		return rep, errors.New("loadsim: sessions ≥ 0, a positive duration, --out, --db-from and a binary are required")
+	}
+	if err := CheckOutDir(cfg.Out); err != nil {
+		return rep, err
 	}
 	if Polls(cfg.Client) == nil {
 		return rep, fmt.Errorf("loadsim: unknown client %q (want %q or %q)", cfg.Client, ClientPlan, ClientDashboard)
@@ -753,4 +757,26 @@ func (r Report) Summary() string {
 		fmt.Fprintf(&b, "  spawns    %-24s %8.2f/min\n", k, r.SpawnsPerMin[k])
 	}
 	return b.String()
+}
+
+// CheckOutDir refuses an out dir that the scratch daemon's ingest excludes.
+// The synthetic sessions' cwd lives under <out>/scratch, and the scratch
+// daemon runs with the default project exclusion (Scratch.Env drops every
+// SWARMERY_* var, SWARMERY_EXCLUDE included), so with --out under /tmp every
+// session is excluded and the run measures no ingest at all — the 2026-12-14
+// gate ingested 0 of 3320 lines that way. The path's symlinks are resolved
+// when it exists (macOS /tmp is /private/tmp; both are in the list).
+func CheckOutDir(out string) error {
+	abs, err := filepath.Abs(out)
+	if err != nil {
+		return err
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = real
+	}
+	excl := ingest.ParseExcludeList(ingest.DefaultExclude)
+	if excl.MatchPath(filepath.Join(abs, "scratch")) {
+		return fmt.Errorf("loadsim: --out %s is excluded from the scratch daemon's ingest (%s), so the run would measure no ingest; use a dir outside it", out, ingest.DefaultExclude)
+	}
+	return nil
 }
