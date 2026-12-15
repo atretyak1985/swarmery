@@ -8,20 +8,29 @@ import (
 	"time"
 )
 
-// A cached FAIL still drives the fix-task flow (the unchanged tree is still
-// failing) without spawning a verifier.
-func TestVerifyCachedFail_CreatesFixWithoutSpawn(t *testing.T) {
+// A FAIL verdict is NEVER cached (phase 13: a stale cached fail from a doc
+// that was since fixed used to keep answering the SAME old fail forever), so
+// a re-verify of an unchanged-but-still-failing tree runs the verifier again
+// every time, and (still failing) still drives the fix-task flow.
+func TestVerifyUncachedFail_CreatesFixOnEachRun(t *testing.T) {
 	db := testDB(t)
 	r := &stubRunner{out: "VERDICT: FAIL"}
 	s := newTestService(t, db, r, stubTrees{hash: "tree-cf"})
 	id := insertTask(t, db, taskOpts{externalID: "T-root1"})
 
-	// First fail: spawns once, creates fix#1, caches fail@tree-cf, root rc=1.
+	// First fail: spawns once, creates fix#1, root rc=1. Nothing is cached.
 	if err := s.VerifyTask(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
+	var cached int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM verification_cache WHERE target_key=?`, TaskKey(id)).Scan(&cached); err != nil {
+		t.Fatal(err)
+	}
+	if cached != 0 {
+		t.Fatalf("a FAIL wrote %d cache row(s), want 0", cached)
+	}
 	// Archive the first fix so the dedup gate permits another, and re-verify the
-	// SAME tree → cache hit returns FAIL without spawning, and (tree still failing)
+	// SAME tree → nothing cached, so it runs again, and (tree still failing)
 	// creates the next fix charging the root again.
 	if _, err := db.Exec(`UPDATE tasks SET board_column='archived' WHERE origin='verify-fix'`); err != nil {
 		t.Fatal(err)
@@ -30,14 +39,14 @@ func TestVerifyCachedFail_CreatesFixWithoutSpawn(t *testing.T) {
 	if err := s.VerifyTask(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
-	if r.count() != callsBefore {
-		t.Fatalf("cached fail must NOT spawn (calls %d→%d)", callsBefore, r.count())
+	if r.count() != callsBefore+1 {
+		t.Fatalf("an uncached fail must spawn again (calls %d→%d)", callsBefore, r.count())
 	}
 	if got := verdictOf(t, db, id); got != "fail" {
 		t.Fatalf("verdict = %q, want fail", got)
 	}
 	if rc := intField(t, db, id, "verify_retry_count"); rc != 2 {
-		t.Fatalf("root verify_retry_count = %d, want 2 (cached fail re-charges)", rc)
+		t.Fatalf("root verify_retry_count = %d, want 2 (the re-run re-charges)", rc)
 	}
 }
 

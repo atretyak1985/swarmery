@@ -51,6 +51,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/credstore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/providers"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
@@ -253,6 +254,12 @@ func (h *Handler) loadLandingTarget(w http.ResponseWriter, taskID, phaseID int64
 	t.RunBranch = strings.TrimSpace(runBranch.String)
 	t.RunStartPoint = strings.TrimSpace(startPoint.String)
 	t.VerifyVerdict = nullStrPtr(verdict)
+	// A FAIL's verify_detail may carry verify.EncodeFailDetail's structured
+	// suffix (marker + \x1f field separators); phaseReviewDTO.VerifyDetail
+	// (the Review tab) shows only the plain reasons.
+	if vDetail.Valid {
+		vDetail.String = verify.VisibleDetail(vDetail.String)
+	}
 	t.VerifyDetail = nullStrPtr(vDetail)
 	t.ProjectPath = strings.TrimSpace(projectPath.String)
 	t.WorkspaceRoot = wsRoot.String

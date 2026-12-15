@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 )
 
 const testPRURL = "https://github.com/acme/widgets/pull/9"
@@ -626,5 +627,38 @@ func TestDerive_DoneRequiresExecutableClosed(t *testing.T) {
 		if c.blocker.Code == CodeDone {
 			t.Errorf("a merged phase with executable criteria open ranked done: %+v", candidates(f))
 		}
+	}
+}
+
+// TestDerive_VerifyFailed_FailDetailParams: a FAIL verdict whose verify_detail
+// carries a verify.FailDetail suffix (phase 13 — "a failed verdict names the
+// command that failed") surfaces failedCommand/exitCode/outputTail on the
+// verify-failed blocker's params, and Checks.VerifyDetail shows only the
+// human-readable reasons — never the encoded suffix.
+func TestDerive_VerifyFailed_FailDetailParams(t *testing.T) {
+	fd := verify.FailDetail{Command: "go test ./internal/plan/...", ExitCode: 1, OutputTail: "no packages to test"}
+	stored := verify.EncodeFailDetail("the suite named a package that does not exist", fd)
+
+	f := finished()
+	f.VerifyFailed, f.VerifyVerdict, f.VerifyDetail = true, "fail", stored
+
+	st := Derive(f)
+	if st.Blocker.Code != CodeVerifyFailed {
+		t.Fatalf("Blocker.Code = %q, want %q", st.Blocker.Code, CodeVerifyFailed)
+	}
+	if got := st.Blocker.Params["failedCommand"]; got != fd.Command {
+		t.Errorf("params[failedCommand] = %v, want %q", got, fd.Command)
+	}
+	if got := st.Blocker.Params["exitCode"]; got != fd.ExitCode {
+		t.Errorf("params[exitCode] = %v, want %d", got, fd.ExitCode)
+	}
+	if got := st.Blocker.Params["outputTail"]; got != fd.OutputTail {
+		t.Errorf("params[outputTail] = %v, want %q", got, fd.OutputTail)
+	}
+	if got := st.Blocker.Params["detail"]; got != "the suite named a package that does not exist" {
+		t.Errorf(`params[detail] = %v, want the plain reasons`, got)
+	}
+	if st.Checks.VerifyDetail != "the suite named a package that does not exist" {
+		t.Errorf("Checks.VerifyDetail = %q, want the plain reasons, not the encoded suffix", st.Checks.VerifyDetail)
 	}
 }

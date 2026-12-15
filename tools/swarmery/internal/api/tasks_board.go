@@ -34,6 +34,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/staleness"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/taskcap"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
@@ -338,6 +339,13 @@ func scanBoardTask(scan func(...any) error, d *boardTaskDTO, inboxTTL time.Durat
 	d.Priority = priorityFromInt(priority)
 	d.Paused = paused != 0
 	d.UserPaused = userPaused != 0
+	// A FAIL's verify_detail may carry verify.EncodeFailDetail's structured
+	// suffix (marker + \x1f field separators); the board card shows only the
+	// plain reasons, never that internal wire format.
+	if d.VerifyDetail != nil {
+		visible := verify.VisibleDetail(*d.VerifyDetail)
+		d.VerifyDetail = &visible
+	}
 	var err error
 	if d.Dependencies, err = unmarshalStringList(deps); err != nil {
 		return err

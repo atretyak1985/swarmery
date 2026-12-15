@@ -44,6 +44,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/surprise"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/workaround"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
@@ -1278,7 +1279,11 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 			p.VerifyVerdict = &verifyVerdict.String
 		}
 		if verifyDetail.Valid {
-			p.VerifyDetail = &verifyDetail.String
+			// A FAIL's verify_detail may carry verify.EncodeFailDetail's structured
+			// suffix (marker + \x1f field separators); the API's readers (the
+			// plan list, landing, PR bodies) see only the plain reasons.
+			visible := verify.VisibleDetail(verifyDetail.String)
+			p.VerifyDetail = &visible
 		}
 		p.VerifyAcceptedAt = nullStrPtr(verifyAcceptedAt)
 		// A phase run live for THIS phase also hides it (merged phases are never
@@ -1390,6 +1395,12 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 
 	// Same project.json files as tddSuites, read once for the whole plan.
 	projQuality, projQualitySet := h.planProjectQuality(taskID)
+	// The plan's repo root, for the verify-path-missing lint below. "" (an
+	// unresolved project) makes the lint a no-op rather than guessing.
+	repoRoot, err := h.planRepoRoot(taskID)
+	if err != nil {
+		log.Printf("warning: epics: project of task %d unreadable for the verify-path lint: %v", taskID, err)
+	}
 	for i := range phases {
 		phases[i].Stalled = stalls[phases[i].ID]
 		phases[i].VerifyRunning = verifying[phases[i].ID]
@@ -1427,6 +1438,10 @@ func (h *Handler) epicPhases(taskID int64, planDir string) ([]epicPhaseDTO, epic
 		// A Verify block a non-carriable command voids: the verifier runs with
 		// the bypass fallback and nothing else told the doc's author that.
 		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintVerifyBlockVoid(docBody)...)
+		// A Verify command naming a Go package pattern or cd/npm directory the
+		// repo does not have: the only way to learn that used to be reading the
+		// executor's Completion Report after the run hung at verify-failed.
+		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintVerifyPathMissing(docBody, repoRoot)...)
 		// `**TDD:** on` in a project with nothing to run: said before the phase
 		// runs, because afterwards it is only a `not-applicable` chip.
 		phases[i].ForecastLints = append(phases[i].ForecastLints, wsingest.LintTDDWithoutSuites(docBody, tddSuites)...)

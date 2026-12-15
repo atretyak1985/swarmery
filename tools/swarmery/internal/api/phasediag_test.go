@@ -493,6 +493,31 @@ func TestPhaseRun_BranchDirty_409(t *testing.T) {
 	}
 }
 
+// TestPhaseRun_BranchDirty_NamesReverifyAsTheWayOut (phase 13): the retry
+// refusal used to leave the phase with no working action at all — a run
+// refused because the branch holds unmerged commits, and "Verify again" (the
+// one thing that touches that branch read-only) answering from a stale cache
+// forever. The message must name re-verify so the operator is not stranded.
+func TestPhaseRun_BranchDirty_NamesReverifyAsTheWayOut(t *testing.T) {
+	srv, db, taskID, _ := epicFixture(t)
+	p1, _ := fixturePhaseIDs(t, db, taskID)
+	attachPhaseRunWt(t, db, &phaseStubRunner{}, true, &phaseWtStub{reclaimAhead: 3})
+
+	resp := postPhase(t, phaseRunURL(srv, taskID, p1))
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", resp.StatusCode)
+	}
+	var body struct {
+		Error string `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.ToLower(body.Error), "verify") {
+		t.Errorf("error %q does not name re-verify as the way out", body.Error)
+	}
+}
+
 // A checked-out run branch is a 409 with an actionable message, not a raw 500:
 // Start wraps the reclaim failure, so the api arm has to match through the wrap.
 func TestPhaseRun_BranchCheckedOut_409(t *testing.T) {

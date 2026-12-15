@@ -44,6 +44,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/credstore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/github"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/gitlab"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
@@ -585,7 +586,10 @@ func landPRBody(t reviewTarget) string {
 	if t.VerifyVerdict != "" {
 		b.WriteString("Verification: ")
 		b.WriteString(t.VerifyVerdict)
-		if d := strings.TrimSpace(t.VerifyDetail); d != "" {
+		// t.VerifyDetail may carry verify.EncodeFailDetail's structured suffix
+		// (marker + \x1f field separators) — a landed PR body must only ever
+		// show the plain reasons, never that internal wire format.
+		if d := strings.TrimSpace(verify.VisibleDetail(t.VerifyDetail)); d != "" {
 			b.WriteString(" — ")
 			b.WriteString(d)
 		}

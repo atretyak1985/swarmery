@@ -357,4 +357,28 @@ describe('PhaseStateBlock', () => {
       expect(screen.queryByRole('button', { name: label })).toBeNull();
     }
   });
+
+  // phase 13: a FAIL verdict names the command that failed it, its exit code
+  // and the tail of its output — the card must show all three under the
+  // verify-failed blocker, not just the bare "verify failed" title.
+  it('verify-failed shows the failed command, its exit code and the output tail', () => {
+    renderBlock({
+      blocker: {
+        code: 'verify-failed',
+        params: {
+          failedCommand: 'go test ./internal/plan/...',
+          exitCode: 1,
+          outputTail: 'no packages to test\nFAIL',
+        },
+      },
+      next: { id: 'retry', enabled: true },
+      others: [],
+      story,
+      checks: { ...checks, verifyVerdict: 'fail', verifyDetail: 'the suite named a package that does not exist' },
+    } as unknown as PhaseState);
+    const why = screen.getByTestId('state-why');
+    expect(within(why).getByText(/go test \.\/internal\/plan\/\.\.\./)).toBeTruthy();
+    expect(within(why).getByText(/1/)).toBeTruthy();
+    expect(within(why).getByText(/no packages to test/)).toBeTruthy();
+  });
 });

@@ -42,6 +42,17 @@ func (h *Handler) planProjectQuality(taskID int64) (quality.Level, bool) {
 	return quality.ProjectLevel(paths...)
 }
 
+// planRepoRoot is the plan's project repo root (projects.path) — what
+// wsingest.LintVerifyPathMissing checks a Verify command's declared paths
+// against. "" when the project is unreadable; the lint then makes itself a
+// no-op rather than guessing.
+func (h *Handler) planRepoRoot(taskID int64) (string, error) {
+	var path sql.NullString
+	err := h.rdb().QueryRow(`
+		SELECT p.path FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ?`, taskID).Scan(&path)
+	return path.String, err
+}
+
 // planProjectJSONPaths lists the plan's project .claude/project.json and its
 // workspace overlay, in the order the run reads them.
 func (h *Handler) planProjectJSONPaths(taskID int64) ([]string, error) {
