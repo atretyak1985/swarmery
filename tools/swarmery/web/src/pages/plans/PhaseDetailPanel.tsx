@@ -242,6 +242,16 @@ export function PhaseDetailPanel({
   const [busyLine, setBusyLine] = useState<number | null>(null);
   const [toggleErr, setToggleErr] = useState<string | null>(null);
   const [checksOpen, setChecksOpen] = useState(false);
+  const [runsOpen, setRunsOpen] = useState(false);
+  // The header's runs count opens the list it counts: the Review tab, where the
+  // state block carries the run list, unfolded and scrolled into view.
+  const openRuns = (): void => {
+    setRunsOpen(true);
+    onTab('review');
+    requestAnimationFrame(() => {
+      document.getElementById('phase-runs')?.scrollIntoView({ block: 'nearest' });
+    });
+  };
 
   // The newest APPLIED revision that touched this phase's doc (by its current
   // path or as a rename source) — the one-line provenance note on Runs.
@@ -320,7 +330,11 @@ export function PhaseDetailPanel({
   const stats: NumberItem[] = [
     { label: t`spent`, value: cost === null ? '—' : fmtSpent(cost), tone: 'brand' },
     ...(forecastBand === '' ? [] : [{ label: t`forecast`, value: forecastBand, tone: 'faint' as const }]),
-    { label: t`runs`, value: String(runs.length) },
+    {
+      label: t`runs`,
+      value: String(runs.length),
+      ...(runs.length > 0 ? { onClick: openRuns, actionLabel: t`show this phase's runs` } : {}),
+    },
     { label: t`criteria`, value: `${String(done)}/${String(total)}`, tone: total > 0 && done === total ? 'green' : 'default' },
     { label: t`duration`, value: runs.length === 0 ? '—' : runs.map((r) => runSpan(r, now)).join(' + ') },
   ];
@@ -364,8 +378,17 @@ export function PhaseDetailPanel({
     ...(heldCount > 0 ? { story: String(heldCount) } : {}),
     ...(total > 0 ? { criteria: `${String(done)}/${String(total)}` } : {}),
   };
+  // The phase's run session is one click away whatever else the header offers —
+  // a run that waits on an answer, or a finished one, still has a session to read.
+  const openRun =
+    phase.runSessionUuid !== null ? (
+      <Link to={sessionHref(phase.runSessionUuid)} className={actionClass(undefined)}>
+        <Trans>open run</Trans>
+      </Link>
+    ) : null;
   const actions = (
     <>
+      {openRun}
       {needsYou ? (
         held ? (
           <button type="button" onClick={goAnswer} className={actionClass('brand')}>
@@ -377,16 +400,9 @@ export function PhaseDetailPanel({
           </button>
         )
       ) : running ? (
-        <>
-          {phase.runSessionUuid !== null && (
-            <Link to={sessionHref(phase.runSessionUuid)} className={actionClass(undefined)}>
-              <Trans>open run</Trans>
-            </Link>
-          )}
-          <button type="button" disabled={runBusy !== null} onClick={onCancelRun} className={actionClass('red')}>
-            <Trans>stop phase</Trans>
-          </button>
-        </>
+        <button type="button" disabled={runBusy !== null} onClick={onCancelRun} className={actionClass('red')}>
+          <Trans>stop phase</Trans>
+        </button>
       ) : status !== 'done' && primary !== null ? (
         <button
           type="button"
@@ -449,6 +465,8 @@ export function PhaseDetailPanel({
         terms={terms}
         checksOpen={checksOpen}
         onChecksOpenChange={setChecksOpen}
+        runsOpen={runsOpen}
+        onRunsOpenChange={setRunsOpen}
         onRun={onRetry}
         runDisabled={runDisabled}
         onDocChanged={onDocChanged}

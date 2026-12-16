@@ -3618,6 +3618,10 @@ msgstr "show more"
 msgid "show the score breakdown"
 msgstr "show the score breakdown"
 
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "show this phase's runs"
+msgstr "show this phase's runs"
+
 #: src/pages/plans/PlanSessions.tsx
 msgid "showing every session of the plan — click to narrow to this phase"
 msgstr "showing every session of the plan — click to narrow to this phase"

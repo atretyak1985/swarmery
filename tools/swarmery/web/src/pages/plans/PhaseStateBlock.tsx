@@ -236,6 +236,10 @@ export interface PhaseStateBlockProps {
   terms: ProviderTerms | null;
   checksOpen: boolean;
   onChecksOpenChange: (open: boolean) => void;
+  /** The "N runs" list under What the agent did: open or folded. Left out, the
+   *  list folds and unfolds on its own. */
+  runsOpen?: boolean;
+  onRunsOpenChange?: (open: boolean) => void;
   /** Fires the phase's existing run/retry flow (the header's run button). */
   onRun: () => void;
   /** The header's run gate (a whole-plan run, an inactive plan): Run waits too. */
@@ -269,6 +273,8 @@ export function PhaseStateBlock({
   terms,
   checksOpen,
   onChecksOpenChange,
+  runsOpen,
+  onRunsOpenChange,
   onRun,
   runDisabled = false,
   onDocChanged,
@@ -447,7 +453,18 @@ export function PhaseStateBlock({
               <div className="rounded-md border border-red/40 bg-red/10 px-2 py-1.5 font-mono text-[11px] break-words text-red">{phase.runError}</div>
             ))}
           {runs.length > 0 && (
-            <details className="group">
+            <details
+              id="phase-runs"
+              className="group"
+              open={runsOpen}
+              onToggle={
+                onRunsOpenChange === undefined
+                  ? undefined
+                  : (e) => {
+                    onRunsOpenChange(e.currentTarget.open);
+                  }
+              }
+            >
               <summary className="cursor-pointer list-none font-mono text-[11px] text-ink-faint hover:text-brand [&::-webkit-details-marker]:hidden">
                 {plural(runs.length, { one: '# run ▸', few: '# runs ▸', many: '# runs ▸', other: '# runs ▸' })}
               </summary>
