@@ -103,6 +103,10 @@ msgid "{base} · timeout"
 msgstr "{base} · тайм-аут"
 
 #: src/pages/NeedsYou.tsx
+msgid "{blockedCount} blocked on you · {laterCount} can wait · oldest first"
+msgstr "{blockedCount} чекає на вас · {laterCount} може зачекати · від найстарших"
+
+#: src/pages/NeedsYou.tsx
 msgid "{blockedCount} blocked on you · oldest first"
 msgstr "{blockedCount} чекає на вас · від найстарших"
 
@@ -437,6 +441,10 @@ msgstr "агент"
 msgid "Agent change proposed: {title}"
 msgstr "Запропоновано зміну агента: {title}"
 
+#: src/pages/NeedsYou.tsx
+msgid "agent: {value}"
+msgstr "агент: {value}"
+
 #: src/pages/detail/DetailRail.tsx
 #: src/pages/detail/SummaryChips.tsx
 #: src/pages/ProjectDetail.tsx
@@ -672,6 +680,10 @@ msgstr "дерево викликів"
 msgid "calls"
 msgstr "виклики"
 
+#: src/pages/NeedsYou.tsx
+msgid "Can wait · nothing here blocks a session"
+msgstr "Може зачекати · тут нічого не блокує сесію"
+
 #: src/pages/Approvals.tsx
 msgid "cancel"
 msgstr "скасувати"
@@ -720,6 +732,10 @@ msgstr "клацніть, щоб перейменувати"
 #: src/pages/Overview.tsx
 msgid "close"
 msgstr "закрити"
+
+#: src/pages/NeedsYou.tsx
+msgid "Closed by the agent · 7 d · undo any"
+msgstr "Закрито агентом · 7 дн · будь-яке можна скасувати"
 
 #: src/pages/detail/LiveActivity.tsx
 msgid "Cogitating"
@@ -835,6 +851,10 @@ msgstr "вартість"
 #: src/pages/Projects.tsx
 msgid "cost 7d"
 msgstr "вартість 7д"
+
+#: src/pages/NeedsYou.tsx
+msgid "couldn't load {source}"
+msgstr "не вдалося завантажити {source}"
 
 #: src/pages/detail/LiveActivity.tsx
 msgid "Crunching"
@@ -995,6 +1015,7 @@ msgid "expired — the mod did not pick it up in time"
 msgstr "прострочено — мод не забрав команду вчасно"
 
 #: src/pages/Approvals.tsx
+#: src/pages/NeedsYou.tsx
 msgid "expires {expires}"
 msgstr "минає {expires}"
 
@@ -1080,6 +1101,10 @@ msgstr "перший запит"
 #: src/pages/projects/FirstRequestCard.tsx
 msgid "first request…"
 msgstr "перший запит…"
+
+#: src/pages/NeedsYou.tsx
+msgid "fleet-wide"
+msgstr "на весь флот"
 
 #: src/pages/NeedsYou.tsx
 #: src/pages/Sessions.tsx

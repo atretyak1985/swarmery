@@ -103,6 +103,10 @@ msgid "{base} · timeout"
 msgstr "{base} · timeout"
 
 #: src/pages/NeedsYou.tsx
+msgid "{blockedCount} blocked on you · {laterCount} can wait · oldest first"
+msgstr "{blockedCount} blocked on you · {laterCount} can wait · oldest first"
+
+#: src/pages/NeedsYou.tsx
 msgid "{blockedCount} blocked on you · oldest first"
 msgstr "{blockedCount} blocked on you · oldest first"
 
@@ -437,6 +441,10 @@ msgstr "agent"
 msgid "Agent change proposed: {title}"
 msgstr "Agent change proposed: {title}"
 
+#: src/pages/NeedsYou.tsx
+msgid "agent: {value}"
+msgstr "agent: {value}"
+
 #: src/pages/detail/DetailRail.tsx
 #: src/pages/detail/SummaryChips.tsx
 #: src/pages/ProjectDetail.tsx
@@ -672,6 +680,10 @@ msgstr "call tree"
 msgid "calls"
 msgstr "calls"
 
+#: src/pages/NeedsYou.tsx
+msgid "Can wait · nothing here blocks a session"
+msgstr "Can wait · nothing here blocks a session"
+
 #: src/pages/Approvals.tsx
 msgid "cancel"
 msgstr "cancel"
@@ -720,6 +732,10 @@ msgstr "click to rename"
 #: src/pages/Overview.tsx
 msgid "close"
 msgstr "close"
+
+#: src/pages/NeedsYou.tsx
+msgid "Closed by the agent · 7 d · undo any"
+msgstr "Closed by the agent · 7 d · undo any"
 
 #: src/pages/detail/LiveActivity.tsx
 msgid "Cogitating"
@@ -835,6 +851,10 @@ msgstr "cost"
 #: src/pages/Projects.tsx
 msgid "cost 7d"
 msgstr "cost 7d"
+
+#: src/pages/NeedsYou.tsx
+msgid "couldn't load {source}"
+msgstr "couldn't load {source}"
 
 #: src/pages/detail/LiveActivity.tsx
 msgid "Crunching"
@@ -995,6 +1015,7 @@ msgid "expired — the mod did not pick it up in time"
 msgstr "expired — the mod did not pick it up in time"
 
 #: src/pages/Approvals.tsx
+#: src/pages/NeedsYou.tsx
 msgid "expires {expires}"
 msgstr "expires {expires}"
 
@@ -1080,6 +1101,10 @@ msgstr "first request"
 #: src/pages/projects/FirstRequestCard.tsx
 msgid "first request…"
 msgstr "first request…"
+
+#: src/pages/NeedsYou.tsx
+msgid "fleet-wide"
+msgstr "fleet-wide"
 
 #: src/pages/NeedsYou.tsx
 #: src/pages/Sessions.tsx

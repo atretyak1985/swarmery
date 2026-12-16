@@ -1,4 +1,6 @@
-// The detail of the Inbox (handoff §8). Every kind renders ONE anatomy:
+// The detail of an item that waits without blocking a session (handoff §8): the
+// Inbox's detail column, and the card of a "Can wait" row in Needs you's lower
+// section, which renders this same component. Every kind renders ONE anatomy:
 //
 //   kind dot + mono context line
 //   a sentence title
@@ -8,8 +10,9 @@
 //
 // The decisions themselves are the existing endpoints (patchRecommendation,
 // confirmRetirement, …) — primaryAction / denyAction are exported so the page
-// binds the SAME calls to the e / x keys. An approval never gets here: it is
-// decided in Needs you, so both return null for one.
+// binds the SAME calls to the e / x keys (Needs you binds neither: there `e`
+// only focuses the `data-primary` button). An approval never gets here: it is
+// decided in Needs you's blocking groups, so both return null for one.
 
 import { t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -359,7 +362,7 @@ export function InboxDetail({
         <>
           <ReviewDetail review={item.raw} now={now} />
           <Consequences
-            yes={[t`if you ack`, t`The review leaves the Inbox. It stays on record; nothing else changes.`]}
+            yes={[t`if you ack`, t`The review leaves this list. It stays on record; nothing else changes.`]}
           />
         </>
       );
