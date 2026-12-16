@@ -32,7 +32,7 @@ func TestList_SortsDirsFirstCaseInsensitive(t *testing.T) {
 	writeFile(t, filepath.Join(root, "beta", "x"), "")
 	mkdir(t, filepath.Join(root, ".git"))
 
-	es, err := List(root, "", LoadSecretMatcher(root))
+	es, err := List(root, "", LoadSecretMatcher(root), nil)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestList_MarksGitIgnored(t *testing.T) {
 	writeFile(t, filepath.Join(root, "src", "main.go"), "package main\n")
 	writeFile(t, filepath.Join(root, "src", "trace.log"), "")
 
-	es, err := List(root, "", LoadSecretMatcher(root))
+	es, err := List(root, "", LoadSecretMatcher(root), nil)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestList_MarksGitIgnored(t *testing.T) {
 		t.Errorf(".git must never be listed: %+v", es)
 	}
 
-	sub, err := List(root, "src", LoadSecretMatcher(root))
+	sub, err := List(root, "src", LoadSecretMatcher(root), nil)
 	if err != nil {
 		t.Fatalf("List src: %v", err)
 	}
@@ -100,14 +100,14 @@ func TestList_IgnoredUsesNearestRepo(t *testing.T) {
 	mkdir(t, filepath.Join(repo, "dist"))
 	writeFile(t, filepath.Join(proj, "loose.txt"), "")
 
-	es, err := List(proj, "repoA", LoadSecretMatcher(proj))
+	es, err := List(proj, "repoA", LoadSecretMatcher(proj), nil)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
 	if !byName(es)["dist"].Ignored {
 		t.Errorf("dist not ignored via the nested repo: %+v", es)
 	}
-	top, err := List(proj, "", LoadSecretMatcher(proj))
+	top, err := List(proj, "", LoadSecretMatcher(proj), nil)
 	if err != nil {
 		t.Fatalf("List top: %v", err)
 	}
@@ -125,7 +125,7 @@ func TestList_SymlinkAndSecret(t *testing.T) {
 	if err := os.Symlink(filepath.Join(root, "real.txt"), filepath.Join(root, "link.txt")); err != nil {
 		t.Fatal(err)
 	}
-	es, err := List(root, "", LoadSecretMatcher(root))
+	es, err := List(root, "", LoadSecretMatcher(root), nil)
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
@@ -141,10 +141,47 @@ func TestList_SymlinkAndSecret(t *testing.T) {
 func TestList_RefusesEscapeAndFiles(t *testing.T) {
 	root := realDir(t)
 	writeFile(t, filepath.Join(root, "f.txt"), "")
-	if _, err := List(root, "../", LoadSecretMatcher(root)); !errors.Is(err, ErrEscape) {
+	if _, err := List(root, "../", LoadSecretMatcher(root), nil); !errors.Is(err, ErrEscape) {
 		t.Errorf("List ../ err = %v, want ErrEscape", err)
 	}
-	if _, err := List(root, "f.txt", LoadSecretMatcher(root)); !errors.Is(err, ErrNotDir) {
+	if _, err := List(root, "f.txt", LoadSecretMatcher(root), nil); !errors.Is(err, ErrNotDir) {
 		t.Errorf("List on a file err = %v, want ErrNotDir", err)
+	}
+}
+
+// With a Status, List marks changed files, flags directories holding a change,
+// and adds deleted files as phantom entries.
+func TestList_WithStatus(t *testing.T) {
+	f := newWorktreeFixture(t)
+	writeFile(t, filepath.Join(f.repo, "dir", "c.go"), "package dir\n\nvar C = 1\n")
+	if err := os.Remove(filepath.Join(f.repo, "gone.txt")); err != nil {
+		t.Fatal(err)
+	}
+	root := newRoot(f.repo, f.repo, "main", KindCheckout, true)
+	st, err := ComputeStatus(root, nil)
+	if err != nil {
+		t.Fatalf("ComputeStatus: %v", err)
+	}
+	es, err := List(root.Path, "", LoadSecretMatcher(root.Path), st)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	m := byName(es)
+	if d := m["dir"]; !d.HasChanges || d.Status != nil {
+		t.Errorf("dir = %+v, want hasChanges and no status", d)
+	}
+	if g, ok := m["gone.txt"]; !ok || g.Type != "file" || g.Status == nil || *g.Status != "deleted" {
+		t.Errorf("gone.txt = %+v (present %v), want a deleted phantom file", g, ok)
+	}
+	if r := m["README.md"]; r.Status != nil || r.HasChanges {
+		t.Errorf("README.md = %+v, want unchanged", r)
+	}
+
+	sub, err := List(root.Path, "dir", LoadSecretMatcher(root.Path), st)
+	if err != nil {
+		t.Fatalf("List(dir): %v", err)
+	}
+	if c := byName(sub)["c.go"]; c.Status == nil || *c.Status != "modified" {
+		t.Errorf("dir/c.go = %+v, want modified", c)
 	}
 }
