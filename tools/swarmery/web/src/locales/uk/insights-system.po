@@ -4849,8 +4849,8 @@ msgid "the review digest · recommendations · agent rewrites"
 msgstr "дайджест огляду · рекомендації · переписування агентів"
 
 #: src/pages/inbox/InboxDetail.tsx
-msgid "The review leaves the Inbox. It stays on record; nothing else changes."
-msgstr "Рев’ю зникає з Вхідні. Воно лишається в записах; більше нічого не змінюється."
+msgid "The review leaves this list. It stays on record; nothing else changes."
+msgstr "Рев’ю зникає з цього списку. Воно лишається в записах; більше нічого не змінюється."
 
 #: src/pages/inbox/ReviewItem.tsx
 msgid "The reviewer left no findings text."
