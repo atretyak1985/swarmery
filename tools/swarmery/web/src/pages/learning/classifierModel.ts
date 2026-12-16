@@ -146,7 +146,7 @@ export function statusSentence(q: QuestionStats): StatusSentence {
         { text: `${guessed(q)} ` },
         { text: t`You haven't checked any yet`, mark: 'amber' },
         {
-          text: t`, so we can't say how often it's right. Check ~${target} in the Inbox and this line becomes a percentage.`,
+          text: t`, so we can't say how often it's right. Check ~${target} below and this line becomes a percentage.`,
         },
       ],
       'neutral',

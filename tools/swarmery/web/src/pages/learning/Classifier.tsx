@@ -1,7 +1,7 @@
 // Learning → The classifier (Canvas v3 phase 6, artboard 1e). Replaces the old
 // /decisions page: every question reads as a sentence, the mode switch says
-// off · watching · acting, and each card carries one status sentence. The label
-// queue is NOT here — checking answers happens in the Inbox's classifier tab.
+// off · watching · acting, and each card carries one status sentence. Under the
+// cards sits the label queue (ClassifierQueue): the answers waiting to be checked.
 
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useState } from 'react';
@@ -14,6 +14,7 @@ import {
   putDecisionMode,
 } from '../../api/decisions';
 import { UI_TERMS } from '../../lib/glossary';
+import { CLASSIFIER_QUEUE_ANCHOR, ClassifierQueue } from './ClassifierQueue';
 import {
   CHECKS_FOR_TRUST,
   MODES,
@@ -71,12 +72,10 @@ function ModeSwitch({
 function QuestionCard({
   q,
   busy,
-  inboxHref,
   onMode,
 }: {
   q: QuestionStats;
   busy: boolean;
-  inboxHref: string;
   onMode: (id: string, mode: DecideMode) => void;
 }): JSX.Element {
   const s = statusSentence(q);
@@ -104,9 +103,12 @@ function QuestionCard({
         )}
       </p>
       {!s.empty && (
-        <Link to={inboxHref} className="mt-1 inline-block font-mono text-[10.5px] text-brand hover:underline">
-          <Trans>check in Inbox →</Trans>
-        </Link>
+        <a
+          href={`#${CLASSIFIER_QUEUE_ANCHOR}`}
+          className="mt-1 inline-block font-mono text-[10.5px] text-brand hover:underline"
+        >
+          <Trans>check below →</Trans>
+        </a>
       )}
     </li>
   );
@@ -139,7 +141,7 @@ function ModesHelp(): JSX.Element {
           </dt>
           <dd>
             <Trans>
-              Asked and logged; answers go to your Inbox for checking.{' '}
+              Asked and logged; answers wait below for checking.{' '}
               <b className="font-medium text-ink-2">Nothing acts on them.</b>
             </Trans>
           </dd>
@@ -166,8 +168,8 @@ function ModesHelp(): JSX.Element {
   );
 }
 
-/** The classifier tab. `inboxHref` is the Inbox's classifier tab in this scope. */
-export function Classifier({ inboxHref }: { inboxHref: string }): JSX.Element {
+/** The classifier tab. `scope` narrows the label queue to a project (null = fleet). */
+export function Classifier({ scope }: { scope: string | null }): JSX.Element {
   const [data, setData] = useState<DecisionsResponse | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -253,10 +255,11 @@ export function Classifier({ inboxHref }: { inboxHref: string }): JSX.Element {
         {data !== null && (
           <ul className="mt-4 flex flex-col gap-2">
             {data.questions.map((q) => (
-              <QuestionCard key={q.questionId} q={q} busy={busy} inboxHref={inboxHref} onMode={onMode} />
+              <QuestionCard key={q.questionId} q={q} busy={busy} onMode={onMode} />
             ))}
           </ul>
         )}
+        <ClassifierQueue scope={scope} />
       </div>
       <ModesHelp />
     </div>

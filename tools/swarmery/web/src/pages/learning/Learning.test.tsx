@@ -7,7 +7,9 @@
 //   2. `?tab=classifier` opens Classifier: sentence titles, the words
 //      off · watching · acting, and no code-name mode on screen. `?tab=honesty`
 //      opens the same group on its Forecast honesty row.
-//   3. Choosing "watching" calls putDecisionMode with 'shadow'.
+//   3. Choosing "watching" calls putDecisionMode with 'shadow'. The label queue
+//      sits under the cards, scoped like the page; "check below →" is an in-page
+//      anchor to it (SC-1).
 //   4. Proof renders its empty state and performs no network call.
 //
 // Runs with the rest of the web suite: `npm test` (vitest, also a swarmery-ci
@@ -24,7 +26,16 @@ import { Proof } from './Proof';
 
 vi.mock('../../api/decisions', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/decisions')>();
-  return { ...real, fetchDecisions: vi.fn(), putDecisionMode: vi.fn() };
+  return { ...real, fetchDecisions: vi.fn(), putDecisionMode: vi.fn(), fetchLabelQueue: vi.fn(async () => []) };
+});
+vi.mock('../../api/triage', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../api/triage')>();
+  return {
+    ...real,
+    fetchActiveTriageRun: vi.fn(async () => null),
+    fetchTriageVerdicts: vi.fn(async () => []),
+    fetchTriageAudit: vi.fn(async () => ({ answered: 0, agree: 0, byQuestion: [] })),
+  };
 });
 vi.mock('../../api/lessons', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/lessons')>();
@@ -171,14 +182,16 @@ describe('Learning', () => {
     const sw = screen.getByRole('group', { name: 'mode for What kind of task was it?' });
     expect(within(sw).getAllByRole('button').map((b) => b.textContent)).toEqual(['off', 'watching', 'acting']);
     expect(document.body.textContent).not.toMatch(/\bshadow\b|\bactive\b/);
-    const link = screen.getAllByRole('link', { name: 'check in Inbox →' })[0];
-    expect(link?.getAttribute('href')).toBe('/inbox?tab=classifier');
+    const link = screen.getAllByRole('link', { name: 'check below →' })[0];
+    expect(link?.getAttribute('href')).toBe('#classifier-queue');
+    expect(document.getElementById('classifier-queue')).not.toBeNull();
+    expect(await screen.findByText('Nothing to check.')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Inbox/);
   });
 
-  it('scopes the Inbox link to the project', async () => {
+  it('scopes the label queue to the project (SC-1)', async () => {
     renderAt('/p/shop/learning?tab=classifier');
-    const link = (await screen.findAllByRole('link', { name: 'check in Inbox →' }))[0];
-    expect(link?.getAttribute('href')).toBe('/p/shop/inbox?tab=classifier');
+    await waitFor(() => expect(decisions.fetchLabelQueue).toHaveBeenCalledWith('all', 'shop'));
   });
 
   it("calls putDecisionMode with 'shadow' when watching is chosen", async () => {

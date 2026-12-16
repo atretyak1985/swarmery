@@ -3,7 +3,8 @@
 // classifier, and honesty lives inside The classifier as its own row. `?tab=`
 // keeps naming the old four tabs, so the retired routes still land on a group.
 // Lessons, decisions and calibration take no project, so /p/:slug/learning shows
-// the same fleet data; the Inbox links and the Proof rows follow the scope.
+// the same fleet data; the Inbox links, the Proof rows and the classifier's label
+// queue follow the scope.
 
 import { plural, t as tr } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
@@ -244,7 +245,7 @@ export function Learning(): JSX.Element {
     ) : (
       <PageDetail kind={t`learning · classifier`} kindTone="green" title={t`What the local model labels, and how it does.`}>
         <div className="mt-3">
-          <Classifier inboxHref={`${inbox}?tab=classifier`} />
+          <Classifier scope={projectSlug} />
         </div>
       </PageDetail>
     );
