@@ -72,6 +72,14 @@ export function planComplete(epic: Epic, resolvedSeqs: Set<number>): boolean {
   return epic.phases.length > 0 && epic.phases.every((p) => phaseStatus(p, resolvedSeqs) === 'done');
 }
 
+/** A whole-plan run that ended `failed` still says something only while the
+ * plan is unfinished. Once every phase is done — typically landed by per-phase
+ * runs after the plan run was cancelled — the failure is history, and showing
+ * it as the plan's state misreads a finished plan as a broken one. */
+export function planRunFailed(epic: Epic, resolvedSeqs: Set<number>): boolean {
+  return epic.planRun?.runState === 'failed' && !planComplete(epic, resolvedSeqs);
+}
+
 /** Blocked on the operator: a decision holds it, or every open criterion is one
  * only a person closes. `[LAND]` criteria are closed by landing, so they do not
  * keep a manual phase off this list. */
@@ -266,7 +274,7 @@ export function planGlyph(epic: Epic, resolvedSeqs: Set<number>): GlyphState {
   if (epic.status === 'archived') return complete ? 'done' : 'stopped';
   if (needYouCount(epic) > 0) return 'needs';
   if (epic.planRun?.runState === 'running' || epic.phases.some((p) => p.runState === 'running')) return 'working';
-  if (epic.planRun?.runState === 'failed') return 'failed';
+  if (epic.planRun?.runState === 'failed' && !complete) return 'failed';
   if (epic.status === 'paused') return 'stopped';
   return complete ? 'done' : 'pending';
 }

@@ -18,6 +18,7 @@ import {
   planBranch,
   planGlyph,
   planGoal,
+  planRunFailed,
   planLegend,
   planSpent,
   planSummary,
@@ -263,6 +264,12 @@ describe('planGlyph', () => {
     expect(glyph(epic({ phases: [phase()] }))).toBe('pending');
     expect(glyph(epic({ status: 'paused', phases: [phase()] }))).toBe('stopped');
   });
+  it('a failed whole-plan run reads failed only while the plan is unfinished', () => {
+    const failedRun = { runState: 'failed', runError: 'cancelled' } as Epic['planRun'];
+    expect(glyph(epic({ planRun: failedRun, phases: [phase()] }))).toBe('failed');
+    // Every phase landed by its own runs after the plan run was cancelled: done.
+    expect(glyph(epic({ planRun: failedRun, phases: [done] }))).toBe('done');
+  });
   it('an archived plan blocks nothing, whatever its phases hold', () => {
     expect(glyph(epic({ status: 'archived', phases: [needs] }))).toBe('stopped');
     expect(glyph(epic({ status: 'archived', phases: [done] }))).toBe('done');
@@ -307,5 +314,20 @@ describe('planGoal', () => {
     expect(planGoal('## In plain words\n\n| a | b |\n\n## Goal\n\nReal goal.')).toBe('Real goal.');
     expect(planGoal('## Risks\n\nNone.')).toBeNull();
     expect(planGoal('failed to load README.md: 404')).toBeNull();
+  });
+});
+
+describe('planRunFailed', () => {
+  const failedRun = { runState: 'failed', runError: 'cancelled' } as Epic['planRun'];
+  const failed = (e: Epic): boolean => planRunFailed(e, computeResolvedSeqs(e.phases));
+  it('is true for a failed run on an unfinished plan', () => {
+    expect(failed(epic({ planRun: failedRun, phases: [phase()] }))).toBe(true);
+  });
+  it('is false once every phase is done: the failure is history', () => {
+    expect(failed(epic({ planRun: failedRun, phases: [phase({ completionState: 'complete' })] }))).toBe(false);
+  });
+  it('is false without a failed run', () => {
+    expect(failed(epic({ phases: [phase()] }))).toBe(false);
+    expect(failed(epic({ planRun: { runState: 'running' } as Epic['planRun'], phases: [phase()] }))).toBe(false);
   });
 });

@@ -91,7 +91,7 @@ Judge each id from the diffs, not from the reports: a phase that says it did som
 // still sets the role, the lenses and the verdict contract.
 const planSeamFocus = `THIS IS A PLAN BRANCH REVIEW, not a phase review. Every phase of the plan below has finished, each on its own run branch, and each was judged alone. Your job is what nobody has checked yet: the seams between phases. Focus on what phase N hands over and what phase M expects: contracts, function signatures, migrations (numbering, columns, defaults), types and DTO fields, config keys, event names. A finding is a mismatch between two phases, or a phase that relies on something no phase delivered. Do not repeat findings that sit inside a single phase unless they break another phase.
 
-Your cwd is a clean checkout of the integration base, NOT of the run branches: the phases' changes exist only in the diffs below. Read the base tree for context. The plan README stands in for the phase document.`
+Your cwd is a clean checkout of the integration base, NOT of the run branches: an unmerged phase's changes exist only in its diff below, while a phase whose branch was merged away is already in the base tree. Read the base tree for context. The plan README stands in for the phase document.`
 
 // planBranch is one phase's run branch as the plan review sees it.
 type planBranch struct {
@@ -522,14 +522,46 @@ func (s *Service) planReview(taskID, phaseID int64, key string, branches []planB
 // integrationBase is the start ref of the throwaway review worktree: the
 // remote's default branch when the repo has one, otherwise "" (the repo's current
 // branch tip, Acquire's own default).
+//
+// The ref is refreshed first. A plan's last phase usually merges on the forge
+// minutes before its stamp triggers this review, and nothing else fetches in
+// between: without the refresh the reviewer read a remote-tracking ref from
+// before that merge, while the merged phase's run branch was already deleted,
+// so the phase was in neither the tree nor the diffs and was reported missing.
+// A failed fetch (offline, remote gone) keeps the last known ref.
 func (s *Service) integrationBase(repoRoot string) string {
 	g := s.reviewGit()
 	for _, ref := range []string{"origin/HEAD", "origin/main"} {
 		if _, err := g.Run(repoRoot, "rev-parse", "--verify", "--quiet", ref+"^{commit}"); err == nil {
+			s.refreshRemoteBranch(repoRoot, ref)
 			return ref
 		}
 	}
 	return ""
+}
+
+// refreshRemoteBranch fetches the branch an origin ref names (origin/HEAD is
+// resolved through its symbolic ref first), which updates its remote-tracking
+// ref. Best-effort: a failure is logged and the stale ref stays usable.
+func (s *Service) refreshRemoteBranch(repoRoot, ref string) {
+	g := s.reviewGit()
+	name := ref
+	if ref == "origin/HEAD" {
+		out, err := g.Run(repoRoot, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
+		if err != nil || strings.TrimSpace(out) == "" {
+			name = "origin/main"
+		} else {
+			name = strings.TrimSpace(out)
+		}
+	}
+	branch := strings.TrimPrefix(name, "origin/")
+	if branch == "" || branch == name {
+		return
+	}
+	if _, err := g.Run(repoRoot, "fetch", "--quiet", "origin", branch); err != nil {
+		log.Printf("warning: phaserun: plan review base: fetch origin %s in %s: %v (reviewing the last known %s)",
+			branch, repoRoot, err, ref)
+	}
 }
 
 // planDiffs counts every phase's changed files (git diff --name-only
@@ -553,7 +585,7 @@ func (s *Service) planDiffs(branches []planBranch) (total int, sections string) 
 			b.WriteString("DIFF: unavailable — the phase's repository could not be resolved.\n")
 			continue
 		case br.Tip == "":
-			b.WriteString("DIFF: unavailable — the branch no longer exists (deleted or merged away).\n")
+			b.WriteString("DIFF: unavailable — the branch no longer exists (deleted or merged away). If it was merged, its changes are in the base tree you are reading: look for them there before calling them missing.\n")
 			continue
 		case strings.TrimSpace(br.StartPoint) == "" || strings.HasPrefix(br.StartPoint, "-"):
 			b.WriteString("DIFF: unavailable — the run recorded no start point, so there is no honest base.\n")
