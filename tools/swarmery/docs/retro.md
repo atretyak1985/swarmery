@@ -52,8 +52,9 @@ for all of them.
 | **Cost & tokens** | Cost, tokens, runs and cache over time |
 
 Range presets (7/14/30/90 d) and the project scope (the sidebar's project switcher)
-apply to everything. Open recommendations and proposals also land in the **Inbox**
-(its *advisor* and *proposals* tabs), which is where the sidebar's only badge counts them.
+apply to everything. Open recommendations and proposals also land in **Needs you**,
+under *Can wait*: nothing there blocks a session, so they do not count towards the
+sidebar badge.
 
 ## 3. Metric definitions
 
@@ -306,14 +307,14 @@ proposed ──Accept──▶ accepted ──(auto)──▶ adopted ──(aut
 - All transitions are predicate-guarded — a dismiss racing the 24 h run cannot be
   resurrected, and the API returns 409 on conflicting PATCHes.
 
-Proposed recommendations are counted in the Inbox (sidebar badge, *advisor* tab) and in
+Proposed recommendations are listed in Needs you's *Can wait* section and counted in
 the Advisor tab's `N open` count.
 
 ## 6. Working with Retro — playbooks
 
 ### Daily loop
 
-1. Open the Inbox's *advisor* tab (or Health → Advisor) when it has something open.
+1. Open Needs you's *Can wait* section (or Health → Advisor) when it has something open.
 2. Expand `evidence` on new cards; follow sample session ids when in doubt.
 3. **Accept** what you will fix, **Dismiss** noise (it returns in 30 days if real).
 4. Make the fix (prompt edit, approval rule, convention, infra).

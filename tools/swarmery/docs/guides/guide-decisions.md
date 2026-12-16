@@ -91,7 +91,7 @@ phase or plan run. It is a fallback for a model that cannot label those runs wel
 enough; turn it on with `SWARMERY_DECIDE_R5=on` only after the eval below shows its
 precision on your own labels.
 
-An answer a rule gave is **not** listed in the Inbox's classifier tab: there is nothing
+An answer a rule gave is **not** listed on **Learning → Classifier**: there is nothing
 in it for you to judge. It is still recorded, and
 `GET /api/decisions/queue?rules=1` returns it when you want to audit the rules.
 
@@ -224,7 +224,7 @@ The mode switch on each question reads **off · watching · acting** — the das
 words for the `off`, `shadow` and `active` values of the environment variables.
 
 Every question starts in **shadow** (*watching*): it is asked, the answer is logged,
-and nothing acts on it. The model's answers wait in the Inbox's **classifier** tab for
+and nothing acts on it. The model's answers wait on **Learning → Classifier** for
 you to check — that is how you find out whether a model is good enough before trusting
 it. Answers the rules gave are not queued.
 
