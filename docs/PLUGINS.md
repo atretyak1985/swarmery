@@ -157,9 +157,9 @@ Per-session kill switches: `SWARMERY_GRAFT_PROMPT=0` and `SWARMERY_GRAFT_BLAST=0
 
 **What it is.** Domain pack for drone platforms: MAVLink integration, mission planning, embedded and edge runtimes.
 
-**Inside.** Agents `mavlink-specialist`, `telemetry-processor`, `embedded-systems`, `edge-python-specialist`; skills for MAVLink integration, mission creation, embedded systems.
+**Inside.** Skills for MAVLink integration, telemetry streaming, embedded systems, and edge Python; mission-creation skill.
 
-**Use it when** a project speaks MAVLink-style telemetry, plans missions, or ships code to flight-adjacent edge hardware. Enable per project; the agents pick up device/topology specifics from `project.json → domainTerms`.
+**Use it when** a project speaks MAVLink-style telemetry, plans missions, or ships code to flight-adjacent edge hardware. Enable per project; the skills pick up device/topology specifics from `project.json → domainTerms`.
 
 ---
 
@@ -167,7 +167,7 @@ Per-session kill switches: `SWARMERY_GRAFT_PROMPT=0` and `SWARMERY_GRAFT_BLAST=0
 
 **What it is.** Domain pack for device fleets: BLE communication, device telemetry ingestion, health-metrics processing.
 
-**Inside.** Agent `iot-data-specialist` plus telemetry/BLE skills.
+**Inside.** The `iot-data` skill plus telemetry/BLE skills.
 
 **Use it when** the project ingests wearable/sensor data or talks BLE. Same per-project enablement flow.
 
@@ -177,7 +177,7 @@ Per-session kill switches: `SWARMERY_GRAFT_PROMPT=0` and `SWARMERY_GRAFT_BLAST=0
 
 **What it is.** Domain pack for public-facing web: SEO optimization, i18n coverage, landing-page CRO, Figma-to-code styling.
 
-**Inside.** Agents `seo-specialist`, `i18n-specialist`, `landing-page-specialist`; a styling command.
+**Inside.** Skills for SEO/GEO, i18n, and landing-page CRO; a styling command.
 
 **Use it when** the project has marketing pages, localization, or design-system-to-code work.
 
@@ -187,7 +187,7 @@ Per-session kill switches: `SWARMERY_GRAFT_PROMPT=0` and `SWARMERY_GRAFT_BLAST=0
 
 **What it is.** Domain pack for platform work: Kubernetes/Helm deployment, GitOps promotion, IaC, GitLab CI and GitHub Actions pipelines, GCP & AWS CI auth, Keycloak IdP operations.
 
-**Inside.** Agents `helm-deployment`, `gitlab-ci-specialist`, `keycloak-specialist`; 11 skills (`kubernetes-deployment`, `helm-chart-expert`, `gitops-promotion`, `release-promotion`, `infrastructure-as-code`, `gitlab-ci-cd`, `github-actions-cicd`, `gcp-cicd-auth`, `aws-cicd-auth`, `keycloak`, `deployment`).
+**Inside.** 11 skills (`kubernetes-deployment`, `helm-chart-expert`, `gitops-promotion`, `release-promotion`, `infrastructure-as-code`, `gitlab-ci-cd`, `github-actions-cicd`, `gcp-cicd-auth`, `aws-cicd-auth`, `keycloak`, `deployment`).
 
 **Use it when** the project owns manifests, pipelines, or identity config. Cloud/env specifics come from `project.json → cloud`.
 

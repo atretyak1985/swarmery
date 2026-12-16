@@ -10,8 +10,8 @@ Two things ship from this repository on separate clocks:
 - **Marketplace plugins** each carry their own semver in
   `plugins/<name>/.claude-plugin/plugin.json` and reach consumers through
   `/plugin update`, not through these tags. Current: `core` 3.12.0,
-  `infra-pack` 1.5.0, `architecture-pack` 1.6.0, `iot-pack` 1.3.0,
-  `uav-pack` 1.4.0, `web-pack` 1.5.0, `claude-eng-pack` 1.1.1,
+  `infra-pack` 2.0.0, `architecture-pack` 1.6.0, `iot-pack` 2.0.0,
+  `uav-pack` 2.0.0, `web-pack` 2.0.0, `claude-eng-pack` 1.1.1,
   `graphify-pack` 1.1.1, `lsp-pack` 1.0.0, `jira-pack` 0.7.0,
   `design-pack` 0.5.0, `accounts-pack` 0.3.4, `graft-pack` 0.1.0. The
   marketplace's `metadata.version` tracks `core`.
@@ -227,6 +227,19 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
+- **Unused domain-pack specialists become skills (uav-pack 2.0.0, web-pack
+  2.0.0, infra-pack 2.0.0, iot-pack 2.0.0).** Eleven agents that never ran as
+  agents in the measured usage window are now knowledge skills any session
+  loads on demand: `edge-python-specialist` → `edge-python`,
+  `telemetry-processor` → `telemetry-processor`, `embedded-systems` and
+  `mavlink-specialist` merge into the existing `embedded-systems` and
+  `mavlink-integration` skills, `i18n-specialist` → `i18n`,
+  `landing-page-specialist` → `landing-page`, `seo-specialist` merges into the
+  existing `seo-geo` skill (see its new "Quick fixes" section),
+  `iot-data-specialist` → `iot-data`, and `gitlab-ci-specialist`,
+  `helm-deployment`, `keycloak-specialist` merge into the existing
+  `gitlab-ci-cd`, `deployment`, and `keycloak` skills respectively. No
+  `agents/` directory remains in any of the four packs.
 - **planner switches from reading to writing before its turn ceiling (core
   3.10.1).** A new "Turn budget" section caps code reading at ~60% of
   `maxTurns`, has the agent write `plan/README.md` first and then one phase doc

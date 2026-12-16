@@ -15,7 +15,7 @@ test('an agent of a pack this project has not enabled is not offered', { options
   expect((await $.agent.offer(agent('lab-pack:helper', 'lab-pack'))).isOffered).toBe(false)
   expect((await $.agent.offer(agent('iot-pack:data-specialist', 'iot-pack'))).isOffered).toBe(false)
   // enabledPacks in project.json, and enabledPlugins in local settings
-  expect((await $.agent.offer(agent('web-pack:seo-specialist', 'web-pack'))).isOffered).toBe(true)
+  expect((await $.agent.offer(agent('web-pack:widget', 'web-pack'))).isOffered).toBe(true)
   expect((await $.agent.offer(agent('infra-pack:sre', 'infra-pack'))).isOffered).toBe(true)
   // not a pack: core and built-ins stay offered
   expect((await $.agent.offer(agent('core:planner', 'core'))).isOffered).toBe(true)
