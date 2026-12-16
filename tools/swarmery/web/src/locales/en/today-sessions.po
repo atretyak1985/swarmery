@@ -34,6 +34,10 @@ msgstr "· last action {ago} ago — {now}."
 msgid "(empty prompt)"
 msgstr "(empty prompt)"
 
+#: src/pages/code/SourceTree.tsx
+msgid "(empty)"
+msgstr "(empty)"
+
 #: src/pages/detail/SessionPane.tsx
 #: src/pages/Overview.tsx
 msgid "(untitled session)"
@@ -425,6 +429,10 @@ msgstr "accounts →"
 msgid "add rule"
 msgstr "add rule"
 
+#: src/pages/code/SourceTree.tsx
+msgid "added"
+msgstr "added"
+
 #: src/pages/today/feedModel.ts
 msgid "Advisor noticed: {title}"
 msgstr "Advisor noticed: {title}"
@@ -684,6 +692,10 @@ msgstr "Capability"
 msgid "Change"
 msgstr "Change"
 
+#: src/pages/code/SourceTree.tsx
+msgid "changed files inside"
+msgstr "changed files inside"
+
 #: src/pages/detail/SessionPane.tsx
 msgid "Chat"
 msgstr "Chat"
@@ -860,6 +872,10 @@ msgstr "delete"
 msgid "delete rule {pattern}"
 msgstr "delete rule {pattern}"
 
+#: src/pages/code/SourceTree.tsx
+msgid "deleted"
+msgstr "deleted"
+
 #: src/pages/detail/SessionRail.tsx
 msgid "deletes"
 msgstr "deletes"
@@ -881,6 +897,10 @@ msgstr "deny reason"
 #: src/pages/NeedsYou.tsx
 msgid "destructive: asks every time, no always-allow"
 msgstr "destructive: asks every time, no always-allow"
+
+#: src/pages/code/RootSwitcher.tsx
+msgid "detached · {folder}"
+msgstr "detached · {folder}"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "Diff"
@@ -1273,10 +1293,19 @@ msgstr "Live now"
 msgid "loading more…"
 msgstr "loading more…"
 
+#: src/pages/code/CodePlace.tsx
+msgid "loading roots…"
+msgstr "loading roots…"
+
 #: src/pages/Overview.tsx
 msgid "loading trace…"
 msgstr "loading trace…"
 
+#: src/pages/code/CodePlace.tsx
+msgid "loading tree…"
+msgstr "loading tree…"
+
+#: src/pages/code/SourceTree.tsx
 #: src/pages/detail/HandoffCard.tsx
 #: src/pages/Overview.tsx
 msgid "loading…"
@@ -1291,6 +1320,10 @@ msgstr "Loading…"
 #: src/pages/ProjectOverview.tsx
 msgid "local to this project"
 msgstr "local to this project"
+
+#: src/pages/code/RootSwitcher.tsx
+msgid "main checkout"
+msgstr "main checkout"
 
 #: src/pages/ProjectOverview.tsx
 msgid "manage plugins + detach in <0>Settings →</0>"
@@ -1335,6 +1368,10 @@ msgstr "model unknown"
 #: src/pages/detail/DetailRail.tsx
 msgid "models"
 msgstr "models"
+
+#: src/pages/code/SourceTree.tsx
+msgid "modified"
+msgstr "modified"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "more for this session"
@@ -1816,6 +1853,10 @@ msgstr "phase review"
 msgid "phase run"
 msgstr "phase run"
 
+#: src/pages/code/CodePlace.tsx
+msgid "Pick a file in the tree."
+msgstr "Pick a file in the tree."
+
 #: src/pages/Sessions.tsx
 msgid "Pick a session on the left."
 msgstr "Pick a session on the left."
@@ -2005,6 +2046,10 @@ msgstr "Recipient"
 msgid "recovered"
 msgstr "recovered"
 
+#: src/pages/code/RootSwitcher.tsx
+msgid "Refresh tree"
+msgstr "Refresh tree"
+
 #: src/pages/Approvals.tsx
 msgid "release with no decision — the native selector renders in the terminal (E12d/E12e)"
 msgstr "release with no decision — the native selector renders in the terminal (E12d/E12e)"
@@ -2028,6 +2073,10 @@ msgstr "rename"
 #: src/pages/detail/SessionPane.tsx
 msgid "rename session"
 msgstr "rename session"
+
+#: src/pages/code/SourceTree.tsx
+msgid "renamed"
+msgstr "renamed"
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
@@ -2057,6 +2106,10 @@ msgstr "reply: {typed}"
 #: src/pages/detail/SessionRail.tsx
 msgid "resets {at}"
 msgstr "resets {at}"
+
+#: src/pages/code/CodePlace.tsx
+msgid "Resize the file tree"
+msgstr "Resize the file tree"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "resume with a reply"
@@ -2129,6 +2182,10 @@ msgstr "running…"
 #: src/pages/today/loopModel.ts
 msgid "runs scored"
 msgstr "runs scored"
+
+#: src/pages/code/SourceTree.tsx
+msgid "secret: content is not shown"
+msgstr "secret: content is not shown"
 
 #. placeholder {0}: s.title ?? s.sessionUuid
 #: src/pages/Sessions.tsx
@@ -2314,6 +2371,14 @@ msgstr "some assistant prose is not ingested yet — run <0>swarmery backfill --
 msgid "sorted by risk · deletions first"
 msgstr "sorted by risk · deletions first"
 
+#: src/pages/code/SourceTree.tsx
+msgid "Source files"
+msgstr "Source files"
+
+#: src/pages/code/RootSwitcher.tsx
+msgid "Source root"
+msgstr "Source root"
+
 #: src/pages/ProjectDetail.tsx
 #: src/pages/ProjectOverview.tsx
 msgid "source: {source}"
@@ -2429,6 +2494,10 @@ msgstr "Swarm messages"
 #: src/pages/sessions/ModelSwitchBadge.tsx
 msgid "switched model mid-session: {list}"
 msgstr "switched model mid-session: {list}"
+
+#: src/pages/code/SourceTree.tsx
+msgid "symbolic link"
+msgstr "symbolic link"
 
 #: src/pages/detail/LiveActivity.tsx
 msgid "Synthesizing"
@@ -2562,6 +2631,10 @@ msgstr "Thinking"
 msgid "This decision is taken on the plan's planning turn, where its context is."
 msgstr "This decision is taken on the plan's planning turn, where its context is."
 
+#: src/pages/code/CodePlace.tsx
+msgid "This folder is empty."
+msgstr "This folder is empty."
+
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 msgid "This is a production deploy: confirm it in the session's own terminal"
@@ -2570,6 +2643,10 @@ msgstr "This is a production deploy: confirm it in the session's own terminal"
 #: src/pages/NeedsYou.tsx
 msgid "This is done in the phase's details."
 msgstr "This is done in the phase's details."
+
+#: src/pages/code/CodePlace.tsx
+msgid "This project has no source folder to show."
+msgstr "This project has no source folder to show."
 
 #: src/pages/detail/SessionRail.tsx
 msgid "this session {spent}"
@@ -2680,6 +2757,10 @@ msgstr "untitled session"
 msgid "Untitled session"
 msgstr "Untitled session"
 
+#: src/pages/code/SourceTree.tsx
+msgid "untracked"
+msgstr "untracked"
+
 #: src/pages/Projects.tsx
 msgid "up vs previous week"
 msgstr "up vs previous week"
@@ -2754,6 +2835,10 @@ msgstr "which packs this project enables"
 #: src/pages/NeedsYou.tsx
 msgid "who the hand-over blames"
 msgstr "who the hand-over blames"
+
+#: src/pages/code/RootSwitcher.tsx
+msgid "Whole project"
+msgstr "Whole project"
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
