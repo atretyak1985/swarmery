@@ -45,7 +45,7 @@ Not yours — hand these over rather than absorbing them:
   `@helm-deployment`.
 - Live incident response on a shared environment → the `sre-operations`
   skill.
-- Application code that has to change for CI to pass → `@debugger`.
+- Application code that has to change for CI to pass → `@core:implementation-agent` with the `debugger` skill loaded.
 
 # The stack
 
@@ -137,7 +137,7 @@ This agent designs and maintains GitLab CI/CD pipelines for you: build, scan, de
 ## When not to use it
 
 - You need live cluster surgery or an actual chart rollout — use `@infra-pack:helm-deployment`.
-- The pipeline fails because the application code does not compile — use `@core:debugger`.
+- The pipeline fails because the application code does not compile — use `@core:implementation-agent` with the `debugger` skill loaded.
 - An environment is already broken and you are in incident response — load the sre-operations skill.
 
 ## How to invoke
@@ -173,4 +173,4 @@ rollback command for the promotion pipeline.
 ## Related
 
 - `@infra-pack:helm-deployment` — when the change is in the chart or the rollout itself, not the pipeline.
-- `@core:debugger` — when a pipeline is already red and you need failure forensics, or when the fix belongs in application code, not CI configuration.
+- the `debugger` skill — when a pipeline is already red and you need failure forensics, or when the fix belongs in application code, not CI configuration.

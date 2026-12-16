@@ -137,7 +137,7 @@ Load it whenever you write a new plan, revise one, or execute one — any time p
 
 ## How to invoke
 
-The `@core:planner` and `@core:implementation-agent` agents list it in their `skills:`; load it manually with `/workspace-plans` context or by reading `resources/plan-format.md` when editing plan files by hand.
+The `planner` skill names it throughout its own body, and `@core:implementation-agent` lists it in its `skills:`; load it manually with `/workspace-plans` context or by reading `resources/plan-format.md` when editing plan files by hand.
 
 ## Worked example
 

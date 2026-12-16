@@ -152,4 +152,4 @@ It reads the phase doc, confirms the existing order schema and service signature
 
 - `@core:tech-lead` — orchestration around the change.
 - `@core:verification-agent` — standalone PASS/FAIL verdict on build/lint/tests.
-- `@core:debugger` — root-cause work, not plan execution.
+- the `debugger` skill — root-cause work, not plan execution; load it when a step turns out to be a bug.

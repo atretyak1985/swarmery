@@ -131,7 +131,7 @@ heroButton: "Get Started"
 
 **Works with:**
 - `@implementation-agent` — implements UI changes with proper i18n
-- `@ui-developer` — React component patterns with i18n; ensures design accommodates different text lengths
+- the `ui-developer` skill — React component patterns with i18n; ensures design accommodates different text lengths
 - `@code-reviewer` — validates i18n coverage in quality gate
 
 **Delegates to:** None — Executor agent
@@ -171,7 +171,7 @@ This agent keeps user-facing text in your web app fully translated and consisten
 ## When not to use it
 
 - You need the UI feature itself built — use `@core:implementation-agent`, then run this agent on the result.
-- The problem is React rendering or component structure, not text — use `@core:ui-developer`.
+- The problem is React rendering or component structure, not text — use the `ui-developer` skill.
 - You want a full quality gate across build, lint, and tests — use `@core:code-reviewer`.
 
 ## How to invoke
@@ -201,6 +201,6 @@ The agent reads both language files, finds the literal strings in your pricing c
 
 ## Related
 
-- `@core:ui-developer` — when the component itself needs rework, not just its text.
+- the `ui-developer` skill — when the component itself needs rework, not just its text.
 - `@web-pack:seo-specialist` — when translated meta tags and structured data are the concern.
 - `@core:code-reviewer` — when you want i18n coverage checked as part of a broader gate.

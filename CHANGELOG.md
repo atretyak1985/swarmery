@@ -238,6 +238,18 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
+- **Six core generalists become skills (core 4.0.0, major).** `architect`,
+  `debugger`, `planner`, `ui-developer`, `system-improver` and `test-runner`
+  are no longer agents — core keeps only the seven agents its README
+  decision AD-1 names (tech-lead, implementation-agent, researcher,
+  code-reviewer, security-auditor, test-writer, verification-agent).
+  `planner`, `architect` and `system-improver` are now `context: fork`
+  skills (self-contained tasks that isolate the same way a dispatched agent
+  did); `debugger` and `ui-developer` are inline knowledge skills loaded by
+  whoever is already editing the code; `test-runner`'s run/report contract
+  (the `VERDICT:` grammar) folded into the `testing` skill. `tech-lead`'s
+  routing, `run-plan`, evals, and docs were updated to the skill-based
+  invocation; the marketplace's `metadata.version` follows this major bump.
 - **planner switches from reading to writing before its turn ceiling (core
   3.10.1).** A new "Turn budget" section caps code reading at ~60% of
   `maxTurns`, has the agent write `plan/README.md` first and then one phase doc

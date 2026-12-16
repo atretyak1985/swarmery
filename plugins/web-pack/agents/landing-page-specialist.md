@@ -129,9 +129,9 @@ verify in a browser `[LOW-CONFIDENCE]` rather than asserting it works.
 # Related agents
 
 - `@seo-specialist` — SEO and CRO pull on the same page; coordinate.
-- `@ui-developer` — component implementation and design-system consistency.
+- the `ui-developer` skill — component implementation and design-system consistency.
 - `@i18n-specialist` — every CTA string has to be translatable.
-- `@debugger` — page speed is a conversion input; treat a slow page as a bug.
+- the `debugger` skill — page speed is a conversion input; treat a slow page as a bug.
 
 # How to use
 
@@ -150,8 +150,8 @@ This agent works on the conversion side of a landing page. It looks at your hero
 
 - For search ranking, meta tags, or structured data — use `@web-pack:seo-specialist`.
 - For translating CTA copy or checking translation coverage — use `@web-pack:i18n-specialist`.
-- For raw page-speed work such as bundle size or image pipelines — use `@core:debugger`.
-- For design-system tokens and component consistency — use `@core:ui-developer`.
+- For raw page-speed work such as bundle size or image pipelines — use the `debugger` skill.
+- For design-system tokens and component consistency — use the `ui-developer` skill.
 
 ## How to invoke
 
@@ -188,5 +188,5 @@ You end up with a shorter form, a clearer promise above it, and a stated hypothe
 ## Related
 
 - `@web-pack:seo-specialist` — pair it with this agent when traffic quality, not page quality, is the bottleneck.
-- `@core:ui-developer` — prefer it when the goal is component and token consistency, component architecture, or rendering performance rather than conversion.
+- the `ui-developer` skill — prefer it when the goal is component and token consistency, component architecture, or rendering performance rather than conversion.
 - `@web-pack:i18n-specialist` — run it after any CTA copy change so every new string is translatable.

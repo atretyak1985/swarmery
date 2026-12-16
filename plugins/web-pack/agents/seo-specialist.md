@@ -157,9 +157,9 @@ Each comparison page should target specific search queries:
 
 **Works with:**
 - `@landing-page-specialist` — conversion optimization works alongside SEO
-- `@debugger` — Core Web Vitals improvements
+- the `debugger` skill — Core Web Vitals improvements
 - `@i18n-specialist` — multilingual SEO coordination
-- `@ui-developer` — SPA rendering strategies for SEO
+- the `ui-developer` skill — SPA rendering strategies for SEO
 
 **Delegates to:** None — Executor agent
 

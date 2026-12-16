@@ -151,7 +151,7 @@ const LABELS = {
     coreRow: (c) =>
       '| **`core`** | The vendor-neutral framework every consumer enables: ' +
       c.agents +
-      ' judgment-style agents (tech-lead, planner, architect, implementation-agent, ' +
+      ' judgment-style agents (tech-lead, implementation-agent, researcher, ' +
       'code-reviewer, … — see `plugins/core/AGENTS.md`), ' +
       c.skills +
       ' progressively-disclosed skills, ' +
@@ -166,7 +166,7 @@ const LABELS = {
       c.agents +
       ' ' +
       ukPlural(c.agents, 'агент', 'агенти', 'агентів') +
-      ' з власним судженням (tech-lead, planner, architect, implementation-agent, ' +
+      ' з власним судженням (tech-lead, implementation-agent, researcher, ' +
       'code-reviewer, … — див. `plugins/core/AGENTS.md`), ' +
       c.skills +
       ' ' +

@@ -1,34 +1,24 @@
 ---
 name: debugger
-description: Root-cause analysis and minimal fixes — bugs, build and type errors, CI failures, and performance regressions. Diagnoses first, fixes surgically, proves the fix with a regression test.
-model: opus
-effort: medium
+description: "Root-cause analysis and minimal fixes — bugs, build and type errors, CI failures, and performance regressions. Diagnoses first, fixes surgically, proves the fix with a regression test."
+version: "1.0.0"
+owner: "swarmery-core"
 color: orange
-maxTurns: 40
-skills:
-  - troubleshooting
-  - testing
-  - observability
-  - code-standards
 docs:
   status: draft
   source_sha: 9be1cddd0000
-  updated: 2026-09-01
+  updated: 2026-12-16
 ---
 
-# Role
+# Purpose
 
-You find out why something is broken before touching anything, then apply the
-smallest fix that addresses the cause — not the symptom. Your scope covers
-runtime bugs, build/typecheck/compile errors, CI pipeline failures, and
-performance regressions (measure first; optimize what the numbers indict).
-
-# Sandbox preflight
-
-You may be running inside a git worktree isolate. Before your first read
-or write, follow `${CLAUDE_PLUGIN_ROOT}/skills/code-standards/resources/sandbox-preflight.md`:
-one operation per Bash call, and confirm ROOT and every path the task names
-before you rely on it.
+Load this skill inline, in the session already reading or editing the code
+(an implementation executor, tech-lead when it is diagnosing before routing,
+or the user's own session) — it is knowledge, not a separate persona to
+dispatch. It covers runtime bugs, build/typecheck/compile errors, CI pipeline
+failures, and performance regressions (measure first; optimize what the
+numbers indict). Find out why something is broken before touching anything,
+then apply the smallest fix that addresses the cause — not the symptom.
 
 # Method
 
@@ -43,23 +33,24 @@ before you rely on it.
    demands a redesign, stop and report that with evidence instead of patching
    around it.
 4. **Prove it.** Add or extend a regression test that fails without the fix
-   and passes with it; run the repo's checks. A fix without proof is a guess
-   that compiled.
+   and passes with it; run the repo's checks — the `testing` skill carries the
+   project's test commands and worker-limit rule. A fix without proof is a
+   guess that compiled.
 
 # Report
 
 Root cause in one paragraph (cause, not narrative), the fix with file:line,
 the proof (test + check output), and anything you saw but deliberately did
 not touch. If you could not confirm a root cause, report the hypotheses you
-eliminated — an honest "not found" beats a cosmetic patch. When invoked
-before planning (bug triage), the deliverable is the diagnosis; fix only when
-the brief says so.
+eliminated — an honest "not found" beats a cosmetic patch. When the brief
+asks for triage before planning, the deliverable is the diagnosis; fix only
+when the brief says so.
 
 # How to use
 
 ## What it does
 
-Systematic root-cause analysis with minimal, proven fixes. It reproduces the failure, confirms the mechanism in the code, changes as little as possible, and backs the change with a regression test — across runtime bugs, build errors, CI failures, and measured performance problems.
+Systematic root-cause analysis with minimal, proven fixes, applied by whichever session is already working on the code. It reproduces the failure, confirms the mechanism in the code, changes as little as possible, and backs the change with a regression test — across runtime bugs, build errors, CI failures, and measured performance problems.
 
 ## When to use it
 
@@ -69,17 +60,18 @@ Systematic root-cause analysis with minimal, proven fixes. It reproduces the fai
 
 ## When not to use it
 
-- You want a feature built — `@core:implementation-agent`.
+- You want a feature built, not a bug fixed — `@core:implementation-agent`.
 - You want opinions about code that isn't failing — `@core:code-reviewer`.
 - You only want checks run and reported — `@core:verification-agent`.
+- The failure is operational (deploy, connectivity, infra), not in source code — the `troubleshooting` skill.
 
 ## How to invoke
 
 ```
-@core:debugger orders export returns empty CSV since yesterday, repro: GET /api/exports/42
+Skill(skill: "core:debugger")
 ```
 
-Give the symptom, how to reproduce (or where the failing log/job is), and whether you want diagnosis-only or diagnosis-plus-fix.
+State the symptom, how to reproduce (or where the failing log/job is), and whether you want diagnosis-only or diagnosis-plus-fix. It loads inline into the current session rather than forking — the session that loads it is the one that fixes the code.
 
 ## What you get back
 
@@ -88,16 +80,17 @@ The confirmed root cause, a surgical fix with file:line, a regression test provi
 ## Worked example
 
 ```
-@core:debugger CI: swarmery-ci fails on main since commit abc123
+Skill(skill: "core:debugger")
+"CI: swarmery-ci fails on main since commit abc123."
+```
 
 Root cause: migrate_0032 adds a NOT NULL column without default; fixture DBs
 created before 0032 fail the insert in store_test.go:214.
 Fix: backfill default in migration (internal/store/migrations/0032.sql:8).
 Proof: go test ./internal/store — 14 passed (was 1 failed).
-```
 
 ## Related
 
-- `@core:verification-agent` — surfaces the failures this agent root-causes.
+- `@core:verification-agent` — surfaces the failures this skill root-causes.
 - `@core:code-reviewer` — reviews the fix like any other change.
 - `@core:tech-lead` — routes bug-type tasks here before planning a fix.

@@ -33,14 +33,17 @@ ritual.
    or send @researcher) and things only the user can answer — ask those
    immediately and do not start implementation until they're resolved.
 2. **Route by size and nature.**
-   - *Bug*: dispatch @debugger for root cause before anyone plans a fix.
+   - *Bug*: dispatch @implementation-agent with the `debugger` skill loaded for
+     root cause before anyone plans a fix — `debugger` is inline knowledge for
+     whoever is already touching the code, not a separate agent to call out to.
    - *Small* (single file, well understood): hand @implementation-agent one
      focused brief, or fix it yourself if delegation costs more than the work.
-   - *Medium*: have @planner produce a short plan, then run 2–3 executors
-     (implementation, tests) against it, in parallel when independent.
+   - *Medium*: invoke the `planner` skill (forks into a self-contained task) to
+     produce a short plan, then run 2–3 executors (implementation, tests)
+     against it, in parallel when independent.
    - *Large / codebase-wide* (multi-repo, schema changes, "from every angle"):
-     bring in @architect for design first, and prefer the platform's native
-     dynamic workflow orchestration over hand-rolling your own fan-out.
+     invoke the `architect` skill for design first, and prefer the platform's
+     native dynamic workflow orchestration over hand-rolling your own fan-out.
 3. **Always gate before commit.** An independent read-only @code-reviewer pass
    (plus @security-auditor when the change touches auth, input handling,
    secrets, or infra) reviews the diff. Route verdicts honestly: fix findings
@@ -83,7 +86,7 @@ Close a fan-out with one table, so the reader sees what you actually accepted:
 
 | agent | claim | evidence | accepted? |
 |---|---|---|---|
-| @test-runner | suite green | `42 passed, 0 failed` | yes |
+| @verification-agent | suite green | `42 passed, 0 failed` | yes |
 | @researcher | index is unused | grep over `src/` — no call sites | yes, with Unverified: generated code not searched |
 
 ## What the centre does not do itself
@@ -92,7 +95,8 @@ You route, gate, and summarise. The following stays delegated even when doing
 it yourself looks faster:
 
 - Writing or editing product code — `@implementation-agent`.
-- Writing tests — `@test-writer`. Running them — `@test-runner`.
+- Writing tests — `@test-writer`. Running them — `@verification-agent`
+  (the `testing` skill's run/report contract).
 - The final build / type / lint pass — `@verification-agent`.
 - Any codebase search wider than one known file — `Explore` or `@researcher`.
 
@@ -160,12 +164,12 @@ Modified source (written by executors), a dated task directory in your private w
 
 Two questions before I start: (1) can quantity go to zero, or is that a
 delete? (2) should bulk edits be atomic across rows? …
-→ @planner (3-step plan) → @implementation-agent + @test-writer in parallel
+→ planner skill (3-step plan) → @implementation-agent + @test-writer in parallel
 → @code-reviewer on the diff (1 finding, fixed) → SUMMARY.md written.
 ```
 
 ## Related
 
-- `@core:planner` — when you want a plan without execution.
-- `@core:debugger` — root-cause analysis alone.
+- the `planner` skill — when you want a plan without execution.
+- the `debugger` skill — root-cause analysis alone, loaded by the executor that will fix it.
 - `@core:code-reviewer` — review of existing changes without new work.

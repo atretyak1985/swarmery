@@ -10,7 +10,7 @@
 - description: planner marks landing and manual criteria and sets the L-phase header defaults
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/planner.md
+    system: file://../../plugins/core/skills/planner/SKILL.md
     task: |
       Write the full markdown of ONE phase doc for this phase, output only the
       phase doc: "add bulk editing of order line items — the PATCH handler in

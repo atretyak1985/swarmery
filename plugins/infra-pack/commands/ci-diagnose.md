@@ -79,7 +79,7 @@ agent when multiple hypotheses need weighing.
 ## Related
 
 - `/env-check` — broader environment configuration snapshot
-- `@debugger` — multi-hypothesis root-cause agent
+- the `debugger` skill — multi-hypothesis root-cause method
 - `troubleshooting` skill — fuller treatment of the patterns above
 
 # How to use
@@ -144,5 +144,5 @@ You end up knowing that retrying is pointless and which repository to fix.
 ## Related
 
 - `/env-check` — prefer it for a broad environment configuration snapshot.
-- `@core:debugger` — prefer it when one run has several plausible causes.
+- the `debugger` skill — prefer it when one run has several plausible causes.
 - `troubleshooting` skill — fuller treatment of the failure patterns behind this command.

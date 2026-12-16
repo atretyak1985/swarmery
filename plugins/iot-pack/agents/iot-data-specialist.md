@@ -163,7 +163,7 @@ const defaultRules: AlertRule[] = [
 ## Related Agents
 
 **Works with:**
-- `@architect` — system-level IoT architecture, REST API design for device data ingestion, and schema design for health data storage
+- the `architect` skill — system-level IoT architecture, REST API design for device data ingestion, and schema design for health data storage
 - `@tech-lead` — end-to-end feature implementation
 - `@security-auditor` — IoT security review
 
@@ -203,7 +203,7 @@ This agent designs the data side of a connected-device product: what a sensor re
 
 ## When not to use it
 
-- For the REST endpoints that receive the uploaded batches, the storage schema and indexes once the data model is settled, or system-wide component boundaries beyond the data path — use `@core:architect`.
+- For the REST endpoints that receive the uploaded batches, the storage schema and indexes once the data model is settled, or system-wide component boundaries beyond the data path — use the `architect` skill.
 - For encryption, key handling, and a threat model of the device fleet — use `@core:security-auditor`.
 
 ## How to invoke
@@ -238,5 +238,5 @@ handful of transmissions instead of nine hundred.
 
 ## Related
 
-- `@core:architect` — once the reading schema is agreed and you need the storage layout, or for the ingestion endpoints the mobile client posts batches to.
+- the `architect` skill — once the reading schema is agreed and you need the storage layout, or for the ingestion endpoints the mobile client posts batches to.
 - `@core:tech-lead` — when you want the design carried through to working code across layers.

@@ -2,7 +2,7 @@
 
 **Feature**: [feature name]  
 **Architect**: @[username]  
-**Reviewer**: @architect  
+**Reviewer**: architect skill  
 **Date**: [YYYY-MM-DD]
 
 ---

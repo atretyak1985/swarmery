@@ -71,7 +71,7 @@ Read-only security audit of a change or subsystem: OWASP Top 10 with per-categor
 ## When not to use it
 
 - General code quality — `@core:code-reviewer`.
-- You want vulnerabilities fixed — route findings to `@core:implementation-agent` or `@core:debugger`.
+- You want vulnerabilities fixed — route findings to `@core:implementation-agent` (load the `debugger` skill for root-caused bugs).
 - Supply-chain/container hardening — the `supply-chain-security` skill.
 
 ## How to invoke

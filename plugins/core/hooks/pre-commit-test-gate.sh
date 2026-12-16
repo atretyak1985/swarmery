@@ -379,7 +379,7 @@ fi
 
 # ── 9c. Flyway-style SQL migration naming ───────────────────────
 # Convention: V{major}.{minor}.{patch}__description.sql.
-# Hook only checks NAMING; semantic safety is on @architect's migration safety review.
+# Hook only checks NAMING; semantic safety is on the architect skill's migration safety review.
 flyway_sql=$(echo "$staged" | grep -E '/backendMigration/.*\.sql$|/migrations/V[0-9].*\.sql$' || true)
 if [ -n "$flyway_sql" ]; then
   ran_any=1
