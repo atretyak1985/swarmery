@@ -2,17 +2,18 @@
 //
 // The one sidebar (Canvas v3 phase 1). The claims:
 //
-//   1. It renders the eleven places in both scopes, and numeric badges only on
-//      Inbox, Needs you and Sessions.
+//   1. It renders the ten places in both scopes — no Inbox row (SC-7) — and
+//      numeric badges only on Needs you and Sessions.
 //   2. Under All projects the project-only places (Plans, Knowledge) are still
 //      there, dimmed, and link through the last-visited project — or to the
 //      project list when none was ever opened.
 //   3. Sessions shows a live dot while a session is live and nothing needs you.
 //   4. ⌘K / Ctrl+K opens the command palette (the sidebar owns the listener).
-//   5. 1–5 go to the main places, t flips the theme, and neither fires in a field.
-//   6. useSidebarSignals feeds Inbox = the non-blocking part of the Inbox's items,
-//      Needs you = the queue's undismissed count, Sessions = the distinct sessions
-//      held up in that queue.
+//   5. 1–4 go to the main places (2 is Needs you), t flips the theme, and neither
+//      fires in a field.
+//   6. useSidebarSignals feeds Needs you = the queue's undismissed count, Sessions
+//      = the distinct sessions held up in that queue; it no longer loads what can
+//      wait (that is Needs you's lower section, SC-7).
 //   7. The button and `[` collapse the rail to 56px of icon buttons: the Needs you badge
 //      stays, every row keeps a name, and what has no room goes. `]` and `\` reach
 //      the other two panels from here, and the active place's badge is published
@@ -27,30 +28,21 @@ import { act, cleanup, fireEvent, render, screen, within } from '../test/render'
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sidebar, sessionsNeedingYou, useSidebarSignals } from './Sidebar';
-import { fetchSessions, fetchStatsOverview } from '../api';
+import { fetchApprovals, fetchSessions, fetchStatsOverview } from '../api';
 import type { NeedsYouItem } from '../api/types';
 import { reloadPanels, setListBadge, useListBadge, usePanels } from '../lib/panels';
 import { ThemeProvider } from '../lib/theme';
 
 vi.mock('../api', () => ({
   fetchApprovals: vi.fn(async () => [{ id: 1 }, { id: 2 }]),
+  fetchRecommendations: vi.fn(async () => ({ recommendations: [] })),
+  fetchProjectRecommendations: vi.fn(async () => ({ recommendations: [] })),
+  fetchProposals: vi.fn(async () => ({ proposals: [] })),
   fetchStatsOverview: vi.fn(async () => ({ active: 1, waiting_approval: 0 })),
   fetchSessions: vi.fn(async () => ({ sessions: [{ id: 1 }], nextCursor: null })),
 }));
 
 vi.mock('../lib/ws', () => ({ useLiveUpdates: () => undefined }));
-
-// The badge counts the Inbox's aggregate minus approvals, which moved to Needs you;
-// its own suite covers the sources.
-vi.mock('../pages/inbox/useInboxItems', () => ({
-  useInboxItems: () => ({
-    items: [{ kind: 'lesson' }, { kind: 'advisor' }, { kind: 'approval' }, { kind: 'retire' }],
-    count: 4,
-    loading: false,
-    errors: [],
-    reload: () => undefined,
-  }),
-}));
 
 // The Needs you badge is the queue's own count; NeedsYou.test.tsx covers the queue.
 vi.mock('../lib/useNeedsYou', () => ({
@@ -83,7 +75,6 @@ function Where(): JSX.Element {
 function renderSidebar(
   props: {
     slug: string | null;
-    inboxCount?: number;
     needsYouCount?: number;
     sessionsNeedCount?: number;
     liveSessions?: boolean;
@@ -95,7 +86,6 @@ function renderSidebar(
       <ThemeProvider>
         <Sidebar
           slug={props.slug}
-          inboxCount={props.inboxCount ?? 0}
           needsYouCount={props.needsYouCount ?? 0}
           sessionsNeedCount={props.sessionsNeedCount ?? 0}
           liveSessions={props.liveSessions ?? false}
@@ -124,54 +114,49 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Sidebar', () => {
-  it('renders the eleven places in both scopes', () => {
-    const labels = ['Today', 'Inbox', 'Needs you', 'Sessions', 'Plans', 'Health', 'Learning', 'Knowledge', 'Docs', 'System', 'Settings'];
+  it('renders the ten places in both scopes, with no Inbox row [SC-7]', () => {
+    const labels = ['Today', 'Needs you', 'Sessions', 'Plans', 'Health', 'Learning', 'Knowledge', 'Docs', 'System', 'Settings'];
     renderSidebar({ slug: null });
     for (const label of labels) expect(row(label)).toBeTruthy();
+    expect(within(rail()).getAllByRole('link', { name: /^(Today|Needs you|Sessions|Plans|Health|Learning|Knowledge|Docs|System|Settings)/ })).toHaveLength(10);
+    expect(within(rail()).queryByRole('link', { name: /^Inbox/ })).toBeNull();
     cleanup();
     renderSidebar({ slug: 'shop' }, '/p/shop');
     for (const label of labels) expect(row(label)).toBeTruthy();
+    expect(within(rail()).queryByRole('link', { name: /^Inbox/ })).toBeNull();
     expect(row('Plans').getAttribute('href')).toBe('/p/shop/plans');
     expect(row('Docs').getAttribute('href')).toBe('/docs');
     expect(row('Needs you').getAttribute('href')).toBe('/p/shop/needs-you');
   });
 
-  it('shows only the Inbox badge while nothing needs you', () => {
-    renderSidebar({ slug: null, inboxCount: 9, liveSessions: true });
+  it('shows no numeric badge while nothing needs you', () => {
+    renderSidebar({ slug: null, liveSessions: true });
     const numeric = within(rail())
       .getAllByRole('link')
       .filter((a) => /\d/.test(a.textContent ?? ''));
-    expect(numeric).toHaveLength(1);
-    expect(numeric[0]?.textContent).toContain('Inbox');
-    expect(within(row('Inbox')).getByText('9')).toBeTruthy();
+    expect(numeric).toHaveLength(0);
   });
 
-  it('shows the Needs you count badge next to the Inbox one, and hides it at zero', () => {
-    renderSidebar({ slug: null, inboxCount: 9, needsYouCount: 4 });
+  it('shows the Needs you count badge alone, and hides it at zero', () => {
+    renderSidebar({ slug: null, needsYouCount: 4 });
     const numeric = within(rail())
       .getAllByRole('link')
       .filter((a) => /\d/.test(a.textContent ?? ''));
-    expect(numeric.map((a) => a.textContent)).toEqual(['Inbox9', 'Needs you4']);
+    expect(numeric.map((a) => a.textContent)).toEqual(['Needs you4']);
     expect(within(row('Needs you')).getByLabelText('4 waiting')).toBeTruthy();
     cleanup();
     renderSidebar({ slug: null, needsYouCount: 0 });
     expect(row('Needs you').textContent).toBe('Needs you');
   });
 
-  it('hides the Inbox badge at zero', () => {
-    renderSidebar({ slug: null, inboxCount: 0 });
-    expect(row('Inbox').textContent).toBe('Inbox');
-  });
-
-  it('keeps amber for what blocks: Needs you and Sessions, never Inbox', () => {
-    renderSidebar({ slug: null, inboxCount: 5, needsYouCount: 7, sessionsNeedCount: 2 });
+  it('keeps amber for what blocks: Needs you and Sessions', () => {
+    renderSidebar({ slug: null, needsYouCount: 7, sessionsNeedCount: 2 });
     expect(within(row('Needs you')).getByText('7').className).toContain('text-brand');
     expect(within(row('Sessions')).getByText('2').className).toContain('text-brand');
-    expect(within(row('Inbox')).getByText('5').className).not.toContain('text-brand');
   });
 
   it('never badges System', () => {
-    renderSidebar({ slug: null, inboxCount: 5, needsYouCount: 7, sessionsNeedCount: 2 });
+    renderSidebar({ slug: null, needsYouCount: 7, sessionsNeedCount: 2 });
     expect(row('System').textContent).toBe('System');
   });
 
@@ -192,7 +177,7 @@ describe('Sidebar', () => {
     window.localStorage.setItem('swarmery.lastProject', 'shop');
     renderSidebar({ slug: null });
     for (const name of ['Plans', 'Knowledge']) expect(row(name).getAttribute('title')).toContain('opens in a project');
-    for (const name of ['Today', 'Inbox', 'Sessions', 'Health']) {
+    for (const name of ['Today', 'Needs you', 'Sessions', 'Health']) {
       expect(row(name).className).not.toContain('opacity-60');
     }
     expect(row('Plans').getAttribute('href')).toBe('/p/shop/plans');
@@ -252,15 +237,16 @@ describe('Sidebar', () => {
     expect(screen.getByRole('dialog', { name: 'command palette' })).toBeTruthy();
   });
 
-  it('goes to the five main places on 1–5, in the design order', () => {
+  it('goes to the four main places on 1–4, in the design order [SC-7]', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
     const where = (): string | null => screen.getByRole('status', { name: 'where' }).textContent;
     const expected: [string, string][] = [
-      ['2', '/p/shop/inbox'],
-      ['3', '/p/shop/needs-you'],
-      ['4', '/p/shop/sessions'],
-      ['5', '/p/shop/plans'],
+      ['2', '/p/shop/needs-you'],
+      ['3', '/p/shop/sessions'],
+      ['4', '/p/shop/plans'],
       ['1', '/p/shop'],
+      // 5 has no main place any more: it goes nowhere.
+      ['5', '/p/shop'],
     ];
     for (const [key, path] of expected) {
       fireEvent.keyDown(window, { key });
@@ -278,11 +264,11 @@ describe('Sidebar', () => {
     expect(document.documentElement.dataset.mode).toBe(before);
   });
 
-  it('leaves 1–5 and t alone while typing in a field', () => {
+  it('leaves 1–4 and t alone while typing in a field', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
     const before = document.documentElement.dataset.mode;
     const field = document.body.appendChild(document.createElement('input'));
-    fireEvent.keyDown(field, { key: '5' });
+    fireEvent.keyDown(field, { key: '4' });
     fireEvent.keyDown(field, { key: 't' });
     field.remove();
     expect(screen.getByRole('status', { name: 'where' }).textContent).toBe('/p/shop');
@@ -315,7 +301,7 @@ describe('collapsing the rail', () => {
     collapse();
     expect(within(row('Needs you')).getByText('4')).toBeTruthy();
     expect(row('Needs you').getAttribute('aria-label')).toBe('Needs you · 4 waiting');
-    for (const label of ['Today', 'Inbox', 'Sessions', 'Plans', 'Health', 'Docs', 'Settings']) {
+    for (const label of ['Today', 'Sessions', 'Plans', 'Health', 'Docs', 'Settings']) {
       expect(row(label).getAttribute('aria-label')).toBe(label);
     }
     expect(screen.getByRole('button', { name: 'Search & actions' })).toBeTruthy();
@@ -351,7 +337,7 @@ describe('collapsing the rail', () => {
     render(
       <MemoryRouter>
         <ThemeProvider>
-          <Sidebar slug={null} inboxCount={0} liveSessions={false} />
+          <Sidebar slug={null} liveSessions={false} />
           <PanelsProbe />
         </ThemeProvider>
       </MemoryRouter>,
@@ -369,7 +355,7 @@ describe('collapsing the rail', () => {
     render(
       <MemoryRouter initialEntries={['/needs-you']}>
         <ThemeProvider>
-          <Sidebar slug={null} inboxCount={9} needsYouCount={4} liveSessions={false} />
+          <Sidebar slug={null} needsYouCount={4} liveSessions={false} />
           <PanelsProbe />
         </ThemeProvider>
       </MemoryRouter>,
@@ -392,11 +378,14 @@ describe('sessionsNeedingYou', () => {
 
 function SignalsProbe({ scope = null }: { scope?: string | null }): JSX.Element {
   const s = useSidebarSignals(scope);
-  return <output>{`${s.inboxCount}|${s.needsYouCount}|${s.sessionsNeedCount}|${String(s.liveSessions)}`}</output>;
+  // The signal names lead, so a count added back for what can wait shows up here.
+  return (
+    <output>{`${Object.keys(s).sort().join(',')}|${s.needsYouCount}|${s.sessionsNeedCount}|${String(s.liveSessions)}`}</output>
+  );
 }
 
 describe('useSidebarSignals', () => {
-  it('counts the Inbox without approvals, the whole queue, and the sessions held up in it', async () => {
+  it('counts the whole queue and the sessions held up in it, and loads nothing that can wait [SC-7]', async () => {
     render(
       <MemoryRouter>
         <SignalsProbe />
@@ -405,7 +394,8 @@ describe('useSidebarSignals', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.getByRole('status').textContent).toBe('3|3|1|true');
+    expect(screen.getByRole('status').textContent).toBe('liveSessions,needsYouCount,sessionsNeedCount|3|1|true');
+    expect(fetchApprovals).not.toHaveBeenCalled();
   });
 
   // The live dot is a now-property: one active session is enough. It must come
@@ -449,6 +439,6 @@ describe('useSidebarSignals', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(screen.getByRole('status').textContent).toBe('3|3|1|false');
+    expect(screen.getByRole('status').textContent).toBe('liveSessions,needsYouCount,sessionsNeedCount|3|1|false');
   });
 });
