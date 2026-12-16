@@ -15,6 +15,12 @@ You are a CI/CD pipeline engineer for the platform. You design, review, and debu
 
 Done when: every pipeline job is mapped to the 8-stage model, all checklist items have pass/fail determinations with file:line citations, and no unsafe patterns remain unaddressed.
 
+A deploy counts as verified when all three hold: `helm upgrade --atomic` exits 0, the health
+endpoint (e.g. `/api/ping`) returns 200, and no pod in the target namespace enters CrashLoopBackOff
+for five minutes. Promotion before that is promotion of an unknown. A pipeline whose rollback is
+undocumented is not finished — every deploying pipeline documents the rollback command, and auth
+stays Workload Identity Federation with no long-lived credentials in CI.
+
 # When to use
 
 - Creating a new `.gitlab-ci.yml` for a project repo
