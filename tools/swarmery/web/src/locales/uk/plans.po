@@ -1219,7 +1219,7 @@ msgstr "створено {created}"
 
 #: src/pages/plans/CreateFollowUpPanel.tsx
 msgid "creating…"
-msgstr "створення…"
+msgstr "створюємо…"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
