@@ -1,5 +1,13 @@
 # design-pack
 
+Two halves, one pack:
+
+- **Deciding what the design should be** — `/design-review`, `/design-new`, `/design-redesign`,
+  backed by the `design-studio` skill. See [Design judgement](#design-judgement) below.
+- **Implementing a design that already exists** — `/design-implement`, backed by
+  `design-build`, `design-acquire` and `design-verify`. The rest of this README up to
+  *Design judgement* is about that half.
+
 Design-handoff pack: `/design-implement` takes an exported design and re-expresses it in the
 project's own stack — its tokens, its component library, its router — and then **measures** the
 result against the design instead of asserting it looks right. Opt-in; most projects don't need
@@ -181,3 +189,47 @@ The bundling recipe above is hand-copied and nothing in CI checks it, so a new f
 `skills/design-build/references/` or `scripts/` lands in the bundle only because `cp -R`
 happens to sweep the whole directory. If the layout ever gains a file outside those two trees,
 update the recipe in the same commit.
+
+## Design judgement
+
+`design-studio` exists because a model asked for "a modern landing page" returns the median of
+every landing page it has seen: a purple-to-blue hero, an eyebrow label over a gradient headline,
+three icon cards, invented social proof, Inter everywhere. Its premise is that distinctiveness
+comes from the **subject**, not from a style catalogue — a catalogue only moves the average
+somewhere else. So directions are mined from the product's own world (its materials, artefacts,
+places, rituals, vernacular type) and pushed through five axes until three genuinely different
+routes exist.
+
+| Command | Mode | Writes code? | Ends with |
+|---|---|---|---|
+| `/design-review <url\|path> [--route /p]` | review | never | score /32 over eight dimensions, brand-blind test, top three moves, findings P0–P3 |
+| `/design-new "<brief>" [--route /p] [--out dir]` | new | after a route is picked | `DESIGN.md`, the built page, scan, screenshots, fresh-eyes verdict |
+| `/design-redesign <path\|/route> [--keep-brand]` | redesign | after a route is picked | same content and wiring, new visual system, before/after score and screenshots |
+
+What backs the judgement:
+
+- **`scripts/slop-scan.mjs`** — dependency-free static scan of HTML/CSS/JSX/TSX/Vue/Svelte/Astro.
+  Rules are tiered: **floor** (focus, reduced motion, unverifiable social proof — exit 1),
+  **reflex** (model defaults, allowed only with a written reason in `DESIGN.md`; `--strict`
+  makes them fail too), **info**. Rule ids match `skills/design-studio/references/slop-catalog.md`.
+  Tested in CI by `scripts/tests/design-slop-scan.test.sh`.
+- **`scripts/capture.mjs`** — read-only full-page screenshots at 1440/768/390 plus `census.json`
+  (families, sizes, colours, radii actually rendered), using the same pinned browser as the
+  pixel diff. Never clicks or submits.
+- **`DESIGN.md`** — new and redesign write the direction of record to the project root before
+  building, so later sessions stay on it; review checks drift against it.
+- **A fresh-eyes review** — the reviewer sees the screenshots, `DESIGN.md` and the rubric, not
+  the build conversation, and answers `ship`, `fix` or `rethink`.
+
+The `design` block in `.claude/project.json` is **not** required for these commands; when it is
+present they extend its token file and components instead of inventing parallel ones.
+
+### Lineage
+
+Built after reading the most-used design skills and what practitioners write about AI-made UI
+(December 2026): the tiered floor/reflex/finish checks and the fresh-context reviewer echo
+Hallmark; the review/steer split and a persisted design-context file echo Impeccable; the
+`DESIGN.md` section shape follows the community awesome-design-md collection; the measured
+census follows the evidence-first teardowns of site-clone. What is our own: subject mining as the
+only source of direction, the five-axis rule for routes that really differ, the brand-blind test
+as a scored dimension, and the inventory gate that keeps a redesign from dropping behaviour.

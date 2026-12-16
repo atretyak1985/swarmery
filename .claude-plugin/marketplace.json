@@ -72,7 +72,7 @@
     {
       "name": "design-pack",
       "source": "./plugins/design-pack",
-      "description": "Design-handoff pack: /design-implement takes an exported design and re-expresses it in the project's stack pixel-accurately — computed-style token inventory, reuse-vs-create recon, an approval gate, and a measured pixel diff as the completion criterion. Opt-in; requires core."
+      "description": "Design pack: /design-review scores an existing UI (and how generic it looks), /design-new and /design-redesign build a direction mined from the product's own world instead of the default AI look — slop scan, three-width screenshots, a fresh-eyes review; /design-implement takes an exported design and re-expresses it in the project's stack pixel-accurately — computed-style token inventory, reuse-vs-create recon, an approval gate, and a measured pixel diff as the completion criterion. Opt-in; requires core."
     },
     {
       "name": "review-pack",

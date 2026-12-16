@@ -20,6 +20,17 @@ Two things ship from this repository on separate clocks:
 
 ### Added
 
+- **Design judgement in design-pack (0.6.0).** A new `design-studio` skill and
+  three thin commands cover the half of design work the pack did not: deciding
+  what the design should be. `/design-review` scores an existing page on eight
+  dimensions with evidence and a brand-blind test, read-only; `/design-new`
+  mines the product's own world for three contrasting routes, writes a
+  `DESIGN.md` and builds the picked one; `/design-redesign` does the same over
+  an existing page while keeping its content and wiring. All three end in a
+  dependency-free static `slop-scan.mjs` (floor / reflex / info tiers, tested
+  by `scripts/tests/design-slop-scan.test.sh`), screenshots and a style census
+  from `capture.mjs` at 1440/768/390, and a fresh-eyes review.
+
 - **SEO and GEO in three pull requests (web-pack 1.5.0).** The new `seo-geo`
   skill audits what a site serves to search engines and AI assistants (canonical,
   `robots.txt`, sitemap, `noindex`, Open Graph, JSON-LD, duplicate hosts), sends
