@@ -78,6 +78,7 @@ describe('InboxRedirect [SC-6]', () => {
 
   it('keeps the rest of the old query and drops the scope it was rewritten with', () => {
     expect(visit('/inbox?tab=approvals&request=12')).toBe('/needs-you?tab=approvals&request=12');
+    cleanup();
     expect(visit('/p/shop/inbox?tab=lessons&scope=shop')).toBe('/p/shop/learning?tab=lessons');
   });
 
