@@ -1,18 +1,23 @@
 // The Code place — /p/:slug/code. A resizable left pane holds the root
-// switcher over the project's folder tree; the right pane is the viewer slot
-// (phase 4 mounts the file viewer there through `selectedPath`).
+// switcher over the project's folder tree; the right pane holds the open
+// files as tabs, the active one's path (breadcrumbs) and its FilePane.
 //
 // The URL is the selection (codeUrl.ts): `?root=` the root id, `?file=` the
-// selected file. A file named in the URL has its folders unfolded on arrival.
-// The tree width is the operator's (localStorage, 200–600 px, 300 by default).
+// active file. A file named in the URL has its folders unfolded on arrival
+// and opens a tab. The tab list itself is page state: a root switch closes
+// every tab. The tree width is the operator's (localStorage, 200–600 px, 300
+// by default).
 
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { fetchSourceRoots } from '../../api/source';
-import type { SourceRoot } from '../../api/types';
+import type { SourceEntry, SourceRoot, SourceStatus } from '../../api/types';
 import { Empty, ErrorBox, Loading } from '../../components/ui';
+import { Breadcrumbs } from './Breadcrumbs';
 import { readCodeUrl, writeCodeUrl } from './codeUrl';
+import { FilePane } from './FilePane';
+import { closeTab, FileTabs, openTab } from './FileTabs';
 import { RootSwitcher, defaultRootId } from './RootSwitcher';
 import { SourceTree } from './SourceTree';
 import { useSourceTree } from './useSourceTree';
@@ -56,19 +61,12 @@ function ancestors(file: string): string[] {
 
 type RootsState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ok'; roots: SourceRoot[] };
 
-/** The right pane. Phase 4 replaces the body with the file viewer. */
-function ViewerSlot({ selectedPath }: { selectedPath: string | null }): JSX.Element {
-  return (
-    <section data-testid="code-viewer-slot" className="min-w-0 flex-1 overflow-auto p-4">
-      {selectedPath === null ? (
-        <p className="text-[12.5px] text-ink-dim">
-          <Trans>Pick a file in the tree.</Trans>
-        </p>
-      ) : (
-        <p className="font-mono text-[12.5px] text-ink-2">{selectedPath}</p>
-      )}
-    </section>
-  );
+/** The git status the tree listed for `file` (null until its folder is listed). */
+function statusOf(entries: Readonly<Record<string, SourceEntry[] | undefined>>, file: string): SourceStatus | null {
+  const cut = file.lastIndexOf('/');
+  const dir = cut < 0 ? '' : file.slice(0, cut);
+  const name = file.slice(cut + 1);
+  return entries[dir]?.find((e) => e.name === name)?.status ?? null;
 }
 
 function ResizeHandle({ width, onWidth }: { width: number; onWidth: (w: number) => void }): JSX.Element {
@@ -151,6 +149,19 @@ export function CodePlace(): JSX.Element {
   const tree = useSourceTree(slug, rootId);
   const selectedPath = sel.file ?? null;
 
+  // The open tabs, for this root; the active one is the URL's ?file=. A new
+  // root starts over from the active file alone (none after a root switch,
+  // which clears ?file=; the URL's file when the roots first arrive).
+  const [tabs, setTabs] = useState<readonly string[]>([]);
+  const [tabsRoot, setTabsRoot] = useState(rootId);
+  if (tabsRoot !== rootId) {
+    setTabsRoot(rootId);
+    setTabs(selectedPath === null ? [] : [selectedPath]);
+  }
+  useEffect(() => {
+    if (selectedPath !== null) setTabs((prev) => openTab(prev, selectedPath));
+  }, [selectedPath]);
+
   // Unfold the folders of a file named in the URL, once per root + file.
   const unfolded = useRef('');
   const { expand } = tree;
@@ -172,6 +183,15 @@ export function CodePlace(): JSX.Element {
   };
   const onOpen = (path: string): void => {
     setSearchParams(writeCodeUrl(searchParams, { root: rootId ?? undefined, file: path }));
+  };
+  const onCloseTab = (path: string): void => {
+    const next = closeTab(tabs, selectedPath, path);
+    setTabs(next.tabs);
+    if (next.active !== selectedPath)
+      setSearchParams(writeCodeUrl(searchParams, { root: rootId ?? undefined, file: next.active ?? undefined }));
+  };
+  const onFolder = (dir: string): void => {
+    for (const d of [...ancestors(dir), dir]) expand(d);
   };
 
   const rootListing = tree.entries[''];
@@ -232,7 +252,25 @@ export function CodePlace(): JSX.Element {
         <div className="min-h-0 flex-1 overflow-auto px-1">{body}</div>
       </aside>
       <ResizeHandle width={width} onWidth={onWidth} />
-      <ViewerSlot selectedPath={selectedPath} />
+      <section data-testid="code-viewer-slot" className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <FileTabs tabs={tabs} active={selectedPath} onActivate={onOpen} onClose={onCloseTab} />
+        {selectedPath === null || rootId === null ? (
+          <p className="p-4 text-[12.5px] text-ink-dim">
+            <Trans>Pick a file in the tree.</Trans>
+          </p>
+        ) : (
+          <div className="min-h-0 flex-1">
+            <FilePane
+              key={`${rootId}\n${selectedPath}`}
+              slug={slug}
+              rootId={rootId}
+              path={selectedPath}
+              status={statusOf(tree.entries, selectedPath)}
+              header={<Breadcrumbs path={selectedPath} onFolder={onFolder} />}
+            />
+          </div>
+        )}
+      </section>
     </div>
   );
 }

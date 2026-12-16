@@ -659,6 +659,10 @@ msgstr "Шаблони Bash збігаються з ПРЕФІКСОМ кома�
 msgid "being written"
 msgstr "пишеться"
 
+#: src/pages/code/FilePane.tsx
+msgid "Binary file — nothing to show."
+msgstr "Бінарний файл — нічого показати."
+
 #: src/pages/NeedsYou.tsx
 msgid "blocked {age}"
 msgstr "заблоковано {age}"
@@ -744,6 +748,10 @@ msgstr "клацніть, щоб перейменувати"
 #: src/pages/Overview.tsx
 msgid "close"
 msgstr "закрити"
+
+#: src/pages/code/FileTabs.tsx
+msgid "Close {name}"
+msgstr "Закрити {name}"
 
 #: src/pages/NeedsYou.tsx
 msgid "Closed by the agent · 7 d · undo any"
@@ -922,6 +930,7 @@ msgstr "руйнівна дія: питає щоразу, без «завжди 
 msgid "detached · {folder}"
 msgstr "відʼєднано · {folder}"
 
+#: src/pages/code/FilePane.tsx
 #: src/pages/detail/SessionPane.tsx
 msgid "Diff"
 msgstr "Зміни"
@@ -929,6 +938,10 @@ msgstr "Зміни"
 #: src/pages/detail/SessionRail.tsx
 msgid "diff →"
 msgstr "зміни →"
+
+#: src/pages/code/FilePane.tsx
+msgid "diff truncated — open a terminal to read the rest"
+msgstr "diff обрізано — решту читайте в терміналі"
 
 #: src/pages/detail/SessionPane.tsx
 #: src/pages/NeedsYou.tsx
@@ -1085,6 +1098,10 @@ msgstr "не вдалося завантажити передачу"
 msgid "failed: {msg}"
 msgstr "збій: {msg}"
 
+#: src/pages/code/FilePane.tsx
+msgid "File"
+msgstr "Файл"
+
 #: src/pages/detail/Timeline.tsx
 msgid "File change"
 msgstr "Зміна файлу"
@@ -1092,6 +1109,10 @@ msgstr "Зміна файлу"
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "File claims"
 msgstr "Зайняті файли"
+
+#: src/pages/code/Breadcrumbs.tsx
+msgid "File path"
+msgstr "Шлях до файлу"
 
 #: src/pages/detail/DetailRail.tsx
 msgid "files changed"
@@ -1314,6 +1335,14 @@ msgstr "наживо · тихо працює"
 msgid "Live now"
 msgstr "Зараз наживо"
 
+#: src/pages/code/FilePane.tsx
+msgid "loading diff…"
+msgstr "завантаження диффа…"
+
+#: src/pages/code/FilePane.tsx
+msgid "loading file…"
+msgstr "завантаження файлу…"
+
 #: src/pages/Sessions.tsx
 msgid "loading more…"
 msgstr "завантажуємо ще…"
@@ -1329,6 +1358,10 @@ msgstr "завантажуємо трасу…"
 #: src/pages/code/CodePlace.tsx
 msgid "loading tree…"
 msgstr "завантаження дерева…"
+
+#: src/pages/code/FilePane.tsx
+msgid "loading viewer…"
+msgstr "завантаження переглядача…"
 
 #: src/pages/code/SourceTree.tsx
 #: src/pages/detail/HandoffCard.tsx
@@ -1434,6 +1467,10 @@ msgstr "вкладені агенти"
 #: src/pages/detail/SessionRail.tsx
 msgid "new files"
 msgstr "нові файли"
+
+#: src/pages/code/FilePane.tsx
+msgid "No changes against HEAD."
+msgstr "Змін відносно HEAD немає."
 
 #: src/pages/detail/SessionRail.tsx
 msgid "no changes yet"
@@ -1740,6 +1777,10 @@ msgstr "Відкрийте й позначте вручну"
 #: src/pages/ProjectOverview.tsx
 msgid "open board →"
 msgstr "відкрити дошку →"
+
+#: src/pages/code/FileTabs.tsx
+msgid "Open files"
+msgstr "Відкриті файли"
 
 #: src/pages/detail/CallTree.tsx
 msgid "open in System"
@@ -2208,6 +2249,10 @@ msgstr "виконується…"
 msgid "runs scored"
 msgstr "запусків оцінено"
 
+#: src/pages/code/FilePane.tsx
+msgid "Secret file — open it in a terminal."
+msgstr "Секретний файл — відкрийте в терміналі."
+
 #: src/pages/code/SourceTree.tsx
 msgid "secret: content is not shown"
 msgstr "секрет: вміст не показується"
@@ -2656,6 +2701,10 @@ msgstr "Думає"
 msgid "This decision is taken on the plan's planning turn, where its context is."
 msgstr "Це рішення ухвалюють на кроці планування плану, де є його контекст."
 
+#: src/pages/code/FilePane.tsx
+msgid "This file is larger than 1 MB — open it in a terminal."
+msgstr "Файл більший за 1 МБ — відкрийте в терміналі."
+
 #: src/pages/code/CodePlace.tsx
 msgid "This folder is empty."
 msgstr "Ця папка порожня."
@@ -2801,6 +2850,10 @@ msgstr "запуск перевірки"
 #: src/pages/Approvals.tsx
 msgid "via {via}"
 msgstr "через {via}"
+
+#: src/pages/code/FilePane.tsx
+msgid "View"
+msgstr "Вигляд"
 
 #: src/pages/ProjectOverview.tsx
 msgid "vs previous 7 d"
