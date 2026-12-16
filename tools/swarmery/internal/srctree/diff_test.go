@@ -139,3 +139,40 @@ func TestDiff_NeverFetches(t *testing.T) {
 		t.Errorf("origin/main moved to %s without a refresh", got)
 	}
 }
+
+// A directory has no single patch: `git diff -- <dir>` would carry every file
+// below it, secrets included, past a caller that only vetted the dir's name.
+func TestDiff_RefusesDirectories(t *testing.T) {
+	f := newWorktreeFixture(t)
+	writeFile(t, filepath.Join(f.wt, "apps", "x", ".env"), "TOKEN=hunter2\n")
+	writeFile(t, filepath.Join(f.wt, "apps", "x", "main.go"), "package x\n")
+	gitCommitAll(t, f.wt, "apps")
+	checkout := newRoot(f.wt, f.wt, "swarm/x", KindCheckout, false)
+
+	for _, root := range []Root{f.root, checkout} {
+		for _, rel := range []string{"apps", "apps/x"} {
+			patch, _, err := Diff(root, rel)
+			if !errors.Is(err, ErrNotFile) {
+				t.Errorf("Diff(%s, %q) err = %v, want ErrNotFile", root.Kind, rel, err)
+			}
+			if strings.Contains(patch, "hunter2") {
+				t.Errorf("Diff(%s, %q) leaked a file below the dir:\n%s", root.Kind, rel, patch)
+			}
+		}
+	}
+
+	// A directory gone from disk but still in HEAD is a directory in git's
+	// eyes: its deletion patch would print every file it held.
+	if err := os.RemoveAll(filepath.Join(f.wt, "apps")); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"apps", "apps/x"} {
+		patch, _, err := Diff(checkout, rel)
+		if !errors.Is(err, ErrNotFile) {
+			t.Errorf("Diff(deleted dir %q) err = %v, want ErrNotFile", rel, err)
+		}
+		if strings.Contains(patch, "hunter2") {
+			t.Errorf("Diff(deleted dir %q) leaked:\n%s", rel, patch)
+		}
+	}
+}

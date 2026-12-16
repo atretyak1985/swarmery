@@ -495,6 +495,18 @@ func TestSource_Diff_SC5(t *testing.T) {
 			t.Errorf("diff %q: status = %d %s, want %d", c.path, status, body, c.want)
 		}
 	}
+	// A directory is not a file: its combined patch would carry a committed
+	// secret below it past the name-only secret check.
+	writeSourceFixture(t, filepath.Join(f.wt, "apps", "x", ".env"), "TOKEN=hunter2\n")
+	gitRun(t, f.wt, "add", "apps")
+	gitRun(t, f.wt, "commit", "-q", "-m", "apps")
+	for _, p := range []string{"apps", "apps/x"} {
+		status, body := f.get(t, srcURL("diff", f.worktreeID, p))
+		if status != http.StatusBadRequest || strings.Contains(body, "hunter2") {
+			t.Errorf("diff of dir %s: status = %d %s, want 400 without its files", p, status, body)
+		}
+	}
+
 	// Operator-only, like the other source routes.
 	status, _ := originDo(t, f.srv, http.MethodGet, srcURL("diff", f.worktreeID, "a.go"), "", "", f.session, "Bearer x")
 	if status != http.StatusForbidden {

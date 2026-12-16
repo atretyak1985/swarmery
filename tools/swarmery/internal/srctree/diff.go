@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
 )
@@ -21,8 +22,9 @@ const MaxDiffBytes = 200 << 10
 //
 // rel is confined like Resolve's: absolute paths, `..` and .git are refused,
 // and an existing path must resolve inside the root. A path missing from
-// disk is allowed — a deleted file still has a diff. Secret checks are the
-// caller's.
+// disk is allowed — a deleted file still has a diff. A directory, on disk or
+// deleted, is ErrNotFile: its patch would span files the caller never vetted.
+// Secret checks are the caller's.
 func Diff(root Root, rel string) (patch string, truncated bool, err error) {
 	clean, err := cleanRel(rel)
 	if err != nil {
@@ -31,7 +33,19 @@ func Diff(root Root, rel string) (patch string, truncated bool, err error) {
 	if clean == "" {
 		return "", false, ErrNotFile
 	}
-	if _, err := Resolve(root.Path, rel); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	// A directory has no single patch: git would emit every changed file
+	// below it, while the caller vetted only the directory's own name.
+	abs, err := Resolve(root.Path, rel)
+	switch {
+	case err == nil:
+		fi, err := os.Stat(abs)
+		if err != nil {
+			return "", false, err
+		}
+		if fi.IsDir() {
+			return "", false, ErrNotFile
+		}
+	case !errors.Is(err, fs.ErrNotExist):
 		return "", false, err
 	}
 
@@ -53,6 +67,9 @@ func Diff(root Root, rel string) (patch string, truncated bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
+	if !onlyPath(untracked, p) {
+		return "", false, ErrNotFile
+	}
 	var args []string
 	if len(untracked) > 0 {
 		args = []string{"diff", "--no-index", "--no-color", "--no-ext-diff", "--", "/dev/null", p}
@@ -63,6 +80,15 @@ func Diff(root Root, rel string) (patch string, truncated bool, err error) {
 					against = mb
 				}
 			}
+		}
+		// A path gone from disk may have been a directory; it is one if git
+		// names anything other than the path itself under it.
+		names, err := gitOutput(repo, "diff", "--name-only", "-z", "--no-renames", against, "--", p)
+		if err != nil {
+			return "", false, err
+		}
+		if !onlyPath(names, p) {
+			return "", false, ErrNotFile
 		}
 		args = []string{"diff", "--no-color", "--no-ext-diff", against, "--", p}
 	}
@@ -84,6 +110,16 @@ func Diff(root Root, rel string) (patch string, truncated bool, err error) {
 		}
 	}
 	return string(out), w.over, nil
+}
+
+// onlyPath reports whether every name in a NUL-separated git listing is p.
+func onlyPath(names []byte, p string) bool {
+	for _, n := range bytes.Split(names, []byte{0}) {
+		if len(n) > 0 && string(n) != p {
+			return false
+		}
+	}
+	return true
 }
 
 // capWriter keeps the first max bytes written to it and notes whether more
