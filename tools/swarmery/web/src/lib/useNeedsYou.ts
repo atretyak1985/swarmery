@@ -1,7 +1,7 @@
 // The "Needs you" queue's data: GET /api/needs-you for a scope (null = fleet),
 // refetched over the shared WS stream (lib/ws.ts) on session_updated and the
 // permission_* frames — debounced, since session_updated fires on every turn —
-// plus the reconnect/reconcile resync. Same shape as pages/inbox/useInboxItems.
+// plus the reconnect/reconcile resync. Same shape as pages/canwait/useLaterItems.
 //
 // Dismissals are per browser (localStorage, every access wrapped: storage can
 // be disabled). A dismissal names one blocking episode (lib/needsYou dismissKey),

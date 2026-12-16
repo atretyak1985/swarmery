@@ -25,10 +25,10 @@ function place(id: PlaceId) {
 }
 
 describe('nav model', () => {
-  it('defines exactly the twelve places, grouped main / improve / bottom', () => {
+  // SC-7: the Inbox is no longer a place; what it held lives in Needs you.
+  it('defines exactly the eleven places, grouped main / improve / bottom [SC-7]', () => {
     expect(PLACES.map((p) => p.id)).toEqual([
       'today',
-      'inbox',
       'needs-you',
       'sessions',
       'plans',
@@ -40,7 +40,7 @@ describe('nav model', () => {
       'system',
       'settings',
     ]);
-    expect(placesIn('main').map((p) => p.label)).toEqual(['Today', 'Inbox', 'Needs you', 'Sessions', 'Plans', 'Code']);
+    expect(placesIn('main').map((p) => p.label)).toEqual(['Today', 'Needs you', 'Sessions', 'Plans', 'Code']);
     expect(placesIn('improve').map((p) => p.label)).toEqual(['Health', 'Learning', 'Knowledge']);
     expect(placesIn('bottom').map((p) => p.label)).toEqual(['Docs', 'System', 'Settings']);
     expect(PLACES.filter((p) => p.projectOnly).map((p) => p.id)).toEqual(['plans', 'code', 'knowledge']);
@@ -49,7 +49,6 @@ describe('nav model', () => {
   it('builds hrefs per scope', () => {
     const cases: [PlaceId, string, string][] = [
       ['today', '/', '/p/shop'],
-      ['inbox', '/inbox', '/p/shop/inbox'],
       ['needs-you', '/needs-you', '/p/shop/needs-you'],
       ['sessions', '/sessions', '/p/shop/sessions'],
       ['plans', '/projects', '/p/shop/plans'],
@@ -130,6 +129,12 @@ describe('nav coverage of src/main.tsx', () => {
       ['/agents/7', 'system'],
       ['/projects', 'settings'],
       ['/sessions/42', 'sessions'],
+      // SC-7: the old approvals address redirects into Needs you, and the rules
+      // + history page stays reachable under it. The retired Inbox's redirect
+      // route is covered by the routed-path check above.
+      ['/approvals', 'needs-you'],
+      ['/approvals/manage', 'needs-you'],
+      ['/p/shop/approvals/manage', 'needs-you'],
     ];
     for (const [pathname, id] of cases) expect(activePlace(pathname)?.id, pathname).toBe(id);
   });

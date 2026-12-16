@@ -9,8 +9,8 @@
 // and a static import here would pull it into the fleet's initial bundle.
 //
 // Data is existing fetchers only (Canvas v3 D3 — no new endpoint): epics,
-// sessions, decisions, recommendations, the needs-you queue and the Inbox's own
-// aggregation (useInboxItems).
+// sessions, decisions, recommendations, the needs-you queue and what can wait
+// below it (useLaterItems).
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -30,8 +30,8 @@ import { useNowMs } from '../../lib/sessionState';
 import { useNeedsYou } from '../../lib/useNeedsYou';
 import { applySessionMessage, useLiveUpdates } from '../../lib/ws';
 import { useProjectWorkspace } from '../../workspace/ProjectContext';
-import type { InboxItem, InboxKind } from '../inbox/inboxModel';
-import { useInboxItems } from '../inbox/useInboxItems';
+import type { InboxItem, InboxKind } from '../canwait/laterModel';
+import { useLaterItems } from '../canwait/useLaterItems';
 import { buildFeed, feedLinks } from './feedModel';
 import { EventFeed } from './EventFeed';
 import { LiveNow } from './LiveNow';
@@ -72,7 +72,7 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
   const slug = routeSlug ?? null;
   const { project, projectId } = useProjectWorkspace();
   const now = useNowMs();
-  const inbox = useInboxItems(slug);
+  const later = useLaterItems(slug);
   const needs = useNeedsYou(slug);
   const sessionHref = useSessionHref();
 
@@ -161,22 +161,22 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
         farOffPlan: counts.farOffPlan,
         classifierCalls: classifier.calls,
         classifierChecked: classifier.checked,
-        // Lesson candidates left the Inbox for Learning; the Learn stage is reworked later.
-        lessonCandidates: 0,
-        advisorFindings: countKind(inbox.items, 'advisor'),
-        retirements: countKind(inbox.items, 'retire'),
+        // Lesson candidates are decided on Learning: the Learn stage counts what
+        // waits in Needs you's lower section (D-7).
+        advisorFindings: countKind(later.items, 'advisor'),
+        retirements: countKind(later.items, 'retire'),
         verifiedChanges: countStatus(recs, ['verified']),
         gatheringProof: countStatus(recs, ['accepted', 'adopted']),
       },
       slug,
       loadLastProject(),
     );
-  }, [epics, now, running.length, sessions, gates, needs.items, inbox.items, classifier, recs, slug]);
+  }, [epics, now, running.length, sessions, gates, needs.items, later.items, classifier, recs, slug]);
 
   const links = useMemo(() => feedLinks(slug, sessionHref), [slug, sessionHref]);
   const feed = useMemo(
-    () => buildFeed({ sessions, needs: needs.items, epics, inbox: inbox.items, links, nowMs: now }),
-    [sessions, needs.items, epics, inbox.items, links, now],
+    () => buildFeed({ sessions, needs: needs.items, epics, later: later.items, links, nowMs: now }),
+    [sessions, needs.items, epics, later.items, links, now],
   );
 
   const scopeLabel = slug === null ? t`all projects` : (project?.name ?? slug);

@@ -241,7 +241,7 @@ export function SystemShell(): JSX.Element {
       key: 'insights',
       label: t`Insights`,
       ...(summary !== null ? { count: summary.insights } : {}),
-      items: [{ key: 'inbox', glyph: '◆', title: t`Insights`, summary: t`promotion · drift · dead components` }],
+      items: [{ key: 'findings', glyph: '◆', title: t`Insights`, summary: t`promotion · drift · dead components` }],
     },
   ];
 

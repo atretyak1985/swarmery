@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchLabelQueue, type QueueItem } from '../../api/decisions';
 import type { TriageAudit } from '../../api/triage';
-import { useTriage } from '../inbox/useTriage';
+import { useTriage } from '../canwait/useTriage';
 import { attachClassifierSuggestions, groupClassifier, type ClassifierGroup } from './classifierQueueModel';
 
 export interface ClassifierQueueState {

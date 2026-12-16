@@ -264,7 +264,7 @@ function SettingsDetail({ tab }: { tab: SettingsTab }): JSX.Element {
             { k: 'j / k', v: t`move selection` },
             { k: 'e', v: t`primary action` },
             { k: 'x', v: t`secondary action` },
-            { k: '1 – 5', v: t`Today · Inbox · Needs you · Sessions · Plans` },
+            { k: '1 – 4', v: t`Today · Needs you · Sessions · Plans` },
             { k: 't', v: t`toggle theme` },
             { k: '⌘K', v: t`search & actions` },
             { k: 'Esc', v: t`close` },

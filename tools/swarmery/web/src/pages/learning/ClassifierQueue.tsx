@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { postGroundTruth, type QueueItem } from '../../api/decisions';
 import { Loading } from '../../components/ui';
-import { ageLabel } from '../inbox/inboxModel';
+import { ageLabel } from '../canwait/laterModel';
 import type { ClassifierGroup } from './classifierQueueModel';
 import { useClassifierQueue } from './useClassifierQueue';
 

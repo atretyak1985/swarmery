@@ -53,7 +53,6 @@ export interface LoopInputs {
   farOffPlan: number;
   classifierCalls: number;
   classifierChecked: number;
-  lessonCandidates: number;
   advisorFindings: number;
   retirements: number;
   verifiedChanges: number;
@@ -266,20 +265,12 @@ function measureStage(i: LoopInputs, href: string): Stage {
 }
 
 function learnStage(i: LoopInputs, href: string): Stage {
-  const { lessonCandidates, advisorFindings, retirements } = i;
-  const n = lessonCandidates + advisorFindings + retirements;
+  // What can wait in Needs you's lower section and teaches the system something:
+  // Advisor findings and lessons that may have stopped helping. Lesson
+  // candidates are decided on Learning and do not count here.
+  const { advisorFindings, retirements } = i;
+  const n = advisorFindings + retirements;
   const parts: string[] = [];
-  if (lessonCandidates > 0) {
-    const count = fmtCount(lessonCandidates);
-    parts.push(
-      plural(lessonCandidates, {
-        one: `${count} lesson candidate`,
-        few: `${count} lesson candidates`,
-        many: `${count} lesson candidates`,
-        other: `${count} lesson candidates`,
-      }),
-    );
-  }
   if (advisorFindings > 0) {
     const count = fmtCount(advisorFindings);
     parts.push(
@@ -314,9 +305,9 @@ function learnStage(i: LoopInputs, href: string): Stage {
     n,
     unit: plural(n, { one: 'proposal', few: 'proposals', many: 'proposals', other: 'proposals' }),
     sentence,
-    alert: n > 0 ? t`Review in Inbox.` : '',
+    alert: n > 0 ? t`Review in Needs you.` : '',
     href,
-    linkLabel: n > 0 ? t`Review in Inbox →` : t`Inbox →`,
+    linkLabel: n > 0 ? t`Review in Needs you →` : t`Needs you →`,
     waiting: n > 0,
   };
 }
@@ -372,7 +363,7 @@ export function buildLoop(i: LoopInputs, slug: string | null, lastProject: strin
     planStage(i, placeHref('plans', slug, lastProject)),
     runStage(i, placeHref('sessions', slug, lastProject)),
     measureStage(i, placeHref('health', slug, lastProject)),
-    learnStage(i, placeHref('inbox', slug, lastProject)),
+    learnStage(i, `${placeHref('needs-you', slug, lastProject)}?section=later`),
     changeStage(i, `${placeHref('learning', slug, lastProject)}?tab=proof`),
   ];
 }

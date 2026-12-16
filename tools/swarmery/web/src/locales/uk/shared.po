@@ -2543,9 +2543,7 @@ msgstr "На рев’ю"
 msgid "in use"
 msgstr "використовується"
 
-#: src/components/CommandPalette.tsx
 #: src/lib/docFigures.tsx
-#: src/lib/nav.ts
 #: src/workspace/boardModel.ts
 msgid "Inbox"
 msgstr "Вхідні"
@@ -5247,8 +5245,8 @@ msgid "today · {name}"
 msgstr "сьогодні · {name}"
 
 #: src/pages/Settings.tsx
-msgid "Today · Inbox · Needs you · Sessions · Plans"
-msgstr "Today · Inbox · Needs you · Sessions · Plans"
+msgid "Today · Needs you · Sessions · Plans"
+msgstr "Сьогодні · Потребує вас · Сесії · Плани"
 
 #: src/lib/limits.ts
 msgid "today {at}"

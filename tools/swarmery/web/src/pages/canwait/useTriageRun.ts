@@ -1,5 +1,5 @@
 // The run half of a triage trigger: the active run, the result of the run that
-// ended during this visit, and `start`. Shared by the Inbox (through useTriage)
+// ended during this visit, and `start`. Shared by Needs you (through useTriage)
 // and Health → Friction, which start runs over different kinds.
 //
 // Polling: only while a run is active, every 2 s (no WS frame carries run

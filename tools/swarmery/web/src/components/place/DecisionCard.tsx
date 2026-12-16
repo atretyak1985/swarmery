@@ -1,4 +1,4 @@
-// The one decision (handoff §7), for Needs you and Inbox: eyebrow, title, the
+// The one decision (handoff §7), for Needs you, blocking or not: eyebrow, title, the
 // command, the body, a mono line of facts, a radio list of options, an optional
 // note, and the actions. The main button REPEATS the picked option, so what is
 // about to be sent is on the button.

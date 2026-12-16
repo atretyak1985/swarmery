@@ -51,11 +51,11 @@ msgstr ".catch"
 msgid "· agent says"
 msgstr "· агент каже"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "· fleet-wide"
 msgstr "· для всього флоту"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "· started {age} ago"
 msgstr "· почато {age} тому"
 
@@ -106,7 +106,7 @@ msgid "{0, plural, one {# question · grouped} few {# questions · grouped} many
 msgstr "{0, plural, one {# питання · згруповано} few {# питання · згруповано} many {# питань · згруповано} other {# питання · згруповано}}"
 
 #. placeholder {0}: questions.length
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "{0, plural, one {# question} few {# questions} many {# questions} other {# questions}}"
 msgstr "{0, plural, one {# питання} few {# питання} many {# питань} other {# питання}}"
 
@@ -152,7 +152,7 @@ msgstr "{0, plural, one {Жодна група ще не має # оцінено
 msgid "{0, plural, one {same error {count}× in # session} few {same error {count}× in # sessions} many {same error {count}× in # sessions} other {same error {count}× in # sessions}}"
 msgstr "{0, plural, one {та сама помилка {count}× у # сесії} few {та сама помилка {count}× у # сесіях} many {та сама помилка {count}× у # сесіях} other {та сама помилка {count}× у # сесії}}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "{action} · agent's suggestion"
 msgstr "{action} · пропозиція агента"
 
@@ -224,10 +224,6 @@ msgstr "{count, plural, one {# задача} few {# задачі} many {# зад
 msgid "{count} d"
 msgstr "{count} д"
 
-#: src/pages/inbox/inboxModel.ts
-msgid "{count} waiting · oldest {age}"
-msgstr "{count} чекають · найстаріше {age}"
-
 #: src/pages/learning/TurnForecastPanel.tsx
 msgid "{d, plural, one {# day} few {# days} many {# days} other {# days}}"
 msgstr "{d, plural, one {# день} few {# дні} many {# днів} other {# дня}}"
@@ -271,7 +267,6 @@ msgstr "{errs} пом."
 
 #: src/pages/health/FrictionTriageStrip.tsx
 #: src/pages/health/healthPlace.ts
-#: src/pages/inbox/TriageBanner.tsx
 msgid "{failed} failed"
 msgstr "{failed} невдалих"
 
@@ -295,14 +290,6 @@ msgstr "{findings, plural, one {# знахідка радника} few {# зна
 msgid "{findingsText} · {rewritesText} to approve"
 msgstr "{findingsText} · {rewritesText} на погодження"
 
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{fixTasks, plural, one {# fix task} few {# fix tasks} many {# fix tasks} other {# fix tasks}}"
-msgstr "{fixTasks, plural, one {# задача на виправлення} few {# задачі на виправлення} many {# задач на виправлення} other {# задачі на виправлення}}"
-
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{fixTasksText} to read first"
-msgstr "{fixTasksText} — прочитати спершу"
-
 #: src/pages/RoutingReport.tsx
 msgid "{groups, plural, one {# group(s)} few {# group(s)} many {# group(s)} other {# group(s)}} with {runs, plural, one {# run(s)} few {# run(s)} many {# run(s)} other {# run(s)}} hidden: fewer than {min} each."
 msgstr "{groups, plural, one {# група} few {# групи} many {# груп} other {# групи}} з {runs, plural, one {# запуском} few {# запусками} many {# запусками} other {# запуску}} приховано: менш ніж {min} у кожній."
@@ -310,10 +297,6 @@ msgstr "{groups, plural, one {# група} few {# групи} many {# груп}
 #: src/pages/health/FrictionTriageStrip.tsx
 msgid "{groups} · agents are checked by rule"
 msgstr "{groups} · агентів перевіряють за правилом"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "{handledCount} closed by the agent · 7 d · undo any of them"
-msgstr "{handledCount} закрито агентом · 7 дн · будь-яке можна скасувати"
 
 #: src/pages/health/healthPlace.ts
 msgid "{head} · {failed} failed"
@@ -383,7 +366,7 @@ msgstr "{inForce, plural, one {# урок у силі} few {# уроки у си
 msgid "{itemName} sections"
 msgstr "Розділи {itemName}"
 
-#: src/pages/inbox/HandledDetail.tsx
+#: src/pages/canwait/HandledDetail.tsx
 msgid "{kind} · {age} ago"
 msgstr "{kind} · {age} тому"
 
@@ -421,10 +404,6 @@ msgstr "{n, plural, one {# хід з упевненістю} few {# ходи з 
 msgid "{n} of {of} measured lessons are confounded ({pct}%): their drop cannot be credited to the lesson alone, so they rank like unmeasured lessons and are never proposed as ineffective."
 msgstr "{n} з {of} виміряних уроків змішані з іншими змінами ({pct}%): їхнє зниження не можна приписати лише уроку, тож вони ранжуються як невиміряні й ніколи не пропонуються як неефективні."
 
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{nAccept, plural, one {# suggestion} few {# suggestions} many {# suggestions} other {# suggestions}}"
-msgstr "{nAccept, plural, one {# пропозиція} few {# пропозиції} many {# пропозицій} other {# пропозиції}}"
-
 #: src/pages/Architecture.tsx
 msgid "{name} — not a readable checkout"
 msgstr "{name} — checkout не читається"
@@ -445,10 +424,6 @@ msgstr "{name} @ {head} — актуально"
 msgid "{name} @ {head} — the map records no commit for it"
 msgstr "{name} @ {head} — карта не має запису про його коміт"
 
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{offerAgent} can be handled by an agent · {offerYou} need you"
-msgstr "{offerAgent} може розібрати агент · {offerYou} потребують вас"
-
 #: src/pages/Retro.tsx
 msgid "{ok} ok"
 msgstr "{ok} ок"
@@ -456,10 +431,6 @@ msgstr "{ok} ок"
 #: src/pages/system/ItemDetail.tsx
 msgid "{okRuns} ok · {errorRuns} error · {sessions, plural, one {# session} few {# sessions} many {# sessions} other {# sessions}} · {projects, plural, one {# project} few {# projects} many {# projects} other {# projects}}"
 msgstr "{okRuns} ок · {errorRuns} помилок · {sessions, plural, one {# сесія} few {# сесії} many {# сесій} other {# сесії}} · {projects, plural, one {# проєкт} few {# проєкти} many {# проєктів} other {# проєкту}}"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "{openCount} to review · nothing here blocks a session"
-msgstr "{openCount} на розгляд · тут нічого не блокує сесію"
 
 #: src/pages/system/ItemDetail.tsx
 msgid "{percent}% err"
@@ -499,8 +470,8 @@ msgid "{rowName} × {colName}: {cell} runs"
 msgstr "{rowName} × {colName}: {cell} запусків"
 
 #: src/pages/health/healthPlace.ts
-msgid "{rule} · {target} · also in Inbox"
-msgstr "{rule} · {target} · також у Вхідних"
+msgid "{rule} · {target} · also in Needs you"
+msgstr "{rule} · {target} · також у «Потребує вас»"
 
 #: src/pages/health/healthModel.ts
 msgid "{runs, plural, one {# run · {failed} failed} few {# runs · {failed} failed} many {# runs · {failed} failed} other {# runs · {failed} failed}}"
@@ -546,13 +517,8 @@ msgid "{size} · {closed}/{total} lines closed"
 msgstr "{size} · {closed}/{total} рядків закрито"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "{suggested, plural, one {# suggestion} few {# suggestions} many {# suggestions} other {# suggestions}}"
 msgstr "{suggested, plural, one {# пропозиція} few {# пропозиції} many {# пропозицій} other {# пропозиції}}"
-
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{suggestionTotal, plural, one {# suggestion} few {# suggestions} many {# suggestions} other {# suggestions}}"
-msgstr "{suggestionTotal, plural, one {# пропозиція} few {# пропозиції} many {# пропозицій} other {# пропозиції}}"
 
 #: src/pages/Analytics.tsx
 msgid "{tokens} tokens over {days} days — {topName} led at {share}%."
@@ -577,10 +543,6 @@ msgstr "{totalErrors, plural, one {# подія помилки} few {# поді�
 #: src/pages/Retro.tsx
 msgid "{totalRuns, plural, one {# agent run} few {# agent runs} many {# agent runs} other {# agent runs}}"
 msgstr "{totalRuns, plural, one {# запуск агента} few {# запуски агентів} many {# запусків агентів} other {# запуску агента}}"
-
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{totalText} from the agent"
-msgstr "{totalText} від агента"
 
 #: src/pages/Architecture.tsx
 msgid "{touched} of {modules} modules touched"
@@ -619,8 +581,8 @@ msgid "← previous"
 msgstr "← попередній"
 
 #: src/pages/health/Health.tsx
-msgid "→ Inbox"
-msgstr "→ Вхідні"
+msgid "→ Needs you"
+msgstr "→ Потребує вас"
 
 #: src/pages/health/Health.tsx
 msgid "→ Proof"
@@ -629,10 +591,6 @@ msgstr "→ Доказ"
 #: src/pages/Analytics.tsx
 msgid "⇄ transpose"
 msgstr "⇄ транспонувати"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "+ {count} more →"
-msgstr "+ ще {count} →"
 
 #: src/pages/health/HealthOverview.tsx
 msgid "+ always allow"
@@ -690,7 +648,7 @@ msgstr "${spent} за цей період"
 msgid "A candidate: it reaches no run until you accept it."
 msgstr "Кандидат: він не потрапить у жоден запуск, доки ви його не приймете."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "A change to {agent}, drafted from its evidence"
 msgstr "Зміна для {agent}, підготована з його доказів"
 
@@ -726,13 +684,12 @@ msgstr "правка процедури в SKILL.md, виведена з уро�
 msgid "A small local model reads each finished session and answers a few fixed questions. It is <0>{shadowWord}</0> until you have checked enough of its answers to trust it; only then does <1>{activeWord}</1> make sense."
 msgstr "Невелика локальна модель читає кожну завершену сесію й відповідає на кілька фіксованих питань. Вона в режимі <0>{shadowWord}</0>, доки ви не перевірите достатньо її відповідей, щоб їй довіряти; лише тоді <1>{activeWord}</1> має сенс."
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "A task is created on the project's board with the text below, and an agent picks it up."
 msgstr "На дошці проєкту створюється задача з текстом нижче, і її підхоплює агент."
 
-#: src/pages/inbox/Inbox.tsx
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 #: src/pages/Lessons.tsx
 msgid "accept"
 msgstr "прийняти"
@@ -740,10 +697,6 @@ msgstr "прийняти"
 #: src/pages/Retro.tsx
 msgid "Accept"
 msgstr "Прийняти"
-
-#: src/pages/inbox/TriageBanner.tsx
-msgid "accept {acceptText}"
-msgstr "прийняти {acceptText}"
 
 #: src/pages/Lessons.tsx
 msgid "accept anyway"
@@ -761,25 +714,20 @@ msgstr "прийнято — {until}"
 msgid "accepted — waiting for adoption"
 msgstr "прийнято — чекає на впровадження"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "Accepting creates a task on the project's board; an agent picks it up."
 msgstr "Прийняття створює задачу на дошці проєкту; її підхоплює агент."
-
-#: src/pages/inbox/TriageBanner.tsx
-msgid "accepting…"
-msgstr "приймаємо…"
 
 #: src/pages/knowledge/Knowledge.tsx
 msgid "access"
 msgstr "доступ"
 
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 msgid "Account {account} is paused"
 msgstr "Акаунт {account} призупинено"
 
-#: src/pages/inbox/Inbox.tsx
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "ack"
 msgstr "прийняти"
 
@@ -799,7 +747,7 @@ msgstr "Активність"
 msgid "add an H1 <0># How to use</0> block at the end of that file — four subsections are required: <1>What it does · When to use it · How to invoke · Worked example</1>"
 msgstr "додайте блок H1 <0># How to use</0> у кінці того файлу — потрібні чотири підрозділи: <1>What it does · When to use it · How to invoke · Worked example</1>"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "advisor"
 msgstr "радник"
 
@@ -811,7 +759,7 @@ msgstr "Радник"
 msgid "advisor · open"
 msgstr "радник · відкрито"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "advisor noticed"
 msgstr "радник помітив"
 
@@ -828,16 +776,15 @@ msgstr "агент"
 msgid "Agent"
 msgstr "Агент"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "agent change"
 msgstr "зміна агента"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "agent changes"
 msgstr "зміни агентів"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "agent closed {applied} · left {leftText}"
 msgstr "агент закрив {applied} · лишив {leftText}"
 
@@ -865,17 +812,13 @@ msgstr "Табелі агентів"
 msgid "Agent sections"
 msgstr "Розділи агента"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "agent suggestion"
 msgstr "пропозиція агента"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "agent suggests: {suggestedValue}"
 msgstr "агент пропонує: {suggestedValue}"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "agent: {value}"
-msgstr "агент: {value}"
 
 #: src/pages/Analytics.tsx
 msgid "agents"
@@ -890,19 +833,19 @@ msgstr "Агенти"
 msgid "agree"
 msgstr "збіг"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "alert"
 msgstr "сповіщення"
 
 #: src/pages/health/HealthOverview.tsx
-msgid "alerting → Inbox"
-msgstr "сповіщає → Вхідні"
+msgid "alerting → Needs you"
+msgstr "сповіщає → Потребує вас"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "alerts"
 msgstr "сповіщення"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 #: src/pages/Lessons.tsx
 msgid "all"
 msgstr "усі"
@@ -931,10 +874,6 @@ msgstr "усі чотири"
 msgid "all projects"
 msgstr "усі проєкти"
 
-#: src/pages/inbox/Inbox.tsx
-msgid "All reviewed."
-msgstr "Усе переглянуто."
-
 #: src/pages/SystemShell.tsx
 msgid "All routines"
 msgstr "Усі рутини"
@@ -955,9 +894,9 @@ msgstr "завжди дозволяти {tool}"
 msgid "always-on text"
 msgstr "постійний текст"
 
-#: src/pages/inbox/inboxModel.ts
-msgid "An agent drafts a change to its instructions. Nothing is applied: the draft comes back to this Inbox for your approval."
-msgstr "Агент готує чернетку зміни своїх інструкцій. Нічого не застосовується: чернетка повертається в цей Вхідні на ваше погодження."
+#: src/pages/canwait/laterModel.ts
+msgid "An agent drafts a change to its instructions. Nothing is applied: the draft comes back to Needs you for your approval."
+msgstr "Агент готує чернетку зміни своїх інструкцій. Нічого не застосовується: чернетка повертається в «Потребує вас» на ваше погодження."
 
 #: src/pages/Retro.tsx
 msgid "an enabled auto-approve rule covers this tool"
@@ -1011,7 +950,7 @@ msgstr "застосована зміна агента"
 msgid "apply"
 msgstr "застосувати"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "approval"
 msgstr "погодження"
 
@@ -1019,7 +958,7 @@ msgstr "погодження"
 msgid "Approval wait"
 msgstr "Чекання погодження"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "approvals"
 msgstr "погодження"
 
@@ -1027,8 +966,7 @@ msgstr "погодження"
 msgid "Approvals resolved"
 msgstr "Вирішених погоджень"
 
-#: src/pages/inbox/Inbox.tsx
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "approve"
 msgstr "погодити"
 
@@ -1342,7 +1280,7 @@ msgstr "нотатка до зміни (необов’язково)"
 msgid "change proposals"
 msgstr "пропозиції змін"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "Change to {agent}"
 msgstr "Зміна для {agent}"
 
@@ -1354,7 +1292,7 @@ msgstr "Перевірте ще ~{count}, перш ніж довіряти чи�
 msgid "check below →"
 msgstr "перевірити нижче →"
 
-#: src/pages/inbox/HandledDetail.tsx
+#: src/pages/canwait/HandledDetail.tsx
 msgid "check the classifier"
 msgstr "перевірити класифікатор"
 
@@ -1366,11 +1304,11 @@ msgstr "звірено з елементом, який документує"
 msgid "Classifier"
 msgstr "Класифікатор"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "Claude Code auto mode"
 msgstr "Авторежим Claude Code"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "Claude refused this account: its sign-in expired, or its access was switched off."
 msgstr "Claude відхилив цей акаунт: вхід сплив або доступ вимкнули."
 
@@ -1529,10 +1467,6 @@ msgstr "Джерело вартості"
 msgid "cost…"
 msgstr "вартість…"
 
-#: src/pages/inbox/Inbox.tsx
-msgid "couldn't load {source}"
-msgstr "не вдалося завантажити {source}"
-
 #: src/pages/health/ResourcesTab.tsx
 msgid "count"
 msgstr "кількість"
@@ -1599,12 +1533,12 @@ msgid "Dead components"
 msgstr "Мертві компоненти"
 
 #: src/pages/health/HealthOverview.tsx
-msgid "decide in Inbox →"
-msgstr "вирішити у Вхідних →"
+msgid "decide in Needs you →"
+msgstr "вирішити в «Потребує вас» →"
 
 #: src/pages/learning/Proof.tsx
-msgid "decide something in the Inbox →"
-msgstr "вирішіть щось у Вхідних →"
+msgid "decide something in Needs you →"
+msgstr "вирішіть щось у «Потребує вас» →"
 
 #: src/pages/health/HealthOverview.tsx
 msgid "decisions"
@@ -1710,11 +1644,9 @@ msgstr "відкинути мої зміни"
 msgid "Disk free"
 msgstr "Вільний диск"
 
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/Inbox.tsx
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
-#: src/pages/inbox/TriageBanner.tsx
 #: src/pages/Lessons.tsx
 #: src/pages/Retro.tsx
 msgid "dismiss"
@@ -1725,7 +1657,6 @@ msgid "Dismiss"
 msgstr "Прибрати"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "dismiss error"
 msgstr "прибрати помилку"
 
@@ -1764,7 +1695,7 @@ msgstr "готово"
 msgid "Done"
 msgstr "Готово"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "draft a change"
 msgstr "підготувати зміну"
 
@@ -1942,7 +1873,7 @@ msgstr "Усі уроки і те, що чекає на рішення."
 msgid "every mod on this machine"
 msgstr "усі моди на цій машині"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "Every phase of this plan finished. A read-only reviewer read all of their run branches together, looking at the seams between phases — what one phase hands over and another expects. Nothing was blocked or re-run."
 msgstr "Усі фази цього плану завершені. Рев’юер без права на запис прочитав усі їхні гілки запусків разом, дивлячись на шви між фазами — що одна фаза передає, а інша очікує. Нічого не заблоковано і не перезапущено."
 
@@ -1970,7 +1901,7 @@ msgstr "Усе, що пам’ятає цей проєкт — його інст
 msgid "Everything this project remembers."
 msgstr "Усе, що цей проєкт пам’ятає."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 #: src/pages/Retro.tsx
 msgid "evidence"
 msgstr "докази"
@@ -1979,11 +1910,7 @@ msgstr "докази"
 msgid "evidence:"
 msgstr "докази:"
 
-#: src/pages/inbox/Inbox.tsx
-msgid "expires {expires}"
-msgstr "минає {expires}"
-
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "expires in {expiresIn}"
 msgstr "спливає через {expiresIn}"
 
@@ -2031,7 +1958,6 @@ msgstr "Файл змінився на диску"
 msgid "file…"
 msgstr "файл…"
 
-#: src/pages/inbox/Inbox.tsx
 #: src/pages/SystemShell.tsx
 msgid "filter"
 msgstr "фільтр"
@@ -2057,7 +1983,7 @@ msgstr "фільтр уроків…"
 msgid "filter usage by agent"
 msgstr "фільтр використання за агентом"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "findings"
 msgstr "знахідки"
 
@@ -2076,10 +2002,6 @@ msgstr "Успіх з першої спроби"
 #: src/pages/Retro.tsx
 msgid "fix proposed"
 msgstr "запропоновано виправлення"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "fleet-wide"
-msgstr "на весь флот"
 
 #: src/pages/system/ModsTab.tsx
 msgid "folder"
@@ -2230,8 +2152,8 @@ msgstr "Вгадував {times}."
 msgid "guidance (one sentence)"
 msgstr "порада (одне речення)"
 
-#: src/pages/inbox/HandledDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/HandledDetail.tsx
+#: src/pages/canwait/laterModel.ts
 msgid "handled by agent"
 msgstr "розібрав агент"
 
@@ -2423,39 +2345,39 @@ msgstr "ідентично"
 msgid "identical to the current content — nothing changes on disk"
 msgstr "ідентично поточному вмісту — на диску ніщо не зміниться"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you ack"
 msgstr "якщо прийняти"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you approve"
 msgstr "якщо погодите"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you dismiss"
 msgstr "якщо відхилите"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you keep"
 msgstr "якщо залишите"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you press e"
 msgstr "якщо натиснете e"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you probe & resume"
 msgstr "якщо перевірите й відновите"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you reject"
 msgstr "якщо відкинете"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you retire"
 msgstr "якщо приберете"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you track"
 msgstr "якщо відстежуватимете"
 
@@ -2474,10 +2396,6 @@ msgstr "У роботі"
 #: src/pages/Analytics.tsx
 msgid "In review"
 msgstr "На рев’ю"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "Inbox"
-msgstr "Вхідні"
 
 #: src/pages/Architecture.tsx
 msgid "incremental rebuild"
@@ -2592,7 +2510,7 @@ msgstr "оцінка судді"
 msgid "kebab-case only: lowercase letters, digits, single dashes (my-agent)"
 msgstr "лише kebab-case: малі літери, цифри, одинарні дефіси (my-agent)"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 #: src/pages/Lessons.tsx
 msgid "keep"
 msgstr "залишити"
@@ -2601,7 +2519,7 @@ msgstr "залишити"
 msgid "keep as is"
 msgstr "залишити як є"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "keep it"
 msgstr "залишити"
 
@@ -2689,7 +2607,7 @@ msgstr "урок"
 msgid "lesson #{lessonId}"
 msgstr "урок #{lessonId}"
 
-#: src/pages/inbox/HandledDetail.tsx
+#: src/pages/canwait/HandledDetail.tsx
 msgid "lesson candidate"
 msgstr "кандидат в уроки"
 
@@ -2771,7 +2689,6 @@ msgstr "завантаження ресурсів…"
 
 #: src/pages/health/Health.tsx
 #: src/pages/health/PhaseRunsTab.tsx
-#: src/pages/inbox/Inbox.tsx
 #: src/pages/knowledge/Knowledge.tsx
 #: src/pages/learning/Classifier.tsx
 #: src/pages/learning/ClassifierQueue.tsx
@@ -2832,7 +2749,7 @@ msgstr "керується маркетплейсом плагінів — ли�
 msgid "map built {builtAgo}"
 msgstr "карту зібрано {builtAgo}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "mark not useful"
 msgstr "позначити некорисним"
 
@@ -3017,10 +2934,6 @@ msgstr "не використовувався"
 #: src/pages/system/CreateAgentForm.tsx
 msgid "New agent"
 msgstr "Новий агент"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "New items land here after runs are measured: Advisor findings, agent changes, lessons that may have stopped helping, plan reviews."
-msgstr "Нове з'являється тут після вимірювання запусків: знахідки радника, зміни агентів, уроки, що могли перестати допомагати, рев'ю планів."
 
 #: src/pages/Docs.tsx
 msgid "next →"
@@ -3346,7 +3259,7 @@ msgstr "Запусків ще замало (n < {min} на групу)."
 msgid "not hashed — re-validated on the next scan"
 msgstr "хеш не обчислено — повторна перевірка під час наступного сканування"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "not helping"
 msgstr "не допомагає"
 
@@ -3366,7 +3279,7 @@ msgstr "не шум"
 msgid "not noise: {example}"
 msgstr "не шум: {example}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "not useful"
 msgstr "не корисно"
 
@@ -3381,10 +3294,6 @@ msgstr "ще нічого не закрито"
 #: src/pages/health/ResourcesTab.tsx
 msgid "nothing else is using meaningful CPU right now"
 msgstr "наразі більше ніхто не використовує помітний CPU"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "Nothing here."
-msgstr "Тут нічого немає."
 
 #: src/pages/SystemShell.tsx
 msgid "nothing on this machine"
@@ -3402,7 +3311,7 @@ msgstr "Нічого перевіряти."
 msgid "nothing to consolidate — the index is all live"
 msgstr "нічого консолідувати — в індексі лише живі записи"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "nothing to decide here — the check runs on Claude's side, and this alert closes on its own after 30 minutes without a failed check"
 msgstr "тут нічого вирішувати — перевірка йде на боці Claude, і це сповіщення закриється само через 30 хвилин без невдалих перевірок"
 
@@ -3417,10 +3326,6 @@ msgstr "Нічого прибирати: у цьому вікні жоден і�
 #: src/pages/learning/Proof.tsx
 msgid "Nothing to show yet."
 msgstr "Поки нічого показати."
-
-#: src/pages/inbox/inboxModel.ts
-msgid "nothing waiting"
-msgstr "ніщо не чекає"
 
 #: src/pages/system-hub/Profiles.tsx
 msgid "numbers match the Analytics skills panel for the same 30-day window"
@@ -3446,13 +3351,13 @@ msgstr "На цій сторінці"
 msgid "One sample per case: treat a single flip as noise and a difference that repeats across runs as signal."
 msgstr "Одна вибірка на кейс: поодинокий перемикач — це шум, а різниця, що повторюється між прогонами, — сигнал."
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "open a fix task"
 msgstr "відкрити задачу на виправлення"
 
 #: src/pages/Retro.tsx
-msgid "open in Inbox →"
-msgstr "відкрити у Вхідних →"
+msgid "open in Needs you →"
+msgstr "відкрити в «Потребує вас» →"
 
 #: src/pages/health/HealthOverview.tsx
 msgid "open in System"
@@ -3470,11 +3375,11 @@ msgstr "відкрити PR ↗"
 msgid "open session →"
 msgstr "відкрити сесію →"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "open the fix task"
 msgstr "відкрити задачу на виправлення"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "open the plan →"
 msgstr "відкрити план →"
 
@@ -3492,7 +3397,7 @@ msgstr "джерело"
 msgid "Other heavy processes"
 msgstr "Інші важкі процеси"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "out of date"
 msgstr "застарів"
 
@@ -3562,7 +3467,7 @@ msgstr "Чекають зараз"
 msgid "perfectly calibrated"
 msgstr "ідеальне калібрування"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "Permission checks are getting no verdict"
 msgstr "Перевірки дозволів лишаються без вердикту"
 
@@ -3603,15 +3508,15 @@ msgstr "оберіть дві версії для диффу"
 msgid "Pitfalls"
 msgstr "Пастки"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "plan #{id}"
 msgstr "план №{id}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "plan review"
 msgstr "рев’ю плану"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "Plan review: {plan}"
 msgstr "Рев’ю плану: {plan}"
 
@@ -3704,7 +3609,7 @@ msgstr "таблиця цін"
 msgid "Probe"
 msgstr "Проба"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "probe & resume"
 msgstr "перевірити й відновити"
 
@@ -3924,7 +3829,7 @@ msgstr "повторюється: радник подає це як рекоме
 msgid "redispatch-classified ledger rows / total delegations in range"
 msgstr "рядки журналу, класифіковані як повторне делегування / усі делегування за період"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "reject"
 msgstr "відхилити"
 
@@ -3952,7 +3857,7 @@ msgstr "перечитати з диска…"
 msgid "remove tool {tool}"
 msgstr "прибрати інструмент {tool}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "replaced by a newer lesson"
 msgstr "замінений новішим уроком"
 
@@ -3996,16 +3901,16 @@ msgstr "відновити"
 msgid "restore the soft-deleted agent instead"
 msgstr "натомість відновити м’яко видаленого агента"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "resumes on its own in {resetsIn}, when the limit resets"
 msgstr "відновиться само через {resetsIn}, коли ліміт скинеться"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 #: src/pages/Lessons.tsx
 msgid "retire"
 msgstr "списати"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "retire a lesson?"
 msgstr "перестати застосовувати урок?"
 
@@ -4013,7 +3918,7 @@ msgstr "перестати застосовувати урок?"
 msgid "retirements · every status"
 msgstr "списання · усі статуси"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "retires on its own in {retiresIn} if nobody answers"
 msgstr "спишеться само через {retiresIn}, якщо ніхто не відповість"
 
@@ -4030,7 +3935,6 @@ msgid "retro…"
 msgstr "ретро…"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "retry"
 msgstr "повторити"
 
@@ -4042,11 +3946,11 @@ msgstr "Повторити"
 msgid "review"
 msgstr "рев’ю"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "review {verdictWord}"
 msgstr "рев’ю: {verdictWord}"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "review findings"
 msgstr "знахідки рев’ю"
 
@@ -4059,7 +3963,7 @@ msgstr "Черга перегляду"
 msgid "reviewed"
 msgstr "вичитано"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "reviews"
 msgstr "рев’ю"
 
@@ -4146,7 +4050,6 @@ msgid "run once"
 msgstr "запустити раз"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "run triage"
 msgstr "запустити сортування"
 
@@ -4267,10 +4170,6 @@ msgstr "пошук у пам’яті, модулях, символах"
 msgid "see friction"
 msgstr "до тертя"
 
-#: src/pages/inbox/TriageBanner.tsx
-msgid "see what it closed"
-msgstr "що він закрив"
-
 #: src/pages/Lessons.tsx
 msgid "seen"
 msgstr "бачили"
@@ -4324,7 +4223,7 @@ msgstr "ряд…"
 msgid "session {session} · turn {seq}"
 msgstr "сесія {session} · хід {seq}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "session {sessionId}"
 msgstr "сесія {sessionId}"
 
@@ -4370,7 +4269,7 @@ msgstr "показати ще ({moreRuns})"
 msgid "show the validate report of {name}"
 msgstr "показати звіт validate для {name}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "sign-in or access"
 msgstr "вхід або доступ"
 
@@ -4521,7 +4420,7 @@ msgstr "стан"
 msgid "status: {status}"
 msgstr "статус: {status}"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "stays paused until a check succeeds — sign in to the account again first if it needs it"
 msgstr "лишається на паузі, доки перевірка не пройде — за потреби спершу знову увійдіть в акаунт"
 
@@ -4537,15 +4436,15 @@ msgstr "зупинити"
 msgid "stop serena"
 msgstr "зупинити serena"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "Stop using “{lessonTitle}”?"
 msgstr "Перестати застосовувати «{lessonTitle}»?"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "stop using a lesson?"
 msgstr "перестати застосовувати урок?"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "stop using it"
 msgstr "перестати застосовувати"
 
@@ -4702,13 +4601,9 @@ msgstr "Шаблони"
 msgid "tests outcome missed"
 msgstr "не вгадав результат тестів"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The account is checked for real — its sign-in, then one short model call. If it answers, runs start again at once; if not, it stays paused and you see why."
 msgstr "Акаунт перевіряється по-справжньому: спершу вхід, потім один короткий виклик моделі. Якщо він відповідає, запуски одразу відновлюються; якщо ні — акаунт лишається на паузі, і ви бачите чому."
-
-#: src/pages/inbox/Inbox.tsx
-msgid "The agent has not closed anything in the last 7 days."
-msgstr "За останні 7 днів агент нічого не закрив."
 
 #: src/pages/lessons/EffectVerdictChip.tsx
 msgid "The area got less surprising after this lesson, and nothing else changed there in the measured window."
@@ -4742,11 +4637,11 @@ msgstr "Команда <0>перестане виконуватись у Claude 
 msgid "The command will run in Claude Code again on every {event} event."
 msgstr "Команда знову виконуватиметься у Claude Code на кожну подію {event}."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The daemon stopped starting cards, phases and plans on it {stoppedAgo} ago, so no more runs are spent finding that out."
 msgstr "Демон перестав запускати на ньому картки, фази й плани {stoppedAgo} тому, тож запуски більше не витрачаються на те, щоб це з’ясовувати."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The draft is closed. Nothing in the agent changes."
 msgstr "Чернетку закрито. В агенті ніщо не змінюється."
 
@@ -4806,8 +4701,8 @@ msgstr "Генератор оцінив цей урок як малодосто�
 msgid "the item changed after this guide was written — docs.source_sha no longer matches the body"
 msgstr "елемент змінився після написання цього гайда — docs.source_sha більше не збігається з тілом"
 
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 msgid "The lesson stops appearing in briefs. Its history stays."
 msgstr "Урок перестає з’являтись у брифах. Його історія лишається."
 
@@ -4823,20 +4718,20 @@ msgstr "Мод повідомляє те, що Claude Code нарахував д
 msgid "The one sentence"
 msgstr "Одним реченням"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The proposal closes and this reason is held off for 30 days."
 msgstr "Пропозиція закривається, а цю причину відкладено на 30 днів."
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "The proposal closes and this reason is held off for 30 days. The lesson stays in use."
 msgstr "Пропозиція закривається, а цю причину відкладено на 30 днів. Урок і далі застосовується."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The proposal is marked approved; applying it opens a pull request you review."
 msgstr "Пропозицію позначено погодженою; застосування відкриє pull request, який ви переглянете."
 
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 msgid "The recommendation is closed. It reopens on its own if the rule keeps firing."
 msgstr "Рекомендацію закрито. Вона відкриється знову сама, якщо правило й далі спрацьовуватиме."
 
@@ -4848,11 +4743,11 @@ msgstr "звіту вже немає у workspace"
 msgid "the review digest · recommendations · agent rewrites"
 msgstr "дайджест огляду · рекомендації · переписування агентів"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The review leaves this list. It stays on record; nothing else changes."
 msgstr "Рев’ю зникає з цього списку. Воно лишається в записах; більше нічого не змінюється."
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "The reviewer left no findings text."
 msgstr "Рев’юер не лишив тексту знахідок."
 
@@ -4860,7 +4755,7 @@ msgstr "Рев’юер не лишив тексту знахідок."
 msgid "The rewriter found the file already does the job and proposed no change. Nobody rejected it."
 msgstr "Переписувач з'ясував, що файл уже робить свою справу, і не запропонував змін. Ніхто цього не відхиляв."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "the task"
 msgstr "задача"
 
@@ -4876,7 +4771,7 @@ msgstr "попереднє вікно"
 msgid "things you can remove today"
 msgstr "що можна прибрати сьогодні"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "This account hit a Claude usage limit."
 msgstr "Цей акаунт досяг ліміту використання Claude."
 
@@ -5027,8 +4922,8 @@ msgstr "Усього очікування"
 msgid "touched files it did not forecast"
 msgstr "зачепив файли поза прогнозом"
 
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 msgid "track this"
 msgstr "відстежувати"
 
@@ -5049,7 +4944,6 @@ msgid "Triage"
 msgstr "Сортування"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "triage running · {done} of {total}"
 msgstr "сортування триває · {done} з {total}"
 
@@ -5081,8 +4975,7 @@ msgstr "два блоки How to use"
 msgid "two versions selected"
 msgstr "обрано дві версії"
 
-#: src/pages/inbox/HandledDetail.tsx
-#: src/pages/inbox/Inbox.tsx
+#: src/pages/canwait/HandledDetail.tsx
 msgid "undo"
 msgstr "скасувати"
 
@@ -5118,7 +5011,7 @@ msgstr "незбережені зміни"
 msgid "unused 60 days"
 msgstr "60 днів без вжитку"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "unused for 60 days"
 msgstr "не вживався 60 днів"
 
@@ -5134,7 +5027,7 @@ msgstr "Використання"
 msgid "usage is approximate — slash-command invocations are inferred from prompt text, not an authoritative event"
 msgstr "використання приблизне — виклики slash-команд виводяться з тексту промпта, а не з достовірної події"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "usage limit"
 msgstr "ліміт використання"
 
@@ -5243,11 +5136,11 @@ msgstr "було"
 msgid "Was this {answers}?"
 msgstr "Це було {answers}?"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "We snapshot today's number as the baseline and tell you in a week whether it moved."
 msgstr "Ми фіксуємо сьогоднішнє число як базове й через тиждень скажемо, чи воно зрушило."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "We snapshot today's number as the baseline, notice when the target changes, and a week later tell you whether it moved."
 msgstr "Ми фіксуємо сьогоднішнє число як базове, помічаємо, коли ціль змінюється, і через тиждень скажемо, чи воно зрушило."
 

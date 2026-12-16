@@ -6,12 +6,12 @@
 // daemon health in its footer (HealthFooter). Below `desk` the rail is hidden and
 // each shell keeps its compact header, so all of that stays reachable.
 //
-// Rows come from lib/nav.ts — eleven places in three groups (main, Improve, the
+// Rows come from lib/nav.ts — ten places in three groups (main, Improve, the
 // bottom cluster). Project-only places (Plans, Knowledge) read like any other row
 // under All projects and resolve through the last-visited project, so muscle
-// memory never breaks. Three badges: Inbox (decisions that block nothing), Needs
-// you (everything blocked on the operator, sessions and phases) and Sessions (the
-// sessions in that state). Sessions shows a live dot while it has no badge.
+// memory never breaks. Two badges, both for what blocks: Needs you (everything
+// blocked on the operator, sessions and phases) and Sessions (the sessions in
+// that state). What can wait carries no badge: it sits below Needs you's queue. Sessions shows a live dot while it has no badge.
 //
 // The sidebar also owns the global keyboard: ⌘K / Ctrl+K and the palette it
 // opens, 1–5, t and the panel keys [ ] \, so they work the same in both shells. The
@@ -38,7 +38,6 @@ import { PANEL_EASE, setListBadge, togglePanel, usePanels } from '../lib/panels'
 import { useScope } from '../lib/scope';
 import { useTheme } from '../lib/theme';
 import { useGlobalKeys } from '../lib/useGlobalKeys';
-import { useInboxItems } from '../pages/inbox/useInboxItems';
 import { useLiveUpdates } from '../lib/ws';
 import { useNeedsYou } from '../lib/useNeedsYou';
 import { CommandPalette } from './CommandPalette';
@@ -46,8 +45,6 @@ import { HealthFooter } from './HealthFooter';
 import { LanguageToggle } from './LanguageToggle';
 
 export interface SidebarSignals {
-  /** The Inbox badge: decisions that block nothing — approvals moved to Needs you. */
-  inboxCount: number;
   /** The Needs you badge: everything blocked on the operator (useNeedsYou). */
   needsYouCount: number;
   /** The Sessions badge: distinct sessions waiting on the operator. */
@@ -74,16 +71,10 @@ export function sessionsNeedingYou(items: readonly NeedsYouItem[]): number {
  * The sidebar's live signals. REST is the source of truth (mount + reconnect
  * resync); the shared WS stream is the low-latency hint in between
  * (docs/ws-protocol.md).
- *
- * The Inbox badge is the Inbox's own count — the same six-source aggregate the
- * page renders (pages/inbox/useInboxItems.ts), for `scope` (null = fleet). That
- * hook already refetches on permission_* frames, so approvals need no set here.
  */
 export function useSidebarSignals(scope: string | null = null): SidebarSignals {
   const [live, setLive] = useState(false);
-  const inbox = useInboxItems(scope);
   const needsYou = useNeedsYou(scope);
-  const reloadInbox = inbox.reload;
 
   const syncLive = useCallback((): void => {
     // One active session lights the dot, so a one-row page of active sessions
@@ -100,17 +91,6 @@ export function useSidebarSignals(scope: string | null = null): SidebarSignals {
       .catch(() => setLive(false));
   }, [scope]);
   useEffect(syncLive, [syncLive]);
-
-  // Accept/Dismiss/Analyze on Retro change the waiting count: refetch whenever
-  // navigation crosses a /retro boundary (fleet or project), as the old badge did.
-  const { pathname } = useLocation();
-  const onRetro = /\/retro(\/|$)/.test(pathname);
-  const prevOnRetro = useRef(onRetro);
-  useEffect(() => {
-    if (prevOnRetro.current === onRetro) return;
-    prevOnRetro.current = onRetro;
-    reloadInbox();
-  }, [onRetro, reloadInbox]);
 
   // Session lifecycle messages are frequent (every turn updates the row), so
   // the live-dot recount is debounced rather than run per message.
@@ -135,7 +115,6 @@ export function useSidebarSignals(scope: string | null = null): SidebarSignals {
   useLiveUpdates(onMessage, syncLive);
 
   return {
-    inboxCount: inbox.items.filter((item) => item.kind !== 'approval').length,
     needsYouCount: needsYou.count,
     sessionsNeedCount: sessionsNeedingYou(needsYou.items),
     liveSessions: live,
@@ -160,7 +139,6 @@ function usePaletteShortcut(toggle: () => void): void {
 export function Sidebar({
   slug,
   subPath = '',
-  inboxCount,
   needsYouCount = 0,
   sessionsNeedCount = 0,
   liveSessions,
@@ -170,7 +148,6 @@ export function Sidebar({
   slug: string | null;
   /** Current project sub-tab to preserve across a switch (e.g. "/plans"). */
   subPath?: string;
-  inboxCount: number;
   needsYouCount?: number;
   sessionsNeedCount?: number;
   liveSessions: boolean;
@@ -199,7 +176,7 @@ export function Sidebar({
 
   const activePlace = PLACES.find((place) => place.match(pathname));
   const activeBadge =
-    activePlace === undefined ? null : badgeFor(activePlace, inboxCount, needsYouCount, sessionsNeedCount);
+    activePlace === undefined ? null : badgeFor(activePlace, needsYouCount, sessionsNeedCount);
   useEffect(() => setListBadge(activeBadge), [activeBadge]);
 
   const row = (place: Place): JSX.Element => (
@@ -208,7 +185,7 @@ export function Sidebar({
       place={place}
       slug={slug}
       active={place.match(pathname)}
-      badge={badgeFor(place, inboxCount, needsYouCount, sessionsNeedCount)}
+      badge={badgeFor(place, needsYouCount, sessionsNeedCount)}
       live={place.id === 'sessions' && liveSessions && sessionsNeedCount === 0}
       compact={collapsed}
     />
@@ -322,15 +299,8 @@ export function Sidebar({
 }
 
 /** The numeric badge of a row, hidden at zero; System never gets one. */
-function badgeFor(place: Place, inboxCount: number, needsYouCount: number, sessionsNeedCount: number): number | null {
-  const count =
-    place.id === 'inbox'
-      ? inboxCount
-      : place.id === 'needs-you'
-        ? needsYouCount
-        : place.id === 'sessions'
-          ? sessionsNeedCount
-          : 0;
+function badgeFor(place: Place, needsYouCount: number, sessionsNeedCount: number): number | null {
+  const count = place.id === 'needs-you' ? needsYouCount : place.id === 'sessions' ? sessionsNeedCount : 0;
   return count > 0 ? count : null;
 }
 
@@ -353,7 +323,7 @@ function SidebarRow({
   const { t } = useLingui();
   const viaLastProject = slug === null && place.projectOnly;
   const label = place.label;
-  // Amber is for what blocks: Inbox blocks nothing, so its badge stays grey.
+  // Amber is for what blocks; both badged rows do.
   const urgent = place.id === 'needs-you' || place.id === 'sessions';
   const iconTone = active && place.section !== 'bottom' ? 'text-brand' : 'text-ink-3';
   const waiting =
@@ -413,12 +383,10 @@ function SidebarRow({
 export function MobileNav({
   slug,
   variant,
-  inboxCount = 0,
   needsYouCount = 0,
 }: {
   slug: string | null;
   variant: 'bottom' | 'strip';
-  inboxCount?: number;
   needsYouCount?: number;
 }): JSX.Element {
   const { t } = useLingui();
@@ -466,7 +434,7 @@ export function MobileNav({
           >
             <span className="relative leading-none" aria-hidden="true">
               <NavIcon name={place.id} size={20} />
-              {badgeFor(place, inboxCount, needsYouCount, 0) !== null && (
+              {badgeFor(place, needsYouCount, 0) !== null && (
                 <span className="absolute -top-0.5 -right-1.5 h-[6px] w-[6px] rounded-full bg-amber" />
               )}
             </span>

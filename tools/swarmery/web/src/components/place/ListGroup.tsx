@@ -1,5 +1,5 @@
 // A group inside a list (handoff §1): a caret, a mono uppercase label and its
-// count. Sessions, Needs you, Inbox and Today keep every group open, and their head
+// count. Sessions, Needs you and Today keep every group open, and their head
 // keeps the caret's width so labels line up. Docs and Settings run them as an
 // accordion — one open, the first by default, and the counts always visible.
 // `useAccordion` is that mode: one key open, and clicking the open group leaves

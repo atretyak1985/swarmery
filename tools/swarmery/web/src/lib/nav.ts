@@ -10,14 +10,16 @@
 // so one table serves both shells. nav.test.ts asserts every path routed in
 // main.tsx is claimed by exactly one place — add a route, extend a `segments`.
 //
-// Inbox is /inbox since phase 3, Health is /health since phase 5 (/analytics
-// and /retro redirect into it), Learning is /learning since phase 6 (/lessons
-// and /decisions redirect into it), Knowledge is /p/:slug/knowledge since phase
-// 8, whose System absorbs /routines and whose Settings absorbs /projects.
-// Docs is its own fleet place above System: it documents swarmery itself, not
-// what a project knows, so it left Knowledge's tabs. Needs you (/needs-you) is
-// the session-blocker queue: approvals, questions, local-only prod deploys,
-// sessions awaiting a typed reply, recent failures (GET /api/needs-you).
+// Health is /health since phase 5 (/analytics and /retro redirect into it),
+// Learning is /learning since phase 6 (/lessons and /decisions redirect into
+// it), Knowledge is /p/:slug/knowledge since phase 8, whose System absorbs
+// /routines and whose Settings absorbs /projects. Docs is its own fleet place
+// above System: it documents swarmery itself, not what a project knows, so it
+// left Knowledge's tabs. Needs you (/needs-you) is the session-blocker queue:
+// approvals, questions, local-only prod deploys, sessions awaiting a typed
+// reply, recent failures (GET /api/needs-you), with what can wait below them.
+// The Inbox is no longer a place: its old paths redirect into Needs you or
+// Learning (pages/canwait/InboxRedirect), and Needs you claims them.
 // Code (/p/:slug/code) browses the project's checkout and its agents' worktrees.
 
 import type { MessageDescriptor } from '@lingui/core';
@@ -26,7 +28,6 @@ import { i18n } from '../i18n';
 
 export type PlaceId =
   | 'today'
-  | 'inbox'
   | 'needs-you'
   | 'sessions'
   | 'plans'
@@ -75,12 +76,22 @@ interface PlaceDef {
   segments: readonly string[];
 }
 
+/** First path segment of the retired Inbox: no place of its own, its redirect
+ * route (main.tsx `inbox/*`) still has to be claimed by one. */
+const RETIRED_INBOX = `inbox`;
+
 const DEFS: readonly PlaceDef[] = [
   { id: 'today', label: msg`Today`, section: 'main', projectOnly: false, path: '', segments: [''] },
-  // Inbox owns /approvals too: it redirects here, and approvals/manage keeps
-  // the rules + history page (phase 3).
-  { id: 'inbox', label: msg`Inbox`, section: 'main', projectOnly: false, path: 'inbox', segments: ['inbox', 'approvals'] },
-  { id: 'needs-you', label: msg`Needs you`, section: 'main', projectOnly: false, path: 'needs-you', segments: ['needs-you'] },
+  // Needs you owns /approvals too: it redirects here, and approvals/manage keeps
+  // the rules + history page. The retired Inbox's paths redirect here as well.
+  {
+    id: 'needs-you',
+    label: msg`Needs you`,
+    section: 'main',
+    projectOnly: false,
+    path: 'needs-you',
+    segments: ['needs-you', 'approvals', RETIRED_INBOX],
+  },
   { id: 'sessions', label: msg`Sessions`, section: 'main', projectOnly: false, path: 'sessions', segments: ['sessions'] },
   {
     id: 'plans',

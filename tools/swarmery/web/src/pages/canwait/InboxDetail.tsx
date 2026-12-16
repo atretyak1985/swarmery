@@ -1,6 +1,6 @@
 // The detail of an item that waits without blocking a session (handoff §8): the
-// Inbox's detail column, and the card of a "Can wait" row in Needs you's lower
-// section, which renders this same component. Every kind renders ONE anatomy:
+// card of a "Can wait" row in Needs you's lower section. Every kind renders ONE
+// anatomy:
 //
 //   kind dot + mono context line
 //   a sentence title
@@ -9,10 +9,10 @@
 //   ONE primary button (+ secondaries, + the deny/dismiss)
 //
 // The decisions themselves are the existing endpoints (patchRecommendation,
-// confirmRetirement, …) — primaryAction / denyAction are exported so the page
-// binds the SAME calls to the e / x keys (Needs you binds neither: there `e`
-// only focuses the `data-primary` button). An approval never gets here: it is
-// decided in Needs you's blocking groups, so both return null for one.
+// confirmRetirement, …) — primaryAction / denyAction are the SAME calls the
+// buttons make; Needs you binds neither to a key: there `e` only focuses the
+// `data-primary` button. An approval never gets here: it is decided in Needs
+// you's blocking groups, so both return null for one.
 
 import { t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -32,7 +32,7 @@ import {
   suggestionConsequence,
   valueWording,
   type InboxItem,
-} from './inboxModel';
+} from './laterModel';
 import { ReviewDetail } from './ReviewItem';
 
 type Action = () => Promise<unknown>;

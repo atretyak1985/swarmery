@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// useTriageRun: the run half both triggers share (Inbox, Health → Friction).
+// useTriageRun: the run half both triggers share (Needs you, Health → Friction).
 // start forwards its options; a busy start follows the active run; a fast run
 // reports once; a failed "active" request lets the run's own status decide; the
 // poll stops and onRunEnd fires once; enabled = false makes no requests.

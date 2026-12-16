@@ -29,6 +29,7 @@ import { FleetPlaceRedirect } from './workspace/FleetPlaceRedirect';
 import { ProjectDetailRedirect } from './workspace/ProjectDetailRedirect';
 import { PLANS_ROUTE_PATHS } from './pages/plans/plansUrl';
 import { Today } from './pages/today/Today';
+import { InboxRedirect } from './pages/canwait/InboxRedirect';
 import {
   consumeUnlockFragment,
   verifyStoredSession,
@@ -51,7 +52,6 @@ watchUnlockFragment();
 // so first load stays inside the budget. Each route element is wrapped in a
 // Suspense boundary INSIDE the route (see pg), so the sidebar never unmounts.
 const Approvals = lazy(() => import('./pages/Approvals').then((m) => ({ default: m.Approvals })));
-const Inbox = lazy(() => import('./pages/inbox/Inbox').then((m) => ({ default: m.Inbox })));
 const NeedsYou = lazy(() => import('./pages/NeedsYou').then((m) => ({ default: m.NeedsYou })));
 const Overview = lazy(() => import('./pages/Overview').then((m) => ({ default: m.Overview })));
 const Sessions = lazy(() => import('./pages/Sessions').then((m) => ({ default: m.Sessions })));
@@ -234,10 +234,11 @@ const router = createBrowserRouter([
         children: [
           // Today (Canvas v3 phase 4): the loop map over the old command deck.
           { index: true, element: <Today detail={pg(<Overview />)} /> },
-          // Inbox holds what does not block; approvals moved to Needs you (handoff
-          // §3), which offers always-allow. The old page keeps rules + history at
-          // approvals/manage.
-          { path: 'inbox', element: pg(<Inbox />), handle: { fill: true } },
+          // The Inbox is retired: its old addresses land in Needs you or on
+          // Learning (pages/canwait/InboxRedirect). Approvals moved to Needs you
+          // (handoff §3), which offers always-allow; the old page keeps rules +
+          // history at approvals/manage.
+          { path: 'inbox/*', element: <InboxRedirect /> },
           { path: 'approvals', element: <Navigate to="/needs-you?tab=approvals" replace /> },
           { path: 'approvals/manage', element: pg(<Approvals />) },
           // Needs you: every session blocker, oldest first (GET /api/needs-you).
@@ -378,7 +379,7 @@ const router = createBrowserRouter([
           { path: 'sessions', element: pg(<Sessions />) },
           { path: 'sessions/:id', element: pg(<SessionDetailPage />) },
           { path: 'needs-you', element: pg(<NeedsYou />) },
-          { path: 'inbox', element: ws(<Inbox />), handle: { fill: true } },
+          { path: 'inbox/*', element: <InboxRedirect /> },
           { path: 'approvals', element: <ProjectApprovalsRedirect /> },
           { path: 'approvals/manage', element: ws(<Approvals />) },
           { path: 'health', element: ws(<Health />) },
