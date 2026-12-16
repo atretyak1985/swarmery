@@ -215,11 +215,15 @@ describe('Learning', () => {
     vi.stubGlobal('fetch', fetchSpy);
     render(
       <MemoryRouter>
-        <Proof inboxHref="/inbox" />
+        <Proof laterHref="/needs-you?section=later" />
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Because of you' })).toBeTruthy();
     expect(screen.getByText('Nothing to show yet.')).toBeTruthy();
+    // SC-7: the way to decide something is Needs you's section of what can wait.
+    expect(screen.getByRole('link', { name: /decide something in Needs you/ }).getAttribute('href')).toBe(
+      '/needs-you?section=later',
+    );
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

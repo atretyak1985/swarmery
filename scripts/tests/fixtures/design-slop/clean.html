@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+<head>
+<style>
+  :root { --ink: #1d1a16; --paper: #f2eee6; --signal: #c8361d; }
+  body { font-family: "Söhne Mono", ui-monospace, monospace; background: var(--paper); color: var(--ink); }
+  h1 { font-family: "Canela", Georgia, serif; font-size: clamp(3rem, 8vw, 7rem); }
+  a:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+  .ticker { animation: slide 20s linear infinite; }
+  @keyframes slide { to { transform: translateX(-50%) } }
+  @media (prefers-reduced-motion: reduce) { .ticker { animation: none; } }
+</style>
+</head>
+<body>
+  <h1>Departures, 06:40</h1>
+  <p>Board 3 of 12. Next train to the coast leaves from platform 4.</p>
+  <a href="#times">See every departure</a>
+</body>
+</html>

@@ -50,7 +50,6 @@ interface NavEntry {
 /** Static client-side navigation targets — always available, no fetch. */
 const NAV_ENTRIES: NavEntry[] = [
   { label: msg`Overview`, to: '/' },
-  { label: msg`Inbox`, to: '/inbox' },
   { label: msg`Needs you`, to: '/needs-you' },
   { label: msg`Sessions`, to: '/sessions' },
   { label: msg`Health`, to: '/health' },

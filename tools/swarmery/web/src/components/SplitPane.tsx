@@ -1,10 +1,10 @@
-// Master/detail triage layout (Canvas v3, artboard 2b — the Inbox): a fixed
+// Master/detail triage layout (Canvas v3, artboard 2b — first built for the Inbox): a fixed
 // 380px list on the left that scrolls on its own, the selected item's detail on
 // the right. Built for queues the operator works through from the keyboard:
 //
 //   - j / k move the selection down / up the list;
 //   - `keymap` binds extra single keys to the selected item (e approve,
-//     x deny, s skip in the Inbox);
+//     x deny, s skip);
 //   - every key is ignored while focus is in an input, textarea, select or
 //     contenteditable, and when a modifier is held (⌘K and friends pass through);
 //   - a footer hint row ("j/k move · e approve · …") is generated from the

@@ -1,24 +1,21 @@
-// The Inbox's data: six existing fetchers, aggregated client-side (Canvas v3
-// D3 — there is no inbox endpoint). Promise.allSettled, so one failing source is a
-// "couldn't load <kind>" row, never a blank Inbox. Lesson candidates and the
-// classifier's label queue are not fetched here: they are decided on Learning.
+// What can wait: the data of Needs you's lower section and of Today's Learn
+// stage. Five existing fetchers, aggregated client-side (Canvas v3 D3 — there is
+// no endpoint for it). Promise.allSettled, so one failing source is a "couldn't
+// load <kind>" row, never a blank section. Approvals are not fetched here: they
+// block a session, so Needs you's own queue lists them. Lesson candidates and the
+// classifier's label queue are not fetched either: they are decided on Learning.
 //
-// Scope: under a project, approvals and advisor recommendations narrow (their
-// APIs take a project; a plan review carries its plan's project slug and is
-// filtered by it). Proposals, retirements and alerts are fleet-wide by nature
-// and the page labels them so.
+// Scope: under a project, advisor recommendations narrow (their API takes a
+// project; a plan review carries its plan's project slug and is filtered by it).
+// Proposals, retirements and alerts are fleet-wide by nature and the page labels
+// them so.
 //
-// Refetch: the shared WS stream (lib/ws.ts) on permission_* frames and
-// task_updated, debounced so a burst of frames is one refetch of six calls,
-// plus the reconnect/reconcile resync.
+// Refetch: the shared WS stream (lib/ws.ts) on task_updated and plan_updated,
+// debounced so a burst of frames is one refetch of five calls, plus the
+// reconnect/reconcile resync.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  fetchApprovals,
-  fetchProjectRecommendations,
-  fetchProposals,
-  fetchRecommendations,
-} from '../../api';
+import { fetchProjectRecommendations, fetchProposals, fetchRecommendations } from '../../api';
 import { fetchAlerts } from '../../api/alerts';
 import { fetchRetirements } from '../../api/lessons';
 import { fetchUnackedPlanReviews } from '../../api/reviews';
@@ -31,10 +28,10 @@ import {
   type InboxItem,
   type InboxKind,
   type InboxSources,
-} from './inboxModel';
+} from './laterModel';
 import { useTriage, type TriageState } from './useTriage';
 
-export interface InboxState {
+export interface LaterState {
   items: InboxItem[];
   count: number;
   loading: boolean;
@@ -55,8 +52,7 @@ function value<T>(r: PromiseSettledResult<T>): T | undefined {
 }
 
 async function loadSources(scope: string | null): Promise<{ src: InboxSources; errors: InboxKind[] }> {
-  const [approvals, recs, proposals, retirements, alerts, reviews] = await Promise.allSettled([
-    fetchApprovals('pending', scope),
+  const [recs, proposals, retirements, alerts, reviews] = await Promise.allSettled([
     scope === null ? fetchRecommendations('proposed') : fetchProjectRecommendations(scope, 'proposed'),
     fetchProposals('proposed,needs_target'),
     fetchRetirements(),
@@ -65,7 +61,6 @@ async function loadSources(scope: string | null): Promise<{ src: InboxSources; e
   ]);
   const errors: InboxKind[] = [];
   const settled: [PromiseSettledResult<unknown>, InboxKind][] = [
-    [approvals, 'approval'],
     [recs, 'advisor'],
     [proposals, 'proposal'],
     [retirements, 'retire'],
@@ -75,7 +70,6 @@ async function loadSources(scope: string | null): Promise<{ src: InboxSources; e
   for (const [r, kind] of settled) if (r.status === 'rejected') errors.push(kind);
   return {
     src: {
-      approvals: value(approvals),
       recommendations: value(recs)?.recommendations,
       proposals: value(proposals)?.proposals,
       retirements: value(retirements),
@@ -88,14 +82,14 @@ async function loadSources(scope: string | null): Promise<{ src: InboxSources; e
 }
 
 /**
- * `withTriage` (the Inbox page) adds the triage agent's state and attaches its
- * open suggestions to the items. Without it the hook makes no triage requests,
- * so the sidebar badge and the Today page stay as cheap as before.
+ * `withTriage` (Needs you) adds the triage agent's state and attaches its open
+ * suggestions to the items. Without it the hook makes no triage requests, so
+ * the Today page stays cheap.
  *
  * `enabled: false` holds every request (items and triage) until it turns true;
  * Needs you holds its lower sections until the blocking queue has answered.
  */
-export function useInboxItems(scope: string | null, withTriage = false, enabled = true): InboxState {
+export function useLaterItems(scope: string | null, withTriage = false, enabled = true): LaterState {
   const [rawItems, setItems] = useState<InboxItem[]>([]);
   const [errors, setErrors] = useState<InboxKind[]>([]);
   const [loading, setLoading] = useState(true);
@@ -128,9 +122,8 @@ export function useInboxItems(scope: string | null, withTriage = false, enabled 
   );
   const onMessage = useCallback(
     (msg: WSMessage): void => {
+      // Permission frames are the blocking queue's: nothing here is an approval.
       if (
-        msg.type !== 'permission_requested' &&
-        msg.type !== 'permission_resolved' &&
         msg.type !== 'task_updated' &&
         // A recorded plan review nudges its plan the way a phase run does.
         msg.type !== 'plan_updated'

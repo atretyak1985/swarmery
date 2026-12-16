@@ -37,7 +37,6 @@ const ZERO: LoopInputs = {
   farOffPlan: 0,
   classifierCalls: 0,
   classifierChecked: 0,
-  lessonCandidates: 0,
   advisorFindings: 0,
   retirements: 0,
   verifiedChanges: 0,
@@ -65,8 +64,8 @@ describe('buildLoop', () => {
     expect(stages[4]?.sentence).toMatch(/^Appears after you accept a change/);
   });
 
-  it('marks run waiting on pending approvals and learn waiting on candidates', () => {
-    const stages = buildLoop({ ...ZERO, askingSessions: 2, phaseDecisions: 1, lessonCandidates: 2 }, null);
+  it('marks run waiting on pending approvals and learn waiting on what can wait (D-7)', () => {
+    const stages = buildLoop({ ...ZERO, askingSessions: 2, phaseDecisions: 1, advisorFindings: 1, retirements: 1 }, null);
     const run = stages.find((s) => s.id === 'run');
     const learn = stages.find((s) => s.id === 'learn');
     expect(run?.waiting).toBe(true);
@@ -76,7 +75,7 @@ describe('buildLoop', () => {
     expect(plan?.alert).toBe('1 phase waits on a decision.');
     expect(learn?.waiting).toBe(true);
     expect(learn?.n).toBe(2);
-    expect(learn?.linkLabel).toBe('Review in Inbox →');
+    expect(learn?.linkLabel).toBe('Review in Needs you →');
     expect(stages.filter((s) => s.waiting).map((s) => s.id)).toEqual(['plan', 'run', 'learn']);
   });
 
@@ -94,7 +93,6 @@ describe('buildLoop', () => {
         scoredRuns: 14,
         farOffPlan: 3,
         classifierCalls: 1434,
-        lessonCandidates: 2,
         advisorFindings: 1,
         retirements: 1,
         verifiedChanges: 1,
@@ -112,7 +110,7 @@ describe('buildLoop', () => {
     );
     expect(measure?.alert).toBe('none checked by you yet.');
     expect(learn?.sentence).toBe(
-      '2 lesson candidates, 1 Advisor finding, 1 lesson that may have stopped helping. Nothing changes until you say so.',
+      '1 Advisor finding, 1 lesson that may have stopped helping. Nothing changes until you say so.',
     );
     expect(change?.sentence).toBe('1 change proved it helped. 2 changes still gathering proof.');
   });
@@ -123,11 +121,11 @@ describe('buildLoop', () => {
       '/p/orders-api/plans',
       '/p/orders-api/sessions',
       '/p/orders-api/health',
-      '/p/orders-api/inbox',
+      '/p/orders-api/needs-you?section=later',
       '/p/orders-api/learning?tab=proof',
     ]);
     const fleet = buildLoop(ZERO, null).map((s) => s.href);
-    expect(fleet).toEqual(['/projects', '/sessions', '/health', '/inbox', '/learning?tab=proof']);
+    expect(fleet).toEqual(['/projects', '/sessions', '/health', '/needs-you?section=later', '/learning?tab=proof']);
     expect(buildLoop(ZERO, null, 'billing')[0]?.href).toBe('/p/billing/plans');
   });
 });

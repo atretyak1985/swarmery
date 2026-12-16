@@ -6,7 +6,8 @@
 //      section; the place carries one range control and seven accordion groups,
 //      the first open by default and only ever one.
 //   2. Changing the range rewrites `?days=` and refetches with the new from/to.
-//   3. The overview's decision rows link to Inbox and to Learning's Proof group,
+//   3. The overview's decision rows link to Needs you's section of what can wait
+//      and to Learning's Proof group,
 //      in the fleet and in a project.
 //   4. The embedded Retro (Agents) and Analytics (Cost) render no range row of
 //      their own: exactly one range control on the page.
@@ -215,10 +216,10 @@ describe('Health', () => {
     expect(screen.getByRole('radio', { name: '30 d' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('links the decision cells to Inbox and Learning proof', async () => {
+  it('links the decision cells to Needs you and Learning proof [SC-7]', async () => {
     renderAt('/health');
     const waiting = await screen.findByRole('link', { name: /waiting on you/i });
-    expect(waiting.getAttribute('href')).toBe('/inbox');
+    expect(waiting.getAttribute('href')).toBe('/needs-you?section=later');
     await waitFor(() => expect(waiting.textContent).toContain('1 Advisor finding · 1 agent rewrite to approve'));
     const because = screen.getByRole('link', { name: /because of you/i });
     expect(because.getAttribute('href')).toBe('/learning?tab=proof');
@@ -227,10 +228,10 @@ describe('Health', () => {
     await waitFor(() => expect(screen.getByText('60 runs · 14 d · 10 % failed, down from 50 %')).toBeTruthy());
   });
 
-  it('links the Inbox cell into the project under /p/:slug', async () => {
+  it('links the waiting cell into the project under /p/:slug [SC-7]', async () => {
     renderAt('/p/shop/health');
     const waiting = await screen.findByRole('link', { name: /waiting on you/i });
-    expect(waiting.getAttribute('href')).toBe('/p/shop/inbox');
+    expect(waiting.getAttribute('href')).toBe('/p/shop/needs-you?section=later');
   });
 
   it('renders the overview: one sentence, its numbers and the failed share by agent', async () => {
@@ -260,7 +261,7 @@ describe('Health', () => {
     expect(screen.getByRole('button', { name: 'propose a change' })).toBeTruthy();
   });
 
-  it('shows the auto mode permission check on the overview, alerting into the Inbox', async () => {
+  it('shows the auto mode permission check on the overview, alerting into Needs you [SC-7]', async () => {
     vi.mocked(api.fetchHealth).mockResolvedValue({
       status: 'ok',
       version: '0.2.1',
@@ -277,7 +278,7 @@ describe('Health', () => {
     const row = await screen.findByRole('status', { name: 'Auto mode permission check' });
     expect(row.textContent).toContain('9 checks got no verdict in the last hour · in 2 sessions');
     expect(within(row).getByRole('link', { name: /alerting/ }).getAttribute('href')).toBe(
-      '/p/shop/inbox?tab=alerts',
+      '/p/shop/needs-you?section=later&kind=alerts',
     );
   });
 
@@ -411,21 +412,21 @@ describe('friction triage', () => {
     expect(screen.getByRole('button', { name: 'not noise: muted failure' })).toBeTruthy();
   });
 
-  it('links tracked groups to the scoped Inbox advisor tab', async () => {
+  it('links tracked groups to the scoped Needs you advisor findings [SC-7]', async () => {
     renderAt('/p/shop/health?tab=friction');
     const row = (await screen.findByText('tracked')).closest('button') as HTMLElement;
     fireEvent.click(row);
-    expect(screen.getByRole('link', { name: /open in Inbox/ }).getAttribute('href')).toBe(
-      '/p/shop/inbox?tab=advisor',
+    expect(screen.getByRole('link', { name: /open in Needs you/ }).getAttribute('href')).toBe(
+      '/p/shop/needs-you?section=later&kind=advisor',
     );
   });
 
-  it('links to the fleet Inbox advisor tab outside a project', async () => {
+  it('links to the fleet Needs you advisor findings outside a project [SC-7]', async () => {
     renderAt('/health?tab=friction');
     const row = (await screen.findByText('fix proposed')).closest('button') as HTMLElement;
     fireEvent.click(row);
-    expect(screen.getByRole('link', { name: /open in Inbox/ }).getAttribute('href')).toBe(
-      '/inbox?tab=advisor',
+    expect(screen.getByRole('link', { name: /open in Needs you/ }).getAttribute('href')).toBe(
+      '/needs-you?section=later&kind=advisor',
     );
   });
 

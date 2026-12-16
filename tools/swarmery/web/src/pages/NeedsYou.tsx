@@ -42,16 +42,17 @@
 // secondary button where it carries the key; `o`/→ go into the pane, ← back.
 //
 // Below the blocking groups, never interleaved with them, two lower sections
-// (pages/inbox/useInboxItems with triage): "Can wait" — advisor findings, agent
-// changes, alerts, plan reviews and lesson retirements, decided in the Inbox's
-// own detail (InboxDetail) with the agent's suggestion where it left one — and
+// (pages/canwait/useLaterItems with triage): "Can wait" — advisor findings, agent
+// changes, alerts, plan reviews and lesson retirements, decided in their own
+// detail (canwait/InboxDetail) with the agent's suggestion where it left one — and
 // "Closed by the agent", the verdicts it applied in the last 7 days, each with
 // an undo (HandledDetail). Nothing there counts towards the blocked number or
 // the sidebar badge. j/k run on from the blocking rows into these; `e` focuses
 // a lower card's main button the same way and `x` does nothing there (D-8).
 // Answering a blocker opens the next blocker while one is left, the first row
-// that can wait once none is. `?section=later|handled` and `?kind=<inbox tab>`
-// open a lower row when the URL names nothing that blocks.
+// that can wait once none is. `?section=later|handled`, `?kind=<old Inbox tab>`
+// and `?item=<row key>` (a Today feed row) open a lower row when the URL names
+// nothing that blocks; the retired Inbox's URLs redirect onto them.
 
 import { AllowPathsField } from './plans/AllowPathsField';
 import { plural } from '@lingui/core/macro';
@@ -134,19 +135,18 @@ import { compactSpan } from '../lib/sessionsView';
 import { stepKey } from '../lib/useGlobalKeys';
 import { useNeedsYou } from '../lib/useNeedsYou';
 import { gateTier } from './detail/SessionGate';
-import { HandledDetail, verdictWording } from './inbox/HandledDetail';
-import { InboxDetail } from './inbox/InboxDetail';
+import { HandledDetail, verdictWording } from './canwait/HandledDetail';
+import { InboxDetail } from './canwait/InboxDetail';
 import {
   expiresInLabel,
   filterItems as filterLaterItems,
   groupByKind,
   INBOX_TABS,
   KIND_META,
-  reviewable,
   valueWording,
   type InboxItem,
-} from './inbox/inboxModel';
-import { FLEET_WIDE_KINDS, useInboxItems } from './inbox/useInboxItems';
+} from './canwait/laterModel';
+import { FLEET_WIDE_KINDS, useLaterItems } from './canwait/useLaterItems';
 import { NEUTRAL_TERMS } from './plans/landingModel';
 import { isSameOriginPath } from './plans/PhaseCard';
 import type { PhaseTab } from './plans/PhasePanel';
@@ -1159,7 +1159,7 @@ export function NeedsYou(): JSX.Element {
   // Called before useNeedsYou, so the blocking queue's live subscription stays
   // the later one of the two on the shared stream.
   const [lowerOn, setLowerOn] = useState(false);
-  const inbox = useInboxItems(scope, true, lowerOn);
+  const canWait = useLaterItems(scope, true, lowerOn);
   const { items, loading, error, reload, dismiss } = useNeedsYou(scope);
   useEffect(() => {
     if (!loading) setLowerOn(true);
@@ -1209,7 +1209,7 @@ export function NeedsYou(): JSX.Element {
       });
   };
 
-  // A decision in a lower section: the Inbox's own calls, then both lists and
+  // A decision in a lower section: the row's own calls, then both lists and
   // the agent's lists again. A verdict that changed under its suggestion
   // (TriageConflictError) reloads them as well, to show what is there now.
   const runLower = (action: () => Promise<unknown>): void => {
@@ -1219,14 +1219,14 @@ export function NeedsYou(): JSX.Element {
     action()
       .then(() => {
         void reload();
-        inbox.reload();
-        inbox.triage.reload();
+        canWait.reload();
+        canWait.triage.reload();
       })
       .catch((e: unknown) => {
         setActionError(e instanceof Error ? e.message : String(e));
         if (e instanceof TriageConflictError) {
-          inbox.reload();
-          inbox.triage.reload();
+          canWait.reload();
+          canWait.triage.reload();
         }
       })
       .finally(() => setBusy(false));
@@ -1237,26 +1237,27 @@ export function NeedsYou(): JSX.Element {
   // The rows the pane can open, in the list's order.
   const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const blockingKeys = ordered.map(itemKey);
-  // What can wait, in the Inbox's kind order (a paused account leads), and what
+  // What can wait, in kind order (a paused account leads), and what
   // the agent closed, newest first.
   const later = useMemo(
-    () => groupByKind(filterLaterItems(reviewable(inbox.items), query)).flatMap((g) => g.items),
-    [inbox.items, query],
+    () => groupByKind(filterLaterItems(canWait.items, query)).flatMap((g) => g.items),
+    [canWait.items, query],
   );
   const handled = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return inbox.triage.handled
+    return canWait.triage.handled
       .filter((v) => q === '' || v.title.toLowerCase().includes(q))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [inbox.triage.handled, query]);
+  }, [canWait.triage.handled, query]);
   const laterKeys = later.map(laterKey);
   const handledKeys = handled.map(handledKey);
   const waitingKeys = [...blockingKeys, ...laterKeys];
   // j/k: the blocking rows, then what can wait, then what the agent closed (D-8).
   const orderedKeys = [...waitingKeys, ...handledKeys];
-  // `/inbox?tab=approvals` and `/approvals` land here on a permission, where the
-  // always-allow control is; a session's gate names its own with `&request=`. A
-  // request that has since been answered falls back to the first permission.
+  // `?tab=approvals` (`/approvals`, the retired Inbox's tab) lands here on a
+  // permission, where the always-allow control is; a session's gate names its
+  // own with `&request=`. A request that has since been answered falls back to
+  // the first permission.
   // `?item=` (a Today row) names the exact decision; one already gone falls back
   // like the rest, and a click in the list wins over the URL.
   const wantedRequest = params.get('request');
@@ -1267,13 +1268,15 @@ export function NeedsYou(): JSX.Element {
       ? (ordered.find((i) => i.requestId !== null && String(i.requestId) === wantedRequest) ??
         ordered.find((i) => i.kind === 'approval'))
       : undefined);
-  // A lower row, when the URL names nothing that blocks: `?kind=<inbox tab>`
-  // (`handled` included) names a kind, `?section=later|handled` a section; the
-  // first such row opens.
+  // A lower row, when the URL names nothing that blocks: `?item=` names the row
+  // itself (a Today feed row), `?kind=<old Inbox tab>` (`handled` included) a
+  // kind, `?section=later|handled` a section; the first such row opens.
+  const itemRow = wantedItem === null ? undefined : later.find((i) => i.key === wantedItem);
   const kindTab = INBOX_TABS.find((tabDef) => tabDef.id === params.get('kind'));
   const kindRow = kindTab?.kind === undefined ? undefined : later.find((i) => i.kind === kindTab.kind);
   const section = kindTab?.id === 'handled' ? 'handled' : params.get('section');
   const wantedLower =
+    (itemRow === undefined ? undefined : laterKey(itemRow)) ??
     (kindRow === undefined ? undefined : laterKey(kindRow)) ??
     (section === 'handled' ? handledKeys[0] : section === 'later' ? laterKeys[0] : undefined);
   // The picked row is gone: the row that moved into its place, inside the same
@@ -1350,9 +1353,8 @@ export function NeedsYou(): JSX.Element {
         : undefined;
   const blockedCount = String(visible.length);
   const laterCount = String(later.length);
-  // Sources of the lower sections that failed on the latest load. An approval
-  // is not one of them: the blocking queue lists those.
-  const lowerErrors = inbox.errors.filter((kind) => kind !== 'approval');
+  // Sources of the lower sections that failed on the latest load.
+  const lowerErrors = canWait.errors;
   const nothingWaits = !loading && error === null && groups.length === 0 && later.length === 0;
   const emptyNote = (
     <ListEmpty>

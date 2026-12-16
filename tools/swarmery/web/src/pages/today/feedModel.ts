@@ -6,14 +6,15 @@
 //   needs-you queue → a session or a phase asked for the operator
 //   sessions        → started, finished, failed, stopped, went quiet
 //   epics           → a phase run started or ended
-//   inbox           → an Advisor finding, an agent change proposed
+//   what can wait   → an Advisor finding, an agent change proposed (useLaterItems)
 //
 // A thing is told once. A session the queue already holds is its needs-you event,
 // and a phase run's session is its phase event: both would otherwise say the same
 // thing twice, one line apart.
 //
 // Every event carries `to`, the entity it opens. A session blocker opens the
-// session, whose gate card decides it; a phase blocker opens the phase.
+// session, whose gate card decides it; a phase blocker opens the phase; what can
+// wait opens its own row in Needs you's lower section.
 
 import { t } from '@lingui/core/macro';
 import type { Epic, EpicPhase, NeedsYouItem, Session } from '../../api/types';
@@ -21,7 +22,7 @@ import type { GlyphState } from '../../components/place/StateGlyph';
 import { addDays, isoDay, projectLabel } from '../../lib/format';
 import { itemGlyph, itemKey, itemPreview, phaseHeldByDecision, phaseItemHref } from '../../lib/needsYou';
 import { planRowLabel, rowState } from '../../lib/sessionsView';
-import { INBOX_TABS, type InboxItem } from '../inbox/inboxModel';
+import type { InboxItem } from '../canwait/laterModel';
 import { plansPath } from '../plans/plansUrl';
 
 export interface FeedEvent {
@@ -37,14 +38,14 @@ export interface FeedEvent {
 export interface FeedLinks {
   session: (id: number) => string;
   needsYou: string;
-  inbox: string;
 }
 
 export interface FeedInputs {
   sessions: readonly Session[];
   needs: readonly NeedsYouItem[];
   epics: readonly Epic[];
-  inbox: readonly InboxItem[];
+  /** What can wait (useLaterItems): Needs you's lower section. */
+  later: readonly InboxItem[];
   links: FeedLinks;
   nowMs: number;
 }
@@ -62,7 +63,7 @@ const joinParts = (parts: readonly (string | null | undefined)[]): string =>
 /** The links of a scope: null is All projects. */
 export function feedLinks(slug: string | null, session: (id: number) => string): FeedLinks {
   const root = slug === null ? '' : `/p/${slug}`;
-  return { session, needsYou: `${root}/needs-you`, inbox: `${root}/inbox` };
+  return { session, needsYou: `${root}/needs-you` };
 }
 
 /** Where a blocker is answered: a phase in its own details, anything else its
@@ -168,7 +169,7 @@ function phaseEvent(e: Epic, p: EpicPhase, project: ProjectLabel): FeedEvent | n
   }
 }
 
-function inboxTitle(item: InboxItem): string | null {
+function laterTitle(item: InboxItem): string | null {
   const { title } = item;
   switch (item.kind) {
     case 'advisor':
@@ -186,24 +187,23 @@ function inboxTitle(item: InboxItem): string | null {
   }
 }
 
-function inboxEvent(item: InboxItem, links: FeedLinks): FeedEvent | null {
-  const title = inboxTitle(item);
+function laterEvent(item: InboxItem, links: FeedLinks): FeedEvent | null {
+  const title = laterTitle(item);
   if (title === null) return null;
-  const tab = INBOX_TABS.find((x) => x.kind === item.kind)?.id ?? 'all';
   return {
-    key: `inbox:${item.key}`,
+    key: `later:${item.key}`,
     at: item.ageIso,
     state: item.kind === 'alert' ? 'failed' : 'done',
     title,
     summary: item.context,
-    to: `${links.inbox}?tab=${tab}`,
+    to: `${links.needsYou}?section=later&item=${encodeURIComponent(item.key)}`,
   };
 }
 
 const notNull = <T,>(v: T | null): v is T => v !== null;
 
 /** Every event the sources hold, newest first. */
-export function buildFeed({ sessions, needs, epics, inbox, links, nowMs }: FeedInputs): FeedEvent[] {
+export function buildFeed({ sessions, needs, epics, later, links, nowMs }: FeedInputs): FeedEvent[] {
   const names = new Map(sessions.map((s) => [s.projectSlug, s.projectName ?? null]));
   const project: ProjectLabel = (slug) => projectLabel(names.get(slug) ?? null, slug);
   const told = new Set(needs.map((n) => n.sessionId));
@@ -217,7 +217,7 @@ export function buildFeed({ sessions, needs, epics, inbox, links, nowMs }: FeedI
     ...epics.flatMap((e) =>
       e.phases.filter((p) => !heldPhases.has(p.id)).map((p) => phaseEvent(e, p, project)),
     ),
-    ...inbox.map((i) => inboxEvent(i, links)),
+    ...later.map((i) => laterEvent(i, links)),
   ].filter(notNull);
   return events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }

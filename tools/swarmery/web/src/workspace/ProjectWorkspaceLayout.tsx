@@ -98,8 +98,8 @@ function WorkspaceInner(): JSX.Element {
   // Does the active route own its vertical scroll? Declared on the route itself
   // (main.tsx `handle: { fill: true }`), never matched on the pathname here.
   const fill = useFillRoute();
-  // Inbox badge counts this project's waiting decisions, not the fleet's.
-  const { inboxCount, needsYouCount, sessionsNeedCount, liveSessions } = useSidebarSignals(slug);
+  // The badges count this project's waiting decisions, not the fleet's.
+  const { needsYouCount, sessionsNeedCount, liveSessions } = useSidebarSignals(slug);
 
   const counts = useMemo(() => boardCounts(board.tasks), [board.tasks]);
   const subPath = activeSubPath(pathname, slug);
@@ -152,7 +152,6 @@ function WorkspaceInner(): JSX.Element {
         <Sidebar
           slug={slug}
           subPath={subPath}
-          inboxCount={inboxCount}
           needsYouCount={needsYouCount}
           sessionsNeedCount={sessionsNeedCount}
           liveSessions={liveSessions}

@@ -23,7 +23,7 @@ import type { QueueItem } from '../../api/decisions';
 import * as lessons from '../../api/lessons';
 import * as triage from '../../api/triage';
 import type { TriageVerdict } from '../../api/triage';
-import { useInboxItems } from '../inbox/useInboxItems';
+import { useLaterItems } from '../canwait/useLaterItems';
 import { ClassifierQueue } from './ClassifierQueue';
 
 vi.mock('../../api', async (importOriginal) => {
@@ -223,10 +223,10 @@ describe('ClassifierQueue', () => {
   });
 });
 
-describe('useInboxItems without the label queue and lesson candidates', () => {
+describe('useLaterItems without the label queue and lesson candidates', () => {
   it('makes no fetchLessons / fetchLabelQueue call and emits no lesson or classifier item (SC-1, SC-3)', async () => {
     vi.mocked(lessons.fetchLessons).mockResolvedValue([{ id: 5 } as lessons.Lesson]);
-    const { result } = renderHook(() => useInboxItems(null));
+    const { result } = renderHook(() => useLaterItems(null));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(lessons.fetchLessons).not.toHaveBeenCalled();
     expect(decisions.fetchLabelQueue).not.toHaveBeenCalled();

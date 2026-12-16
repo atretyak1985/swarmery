@@ -1,8 +1,8 @@
-// The Inbox's triage state: the agent's open suggestions, what it closed in the
+// The triage state of what can wait: the agent's open suggestions, what it closed in the
 // last 7 days, the active run and the audit of its samples.
 //
 // The run itself (start, the 2 s poll, `lastRun`) lives in useTriageRun; when a
-// run ends the lists reload and `onRunEnd` fires once so the Inbox can refetch
+// run ends the lists reload and `onRunEnd` fires once so the host can refetch
 // its items.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -38,7 +38,7 @@ export interface TriageState {
 
 /**
  * `enabled: false` makes the hook inert (no requests, empty state): the badge
- * and the Today page read the Inbox items without paying for triage calls.
+ * and the Today page read what can wait without paying for triage calls.
  */
 export function useTriage(scope: string | null, onRunEnd?: () => void, enabled = true): TriageState {
   const [open, setOpen] = useState<TriageVerdict[]>([]);
@@ -76,7 +76,7 @@ export function useTriage(scope: string | null, onRunEnd?: () => void, enabled =
     reload();
   }, [reload]);
 
-  // Lists first, then the host: the Inbox refetches its items after the lists.
+  // Lists first, then the host: the host refetches its items after the lists.
   const { run, lastRun, start, startError } = useTriageRun(
     scope,
     () => {

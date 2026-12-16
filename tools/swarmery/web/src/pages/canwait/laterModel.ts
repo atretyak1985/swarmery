@@ -1,4 +1,6 @@
-// The Inbox model (Canvas v3 phase 3, artboards 1b/2b) — pure, no React.
+// The model of what can wait (Canvas v3 phase 3, artboards 1b/2b) — pure, no
+// React. Born as the Inbox page's; the page is retired and Needs you's lower
+// section and Today's Learn stage read it now.
 //
 // Five sources each hold something that waits on the operator: pending
 // approvals, advisor recommendations, agent-change proposals, lesson
@@ -7,11 +9,10 @@
 // answering) — plus, sixth, the plan branch reviews not yet acknowledged. Lesson
 // candidates are decided on Learning → Lessons and the classifier's label queue
 // is checked on Learning → Classifier: neither blocks anything. There is
-// no inbox endpoint: the page fetches the lists (useInboxItems) and this
-// module normalises them into one InboxItem shape, one sort order and one set of
-// groups. Approvals stay in the aggregate because Today counts them, but the Inbox
-// page lists only what does not block a session (`reviewable`, handoff §8): they
-// are decided in Needs you.
+// no endpoint for it: useLaterItems fetches the lists and this module normalises
+// them into one InboxItem shape, one sort order and one set of groups. An
+// approval can still be normalised here, but nothing fetches one for this model
+// any more: approvals block a session and are decided in Needs you's queue.
 //
 // Wording follows the code → UI dictionary (lib/glossary.ts UI_TERMS): a
 // context line says "off-plan", never the code name `surprise`.
@@ -365,21 +366,13 @@ export function sortItems(items: readonly InboxItem[]): InboxItem[] {
   return [...urgent, ...rest];
 }
 
-/** The kinds of the Inbox's list, in list order: an alert stops work, so it leads. */
+/** The kinds of what can wait, in list order: an alert stops work, so it leads. */
 const GROUP_ORDER: readonly InboxKind[] = ['alert', 'advisor', 'proposal', 'retire', 'review'];
-
-/** What the Inbox lists: nothing here blocks a session. */
-export function reviewable(items: readonly InboxItem[]): InboxItem[] {
-  return items.filter((i) => i.kind !== 'approval');
-}
 
 export interface InboxGroup {
   kind: InboxKind;
   items: InboxItem[];
 }
-
-/** The `all` tab shows this many rows of a group, then a way into its own tab. */
-export const INBOX_GROUP_CAP = 3;
 
 /** One group per kind, in list order; a kind with nothing waiting is left out. */
 export function groupByKind(items: readonly InboxItem[]): InboxGroup[] {
@@ -394,37 +387,6 @@ export function filterItems(items: readonly InboxItem[], query: string): InboxIt
   if (q === '') return [...items];
   return items.filter((i) => i.title.toLowerCase().includes(q) || i.context.toLowerCase().includes(q));
 }
-
-/** Item count per tab, `all` included; `handled` is the agent-closed count the caller owns. */
-export function tabCounts(items: readonly InboxItem[], handled = 0): Record<InboxTabId, number> {
-  const counts = {} as Record<InboxTabId, number>;
-  for (const t of INBOX_TABS) {
-    if (t.id === 'handled') counts[t.id] = handled;
-    else counts[t.id] = t.kind === undefined ? items.length : items.filter((i) => i.kind === t.kind).length;
-  }
-  return counts;
-}
-
-/** The items a tab shows. `handled` lists verdicts, not items, so it has none here. */
-export function filterTab(items: readonly InboxItem[], tab: InboxTabId): InboxItem[] {
-  if (tab === 'handled') return [];
-  const kind = INBOX_TABS.find((t) => t.id === tab)?.kind;
-  return kind === undefined ? [...items] : items.filter((i) => i.kind === kind);
-}
-
-/** Kinds the triage agent can take on in the Inbox. Its classifier and lesson
- * verdicts still exist; they are read on Learning, not here. */
-export const AGENT_KINDS: ReadonlySet<InboxKind> = new Set<InboxKind>(['advisor', 'retire']);
-
-/**
- * The kinds the Inbox banner's run visits: the same set the banner counts, so the
- * two cannot drift apart. AGENT_KINDS is listed in the engine's kindOrder
- * (internal/triage/policy.go), which its insertion order carries over here.
- */
-export const TRIAGE_INBOX_KINDS: readonly string[] = [...AGENT_KINDS];
-
-/** An item the agent left alone this long is worth offering a run for. */
-export const AGENT_WAIT_MS = 24 * 3600 * 1000;
 
 function isOpenVerdict(v: TriageVerdict): boolean {
   return v.state === 'suggested' || v.state === 'sample';
@@ -539,54 +501,12 @@ export function suggestionConsequence(value: string): string | null {
     case 'track':
       return t`We snapshot today's number as the baseline and tell you in a week whether it moved.`;
     case 'improve':
-      return t`An agent drafts a change to its instructions. Nothing is applied: the draft comes back to this Inbox for your approval.`;
+      return t`An agent drafts a change to its instructions. Nothing is applied: the draft comes back to Needs you for your approval.`;
     case 'fix-card':
       return t`A task is created on the project's board with the text below, and an agent picks it up.`;
     default:
       return null;
   }
-}
-
-export interface SuggestionBreakdown {
-  /** Open suggestions "accept all" will confirm (everything but fix tasks). */
-  acceptable: TriageVerdict[];
-  /** Open fix-task suggestions: never bulk-accepted. */
-  fixTasks: number;
-  /** "2 accept · 1 dismiss": counts per action, in first-seen order. */
-  parts: string[];
-}
-
-/** Group the agent's open suggestions by what accepting each would do. */
-export function suggestionBreakdown(open: readonly TriageVerdict[]): SuggestionBreakdown {
-  const acceptable: TriageVerdict[] = [];
-  const counts = new Map<string, number>();
-  let fixTasks = 0;
-  for (const v of open) {
-    if (v.state !== 'suggested') continue;
-    if (v.value === 'fix-card') {
-      fixTasks += 1;
-      continue;
-    }
-    acceptable.push(v);
-    const word = valueWording(v.value);
-    counts.set(word, (counts.get(word) ?? 0) + 1);
-  }
-  return { acceptable, fixTasks, parts: [...counts].map(([word, n]) => `${String(n)} ${word}`) };
-}
-
-export interface AgentOffer {
-  /** Items the agent could take on and has not looked at. */
-  agent: number;
-  /** Items that need the operator, with or without an agent suggestion. */
-  you: number;
-  /** Offer a run: something agent-shaped has waited past AGENT_WAIT_MS. */
-  show: boolean;
-}
-
-export function agentOffer(items: readonly InboxItem[], now: number): AgentOffer {
-  const untouched = items.filter((i) => AGENT_KINDS.has(i.kind) && i.suggestion === undefined);
-  const waited = untouched.some((i) => now - Date.parse(i.ageIso) > AGENT_WAIT_MS);
-  return { agent: untouched.length, you: items.length - untouched.length, show: waited };
 }
 
 /** Compact age: "42 s", "12 min", "2 h", "1 d". */
@@ -608,13 +528,4 @@ export function expiresInLabel(iso: string, now: number = Date.now()): string {
   if (sec <= 0) return 'expired';
   if (sec >= 3600) return `${String(Math.floor(sec / 3600))} h`;
   return `${String(Math.floor(sec / 60))}:${String(sec % 60).padStart(2, '0')}`;
-}
-
-/** "9 waiting · oldest 1 d" — the header sub-line. */
-export function waitingLine(items: readonly InboxItem[], now: number = Date.now()): string {
-  const oldest = items.map((i) => i.ageIso).sort()[0];
-  if (oldest === undefined) return t`nothing waiting`;
-  const count = String(items.length);
-  const age = ageLabel(oldest, now);
-  return t`${count} waiting · oldest ${age}`;
 }
