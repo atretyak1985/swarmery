@@ -22,7 +22,8 @@ type Entry struct {
 	Size    int64  `json:"size"`
 	Ignored bool   `json:"ignored"`
 	Secret  bool   `json:"secret"`
-	// Status and HasChanges carry git change state; filled by a later layer.
+	// Status is the file's change state (see Status), nil when unchanged;
+	// HasChanges marks a directory with a changed path below it.
 	Status     *string `json:"status"`
 	HasChanges bool    `json:"hasChanges"`
 }
@@ -34,16 +35,18 @@ const checkIgnoreTimeout = 10 * time.Second
 // first then everything else, each group by case-insensitive name. Ignored
 // comes from one `git check-ignore` batch in the nearest repository at or
 // above the directory (within the root); no repository → nothing ignored.
-func List(rootPath, rel string, sec *SecretMatcher) ([]Entry, error) {
+// st (may be nil) fills Status and HasChanges, and adds each deleted direct
+// child as a phantom file entry with Status "deleted".
+func List(rootPath, rel string, sec *SecretMatcher, st *Status) ([]Entry, error) {
 	abs, err := Resolve(rootPath, rel)
 	if err != nil {
 		return nil, err
 	}
-	st, err := os.Stat(abs)
+	fi, err := os.Stat(abs)
 	if err != nil {
 		return nil, err
 	}
-	if !st.IsDir() {
+	if !fi.IsDir() {
 		return nil, ErrNotDir
 	}
 	ents, err := os.ReadDir(abs)
@@ -75,7 +78,29 @@ func List(rootPath, rel string, sec *SecretMatcher) ([]Entry, error) {
 		}
 		e.Secret = sec.Match(filepath.Join(resolvedRel, name)) ||
 			(cleanIn != resolvedRel && sec.Match(filepath.Join(cleanIn, name)))
+		if e.Type == "dir" {
+			e.HasChanges = st.HasChangesUnder(filepath.Join(resolvedRel, name))
+		} else {
+			e.Status = st.Of(filepath.Join(resolvedRel, name))
+		}
 		out = append(out, e)
+	}
+
+	present := make(map[string]bool, len(out))
+	for _, e := range out {
+		present[e.Name] = true
+	}
+	for _, name := range st.Deleted(resolvedRel) {
+		if present[name] || isGitName(name) {
+			continue
+		}
+		deleted := StatusDeleted
+		out = append(out, Entry{
+			Name:   name,
+			Type:   "file",
+			Secret: sec.Match(filepath.Join(resolvedRel, name)),
+			Status: &deleted,
+		})
 	}
 
 	if repo := nearestRepo(realRoot, abs); repo != "" && len(out) > 0 {

@@ -1,18 +1,22 @@
 package api
 
-// Source browser: GET /api/projects/{id}/source/{roots,tree,file}.
+// Source browser: GET /api/projects/{id}/source/{roots,tree,file,diff}.
 //
 // Operator-only reads (requireDashboardSession). A root is addressed by the id
 // srctree.Roots gives it — never by a client path — and every path below it
 // goes through srctree.Resolve. Secret files are listed by name and refused
-// by content.
+// by content and by diff. Change status is read from git locally (cached a
+// few seconds per root); only an explicit ?refresh=1 reaches the network.
 
 import (
 	"database/sql"
 	"errors"
 	"io/fs"
+	"log"
 	"net/http"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/srctree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wtjanitor"
@@ -20,6 +24,9 @@ import (
 
 // sourceWorktrees lists a repository's worktrees for srctree.Roots.
 var sourceWorktrees srctree.WorktreeLister = wtjanitor.RepoGit{}
+
+// sourceStatus caches each root's git change state between tree polls.
+var sourceStatus = srctree.NewStatusCache(3 * time.Second)
 
 const codeSecretFile = "secret_file"
 
@@ -31,6 +38,13 @@ type sourceTreeDTO struct {
 	Root    string          `json:"root"`
 	Path    string          `json:"path"`
 	Entries []srctree.Entry `json:"entries"`
+}
+
+type sourceDiffDTO struct {
+	Root      string `json:"root"`
+	Path      string `json:"path"`
+	Patch     string `json:"patch"`
+	Truncated bool   `json:"truncated"`
 }
 
 type sourceFileDTO struct {
@@ -73,26 +87,72 @@ func (h *Handler) sourceRootsFor(w http.ResponseWriter, projectPath string) ([]s
 // sourceRoot resolves ?root=<id> for the project in the path, writing the
 // answer itself when it cannot.
 func (h *Handler) sourceRoot(w http.ResponseWriter, r *http.Request) (string, srctree.Root, bool) {
+	proj, root, _, ok := h.sourceRootIn(w, r)
+	return proj, root, ok
+}
+
+// sourceRootIn is sourceRoot that also returns every root of the project.
+func (h *Handler) sourceRootIn(w http.ResponseWriter, r *http.Request) (string, srctree.Root, []srctree.Root, bool) {
 	proj, ok := h.sourceProjectPath(w, r.PathValue("id"))
 	if !ok {
-		return "", srctree.Root{}, false
+		return "", srctree.Root{}, nil, false
 	}
 	id := r.URL.Query().Get("root")
 	if id == "" {
 		writeClientErr(w, http.StatusBadRequest, "root is required")
-		return "", srctree.Root{}, false
+		return "", srctree.Root{}, nil, false
 	}
 	roots, ok := h.sourceRootsFor(w, proj)
 	if !ok {
-		return "", srctree.Root{}, false
+		return "", srctree.Root{}, nil, false
 	}
 	for _, rt := range roots {
 		if rt.ID == id {
-			return proj, rt, true
+			return proj, rt, roots, true
 		}
 	}
 	writeClientErr(w, http.StatusNotFound, "root not found")
-	return "", srctree.Root{}, false
+	return "", srctree.Root{}, nil, false
+}
+
+// sourceRepos are the repositories a Kind=project root's status merges: the
+// main checkouts of the project's roots that lie inside the project
+// directory. Other kinds read their own checkout and need none.
+func sourceRepos(root srctree.Root, roots []srctree.Root) []string {
+	if root.Kind != srctree.KindProject {
+		return nil
+	}
+	var repos []string
+	for _, rt := range roots {
+		if rt.Kind != srctree.KindCheckout {
+			continue
+		}
+		if rel, err := filepath.Rel(root.Path, rt.Path); err == nil && rel != ".." &&
+			!filepath.IsAbs(rel) && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			repos = append(repos, rt.Path)
+		}
+	}
+	return repos
+}
+
+// sourceRootStatus is root's change state, or nil when git cannot say: the
+// listing is still worth serving without its marks. ?refresh=1 first fetches
+// a worktree's base (the only network call) and drops the cached state.
+func sourceRootStatus(r *http.Request, root srctree.Root, roots []srctree.Root) *srctree.Status {
+	if r.URL.Query().Get("refresh") == "1" {
+		if root.Kind == srctree.KindWorktree {
+			if err := srctree.RefreshBase(root.Path); err != nil {
+				log.Printf("api: source refresh base %s: %v", root.Path, err)
+			}
+		}
+		sourceStatus.Invalidate(root.ID)
+	}
+	st, err := sourceStatus.Get(root, sourceRepos(root, roots))
+	if err != nil {
+		log.Printf("api: source status %s: %v", root.Path, err)
+		return nil
+	}
+	return st
 }
 
 // GET /api/projects/{id}/source/roots
@@ -108,15 +168,20 @@ func (h *Handler) sourceRoots(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, sourceRootsDTO{Roots: roots}, nil)
 }
 
-// GET /api/projects/{id}/source/tree?root=<id>&path=<rel>
+// GET /api/projects/{id}/source/tree?root=<id>&path=<rel>[&refresh=1]
 func (h *Handler) sourceTree(w http.ResponseWriter, r *http.Request) {
-	proj, root, ok := h.sourceRoot(w, r)
+	proj, root, roots, ok := h.sourceRootIn(w, r)
 	if !ok {
 		return
 	}
 	rel := r.URL.Query().Get("path")
 	sec := srctree.LoadSecretMatcher(proj).ForRoot(root.Path)
-	entries, err := srctree.List(root.Path, rel, sec)
+	if _, err := srctree.Resolve(root.Path, rel); err != nil {
+		writeSourceErr(w, err)
+		return
+	}
+	st := sourceRootStatus(r, root, roots)
+	entries, err := srctree.List(root.Path, rel, sec, st)
 	if err != nil {
 		writeSourceErr(w, err)
 		return
@@ -155,6 +220,36 @@ func (h *Handler) sourceFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, sourceFileDTO{Root: root.ID, Path: sourceRelOut(rel), File: f}, nil)
+}
+
+// GET /api/projects/{id}/source/diff?root=<id>&path=<rel>
+func (h *Handler) sourceDiff(w http.ResponseWriter, r *http.Request) {
+	proj, root, ok := h.sourceRoot(w, r)
+	if !ok {
+		return
+	}
+	rel := r.URL.Query().Get("path")
+	if sourceRelOut(rel) == "" {
+		writeClientErr(w, http.StatusBadRequest, "path is required")
+		return
+	}
+	sec := srctree.LoadSecretMatcher(proj).ForRoot(root.Path)
+	// Checked before anything touches the disk, so a missing secret answers
+	// like an existing one; then the in-root symlink target, as for /file.
+	if sec.Match(rel) {
+		writeSourceErr(w, srctree.ErrSecret)
+		return
+	}
+	if abs, err := srctree.Resolve(root.Path, rel); err == nil && sec.Match(sourceResolvedRel(root.Path, abs)) {
+		writeSourceErr(w, srctree.ErrSecret)
+		return
+	}
+	patch, truncated, err := srctree.Diff(root, rel)
+	if err != nil {
+		writeSourceErr(w, err)
+		return
+	}
+	writeJSON(w, sourceDiffDTO{Root: root.ID, Path: sourceRelOut(rel), Patch: patch, Truncated: truncated}, nil)
 }
 
 // sourceResolvedRel is abs relative to the (symlink-resolved) root, slashed.

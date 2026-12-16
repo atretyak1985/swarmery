@@ -611,11 +611,12 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("PUT /api/projects/{id}/memory/file", requireLocalOrigin(h.putMemoryFile))
 
 	// Source browser (source.go): the project's checkouts, one directory level,
-	// one file. Read-only and operator-only; secret files are listed by name,
-	// never served.
+	// one file, one file's diff. Read-only and operator-only; secret files are
+	// listed by name, their content and diff never served.
 	mux.HandleFunc("GET /api/projects/{id}/source/roots", requireDashboardSession(h.sourceRoots))
 	mux.HandleFunc("GET /api/projects/{id}/source/tree", requireDashboardSession(h.sourceTree))
 	mux.HandleFunc("GET /api/projects/{id}/source/file", requireDashboardSession(h.sourceFile))
+	mux.HandleFunc("GET /api/projects/{id}/source/diff", requireDashboardSession(h.sourceDiff))
 	// agent-memory phase 3: consolidate the always-loaded auto-memory index.
 	// Not project-scoped — the handle is the auto-memory DIRECTORY, and the
 	// fence checks it against every registered project's root. dry_run is the
