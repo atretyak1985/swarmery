@@ -74,7 +74,7 @@ describe('FilePane', () => {
     getFile.mockResolvedValue(file());
     render(<FilePane slug="shop" rootId="r1" path="src/a.ts" status={null} />);
     await flush();
-    const viewer = await screen.findByTestId('code-viewer');
+    const viewer = screen.getByTestId('code-viewer');
     expect(viewer.textContent).toBe('const a = 1;\n');
     expect(viewer.dataset.language).toBe('typescript');
     expect(getFile).toHaveBeenCalledWith('shop', 'r1', 'src/a.ts');
