@@ -2,13 +2,23 @@
 // "handled by agent" tab: what it was, what the agent did and why, and the undo.
 // The design's quiet `ok` has no action behind it, so only the undo is offered.
 
+import { t as tr } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import type { TriageVerdict } from '../../api/triage';
 import { DecisionCard } from '../../components/place/DecisionCard';
 import { ageLabel, KIND_META, valueWording, type InboxKind } from './inboxModel';
 
+/** The agent still closes lesson candidates and classifier labels, but neither is
+ * an Inbox kind any more (they are decided on Learning): their handled rows keep
+ * a word of their own. Read through the active locale. */
+function handledOnlyLabel(kind: string): string | null {
+  if (kind === 'lesson') return tr`lesson candidate`;
+  if (kind === 'classifier') return tr`check the classifier`;
+  return null;
+}
+
 function kindLabel(kind: string): string {
-  return kind in KIND_META ? KIND_META[kind as InboxKind].label : kind;
+  return kind in KIND_META ? KIND_META[kind as InboxKind].label : (handledOnlyLabel(kind) ?? kind);
 }
 
 /** The agent's call in words; a classifier label is already a word. */

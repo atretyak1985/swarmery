@@ -1,11 +1,12 @@
 // The Inbox model (Canvas v3 phase 3, artboards 1b/2b) — pure, no React.
 //
-// Seven sources each hold something that waits on the operator: pending
-// approvals, lesson candidates, advisor recommendations, agent-change proposals,
-// the classifier's label queue, lesson retirements, and alerts — the findings
-// that mean work is stopped right now (an account the daemon has paused, or
-// Claude Code's auto mode permission check not answering) — plus, eighth, the
-// plan branch reviews not yet acknowledged. There is
+// Five sources each hold something that waits on the operator: pending
+// approvals, advisor recommendations, agent-change proposals, lesson
+// retirements, and alerts — the findings that mean work is stopped right now (an
+// account the daemon has paused, or Claude Code's auto mode permission check not
+// answering) — plus, sixth, the plan branch reviews not yet acknowledged. Lesson
+// candidates are decided on Learning → Lessons and the classifier's label queue
+// is checked on Learning → Classifier: neither blocks anything. There is
 // no inbox endpoint: the page fetches the lists (useInboxItems) and this
 // module normalises them into one InboxItem shape, one sort order and one set of
 // groups. Approvals stay in the aggregate because Today counts them, but the Inbox
@@ -17,33 +18,15 @@
 
 import { plural, t } from '@lingui/core/macro';
 import { ACCOUNT_BREAKER_RULE, AUTO_MODE_NO_VERDICT_RULE, type Alert } from '../../api/alerts';
-import type { QueueItem } from '../../api/decisions';
 import type { TriageVerdict } from '../../api/triage';
-import type { Lesson, RetireReason, RetirementProposal } from '../../api/lessons';
+import type { RetireReason, RetirementProposal } from '../../api/lessons';
 import { countFindings, type Review, type ReviewVerdict } from '../../api/reviews';
 import type { AgentChangeProposal, PermissionRequest, Recommendation } from '../../api/types';
 import { questionsOf, requestSummary } from '../../lib/approvals';
 
-export type InboxKind =
-  | 'approval'
-  | 'lesson'
-  | 'advisor'
-  | 'proposal'
-  | 'classifier'
-  | 'retire'
-  | 'alert'
-  | 'review';
+export type InboxKind = 'approval' | 'advisor' | 'proposal' | 'retire' | 'alert' | 'review';
 
-export const INBOX_KINDS: readonly InboxKind[] = [
-  'approval',
-  'lesson',
-  'advisor',
-  'proposal',
-  'classifier',
-  'retire',
-  'alert',
-  'review',
-];
+export const INBOX_KINDS: readonly InboxKind[] = ['approval', 'advisor', 'proposal', 'retire', 'alert', 'review'];
 
 /** What the triage agent left on an item (attachSuggestions). */
 export interface AgentSuggestion {
@@ -52,8 +35,6 @@ export interface AgentSuggestion {
   reason: string;
   /** Audit sample: the agent's label is shown, the operator still answers. */
   sample: boolean;
-  /** classifier only: decision id → the agent's answer. */
-  answers?: Record<number, string>;
   /** advisor fix-card: the task the agent wrote. */
   card?: { title: string; prompt: string };
 }
@@ -78,23 +59,20 @@ interface InboxItemBase {
 export type InboxItem = InboxItemBase &
   (
     | { kind: 'approval'; raw: PermissionRequest }
-    | { kind: 'lesson'; raw: Lesson }
     | { kind: 'advisor'; raw: Recommendation }
     | { kind: 'proposal'; raw: AgentChangeProposal }
-    | { kind: 'classifier'; raw: readonly QueueItem[] }
     | { kind: 'retire'; raw: RetirementProposal }
     | { kind: 'alert'; raw: Alert }
     | { kind: 'review'; raw: Review }
   );
 
-/** URL value of `?tab=` — plural words, as the redirects and 1b/2b say them. */
+/** URL value of `?tab=` — plural words, as the redirects and 1b/2b say them.
+ * `lessons` and `classifier` are gone: the page hands those links to Learning. */
 export type InboxTabId =
   | 'all'
   | 'approvals'
-  | 'lessons'
   | 'advisor'
   | 'proposals'
-  | 'classifier'
   | 'retire'
   | 'alerts'
   | 'reviews'
@@ -117,13 +95,6 @@ export const INBOX_TABS: readonly { id: InboxTabId; label: string; kind?: InboxK
     kind: 'approval',
   },
   {
-    id: 'lessons',
-    get label() {
-      return t`lessons`;
-    },
-    kind: 'lesson',
-  },
-  {
     id: 'advisor',
     get label() {
       return t`advisor`;
@@ -136,13 +107,6 @@ export const INBOX_TABS: readonly { id: InboxTabId; label: string; kind?: InboxK
       return t`agent changes`;
     },
     kind: 'proposal',
-  },
-  {
-    id: 'classifier',
-    get label() {
-      return t`classifier`;
-    },
-    kind: 'classifier',
   },
   {
     id: 'retire',
@@ -184,13 +148,6 @@ export const KIND_META: Record<InboxKind, { label: string; dot: string; text: st
     dot: 'bg-amber',
     text: 'text-amber',
   },
-  lesson: {
-    get label() {
-      return t`lesson candidate`;
-    },
-    dot: 'bg-purple',
-    text: 'text-purple',
-  },
   advisor: {
     get label() {
       return t`advisor noticed`;
@@ -204,13 +161,6 @@ export const KIND_META: Record<InboxKind, { label: string; dot: string; text: st
     },
     dot: 'bg-ink-dim',
     text: 'text-ink-3',
-  },
-  classifier: {
-    get label() {
-      return t`check the classifier`;
-    },
-    dot: 'bg-green',
-    text: 'text-green',
   },
   retire: {
     get label() {
@@ -253,10 +203,8 @@ export const RETIRE_REASON_UI: Record<RetireReason, string> = {
 
 export interface InboxSources {
   approvals?: readonly PermissionRequest[] | undefined;
-  lessons?: readonly Lesson[] | undefined;
   recommendations?: readonly Recommendation[] | undefined;
   proposals?: readonly AgentChangeProposal[] | undefined;
-  classifier?: readonly QueueItem[] | undefined;
   retirements?: readonly RetirementProposal[] | undefined;
   alerts?: readonly Alert[] | undefined;
   reviews?: readonly Review[] | undefined;
@@ -278,18 +226,6 @@ function approvalItem(r: PermissionRequest): InboxItem {
     urgent: r.status === 'pending',
     expiresIso: r.expiresAt,
     raw: r,
-  };
-}
-
-function lessonItem(l: Lesson): InboxItem {
-  return {
-    key: `lesson:${String(l.id)}`,
-    kind: 'lesson',
-    title: l.title,
-    context: l.phaseName === '' ? t`from a phase run` : l.phaseName,
-    ageIso: l.createdAt,
-    urgent: false,
-    raw: l,
   };
 }
 
@@ -405,43 +341,12 @@ function reviewItem(r: Review): InboxItem {
   };
 }
 
-/** One item per session: its questions are answered together. */
-export function groupClassifier(queue: readonly QueueItem[]): InboxItem[] {
-  const bySession = new Map<string, QueueItem[]>();
-  for (const q of queue) {
-    const list = bySession.get(q.sessionUuid);
-    if (list === undefined) bySession.set(q.sessionUuid, [q]);
-    else list.push(q);
-  }
-  return [...bySession.entries()].map(([uuid, group]) => {
-    const sessionTitle = group[0]?.sessionTitle ?? '';
-    // The oldest question dates the group.
-    const ageIso = group.map((q) => q.createdAt).sort()[0] ?? '';
-    return {
-      key: `classifier:${uuid}`,
-      kind: 'classifier',
-      title: sessionTitle === '' ? uuid.slice(0, 8) : sessionTitle,
-      context: plural(group.length, {
-        one: '# question · grouped',
-        few: '# questions · grouped',
-        many: '# questions · grouped',
-        other: '# questions · grouped',
-      }),
-      ageIso,
-      urgent: false,
-      raw: group,
-    };
-  });
-}
-
 /** Normalise every available source; a missing source contributes nothing. */
 export function toItems(src: InboxSources): InboxItem[] {
   return [
     ...(src.approvals ?? []).map(approvalItem),
-    ...(src.lessons ?? []).map(lessonItem),
     ...(src.recommendations ?? []).map(advisorItem),
     ...(src.proposals ?? []).map(proposalItem),
-    ...groupClassifier(src.classifier ?? []),
     ...(src.retirements ?? []).map(retireItem),
     ...(src.alerts ?? []).map(alertItem),
     ...(src.reviews ?? []).map(reviewItem),
@@ -461,7 +366,7 @@ export function sortItems(items: readonly InboxItem[]): InboxItem[] {
 }
 
 /** The kinds of the Inbox's list, in list order: an alert stops work, so it leads. */
-const GROUP_ORDER: readonly InboxKind[] = ['alert', 'lesson', 'advisor', 'classifier', 'proposal', 'retire', 'review'];
+const GROUP_ORDER: readonly InboxKind[] = ['alert', 'advisor', 'proposal', 'retire', 'review'];
 
 /** What the Inbox lists: nothing here blocks a session. */
 export function reviewable(items: readonly InboxItem[]): InboxItem[] {
@@ -507,8 +412,9 @@ export function filterTab(items: readonly InboxItem[], tab: InboxTabId): InboxIt
   return kind === undefined ? [...items] : items.filter((i) => i.kind === kind);
 }
 
-/** Kinds the triage agent can take on. */
-export const AGENT_KINDS: ReadonlySet<InboxKind> = new Set<InboxKind>(['classifier', 'advisor', 'lesson', 'retire']);
+/** Kinds the triage agent can take on in the Inbox. Its classifier and lesson
+ * verdicts still exist; they are read on Learning, not here. */
+export const AGENT_KINDS: ReadonlySet<InboxKind> = new Set<InboxKind>(['advisor', 'retire']);
 
 /**
  * The kinds the Inbox banner's run visits: the same set the banner counts, so the
@@ -546,9 +452,8 @@ function suggestionOf(vs: readonly TriageVerdict[]): AgentSuggestion | undefined
 
 /**
  * Pair the agent's open verdicts (`suggested` / `sample`) with the items they are
- * about. Matching is by kind + source id; a classifier verdict's `ref` is a
- * decision id and lands on the session group that holds that decision. Verdicts
- * in any other state attach nothing; an item without a verdict comes back as is.
+ * about. Matching is by kind + source id. Verdicts in any other state attach
+ * nothing; an item without a verdict comes back as is.
  */
 export function attachSuggestions(items: readonly InboxItem[], verdicts: readonly TriageVerdict[]): InboxItem[] {
   const open = verdicts.filter(isOpenVerdict);
@@ -561,20 +466,7 @@ export function attachSuggestions(items: readonly InboxItem[], verdicts: readonl
     else list.push(v);
   }
   return items.map((item): InboxItem => {
-    if (item.kind === 'classifier') {
-      const matched: TriageVerdict[] = [];
-      const answers: Record<number, string> = {};
-      for (const q of item.raw) {
-        for (const v of byKindRef.get(`classifier:${String(q.id)}`) ?? []) {
-          matched.push(v);
-          answers[q.id] = v.value;
-        }
-      }
-      const s = suggestionOf(matched);
-      return s === undefined ? item : { ...item, suggestion: { ...s, answers } };
-    }
-    const id =
-      item.kind === 'lesson' || item.kind === 'advisor' || item.kind === 'retire' ? item.raw.id : undefined;
+    const id = item.kind === 'advisor' || item.kind === 'retire' ? item.raw.id : undefined;
     if (id === undefined) return item;
     const s = suggestionOf(byKindRef.get(`${item.kind}:${String(id)}`) ?? []);
     return s === undefined ? item : { ...item, suggestion: s };
@@ -636,15 +528,8 @@ export function suggestionButtonLabel(value: string): string {
 }
 
 /** What pressing `e` does when the agent left a (non-sample) suggestion. Null for an unknown value. */
-export function suggestionConsequence(item: InboxItem, value: string): string | null {
+export function suggestionConsequence(value: string): string | null {
   switch (value) {
-    case 'accept': {
-      if (item.kind !== 'lesson') return null;
-      const areas = item.raw.areaGlobs.length > 0 ? item.raw.areaGlobs.join(', ') : t`these areas`;
-      return t`Every future run touching ${areas} gets this sentence in its brief. We then watch whether those runs land closer to plan.`;
-    }
-    case 'not-useful':
-      return t`The candidate is closed as not useful. Nothing is added to any brief.`;
     case 'stop':
       return t`The lesson stops appearing in briefs. Its history stays.`;
     case 'keep':

@@ -6,7 +6,7 @@
 //   needs-you queue → a session or a phase asked for the operator
 //   sessions        → started, finished, failed, stopped, went quiet
 //   epics           → a phase run started or ended
-//   inbox           → a lesson, an Advisor finding, an agent change proposed
+//   inbox           → an Advisor finding, an agent change proposed
 //
 // A thing is told once. A session the queue already holds is its needs-you event,
 // and a phase run's session is its phase event: both would otherwise say the same
@@ -171,8 +171,6 @@ function phaseEvent(e: Epic, p: EpicPhase, project: ProjectLabel): FeedEvent | n
 function inboxTitle(item: InboxItem): string | null {
   const { title } = item;
   switch (item.kind) {
-    case 'lesson':
-      return t`Lesson proposed: ${title}`;
     case 'advisor':
       return t`Advisor noticed: ${title}`;
     case 'proposal':
@@ -182,8 +180,7 @@ function inboxTitle(item: InboxItem): string | null {
     case 'alert':
     case 'review':
       return title;
-    // Approvals are the needs-you queue's; the classifier's queue is a backlog of
-    // old sessions to label, nothing that happened today.
+    // Approvals are the needs-you queue's.
     default:
       return null;
   }

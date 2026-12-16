@@ -1,12 +1,12 @@
 // The Inbox's data: six existing fetchers, aggregated client-side (Canvas v3
 // D3 — there is no inbox endpoint). Promise.allSettled, so one failing source is a
-// "couldn't load <kind>" row, never a blank Inbox.
+// "couldn't load <kind>" row, never a blank Inbox. Lesson candidates and the
+// classifier's label queue are not fetched here: they are decided on Learning.
 //
-// Scope: under a project, approvals, advisor recommendations and the classifier
-// queue narrow (their APIs take a project; a classifier question is about one
-// session, so it belongs to that session's project; a plan review carries its
-// plan's project slug and is filtered by it). Lessons, proposals and
-// retirements are fleet-wide by nature and the page labels them so.
+// Scope: under a project, approvals and advisor recommendations narrow (their
+// APIs take a project; a plan review carries its plan's project slug and is
+// filtered by it). Proposals, retirements and alerts are fleet-wide by nature
+// and the page labels them so.
 //
 // Refetch: the shared WS stream (lib/ws.ts) on permission_* frames and
 // task_updated, debounced so a burst of frames is one refetch of six calls,
@@ -20,8 +20,7 @@ import {
   fetchRecommendations,
 } from '../../api';
 import { fetchAlerts } from '../../api/alerts';
-import { fetchLabelQueue } from '../../api/decisions';
-import { fetchLessons, fetchRetirements } from '../../api/lessons';
+import { fetchRetirements } from '../../api/lessons';
 import { fetchUnackedPlanReviews } from '../../api/reviews';
 import type { WSMessage } from '../../api/types';
 import { useLiveUpdates } from '../../lib/ws';
@@ -47,12 +46,7 @@ export interface InboxState {
 }
 
 /** Kinds that stay fleet-wide under a project scope. */
-export const FLEET_WIDE_KINDS: ReadonlySet<InboxKind> = new Set([
-  'lesson',
-  'proposal',
-  'retire',
-  'alert',
-]);
+export const FLEET_WIDE_KINDS: ReadonlySet<InboxKind> = new Set<InboxKind>(['proposal', 'retire', 'alert']);
 
 const REFETCH_DEBOUNCE_MS = 400;
 
@@ -61,12 +55,10 @@ function value<T>(r: PromiseSettledResult<T>): T | undefined {
 }
 
 async function loadSources(scope: string | null): Promise<{ src: InboxSources; errors: InboxKind[] }> {
-  const [approvals, lessons, recs, proposals, classifier, retirements, alerts, reviews] = await Promise.allSettled([
+  const [approvals, recs, proposals, retirements, alerts, reviews] = await Promise.allSettled([
     fetchApprovals('pending', scope),
-    fetchLessons('candidate'),
     scope === null ? fetchRecommendations('proposed') : fetchProjectRecommendations(scope, 'proposed'),
     fetchProposals('proposed,needs_target'),
-    fetchLabelQueue('all', scope),
     fetchRetirements(),
     fetchAlerts(),
     fetchUnackedPlanReviews(),
@@ -74,10 +66,8 @@ async function loadSources(scope: string | null): Promise<{ src: InboxSources; e
   const errors: InboxKind[] = [];
   const settled: [PromiseSettledResult<unknown>, InboxKind][] = [
     [approvals, 'approval'],
-    [lessons, 'lesson'],
     [recs, 'advisor'],
     [proposals, 'proposal'],
-    [classifier, 'classifier'],
     [retirements, 'retire'],
     [alerts, 'alert'],
     [reviews, 'review'],
@@ -86,10 +76,8 @@ async function loadSources(scope: string | null): Promise<{ src: InboxSources; e
   return {
     src: {
       approvals: value(approvals),
-      lessons: value(lessons),
       recommendations: value(recs)?.recommendations,
       proposals: value(proposals)?.proposals,
-      classifier: value(classifier),
       retirements: value(retirements),
       alerts: value(alerts),
       // A plan belongs to one project: under a project scope only its reviews show.

@@ -2,11 +2,13 @@
 //
 // The Inbox page (handoff §8). The claims:
 //
-//   1. It lists five kinds in their groups, and no approval: those block, and are
-//      decided in Needs you.
+//   1. It lists three kinds in their groups, and no approval: those block, and are
+//      decided in Needs you. No lesson candidate and no classifier question: those
+//      are decided on Learning, and the Inbox does not even fetch them (SC-1, SC-3).
 //   2. j / k move the selection.
 //   3. e runs the main action of the selected item, x the secondary one.
-//   4. ?tab=lessons opens that tab; ?tab=approvals goes to Needs you.
+//   4. ?tab=retire opens that tab; ?tab=approvals goes to Needs you, ?tab=lessons
+//      and ?tab=classifier go to Learning (scoped under /p/:slug).
 //   5. Each kind's detail has exactly ONE primary button.
 //   6. A failed source is a "couldn't load" row, not a blank Inbox.
 //   7. A decided item leaves the list, and an empty list says "All reviewed."
@@ -15,7 +17,7 @@
 // step). On its own: `npx vitest run src/pages/inbox`.
 
 import { act, cleanup, fireEvent, render, screen, within } from '../../test/render';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../api';
 import * as alerts from '../../api/alerts';
@@ -195,12 +197,21 @@ function defaultFetchers(): void {
   ]);
 }
 
+/** Where a hand-off landed: the path and the query string. */
+function Landed(): JSX.Element {
+  const loc = useLocation();
+  return <div data-testid="landed">{`${loc.pathname}${loc.search}`}</div>;
+}
+
 async function renderInbox(path = '/inbox'): Promise<void> {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/inbox" element={<Inbox />} />
+        <Route path="/p/:slug/inbox" element={<Inbox />} />
         <Route path="/needs-you" element={<div>needs you place</div>} />
+        <Route path="/learning" element={<Landed />} />
+        <Route path="/p/:slug/learning" element={<Landed />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -232,28 +243,32 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Inbox', () => {
-  it('lists five kinds in their groups, and no approval', async () => {
+  it('lists three kinds in their groups, and no approval, lesson candidate or classifier question (SC-1, SC-3)', async () => {
     await renderInbox();
     const list = rows();
-    expect(list).toHaveLength(5);
-    expect(list.map((r) => r.dataset.kind)).toEqual(['lesson', 'advisor', 'classifier', 'proposal', 'retire']);
-    expect(screen.getByText(/5 to review · nothing here blocks a session/)).toBeTruthy();
-    for (const word of ['lesson candidate', 'advisor noticed', 'check the classifier', 'agent change']) {
+    expect(list).toHaveLength(3);
+    expect(list.map((r) => r.dataset.kind)).toEqual(['advisor', 'proposal', 'retire']);
+    expect(screen.getByText(/3 to review · nothing here blocks a session/)).toBeTruthy();
+    for (const word of ['advisor noticed', 'agent change']) {
       expect(screen.getByText(word), word).toBeTruthy();
     }
     expect(screen.getByText('stop using a lesson?')).toBeTruthy();
+    expect(screen.queryByText('lesson candidate')).toBeNull();
+    expect(screen.queryByText('check the classifier')).toBeNull();
     expect(list.some((r) => r.textContent?.includes('Bash'))).toBe(false);
     expect(document.body.textContent).not.toContain('AskUserQuestion');
+    expect(lessons.fetchLessons).not.toHaveBeenCalled();
+    expect(decisions.fetchLabelQueue).not.toHaveBeenCalled();
   });
 
   it('moves the selection with j and k', async () => {
     await renderInbox();
-    expect(selectedRow().dataset.kind).toBe('lesson');
-    fireEvent.keyDown(window, { key: 'j' });
     expect(selectedRow().dataset.kind).toBe('advisor');
+    fireEvent.keyDown(window, { key: 'j' });
+    expect(selectedRow().dataset.kind).toBe('proposal');
     fireEvent.keyDown(window, { key: 'j' });
     fireEvent.keyDown(window, { key: 'k' });
-    expect(selectedRow().dataset.kind).toBe('advisor');
+    expect(selectedRow().dataset.kind).toBe('proposal');
   });
 
   it('e runs the main action and x the secondary one', async () => {
@@ -261,25 +276,13 @@ describe('Inbox', () => {
     await act(async () => {
       fireEvent.keyDown(window, { key: 'e' });
     });
-    expect(lessons.acceptLesson).toHaveBeenCalledWith(5);
+    expect(api.patchRecommendation).toHaveBeenCalledWith(6, 'accepted');
     cleanup();
     await renderInbox();
     await act(async () => {
       fireEvent.keyDown(window, { key: 'x' });
     });
-    expect(lessons.dismissLesson).toHaveBeenCalledWith(5, 'not useful');
-  });
-
-  it('x skips a classifier question: there is no wrong answer to send', async () => {
-    await renderInbox('/inbox');
-    const row = rows().find((r) => r.dataset.kind === 'classifier') as HTMLElement;
-    fireEvent.click(row.firstElementChild as HTMLElement);
-    expect(selectedRow().dataset.kind).toBe('classifier');
-    await act(async () => {
-      fireEvent.keyDown(window, { key: 'x' });
-    });
-    expect(selectedRow().dataset.kind).toBe('proposal');
-    expect(decisions.postGroundTruth).not.toHaveBeenCalled();
+    expect(api.patchRecommendation).toHaveBeenCalledWith(6, 'dismissed');
   });
 
   it('?tab=retire opens that tab: its rows alone, under no group head', async () => {
@@ -290,18 +293,18 @@ describe('Inbox', () => {
   });
 
   it('all shows three rows of a group, then a way into its tab', async () => {
-    const real = vi.mocked(lessons.fetchLessons).getMockImplementation();
+    const real = vi.mocked(lessons.fetchRetirements).getMockImplementation();
     const [first] = (await real?.()) ?? [];
-    vi.mocked(lessons.fetchLessons).mockImplementation(
+    vi.mocked(lessons.fetchRetirements).mockImplementation(
       async () => [1, 2, 3, 4, 5].map((id) => ({ ...first, id, title: `lesson ${String(id)}` })) as never,
     );
     await renderInbox('/inbox');
-    expect(rows().filter((r) => r.dataset.kind === 'lesson')).toHaveLength(3);
+    expect(rows().filter((r) => r.dataset.kind === 'retire')).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: '+ 2 more →' }));
     expect(rows()).toHaveLength(5);
-    expect(rows().every((r) => r.dataset.kind === 'lesson')).toBe(true);
-    expect(screen.getByRole('tab', { name: /^lessons/ }).getAttribute('aria-selected')).toBe('true');
-    vi.mocked(lessons.fetchLessons).mockImplementation(real as never);
+    expect(rows().every((r) => r.dataset.kind === 'retire')).toBe(true);
+    expect(screen.getByRole('tab', { name: /^retire a lesson/ }).getAttribute('aria-selected')).toBe('true');
+    vi.mocked(lessons.fetchRetirements).mockImplementation(real as never);
   });
 
   it('shows all, the kinds with something waiting, and handled by agent', async () => {
@@ -323,6 +326,21 @@ describe('Inbox', () => {
     expect(screen.getByText('needs you place')).toBeTruthy();
   });
 
+  it('?tab=classifier and ?tab=lessons go to Learning, where they are decided', async () => {
+    await renderInbox('/inbox?tab=classifier');
+    expect(screen.getByTestId('landed').textContent).toBe('/learning?tab=classifier');
+    cleanup();
+    await renderInbox('/inbox?tab=lessons');
+    expect(screen.getByTestId('landed').textContent).toBe('/learning?tab=lessons');
+    cleanup();
+    await renderInbox('/p/shop/inbox?tab=classifier');
+    expect(screen.getByTestId('landed').textContent).toBe('/p/shop/learning?tab=classifier');
+    cleanup();
+    await renderInbox('/p/shop/inbox?tab=lessons');
+    expect(screen.getByTestId('landed').textContent).toBe('/p/shop/learning?tab=lessons');
+    expect(rows()).toHaveLength(0);
+  });
+
   it('heads the detail with the band: the eyebrow and title in it, the rest under it', async () => {
     await renderInbox();
     const article = screen.getByRole('article');
@@ -335,7 +353,7 @@ describe('Inbox', () => {
 
   it('has one primary per kind, and no triage banner', async () => {
     await renderInbox();
-    for (const kind of ['lesson', 'advisor', 'classifier', 'proposal', 'retire']) {
+    for (const kind of ['advisor', 'proposal', 'retire']) {
       expect(selectedRow().dataset.kind).toBe(kind);
       expect(primaries(), kind).toHaveLength(1);
       fireEvent.keyDown(window, { key: 'j' });
@@ -344,15 +362,11 @@ describe('Inbox', () => {
   });
 
   it('says All reviewed. when nothing is left, an open approval included', async () => {
-    const realLessons = vi.mocked(lessons.fetchLessons).getMockImplementation();
     const realRetirements = vi.mocked(lessons.fetchRetirements).getMockImplementation();
-    vi.mocked(lessons.fetchLessons).mockImplementation(async () => []);
     vi.mocked(lessons.fetchRetirements).mockImplementation(async () => []);
     vi.mocked(api.fetchRecommendations).mockResolvedValue({ recommendations: [] } as never);
     vi.mocked(api.fetchProposals).mockResolvedValue({ proposals: [] } as never);
-    vi.mocked(decisions.fetchLabelQueue).mockResolvedValue([]);
     await renderInbox();
-    vi.mocked(lessons.fetchLessons).mockImplementation(realLessons as never);
     vi.mocked(lessons.fetchRetirements).mockImplementation(realRetirements as never);
     expect(rows()).toHaveLength(0);
     expect(screen.getAllByText('All reviewed.').length).toBeGreaterThan(0);
@@ -362,7 +376,7 @@ describe('Inbox', () => {
     vi.mocked(api.fetchProposals).mockRejectedValue(new Error('boom'));
     await renderInbox();
     expect(screen.getByRole('alert').textContent).toContain("couldn't load agent changes");
-    expect(rows()).toHaveLength(4);
+    expect(rows()).toHaveLength(2);
   });
 
   it('puts a paused account first, and e probes and resumes it', async () => {
@@ -382,7 +396,7 @@ describe('Inbox', () => {
     ]);
     await renderInbox();
     const list = rows();
-    expect(list).toHaveLength(6);
+    expect(list).toHaveLength(4);
     expect(list[0]?.textContent).toContain('Account work is paused');
     expect(selectedRow().textContent).toContain('Account work is paused');
     expect(primaries()).toHaveLength(1);
@@ -477,12 +491,12 @@ describe('Inbox', () => {
       return {
         id: 1,
         runId: 7,
-        kind: 'lesson',
+        kind: 'advisor',
         class: '',
-        ref: '5',
+        ref: '6',
         itemKey: '',
-        title: 'Run the fixture generator first',
-        value: 'accept',
+        title: 'implementation-agent fails 3× the fleet',
+        value: 'track',
         reason: 'Seen in three runs.',
         payload: null,
         prior: null,
@@ -500,44 +514,31 @@ describe('Inbox', () => {
       );
     }
 
-    async function openLesson(): Promise<void> {
-      await renderInbox('/inbox?tab=lessons');
+    async function openAdvisor(): Promise<void> {
+      await renderInbox('/inbox?tab=advisor');
     }
 
-    it('shows the reasoning on a suggested lesson; e accepts the verdict, x still dismisses manually', async () => {
+    it('shows the reasoning on a suggested advisor item; e accepts the verdict, x still dismisses manually', async () => {
       serve({ suggested: [verdict({ id: 41 })] });
-      await openLesson();
-      expect(screen.getByText('agent suggests: accept')).toBeTruthy();
-      expect(selectedRow().textContent).toContain('agent: accept');
+      await openAdvisor();
+      expect(screen.getByText('agent suggests: track this')).toBeTruthy();
+      expect(selectedRow().textContent).toContain('agent: track this');
       expect(screen.getByText('Seen in three runs.')).toBeTruthy();
-      expect(screen.getByRole('button', { name: /^accept · agent's suggestion/ })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^track this · agent's suggestion/ })).toBeTruthy();
       expect(screen.getByText('if you press e')).toBeTruthy();
-      expect(screen.getByText(/Every future run touching/)).toBeTruthy();
+      expect(screen.getByText(/We snapshot today's number as the baseline and tell you/)).toBeTruthy();
       expect(primaries()).toHaveLength(1);
       await act(async () => {
         fireEvent.keyDown(window, { key: 'e' });
       });
       expect(triage.acceptTriageVerdict).toHaveBeenCalledWith(41);
-      expect(lessons.acceptLesson).not.toHaveBeenCalled();
+      expect(api.patchRecommendation).not.toHaveBeenCalled();
       cleanup();
-      await openLesson();
+      await openAdvisor();
       await act(async () => {
         fireEvent.keyDown(window, { key: 'x' });
       });
-      expect(lessons.dismissLesson).toHaveBeenCalledWith(5, 'not useful');
-    });
-
-    it('a not-useful suggestion: the button, the box and e all say not useful', async () => {
-      serve({ suggested: [verdict({ id: 42, value: 'not-useful' })] });
-      await openLesson();
-      expect(screen.getByRole('button', { name: /mark not useful/ })).toBeTruthy();
-      expect(screen.getByText('The candidate is closed as not useful. Nothing is added to any brief.')).toBeTruthy();
-      expect(screen.queryByText(/Every future run touching/)).toBeNull();
-      expect(screen.getByText(/e mark not useful/)).toBeTruthy();
-      await act(async () => {
-        fireEvent.keyDown(window, { key: 'e' });
-      });
-      expect(triage.acceptTriageVerdict).toHaveBeenCalledWith(42);
+      expect(api.patchRecommendation).toHaveBeenCalledWith(6, 'dismissed');
     });
 
     it('keep, dismiss and fix-card suggestions each describe their own action', async () => {
@@ -567,24 +568,6 @@ describe('Inbox', () => {
     });
 
 
-    it('answering a sampled classifier question reloads the triage state', async () => {
-      serve({ sample: [verdict({ id: 51, kind: 'classifier', ref: '9', value: 'bugfix', state: 'sample' })] });
-      vi.mocked(triage.fetchTriageAudit).mockResolvedValue({ answered: 10, agree: 9, byQuestion: [] });
-      await renderInbox('/inbox?tab=classifier');
-      expect(screen.getByText('agent matched you on 9 of 10')).toBeTruthy();
-      const before = vi.mocked(triage.fetchTriageAudit).mock.calls.length;
-      vi.mocked(triage.fetchTriageAudit).mockResolvedValue({ answered: 11, agree: 10, byQuestion: [] });
-      await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'feature' }));
-      });
-      await act(async () => {
-        await Promise.resolve();
-        await Promise.resolve();
-      });
-      expect(vi.mocked(triage.fetchTriageAudit).mock.calls.length).toBeGreaterThan(before);
-      expect(screen.queryByText('agent matched you on 9 of 10')).toBeNull();
-    });
-
     it('undo in the handled list reloads the Inbox items as well as the triage lists', async () => {
       serve({ applied: [verdict({ id: 62, state: 'applied', title: 'Dup lesson', value: 'dismiss' })] });
       await renderInbox('/inbox?tab=handled');
@@ -602,29 +585,15 @@ describe('Inbox', () => {
     });
 
     it('an item without a suggestion behaves as before', async () => {
-      await openLesson();
+      await openAdvisor();
       expect(screen.queryByText(/agent suggests/)).toBeNull();
-      expect(screen.getByText('if you accept')).toBeTruthy();
+      expect(screen.getByText('if you track')).toBeTruthy();
       expect(screen.queryByText('if you press e')).toBeNull();
       expect(screen.getByText('e accept')).toBeTruthy();
       await act(async () => {
         fireEvent.keyDown(window, { key: 'e' });
       });
-      expect(lessons.acceptLesson).toHaveBeenCalledWith(5);
-      expect(triage.acceptTriageVerdict).not.toHaveBeenCalled();
-    });
-
-    it('marks the agent label on a sampled classifier item; e posts the local answers', async () => {
-      serve({ sample: [verdict({ id: 51, kind: 'classifier', ref: '9', value: 'bugfix', state: 'sample' })] });
-      vi.mocked(triage.fetchTriageAudit).mockResolvedValue({ answered: 10, agree: 9, byQuestion: [] });
-      await renderInbox('/inbox?tab=classifier');
-      expect(screen.getByRole('button', { name: /bugfix.*agent says/ })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'feature' })).toBeTruthy();
-      expect(screen.getByText('agent matched you on 9 of 10')).toBeTruthy();
-      await act(async () => {
-        fireEvent.keyDown(window, { key: 'e' });
-      });
-      expect(decisions.postGroundTruth).toHaveBeenCalledWith(9, 'feature');
+      expect(api.patchRecommendation).toHaveBeenCalledWith(6, 'accepted');
       expect(triage.acceptTriageVerdict).not.toHaveBeenCalled();
     });
 

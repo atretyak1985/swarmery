@@ -5,7 +5,8 @@
 //   1. With no data the loop still renders five stages, each teaching what
 //      will appear (no "0 · n/a"), and the old deck is open under "Today in
 //      detail" until folded.
-//   2. A blocked session turns Run the accent and a lesson candidate turns Learn;
+//   2. A blocked session turns Run the accent and a lesson that may have stopped
+//      helping turns Learn (lesson candidates left the Inbox for Learning);
 //      Waiting on you shows at most four rows and "Needs you · N →"; Live now
 //      lists the running session; the feed links a row to its entity.
 //   3. /p/:slug renders the same page in that scope, and the week's spend reads
@@ -133,6 +134,23 @@ function mockData(opts: { approvals: number; lessons: number; sessions: unknown[
   );
   vi.mocked(lessons.fetchLessons).mockResolvedValue(
     Array.from({ length: opts.lessons }, (_, i) => lesson(i + 1)) as never,
+  );
+  vi.mocked(lessons.fetchRetirements).mockResolvedValue(
+    Array.from({ length: opts.lessons }, (_, i) => ({
+      id: i + 1,
+      lessonId: i + 1,
+      title: `Lesson ${String(i + 1)}`,
+      guidance: 'Run it.',
+      areaGlobs: [],
+      reason: 'ineffective',
+      detail: 'no measured drop',
+      evidence: {},
+      state: 'proposed',
+      proposedAt: iso(-3600),
+      decidedAt: null,
+      autoRetireAt: null,
+      effectiveness: null,
+    })) as never,
   );
   vi.mocked(api.fetchEpics).mockResolvedValue([]);
   vi.mocked(api.fetchSessions).mockResolvedValue({ sessions: opts.sessions, nextCursor: null } as never);
