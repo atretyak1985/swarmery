@@ -26,12 +26,13 @@ function place(id: PlaceId) {
 
 describe('nav model', () => {
   // SC-7: the Inbox is no longer a place; what it held lives in Needs you.
-  it('defines exactly the ten places, grouped main / improve / bottom [SC-7]', () => {
+  it('defines exactly the eleven places, grouped main / improve / bottom [SC-7]', () => {
     expect(PLACES.map((p) => p.id)).toEqual([
       'today',
       'needs-you',
       'sessions',
       'plans',
+      'code',
       'health',
       'learning',
       'knowledge',
@@ -39,10 +40,10 @@ describe('nav model', () => {
       'system',
       'settings',
     ]);
-    expect(placesIn('main').map((p) => p.label)).toEqual(['Today', 'Needs you', 'Sessions', 'Plans']);
+    expect(placesIn('main').map((p) => p.label)).toEqual(['Today', 'Needs you', 'Sessions', 'Plans', 'Code']);
     expect(placesIn('improve').map((p) => p.label)).toEqual(['Health', 'Learning', 'Knowledge']);
     expect(placesIn('bottom').map((p) => p.label)).toEqual(['Docs', 'System', 'Settings']);
-    expect(PLACES.filter((p) => p.projectOnly).map((p) => p.id)).toEqual(['plans', 'knowledge']);
+    expect(PLACES.filter((p) => p.projectOnly).map((p) => p.id)).toEqual(['plans', 'code', 'knowledge']);
   });
 
   it('builds hrefs per scope', () => {
@@ -51,6 +52,7 @@ describe('nav model', () => {
       ['needs-you', '/needs-you', '/p/shop/needs-you'],
       ['sessions', '/sessions', '/p/shop/sessions'],
       ['plans', '/projects', '/p/shop/plans'],
+      ['code', '/projects', '/p/shop/code'],
       ['health', '/health', '/p/shop/health'],
       ['learning', '/learning', '/p/shop/learning'],
       ['knowledge', '/projects', '/p/shop/knowledge'],
@@ -68,6 +70,7 @@ describe('nav model', () => {
   it('resolves project-only places through the last project under All projects', () => {
     expect(resolvePlaceHref(place('plans'), null, 'shop')).toBe('/p/shop/plans');
     expect(resolvePlaceHref(place('knowledge'), null, 'shop')).toBe('/p/shop/knowledge');
+    expect(resolvePlaceHref(place('code'), null, 'shop')).toBe('/p/shop/code');
     expect(resolvePlaceHref(place('plans'), null, null)).toBe('/projects');
     // In a project, the last project is irrelevant.
     expect(resolvePlaceHref(place('plans'), 'cart', 'shop')).toBe('/p/cart/plans');
@@ -107,6 +110,11 @@ describe('nav coverage of src/main.tsx', () => {
     }
   });
 
+  it('routes the Code place under /p/:slug as a fill route', () => {
+    const source = readFileSync(fileURLToPath(new URL('../main.tsx', import.meta.url)), 'utf8');
+    expect(source).toMatch(/\{ path: 'code', element: ws\(<CodePlace \/>\), handle: \{ fill: true \} \}/);
+  });
+
   it('maps absorbed pages onto their place', () => {
     const cases: [string, PlaceId][] = [
       ['/retro', 'health'],
@@ -115,6 +123,7 @@ describe('nav coverage of src/main.tsx', () => {
       ['/p/shop/playbooks', 'plans'],
       ['/p/shop/planning', 'plans'],
       ['/p/shop/serena', 'knowledge'],
+      ['/p/shop/code', 'code'],
       ['/docs/guide', 'docs'],
       ['/routines', 'system'],
       ['/agents/7', 'system'],

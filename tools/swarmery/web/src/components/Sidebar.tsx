@@ -14,7 +14,7 @@
 // that state). What can wait carries no badge: it sits below Needs you's queue. Sessions shows a live dot while it has no badge.
 //
 // The sidebar also owns the global keyboard: ⌘K / Ctrl+K and the palette it
-// opens, 1–4, t and the panel keys [ ] \, so they work the same in both shells. The
+// opens, 1–5, t and the panel keys [ ] \, so they work the same in both shells. The
 // palette renders OUTSIDE the <nav>: the rail is display:none below `desk`, and a
 // fixed overlay inside a hidden parent would never paint.
 //

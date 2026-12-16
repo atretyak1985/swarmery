@@ -1,4 +1,4 @@
-// The single navigation model (Canvas v3, artboards 2a/2b): eleven places in one
+// The single navigation model (Canvas v3, artboards 2a/2b): twelve places in one
 // sidebar, shared by the fleet shell (App.tsx), the project shell
 // (workspace/ProjectWorkspaceLayout.tsx) and both mobile navs. It replaces the
 // two per-shell nav arrays and the Sessions/Projects mode toggle.
@@ -20,6 +20,7 @@
 // reply, recent failures (GET /api/needs-you), with what can wait below them.
 // The Inbox is no longer a place: its old paths redirect into Needs you or
 // Learning (pages/canwait/InboxRedirect), and Needs you claims them.
+// Code (/p/:slug/code) browses the project's checkout and its agents' worktrees.
 
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
@@ -30,6 +31,7 @@ export type PlaceId =
   | 'needs-you'
   | 'sessions'
   | 'plans'
+  | 'code'
   | 'health'
   | 'learning'
   | 'knowledge'
@@ -99,6 +101,8 @@ const DEFS: readonly PlaceDef[] = [
     path: 'plans',
     segments: ['planning', 'plans', 'board', 'playbooks'],
   },
+  // The project's source tree (checkout + agent worktrees), read-only.
+  { id: 'code', label: msg`Code`, section: 'main', projectOnly: true, path: 'code', segments: ['code'] },
   { id: 'health', label: msg`Health`, section: 'improve', projectOnly: false, path: 'health', segments: ['health', 'analytics', 'retro'] },
   {
     id: 'learning',

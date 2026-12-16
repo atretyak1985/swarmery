@@ -9,7 +9,7 @@
 //      project list when none was ever opened.
 //   3. Sessions shows a live dot while a session is live and nothing needs you.
 //   4. ⌘K / Ctrl+K opens the command palette (the sidebar owns the listener).
-//   5. 1–4 go to the main places (2 is Needs you), t flips the theme, and neither
+//   5. 1–5 go to the main places (2 is Needs you), t flips the theme, and neither
 //      fires in a field.
 //   6. useSidebarSignals feeds Needs you = the queue's undismissed count, Sessions
 //      = the distinct sessions held up in that queue; it no longer loads what can
@@ -237,16 +237,15 @@ describe('Sidebar', () => {
     expect(screen.getByRole('dialog', { name: 'command palette' })).toBeTruthy();
   });
 
-  it('goes to the four main places on 1–4, in the design order [SC-7]', () => {
+  it('goes to the five main places on 1–5, in the design order [SC-7]', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
     const where = (): string | null => screen.getByRole('status', { name: 'where' }).textContent;
     const expected: [string, string][] = [
       ['2', '/p/shop/needs-you'],
       ['3', '/p/shop/sessions'],
       ['4', '/p/shop/plans'],
+      ['5', '/p/shop/code'],
       ['1', '/p/shop'],
-      // 5 has no main place any more: it goes nowhere.
-      ['5', '/p/shop'],
     ];
     for (const [key, path] of expected) {
       fireEvent.keyDown(window, { key });
@@ -264,7 +263,7 @@ describe('Sidebar', () => {
     expect(document.documentElement.dataset.mode).toBe(before);
   });
 
-  it('leaves 1–4 and t alone while typing in a field', () => {
+  it('leaves 1–5 and t alone while typing in a field', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
     const before = document.documentElement.dataset.mode;
     const field = document.body.appendChild(document.createElement('input'));

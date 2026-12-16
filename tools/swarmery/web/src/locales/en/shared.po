@@ -1394,6 +1394,11 @@ msgstr "Closed after 4 hours with no activity."
 msgid "closed with no change needed — card moved to done"
 msgstr "closed with no change needed — card moved to done"
 
+#: src/components/CommandPalette.tsx
+#: src/lib/nav.ts
+msgid "Code"
+msgstr "Code"
+
 #: src/components/VcsProviderAsk.tsx
 msgid "Code host"
 msgstr "Code host"
@@ -4666,6 +4671,10 @@ msgstr "something broke"
 #: src/workspace/task/TaskBrief.tsx
 msgid "source"
 msgstr "source"
+
+#: src/api/source.ts
+msgid "source request failed: {status}"
+msgstr "source request failed: {status}"
 
 #: src/workspace/boardModel.ts
 msgid "spawned by verification to repair {externalId}"

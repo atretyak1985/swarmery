@@ -1394,6 +1394,11 @@ msgstr "Закрито після 4 годин без активності."
 msgid "closed with no change needed — card moved to done"
 msgstr "закрито без змін — картку перенесено в «Готово»"
 
+#: src/components/CommandPalette.tsx
+#: src/lib/nav.ts
+msgid "Code"
+msgstr "Код"
+
 #: src/components/VcsProviderAsk.tsx
 msgid "Code host"
 msgstr "Хостинг коду"
@@ -4666,6 +4671,10 @@ msgstr "щось зламалось"
 #: src/workspace/task/TaskBrief.tsx
 msgid "source"
 msgstr "джерело"
+
+#: src/api/source.ts
+msgid "source request failed: {status}"
+msgstr "запит до джерел не вдався: {status}"
 
 #: src/workspace/boardModel.ts
 msgid "spawned by verification to repair {externalId}"

@@ -66,6 +66,7 @@ const NAV_ENTRIES: NavEntry[] = [
  * Playbooks are off the sidebar on purpose, so this is their way in (D-3). */
 const PROJECT_NAV_ENTRIES: NavEntry[] = [
   { label: msg`Plans`, to: 'plans' },
+  { label: msg`Code`, to: 'code' },
   { label: msg`Knowledge`, to: 'knowledge' },
   { label: msg`Board`, to: 'board' },
   { label: msg`Playbooks`, to: 'playbooks' },
