@@ -175,15 +175,15 @@ describe('buildFeed', () => {
     expect(events[1]?.summary).toBe('orders-api · feat/x');
   });
 
-  it('turns proposals into events on their Inbox tab and leaves approvals and the classifier out', () => {
+  it('turns proposals into events on their Inbox tab and leaves approvals out', () => {
     const item = (kind: InboxItem['kind']): InboxItem =>
       ({ key: `${kind}:1`, kind, title: 'Dry-run migrations', context: 'from 3 off-plan runs', ageIso: iso(3) }) as InboxItem;
-    const events = buildFeed(inputs({ inbox: [item('lesson'), item('approval'), item('classifier')] }));
+    const events = buildFeed(inputs({ inbox: [item('advisor'), item('approval')] }));
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
-      title: 'Lesson proposed: Dry-run migrations',
+      title: 'Advisor noticed: Dry-run migrations',
       summary: 'from 3 off-plan runs',
-      to: '/inbox?tab=lessons',
+      to: '/inbox?tab=advisor',
     });
   });
 });

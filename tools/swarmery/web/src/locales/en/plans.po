@@ -70,6 +70,10 @@ msgstr "({before} before)"
 msgid "({offCount} not in the plan)"
 msgstr "({offCount} not in the plan)"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "(exit {verifyFailedExitCode})"
+msgstr "(exit {verifyFailedExitCode})"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "(no kind)"
 msgstr "(no kind)"
@@ -573,6 +577,10 @@ msgstr "a small"
 #: src/pages/plans/TddVerdict.tsx
 msgid "a test that existed before the run was deleted or weakened"
 msgstr "a test that existed before the run was deleted or weakened"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "a verification of this phase is still running"
+msgstr "a verification of this phase is still running"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
@@ -1200,9 +1208,18 @@ msgstr "covered by phase {phase} — {name}"
 msgid "Create"
 msgstr "Create"
 
+#: src/pages/plans/CreateFollowUpPanel.tsx
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Create follow-up phase"
+msgstr "Create follow-up phase"
+
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "created {created}"
 msgstr "created {created}"
+
+#: src/pages/plans/CreateFollowUpPanel.tsx
+msgid "creating…"
+msgstr "creating…"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
@@ -1219,6 +1236,7 @@ msgstr "Criteria"
 msgid "criteria to untick"
 msgstr "criteria to untick"
 
+#: src/pages/plans/CreateFollowUpPanel.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "criteria…"
 msgstr "criteria…"
@@ -1631,6 +1649,10 @@ msgstr "Failed"
 msgid "failed to load {path}: {reason}"
 msgstr "failed to load {path}: {reason}"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "failed:"
+msgstr "failed:"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "far off plan"
 msgstr "far off plan"
@@ -1686,6 +1708,10 @@ msgstr "fixable — the next run on this branch can put it right"
 #: src/pages/plans/graderInputs.ts
 msgid "Focus hint"
 msgstr "Focus hint"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "follow-up"
+msgstr "follow-up"
 
 #: src/pages/planning/RefineModal.tsx
 msgid "For example: add a phased rollout, cover disaster recovery, and ask about migration risks."
@@ -2101,6 +2127,10 @@ msgid "merged"
 msgstr "merged"
 
 #: src/pages/plans/phaseStateCopy.ts
+msgid "Merged — verification is still running"
+msgstr "Merged — verification is still running"
+
+#: src/pages/plans/phaseStateCopy.ts
 msgid "Merged (checked automatically)"
 msgstr "Merged (checked automatically)"
 
@@ -2111,6 +2141,18 @@ msgstr "merged {mergedAgo}"
 #: src/pages/plans/PhaseCard.tsx
 msgid "merged {mergedAt}"
 msgstr "merged {mergedAt}"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "merged before verdict"
+msgstr "merged before verdict"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Merged before verification could confirm the work"
+msgstr "Merged before verification could confirm the work"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Merged, but verification came back FAIL"
+msgstr "Merged, but verification came back FAIL"
 
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "missed"
@@ -2580,6 +2622,11 @@ msgstr "open the live run →"
 msgid "open the question →"
 msgstr "open the question →"
 
+#. placeholder {0}: done.join(', ')
+#: src/pages/plans/CreateFollowUpPanel.tsx
+msgid "Opened the follow-up phase for: {0}."
+msgstr "Opened the follow-up phase for: {0}."
+
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "Opening…"
 msgstr "Opening…"
@@ -2632,6 +2679,10 @@ msgstr "over 4 h"
 #: src/pages/plans/SpecTraceChip.tsx
 msgid "partial"
 msgstr "partial"
+
+#: src/pages/plans/AllowPathsField.tsx
+msgid "paths to open"
+msgstr "paths to open"
 
 #: src/pages/plans/TddVerdict.tsx
 msgid "pattern"
@@ -3663,6 +3714,7 @@ msgstr "Skip the phase"
 msgid "Skip them too"
 msgstr "Skip them too"
 
+#: src/pages/plans/phaseLedgerModel.ts
 #: src/pages/plans/phaseStateCopy.ts
 msgid "skipped"
 msgstr "skipped"
@@ -4223,6 +4275,10 @@ msgstr "the run’s diff was not measured"
 msgid "the run's diff, verdict and landing controls"
 msgstr "the run's diff, verdict and landing controls"
 
+#: src/pages/plans/AllowPathsField.tsx
+msgid "The stop named no file. Paths or globs to open (each under a protected glob):"
+msgstr "The stop named no file. Paths or globs to open (each under a protected glob):"
+
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "The stop was already answered elsewhere — the phase state has been re-read."
 msgstr "The stop was already answered elsewhere — the phase state has been re-read."
@@ -4595,6 +4651,10 @@ msgstr "why the phase is skipped"
 msgid "why the plan no longer needs it (required)"
 msgstr "why the plan no longer needs it (required)"
 
+#: src/pages/plans/CreateFollowUpPanel.tsx
+msgid "Why this needs a follow-up (optional)"
+msgstr "Why this needs a follow-up (optional)"
+
 #: src/pages/planning/RevisionReview.tsx
 msgid "Why this proposal does not fit…"
 msgstr "Why this proposal does not fit…"
@@ -4689,11 +4749,3 @@ msgstr "Your refinement"
 #: src/pages/planning/HistoryDrawer.tsx
 msgid "Your response"
 msgstr "Your response"
-
-#: src/pages/plans/AllowPathsField.tsx
-msgid "The stop named no file. Paths or globs to open (each under a protected glob):"
-msgstr "The stop named no file. Paths or globs to open (each under a protected glob):"
-
-#: src/pages/plans/AllowPathsField.tsx
-msgid "paths to open"
-msgstr "paths to open"

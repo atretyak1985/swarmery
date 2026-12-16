@@ -5,7 +5,8 @@
 // the detail; j/k move, e is the primary, x the secondary, and an item leaves once
 // it is decided. The tab is `?tab=`, so old links land on it. Approvals and
 // questions are decided in Needs you (`?tab=approvals` goes there); rules and
-// history stay at approvals/manage.
+// history stay at approvals/manage. Lesson candidates and the classifier's label
+// queue live on Learning (`?tab=lessons` / `?tab=classifier` go there).
 //
 // The triage banner is gone (handoff §11): the agent only proposes here, as an
 // `agent: <value>` tag on the row and a suggestion in the detail. What it closed on
@@ -49,10 +50,8 @@ const handledKey = (v: TriageVerdict): string => `handled:${String(v.id)}`;
 /** A group's label takes its kind's colour, as the row's dot does. */
 const GROUP_TONE: Record<InboxKind, GroupTone> = {
   approval: 'amber',
-  lesson: 'purple',
   advisor: 'blue',
   proposal: 'default',
-  classifier: 'green',
   retire: 'red',
   alert: 'red',
   review: 'amber',
@@ -95,12 +94,20 @@ function MoreRow({ more, onClick }: { more: number; onClick: () => void }): JSX.
   );
 }
 
+/** Old Inbox tabs that now live in another place, by `?tab=`: path and tab there. */
+const HANDED_OFF: Readonly<Record<string, string>> = {
+  approvals: 'needs-you?tab=approvals',
+  lessons: 'learning?tab=lessons',
+  classifier: 'learning?tab=classifier',
+};
+
 export function Inbox(): JSX.Element {
   const { slug } = useParams<{ slug?: string }>();
   const [params] = useSearchParams();
   const tab = params.get('tab');
-  if (tab === 'approvals') {
-    const to = slug === undefined ? '/needs-you?tab=approvals' : `/p/${slug}/needs-you?tab=approvals`;
+  const handedOff = tab === null ? undefined : HANDED_OFF[tab];
+  if (handedOff !== undefined) {
+    const to = slug === undefined ? `/${handedOff}` : `/p/${slug}/${handedOff}`;
     return <Navigate to={to} replace />;
   }
   return <InboxPlace scope={slug ?? null} tab={tab} />;
@@ -190,8 +197,6 @@ function InboxPlace({ scope, tab }: { scope: string | null; tab: string | null }
       .finally(() => setBusy(false));
   };
 
-  const skip = (item: InboxItem): void => select(neighbour(item) ?? item.key);
-
   const primaryHint = onHandled
     ? t`undo`
     : selected?.suggestion !== undefined && !selected.suggestion.sample
@@ -202,11 +207,7 @@ function InboxPlace({ scope, tab }: { scope: string | null; tab: string | null }
           ? t`approve`
           : t`accept`;
   const secondaryHint =
-    selected === undefined || selected.kind === 'review' || selected.kind === 'alert'
-      ? undefined
-      : selected.kind === 'classifier'
-        ? t`skip`
-        : t`dismiss`;
+    selected === undefined || selected.kind === 'review' || selected.kind === 'alert' ? undefined : t`dismiss`;
   const openCount = String(open.length);
   const handledCount = String(triage.handled.length);
   const counts = tabCounts(open, triage.handled.length);
@@ -278,7 +279,6 @@ function InboxPlace({ scope, tab }: { scope: string | null; tab: string | null }
               if (selected === undefined) return;
               const a = denyAction(selected);
               if (a !== null) run(selected, a);
-              else if (selected.kind === 'classifier') skip(selected);
             },
           }}
           primaryHint={primaryHint}
@@ -363,9 +363,7 @@ function InboxPlace({ scope, tab }: { scope: string | null; tab: string | null }
               busy={busy}
               error={actionError}
               onAct={(a) => run(selected, a)}
-              onSkip={() => skip(selected)}
               now={now}
-              audit={triage.audit}
             />
           ) : (
             !loading &&
@@ -376,8 +374,8 @@ function InboxPlace({ scope, tab }: { scope: string | null; tab: string | null }
                 </div>
                 <div className="mt-1.5 max-w-[42ch] text-[12.5px] leading-[1.55]">
                   <Trans>
-                    New items land here after runs are measured: lesson candidates, Advisor findings, classifier checks,
-                    agent changes.
+                    New items land here after runs are measured: Advisor findings, agent changes, lessons that may
+                    have stopped helping, plan reviews.
                   </Trans>
                 </div>
               </div>

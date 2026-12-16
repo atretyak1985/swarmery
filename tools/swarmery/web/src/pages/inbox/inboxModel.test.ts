@@ -1,21 +1,22 @@
 // @vitest-environment jsdom
 //
 // The Inbox model (Canvas v3 phase 3): every source normalises, urgent
-// approvals sort first by expiry, the rest oldest-first, classifier questions
-// group per session, tabs filter and count.
+// approvals sort first by expiry, the rest oldest-first, tabs filter and count.
+// Classifier questions grouping per session moved with the label queue to
+// learning/classifierQueueModel.test.ts; lesson candidates are not an Inbox kind.
 //
 // Runs with the rest of the web suite: `npm test` (vitest, also a swarmery-ci
 // step). On its own: `npx vitest run src/pages/inbox/inboxModel.test.ts`.
 
 import { describe, expect, it } from 'vitest';
 import type { Alert } from '../../api/alerts';
-import type { QueueItem } from '../../api/decisions';
-import type { Lesson, RetirementProposal } from '../../api/lessons';
+import type { RetirementProposal } from '../../api/lessons';
 import type { AgentChangeProposal, PermissionRequest, Recommendation } from '../../api/types';
 import type { TriageVerdict } from '../../api/triage';
 import {
   AGENT_KINDS,
   AGENT_WAIT_MS,
+  INBOX_KINDS,
   INBOX_TABS,
   TRIAGE_INBOX_KINDS,
   ageLabel,
@@ -23,7 +24,6 @@ import {
   attachSuggestions,
   expiresInLabel,
   filterTab,
-  groupClassifier,
   sortItems,
   suggestionBreakdown,
   tabCounts,
@@ -44,43 +44,6 @@ function approval(id: number, requestedAt: string, expiresAt: string, input: unk
     resolvedVia: null,
     reason: null,
     expiresAt,
-  };
-}
-
-function lesson(id: number, createdAt: string): Lesson {
-  return {
-    id,
-    phaseId: 1,
-    phaseName: 'Phase 3 — templates v2',
-    planId: 'p',
-    sourcePhaseRun: 'r',
-    title: 'Run the fixture generator first',
-    normTitle: 'run-the-fixture-generator-first',
-    guidance: 'Run it.',
-    areaGlobs: ['services/orders/**'],
-    evidence: [],
-    cause: 'fixtures were stale',
-    sourceParagraph: '',
-    surpriseIndex: 0.62,
-    status: 'candidate',
-    linkedNormTitle: '',
-    mergedIntoId: null,
-    recurrences: 3,
-    recurrenceRuns: [],
-    model: 'm',
-    createdAt,
-    updatedAt: createdAt,
-    activatedAt: null,
-    retiredAt: null,
-    retireReason: null,
-    promotedBranch: '',
-    matches: [],
-    source: 'surprise',
-    reviewType: '',
-    reviewArea: '',
-    findings: [],
-    confidence: 'medium',
-    confidenceReason: '',
   };
 }
 
@@ -119,20 +82,6 @@ function proposal(id: number, created: string): AgentChangeProposal {
   } as AgentChangeProposal;
 }
 
-function queue(id: number, session: string, createdAt: string): QueueItem {
-  return {
-    id,
-    questionId: `d2.q${String(id)}`,
-    subject: session,
-    sessionUuid: session,
-    sessionTitle: `session ${session}`,
-    answer: 'feature',
-    confidence: 1,
-    createdAt,
-    options: ['feature', 'bugfix'],
-  };
-}
-
 function retirement(id: number, proposedAt: string): RetirementProposal {
   return {
     id,
@@ -152,28 +101,28 @@ function retirement(id: number, proposedAt: string): RetirementProposal {
 }
 
 describe('toItems', () => {
-  it('normalises all six sources into one shape', () => {
+  it('normalises every source into one shape', () => {
     const items = toItems({
       approvals: [approval(1, '2026-09-27T10:00:00Z', '2026-09-27T10:05:00Z')],
-      lessons: [lesson(2, '2026-09-26T10:00:00Z')],
       recommendations: [rec(3, '2026-09-25T10:00:00Z')],
       proposals: [proposal(4, '2026-09-24T10:00:00Z')],
-      classifier: [queue(5, 'a', '2026-09-23T10:00:00Z')],
       retirements: [retirement(6, '2026-09-22T10:00:00Z')],
     });
-    expect(items.map((i) => i.kind)).toEqual(['approval', 'lesson', 'advisor', 'proposal', 'classifier', 'retire']);
-    expect(items.map((i) => i.key)).toEqual([
-      'approval:1',
-      'lesson:2',
-      'advisor:3',
-      'proposal:4',
-      'classifier:a',
-      'retire:6',
-    ]);
+    expect(items.map((i) => i.kind)).toEqual(['approval', 'advisor', 'proposal', 'retire']);
+    expect(items.map((i) => i.key)).toEqual(['approval:1', 'advisor:3', 'proposal:4', 'retire:6']);
     expect(items[0]?.urgent).toBe(true);
     expect(items.slice(1).every((i) => !i.urgent)).toBe(true);
     // Code → UI dictionary: the retirement reason is plain language.
-    expect(items[5]?.context).toBe('not helping');
+    expect(items[3]?.context).toBe('not helping');
+  });
+
+  it('has no lesson or classifier kind or tab: those are decided on Learning (SC-1, SC-3)', () => {
+    const kinds: readonly string[] = INBOX_KINDS;
+    expect(kinds).not.toContain('lesson');
+    expect(kinds).not.toContain('classifier');
+    const tabs = INBOX_TABS.map((tab) => tab.id as string);
+    expect(tabs).not.toContain('lessons');
+    expect(tabs).not.toContain('classifier');
   });
 
   it('titles an AskUserQuestion approval by its question count', () => {
@@ -191,7 +140,7 @@ describe('toItems', () => {
   });
 
   it('treats a missing source as empty', () => {
-    expect(toItems({ lessons: undefined })).toEqual([]);
+    expect(toItems({ retirements: undefined })).toEqual([]);
   });
 });
 
@@ -225,10 +174,10 @@ describe('alerts', () => {
 
   it('sorts a paused account ahead of the calm queue and counts it under its tab', () => {
     const items = toItems({
-      lessons: [lesson(3, '2026-09-20T10:00:00Z')],
+      retirements: [retirement(3, '2026-09-20T10:00:00Z')],
       alerts: [breaker(1, 'auth')],
     });
-    expect(sortItems(items).map((i) => i.key)).toEqual(['alert:1', 'lesson:3']);
+    expect(sortItems(items).map((i) => i.key)).toEqual(['alert:1', 'retire:3']);
     expect(tabCounts(items).alerts).toBe(1);
     expect(filterTab(items, 'alerts').map((i) => i.key)).toEqual(['alert:1']);
   });
@@ -276,25 +225,10 @@ describe('sortItems', () => {
         approval(1, '2026-09-27T10:00:00Z', '2026-09-27T10:09:00Z'),
         approval(2, '2026-09-27T10:01:00Z', '2026-09-27T10:02:00Z'),
       ],
-      lessons: [lesson(3, '2026-09-26T10:00:00Z')],
+      retirements: [retirement(3, '2026-09-26T10:00:00Z')],
       recommendations: [rec(4, '2026-09-20T10:00:00Z')],
     });
-    expect(sortItems(items).map((i) => i.key)).toEqual(['approval:2', 'approval:1', 'advisor:4', 'lesson:3']);
-  });
-});
-
-describe('groupClassifier', () => {
-  it('makes one item per session, dated by its oldest question', () => {
-    const groups = groupClassifier([
-      queue(1, 'a', '2026-09-24T10:00:00Z'),
-      queue(2, 'b', '2026-09-24T11:00:00Z'),
-      queue(3, 'a', '2026-09-23T10:00:00Z'),
-    ]);
-    expect(groups).toHaveLength(2);
-    expect(groups[0]?.key).toBe('classifier:a');
-    expect(groups[0]?.context).toBe('2 questions · grouped');
-    expect(groups[0]?.ageIso).toBe('2026-09-23T10:00:00Z');
-    expect(groups[0]?.kind === 'classifier' && groups[0].raw.map((q) => q.id)).toEqual([1, 3]);
+    expect(sortItems(items).map((i) => i.key)).toEqual(['approval:2', 'approval:1', 'advisor:4', 'retire:3']);
   });
 });
 
@@ -302,14 +236,14 @@ describe('tabs', () => {
   it('counts and filters by the tab URL word', () => {
     const items = toItems({
       approvals: [approval(1, '2026-09-27T10:00:00Z', '2026-09-27T10:05:00Z')],
-      lessons: [lesson(2, '2026-09-26T10:00:00Z'), lesson(3, '2026-09-26T11:00:00Z')],
+      retirements: [retirement(2, '2026-09-26T10:00:00Z'), retirement(3, '2026-09-26T11:00:00Z')],
     });
     const counts = tabCounts(items);
     expect(counts.all).toBe(3);
-    expect(counts.lessons).toBe(2);
+    expect(counts.retire).toBe(2);
     expect(counts.approvals).toBe(1);
-    expect(counts.retire).toBe(0);
-    expect(filterTab(items, 'lessons').map((i) => i.key)).toEqual(['lesson:2', 'lesson:3']);
+    expect(counts.advisor).toBe(0);
+    expect(filterTab(items, 'retire').map((i) => i.key)).toEqual(['retire:2', 'retire:3']);
     expect(filterTab(items, 'all')).toHaveLength(3);
   });
 });
@@ -334,24 +268,22 @@ function verdict(over: Partial<TriageVerdict> & Pick<TriageVerdict, 'id' | 'kind
 
 describe('attachSuggestions', () => {
   const items = toItems({
-    lessons: [lesson(2, '2026-09-26T10:00:00Z'), lesson(3, '2026-09-26T11:00:00Z')],
-    recommendations: [rec(11, '2026-09-26T10:00:00Z')],
+    recommendations: [rec(11, '2026-09-26T10:00:00Z'), rec(12, '2026-09-26T11:00:00Z')],
     retirements: [retirement(6, '2026-09-22T10:00:00Z')],
-    classifier: [queue(20, 's1', '2026-09-26T10:00:00Z'), queue(21, 's1', '2026-09-26T10:00:00Z')],
     proposals: [proposal(4, '2026-09-26T10:00:00Z')],
   });
   const byKey = (out: InboxItem[], key: string): InboxItem => out.find((i) => i.key === key) as InboxItem;
 
-  it('matches a lesson by id and leaves the others unchanged', () => {
-    const out = attachSuggestions(items, [verdict({ id: 1, kind: 'lesson', ref: '3', value: 'dismiss' })]);
-    expect(byKey(out, 'lesson:3').suggestion).toEqual({
+  it('matches an advisor recommendation by id and leaves the others unchanged', () => {
+    const out = attachSuggestions(items, [verdict({ id: 1, kind: 'advisor', ref: '12', value: 'dismiss' })]);
+    expect(byKey(out, 'advisor:12').suggestion).toEqual({
       verdictIds: [1],
       value: 'dismiss',
       reason: 'because',
       sample: false,
     });
-    expect(byKey(out, 'lesson:2').suggestion).toBeUndefined();
-    expect(byKey(out, 'lesson:2')).toBe(items.find((i) => i.key === 'lesson:2'));
+    expect(byKey(out, 'advisor:11').suggestion).toBeUndefined();
+    expect(byKey(out, 'advisor:11')).toBe(items.find((i) => i.key === 'advisor:11'));
   });
 
   it('matches an advisor recommendation and carries the fix-card', () => {
@@ -366,35 +298,19 @@ describe('attachSuggestions', () => {
     expect(byKey(out, 'retire:6').suggestion?.value).toBe('keep');
   });
 
-  it('does not cross kinds: a lesson verdict never lands on an advisor with the same id', () => {
-    const out = attachSuggestions(items, [verdict({ id: 4, kind: 'lesson', ref: '11' })]);
+  it('does not cross kinds: a lesson or classifier verdict never lands on an Inbox item with the same id', () => {
+    const out = attachSuggestions(items, [
+      verdict({ id: 4, kind: 'lesson', ref: '11' }),
+      verdict({ id: 5, kind: 'classifier', ref: '6' }),
+    ]);
     expect(byKey(out, 'advisor:11').suggestion).toBeUndefined();
-  });
-
-  it('puts one suggestion on a classifier group, answers per decision, from one matching verdict', () => {
-    const out = attachSuggestions(items, [
-      verdict({ id: 5, kind: 'classifier', ref: '21', value: 'bugfix', state: 'sample' }),
-    ]);
-    const s = byKey(out, 'classifier:s1').suggestion;
-    expect(s).toMatchObject({ verdictIds: [5], value: 'bugfix', sample: true, answers: { 21: 'bugfix' } });
-    expect(s?.answers).not.toHaveProperty('20');
-  });
-
-  it('fills answers for both decisions of a group', () => {
-    const out = attachSuggestions(items, [
-      verdict({ id: 5, kind: 'classifier', ref: '20', value: 'feature' }),
-      verdict({ id: 6, kind: 'classifier', ref: '21', value: 'bugfix' }),
-    ]);
-    const s = byKey(out, 'classifier:s1').suggestion;
-    expect(s?.verdictIds).toEqual([5, 6]);
-    expect(s?.answers).toEqual({ 20: 'feature', 21: 'bugfix' });
-    expect(s?.sample).toBe(false);
+    expect(byKey(out, 'retire:6').suggestion).toBeUndefined();
   });
 
   it('attaches nothing for verdicts that are no longer open', () => {
     const out = attachSuggestions(items, [
-      verdict({ id: 7, kind: 'lesson', ref: '2', state: 'stale' }),
-      verdict({ id: 8, kind: 'lesson', ref: '3', state: 'applied' }),
+      verdict({ id: 7, kind: 'advisor', ref: '11', state: 'stale' }),
+      verdict({ id: 8, kind: 'advisor', ref: '12', state: 'applied' }),
     ]);
     expect(out.every((i) => i.suggestion === undefined)).toBe(true);
   });
@@ -407,32 +323,32 @@ describe('agentOffer', () => {
   it('counts agent-shaped items without a suggestion under agent, everything else under you', () => {
     const base = toItems({
       approvals: [approval(1, isoAgo(1000), isoAgo(-1000))],
-      lessons: [lesson(2, isoAgo(1000)), lesson(3, isoAgo(1000))],
+      retirements: [retirement(2, isoAgo(1000)), retirement(3, isoAgo(1000))],
       proposals: [proposal(4, isoAgo(1000))],
     });
-    const items = attachSuggestions(base, [verdict({ id: 1, kind: 'lesson', ref: '3' })]);
+    const items = attachSuggestions(base, [verdict({ id: 1, kind: 'retire', ref: '3' })]);
     expect(agentOffer(items, now)).toEqual({ agent: 1, you: 3, show: false });
   });
 
   it('show: false at exactly 24 h, true one second later', () => {
-    const at = toItems({ lessons: [lesson(2, isoAgo(AGENT_WAIT_MS))] });
+    const at = toItems({ retirements: [retirement(2, isoAgo(AGENT_WAIT_MS))] });
     expect(agentOffer(at, now).show).toBe(false);
-    const past = toItems({ lessons: [lesson(2, isoAgo(AGENT_WAIT_MS + 1000))] });
+    const past = toItems({ retirements: [retirement(2, isoAgo(AGENT_WAIT_MS + 1000))] });
     expect(agentOffer(past, now).show).toBe(true);
   });
 
   it('an old item that already carries a suggestion does not trigger the offer', () => {
-    const old = toItems({ lessons: [lesson(2, isoAgo(AGENT_WAIT_MS * 3))] });
-    const items = attachSuggestions(old, [verdict({ id: 1, kind: 'lesson', ref: '2' })]);
+    const old = toItems({ retirements: [retirement(2, isoAgo(AGENT_WAIT_MS * 3))] });
+    const items = attachSuggestions(old, [verdict({ id: 1, kind: 'retire', ref: '2' })]);
     expect(agentOffer(items, now)).toEqual({ agent: 0, you: 1, show: false });
   });
 
-  it('knows which kinds the agent handles', () => {
-    expect([...AGENT_KINDS].sort()).toEqual(['advisor', 'classifier', 'lesson', 'retire']);
+  it('knows which Inbox kinds the agent handles: its classifier and lesson calls are read on Learning', () => {
+    expect([...AGENT_KINDS].sort()).toEqual(['advisor', 'retire']);
   });
 
   it('the banner run visits exactly the counted kinds, in the engine kindOrder', () => {
-    expect(TRIAGE_INBOX_KINDS).toEqual(['classifier', 'advisor', 'lesson', 'retire']);
+    expect(TRIAGE_INBOX_KINDS).toEqual(['advisor', 'retire']);
     expect(new Set(TRIAGE_INBOX_KINDS)).toEqual(new Set(AGENT_KINDS));
   });
 });
@@ -440,7 +356,7 @@ describe('agentOffer', () => {
 describe('handled tab', () => {
   it('exists, takes its count from the second parameter and filters to nothing', () => {
     expect(INBOX_TABS.at(-1)).toEqual({ id: 'handled', label: 'handled by agent' });
-    const items = toItems({ lessons: [lesson(2, '2026-09-26T10:00:00Z')] });
+    const items = toItems({ retirements: [retirement(2, '2026-09-26T10:00:00Z')] });
     expect(tabCounts(items).handled).toBe(0);
     expect(tabCounts(items, 5).handled).toBe(5);
     expect(tabCounts(items, 5).all).toBe(1);
@@ -456,7 +372,9 @@ describe('labels', () => {
     expect(ageLabel('2026-09-26T11:00:00Z', now)).toBe('1 d');
     expect(expiresInLabel('2026-09-27T12:01:18Z', now)).toBe('1:18');
     expect(expiresInLabel('2026-09-27T11:00:00Z', now)).toBe('expired');
-    const items = toItems({ lessons: [lesson(1, '2026-09-26T11:00:00Z'), lesson(2, '2026-09-27T11:00:00Z')] });
+    const items = toItems({
+      retirements: [retirement(1, '2026-09-26T11:00:00Z'), retirement(2, '2026-09-27T11:00:00Z')],
+    });
     expect(waitingLine(items, now)).toBe('2 waiting · oldest 1 d');
     expect(waitingLine([], now)).toBe('nothing waiting');
   });

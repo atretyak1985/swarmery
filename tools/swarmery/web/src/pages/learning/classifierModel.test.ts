@@ -56,7 +56,7 @@ describe('classifier model', () => {
     const s = statusSentence(q());
     expect(s.empty).toBe(false);
     expect(s.text).toBe(
-      `Guessed 503 times, 18 times it couldn't answer. You haven't checked any yet, so we can't say how often it's right. Check ~${String(CHECKS_FOR_TRUST)} in the Inbox and this line becomes a percentage.`,
+      `Guessed 503 times, 18 times it couldn't answer. You haven't checked any yet, so we can't say how often it's right. Check ~${String(CHECKS_FOR_TRUST)} below and this line becomes a percentage.`,
     );
     expect(s.segments.find((seg) => seg.mark === 'amber')?.text).toBe("You haven't checked any yet");
   });

@@ -1645,6 +1645,10 @@ msgstr "створити правило не вдалося: {status}"
 msgid "create task failed: {status}"
 msgstr "створити задачу не вдалося: {status}"
 
+#: src/api/phasereport.ts
+msgid "creating the follow-up phase failed"
+msgstr "не вдалося створити фазу-продовження"
+
 #: src/components/SessionLinkChips.tsx
 msgid "ctx {ctx} %"
 msgstr "ctx {ctx} %"

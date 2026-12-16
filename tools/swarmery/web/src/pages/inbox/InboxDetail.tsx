@@ -6,23 +6,20 @@
 //   the two cards: "if you accept" / "if you dismiss"
 //   ONE primary button (+ secondaries, + the deny/dismiss)
 //
-// The decisions themselves are the existing endpoints (acceptLesson,
-// patchRecommendation, …) — primaryAction / denyAction are exported so the page
+// The decisions themselves are the existing endpoints (patchRecommendation,
+// confirmRetirement, …) — primaryAction / denyAction are exported so the page
 // binds the SAME calls to the e / x keys. An approval never gets here: it is
 // decided in Needs you, so both return null for one.
 
 import { t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { patchProposal, patchRecommendation } from '../../api';
 import { AUTO_MODE_NO_VERDICT_RULE, resumeAccount } from '../../api/alerts';
-import { postGroundTruth, type QueueItem } from '../../api/decisions';
-import { acceptLesson, confirmRetirement, dismissLesson, keepLesson } from '../../api/lessons';
+import { confirmRetirement, keepLesson } from '../../api/lessons';
 import { ackReview } from '../../api/reviews';
-import { acceptTriageVerdict, type TriageAudit } from '../../api/triage';
+import { acceptTriageVerdict } from '../../api/triage';
 import { DetailHeader } from '../../components/place/DetailHeader';
-import { UI_TERMS } from '../../lib/glossary';
 import {
   ageLabel,
   expiresInLabel,
@@ -56,16 +53,10 @@ function manualPrimaryAction(item: InboxItem): Action | null {
   switch (item.kind) {
     case 'approval':
       return null;
-    case 'lesson':
-      return () => acceptLesson(item.raw.id);
     case 'advisor':
       return () => patchRecommendation(item.raw.id, 'accepted');
     case 'proposal':
       return () => patchProposal(item.raw.id, 'approved');
-    case 'classifier': {
-      const group = item.raw;
-      return () => Promise.all(group.map((q) => postGroundTruth(q.id, q.answer)));
-    }
     case 'retire':
       return () => confirmRetirement(item.raw.id);
     case 'alert': {
@@ -78,21 +69,15 @@ function manualPrimaryAction(item: InboxItem): Action | null {
   }
 }
 
-/** The dismiss / keep decision — bound to the `x` key. The classifier has no
- * "no" (a wrong answer is worse than none): its `x` skips, which the page owns. */
+/** The dismiss / keep decision — bound to the `x` key. */
 export function denyAction(item: InboxItem): Action | null {
   switch (item.kind) {
     case 'approval':
       return null;
-    case 'lesson':
-      // i18n-ignore: dismissal reason stored server-side, not UI copy
-      return () => dismissLesson(item.raw.id, 'not useful');
     case 'advisor':
       return () => patchRecommendation(item.raw.id, 'dismissed');
     case 'proposal':
       return () => patchProposal(item.raw.id, 'rejected');
-    case 'classifier':
-      return null;
     case 'retire':
       return () => keepLesson(item.raw.id);
     case 'alert':
@@ -107,7 +92,6 @@ export function denyAction(item: InboxItem): Action | null {
 const BTN = 'rounded-[7px] border px-[13px] py-[7px] font-mono text-[11.5px] leading-[normal] disabled:opacity-50';
 const PRIMARY = `${BTN} border-brand bg-brand-bg font-bold text-brand`;
 const SECONDARY = `${BTN} border-line-strong bg-transparent text-ink-2`;
-const LINK = 'ml-auto font-mono text-[10.5px] leading-[normal] text-ink-faint transition-colors hover:text-brand';
 
 function KeyHint({ k }: { k: string }): JSX.Element | null {
   return k === '' ? null : <span className="font-normal opacity-55"> {k}</span>;
@@ -171,19 +155,8 @@ function Diff({ text }: { text: string }): JSX.Element {
   );
 }
 
-function agreeLine(agree: number, answered: number): string {
-  const matched = String(agree);
-  const total = String(answered);
-  return t`agent matched you on ${matched} of ${total}`;
-}
-
 function resumesLine(resetsIn: string): string {
   return t`resumes on its own in ${resetsIn}, when the limit resets`;
-}
-
-function questionLabel(q: QueueItem): string {
-  const tail = q.questionId.split('.').pop() ?? q.questionId;
-  return tail.replace(/_/g, ' ');
 }
 
 export function InboxDetail({
@@ -192,9 +165,7 @@ export function InboxDetail({
   busy,
   error,
   onAct,
-  onSkip,
   now = Date.now(),
-  audit = null,
 }: {
   item: InboxItem;
   /** Shown under a project scope for the sources that do not narrow. */
@@ -203,11 +174,7 @@ export function InboxDetail({
   error: string | null;
   /** Runs a decision; the page owns busy/error state and the refetch. */
   onAct: (action: Action) => void;
-  /** Moves on without answering: the classifier's `x`. */
-  onSkip: () => void;
   now?: number;
-  /** How often the agent's audit-sample labels matched the operator's. */
-  audit?: TriageAudit | null;
 }): JSX.Element {
   const { t } = useLingui();
   const meta = KIND_META[item.kind];
@@ -226,7 +193,7 @@ export function InboxDetail({
   };
   // While a suggestion is open the box describes what `e` does, not the item's ordinary yes/no.
   const suggestedBox =
-    hasSuggestion && suggestion !== undefined ? suggestionConsequence(item, suggestion.value) : null;
+    hasSuggestion && suggestion !== undefined ? suggestionConsequence(suggestion.value) : null;
   const conseq = (yes: [string, string], no?: [string, string]): JSX.Element =>
     suggestedBox === null ? (
       <Consequences yes={yes} {...(no === undefined ? {} : { no })} />
@@ -241,48 +208,6 @@ export function InboxDetail({
   switch (item.kind) {
     case 'approval':
       break;
-    case 'lesson': {
-      const l = item.raw;
-      // The guidance IS the proposal: it is the sentence future runs get.
-      const guidance = l.guidance;
-      title = guidance === '' ? `“${l.title}”` : t`Proposed lesson: ${guidance}`;
-      const offPlan = l.surpriseIndex === null ? null : l.surpriseIndex.toFixed(2);
-      const recurrences = l.recurrences;
-      const areas = l.areaGlobs.length > 0 ? l.areaGlobs.join(', ') : t`these areas`;
-      body = (
-        <>
-          <Body>{l.cause !== '' ? l.cause : l.sourceParagraph}</Body>
-          <Evidence>
-            <Trans>seen {recurrences}×</Trans>
-            {offPlan !== null && ` · ${UI_TERMS.surprise.ui} ${offPlan}`}
-            {l.phaseName !== '' && ` · ${l.phaseName}`}
-          </Evidence>
-          {conseq(
-            [
-              t`if you accept`,
-              t`Every future run touching ${areas} gets this sentence in its brief. We then watch whether those runs land closer to plan.`,
-            ],
-            [t`if you dismiss`, t`The candidate is closed as not useful. Nothing is added to any brief.`],
-          )}
-        </>
-      );
-      buttons = (
-        <>
-          <button type="button" {...manualPrimary} className={primaryClass} disabled={busy} onClick={act(primary)}>
-            <Trans>accept lesson</Trans>
-            <KeyHint k={manualKey} />
-          </button>
-          <button type="button" className={SECONDARY} disabled={busy} onClick={act(deny)}>
-            <Trans>dismiss</Trans>
-            <KeyHint k="x" />
-          </button>
-          <Link to="/lessons" className={LINK}>
-            <Trans>edit wording →</Trans>
-          </Link>
-        </>
-      );
-      break;
-    }
     case 'advisor': {
       const r = item.raw;
       title = r.title;
@@ -335,83 +260,6 @@ export function InboxDetail({
           </button>
           <button type="button" className={SECONDARY} disabled={busy} onClick={act(deny)}>
             <Trans>reject</Trans>
-            <KeyHint k="x" />
-          </button>
-        </>
-      );
-      break;
-    }
-    case 'classifier': {
-      const group = item.raw;
-      const and = t`and`;
-      const answers = (
-        <>
-          {group.map((q, i) => (
-            <span key={q.id}>
-              {i > 0 && (i === group.length - 1 ? ` ${and} ` : ', ')}
-              <span className="text-brand">{q.answer}</span>
-            </span>
-          ))}
-        </>
-      );
-      const sessionTitle = group[0]?.sessionTitle ?? '';
-      const groupSize = group.length;
-      title = <Trans>Was this {answers}?</Trans>;
-      body = (
-        <>
-          <Body>
-            <Trans>
-              The local model's guess about “{sessionTitle}”. Your answer is the only thing that tells us
-              whether to trust it. If you don't remember the session, skip — a wrong answer is worse than
-              none.
-            </Trans>
-          </Body>
-          <div className="mt-3 flex flex-col gap-2.5">
-            {group.map((q) => (
-              <div key={q.id}>
-                <div className="font-mono text-[10px] tracking-[0.1em] text-ink-faint uppercase">
-                  {questionLabel(q)}
-                </div>
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {q.options.map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => onAct(() => postGroundTruth(q.id, opt))}
-                      className={`${BTN} ${opt === q.answer ? 'border-brand text-brand' : 'border-line-strong text-ink-3 hover:text-ink'}`}
-                    >
-                      {opt}
-                      {suggestion?.answers?.[q.id] === opt && (
-                        <span className="ml-1.5 font-normal text-ink-faint">
-                          <Trans>· agent says</Trans>
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-            {audit !== null && audit.answered > 0 && (
-              <div className="font-mono text-[10.5px] text-ink-faint">
-                {agreeLine(audit.agree, audit.answered)}
-              </div>
-            )}
-          </div>
-          {conseq(
-            [t`if right`, t`The label is confirmed as the ground truth for this session.`],
-            [t`if wrong`, t`Pick the correct answer above: it is recorded instead of the guess.`],
-          )}
-        </>
-      );
-      buttons = (
-        <>
-          <button type="button" {...manualPrimary} className={primaryClass} disabled={busy} onClick={act(primary)}>
-            {group.length === 1 ? t`✓ right` : t`✓ right, all ${groupSize}`}
-            <KeyHint k={manualKey} />
-          </button>
-          <button type="button" className={SECONDARY} disabled={busy} onClick={onSkip}>
-            <Trans>skip</Trans>
             <KeyHint k="x" />
           </button>
         </>
@@ -595,11 +443,6 @@ export function InboxDetail({
           </button>
         )}
         {buttons}
-        {item.kind === 'classifier' && (
-          <Link to={`/sessions/${item.raw[0]?.sessionUuid ?? ''}`} className={LINK}>
-            <Trans>open session →</Trans>
-          </Link>
-        )}
       </div>
     </article>
   );

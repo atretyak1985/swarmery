@@ -161,7 +161,8 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
         farOffPlan: counts.farOffPlan,
         classifierCalls: classifier.calls,
         classifierChecked: classifier.checked,
-        lessonCandidates: countKind(inbox.items, 'lesson'),
+        // Lesson candidates left the Inbox for Learning; the Learn stage is reworked later.
+        lessonCandidates: 0,
         advisorFindings: countKind(inbox.items, 'advisor'),
         retirements: countKind(inbox.items, 'retire'),
         verifiedChanges: countStatus(recs, ['verified']),
