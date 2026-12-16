@@ -40,14 +40,14 @@ msgstr "- never edits code outside its scope\n"
 "- escalates when a plan assumption breaks"
 
 #: src/pages/learning/classifierModel.ts
-msgid ", so we can't say how often it's right. Check ~{target} in the Inbox and this line becomes a percentage."
-msgstr ", so we can't say how often it's right. Check ~{target} in the Inbox and this line becomes a percentage."
+msgid ", so we can't say how often it's right. Check ~{target} below and this line becomes a percentage."
+msgstr ", so we can't say how often it's right. Check ~{target} below and this line becomes a percentage."
 
 #: src/pages/system/ModsTab.tsx
 msgid ".catch"
 msgstr ".catch"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "· agent says"
 msgstr "· agent says"
 
@@ -101,7 +101,7 @@ msgid "{0, plural, one {# event} few {# events} many {# events} other {# events}
 msgstr "{0, plural, one {# event} few {# events} many {# events} other {# events}}"
 
 #. placeholder {0}: group.length
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/learning/classifierQueueModel.ts
 msgid "{0, plural, one {# question · grouped} few {# questions · grouped} many {# questions · grouped} other {# questions · grouped}}"
 msgstr "{0, plural, one {# question · grouped} few {# questions · grouped} many {# questions · grouped} other {# questions · grouped}}"
 
@@ -670,11 +670,11 @@ msgstr "▲ the command contains redacted values (•••) — saving writes t
 msgid "✓ always allowed"
 msgstr "✓ always allowed"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "✓ right"
 msgstr "✓ right"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "✓ right, all {groupSize}"
 msgstr "✓ right, all {groupSize}"
 
@@ -748,10 +748,6 @@ msgstr "accept {acceptText}"
 #: src/pages/Lessons.tsx
 msgid "accept anyway"
 msgstr "accept anyway"
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "accept lesson"
-msgstr "accept lesson"
 
 #: src/pages/Retro.tsx
 msgid "accepted"
@@ -849,7 +845,7 @@ msgstr "agent closed {applied} · left {leftText}"
 msgid "Agent cost"
 msgstr "Agent cost"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "agent matched you on {matched} of {total}"
 msgstr "agent matched you on {matched} of {total}"
 
@@ -983,7 +979,7 @@ msgstr "analyzing repo & building map"
 msgid "analyzing…"
 msgstr "analyzing…"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "and"
 msgstr "and"
 
@@ -1002,6 +998,10 @@ msgstr "answering — no check went without a verdict in the last hour"
 #: src/pages/learning/Classifier.tsx
 msgid "Answers above the question's confidence bar (60 % unless set otherwise) are used — as labels on sessions, and in D1 to decide what happens after a run."
 msgstr "Answers above the question's confidence bar (60 % unless set otherwise) are used — as labels on sessions, and in D1 to decide what happens after a run."
+
+#: src/pages/learning/ClassifierQueue.tsx
+msgid "Answers to check"
+msgstr "Answers to check"
 
 #: src/pages/lessons/EffectVerdictChip.tsx
 msgid "applied agent change"
@@ -1090,8 +1090,8 @@ msgid "area hit {areaHit} · bands {bands} · outcome {outcome}"
 msgstr "area hit {areaHit} · bands {bands} · outcome {outcome}"
 
 #: src/pages/learning/Classifier.tsx
-msgid "Asked and logged; answers go to your Inbox for checking. <0>Nothing acts on them.</0>"
-msgstr "Asked and logged; answers go to your Inbox for checking. <0>Nothing acts on them.</0>"
+msgid "Asked and logged; answers wait below for checking. <0>Nothing acts on them.</0>"
+msgstr "Asked and logged; answers wait below for checking. <0>Nothing acts on them.</0>"
 
 #: src/pages/learning/TurnForecastPanel.tsx
 msgid "At the start of each turn the swarmery link mod forecasts the files it will touch, whether tests pass and how many steps it takes; the daemon scores that against what happened. A forecast held when its surprise stayed under 0.25. Advisory only — nothing here gates or alerts."
@@ -1351,20 +1351,16 @@ msgid "Check ~{count} more before trusting the number."
 msgstr "Check ~{count} more before trusting the number."
 
 #: src/pages/learning/Classifier.tsx
-msgid "check in Inbox →"
-msgstr "check in Inbox →"
+msgid "check below →"
+msgstr "check below →"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/inbox/HandledDetail.tsx
 msgid "check the classifier"
 msgstr "check the classifier"
 
 #: src/pages/system/docsSection.ts
 msgid "checked against the item it documents"
 msgstr "checked against the item it documents"
-
-#: src/pages/inbox/inboxModel.ts
-msgid "classifier"
-msgstr "classifier"
 
 #: src/pages/learning/Learning.tsx
 msgid "Classifier"
@@ -1814,10 +1810,6 @@ msgstr "edit skill"
 msgid "edit wording"
 msgstr "edit wording"
 
-#: src/pages/inbox/InboxDetail.tsx
-msgid "edit wording →"
-msgstr "edit wording →"
-
 #: src/pages/AgentHub.tsx
 msgid "Edits land in an isolated git worktree · set in Definition"
 msgstr "Edits land in an isolated git worktree · set in Definition"
@@ -1941,11 +1933,6 @@ msgstr "every component carries a complete usage guide"
 #: src/pages/system/InsightsTab.tsx
 msgid "every enabled plugin resolves for its project"
 msgstr "every enabled plugin resolves for its project"
-
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
-msgid "Every future run touching {areas} gets this sentence in its brief. We then watch whether those runs land closer to plan."
-msgstr "Every future run touching {areas} gets this sentence in its brief. We then watch whether those runs land closer to plan."
 
 #: src/pages/learning/Learning.tsx
 msgid "Every lesson, and what waits for a decision."
@@ -2148,10 +2135,6 @@ msgstr "Friction you can remove today"
 #: src/pages/health/PhaseRunsTab.tsx
 msgid "from"
 msgstr "from"
-
-#: src/pages/inbox/inboxModel.ts
-msgid "from a phase run"
-msgstr "from a phase run"
 
 #: src/pages/Retro.tsx
 msgid "from recommendation #{recId}"
@@ -2441,18 +2424,6 @@ msgid "identical to the current content — nothing changes on disk"
 msgstr "identical to the current content — nothing changes on disk"
 
 #: src/pages/inbox/InboxDetail.tsx
-msgid "if right"
-msgstr "if right"
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "if wrong"
-msgstr "if wrong"
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "if you accept"
-msgstr "if you accept"
-
-#: src/pages/inbox/InboxDetail.tsx
 msgid "if you ack"
 msgstr "if you ack"
 
@@ -2718,7 +2689,7 @@ msgstr "lesson"
 msgid "lesson #{lessonId}"
 msgstr "lesson #{lessonId}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/inbox/HandledDetail.tsx
 msgid "lesson candidate"
 msgstr "lesson candidate"
 
@@ -2731,7 +2702,6 @@ msgid "lesson groups…"
 msgstr "lesson groups…"
 
 #: src/pages/agent-hub/Tabs.tsx
-#: src/pages/inbox/inboxModel.ts
 #: src/pages/learning/Learning.tsx
 msgid "lessons"
 msgstr "lessons"
@@ -2804,6 +2774,7 @@ msgstr "loading resources…"
 #: src/pages/inbox/Inbox.tsx
 #: src/pages/knowledge/Knowledge.tsx
 #: src/pages/learning/Classifier.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 #: src/pages/Lessons.tsx
 msgid "loading…"
 msgstr "loading…"
@@ -3048,8 +3019,8 @@ msgid "New agent"
 msgstr "New agent"
 
 #: src/pages/inbox/Inbox.tsx
-msgid "New items land here after runs are measured: lesson candidates, Advisor findings, classifier checks, agent changes."
-msgstr "New items land here after runs are measured: lesson candidates, Advisor findings, classifier checks, agent changes."
+msgid "New items land here after runs are measured: Advisor findings, agent changes, lessons that may have stopped helping, plan reviews."
+msgstr "New items land here after runs are measured: Advisor findings, agent changes, lessons that may have stopped helping, plan reviews."
 
 #: src/pages/Docs.tsx
 msgid "next →"
@@ -3423,6 +3394,10 @@ msgstr "nothing on this machine"
 msgid "Nothing resolves for this project — enable a pack in Settings, or add one under .claude/."
 msgstr "Nothing resolves for this project — enable a pack in Settings, or add one under .claude/."
 
+#: src/pages/learning/ClassifierQueue.tsx
+msgid "Nothing to check."
+msgstr "Nothing to check."
+
 #: src/pages/Memory.tsx
 msgid "nothing to consolidate — the index is all live"
 msgstr "nothing to consolidate — the index is all live"
@@ -3491,7 +3466,7 @@ msgstr "open insights"
 msgid "open PR ↗"
 msgstr "open PR ↗"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "open session →"
 msgstr "open session →"
 
@@ -3619,10 +3594,6 @@ msgstr "pick"
 #: src/pages/agent-hub/RunNow.tsx
 msgid "pick a project"
 msgstr "pick a project"
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "Pick the correct answer above: it is recorded instead of the guess."
-msgstr "Pick the correct answer above: it is recorded instead of the guess."
 
 #: src/pages/system/ItemDetail.tsx
 msgid "pick two versions to diff"
@@ -3843,10 +3814,6 @@ msgstr "propose a change"
 #: src/pages/Lessons.tsx
 msgid "proposed because reviewers raised the same finding type in this area in several phases"
 msgstr "proposed because reviewers raised the same finding type in this area in several phases"
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "Proposed lesson: {guidance}"
-msgstr "Proposed lesson: {guidance}"
 
 #: src/pages/Lessons.tsx
 msgid "Proposed retirements"
@@ -4308,10 +4275,6 @@ msgstr "see what it closed"
 msgid "seen"
 msgstr "seen"
 
-#: src/pages/inbox/InboxDetail.tsx
-msgid "seen {recurrences}×"
-msgstr "seen {recurrences}×"
-
 #: src/pages/Memory.tsx
 msgid "Select a file to view or edit."
 msgstr "Select a file to view or edit."
@@ -4466,8 +4429,7 @@ msgstr "Skills to extend first — skill audit {date}"
 msgid "skills…"
 msgstr "skills…"
 
-#: src/pages/inbox/Inbox.tsx
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "skip"
 msgstr "skip"
 
@@ -4764,11 +4726,6 @@ msgstr "The area's surprise barely moved after this lesson."
 msgid "The blind judge's pick where both sides agree on the hard checks"
 msgstr "The blind judge's pick where both sides agree on the hard checks"
 
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
-msgid "The candidate is closed as not useful. Nothing is added to any brief."
-msgstr "The candidate is closed as not useful. Nothing is added to any brief."
-
 #: src/pages/agent-hub/ProposalFacets.tsx
 msgid "The change is about how to act: steps, rules, checks."
 msgstr "The change is about how to act: steps, rules, checks."
@@ -4850,10 +4807,6 @@ msgid "the item changed after this guide was written — docs.source_sha no long
 msgstr "the item changed after this guide was written — docs.source_sha no longer matches the body"
 
 #: src/pages/inbox/InboxDetail.tsx
-msgid "The label is confirmed as the ground truth for this session."
-msgstr "The label is confirmed as the ground truth for this session."
-
-#: src/pages/inbox/InboxDetail.tsx
 #: src/pages/inbox/inboxModel.ts
 msgid "The lesson stops appearing in briefs. Its history stays."
 msgstr "The lesson stops appearing in briefs. Its history stays."
@@ -4861,10 +4814,6 @@ msgstr "The lesson stops appearing in briefs. Its history stays."
 #: src/pages/Memory.tsx
 msgid "The listed topic files move to <0>{closedDirOrDefault}</0> and their index lines move to its <1>INDEX.md</1>. Nothing is deleted, and every touched file is backed up first — but the files stop being loaded into new conversations."
 msgstr "The listed topic files move to <0>{closedDirOrDefault}</0> and their index lines move to its <1>INDEX.md</1>. Nothing is deleted, and every touched file is backed up first — but the files stop being loaded into new conversations."
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "The local model's guess about “{sessionTitle}”. Your answer is the only thing that tells us whether to trust it. If you don't remember the session, skip — a wrong answer is worse than none."
-msgstr "The local model's guess about “{sessionTitle}”. Your answer is the only thing that tells us whether to trust it. If you don't remember the session, skip — a wrong answer is worse than none."
 
 #: src/pages/health/ModCostPanel.tsx
 msgid "The mod reports what Claude Code counted for its current process, so a resumed session restarts from 0; the pricing table recomputes every turn. Charts above use the pricing table."
@@ -4922,11 +4871,6 @@ msgstr "The triage run failed."
 #: src/pages/health/healthModel.ts
 msgid "the window before"
 msgstr "the window before"
-
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
-msgid "these areas"
-msgstr "these areas"
 
 #: src/pages/health/HealthOverview.tsx
 msgid "things you can remove today"
@@ -5295,7 +5239,7 @@ msgstr "warnings"
 msgid "was"
 msgstr "was"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "Was this {answers}?"
 msgstr "Was this {answers}?"
 
@@ -5434,6 +5378,10 @@ msgstr "You haven't checked any yet"
 #: src/pages/Analytics.tsx
 msgid "You've spent {spent} over {days} days — {topName} drove {share}% of it."
 msgstr "You've spent {spent} over {days} days — {topName} drove {share}% of it."
+
+#: src/pages/learning/ClassifierQueue.tsx
+msgid "Your answer is the only thing that tells us whether to trust the local model. Pick the correct option when the guess is wrong; if you don't remember the session, skip — a wrong answer is worse than none."
+msgstr "Your answer is the only thing that tells us whether to trust the local model. Pick the correct option when the guess is wrong; if you don't remember the session, skip — a wrong answer is worse than none."
 
 #: src/pages/system/ItemDetail.tsx
 msgid "your base {base} → on disk {disk} — what changed under you:"

@@ -70,6 +70,10 @@ msgstr "({before} до запуску)"
 msgid "({offCount} not in the plan)"
 msgstr "({offCount} поза планом)"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "(exit {verifyFailedExitCode})"
+msgstr "(код виходу {verifyFailedExitCode})"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "(no kind)"
 msgstr "(без kind)"
@@ -573,6 +577,10 @@ msgstr "мала"
 #: src/pages/plans/TddVerdict.tsx
 msgid "a test that existed before the run was deleted or weakened"
 msgstr "тест, що існував до запуску, видалено або послаблено"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "a verification of this phase is still running"
+msgstr "перевірка цієї фази ще триває"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
@@ -1200,9 +1208,18 @@ msgstr "покрито фазою {phase} — {name}"
 msgid "Create"
 msgstr "Створити"
 
+#: src/pages/plans/CreateFollowUpPanel.tsx
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Create follow-up phase"
+msgstr "Створити фазу-продовження"
+
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "created {created}"
 msgstr "створено {created}"
+
+#: src/pages/plans/CreateFollowUpPanel.tsx
+msgid "creating…"
+msgstr "створення…"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
@@ -1219,6 +1236,7 @@ msgstr "Критерії"
 msgid "criteria to untick"
 msgstr "критерії, які зняти"
 
+#: src/pages/plans/CreateFollowUpPanel.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "criteria…"
 msgstr "критерії…"
@@ -1631,6 +1649,10 @@ msgstr "Невдача"
 msgid "failed to load {path}: {reason}"
 msgstr "не вдалося завантажити {path}: {reason}"
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "failed:"
+msgstr "збій:"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "far off plan"
 msgstr "далеко від плану"
@@ -1686,6 +1708,10 @@ msgstr "можна виправити — наступний запуск на �
 #: src/pages/plans/graderInputs.ts
 msgid "Focus hint"
 msgstr "Підказка фокусу"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "follow-up"
+msgstr "продовження"
 
 #: src/pages/planning/RefineModal.tsx
 msgid "For example: add a phased rollout, cover disaster recovery, and ask about migration risks."
@@ -2101,6 +2127,10 @@ msgid "merged"
 msgstr "злито"
 
 #: src/pages/plans/phaseStateCopy.ts
+msgid "Merged — verification is still running"
+msgstr "Злито — перевірка ще триває"
+
+#: src/pages/plans/phaseStateCopy.ts
 msgid "Merged (checked automatically)"
 msgstr "Змерджено (перевірено автоматично)"
 
@@ -2111,6 +2141,18 @@ msgstr "злито {mergedAgo}"
 #: src/pages/plans/PhaseCard.tsx
 msgid "merged {mergedAt}"
 msgstr "злито {mergedAt}"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "merged before verdict"
+msgstr "злито до вердикту"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Merged before verification could confirm the work"
+msgstr "Злито до того, як перевірка змогла підтвердити роботу"
+
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Merged, but verification came back FAIL"
+msgstr "Злито, але перевірка повернула FAIL"
 
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "missed"
@@ -2580,6 +2622,11 @@ msgstr "відкрити запуск наживо →"
 msgid "open the question →"
 msgstr "відкрити питання →"
 
+#. placeholder {0}: done.join(', ')
+#: src/pages/plans/CreateFollowUpPanel.tsx
+msgid "Opened the follow-up phase for: {0}."
+msgstr "Відкрито фазу-продовження для: {0}."
+
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "Opening…"
 msgstr "Відкриття…"
@@ -2632,6 +2679,10 @@ msgstr "понад 4 год"
 #: src/pages/plans/SpecTraceChip.tsx
 msgid "partial"
 msgstr "частково"
+
+#: src/pages/plans/AllowPathsField.tsx
+msgid "paths to open"
+msgstr "шляхи, які відкрити"
 
 #: src/pages/plans/TddVerdict.tsx
 msgid "pattern"
@@ -3663,6 +3714,7 @@ msgstr "Пропустити цю фазу"
 msgid "Skip them too"
 msgstr "Пропустити й їх"
 
+#: src/pages/plans/phaseLedgerModel.ts
 #: src/pages/plans/phaseStateCopy.ts
 msgid "skipped"
 msgstr "пропущено"
@@ -4223,6 +4275,10 @@ msgstr "дифф запуску не виміряно"
 msgid "the run's diff, verdict and landing controls"
 msgstr "дифф запуску, вердикт і керування посадкою"
 
+#: src/pages/plans/AllowPathsField.tsx
+msgid "The stop named no file. Paths or globs to open (each under a protected glob):"
+msgstr "Зупинка не назвала жодного файлу. Шляхи або glob-и, які відкрити (кожен під захищеним glob-ом):"
+
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "The stop was already answered elsewhere — the phase state has been re-read."
 msgstr "На цю зупинку вже відповіли в іншому місці — стан фази перечитано."
@@ -4595,6 +4651,10 @@ msgstr "чому фазу пропущено"
 msgid "why the plan no longer needs it (required)"
 msgstr "чому вона більше не потрібна плану (обов’язково)"
 
+#: src/pages/plans/CreateFollowUpPanel.tsx
+msgid "Why this needs a follow-up (optional)"
+msgstr "Чому потрібне продовження (необов’язково)"
+
 #: src/pages/planning/RevisionReview.tsx
 msgid "Why this proposal does not fit…"
 msgstr "Чому ця пропозиція не підходить…"
@@ -4689,11 +4749,3 @@ msgstr "Ваше уточнення"
 #: src/pages/planning/HistoryDrawer.tsx
 msgid "Your response"
 msgstr "Ваша відповідь"
-
-#: src/pages/plans/AllowPathsField.tsx
-msgid "The stop named no file. Paths or globs to open (each under a protected glob):"
-msgstr "Зупинка не назвала жодного файлу. Шляхи або glob-и, які відкрити (кожен під захищеним glob-ом):"
-
-#: src/pages/plans/AllowPathsField.tsx
-msgid "paths to open"
-msgstr "шляхи, які відкрити"

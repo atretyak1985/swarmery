@@ -1645,6 +1645,10 @@ msgstr "create rule failed: {status}"
 msgid "create task failed: {status}"
 msgstr "create task failed: {status}"
 
+#: src/api/phasereport.ts
+msgid "creating the follow-up phase failed"
+msgstr "creating the follow-up phase failed"
+
 #: src/components/SessionLinkChips.tsx
 msgid "ctx {ctx} %"
 msgstr "ctx {ctx} %"

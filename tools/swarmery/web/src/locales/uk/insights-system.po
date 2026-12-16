@@ -40,14 +40,14 @@ msgstr "- ніколи не редагує код поза своєю зоною
 "- ескалює, коли ламається припущення плану"
 
 #: src/pages/learning/classifierModel.ts
-msgid ", so we can't say how often it's right. Check ~{target} in the Inbox and this line becomes a percentage."
-msgstr ", тож ми не можемо сказати, як часто він має рацію. Перевірте ~{target} у Вхідних — і цей рядок стане відсотком."
+msgid ", so we can't say how often it's right. Check ~{target} below and this line becomes a percentage."
+msgstr ", тож ми не можемо сказати, як часто він має рацію. Перевірте ~{target} нижче — і цей рядок стане відсотком."
 
 #: src/pages/system/ModsTab.tsx
 msgid ".catch"
 msgstr ".catch"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "· agent says"
 msgstr "· агент каже"
 
@@ -101,7 +101,7 @@ msgid "{0, plural, one {# event} few {# events} many {# events} other {# events}
 msgstr "{0, plural, one {# подія} few {# події} many {# подій} other {# події}}"
 
 #. placeholder {0}: group.length
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/learning/classifierQueueModel.ts
 msgid "{0, plural, one {# question · grouped} few {# questions · grouped} many {# questions · grouped} other {# questions · grouped}}"
 msgstr "{0, plural, one {# питання · згруповано} few {# питання · згруповано} many {# питань · згруповано} other {# питання · згруповано}}"
 
@@ -670,11 +670,11 @@ msgstr "▲ команда містить приховані значення (�
 msgid "✓ always allowed"
 msgstr "✓ завжди дозволено"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "✓ right"
 msgstr "✓ правильно"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "✓ right, all {groupSize}"
 msgstr "✓ правильно, усі {groupSize}"
 
@@ -748,10 +748,6 @@ msgstr "прийняти {acceptText}"
 #: src/pages/Lessons.tsx
 msgid "accept anyway"
 msgstr "все одно прийняти"
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "accept lesson"
-msgstr "прийняти урок"
 
 #: src/pages/Retro.tsx
 msgid "accepted"
@@ -849,7 +845,7 @@ msgstr "агент закрив {applied} · лишив {leftText}"
 msgid "Agent cost"
 msgstr "Вартість агентів"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "agent matched you on {matched} of {total}"
 msgstr "агент збігся з вами у {matched} з {total}"
 
@@ -983,7 +979,7 @@ msgstr "аналіз репозиторію й побудова карти"
 msgid "analyzing…"
 msgstr "аналізуємо…"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "and"
 msgstr "і"
 
@@ -1002,6 +998,10 @@ msgstr "відповідає — за останню годину жодна п�
 #: src/pages/learning/Classifier.tsx
 msgid "Answers above the question's confidence bar (60 % unless set otherwise) are used — as labels on sessions, and in D1 to decide what happens after a run."
 msgstr "Відповіді вище порога впевненості питання (60 %, якщо не задано інше) використовуються — як мітки на сесіях і в D1, щоб вирішити, що буде після запуску."
+
+#: src/pages/learning/ClassifierQueue.tsx
+msgid "Answers to check"
+msgstr "Відповіді на перевірку"
 
 #: src/pages/lessons/EffectVerdictChip.tsx
 msgid "applied agent change"
@@ -1090,8 +1090,8 @@ msgid "area hit {areaHit} · bands {bands} · outcome {outcome}"
 msgstr "збіг зон {areaHit} · діапазони {bands} · результат {outcome}"
 
 #: src/pages/learning/Classifier.tsx
-msgid "Asked and logged; answers go to your Inbox for checking. <0>Nothing acts on them.</0>"
-msgstr "Питання ставляться й записуються; відповіді йдуть у ваш Вхідні на перевірку. <0>Ніщо на них не діє.</0>"
+msgid "Asked and logged; answers wait below for checking. <0>Nothing acts on them.</0>"
+msgstr "Питання ставляться й записуються; відповіді чекають на перевірку нижче. <0>Ніщо на них не діє.</0>"
 
 #: src/pages/learning/TurnForecastPanel.tsx
 msgid "At the start of each turn the swarmery link mod forecasts the files it will touch, whether tests pass and how many steps it takes; the daemon scores that against what happened. A forecast held when its surprise stayed under 0.25. Advisory only — nothing here gates or alerts."
@@ -1351,20 +1351,16 @@ msgid "Check ~{count} more before trusting the number."
 msgstr "Перевірте ще ~{count}, перш ніж довіряти числу."
 
 #: src/pages/learning/Classifier.tsx
-msgid "check in Inbox →"
-msgstr "перевірити у Вхідних →"
+msgid "check below →"
+msgstr "перевірити нижче →"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/inbox/HandledDetail.tsx
 msgid "check the classifier"
 msgstr "перевірити класифікатор"
 
 #: src/pages/system/docsSection.ts
 msgid "checked against the item it documents"
 msgstr "звірено з елементом, який документує"
-
-#: src/pages/inbox/inboxModel.ts
-msgid "classifier"
-msgstr "класифікатор"
 
 #: src/pages/learning/Learning.tsx
 msgid "Classifier"
@@ -1814,10 +1810,6 @@ msgstr "редагувати скіл"
 msgid "edit wording"
 msgstr "редагувати формулювання"
 
-#: src/pages/inbox/InboxDetail.tsx
-msgid "edit wording →"
-msgstr "змінити формулювання →"
-
 #: src/pages/AgentHub.tsx
 msgid "Edits land in an isolated git worktree · set in Definition"
 msgstr "Правки йдуть в ізольоване робоче дерево git · задається в Definition"
@@ -1941,11 +1933,6 @@ msgstr "кожен компонент має повний посібник із 
 #: src/pages/system/InsightsTab.tsx
 msgid "every enabled plugin resolves for its project"
 msgstr "кожен увімкнений плагін розв’язується для свого проєкту"
-
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
-msgid "Every future run touching {areas} gets this sentence in its brief. We then watch whether those runs land closer to plan."
-msgstr "Кожен наступний запуск, що торкається {areas}, отримає це речення у своєму брифі. Далі ми дивимося, чи ближче до плану лягають такі запуски."
 
 #: src/pages/learning/Learning.tsx
 msgid "Every lesson, and what waits for a decision."
@@ -2148,10 +2135,6 @@ msgstr "Тертя, яке можна прибрати сьогодні"
 #: src/pages/health/PhaseRunsTab.tsx
 msgid "from"
 msgstr "від"
-
-#: src/pages/inbox/inboxModel.ts
-msgid "from a phase run"
-msgstr "із запуску фази"
 
 #: src/pages/Retro.tsx
 msgid "from recommendation #{recId}"
@@ -2441,18 +2424,6 @@ msgid "identical to the current content — nothing changes on disk"
 msgstr "ідентично поточному вмісту — на диску ніщо не зміниться"
 
 #: src/pages/inbox/InboxDetail.tsx
-msgid "if right"
-msgstr "якщо правильно"
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "if wrong"
-msgstr "якщо неправильно"
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "if you accept"
-msgstr "якщо приймете"
-
-#: src/pages/inbox/InboxDetail.tsx
 msgid "if you ack"
 msgstr "якщо прийняти"
 
@@ -2718,7 +2689,7 @@ msgstr "урок"
 msgid "lesson #{lessonId}"
 msgstr "урок #{lessonId}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/inbox/HandledDetail.tsx
 msgid "lesson candidate"
 msgstr "кандидат в уроки"
 
@@ -2731,7 +2702,6 @@ msgid "lesson groups…"
 msgstr "групи уроків…"
 
 #: src/pages/agent-hub/Tabs.tsx
-#: src/pages/inbox/inboxModel.ts
 #: src/pages/learning/Learning.tsx
 msgid "lessons"
 msgstr "уроки"
@@ -2804,6 +2774,7 @@ msgstr "завантаження ресурсів…"
 #: src/pages/inbox/Inbox.tsx
 #: src/pages/knowledge/Knowledge.tsx
 #: src/pages/learning/Classifier.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 #: src/pages/Lessons.tsx
 msgid "loading…"
 msgstr "завантаження…"
@@ -3048,8 +3019,8 @@ msgid "New agent"
 msgstr "Новий агент"
 
 #: src/pages/inbox/Inbox.tsx
-msgid "New items land here after runs are measured: lesson candidates, Advisor findings, classifier checks, agent changes."
-msgstr "Нове з'являється тут після вимірювання запусків: кандидати в уроки, знахідки радника, перевірки класифікатора, зміни агентів."
+msgid "New items land here after runs are measured: Advisor findings, agent changes, lessons that may have stopped helping, plan reviews."
+msgstr "Нове з'являється тут після вимірювання запусків: знахідки радника, зміни агентів, уроки, що могли перестати допомагати, рев'ю планів."
 
 #: src/pages/Docs.tsx
 msgid "next →"
@@ -3423,6 +3394,10 @@ msgstr "на цій машині нічого немає"
 msgid "Nothing resolves for this project — enable a pack in Settings, or add one under .claude/."
 msgstr "Для цього проєкту нічого не знайдено — увімкніть пак у налаштуваннях або додайте компонент у .claude/."
 
+#: src/pages/learning/ClassifierQueue.tsx
+msgid "Nothing to check."
+msgstr "Нічого перевіряти."
+
 #: src/pages/Memory.tsx
 msgid "nothing to consolidate — the index is all live"
 msgstr "нічого консолідувати — в індексі лише живі записи"
@@ -3491,7 +3466,7 @@ msgstr "відкриті інсайти"
 msgid "open PR ↗"
 msgstr "відкрити PR ↗"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "open session →"
 msgstr "відкрити сесію →"
 
@@ -3619,10 +3594,6 @@ msgstr "оберіть"
 #: src/pages/agent-hub/RunNow.tsx
 msgid "pick a project"
 msgstr "оберіть проєкт"
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "Pick the correct answer above: it is recorded instead of the guess."
-msgstr "Виберіть правильну відповідь вище: її буде записано замість припущення."
 
 #: src/pages/system/ItemDetail.tsx
 msgid "pick two versions to diff"
@@ -3843,10 +3814,6 @@ msgstr "запропонувати зміну"
 #: src/pages/Lessons.tsx
 msgid "proposed because reviewers raised the same finding type in this area in several phases"
 msgstr "запропоновано, бо рев’юери знаходили той самий тип зауважень у цій зоні в кількох фазах"
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "Proposed lesson: {guidance}"
-msgstr "Пропонований урок: {guidance}"
 
 #: src/pages/Lessons.tsx
 msgid "Proposed retirements"
@@ -4308,10 +4275,6 @@ msgstr "що він закрив"
 msgid "seen"
 msgstr "бачили"
 
-#: src/pages/inbox/InboxDetail.tsx
-msgid "seen {recurrences}×"
-msgstr "траплялось {recurrences}×"
-
 #: src/pages/Memory.tsx
 msgid "Select a file to view or edit."
 msgstr "Оберіть файл для перегляду чи редагування."
@@ -4466,8 +4429,7 @@ msgstr "Скіли, які варто розширити першими — ау
 msgid "skills…"
 msgstr "скіли…"
 
-#: src/pages/inbox/Inbox.tsx
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "skip"
 msgstr "пропустити"
 
@@ -4764,11 +4726,6 @@ msgstr "Після цього уроку здивування в області 
 msgid "The blind judge's pick where both sides agree on the hard checks"
 msgstr "Вибір сліпого судді там, де обидві сторони збігаються на жорстких перевірках"
 
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
-msgid "The candidate is closed as not useful. Nothing is added to any brief."
-msgstr "Кандидата закрито як некорисного. У жоден бриф нічого не додається."
-
 #: src/pages/agent-hub/ProposalFacets.tsx
 msgid "The change is about how to act: steps, rules, checks."
 msgstr "Зміна про те, як діяти: кроки, правила, перевірки."
@@ -4850,10 +4807,6 @@ msgid "the item changed after this guide was written — docs.source_sha no long
 msgstr "елемент змінився після написання цього гайда — docs.source_sha більше не збігається з тілом"
 
 #: src/pages/inbox/InboxDetail.tsx
-msgid "The label is confirmed as the ground truth for this session."
-msgstr "Мітку буде підтверджено як істину для цієї сесії."
-
-#: src/pages/inbox/InboxDetail.tsx
 #: src/pages/inbox/inboxModel.ts
 msgid "The lesson stops appearing in briefs. Its history stays."
 msgstr "Урок перестає з’являтись у брифах. Його історія лишається."
@@ -4861,10 +4814,6 @@ msgstr "Урок перестає з’являтись у брифах. Йог�
 #: src/pages/Memory.tsx
 msgid "The listed topic files move to <0>{closedDirOrDefault}</0> and their index lines move to its <1>INDEX.md</1>. Nothing is deleted, and every touched file is backed up first — but the files stop being loaded into new conversations."
 msgstr "Перелічені тематичні файли переносяться в <0>{closedDirOrDefault}</0>, а їхні рядки індексу — у тамтешній <1>INDEX.md</1>. Ніщо не видаляється, і кожен змінений файл спершу копіюється в резерв, але ці файли більше не завантажуються в нові розмови."
-
-#: src/pages/inbox/InboxDetail.tsx
-msgid "The local model's guess about “{sessionTitle}”. Your answer is the only thing that tells us whether to trust it. If you don't remember the session, skip — a wrong answer is worse than none."
-msgstr "Здогад локальної моделі про «{sessionTitle}». Лише ваша відповідь підказує, чи можна їй довіряти. Якщо не пам’ятаєте сесію — пропустіть: хибна відповідь гірша за жодну."
 
 #: src/pages/health/ModCostPanel.tsx
 msgid "The mod reports what Claude Code counted for its current process, so a resumed session restarts from 0; the pricing table recomputes every turn. Charts above use the pricing table."
@@ -4922,11 +4871,6 @@ msgstr "Прогін сортування не вдався."
 #: src/pages/health/healthModel.ts
 msgid "the window before"
 msgstr "попереднє вікно"
-
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
-msgid "these areas"
-msgstr "цих зон"
 
 #: src/pages/health/HealthOverview.tsx
 msgid "things you can remove today"
@@ -5295,7 +5239,7 @@ msgstr "попередження"
 msgid "was"
 msgstr "було"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/learning/ClassifierQueue.tsx
 msgid "Was this {answers}?"
 msgstr "Це було {answers}?"
 
@@ -5434,6 +5378,10 @@ msgstr "Ви ще жодної не перевірили"
 #: src/pages/Analytics.tsx
 msgid "You've spent {spent} over {days} days — {topName} drove {share}% of it."
 msgstr "За {days} днів ви витратили {spent} — {share}% із них припало на {topName}."
+
+#: src/pages/learning/ClassifierQueue.tsx
+msgid "Your answer is the only thing that tells us whether to trust the local model. Pick the correct option when the guess is wrong; if you don't remember the session, skip — a wrong answer is worse than none."
+msgstr "Лише ваша відповідь підказує, чи можна довіряти локальній моделі. Якщо здогад хибний, виберіть правильний варіант; якщо не пам’ятаєте сесію — пропустіть: хибна відповідь гірша за жодну."
 
 #: src/pages/system/ItemDetail.tsx
 msgid "your base {base} → on disk {disk} — what changed under you:"

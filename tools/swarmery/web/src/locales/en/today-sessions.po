@@ -1245,10 +1245,6 @@ msgstr "learning →"
 msgid "Lesson may have stopped helping: {title}"
 msgstr "Lesson may have stopped helping: {title}"
 
-#: src/pages/today/feedModel.ts
-msgid "Lesson proposed: {title}"
-msgstr "Lesson proposed: {title}"
-
 #: src/pages/detail/SessionRail.tsx
 msgid "lessons"
 msgstr "lessons"
