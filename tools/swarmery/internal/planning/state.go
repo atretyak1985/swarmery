@@ -7,8 +7,9 @@ package planning
 // for "a claude process is alive"; the DB status is authoritative for the
 // WIZARD state — the two are joined by processAlive().
 //
-// Status set (closed): generating | awaiting_answer | proceeding | done |
-// failed | cancelled. Transitions:
+// Status set (closed): generating | awaiting_answer | proceeding |
+// awaiting_review | done | failed | cancelled. Transitions (awaiting_review and
+// the stage moves belong to the staged wizard — see gates.go):
 //
 //	Start            →  generating           (row inserted)
 //	OnSessionTurns   →  awaiting_answer      (question parsed, or raw fallback
@@ -115,6 +116,9 @@ type WizardStatus struct {
 	StartedAt         *string `json:"startedAt"`
 	Status            string  `json:"status"` // "" when no wizard row (legacy idle)
 	Mode              string  `json:"mode"`   // plan|revise; "" when no wizard row
+	// Stage is the staged wizard's current stage (spec|plan|phases, see
+	// gates.go); "" for the one-shot wizard and when no wizard row.
+	Stage string `json:"stage"`
 	// Model is the full model ID every turn of this wizard runs on (see Models);
 	// "" when no wizard row.
 	Model string `json:"model"`
@@ -152,15 +156,17 @@ type wizardRow struct {
 	lastError       sql.NullString
 	model           sql.NullString
 	effort          sql.NullString
+	stage           string        // '' = one-shot wizard; spec|plan|phases (gates.go)
+	stageTurnID     sql.NullInt64 // turns.id of the reply that last closed a stage
 }
 
-const wizardCols = `id, project_id, session_uuid, status, running_plan, current_question, raw_reply, plan_dir, created_at, updated_at, mode, revise_task_id, last_error, model, effort`
+const wizardCols = `id, project_id, session_uuid, status, running_plan, current_question, raw_reply, plan_dir, created_at, updated_at, mode, revise_task_id, last_error, model, effort, stage, stage_turn_id`
 
 func scanWizard(scan func(...any) error) (*wizardRow, error) {
 	var r wizardRow
 	err := scan(&r.id, &r.projectID, &r.uuid, &r.status, &r.runningPlan,
 		&r.currentQuestion, &r.rawReply, &r.planDir, &r.createdAt, &r.updatedAt,
-		&r.mode, &r.reviseTaskID, &r.lastError, &r.model, &r.effort)
+		&r.mode, &r.reviseTaskID, &r.lastError, &r.model, &r.effort, &r.stage, &r.stageTurnID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -282,6 +288,8 @@ func (s *Service) OnSessionTurns(sessionUUID string) {
 	switch row.status {
 	case StatusDone, StatusFailed, StatusCancelled:
 		return // terminal — the transcript can no longer move the wizard
+	case StatusAwaitingReview:
+		return // a written stage waits for the operator, not for the transcript
 	}
 	text := s.lastAssistantText(sessionUUID)
 	if text == "" {
@@ -293,6 +301,13 @@ func (s *Service) OnSessionTurns(sessionUUID string) {
 	// mode='plan' keeps the pre-revision behaviour below byte-for-byte.
 	if row.mode == ModeRevise {
 		s.onReviseTurn(row, text)
+		return
+	}
+
+	// Staged wizard (gates.go): a stage-closing reply stops in awaiting_review
+	// instead of finishing the wizard. Anything else it hands on to the
+	// interview paths below.
+	if row.stage != "" && s.onStageTurn(row) {
 		return
 	}
 
@@ -581,6 +596,12 @@ func (s *Service) Proceed(projectID int64) (text, sessionUUID string, err error)
 	if err != nil {
 		return "", "", err
 	}
+	// Staged wizard (SWARMERY_PLANNING_STAGES, gates.go): the plan is written in
+	// three reviewed stages. A wizard already on a stage stays staged even if
+	// the setting was switched off meanwhile.
+	if row.mode == ModePlan && (row.stage != "" || StagesEnabled()) {
+		return s.proceedStaged(row)
+	}
 	if err := s.setStatus(row, StatusProceeding); err != nil {
 		return "", "", err
 	}
@@ -647,8 +668,8 @@ func (s *Service) markFailed(sessionUUID string) {
 func (s *Service) markCancelled(projectID int64) bool {
 	res, err := s.DB.Exec(
 		`UPDATE planning_sessions SET status=?, updated_at=?
-		  WHERE project_id=? AND status IN (?, ?, ?)`,
-		StatusCancelled, s.ts(), projectID, StatusGenerating, StatusAwaiting, StatusProceeding)
+		  WHERE project_id=? AND status IN (?, ?, ?, ?)`,
+		StatusCancelled, s.ts(), projectID, StatusGenerating, StatusAwaiting, StatusProceeding, StatusAwaitingReview)
 	if err != nil {
 		log.Printf("error: planning: mark cancelled project=%d: %v", projectID, err)
 		return false
@@ -705,6 +726,7 @@ func (s *Service) WizardSnapshot(projectID int64) (WizardStatus, error) {
 		StartedAt:         &startedAt,
 		Status:            row.status,
 		Mode:              row.mode,
+		Stage:             row.stage,
 		Model:             DefaultModel,
 		Effort:            DefaultEffort,
 		History:           []WizardTurn{},
