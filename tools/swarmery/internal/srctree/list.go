@@ -135,6 +135,7 @@ func checkIgnored(repo, dir string, es []Entry) map[string]bool {
 	ctx, cancel := context.WithTimeout(context.Background(), checkIgnoreTimeout)
 	defer cancel()
 	cmd := spawncount.CommandContext(ctx, "srctree.checkignore", "git", "-C", repo, "check-ignore", "--stdin", "-z")
+	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
 	cmd.Stdin = &in
 	outb, err := cmd.Output()
 	if err != nil {
