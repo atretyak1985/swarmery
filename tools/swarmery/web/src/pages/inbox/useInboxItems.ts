@@ -91,8 +91,11 @@ async function loadSources(scope: string | null): Promise<{ src: InboxSources; e
  * `withTriage` (the Inbox page) adds the triage agent's state and attaches its
  * open suggestions to the items. Without it the hook makes no triage requests,
  * so the sidebar badge and the Today page stay as cheap as before.
+ *
+ * `enabled: false` holds every request (items and triage) until it turns true;
+ * Needs you holds its lower sections until the blocking queue has answered.
  */
-export function useInboxItems(scope: string | null, withTriage = false): InboxState {
+export function useInboxItems(scope: string | null, withTriage = false, enabled = true): InboxState {
   const [rawItems, setItems] = useState<InboxItem[]>([]);
   const [errors, setErrors] = useState<InboxKind[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,6 +103,7 @@ export function useInboxItems(scope: string | null, withTriage = false): InboxSt
   const generation = useRef(0);
 
   const reload = useCallback((): void => {
+    if (!enabled) return;
     generation.current += 1;
     const mine = generation.current;
     void loadSources(scope).then(({ src, errors: failed }) => {
@@ -108,7 +112,7 @@ export function useInboxItems(scope: string | null, withTriage = false): InboxSt
       setErrors(failed);
       setLoading(false);
     });
-  }, [scope]);
+  }, [scope, enabled]);
 
   useEffect(() => {
     setLoading(true);
@@ -141,7 +145,7 @@ export function useInboxItems(scope: string | null, withTriage = false): InboxSt
   useLiveUpdates(onMessage, reload);
 
   // A finished run changed what is open: refetch the items too.
-  const triage = useTriage(scope, reload, withTriage);
+  const triage = useTriage(scope, reload, withTriage && enabled);
   const items = useMemo(() => attachSuggestions(rawItems, triage.open), [rawItems, triage.open]);
 
   return { items, count: items.length, loading, errors, reload, triage };

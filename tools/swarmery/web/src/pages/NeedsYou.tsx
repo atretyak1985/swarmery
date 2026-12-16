@@ -1154,10 +1154,16 @@ export function NeedsYou(): JSX.Element {
   const { slug } = useParams<{ slug?: string }>();
   const scope = slug ?? null;
   const [params] = useSearchParams();
-  // The lower sections. Called before useNeedsYou, so the blocking queue's live
-  // subscription stays the later one of the two on the shared stream.
-  const inbox = useInboxItems(scope, true);
+  // The lower sections. Their ~9 requests wait until the blocking queue has
+  // answered once, so the queue's own request goes out alone and paints first.
+  // Called before useNeedsYou, so the blocking queue's live subscription stays
+  // the later one of the two on the shared stream.
+  const [lowerOn, setLowerOn] = useState(false);
+  const inbox = useInboxItems(scope, true, lowerOn);
   const { items, loading, error, reload, dismiss } = useNeedsYou(scope);
+  useEffect(() => {
+    if (!loading) setLowerOn(true);
+  }, [loading]);
   const { projects } = useScope();
   const sessionHref = useSessionHref();
   const navigate = useNavigate();
