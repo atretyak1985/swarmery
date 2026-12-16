@@ -5924,3 +5924,53 @@ export interface FirstRequest {
   estimate: FirstRequestEstimate;
   mcpServers: ConfiguredMcpServer[];
 }
+
+// ---------------------------------------------------------------------------
+// Source browser — GET /api/projects/{id}/source/{roots,tree,file,diff}
+// (Go: srctree.Root / srctree.Entry / srctree.File, internal/api/source.go).
+
+/** Go: srctree.Root — one browsable checkout of a project. */
+export interface SourceRoot {
+  /** First 12 hex of sha256(abs path); stable, and the only way to address a root. */
+  id: string;
+  path: string;
+  /** Abs path of the repo's main checkout; "" for kind=project. */
+  repo: string;
+  /** "" when detached (or unknown). */
+  branch: string;
+  kind: 'project' | 'checkout' | 'worktree';
+  isMain: boolean;
+}
+
+/** Git change state of an entry. */
+export type SourceStatus = 'added' | 'modified' | 'deleted' | 'untracked' | 'renamed';
+
+/** Go: srctree.Entry — one child of a listed folder. */
+export interface SourceEntry {
+  name: string;
+  type: 'dir' | 'file' | 'symlink';
+  size: number;
+  /** Git-ignored (dimmed in the tree). */
+  ignored: boolean;
+  /** Matched by the secret patterns: listed by name, content never served. */
+  secret: boolean;
+  status: SourceStatus | null;
+  /** A folder with a changed file somewhere below it. */
+  hasChanges: boolean;
+}
+
+/** Go: srctree.File — a file's content as served. */
+export interface SourceFile {
+  content: string;
+  size: number;
+  binary: boolean;
+  truncated: boolean;
+  language: string;
+  hash: string;
+}
+
+/** The file's working-tree diff against HEAD. */
+export interface SourceDiff {
+  patch: string;
+  truncated: boolean;
+}

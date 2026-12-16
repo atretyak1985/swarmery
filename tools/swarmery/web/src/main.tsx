@@ -112,6 +112,8 @@ const PlansPlace = lazy(() =>
 const Knowledge = lazy(() =>
   import('./pages/knowledge/Knowledge').then((m) => ({ default: m.Knowledge })),
 );
+// Code place: the project's folder tree (checkout + agent worktrees).
+const CodePlace = lazy(() => import('./pages/code/CodePlace').then((m) => ({ default: m.CodePlace })));
 
 /** Pathless root layout: shared providers (project scope + palette colors) for
  * BOTH the fleet App and the project-workspace shell, so they read one store.
@@ -338,6 +340,7 @@ const router = createBrowserRouter([
           // project, or the project list (never the not-found screen).
           { path: 'plans/*', element: <FleetPlaceRedirect /> },
           { path: 'knowledge', element: <FleetPlaceRedirect /> },
+          { path: 'code', element: <FleetPlaceRedirect /> },
           // The fill handle below marks embedded pages: the shell stops
           // scrolling and the page fills the leftover height, scrolling inside
           // its own pane instead of under a second scrollbar (lib/fillRoute.ts).
@@ -370,6 +373,8 @@ const router = createBrowserRouter([
           { path: 'planning', element: <ProjectTabRedirect place="plans" tab="new" /> },
           { path: 'board', element: <ProjectTabRedirect place="plans" tab="board" /> },
           { path: 'playbooks', element: <ProjectTabRedirect place="plans" tab="playbooks" /> },
+          // Code: a fill route — the tree and the viewer scroll inside their own panes.
+          { path: 'code', element: ws(<CodePlace />), handle: { fill: true } },
           { path: 'sessions', element: pg(<Sessions />) },
           { path: 'sessions/:id', element: pg(<SessionDetailPage />) },
           { path: 'needs-you', element: pg(<NeedsYou />) },

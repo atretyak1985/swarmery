@@ -34,6 +34,10 @@ msgstr "· остання дія {ago} тому — {now}."
 msgid "(empty prompt)"
 msgstr "(порожній промпт)"
 
+#: src/pages/code/SourceTree.tsx
+msgid "(empty)"
+msgstr "(порожньо)"
+
 #: src/pages/detail/SessionPane.tsx
 #: src/pages/Overview.tsx
 msgid "(untitled session)"
@@ -429,6 +433,10 @@ msgstr "акаунти →"
 msgid "add rule"
 msgstr "додати правило"
 
+#: src/pages/code/SourceTree.tsx
+msgid "added"
+msgstr "додано"
+
 #: src/pages/today/feedModel.ts
 msgid "Advisor noticed: {title}"
 msgstr "Радник помітив: {title}"
@@ -696,6 +704,10 @@ msgstr "Можливості"
 msgid "Change"
 msgstr "Зміна"
 
+#: src/pages/code/SourceTree.tsx
+msgid "changed files inside"
+msgstr "усередині є змінені файли"
+
 #: src/pages/detail/SessionPane.tsx
 msgid "Chat"
 msgstr "Чат"
@@ -880,6 +892,10 @@ msgstr "видалити"
 msgid "delete rule {pattern}"
 msgstr "видалити правило {pattern}"
 
+#: src/pages/code/SourceTree.tsx
+msgid "deleted"
+msgstr "видалено"
+
 #: src/pages/detail/SessionRail.tsx
 msgid "deletes"
 msgstr "видалення"
@@ -901,6 +917,10 @@ msgstr "причина відмови"
 #: src/pages/NeedsYou.tsx
 msgid "destructive: asks every time, no always-allow"
 msgstr "руйнівна дія: питає щоразу, без «завжди дозволяти»"
+
+#: src/pages/code/RootSwitcher.tsx
+msgid "detached · {folder}"
+msgstr "відʼєднано · {folder}"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "Diff"
@@ -1298,10 +1318,19 @@ msgstr "Зараз наживо"
 msgid "loading more…"
 msgstr "завантажуємо ще…"
 
+#: src/pages/code/CodePlace.tsx
+msgid "loading roots…"
+msgstr "завантаження коренів…"
+
 #: src/pages/Overview.tsx
 msgid "loading trace…"
 msgstr "завантажуємо трасу…"
 
+#: src/pages/code/CodePlace.tsx
+msgid "loading tree…"
+msgstr "завантаження дерева…"
+
+#: src/pages/code/SourceTree.tsx
 #: src/pages/detail/HandoffCard.tsx
 #: src/pages/Overview.tsx
 msgid "loading…"
@@ -1316,6 +1345,10 @@ msgstr "Завантаження…"
 #: src/pages/ProjectOverview.tsx
 msgid "local to this project"
 msgstr "локально для цього проєкту"
+
+#: src/pages/code/RootSwitcher.tsx
+msgid "main checkout"
+msgstr "основна копія"
 
 #: src/pages/ProjectOverview.tsx
 msgid "manage plugins + detach in <0>Settings →</0>"
@@ -1360,6 +1393,10 @@ msgstr "модель невідома"
 #: src/pages/detail/DetailRail.tsx
 msgid "models"
 msgstr "моделі"
+
+#: src/pages/code/SourceTree.tsx
+msgid "modified"
+msgstr "змінено"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "more for this session"
@@ -1841,6 +1878,10 @@ msgstr "рев’ю фази"
 msgid "phase run"
 msgstr "запуск фази"
 
+#: src/pages/code/CodePlace.tsx
+msgid "Pick a file in the tree."
+msgstr "Оберіть файл у дереві."
+
 #: src/pages/Sessions.tsx
 msgid "Pick a session on the left."
 msgstr "Виберіть сесію ліворуч."
@@ -2030,6 +2071,10 @@ msgstr "Отримувач"
 msgid "recovered"
 msgstr "відновлено"
 
+#: src/pages/code/RootSwitcher.tsx
+msgid "Refresh tree"
+msgstr "Оновити дерево"
+
 #: src/pages/Approvals.tsx
 msgid "release with no decision — the native selector renders in the terminal (E12d/E12e)"
 msgstr "відпустити без рішення — рідний селектор з’явиться в терміналі (E12d/E12e)"
@@ -2053,6 +2098,10 @@ msgstr "перейменувати"
 #: src/pages/detail/SessionPane.tsx
 msgid "rename session"
 msgstr "перейменувати сесію"
+
+#: src/pages/code/SourceTree.tsx
+msgid "renamed"
+msgstr "перейменовано"
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
@@ -2082,6 +2131,10 @@ msgstr "відповісти: {typed}"
 #: src/pages/detail/SessionRail.tsx
 msgid "resets {at}"
 msgstr "скидання {at}"
+
+#: src/pages/code/CodePlace.tsx
+msgid "Resize the file tree"
+msgstr "Змінити ширину дерева файлів"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "resume with a reply"
@@ -2154,6 +2207,10 @@ msgstr "виконується…"
 #: src/pages/today/loopModel.ts
 msgid "runs scored"
 msgstr "запусків оцінено"
+
+#: src/pages/code/SourceTree.tsx
+msgid "secret: content is not shown"
+msgstr "секрет: вміст не показується"
 
 #. placeholder {0}: s.title ?? s.sessionUuid
 #: src/pages/Sessions.tsx
@@ -2339,6 +2396,14 @@ msgstr "частина тексту асистента ще не проінде�
 msgid "sorted by risk · deletions first"
 msgstr "за ризиком · спершу видалення"
 
+#: src/pages/code/SourceTree.tsx
+msgid "Source files"
+msgstr "Файли проєкту"
+
+#: src/pages/code/RootSwitcher.tsx
+msgid "Source root"
+msgstr "Корінь джерел"
+
 #: src/pages/ProjectDetail.tsx
 #: src/pages/ProjectOverview.tsx
 msgid "source: {source}"
@@ -2454,6 +2519,10 @@ msgstr "Повідомлення Swarm"
 #: src/pages/sessions/ModelSwitchBadge.tsx
 msgid "switched model mid-session: {list}"
 msgstr "змінила модель посеред сесії: {list}"
+
+#: src/pages/code/SourceTree.tsx
+msgid "symbolic link"
+msgstr "символьне посилання"
 
 #: src/pages/detail/LiveActivity.tsx
 msgid "Synthesizing"
@@ -2587,6 +2656,10 @@ msgstr "Думає"
 msgid "This decision is taken on the plan's planning turn, where its context is."
 msgstr "Це рішення ухвалюють на кроці планування плану, де є його контекст."
 
+#: src/pages/code/CodePlace.tsx
+msgid "This folder is empty."
+msgstr "Ця папка порожня."
+
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 msgid "This is a production deploy: confirm it in the session's own terminal"
@@ -2595,6 +2668,10 @@ msgstr "Це розгортання в продакшн: підтвердьте 
 #: src/pages/NeedsYou.tsx
 msgid "This is done in the phase's details."
 msgstr "Це робиться в деталях фази."
+
+#: src/pages/code/CodePlace.tsx
+msgid "This project has no source folder to show."
+msgstr "У цього проєкту немає папки з кодом для показу."
 
 #: src/pages/detail/SessionRail.tsx
 msgid "this session {spent}"
@@ -2705,6 +2782,10 @@ msgstr "сесія без назви"
 msgid "Untitled session"
 msgstr "Сесія без назви"
 
+#: src/pages/code/SourceTree.tsx
+msgid "untracked"
+msgstr "не відстежується"
+
 #: src/pages/Projects.tsx
 msgid "up vs previous week"
 msgstr "більше, ніж минулого тижня"
@@ -2779,6 +2860,10 @@ msgstr "які паки вмикає цей проєкт"
 #: src/pages/NeedsYou.tsx
 msgid "who the hand-over blames"
 msgstr "кого звинувачує передача"
+
+#: src/pages/code/RootSwitcher.tsx
+msgid "Whole project"
+msgstr "Весь проєкт"
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
