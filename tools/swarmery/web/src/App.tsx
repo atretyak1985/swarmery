@@ -49,7 +49,7 @@ function AppShell(): JSX.Element {
   // Does the active route own its vertical scroll? Declared on the route itself
   // (main.tsx `handle: { fill: true }`), never matched on the pathname here.
   const fill = useFillRoute();
-  const { inboxCount, needsYouCount, sessionsNeedCount, liveSessions } = useSidebarSignals();
+  const { needsYouCount, sessionsNeedCount, liveSessions } = useSidebarSignals();
   const { t } = useLingui();
 
   const daemonOk = !unreachable;
@@ -111,7 +111,6 @@ function AppShell(): JSX.Element {
         {/* Desktop sidebar (196px, desk and up) in its All-projects state. */}
         <Sidebar
           slug={null}
-          inboxCount={inboxCount}
           needsYouCount={needsYouCount}
           sessionsNeedCount={sessionsNeedCount}
           liveSessions={liveSessions}
@@ -156,7 +155,7 @@ function AppShell(): JSX.Element {
       </div>
 
       {/* Mobile bottom nav */}
-      <MobileNav slug={null} variant="bottom" inboxCount={inboxCount} needsYouCount={needsYouCount} />
+      <MobileNav slug={null} variant="bottom" needsYouCount={needsYouCount} />
     </div>
     </NotifyPrefsContext.Provider>
   );

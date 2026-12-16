@@ -1700,11 +1700,11 @@ function TriageChip({ group }: { group: RetroErrorGroup }): JSX.Element | null {
 
 function ErrorGroupsPanel({
   groups,
-  inboxHref,
+  laterHref,
   onChanged,
 }: {
   groups: RetroErrorGroup[];
-  inboxHref: string;
+  laterHref: string;
   onChanged: () => void;
 }): JSX.Element {
   const [open, setOpen] = useState<string | null>(null);
@@ -1812,8 +1812,8 @@ function ErrorGroupsPanel({
                   </div>
                 )}
                 {(state === 'tracked' || state === 'fix_proposed') && (
-                  <Link to={inboxHref} className="text-blue hover:underline">
-                    <Trans>open in Inbox →</Trans>
+                  <Link to={laterHref} className="text-blue hover:underline">
+                    <Trans>open in Needs you →</Trans>
                   </Link>
                 )}
               </div>
@@ -1842,14 +1842,14 @@ export type RetroSection = 'agents' | 'friction' | 'estimates' | 'advisor';
 export function Retro({
   section,
   range: outerRange,
-  inboxHref = `${PLACES.find((p) => p.id === 'inbox')?.href(null) ?? '/inbox'}?tab=advisor`,
+  laterHref = `${PLACES.find((p) => p.id === 'needs-you')?.href(null) ?? '/needs-you'}?section=later&kind=advisor`,
   onFrictionChanged,
   frictionReloadKey = 0,
 }: {
   section?: RetroSection;
   range?: AnalyticsRange;
-  /** Scoped Inbox advisor-tab href for tracked groups; the host page knows the project slug. */
-  inboxHref?: string;
+  /** Scoped Needs you href for tracked groups (its advisor findings); the host page knows the project slug. */
+  laterHref?: string;
   /** Called after a mute is lifted, so the host can refresh what it derives from friction. */
   onFrictionChanged?: () => void;
   /** Bumped by the host when friction changed outside this page (a triage run ended): refetch it. */
@@ -2108,7 +2108,7 @@ export function Retro({
               <div className="rounded-[14px] border border-line px-3.5 py-3.5">
                 <ErrorGroupsPanel
                   groups={friction.error_groups}
-                  inboxHref={inboxHref}
+                  laterHref={laterHref}
                   onChanged={() => {
                     loadFriction();
                     onFrictionChanged?.();

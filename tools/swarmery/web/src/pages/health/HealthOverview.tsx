@@ -51,7 +51,7 @@ const AUTO_MODE_TONE: Record<AutoModeTone, string> = {
  * fact about the machine, not about the range or the project. The state is
  * carried by the words, the colour only repeats it.
  */
-function AutoModeRow({ mode, inboxHref }: { mode: HealthAutoMode; inboxHref: string }): JSX.Element {
+function AutoModeRow({ mode, alertsHref }: { mode: HealthAutoMode; alertsHref: string }): JSX.Element {
   const { t } = useLingui();
   const row = autoModeRow(mode, mode.lastAt !== null ? fmtAgo(mode.lastAt) : null);
   return (
@@ -65,8 +65,8 @@ function AutoModeRow({ mode, inboxHref }: { mode: HealthAutoMode; inboxHref: str
       </span>
       <span className={`font-mono text-[11px] ${AUTO_MODE_TONE[row.tone]}`}>{row.text}</span>
       {mode.alerting && (
-        <Link to={inboxHref} className="font-mono text-[11px] font-semibold text-red hover:underline">
-          <Trans>alerting → Inbox</Trans>
+        <Link to={alertsHref} className="font-mono text-[11px] font-semibold text-red hover:underline">
+          <Trans>alerting → Needs you</Trans>
         </Link>
       )}
     </div>
@@ -178,7 +178,7 @@ export function FleetDetail({
       rowsTitle={t`decisions`}
       rows={decisions}
     >
-      {autoMode !== undefined && <AutoModeRow mode={autoMode} inboxHref={alertsHref} />}
+      {autoMode !== undefined && <AutoModeRow mode={autoMode} alertsHref={alertsHref} />}
     </PageDetail>
   );
 }
@@ -344,12 +344,12 @@ export function RecDetail({
   rec,
   kind,
   kindTone = 'blue',
-  inboxHref,
+  laterHref,
 }: {
   rec: Recommendation;
   kind: string;
   kindTone?: PageTone;
-  inboxHref: string;
+  laterHref: string;
 }): JSX.Element {
   const { t } = useLingui();
   const rule = rec.rule;
@@ -368,7 +368,7 @@ export function RecDetail({
       title={rec.title}
       lead={rec.detail}
       kv={kv}
-      link={{ label: t`decide in Inbox →`, to: inboxHref }}
+      link={{ label: t`decide in Needs you →`, to: laterHref }}
     />
   );
 }

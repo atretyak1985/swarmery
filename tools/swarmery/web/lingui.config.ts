@@ -32,7 +32,7 @@ const INCLUDE: Record<CatalogName, string[]> = {
     `${P}/Board.tsx`,
   ],
   'insights-system': [
-    `${P}/inbox`,
+    `${P}/canwait`,
     `${P}/learning`,
     `${P}/health`,
     `${P}/Lessons.tsx`,

@@ -3,7 +3,7 @@
 // classifier, and honesty lives inside The classifier as its own row. `?tab=`
 // keeps naming the old four tabs, so the retired routes still land on a group.
 // Lessons, decisions and calibration take no project, so /p/:slug/learning shows
-// the same fleet data; the Inbox links, the Proof rows and the classifier's label
+// the same fleet data; the Needs you links, the Proof rows and the classifier's label
 // queue follow the scope.
 
 import { plural, t as tr } from '@lingui/core/macro';
@@ -97,8 +97,9 @@ function groupOf(tab: LearningTab): string {
   return tab === 'honesty' ? 'classifier' : tab;
 }
 
-function inboxHref(slug: string | null): string {
-  return PLACES.find((p) => p.id === 'inbox')?.href(slug) ?? '/inbox';
+/** Needs you's section of what can wait, where an accepted finding is decided. */
+function laterHref(slug: string | null): string {
+  return `${PLACES.find((p) => p.id === 'needs-you')?.href(slug) ?? '/needs-you'}?section=later`;
 }
 
 export function Learning(): JSX.Element {
@@ -137,7 +138,7 @@ export function Learning(): JSX.Element {
     [loadLessons],
   );
 
-  const inbox = inboxHref(projectSlug);
+  const later = laterHref(projectSlug);
   const live = (lessons ?? []).filter((l) => l.status === 'active' || l.status === 'candidate');
   const ordered = [...live.filter((l) => l.status === 'active'), ...live.filter((l) => l.status === 'candidate')];
   const inForce = live.filter((l) => l.status === 'active').length;
@@ -234,9 +235,9 @@ export function Learning(): JSX.Element {
       if (rec !== undefined) {
         const verdict = proofVerdict(rec);
         const word = verdictWord(verdict);
-        return <RecDetail rec={rec} kind={t`proof · ${word}`} kindTone={VERDICT_TONE[verdict]} inboxHref={inbox} />;
+        return <RecDetail rec={rec} kind={t`proof · ${word}`} kindTone={VERDICT_TONE[verdict]} laterHref={later} />;
       }
-      return <Proof inboxHref={inbox} />;
+      return <Proof laterHref={later} />;
     }
     return selected === 'honesty' ? (
       <PageDetail kind={t`learning · forecast honesty`} title={t`Forecast honesty`}>

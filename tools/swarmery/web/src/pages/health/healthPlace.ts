@@ -228,7 +228,7 @@ export function healthGroups({ agents, friction, recs, proposals, days }: Health
             glyphSmall: true,
             glyphTone: 'blue',
             title: rec.title,
-            summary: t`${rule} · ${target} · also in Inbox`,
+            summary: t`${rule} · ${target} · also in Needs you`,
             age: fmtAgo(rec.created_at),
           };
         }),

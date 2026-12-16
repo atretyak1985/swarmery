@@ -191,10 +191,6 @@ msgid "{laneApprovals, plural, one {waited {laneWaited} · # approval} few {wait
 msgstr "{laneApprovals, plural, one {waited {laneWaited} · # approval} few {waited {laneWaited} · # approvals} many {waited {laneWaited} · # approvals} other {waited {laneWaited} · # approvals}}"
 
 #: src/pages/today/loopModel.ts
-msgid "{lessonCandidates, plural, one {{count} lesson candidate} few {{count} lesson candidates} many {{count} lesson candidates} other {{count} lesson candidates}}"
-msgstr "{lessonCandidates, plural, one {{count} lesson candidate} few {{count} lesson candidates} many {{count} lesson candidates} other {{count} lesson candidates}}"
-
-#: src/pages/today/loopModel.ts
 msgid "{list}. Nothing changes until you say so."
 msgstr "{list}. Nothing changes until you say so."
 
@@ -1212,10 +1208,6 @@ msgstr "in progress"
 msgid "in review"
 msgstr "in review"
 
-#: src/pages/today/loopModel.ts
-msgid "Inbox →"
-msgstr "Inbox →"
-
 #: src/pages/ProjectOverview.tsx
 msgid "Insights"
 msgstr "Insights"
@@ -1385,6 +1377,10 @@ msgstr "Needs you"
 #: src/pages/today/WaitingOnYou.tsx
 msgid "Needs you · {count} →"
 msgstr "Needs you · {count} →"
+
+#: src/pages/today/loopModel.ts
+msgid "Needs you →"
+msgstr "Needs you →"
 
 #: src/pages/NeedsYou.tsx
 msgid "needs you…"
@@ -2092,12 +2088,12 @@ msgid "review →"
 msgstr "review →"
 
 #: src/pages/today/loopModel.ts
-msgid "Review in Inbox →"
-msgstr "Review in Inbox →"
+msgid "Review in Needs you →"
+msgstr "Review in Needs you →"
 
 #: src/pages/today/loopModel.ts
-msgid "Review in Inbox."
-msgstr "Review in Inbox."
+msgid "Review in Needs you."
+msgstr "Review in Needs you."
 
 #: src/pages/NeedsYou.tsx
 msgid "Revise the plan"

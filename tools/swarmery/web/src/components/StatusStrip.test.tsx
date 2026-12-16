@@ -24,7 +24,7 @@ const OPTIONS = [
 
 const CELLS: StatusCell[] = [
   { label: 'this window', value: '142 runs · 11 % failed', delta: <span>↓ from 19 %</span> },
-  { label: 'waiting on you', value: '1 Advisor finding', href: '/inbox', tone: 'amber' },
+  { label: 'waiting on you', value: '1 Advisor finding', href: '/needs-you?section=later', tone: 'amber' },
   { label: 'because of you', value: '2 changes verified' },
 ];
 
@@ -60,7 +60,7 @@ describe('StatusStrip', () => {
   it('links a cell that has an href', () => {
     renderStrip(vi.fn());
     const link = screen.getByRole('link');
-    expect(link.getAttribute('href')).toBe('/inbox');
+    expect(link.getAttribute('href')).toBe('/needs-you?section=later');
     expect(link.textContent).toContain('waiting on you');
   });
 

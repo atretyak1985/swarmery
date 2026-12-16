@@ -1,20 +1,32 @@
 // Health → Friction's own triage trigger: a run over the recurring error groups
 // and the agents that fail in most runs (kinds `friction` + `agent`), nothing
-// from the Inbox. Independent lines, each shown only when it applies, after the
-// Inbox's TriageBanner: progress of a running run; the result of a run this tab
-// saw end (dismissable); the offer to run triage (not while one runs); an error
+// from what can wait. Independent lines, each shown only when it applies:
+// progress of a running run; the result of a run this tab saw end
+// (dismissable); the offer to run triage (not while one runs); an error
 // (dismissable, never shown while a run is active). Driven entirely by props.
 
 import { i18n } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import type { TriageProgress, TriageSummary } from '../inbox/TriageBanner';
 
 const BTN =
   'rounded-[8px] border border-line-strong px-3 py-[5px] font-mono text-[11px] text-ink-3 transition-colors hover:text-ink disabled:opacity-50';
 const BTN_PRIMARY =
   'rounded-[8px] border border-brand/50 bg-brand/10 px-3 py-[5px] font-mono text-[11px] font-bold text-brand transition-colors hover:bg-brand/20 disabled:opacity-50';
 const LINE = 'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border px-3.5 py-2 text-[12.5px]';
+
+/** How far the active run is. */
+export interface TriageProgress {
+  done: number;
+  total: number;
+}
+
+/** What a finished run did. */
+export interface TriageSummary {
+  applied: number;
+  suggested: number;
+  failed: number;
+}
 
 export interface FrictionTriageStripProps {
   /** Repeated error groups nobody has dealt with yet. */

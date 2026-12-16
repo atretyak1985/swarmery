@@ -191,10 +191,6 @@ msgid "{laneApprovals, plural, one {waited {laneWaited} · # approval} few {wait
 msgstr "{laneApprovals, plural, one {очікування {laneWaited} · # погодження} few {очікування {laneWaited} · # погодження} many {очікування {laneWaited} · # погоджень} other {очікування {laneWaited} · # погодження}}"
 
 #: src/pages/today/loopModel.ts
-msgid "{lessonCandidates, plural, one {{count} lesson candidate} few {{count} lesson candidates} many {{count} lesson candidates} other {{count} lesson candidates}}"
-msgstr "{lessonCandidates, plural, one {{count} кандидат в уроки} few {{count} кандидати в уроки} many {{count} кандидатів в уроки} other {{count} кандидата в уроки}}"
-
-#: src/pages/today/loopModel.ts
 msgid "{list}. Nothing changes until you say so."
 msgstr "{list}. Нічого не зміниться без вашого слова."
 
@@ -1212,10 +1208,6 @@ msgstr "у роботі"
 msgid "in review"
 msgstr "на рев’ю"
 
-#: src/pages/today/loopModel.ts
-msgid "Inbox →"
-msgstr "Вхідні →"
-
 #: src/pages/ProjectOverview.tsx
 msgid "Insights"
 msgstr "Інсайти"
@@ -1385,6 +1377,10 @@ msgstr "Потребує вас"
 #: src/pages/today/WaitingOnYou.tsx
 msgid "Needs you · {count} →"
 msgstr "Потребує вас · {count} →"
+
+#: src/pages/today/loopModel.ts
+msgid "Needs you →"
+msgstr "Потребує вас →"
 
 #: src/pages/NeedsYou.tsx
 msgid "needs you…"
@@ -2092,12 +2088,12 @@ msgid "review →"
 msgstr "рев’ю →"
 
 #: src/pages/today/loopModel.ts
-msgid "Review in Inbox →"
-msgstr "Переглянути у Вхідних →"
+msgid "Review in Needs you →"
+msgstr "Переглянути в «Потребує вас» →"
 
 #: src/pages/today/loopModel.ts
-msgid "Review in Inbox."
-msgstr "Перегляньте у Вхідних."
+msgid "Review in Needs you."
+msgstr "Перегляньте в «Потребує вас»."
 
 #: src/pages/NeedsYou.tsx
 msgid "Revise the plan"

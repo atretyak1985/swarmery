@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Epic, EpicPhase, NeedsYouItem, Session } from '../../api/types';
-import type { InboxItem } from '../inbox/inboxModel';
+import type { InboxItem } from '../canwait/laterModel';
 import { itemKey } from '../../lib/needsYou';
 import { blockerHref, buildFeed, feedLinks, filterFeed, groupFeed, type FeedEvent, type FeedInputs } from './feedModel';
 
@@ -77,7 +77,7 @@ const inputs = (over: Partial<FeedInputs>): FeedInputs => ({
   sessions: [],
   needs: [],
   epics: [],
-  inbox: [],
+  later: [],
   links,
   nowMs: NOW,
   ...over,
@@ -175,15 +175,15 @@ describe('buildFeed', () => {
     expect(events[1]?.summary).toBe('orders-api · feat/x');
   });
 
-  it('turns proposals into events on their Inbox tab and leaves approvals out', () => {
+  it('turns what can wait into events on its own row in Needs you, and leaves approvals out (D-7)', () => {
     const item = (kind: InboxItem['kind']): InboxItem =>
       ({ key: `${kind}:1`, kind, title: 'Dry-run migrations', context: 'from 3 off-plan runs', ageIso: iso(3) }) as InboxItem;
-    const events = buildFeed(inputs({ inbox: [item('advisor'), item('approval')] }));
+    const events = buildFeed(inputs({ later: [item('advisor'), item('approval')] }));
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       title: 'Advisor noticed: Dry-run migrations',
       summary: 'from 3 off-plan runs',
-      to: '/inbox?tab=advisor',
+      to: `/needs-you?section=later&item=${encodeURIComponent('advisor:1')}`,
     });
   });
 });

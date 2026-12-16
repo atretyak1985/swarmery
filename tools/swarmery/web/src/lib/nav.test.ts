@@ -120,13 +120,12 @@ describe('nav coverage of src/main.tsx', () => {
       ['/agents/7', 'system'],
       ['/projects', 'settings'],
       ['/sessions/42', 'sessions'],
-      // SC-7: the old Inbox and approvals addresses redirect into Needs you,
-      // and the rules + history page stays reachable under it.
+      // SC-7: the old approvals address redirects into Needs you, and the rules
+      // + history page stays reachable under it. The retired Inbox's redirect
+      // route is covered by the routed-path check above.
       ['/approvals', 'needs-you'],
       ['/approvals/manage', 'needs-you'],
       ['/p/shop/approvals/manage', 'needs-you'],
-      ['/inbox', 'needs-you'],
-      ['/p/shop/inbox', 'needs-you'],
     ];
     for (const [pathname, id] of cases) expect(activePlace(pathname)?.id, pathname).toBe(id);
   });

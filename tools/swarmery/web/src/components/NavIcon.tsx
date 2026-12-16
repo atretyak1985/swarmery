@@ -21,12 +21,6 @@ const PATHS: Record<NavIconName, JSX.Element> = {
       <path d="M9.5 15l2-3.5 2 2.5 2-3" />
     </>
   ),
-  inbox: (
-    <>
-      <path d="M3 12h5l1.6 2.5h4.8L16 12h5" />
-      <path d="M5.3 5.4A1.5 1.5 0 0 1 6.7 4.5h10.6a1.5 1.5 0 0 1 1.4.9L21 12v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6l2.3-6.6z" />
-    </>
-  ),
   'needs-you': (
     <>
       <path d="M6 3v18" />

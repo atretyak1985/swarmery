@@ -51,11 +51,11 @@ msgstr ".catch"
 msgid "· agent says"
 msgstr "· agent says"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "· fleet-wide"
 msgstr "· fleet-wide"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "· started {age} ago"
 msgstr "· started {age} ago"
 
@@ -106,7 +106,7 @@ msgid "{0, plural, one {# question · grouped} few {# questions · grouped} many
 msgstr "{0, plural, one {# question · grouped} few {# questions · grouped} many {# questions · grouped} other {# questions · grouped}}"
 
 #. placeholder {0}: questions.length
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "{0, plural, one {# question} few {# questions} many {# questions} other {# questions}}"
 msgstr "{0, plural, one {# question} few {# questions} many {# questions} other {# questions}}"
 
@@ -152,7 +152,7 @@ msgstr "{0, plural, one {No group has # scored run yet.} few {No group has # sco
 msgid "{0, plural, one {same error {count}× in # session} few {same error {count}× in # sessions} many {same error {count}× in # sessions} other {same error {count}× in # sessions}}"
 msgstr "{0, plural, one {same error {count}× in # session} few {same error {count}× in # sessions} many {same error {count}× in # sessions} other {same error {count}× in # sessions}}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "{action} · agent's suggestion"
 msgstr "{action} · agent's suggestion"
 
@@ -224,10 +224,6 @@ msgstr "{count, plural, one {# task} few {# tasks} many {# tasks} other {# tasks
 msgid "{count} d"
 msgstr "{count} d"
 
-#: src/pages/inbox/inboxModel.ts
-msgid "{count} waiting · oldest {age}"
-msgstr "{count} waiting · oldest {age}"
-
 #: src/pages/learning/TurnForecastPanel.tsx
 msgid "{d, plural, one {# day} few {# days} many {# days} other {# days}}"
 msgstr "{d, plural, one {# day} few {# days} many {# days} other {# days}}"
@@ -271,7 +267,6 @@ msgstr "{errs} err"
 
 #: src/pages/health/FrictionTriageStrip.tsx
 #: src/pages/health/healthPlace.ts
-#: src/pages/inbox/TriageBanner.tsx
 msgid "{failed} failed"
 msgstr "{failed} failed"
 
@@ -295,14 +290,6 @@ msgstr "{findings, plural, one {# Advisor finding} few {# Advisor findings} many
 msgid "{findingsText} · {rewritesText} to approve"
 msgstr "{findingsText} · {rewritesText} to approve"
 
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{fixTasks, plural, one {# fix task} few {# fix tasks} many {# fix tasks} other {# fix tasks}}"
-msgstr "{fixTasks, plural, one {# fix task} few {# fix tasks} many {# fix tasks} other {# fix tasks}}"
-
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{fixTasksText} to read first"
-msgstr "{fixTasksText} to read first"
-
 #: src/pages/RoutingReport.tsx
 msgid "{groups, plural, one {# group(s)} few {# group(s)} many {# group(s)} other {# group(s)}} with {runs, plural, one {# run(s)} few {# run(s)} many {# run(s)} other {# run(s)}} hidden: fewer than {min} each."
 msgstr "{groups, plural, one {# group(s)} few {# group(s)} many {# group(s)} other {# group(s)}} with {runs, plural, one {# run(s)} few {# run(s)} many {# run(s)} other {# run(s)}} hidden: fewer than {min} each."
@@ -310,10 +297,6 @@ msgstr "{groups, plural, one {# group(s)} few {# group(s)} many {# group(s)} oth
 #: src/pages/health/FrictionTriageStrip.tsx
 msgid "{groups} · agents are checked by rule"
 msgstr "{groups} · agents are checked by rule"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "{handledCount} closed by the agent · 7 d · undo any of them"
-msgstr "{handledCount} closed by the agent · 7 d · undo any of them"
 
 #: src/pages/health/healthPlace.ts
 msgid "{head} · {failed} failed"
@@ -383,7 +366,7 @@ msgstr "{inForce, plural, one {# lesson in force} few {# lessons in force} many 
 msgid "{itemName} sections"
 msgstr "{itemName} sections"
 
-#: src/pages/inbox/HandledDetail.tsx
+#: src/pages/canwait/HandledDetail.tsx
 msgid "{kind} · {age} ago"
 msgstr "{kind} · {age} ago"
 
@@ -421,10 +404,6 @@ msgstr "{n, plural, one {# turn with a confidence} few {# turns with a confidenc
 msgid "{n} of {of} measured lessons are confounded ({pct}%): their drop cannot be credited to the lesson alone, so they rank like unmeasured lessons and are never proposed as ineffective."
 msgstr "{n} of {of} measured lessons are confounded ({pct}%): their drop cannot be credited to the lesson alone, so they rank like unmeasured lessons and are never proposed as ineffective."
 
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{nAccept, plural, one {# suggestion} few {# suggestions} many {# suggestions} other {# suggestions}}"
-msgstr "{nAccept, plural, one {# suggestion} few {# suggestions} many {# suggestions} other {# suggestions}}"
-
 #: src/pages/Architecture.tsx
 msgid "{name} — not a readable checkout"
 msgstr "{name} — not a readable checkout"
@@ -445,10 +424,6 @@ msgstr "{name} @ {head} — current"
 msgid "{name} @ {head} — the map records no commit for it"
 msgstr "{name} @ {head} — the map records no commit for it"
 
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{offerAgent} can be handled by an agent · {offerYou} need you"
-msgstr "{offerAgent} can be handled by an agent · {offerYou} need you"
-
 #: src/pages/Retro.tsx
 msgid "{ok} ok"
 msgstr "{ok} ok"
@@ -456,10 +431,6 @@ msgstr "{ok} ok"
 #: src/pages/system/ItemDetail.tsx
 msgid "{okRuns} ok · {errorRuns} error · {sessions, plural, one {# session} few {# sessions} many {# sessions} other {# sessions}} · {projects, plural, one {# project} few {# projects} many {# projects} other {# projects}}"
 msgstr "{okRuns} ok · {errorRuns} error · {sessions, plural, one {# session} few {# sessions} many {# sessions} other {# sessions}} · {projects, plural, one {# project} few {# projects} many {# projects} other {# projects}}"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "{openCount} to review · nothing here blocks a session"
-msgstr "{openCount} to review · nothing here blocks a session"
 
 #: src/pages/system/ItemDetail.tsx
 msgid "{percent}% err"
@@ -499,8 +470,8 @@ msgid "{rowName} × {colName}: {cell} runs"
 msgstr "{rowName} × {colName}: {cell} runs"
 
 #: src/pages/health/healthPlace.ts
-msgid "{rule} · {target} · also in Inbox"
-msgstr "{rule} · {target} · also in Inbox"
+msgid "{rule} · {target} · also in Needs you"
+msgstr "{rule} · {target} · also in Needs you"
 
 #: src/pages/health/healthModel.ts
 msgid "{runs, plural, one {# run · {failed} failed} few {# runs · {failed} failed} many {# runs · {failed} failed} other {# runs · {failed} failed}}"
@@ -546,13 +517,8 @@ msgid "{size} · {closed}/{total} lines closed"
 msgstr "{size} · {closed}/{total} lines closed"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "{suggested, plural, one {# suggestion} few {# suggestions} many {# suggestions} other {# suggestions}}"
 msgstr "{suggested, plural, one {# suggestion} few {# suggestions} many {# suggestions} other {# suggestions}}"
-
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{suggestionTotal, plural, one {# suggestion} few {# suggestions} many {# suggestions} other {# suggestions}}"
-msgstr "{suggestionTotal, plural, one {# suggestion} few {# suggestions} many {# suggestions} other {# suggestions}}"
 
 #: src/pages/Analytics.tsx
 msgid "{tokens} tokens over {days} days — {topName} led at {share}%."
@@ -577,10 +543,6 @@ msgstr "{totalErrors, plural, one {# error event} few {# error events} many {# e
 #: src/pages/Retro.tsx
 msgid "{totalRuns, plural, one {# agent run} few {# agent runs} many {# agent runs} other {# agent runs}}"
 msgstr "{totalRuns, plural, one {# agent run} few {# agent runs} many {# agent runs} other {# agent runs}}"
-
-#: src/pages/inbox/TriageBanner.tsx
-msgid "{totalText} from the agent"
-msgstr "{totalText} from the agent"
 
 #: src/pages/Architecture.tsx
 msgid "{touched} of {modules} modules touched"
@@ -619,8 +581,8 @@ msgid "← previous"
 msgstr "← previous"
 
 #: src/pages/health/Health.tsx
-msgid "→ Inbox"
-msgstr "→ Inbox"
+msgid "→ Needs you"
+msgstr "→ Needs you"
 
 #: src/pages/health/Health.tsx
 msgid "→ Proof"
@@ -629,10 +591,6 @@ msgstr "→ Proof"
 #: src/pages/Analytics.tsx
 msgid "⇄ transpose"
 msgstr "⇄ transpose"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "+ {count} more →"
-msgstr "+ {count} more →"
 
 #: src/pages/health/HealthOverview.tsx
 msgid "+ always allow"
@@ -690,7 +648,7 @@ msgstr "${spent} in this window"
 msgid "A candidate: it reaches no run until you accept it."
 msgstr "A candidate: it reaches no run until you accept it."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "A change to {agent}, drafted from its evidence"
 msgstr "A change to {agent}, drafted from its evidence"
 
@@ -726,13 +684,12 @@ msgstr "a SKILL.md procedure edit, routed from a recurring retrospective lesson"
 msgid "A small local model reads each finished session and answers a few fixed questions. It is <0>{shadowWord}</0> until you have checked enough of its answers to trust it; only then does <1>{activeWord}</1> make sense."
 msgstr "A small local model reads each finished session and answers a few fixed questions. It is <0>{shadowWord}</0> until you have checked enough of its answers to trust it; only then does <1>{activeWord}</1> make sense."
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "A task is created on the project's board with the text below, and an agent picks it up."
 msgstr "A task is created on the project's board with the text below, and an agent picks it up."
 
-#: src/pages/inbox/Inbox.tsx
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 #: src/pages/Lessons.tsx
 msgid "accept"
 msgstr "accept"
@@ -740,10 +697,6 @@ msgstr "accept"
 #: src/pages/Retro.tsx
 msgid "Accept"
 msgstr "Accept"
-
-#: src/pages/inbox/TriageBanner.tsx
-msgid "accept {acceptText}"
-msgstr "accept {acceptText}"
 
 #: src/pages/Lessons.tsx
 msgid "accept anyway"
@@ -761,25 +714,20 @@ msgstr "accepted — {until}"
 msgid "accepted — waiting for adoption"
 msgstr "accepted — waiting for adoption"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "Accepting creates a task on the project's board; an agent picks it up."
 msgstr "Accepting creates a task on the project's board; an agent picks it up."
-
-#: src/pages/inbox/TriageBanner.tsx
-msgid "accepting…"
-msgstr "accepting…"
 
 #: src/pages/knowledge/Knowledge.tsx
 msgid "access"
 msgstr "access"
 
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 msgid "Account {account} is paused"
 msgstr "Account {account} is paused"
 
-#: src/pages/inbox/Inbox.tsx
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "ack"
 msgstr "ack"
 
@@ -799,7 +747,7 @@ msgstr "Activity"
 msgid "add an H1 <0># How to use</0> block at the end of that file — four subsections are required: <1>What it does · When to use it · How to invoke · Worked example</1>"
 msgstr "add an H1 <0># How to use</0> block at the end of that file — four subsections are required: <1>What it does · When to use it · How to invoke · Worked example</1>"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "advisor"
 msgstr "advisor"
 
@@ -811,7 +759,7 @@ msgstr "Advisor"
 msgid "advisor · open"
 msgstr "advisor · open"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "advisor noticed"
 msgstr "advisor noticed"
 
@@ -828,16 +776,15 @@ msgstr "agent"
 msgid "Agent"
 msgstr "Agent"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "agent change"
 msgstr "agent change"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "agent changes"
 msgstr "agent changes"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "agent closed {applied} · left {leftText}"
 msgstr "agent closed {applied} · left {leftText}"
 
@@ -865,17 +812,13 @@ msgstr "Agent scorecards"
 msgid "Agent sections"
 msgstr "Agent sections"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "agent suggestion"
 msgstr "agent suggestion"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "agent suggests: {suggestedValue}"
 msgstr "agent suggests: {suggestedValue}"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "agent: {value}"
-msgstr "agent: {value}"
 
 #: src/pages/Analytics.tsx
 msgid "agents"
@@ -890,19 +833,19 @@ msgstr "Agents"
 msgid "agree"
 msgstr "agree"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "alert"
 msgstr "alert"
 
 #: src/pages/health/HealthOverview.tsx
-msgid "alerting → Inbox"
-msgstr "alerting → Inbox"
+msgid "alerting → Needs you"
+msgstr "alerting → Needs you"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "alerts"
 msgstr "alerts"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 #: src/pages/Lessons.tsx
 msgid "all"
 msgstr "all"
@@ -931,10 +874,6 @@ msgstr "all four"
 msgid "all projects"
 msgstr "all projects"
 
-#: src/pages/inbox/Inbox.tsx
-msgid "All reviewed."
-msgstr "All reviewed."
-
 #: src/pages/SystemShell.tsx
 msgid "All routines"
 msgstr "All routines"
@@ -955,9 +894,9 @@ msgstr "always allow {tool}"
 msgid "always-on text"
 msgstr "always-on text"
 
-#: src/pages/inbox/inboxModel.ts
-msgid "An agent drafts a change to its instructions. Nothing is applied: the draft comes back to this Inbox for your approval."
-msgstr "An agent drafts a change to its instructions. Nothing is applied: the draft comes back to this Inbox for your approval."
+#: src/pages/canwait/laterModel.ts
+msgid "An agent drafts a change to its instructions. Nothing is applied: the draft comes back to Needs you for your approval."
+msgstr "An agent drafts a change to its instructions. Nothing is applied: the draft comes back to Needs you for your approval."
 
 #: src/pages/Retro.tsx
 msgid "an enabled auto-approve rule covers this tool"
@@ -1011,7 +950,7 @@ msgstr "applied agent change"
 msgid "apply"
 msgstr "apply"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "approval"
 msgstr "approval"
 
@@ -1019,7 +958,7 @@ msgstr "approval"
 msgid "Approval wait"
 msgstr "Approval wait"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "approvals"
 msgstr "approvals"
 
@@ -1027,8 +966,7 @@ msgstr "approvals"
 msgid "Approvals resolved"
 msgstr "Approvals resolved"
 
-#: src/pages/inbox/Inbox.tsx
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "approve"
 msgstr "approve"
 
@@ -1342,7 +1280,7 @@ msgstr "change note (optional)"
 msgid "change proposals"
 msgstr "change proposals"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "Change to {agent}"
 msgstr "Change to {agent}"
 
@@ -1354,7 +1292,7 @@ msgstr "Check ~{count} more before trusting the number."
 msgid "check below →"
 msgstr "check below →"
 
-#: src/pages/inbox/HandledDetail.tsx
+#: src/pages/canwait/HandledDetail.tsx
 msgid "check the classifier"
 msgstr "check the classifier"
 
@@ -1366,11 +1304,11 @@ msgstr "checked against the item it documents"
 msgid "Classifier"
 msgstr "Classifier"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "Claude Code auto mode"
 msgstr "Claude Code auto mode"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "Claude refused this account: its sign-in expired, or its access was switched off."
 msgstr "Claude refused this account: its sign-in expired, or its access was switched off."
 
@@ -1529,10 +1467,6 @@ msgstr "Cost source"
 msgid "cost…"
 msgstr "cost…"
 
-#: src/pages/inbox/Inbox.tsx
-msgid "couldn't load {source}"
-msgstr "couldn't load {source}"
-
 #: src/pages/health/ResourcesTab.tsx
 msgid "count"
 msgstr "count"
@@ -1599,12 +1533,12 @@ msgid "Dead components"
 msgstr "Dead components"
 
 #: src/pages/health/HealthOverview.tsx
-msgid "decide in Inbox →"
-msgstr "decide in Inbox →"
+msgid "decide in Needs you →"
+msgstr "decide in Needs you →"
 
 #: src/pages/learning/Proof.tsx
-msgid "decide something in the Inbox →"
-msgstr "decide something in the Inbox →"
+msgid "decide something in Needs you →"
+msgstr "decide something in Needs you →"
 
 #: src/pages/health/HealthOverview.tsx
 msgid "decisions"
@@ -1710,11 +1644,9 @@ msgstr "discard my changes"
 msgid "Disk free"
 msgstr "Disk free"
 
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/Inbox.tsx
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
-#: src/pages/inbox/TriageBanner.tsx
 #: src/pages/Lessons.tsx
 #: src/pages/Retro.tsx
 msgid "dismiss"
@@ -1725,7 +1657,6 @@ msgid "Dismiss"
 msgstr "Dismiss"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "dismiss error"
 msgstr "dismiss error"
 
@@ -1764,7 +1695,7 @@ msgstr "done"
 msgid "Done"
 msgstr "Done"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "draft a change"
 msgstr "draft a change"
 
@@ -1942,7 +1873,7 @@ msgstr "Every lesson, and what waits for a decision."
 msgid "every mod on this machine"
 msgstr "every mod on this machine"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "Every phase of this plan finished. A read-only reviewer read all of their run branches together, looking at the seams between phases — what one phase hands over and another expects. Nothing was blocked or re-run."
 msgstr "Every phase of this plan finished. A read-only reviewer read all of their run branches together, looking at the seams between phases — what one phase hands over and another expects. Nothing was blocked or re-run."
 
@@ -1970,7 +1901,7 @@ msgstr "Everything this project remembers — its instructions, Claude Code auto
 msgid "Everything this project remembers."
 msgstr "Everything this project remembers."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 #: src/pages/Retro.tsx
 msgid "evidence"
 msgstr "evidence"
@@ -1979,11 +1910,7 @@ msgstr "evidence"
 msgid "evidence:"
 msgstr "evidence:"
 
-#: src/pages/inbox/Inbox.tsx
-msgid "expires {expires}"
-msgstr "expires {expires}"
-
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "expires in {expiresIn}"
 msgstr "expires in {expiresIn}"
 
@@ -2031,7 +1958,6 @@ msgstr "File changed on disk"
 msgid "file…"
 msgstr "file…"
 
-#: src/pages/inbox/Inbox.tsx
 #: src/pages/SystemShell.tsx
 msgid "filter"
 msgstr "filter"
@@ -2057,7 +1983,7 @@ msgstr "filter lessons…"
 msgid "filter usage by agent"
 msgstr "filter usage by agent"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "findings"
 msgstr "findings"
 
@@ -2076,10 +2002,6 @@ msgstr "First-pass success rate"
 #: src/pages/Retro.tsx
 msgid "fix proposed"
 msgstr "fix proposed"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "fleet-wide"
-msgstr "fleet-wide"
 
 #: src/pages/system/ModsTab.tsx
 msgid "folder"
@@ -2230,8 +2152,8 @@ msgstr "Guessed {times}."
 msgid "guidance (one sentence)"
 msgstr "guidance (one sentence)"
 
-#: src/pages/inbox/HandledDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/HandledDetail.tsx
+#: src/pages/canwait/laterModel.ts
 msgid "handled by agent"
 msgstr "handled by agent"
 
@@ -2423,39 +2345,39 @@ msgstr "identical"
 msgid "identical to the current content — nothing changes on disk"
 msgstr "identical to the current content — nothing changes on disk"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you ack"
 msgstr "if you ack"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you approve"
 msgstr "if you approve"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you dismiss"
 msgstr "if you dismiss"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you keep"
 msgstr "if you keep"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you press e"
 msgstr "if you press e"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you probe & resume"
 msgstr "if you probe & resume"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you reject"
 msgstr "if you reject"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you retire"
 msgstr "if you retire"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "if you track"
 msgstr "if you track"
 
@@ -2474,10 +2396,6 @@ msgstr "In progress"
 #: src/pages/Analytics.tsx
 msgid "In review"
 msgstr "In review"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "Inbox"
-msgstr "Inbox"
 
 #: src/pages/Architecture.tsx
 msgid "incremental rebuild"
@@ -2592,7 +2510,7 @@ msgstr "judgment"
 msgid "kebab-case only: lowercase letters, digits, single dashes (my-agent)"
 msgstr "kebab-case only: lowercase letters, digits, single dashes (my-agent)"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 #: src/pages/Lessons.tsx
 msgid "keep"
 msgstr "keep"
@@ -2601,7 +2519,7 @@ msgstr "keep"
 msgid "keep as is"
 msgstr "keep as is"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "keep it"
 msgstr "keep it"
 
@@ -2689,7 +2607,7 @@ msgstr "lesson"
 msgid "lesson #{lessonId}"
 msgstr "lesson #{lessonId}"
 
-#: src/pages/inbox/HandledDetail.tsx
+#: src/pages/canwait/HandledDetail.tsx
 msgid "lesson candidate"
 msgstr "lesson candidate"
 
@@ -2771,7 +2689,6 @@ msgstr "loading resources…"
 
 #: src/pages/health/Health.tsx
 #: src/pages/health/PhaseRunsTab.tsx
-#: src/pages/inbox/Inbox.tsx
 #: src/pages/knowledge/Knowledge.tsx
 #: src/pages/learning/Classifier.tsx
 #: src/pages/learning/ClassifierQueue.tsx
@@ -2832,7 +2749,7 @@ msgstr "managed by the plugin marketplace — read-only"
 msgid "map built {builtAgo}"
 msgstr "map built {builtAgo}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "mark not useful"
 msgstr "mark not useful"
 
@@ -3017,10 +2934,6 @@ msgstr "never used"
 #: src/pages/system/CreateAgentForm.tsx
 msgid "New agent"
 msgstr "New agent"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "New items land here after runs are measured: Advisor findings, agent changes, lessons that may have stopped helping, plan reviews."
-msgstr "New items land here after runs are measured: Advisor findings, agent changes, lessons that may have stopped helping, plan reviews."
 
 #: src/pages/Docs.tsx
 msgid "next →"
@@ -3346,7 +3259,7 @@ msgstr "Not enough runs yet (n < {min} per group)."
 msgid "not hashed — re-validated on the next scan"
 msgstr "not hashed — re-validated on the next scan"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "not helping"
 msgstr "not helping"
 
@@ -3366,7 +3279,7 @@ msgstr "not noise"
 msgid "not noise: {example}"
 msgstr "not noise: {example}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "not useful"
 msgstr "not useful"
 
@@ -3381,10 +3294,6 @@ msgstr "nothing closed yet"
 #: src/pages/health/ResourcesTab.tsx
 msgid "nothing else is using meaningful CPU right now"
 msgstr "nothing else is using meaningful CPU right now"
-
-#: src/pages/inbox/Inbox.tsx
-msgid "Nothing here."
-msgstr "Nothing here."
 
 #: src/pages/SystemShell.tsx
 msgid "nothing on this machine"
@@ -3402,7 +3311,7 @@ msgstr "Nothing to check."
 msgid "nothing to consolidate — the index is all live"
 msgstr "nothing to consolidate — the index is all live"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "nothing to decide here — the check runs on Claude's side, and this alert closes on its own after 30 minutes without a failed check"
 msgstr "nothing to decide here — the check runs on Claude's side, and this alert closes on its own after 30 minutes without a failed check"
 
@@ -3417,10 +3326,6 @@ msgstr "Nothing to remove: no tool was denied without a rule and no error repeat
 #: src/pages/learning/Proof.tsx
 msgid "Nothing to show yet."
 msgstr "Nothing to show yet."
-
-#: src/pages/inbox/inboxModel.ts
-msgid "nothing waiting"
-msgstr "nothing waiting"
 
 #: src/pages/system-hub/Profiles.tsx
 msgid "numbers match the Analytics skills panel for the same 30-day window"
@@ -3446,13 +3351,13 @@ msgstr "On this page"
 msgid "One sample per case: treat a single flip as noise and a difference that repeats across runs as signal."
 msgstr "One sample per case: treat a single flip as noise and a difference that repeats across runs as signal."
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "open a fix task"
 msgstr "open a fix task"
 
 #: src/pages/Retro.tsx
-msgid "open in Inbox →"
-msgstr "open in Inbox →"
+msgid "open in Needs you →"
+msgstr "open in Needs you →"
 
 #: src/pages/health/HealthOverview.tsx
 msgid "open in System"
@@ -3470,11 +3375,11 @@ msgstr "open PR ↗"
 msgid "open session →"
 msgstr "open session →"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "open the fix task"
 msgstr "open the fix task"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "open the plan →"
 msgstr "open the plan →"
 
@@ -3492,7 +3397,7 @@ msgstr "origin"
 msgid "Other heavy processes"
 msgstr "Other heavy processes"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "out of date"
 msgstr "out of date"
 
@@ -3562,7 +3467,7 @@ msgstr "Pending now"
 msgid "perfectly calibrated"
 msgstr "perfectly calibrated"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "Permission checks are getting no verdict"
 msgstr "Permission checks are getting no verdict"
 
@@ -3603,15 +3508,15 @@ msgstr "pick two versions to diff"
 msgid "Pitfalls"
 msgstr "Pitfalls"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "plan #{id}"
 msgstr "plan #{id}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "plan review"
 msgstr "plan review"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "Plan review: {plan}"
 msgstr "Plan review: {plan}"
 
@@ -3704,7 +3609,7 @@ msgstr "pricing table"
 msgid "Probe"
 msgstr "Probe"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "probe & resume"
 msgstr "probe & resume"
 
@@ -3924,7 +3829,7 @@ msgstr "recurring: the advisor raises this as an R11 recommendation"
 msgid "redispatch-classified ledger rows / total delegations in range"
 msgstr "redispatch-classified ledger rows / total delegations in range"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "reject"
 msgstr "reject"
 
@@ -3952,7 +3857,7 @@ msgstr "reload from disk…"
 msgid "remove tool {tool}"
 msgstr "remove tool {tool}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "replaced by a newer lesson"
 msgstr "replaced by a newer lesson"
 
@@ -3996,16 +3901,16 @@ msgstr "restore"
 msgid "restore the soft-deleted agent instead"
 msgstr "restore the soft-deleted agent instead"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "resumes on its own in {resetsIn}, when the limit resets"
 msgstr "resumes on its own in {resetsIn}, when the limit resets"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 #: src/pages/Lessons.tsx
 msgid "retire"
 msgstr "retire"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "retire a lesson?"
 msgstr "retire a lesson?"
 
@@ -4013,7 +3918,7 @@ msgstr "retire a lesson?"
 msgid "retirements · every status"
 msgstr "retirements · every status"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "retires on its own in {retiresIn} if nobody answers"
 msgstr "retires on its own in {retiresIn} if nobody answers"
 
@@ -4030,7 +3935,6 @@ msgid "retro…"
 msgstr "retro…"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "retry"
 msgstr "retry"
 
@@ -4042,11 +3946,11 @@ msgstr "Retry"
 msgid "review"
 msgstr "review"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "review {verdictWord}"
 msgstr "review {verdictWord}"
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "review findings"
 msgstr "review findings"
 
@@ -4059,7 +3963,7 @@ msgstr "Review queue"
 msgid "reviewed"
 msgstr "reviewed"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "reviews"
 msgstr "reviews"
 
@@ -4146,7 +4050,6 @@ msgid "run once"
 msgstr "run once"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "run triage"
 msgstr "run triage"
 
@@ -4267,10 +4170,6 @@ msgstr "search memory, modules, symbols"
 msgid "see friction"
 msgstr "see friction"
 
-#: src/pages/inbox/TriageBanner.tsx
-msgid "see what it closed"
-msgstr "see what it closed"
-
 #: src/pages/Lessons.tsx
 msgid "seen"
 msgstr "seen"
@@ -4324,7 +4223,7 @@ msgstr "series…"
 msgid "session {session} · turn {seq}"
 msgstr "session {session} · turn {seq}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "session {sessionId}"
 msgstr "session {sessionId}"
 
@@ -4370,7 +4269,7 @@ msgstr "show more ({moreRuns})"
 msgid "show the validate report of {name}"
 msgstr "show the validate report of {name}"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "sign-in or access"
 msgstr "sign-in or access"
 
@@ -4521,7 +4420,7 @@ msgstr "state"
 msgid "status: {status}"
 msgstr "status: {status}"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "stays paused until a check succeeds — sign in to the account again first if it needs it"
 msgstr "stays paused until a check succeeds — sign in to the account again first if it needs it"
 
@@ -4537,15 +4436,15 @@ msgstr "stop"
 msgid "stop serena"
 msgstr "stop serena"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "Stop using “{lessonTitle}”?"
 msgstr "Stop using “{lessonTitle}”?"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "stop using a lesson?"
 msgstr "stop using a lesson?"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "stop using it"
 msgstr "stop using it"
 
@@ -4702,13 +4601,9 @@ msgstr "Templates"
 msgid "tests outcome missed"
 msgstr "tests outcome missed"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The account is checked for real — its sign-in, then one short model call. If it answers, runs start again at once; if not, it stays paused and you see why."
 msgstr "The account is checked for real — its sign-in, then one short model call. If it answers, runs start again at once; if not, it stays paused and you see why."
-
-#: src/pages/inbox/Inbox.tsx
-msgid "The agent has not closed anything in the last 7 days."
-msgstr "The agent has not closed anything in the last 7 days."
 
 #: src/pages/lessons/EffectVerdictChip.tsx
 msgid "The area got less surprising after this lesson, and nothing else changed there in the measured window."
@@ -4742,11 +4637,11 @@ msgstr "The command will <0>stop executing in Claude Code</0> — {event} no lon
 msgid "The command will run in Claude Code again on every {event} event."
 msgstr "The command will run in Claude Code again on every {event} event."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The daemon stopped starting cards, phases and plans on it {stoppedAgo} ago, so no more runs are spent finding that out."
 msgstr "The daemon stopped starting cards, phases and plans on it {stoppedAgo} ago, so no more runs are spent finding that out."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The draft is closed. Nothing in the agent changes."
 msgstr "The draft is closed. Nothing in the agent changes."
 
@@ -4806,8 +4701,8 @@ msgstr "The generator rated this lesson low confidence. Accepting it injects it 
 msgid "the item changed after this guide was written — docs.source_sha no longer matches the body"
 msgstr "the item changed after this guide was written — docs.source_sha no longer matches the body"
 
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 msgid "The lesson stops appearing in briefs. Its history stays."
 msgstr "The lesson stops appearing in briefs. Its history stays."
 
@@ -4823,20 +4718,20 @@ msgstr "The mod reports what Claude Code counted for its current process, so a r
 msgid "The one sentence"
 msgstr "The one sentence"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The proposal closes and this reason is held off for 30 days."
 msgstr "The proposal closes and this reason is held off for 30 days."
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "The proposal closes and this reason is held off for 30 days. The lesson stays in use."
 msgstr "The proposal closes and this reason is held off for 30 days. The lesson stays in use."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The proposal is marked approved; applying it opens a pull request you review."
 msgstr "The proposal is marked approved; applying it opens a pull request you review."
 
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 msgid "The recommendation is closed. It reopens on its own if the rule keeps firing."
 msgstr "The recommendation is closed. It reopens on its own if the rule keeps firing."
 
@@ -4848,11 +4743,11 @@ msgstr "the report is gone from the workspace"
 msgid "the review digest · recommendations · agent rewrites"
 msgstr "the review digest · recommendations · agent rewrites"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "The review leaves this list. It stays on record; nothing else changes."
 msgstr "The review leaves this list. It stays on record; nothing else changes."
 
-#: src/pages/inbox/ReviewItem.tsx
+#: src/pages/canwait/ReviewItem.tsx
 msgid "The reviewer left no findings text."
 msgstr "The reviewer left no findings text."
 
@@ -4860,7 +4755,7 @@ msgstr "The reviewer left no findings text."
 msgid "The rewriter found the file already does the job and proposed no change. Nobody rejected it."
 msgstr "The rewriter found the file already does the job and proposed no change. Nobody rejected it."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "the task"
 msgstr "the task"
 
@@ -4876,7 +4771,7 @@ msgstr "the window before"
 msgid "things you can remove today"
 msgstr "things you can remove today"
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "This account hit a Claude usage limit."
 msgstr "This account hit a Claude usage limit."
 
@@ -5027,8 +4922,8 @@ msgstr "Total wait"
 msgid "touched files it did not forecast"
 msgstr "touched files it did not forecast"
 
-#: src/pages/inbox/InboxDetail.tsx
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/InboxDetail.tsx
+#: src/pages/canwait/laterModel.ts
 msgid "track this"
 msgstr "track this"
 
@@ -5049,7 +4944,6 @@ msgid "Triage"
 msgstr "Triage"
 
 #: src/pages/health/FrictionTriageStrip.tsx
-#: src/pages/inbox/TriageBanner.tsx
 msgid "triage running · {done} of {total}"
 msgstr "triage running · {done} of {total}"
 
@@ -5081,8 +4975,7 @@ msgstr "two How-to-use blocks"
 msgid "two versions selected"
 msgstr "two versions selected"
 
-#: src/pages/inbox/HandledDetail.tsx
-#: src/pages/inbox/Inbox.tsx
+#: src/pages/canwait/HandledDetail.tsx
 msgid "undo"
 msgstr "undo"
 
@@ -5118,7 +5011,7 @@ msgstr "unsaved changes"
 msgid "unused 60 days"
 msgstr "unused 60 days"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "unused for 60 days"
 msgstr "unused for 60 days"
 
@@ -5134,7 +5027,7 @@ msgstr "Usage"
 msgid "usage is approximate — slash-command invocations are inferred from prompt text, not an authoritative event"
 msgstr "usage is approximate — slash-command invocations are inferred from prompt text, not an authoritative event"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "usage limit"
 msgstr "usage limit"
 
@@ -5243,11 +5136,11 @@ msgstr "was"
 msgid "Was this {answers}?"
 msgstr "Was this {answers}?"
 
-#: src/pages/inbox/inboxModel.ts
+#: src/pages/canwait/laterModel.ts
 msgid "We snapshot today's number as the baseline and tell you in a week whether it moved."
 msgstr "We snapshot today's number as the baseline and tell you in a week whether it moved."
 
-#: src/pages/inbox/InboxDetail.tsx
+#: src/pages/canwait/InboxDetail.tsx
 msgid "We snapshot today's number as the baseline, notice when the target changes, and a week later tell you whether it moved."
 msgstr "We snapshot today's number as the baseline, notice when the target changes, and a week later tell you whether it moved."
 

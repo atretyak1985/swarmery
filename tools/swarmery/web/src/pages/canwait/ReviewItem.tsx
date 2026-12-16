@@ -1,4 +1,4 @@
-// The Inbox's `review` kind: a plan branch review (phase_reviews scope=plan)
+// The `review` kind of what can wait: a plan branch review (phase_reviews scope=plan)
 // that read every phase's run branch once the plan was complete, looking at the
 // seams between phases. It is advisory — it blocked nothing and re-ran nothing —
 // so the one decision is to acknowledge it. The list row is the shared ListRow;
@@ -12,7 +12,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from 'react-router-dom';
 import type { Review, ReviewVerdict } from '../../api/reviews';
 import { plansTaskHref } from '../plans/plansUrl';
-import { ageLabel, findingsLabel, REVIEW_VERDICT_UI } from './inboxModel';
+import { ageLabel, findingsLabel, REVIEW_VERDICT_UI } from './laterModel';
 
 const VERDICT_CLS: Record<ReviewVerdict, string> = {
   pass: 'border-green/40 bg-green/10 text-green',

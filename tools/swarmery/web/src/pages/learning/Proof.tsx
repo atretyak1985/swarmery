@@ -7,7 +7,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from 'react-router-dom';
 import { DetailHeader } from '../../components/place/DetailHeader';
 
-export function Proof({ inboxHref }: { inboxHref: string }): JSX.Element {
+export function Proof({ laterHref }: { laterHref: string }): JSX.Element {
   return (
     <section aria-labelledby="proof-heading" className="px-4 pb-10 desk:px-7">
       <DetailHeader bleed>
@@ -41,8 +41,8 @@ export function Proof({ inboxHref }: { inboxHref: string }): JSX.Element {
               20 % change.
             </Trans>
           </p>
-          <Link to={inboxHref} className="mt-2 inline-block font-mono text-[10.5px] text-brand hover:underline">
-            <Trans>decide something in the Inbox →</Trans>
+          <Link to={laterHref} className="mt-2 inline-block font-mono text-[10.5px] text-brand hover:underline">
+            <Trans>decide something in Needs you →</Trans>
           </Link>
         </div>
       </div>

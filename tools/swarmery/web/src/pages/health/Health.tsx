@@ -38,7 +38,7 @@ import { useHealth } from '../../lib/health';
 import { PLACES, type PlaceId } from '../../lib/nav';
 import { useScope } from '../../lib/scope';
 import { CalibrationPanel } from '../LessonsCalibration';
-import { useTriageRun } from '../inbox/useTriageRun';
+import { useTriageRun } from '../canwait/useTriageRun';
 import { FrictionTriageStrip } from './FrictionTriageStrip';
 import { AgentDetail, DeniedDetail, ErrorDetail, FleetDetail, RecDetail, RemovableDetail } from './HealthOverview';
 import { PhaseRunsTab } from './PhaseRunsTab';
@@ -71,7 +71,7 @@ const Analytics = lazy(() => import('../Analytics').then((m) => ({ default: m.An
 const VERIFIED_RECS = ['verified'] as const;
 const GATHERING_RECS = ['accepted', 'adopted'] as const;
 
-/** What the Friction group's trigger visits: the error groups and the failing agents, nothing from the Inbox. */
+/** What the Friction group's trigger visits: the error groups and the failing agents, nothing from what can wait. */
 const FRICTION_TRIAGE_KINDS = ['friction', 'agent'] as const;
 
 function placeHref(id: PlaceId, slug: string | null): string {
@@ -156,7 +156,7 @@ export function Health(): JSX.Element {
   const lastRun = triage.lastRun;
   const runFailed = lastRun?.status === 'failed';
   const runError = triage.startError ?? (runFailed ? lastRun.error || t`The triage run failed.` : null);
-  // One identity per error (this start attempt, or that failed run), as on the Inbox.
+  // One identity per error (this start attempt, or that failed run), as in Needs you.
   const errorKey =
     triage.startError !== null ? `start:${triage.startError}` : runFailed ? `run:${String(lastRun.id)}` : null;
   const triageError = errorKey !== null && dismissedError === errorKey ? null : runError;
@@ -171,7 +171,7 @@ export function Health(): JSX.Element {
 
   // Decisions are not windowed: loaded once per scope. On a project page the
   // recommendations are the project's own, as on the project Today, so the
-  // counts match the project Inbox they link to.
+  // counts match the project's Needs you they link to.
   useEffect(() => {
     const status = [...OPEN_RECS, ...VERIFIED_RECS, ...GATHERING_RECS].join(',');
     (projectSlug === null ? fetchRecommendations(status) : fetchProjectRecommendations(projectSlug, status))
@@ -192,9 +192,9 @@ export function Health(): JSX.Element {
         glyphTone: findings + rewrites > 0 ? 'amber' : 'faint',
         label: t`waiting on you`,
         sub: waitingText(findings, rewrites),
-        right: t`→ Inbox`,
+        right: t`→ Needs you`,
         rightTone: 'amber',
-        to: placeHref('inbox', projectSlug),
+        to: `${placeHref('needs-you', projectSlug)}?section=later`,
       },
       {
         key: 'because',
@@ -230,7 +230,7 @@ export function Health(): JSX.Element {
       <Retro
         section={section}
         range={range}
-        inboxHref={`${placeHref('inbox', projectSlug)}?tab=advisor`}
+        laterHref={`${placeHref('needs-you', projectSlug)}?section=later&kind=advisor`}
         onFrictionChanged={reloadFriction}
         frictionReloadKey={frictionReloadKey}
       />
@@ -256,7 +256,7 @@ export function Health(): JSX.Element {
             days={days}
             decisions={decisions}
             autoMode={autoMode}
-            alertsHref={`${placeHref('inbox', projectSlug)}?tab=alerts`}
+            alertsHref={`${placeHref('needs-you', projectSlug)}?section=later&kind=alerts`}
           />
         );
       case 'friction': {
@@ -312,7 +312,13 @@ export function Health(): JSX.Element {
       case 'advisor': {
         const rec = recs?.find((r) => `rec:${String(r.id)}` === selected);
         if (rec !== undefined) {
-          return <RecDetail rec={rec} kind={t`advisor · open`} inboxHref={`${placeHref('inbox', projectSlug)}?tab=advisor`} />;
+          return (
+            <RecDetail
+              rec={rec}
+              kind={t`advisor · open`}
+              laterHref={`${placeHref('needs-you', projectSlug)}?section=later&kind=advisor`}
+            />
+          );
         }
         return (
           <PageDetail kind={t`advisor · open`} kindTone="blue" meta={windowLabel} title={t`What the Advisor found and what waits on you.`}>

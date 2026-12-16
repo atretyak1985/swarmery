@@ -583,3 +583,52 @@ describe('NeedsYou: closed by the agent', () => {
     expect(within(detail()).queryByRole('button', { name: /^undo/ })).toBeNull();
   });
 });
+
+// Cases the retired Inbox page held, on their new home (SC-7): the card anatomy,
+// a failed source, and a Today feed row's `?item=` naming a lower row.
+describe('NeedsYou: what the Inbox page checked', () => {
+  const primaries = (): Element[] => [...detail().querySelectorAll('[data-primary]')];
+
+  it('gives every kind that can wait exactly one primary, and no triage banner [SC-7]', async () => {
+    recommendations([REC]);
+    vi.mocked(api.fetchProposals).mockResolvedValue({ proposals: [PROPOSAL] } as never);
+    vi.mocked(lessons.fetchRetirements).mockResolvedValue([RETIRE] as never);
+    renderPage();
+    await waitFor(() => expect(laterRows()).toHaveLength(3));
+    for (const row of laterRows()) {
+      fireEvent.click(within(row).getByRole('button'));
+      await waitFor(() => expect(detail().dataset.kind).toBe(row.dataset.kind));
+      expect(primaries(), row.dataset.kind).toHaveLength(1);
+    }
+    expect(screen.queryByText(/run triage/)).toBeNull();
+  });
+
+  it('heads a lower card with the band: the title in it, the primary under it [SC-7]', async () => {
+    recommendations([REC]);
+    renderPage();
+    await waitFor(() => expect(detail().dataset.kind).toBe('advisor'));
+    const heading = within(detail()).getByRole('heading', { level: 2 });
+    const band = heading.parentElement?.parentElement as HTMLElement;
+    expect(band.className).toContain('border-b');
+    expect(band.className).toContain('bg-bg');
+    expect(band.contains(primaries()[0] as Element)).toBe(false);
+  });
+
+  it('shows a failed source as a row, not a blank section [SC-7]', async () => {
+    recommendations([REC]);
+    vi.mocked(lessons.fetchRetirements).mockResolvedValue([RETIRE] as never);
+    vi.mocked(api.fetchProposals).mockRejectedValue(new Error('boom'));
+    renderPage();
+    await waitFor(() => expect(laterRows()).toHaveLength(2));
+    expect(screen.getByRole('alert').textContent).toContain("couldn't load agent changes");
+  });
+
+  it('opens the lower row a Today feed row names with ?item= (D-7) [SC-7]', async () => {
+    recommendations([REC]);
+    vi.mocked(lessons.fetchRetirements).mockResolvedValue([RETIRE] as never);
+    renderPage(`/needs-you?section=later&item=${encodeURIComponent('retire:8')}`);
+    await waitFor(() => expect(laterRows()).toHaveLength(2));
+    await waitFor(() => expect(detail().dataset.kind).toBe('retire'));
+    expect(isCurrent(laterRows().find((r) => r.dataset.kind === 'retire'))).toBe(true);
+  });
+});

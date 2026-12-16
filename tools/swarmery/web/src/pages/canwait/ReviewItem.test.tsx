@@ -9,7 +9,7 @@ import { cleanup, render, screen } from '../../test/render';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ackReview, countFindings, fetchPhaseReviews, fetchUnackedPlanReviews, type Review } from '../../api/reviews';
-import { toItems } from './inboxModel';
+import { toItems } from './laterModel';
 import { ReviewDetail } from './ReviewItem';
 
 const NOW = Date.parse('2026-10-10T12:00:00Z');
