@@ -64,7 +64,7 @@ func TestList_SkipsGitAnyCase(t *testing.T) {
 	root := realDir(t)
 	mkdir(t, filepath.Join(root, ".GIT"))
 	writeFile(t, filepath.Join(root, "a.txt"), "a")
-	entries, err := List(root, "", nil)
+	entries, err := List(root, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
