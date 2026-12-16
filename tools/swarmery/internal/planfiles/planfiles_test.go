@@ -66,7 +66,7 @@ func TestList_SC7_SymlinkNotFollowed(t *testing.T) {
 	outside := t.TempDir()
 	write(t, outside, "big/a.md", "outside\n")
 	if err := os.Symlink(filepath.Join(outside, "big"), filepath.Join(root, "link")); err != nil {
-		t.Skip("symlinks unavailable:", err)
+		t.Fatal("create symlink:", err)
 	}
 	entries, _, err := List(root)
 	if err != nil {
