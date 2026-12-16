@@ -236,8 +236,10 @@ func KnownStopTrigger(trigger string) bool {
 // A block that fails to parse is retried once with every unquoted `criteria:` /
 // `paths:` list item wrapped as a yaml double-quoted scalar (requoteStopLists):
 // an executor copies criterion text verbatim, and a ": " inside it turns the
-// item into a nested mapping yaml rejects. A block that is still broken after
-// that reports the FIRST parse's error — the one at the agent's own text.
+// item into a nested mapping yaml rejects. If that is not enough, the one-line
+// free-text values (`reason:`, an option's `label:` / `consequence:`) are quoted
+// the same way (requoteStopText). A block that is still broken after both
+// reports the FIRST parse's error — the one at the agent's own text.
 func ParseStop(output string) (*Stop, error) {
 	blocks := kindBlocks(output, StopKind)
 	if len(blocks) == 0 {
@@ -248,14 +250,48 @@ func ParseStop(output string) (*Stop, error) {
 	if err == nil {
 		return st, nil
 	}
-	if fixed, changed := requoteStopLists(b.Content); changed {
+	content := b.Content
+	for _, requote := range []func(string) (string, bool){requoteStopLists, requoteStopText} {
+		fixed, changed := requote(content)
+		if !changed {
+			continue
+		}
+		content = fixed
 		rb := b
-		rb.Content = fixed
+		rb.Content = content
 		if st2, err2 := parseStopBlock(rb); err2 == nil {
 			return st2, nil
 		}
 	}
 	return nil, err
+}
+
+// stopTextKeyRe matches a one-line free-text value of the block: the top-level
+// `reason:` and an option's or a need's `label:` / `consequence:` / `command:`,
+// with the indent and an optional list dash in front.
+var stopTextKeyRe = regexp.MustCompile(`^(\s*(?:-\s+)?(?:reason|label|consequence|command):)\s+(.*?)\s*$`)
+
+// requoteStopText rewrites a stop block body so every unquoted one-line value of
+// a free-text key (stopTextKeyRe) becomes a yaml double-quoted scalar. It reports
+// whether anything changed. An executor writes those values as prose, and prose
+// holding ": " (`closes with "STAGE SAVED: <dir>"`) or " #" is not a plain yaml
+// scalar. Block scalars (`|`, `>`) and already quoted values are left alone.
+func requoteStopText(content string) (string, bool) {
+	lines := strings.Split(content, "\n")
+	changed := false
+	for i, line := range lines {
+		m := stopTextKeyRe.FindStringSubmatch(strings.TrimRight(line, " \t\r"))
+		if m == nil {
+			continue
+		}
+		v := m[2]
+		if v == "" || strings.ContainsAny(v[:1], "\"'|>") {
+			continue
+		}
+		lines[i] = m[1] + ` "` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v) + `"`
+		changed = true
+	}
+	return strings.Join(lines, "\n"), changed
 }
 
 // stopListKeyRe matches a top-level `criteria:` or `paths:` key opening a block
