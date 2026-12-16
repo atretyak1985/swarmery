@@ -35,7 +35,7 @@ const theme = EditorView.theme({
   '.cm-selectionMatch': { backgroundColor: v('surface2') },
   '.cm-panels': { backgroundColor: v('surface'), color: v('ink-2') },
   '.cm-panels.cm-panels-top': { borderBottom: `1px solid ${v('line')}` },
-  '.cm-panel.cm-search input, .cm-panel.cm-search button': { color: v('ink-2') },
+  '.cm-panel.cm-search input, .cm-panel.cm-search button': { color: v('ink-2') }, // i18n-ignore — CSS selector
   '.cm-textfield': { backgroundColor: v('field'), border: `1px solid ${v('line-strong')}` },
   '.cm-button': { backgroundImage: 'none', backgroundColor: v('field'), border: `1px solid ${v('line-strong')}` },
 });

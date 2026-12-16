@@ -1337,7 +1337,7 @@ msgstr "Зараз наживо"
 
 #: src/pages/code/FilePane.tsx
 msgid "loading diff…"
-msgstr "завантаження змін…"
+msgstr "завантаження диффа…"
 
 #: src/pages/code/FilePane.tsx
 msgid "loading file…"
