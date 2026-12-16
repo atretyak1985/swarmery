@@ -58,7 +58,7 @@ func List(rootPath, rel string, sec *SecretMatcher) ([]Entry, error) {
 	out := make([]Entry, 0, len(ents))
 	for _, de := range ents {
 		name := de.Name()
-		if name == ".git" {
+		if isGitName(name) {
 			continue
 		}
 		e := Entry{Name: name}

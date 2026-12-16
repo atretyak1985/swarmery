@@ -46,14 +46,21 @@ func cleanRel(rel string) (string, error) {
 	return clean, nil
 }
 
-// hasForbiddenSegment reports a `..` or `.git` path segment.
+// hasForbiddenSegment reports a `..` or `.git` path segment. The .git test
+// ignores case: on a case-insensitive filesystem ".GIT" opens the same
+// directory.
 func hasForbiddenSegment(p string) bool {
 	for _, seg := range strings.Split(p, string(filepath.Separator)) {
-		if seg == ".." || seg == ".git" {
+		if seg == ".." || isGitName(seg) {
 			return true
 		}
 	}
 	return false
+}
+
+// isGitName reports a .git entry name in any case.
+func isGitName(name string) bool {
+	return strings.EqualFold(name, ".git")
 }
 
 // Resolve maps a client-supplied relative path onto an absolute path inside

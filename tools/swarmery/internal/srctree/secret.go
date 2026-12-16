@@ -24,6 +24,13 @@ var minimumSecretGlobs = []string{
 // SecretMatcher decides which root-relative paths are secret: the fixed
 // minimum plus every Read(<glob>) rule of the project's permissions.deny.
 // The zero value and a nil *SecretMatcher both hold the minimum.
+//
+// Matching ignores case. On a case-insensitive filesystem (macOS APFS,
+// Windows NTFS) ".ENV" opens the real .env, and the path a client asks for
+// keeps the case it was asked in all the way to the open; a case-sensitive
+// match there would serve the secret. On a case-sensitive filesystem the cost
+// is only that a file differing from a secret glob by case alone is treated
+// as secret too.
 type SecretMatcher struct {
 	globs   []string
 	project string // the project the deny rules are relative to
@@ -37,7 +44,9 @@ func LoadSecretMatcher(projectPath string) *SecretMatcher {
 	m := &SecretMatcher{project: filepath.Clean(projectPath)}
 	m.globs = append(m.globs, minimumSecretGlobs...)
 	for _, name := range []string{"settings.json", "settings.local.json"} {
-		m.globs = append(m.globs, readDenyGlobs(filepath.Join(projectPath, ".claude", name))...)
+		for _, g := range readDenyGlobs(filepath.Join(projectPath, ".claude", name)) {
+			m.globs = append(m.globs, foldCase(g))
+		}
 	}
 	return m
 }
@@ -53,7 +62,7 @@ func (m *SecretMatcher) ForRoot(rootPath string) *SecretMatcher {
 	cp.prefix = ""
 	if m.project != "" {
 		if inner, ok := within(evalOr(m.project), evalOr(rootPath)); ok && inner != "" {
-			cp.prefix = filepath.ToSlash(inner)
+			cp.prefix = foldCase(filepath.ToSlash(inner))
 		}
 	}
 	return &cp
@@ -66,7 +75,7 @@ func (m *SecretMatcher) Match(rel string) bool {
 	if m != nil && len(m.globs) > 0 {
 		globs, prefix = m.globs, m.prefix
 	}
-	p := normRel(rel)
+	p := foldCase(normRel(rel))
 	if p == "" {
 		return false
 	}
@@ -83,6 +92,12 @@ func (m *SecretMatcher) Match(rel string) bool {
 		}
 	}
 	return false
+}
+
+// foldCase is the one case folding both sides of a secret match go through.
+// The minimum globs are already folded.
+func foldCase(s string) string {
+	return strings.ToLower(s)
 }
 
 func normRel(rel string) string {
