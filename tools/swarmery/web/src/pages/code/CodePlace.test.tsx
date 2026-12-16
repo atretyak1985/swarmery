@@ -20,7 +20,13 @@ import type { SourceEntry, SourceRoot } from '../../api/types';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '../../test/render';
 import { CodePlace } from './CodePlace';
 
-vi.mock('../../api/source', () => ({ fetchSourceRoots: vi.fn(), fetchSourceTree: vi.fn() }));
+vi.mock('../../api/source', () => ({
+  fetchSourceRoots: vi.fn(),
+  fetchSourceTree: vi.fn(),
+  fetchSourceFile: vi.fn(() => new Promise(() => {})),
+  fetchSourceDiff: vi.fn(() => new Promise(() => {})),
+  SourceError: class extends Error {},
+}));
 
 const roots = vi.mocked(fetchSourceRoots);
 const tree = vi.mocked(fetchSourceTree);

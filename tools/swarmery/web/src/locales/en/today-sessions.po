@@ -659,6 +659,10 @@ msgstr "Bash patterns match the command PREFIX — `Bash(git *)` also matches `g
 msgid "being written"
 msgstr "being written"
 
+#: src/pages/code/FilePane.tsx
+msgid "Binary file — nothing to show."
+msgstr "Binary file — nothing to show."
+
 #: src/pages/NeedsYou.tsx
 msgid "blocked {age}"
 msgstr "blocked {age}"
@@ -744,6 +748,10 @@ msgstr "click to rename"
 #: src/pages/Overview.tsx
 msgid "close"
 msgstr "close"
+
+#: src/pages/code/FileTabs.tsx
+msgid "Close {name}"
+msgstr "Close {name}"
 
 #: src/pages/NeedsYou.tsx
 msgid "Closed by the agent · 7 d · undo any"
@@ -922,6 +930,7 @@ msgstr "destructive: asks every time, no always-allow"
 msgid "detached · {folder}"
 msgstr "detached · {folder}"
 
+#: src/pages/code/FilePane.tsx
 #: src/pages/detail/SessionPane.tsx
 msgid "Diff"
 msgstr "Diff"
@@ -929,6 +938,10 @@ msgstr "Diff"
 #: src/pages/detail/SessionRail.tsx
 msgid "diff →"
 msgstr "diff →"
+
+#: src/pages/code/FilePane.tsx
+msgid "diff truncated — open a terminal to read the rest"
+msgstr "diff truncated — open a terminal to read the rest"
 
 #: src/pages/detail/SessionPane.tsx
 #: src/pages/NeedsYou.tsx
@@ -1085,6 +1098,10 @@ msgstr "failed to load handoff"
 msgid "failed: {msg}"
 msgstr "failed: {msg}"
 
+#: src/pages/code/FilePane.tsx
+msgid "File"
+msgstr "File"
+
 #: src/pages/detail/Timeline.tsx
 msgid "File change"
 msgstr "File change"
@@ -1092,6 +1109,10 @@ msgstr "File change"
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "File claims"
 msgstr "File claims"
+
+#: src/pages/code/Breadcrumbs.tsx
+msgid "File path"
+msgstr "File path"
 
 #: src/pages/detail/DetailRail.tsx
 msgid "files changed"
@@ -1314,6 +1335,14 @@ msgstr "live · working quietly"
 msgid "Live now"
 msgstr "Live now"
 
+#: src/pages/code/FilePane.tsx
+msgid "loading diff…"
+msgstr "loading diff…"
+
+#: src/pages/code/FilePane.tsx
+msgid "loading file…"
+msgstr "loading file…"
+
 #: src/pages/Sessions.tsx
 msgid "loading more…"
 msgstr "loading more…"
@@ -1329,6 +1358,10 @@ msgstr "loading trace…"
 #: src/pages/code/CodePlace.tsx
 msgid "loading tree…"
 msgstr "loading tree…"
+
+#: src/pages/code/FilePane.tsx
+msgid "loading viewer…"
+msgstr "loading viewer…"
 
 #: src/pages/code/SourceTree.tsx
 #: src/pages/detail/HandoffCard.tsx
@@ -1434,6 +1467,10 @@ msgstr "nested agents"
 #: src/pages/detail/SessionRail.tsx
 msgid "new files"
 msgstr "new files"
+
+#: src/pages/code/FilePane.tsx
+msgid "No changes against HEAD."
+msgstr "No changes against HEAD."
 
 #: src/pages/detail/SessionRail.tsx
 msgid "no changes yet"
@@ -1740,6 +1777,10 @@ msgstr "Open & tick by hand"
 #: src/pages/ProjectOverview.tsx
 msgid "open board →"
 msgstr "open board →"
+
+#: src/pages/code/FileTabs.tsx
+msgid "Open files"
+msgstr "Open files"
 
 #: src/pages/detail/CallTree.tsx
 msgid "open in System"
@@ -2208,6 +2249,10 @@ msgstr "running…"
 msgid "runs scored"
 msgstr "runs scored"
 
+#: src/pages/code/FilePane.tsx
+msgid "Secret file — open it in a terminal."
+msgstr "Secret file — open it in a terminal."
+
 #: src/pages/code/SourceTree.tsx
 msgid "secret: content is not shown"
 msgstr "secret: content is not shown"
@@ -2656,6 +2701,10 @@ msgstr "Thinking"
 msgid "This decision is taken on the plan's planning turn, where its context is."
 msgstr "This decision is taken on the plan's planning turn, where its context is."
 
+#: src/pages/code/FilePane.tsx
+msgid "This file is larger than 1 MB — open it in a terminal."
+msgstr "This file is larger than 1 MB — open it in a terminal."
+
 #: src/pages/code/CodePlace.tsx
 msgid "This folder is empty."
 msgstr "This folder is empty."
@@ -2801,6 +2850,10 @@ msgstr "verification run"
 #: src/pages/Approvals.tsx
 msgid "via {via}"
 msgstr "via {via}"
+
+#: src/pages/code/FilePane.tsx
+msgid "View"
+msgstr "View"
 
 #: src/pages/ProjectOverview.tsx
 msgid "vs previous 7 d"
