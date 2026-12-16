@@ -46,9 +46,9 @@ func (h *epicsReq) planProjectQuality(taskID int64) (quality.Level, bool) {
 // wsingest.LintVerifyPathMissing checks a Verify command's declared paths
 // against. "" when the project is unreadable; the lint then makes itself a
 // no-op rather than guessing.
-func (h *Handler) planRepoRoot(taskID int64) (string, error) {
+func (h *epicsReq) planRepoRoot(taskID int64) (string, error) {
 	var path sql.NullString
-	err := h.rdb().QueryRow(`
+	err := h.rq().QueryRow(`
 		SELECT p.path FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ?`, taskID).Scan(&path)
 	return path.String, err
 }
