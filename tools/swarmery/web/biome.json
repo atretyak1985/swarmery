@@ -31,6 +31,18 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["src/pages/NeedsYou.later.test.tsx"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noDuplicateTestHooks": "off"
+          }
+        }
+      }
+    }
+  ],
   "assist": {
     "enabled": false
   }

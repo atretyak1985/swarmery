@@ -40,6 +40,18 @@
 // age; the detail pane stays the one DecisionCard. `e` only moves focus onto the card's main action
 // (D-4), so a stray key never allows or answers anything; `x` runs the card's
 // secondary button where it carries the key; `o`/→ go into the pane, ← back.
+//
+// Below the blocking groups, never interleaved with them, two lower sections
+// (pages/inbox/useInboxItems with triage): "Can wait" — advisor findings, agent
+// changes, alerts, plan reviews and lesson retirements, decided in the Inbox's
+// own detail (InboxDetail) with the agent's suggestion where it left one — and
+// "Closed by the agent", the verdicts it applied in the last 7 days, each with
+// an undo (HandledDetail). Nothing there counts towards the blocked number or
+// the sidebar badge. j/k run on from the blocking rows into these; `e` focuses
+// a lower card's main button the same way and `x` does nothing there (D-8).
+// Answering a blocker opens the next blocker while one is left, the first row
+// that can wait once none is. `?section=later|handled` and `?kind=<inbox tab>`
+// open a lower row when the URL names nothing that blocks.
 
 import { AllowPathsField } from './plans/AllowPathsField';
 import { plural } from '@lingui/core/macro';
@@ -68,6 +80,7 @@ import {
 } from '../api';
 import { answerPhaseDecision } from '../api/guard';
 import { closePhase } from '../api/phaseState';
+import { TriageConflictError, undoTriageVerdict, type TriageVerdict } from '../api/triage';
 import type {
   CleanupProofKind,
   NeedsYouCleanupCandidate,
@@ -86,6 +99,7 @@ import { ListPane } from '../components/place/ListPane';
 import { ListEmpty } from '../components/place/ListTabs';
 import { ListRow } from '../components/place/ListRow';
 import { PlaceLayout } from '../components/place/PlaceLayout';
+import { StateGlyph } from '../components/place/StateGlyph';
 import { QuestionBlock } from '../components/QuestionForm';
 import { ErrorBox, Loading } from '../components/ui';
 import {
@@ -120,6 +134,19 @@ import { compactSpan } from '../lib/sessionsView';
 import { stepKey } from '../lib/useGlobalKeys';
 import { useNeedsYou } from '../lib/useNeedsYou';
 import { gateTier } from './detail/SessionGate';
+import { HandledDetail, verdictWording } from './inbox/HandledDetail';
+import { InboxDetail } from './inbox/InboxDetail';
+import {
+  expiresInLabel,
+  filterItems as filterLaterItems,
+  groupByKind,
+  INBOX_TABS,
+  KIND_META,
+  reviewable,
+  valueWording,
+  type InboxItem,
+} from './inbox/inboxModel';
+import { FLEET_WIDE_KINDS, useInboxItems } from './inbox/useInboxItems';
 import { NEUTRAL_TERMS } from './plans/landingModel';
 import { isSameOriginPath } from './plans/PhaseCard';
 import type { PhaseTab } from './plans/PhasePanel';
@@ -143,6 +170,15 @@ const COPIED_MS = 2_000;
 /** The deep-link schemes a terminal's focus URL may use (Warp's WARP_FOCUS_URL). */
 const TERM_FOCUS_SCHEMES: readonly string[] = ['warp:'];
 const INLINE = 'font-mono text-[10.5px] text-ink-faint transition-colors hover:text-brand';
+
+/** Row keys of the lower sections. A blocking row's key starts with its kind
+ * (lib/needsYou itemKey), never with one of these. */
+const LATER = 'later:';
+const HANDLED = 'handled:';
+const laterKey = (item: InboxItem): string => `${LATER}${item.key}`;
+const handledKey = (v: TriageVerdict): string => `${HANDLED}${String(v.id)}`;
+/** A lower row's detail brings its own padding (InboxDetail, HandledDetail). */
+const LOWER_DETAIL = 'flex min-h-full flex-col outline-none [&>*:last-child]:flex-1';
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -1118,6 +1154,9 @@ export function NeedsYou(): JSX.Element {
   const { slug } = useParams<{ slug?: string }>();
   const scope = slug ?? null;
   const [params] = useSearchParams();
+  // The lower sections. Called before useNeedsYou, so the blocking queue's live
+  // subscription stays the later one of the two on the shared stream.
+  const inbox = useInboxItems(scope, true);
   const { items, loading, error, reload, dismiss } = useNeedsYou(scope);
   const { projects } = useScope();
   const sessionHref = useSessionHref();
@@ -1125,8 +1164,8 @@ export function NeedsYou(): JSX.Element {
   const nowMs = useNowMs();
   const [query, setQuery] = useState('');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  // Where the picked row stood: once it is answered and leaves the queue, the row
-  // that moved into its place is the one shown.
+  // Where the picked row stood inside its own section: once it is answered and
+  // leaves the queue, the row that moved into its place is the one shown.
   const [selectedAt, setSelectedAt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -1164,11 +1203,51 @@ export function NeedsYou(): JSX.Element {
       });
   };
 
+  // A decision in a lower section: the Inbox's own calls, then both lists and
+  // the agent's lists again. A verdict that changed under its suggestion
+  // (TriageConflictError) reloads them as well, to show what is there now.
+  const runLower = (action: () => Promise<unknown>): void => {
+    if (busy) return;
+    setBusy(true);
+    setActionError(null);
+    action()
+      .then(() => {
+        void reload();
+        inbox.reload();
+        inbox.triage.reload();
+      })
+      .catch((e: unknown) => {
+        setActionError(e instanceof Error ? e.message : String(e));
+        if (e instanceof TriageConflictError) {
+          inbox.reload();
+          inbox.triage.reload();
+        }
+      })
+      .finally(() => setBusy(false));
+  };
+
   const visible = useMemo(() => filterItems(items, query), [items, query]);
   const groups = useMemo(() => groupItems(visible), [visible]);
   // The rows the pane can open, in the list's order.
   const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
-  const orderedKeys = ordered.map(itemKey);
+  const blockingKeys = ordered.map(itemKey);
+  // What can wait, in the Inbox's kind order (a paused account leads), and what
+  // the agent closed, newest first.
+  const later = useMemo(
+    () => groupByKind(filterLaterItems(reviewable(inbox.items), query)).flatMap((g) => g.items),
+    [inbox.items, query],
+  );
+  const handled = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return inbox.triage.handled
+      .filter((v) => q === '' || v.title.toLowerCase().includes(q))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [inbox.triage.handled, query]);
+  const laterKeys = later.map(laterKey);
+  const handledKeys = handled.map(handledKey);
+  const waitingKeys = [...blockingKeys, ...laterKeys];
+  // j/k: the blocking rows, then what can wait, then what the agent closed (D-8).
+  const orderedKeys = [...waitingKeys, ...handledKeys];
   // `/inbox?tab=approvals` and `/approvals` land here on a permission, where the
   // always-allow control is; a session's gate names its own with `&request=`. A
   // request that has since been answered falls back to the first permission.
@@ -1182,14 +1261,42 @@ export function NeedsYou(): JSX.Element {
       ? (ordered.find((i) => i.requestId !== null && String(i.requestId) === wantedRequest) ??
         ordered.find((i) => i.kind === 'approval'))
       : undefined);
-  const neighbour = selectedKey === null ? undefined : ordered[Math.min(selectedAt, ordered.length - 1)];
-  const selected = ordered.find((i) => itemKey(i) === selectedKey) ?? wanted ?? neighbour ?? ordered[0];
-  const currentKey = selected === undefined ? null : itemKey(selected);
+  // A lower row, when the URL names nothing that blocks: `?kind=<inbox tab>`
+  // (`handled` included) names a kind, `?section=later|handled` a section; the
+  // first such row opens.
+  const kindTab = INBOX_TABS.find((tabDef) => tabDef.id === params.get('kind'));
+  const kindRow = kindTab?.kind === undefined ? undefined : later.find((i) => i.kind === kindTab.kind);
+  const section = kindTab?.id === 'handled' ? 'handled' : params.get('section');
+  const wantedLower =
+    (kindRow === undefined ? undefined : laterKey(kindRow)) ??
+    (section === 'handled' ? handledKeys[0] : section === 'later' ? laterKeys[0] : undefined);
+  // The picked row is gone: the row that moved into its place, inside the same
+  // section. A blocker answered opens the next blocker while one is left, the
+  // first row that can wait once none is.
+  const neighbour = ((): string | undefined => {
+    if (selectedKey === null) return undefined;
+    if (selectedKey.startsWith(LATER)) return laterKeys[Math.min(selectedAt, laterKeys.length - 1)];
+    if (selectedKey.startsWith(HANDLED)) return handledKeys[Math.min(selectedAt, handledKeys.length - 1)];
+    const blocker = ordered[Math.min(selectedAt, ordered.length - 1)];
+    return blocker === undefined ? laterKeys[0] : itemKey(blocker);
+  })();
+  const currentKey: string | null =
+    (selectedKey !== null && orderedKeys.includes(selectedKey) ? selectedKey : undefined) ??
+    (wanted === undefined ? undefined : itemKey(wanted)) ??
+    wantedLower ??
+    neighbour ??
+    waitingKeys[0] ??
+    null;
+  const selected = ordered.find((i) => itemKey(i) === currentKey);
+  const laterSelected = later.find((i) => laterKey(i) === currentKey);
+  const handledSelected = handled.find((v) => handledKey(v) === currentKey);
+  const lowerSelected = laterSelected !== undefined || handledSelected !== undefined;
 
   const select = (key: string | undefined): void => {
     if (key === undefined) return;
     setSelectedKey(key);
-    setSelectedAt(Math.max(0, orderedKeys.indexOf(key)));
+    const sectionKeys = key.startsWith(LATER) ? laterKeys : key.startsWith(HANDLED) ? handledKeys : blockingKeys;
+    setSelectedAt(Math.max(0, sectionKeys.indexOf(key)));
     setActionError(null);
   };
 
@@ -1201,6 +1308,16 @@ export function NeedsYou(): JSX.Element {
   // `e` lands on the card's main action and never runs it (D-4): Enter then acts.
   // A disabled main button (nothing ticked yet) hands focus to the first live one.
   const focusPrimary = (): void => {
+    if (lowerSelected) {
+      // A lower card marks its main button `data-primary` (InboxDetail); a closed
+      // row's card has one button, its undo. An alert that only reports has none.
+      const pane = detailRef.current;
+      const lower =
+        pane?.querySelector<HTMLElement>('[data-primary]:not(:disabled)') ??
+        pane?.querySelector<HTMLElement>('button:not(:disabled)');
+      lower?.focus();
+      return;
+    }
     const main = primaryRef.current;
     const target =
       main !== null && !main.disabled ? main : detailRef.current?.querySelector<HTMLElement>('button:not(:disabled)');
@@ -1208,7 +1325,7 @@ export function NeedsYou(): JSX.Element {
   };
   // o and →: into the open decision; ←: back to its row in the list.
   const openSelected = (): void => {
-    if (selected !== undefined) detailRef.current?.focus();
+    if (selected !== undefined || lowerSelected) detailRef.current?.focus();
   };
   const backToList = (): void => {
     listRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
@@ -1226,6 +1343,35 @@ export function NeedsYou(): JSX.Element {
         ? t`dismiss`
         : undefined;
   const blockedCount = String(visible.length);
+  const laterCount = String(later.length);
+  // Sources of the lower sections that failed on the latest load. An approval
+  // is not one of them: the blocking queue lists those.
+  const lowerErrors = inbox.errors.filter((kind) => kind !== 'approval');
+  const nothingWaits = !loading && error === null && groups.length === 0 && later.length === 0;
+  const emptyNote = (
+    <ListEmpty>
+      {query.trim() !== ''
+        ? t`Nothing matches.`
+        : t`Nothing is blocked on you. Permissions, questions, guard stops and manual checks land here live.`}
+    </ListEmpty>
+  );
+
+  /** A lower row's summary: its context, an urgent expiry, and "fleet-wide"
+   * under a project for the kinds that do not narrow. */
+  const laterSummary = (item: InboxItem): string => {
+    const expires = item.urgent && item.expiresIso !== undefined ? expiresInLabel(item.expiresIso, nowMs) : null;
+    return [
+      item.context,
+      ...(expires === null ? [] : [t`expires ${expires}`]),
+      ...(scope !== null && FLEET_WIDE_KINDS.has(item.kind) ? [t`fleet-wide`] : []),
+    ].join(' · ');
+  };
+  /** The agent's open suggestion as the row's tag. */
+  const agentTag = (item: InboxItem): string | undefined => {
+    if (item.suggestion === undefined) return undefined;
+    const value = valueWording(item.suggestion.value);
+    return t`agent: ${value}`;
+  };
 
   const context = (item: NeedsYouItem): CardContext => {
     const project = findProject(projects, item.projectSlug);
@@ -1259,7 +1405,13 @@ export function NeedsYou(): JSX.Element {
       list={
         <ListPane
           title={t`Needs you`}
-          sub={loading ? t`sessions blocked on you, oldest first` : t`${blockedCount} blocked on you · oldest first`}
+          sub={
+            loading
+              ? t`sessions blocked on you, oldest first`
+              : later.length > 0
+                ? t`${blockedCount} blocked on you · ${laterCount} can wait · oldest first`
+                : t`${blockedCount} blocked on you · oldest first`
+          }
           query={query}
           onQueryChange={setQuery}
           searchHint={t`filter`}
@@ -1267,24 +1419,19 @@ export function NeedsYou(): JSX.Element {
             onNext: () => select(stepKey(orderedKeys, currentKey, 1)),
             onPrev: () => select(stepKey(orderedKeys, currentKey, -1)),
             onPrimary: focusPrimary,
-            onSecondary: () => keys.current.secondary?.(),
+            // A lower row has no `x` (D-8): its decisions are the card's buttons.
+            onSecondary: () => {
+              if (!lowerSelected) keys.current.secondary?.();
+            },
             onOpen: openSelected,
             onBack: backToList,
           }}
           primaryHint={t`focus action`}
           {...(secondaryHint === undefined ? {} : { secondaryHint })}
           extraHints={[t`o → open`, t`← list`]}
-          {...(!loading && error === null && groups.length === 0
-            ? {
-                empty: (
-                  <ListEmpty>
-                    {query.trim() !== ''
-                      ? t`Nothing matches.`
-                      : t`Nothing is blocked on you. Permissions, questions, guard stops and manual checks land here live.`}
-                  </ListEmpty>
-                ),
-              }
-            : {})}
+          // With closed rows or a failed source still to show, the note goes in
+          // the list instead of replacing it.
+          {...(nothingWaits && handled.length === 0 && lowerErrors.length === 0 ? { empty: emptyNote } : {})}
         >
           {loading && error === null && <Loading label={t`needs you…`} />}
           <div ref={listRef}>
@@ -1318,6 +1465,59 @@ export function NeedsYou(): JSX.Element {
                 })}
               </ListGroup>
             ))}
+            {nothingWaits && emptyNote}
+            {lowerErrors.length > 0 && (
+              <div className="flex flex-wrap gap-x-3 gap-y-1 px-[14px] pt-2 font-mono text-[10.5px] leading-[normal] text-red">
+                {lowerErrors.map((kind) => {
+                  const source = INBOX_TABS.find((tabDef) => tabDef.kind === kind)?.label ?? kind;
+                  return (
+                    <span key={kind} role="alert">
+                      <Trans>couldn't load {source}</Trans>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+            {later.length > 0 && (
+              <ListGroup label={t`Can wait · nothing here blocks a session`} count={later.length}>
+                {later.map((item) => {
+                  const key = laterKey(item);
+                  return (
+                    <div key={key} data-testid="needs-you-later-row" data-kind={item.kind}>
+                      <ListRow
+                        kicker={KIND_META[item.kind].label}
+                        title={item.title}
+                        tag={agentTag(item)}
+                        summary={laterSummary(item)}
+                        age={compactSpan(nowMs - Date.parse(item.ageIso))}
+                        selected={key === currentKey}
+                        onSelect={() => select(key)}
+                      />
+                    </div>
+                  );
+                })}
+              </ListGroup>
+            )}
+            {handled.length > 0 && (
+              <ListGroup label={t`Closed by the agent · 7 d · undo any`} count={handled.length}>
+                {handled.map((v) => {
+                  const key = handledKey(v);
+                  const wording = verdictWording(v);
+                  return (
+                    <div key={key} data-testid="needs-you-handled-row" data-kind={v.kind}>
+                      <ListRow
+                        glyph={<StateGlyph state="done" size={11} />}
+                        title={v.title}
+                        summary={v.reason === '' ? wording : `${wording} · ${v.reason}`}
+                        age={compactSpan(nowMs - Date.parse(v.createdAt))}
+                        selected={key === currentKey}
+                        onSelect={() => select(key)}
+                      />
+                    </div>
+                  );
+                })}
+              </ListGroup>
+            )}
           </div>
         </ListPane>
       }
@@ -1326,15 +1526,20 @@ export function NeedsYou(): JSX.Element {
           ref={detailRef}
           tabIndex={-1}
           data-testid="needs-you-detail"
-          data-kind={selected?.kind}
-          className="flex min-h-full flex-col px-4 pb-10 outline-none desk:px-7 [&>*:last-child]:flex-1"
+          data-kind={laterSelected?.kind ?? (handledSelected === undefined ? selected?.kind : 'handled')}
+          className={
+            lowerSelected
+              ? LOWER_DETAIL
+              : 'flex min-h-full flex-col px-4 pb-10 outline-none desk:px-7 [&>*:last-child]:flex-1'
+          }
         >
           {error !== null && (
-            <div className="pt-[22px]">
+            <div className={lowerSelected ? 'px-4 pt-[22px] desk:px-7' : 'pt-[22px]'}>
               <ErrorBox message={error} onRetry={reload} />
             </div>
           )}
-          {actionError !== null && (
+          {/* A lower card shows its own error line. */}
+          {actionError !== null && !lowerSelected && (
             <div
               role="alert"
               data-testid="needs-you-action-error"
@@ -1343,7 +1548,26 @@ export function NeedsYou(): JSX.Element {
               <span className="font-semibold">{t`The answer did not go through:`}</span> {actionError}
             </div>
           )}
-          {selected !== undefined ? (
+          {laterSelected !== undefined ? (
+            <InboxDetail
+              key={currentKey}
+              item={laterSelected}
+              fleetWide={scope !== null && FLEET_WIDE_KINDS.has(laterSelected.kind)}
+              busy={busy}
+              error={actionError}
+              onAct={runLower}
+              now={nowMs}
+            />
+          ) : handledSelected !== undefined ? (
+            <HandledDetail
+              key={currentKey}
+              verdict={handledSelected}
+              busy={busy}
+              error={actionError}
+              onUndo={() => runLower(() => undoTriageVerdict(handledSelected.id))}
+              now={nowMs}
+            />
+          ) : selected !== undefined ? (
             <Decision
               key={currentKey}
               ctx={context(selected)}
