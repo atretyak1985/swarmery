@@ -8,7 +8,7 @@ happened to grow the feature.
 ```stats
 10 | places in the sidebar | hot
 2 | scopes — all projects, or one
-1 | inbox for everything waiting on you
+1 | needs-you queue for everything waiting on you
 ⌘K | search and jump from anywhere
 ```
 
@@ -39,7 +39,7 @@ The sidebar has three groups. The main group is the daily work:
 | Place | Answers | Tabs |
 |---|---|---|
 | **Today** | What do I do now? | — |
-| **Inbox** | What is waiting on my decision? | all · approvals · lessons · advisor · proposals · classifier · stop using a lesson? |
+| **Needs you** | What is waiting on my decision? | — (what blocks a session, then *Can wait*, then *Closed by the agent*) |
 | **Sessions** | What are my agents doing, and what did it cost? | — |
 | **Plans** | What is planned, queued and running in this project? | New plan · Plans · Board · Playbooks |
 
@@ -60,36 +60,53 @@ The bottom group holds the machinery:
 | **Settings** | How is this machine set up? | Appearance · Accounts · Notifications · Projects |
 
 A place's tab lives in the address (`?tab=…`, or `/system/<tab>`), so every view can
-be linked and bookmarked. Only two rows carry a signal: **Inbox** shows how many
-decisions wait on you, and **Sessions** shows a live dot while a session runs.
+be linked and bookmarked. Only two rows carry a signal: **Needs you** shows how many
+sessions are blocked on you, and **Sessions** shows a live dot while a session runs.
 
 ## Today
 
 The home of both scopes. A clock line, then **The loop, this week** — five joined
 stages, *Plan → Run → Measure → Learn → Change* — where any stage with something
 waiting on you turns amber and links straight to it. Beside it, **Waiting on you**
-(the top of the Inbox) and **Live now** (running sessions). Below, **Today in
+(the top of Needs you) and **Live now** (running sessions). Below, **Today in
 detail** keeps the full day view: how long agents waited on you, which tools caused
 it (with an inline *stop asking* that writes an auto-approve rule), and the day's
 notable sessions.
 
-## Inbox
+## Needs you
 
-One list for every decision that waits on you, whatever produced it: permission
-**approvals**, **lessons** proposed from surprising runs, **advisor**
-recommendations, agent-change **proposals**, **classifier** answers to check, and
-active lessons proposed for retirement (**stop using a lesson?**). The list is on the left, the selected item on the
-right, and the keyboard does the work:
+Everything that waits on you, in one list, oldest first: permission **approvals**,
+questions a session asked instead of guessing, and phases a plan run stopped on.
+These rows block a session — nothing runs until you answer — and only they count
+towards the number on the sidebar badge.
+
+Below them, never mixed in, two lower sections:
+
+- **Can wait — nothing here blocks a session.** Advisor recommendations,
+  agent-change proposals, alerts, plan reviews, lessons proposed for retirement and
+  paused accounts. Each opens in its own detail with the consequence of every
+  button, and with the agent's suggestion where it left one.
+- **Closed by the agent** — the verdicts an agent applied to that lower section in
+  the last 7 days. Each keeps an **undo**.
+
+Lesson candidates and the classifier's answers are decided on **Learning**
+(*Lessons* and *The classifier*), not here.
+
+The list is on the left, the selected item on the right, and the keyboard does the work:
 
 | Key | Action |
 |---|---|
-| `j` / `k` | Next / previous item |
-| `e` | The item's primary action — approve, accept |
-| `x` | Deny or dismiss |
-| `s` | Skip for now |
+| `j` / `k` | Next / previous item — through the blocking rows, then on into the lower sections |
+| `e` | Move focus onto the card's main button (allow once, answer, …); it never decides by itself |
+| `x` | The card's secondary button (deny, dismiss) where it carries the key; nothing in the lower sections |
+| `o` / `→` | Into the detail pane |
+| `←` | Back to the list |
+
+Answering a blocker opens the next one while one is left, then the first row that
+can wait.
 
 Approval rules and the decision history live one link away, on the
-**manage** page (`/inbox` → *approvals/manage*). How approvals behave — the timeout,
+**manage** page (`/approvals/manage`). How approvals behave — the timeout,
 the fail-open fallback, the rule glob — is covered in the [Sessions guide](guide-sessions.md).
 
 ## Sessions
@@ -134,7 +151,7 @@ while it is happening:
 - **Overview** carries one line, *Auto mode permission check*: how many checks went
   without a verdict in the last hour, in how many sessions, and when the last one
   was. It reads *answering* when there were none.
-- Three or more within ten minutes raise **one alert in the Inbox** (*alerts* tab)
+- Three or more within ten minutes raise **one alert in Needs you** (under *Can wait*)
   for the whole burst. It has no button: it closes on its own after thirty minutes
   without a failed check. `SWARMERY_AUTOMODE_ALERT_MIN` changes the threshold
   (default `3`; read when the daemon evaluates, once a minute).
@@ -161,7 +178,7 @@ zeroes rather than failing the health endpoint.
 | **Proof** | The decisions you made and their measured effect |
 
 Learning is fleet-wide: inside a project it shows the same data, and only its links
-into the Inbox follow the project.
+into Needs you follow the project.
 
 ## Knowledge
 
@@ -215,7 +232,8 @@ in older notes still land in the right place:
 
 | Old address | Now |
 |---|---|
-| `/approvals` | Inbox → approvals |
+| `/approvals` | Needs you → the pending permission requests |
+| The retired decisions page, by its old tab | *approvals* → Needs you's permission requests · *advisor*, *proposals*, *alerts*, *reviews*, *retire* → Needs you → Can wait, opened on that kind · *handled* → Needs you → Closed by the agent · *classifier*, *lessons* → Learning → The classifier, Lessons · no tab → Needs you → Can wait |
 | `/analytics` | Health → Cost & tokens |
 | `/retro` | Health → Agents |
 | `/lessons`, `/decisions` | Learning → Lessons, The classifier |

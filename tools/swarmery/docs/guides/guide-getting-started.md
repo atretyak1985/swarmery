@@ -7,7 +7,7 @@ touching saves a lot of confusion later.
 > The **marketplace** is a set of Claude Code plugins — agents, skills, commands and
 > hooks — that your projects install and that run inside your Claude Code sessions.
 > The **control plane** is a local Go daemon with an embedded React dashboard that
-> *watches* those sessions and gives you an inbox, plans, health metrics and docs
+> *watches* those sessions and gives you a needs-you queue, plans, health metrics and docs
 > at `http://localhost:7777`. You can run either one without the other. They meet only
 > through the files Claude Code already writes to disk.
 

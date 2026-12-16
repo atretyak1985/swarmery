@@ -123,14 +123,14 @@ appear at all.
 When an agent needs permission, that request can come to you instead of sitting in a
 terminal you are not looking at. Claude Code's `PermissionRequest` hook forwards it
 to the daemon, the daemon holds the request open while the hook long-polls, and you
-approve or deny from the dashboard's **Inbox** (the *approvals* tab, or the
-*all* list beside every other decision waiting on you) — or from your phone.
+approve or deny from the dashboard's **Needs you** (the top of its list, beside
+every other blocker waiting on you) — or from your phone.
 
 Requests are project-scoped in the list, deduplicated so a retried identical call
 does not stack up, and capped per session so a runaway agent cannot flood the queue.
 Every decision keeps its row, including automatic ones, so there is always an audit
 trail of what was allowed and why. Rules and that history live one link away
-from the Inbox, at `/approvals/manage`.
+from Needs you, at `/approvals/manage`.
 
 The default window is ten minutes. What happens at the end of it is the important
 part: a timed-out request is **neither approved nor denied** — it expires, the hook
@@ -157,7 +157,7 @@ Recommendations have a lifecycle — proposed, accepted or dismissed, adopted, t
 verified against real activity: each rule has a floor below which it refuses to
 conclude anything, so a quiet fortnight can never be mistaken for an improvement.
 
-Recommendations appear on **Health → Advisor** and in the Inbox. Per-agent
+Recommendations appear on **Health → Advisor** and in Needs you, under *Can wait*. Per-agent
 scorecards sit on **Health → Agents**: runs, error rate, success rate, cost and p95
 duration for each agent over the same window. Where a recommendation targets an
 agent, the loop can go one step further and draft an actual change to that agent as a
@@ -173,7 +173,7 @@ doc defines every metric and rule.
 |---|---|
 | `/sessions` | Every session, live, with cost and status |
 | `/sessions/{id}` | Chat, timeline, diffs, and what the session used |
-| `/inbox?tab=approvals` | Pending permission requests |
+| `/needs-you?tab=approvals` | Pending permission requests |
 | `/approvals/manage` | Auto-approval rules and the decision history |
 | `/health?tab=cost` | Cost, tokens, runs and cache over time |
 | `/health?tab=agents`, `?tab=advisor` | Agent scorecards; recommendations and proposed changes |
