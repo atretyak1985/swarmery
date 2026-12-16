@@ -79,8 +79,9 @@ The same block, the same schema — edit `.claude/project.json` directly if you 
   (skipped, not an error, when absent).
 - `qaStatus` must match the board's status name **exactly**, character for character — that is
   the field `probe` exists to get right.
-- `budget` defaults to `maxFiles: 5`, `maxAttempts: 3` — the same stop conditions
-  `plugins/core/agents/debugger.md` already enforces, so the two never disagree.
+- `budget` defaults to `maxFiles: 5`, `maxAttempts: 3` — sized around the scope the
+  `debugger` skill's diagnosis method implies; `jira-delivery` enforces this budget itself,
+  since the skill carries no enforcement of its own.
 - Schema: `overlays/_schema/project.schema.json` (`jira` property), mirrored in this pack's
   `requirements.json`; `scripts/check-plugin-requirements.sh` fails CI if they drift. Example:
   `overlays/example/project.json`.

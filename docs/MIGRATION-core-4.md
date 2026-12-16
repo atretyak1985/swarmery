@@ -69,12 +69,30 @@ run/report contract). `run-plan` and its resources were updated the same way.
 ## Domain packs
 
 Low-risk prose mentions (`@core:<name>` in a pack agent's "Related"/"When not
-to use it" section) were updated to name the replacement skill. **`jira-pack`
-is not yet updated**: `jira-task-runner.md`, `jira-delivery/SKILL.md`, and
-`jira-escalation/SKILL.md` dispatch `@debugger` and `@planner` directly as
-part of their automated delivery pipeline (budget-sized stop conditions,
-delegation tables). That is a behavioral dependency on the removed agents,
-not a doc reference, and needs its own phase to redesign the dispatch (route
-through `@implementation-agent` + the `debugger` skill, and the forked
-`planner` skill) and re-verify jira-pack's own tests before bumping its
-`plugin.json` semver.
+to use it" section) were updated to name the replacement skill.
+
+**`jira-pack`'s automated delivery pipeline was rerouted, not just its
+prose.** `jira-task-runner.md`, `jira-delivery/SKILL.md`,
+`jira-escalation/SKILL.md`, `jira-config/SKILL.md`, `jira-triage/SKILL.md`
+and `README.md` dispatched `@debugger` and `@planner` directly as part of
+the automated, budget-gated delivery pipeline — a real behavioral
+dependency on the removed agents, not a doc reference. This is now:
+
+- A reproduced defect, or a `class: change` red test that turns out to need
+  root-cause diagnosis, routes to `@implementation-agent` instructed (via the
+  materialized step file) to load the `debugger` skill
+  (`Skill(skill: "core:debugger")`) before touching any code — `debugger` is
+  inline knowledge now, not a separate agent with its own enforcement, so
+  `jira.budget.maxAttempts`/`maxFiles` is `jira-delivery`'s own external gate
+  for that dispatch, the same as every other.
+- `jira-escalation`'s "too-large" path invokes the `planner` skill via the
+  Skill tool (`Skill(skill: "core:planner")`); the skill's own `context:
+  fork` frontmatter forks it into an isolated general-purpose session,
+  mirroring exactly what dispatching a separate `@planner` agent used to do.
+- The `jira.budget` defaults (`maxFiles: 5`, `maxAttempts: 3`) are no longer
+  described as matching a separate agent's own enforced stop conditions —
+  they are sized around the scope the `debugger` skill's method implies, and
+  `jira-delivery`/`jira-triage` are the sole enforcement now.
+
+`jira-pack`'s `plugin.json` was bumped `0.7.1` → `0.8.0` for this routing
+change.

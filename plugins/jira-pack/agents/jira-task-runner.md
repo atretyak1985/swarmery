@@ -34,8 +34,9 @@ to relay. Runs with `autonomy: auto`
 (`plugins/jira-pack/commands/jira-fix.md`) only — this agent is never invoked
 directly from a plan phase or another orchestrator's routing table. Downstream
 (Phase 7 fork only, `needs-fix` / `too-large` branches): `@test-writer`,
-`@debugger`, `@implementation-agent`, `@verification-agent`, `@planner`,
-plus the pr-generator skill.
+`@implementation-agent` (loading the `debugger` skill for diagnosis-shaped
+work), `@verification-agent`, the `planner` skill (forked via the Skill
+tool), plus the pr-generator skill.
 
 # Goal & success criteria
 
@@ -94,7 +95,7 @@ plus the pr-generator skill.
     there is no synchronous user to ask mid-run (`autonomy: auto`), so the
     report itself is the escalation.
 - Out of scope: writing the actual code change or its tests (Phase 7 delegates
-  these to `@debugger` / `@implementation-agent` / `@test-writer`); creating
+  these to `@implementation-agent` / `@test-writer`); creating
   branches, commits, or PRs
   (Phase 7's `jira-delivery` skill); composing the planning-escalation content
   itself (Phase 7's `jira-escalation` skill); Confluence; any Jira read/write
@@ -141,9 +142,9 @@ looking at before the verdict means anything.
   for the commit/test that would back an `already-fixed` verdict, and — on
   `class: change` — for the absence proof that the requested behavior is not
   in the codebase yet), and — in
-  the Phase 7 fork only — subagent dispatch to `@test-writer`, `@debugger`,
-  `@implementation-agent`, `@verification-agent`, `@planner`, plus the
-  pr-generator skill.
+  the Phase 7 fork only — subagent dispatch to `@test-writer`,
+  `@implementation-agent`, `@verification-agent`, the Skill tool (the
+  `debugger` and `planner` skills), plus the pr-generator skill.
 - `maxTurns: 60` — a full run threads through four-plus skills and, on the
   `needs-fix` path, an entire delegate → verify → publish cycle; the budget is
   sized for that, not for a single skill invocation.
@@ -187,16 +188,16 @@ comment does so **before** it ever attempts a transition (see `jira-writeback`)
 | `already-fixed` | `jira-writeback`: comment (`comment-already-fixed.md`) + QA transition attempt | `done` |
 | `cannot-reproduce` | `jira-writeback`: comment (`comment-cannot-reproduce.md`) + QA transition attempt | `done` |
 | `needs-info` | `jira-writeback`: comment (`comment-needs-info.md`) only — **no transition is attempted at all** | `in_review` |
-| `needs-fix`, `class: defect` | `jira-delivery`: isolated worktree branch `fix/<KEY>-<slug>` from fresh main → delegate to `@debugger`/`@test-writer` per its delegation table → `@verification-agent` `PASS` as the sole gate on push/PR/comment/transition → commit `fix(...)` + PR via the pr-generator skill (text) + `gh` (open) → **then** `jira-writeback`: comment (`comment-fix-summary.md`) + QA transition attempt. `FAIL`/`PARTIAL` once `jira.budget.maxAttempts` is exhausted, or a diff over `jira.budget.maxFiles` even after `PASS`, hands off to `jira-escalation` instead of publishing anything. | `in_review` (gains the PR link on success; gains the escalation reason on hand-off) |
-| `needs-fix`, `class: change` | `jira-delivery`: isolated worktree branch `feat/<KEY>-<slug>` → **`@test-writer` first, and the test must be observed failing** against current code (a first-run pass is `already-fixed` or `needs-info`, never something to implement over) → `@implementation-agent` drives it green → same `@verification-agent` gate, plus a check that this test is still in the diff and green → commit `feat(...)` + PR → **then** `jira-writeback`: comment (`comment-change-summary.md`) + QA transition attempt. Same budget/escalation triggers as the defect row. | `in_review` (gains the PR link on success; gains the escalation reason on hand-off) |
-| `too-large` | `jira-escalation`: dispatch `@planner` (it scales the plan to the task — flat phases for <~1 week / ≤3 phases, a multi-phase plan otherwise) → plan saved to the private workspace per hard-rule §11 (never this repo) → full plan text posted via `comment-too-large.md` (posted directly by `jira-escalation`, not `jira-writeback`) — **no** transition; any branch/worktree `jira-delivery` already created before this fired is removed together with it | `in_review` (gains the escalation reason) |
+| `needs-fix`, `class: defect` | `jira-delivery`: isolated worktree branch `fix/<KEY>-<slug>` from fresh main → delegate to `@implementation-agent` (loading the `debugger` skill)/`@test-writer` per its delegation table → `@verification-agent` `PASS` as the sole gate on push/PR/comment/transition → commit `fix(...)` + PR via the pr-generator skill (text) + `gh` (open) → **then** `jira-writeback`: comment (`comment-fix-summary.md`) + QA transition attempt. `FAIL`/`PARTIAL` once `jira.budget.maxAttempts` is exhausted, or a diff over `jira.budget.maxFiles` even after `PASS`, hands off to `jira-escalation` instead of publishing anything. | `in_review` (gains the PR link on success; gains the escalation reason on hand-off) |
+| `needs-fix`, `class: change` | `jira-delivery`: isolated worktree branch `feat/<KEY>-<slug>` → **`@test-writer` first, and the test must be observed failing** against current code (a first-run pass is `already-fixed` or `needs-info`, never something to implement over) → `@implementation-agent` drives it green (loading the `debugger` skill if the failure traces into existing code) → same `@verification-agent` gate, plus a check that this test is still in the diff and green → commit `feat(...)` + PR → **then** `jira-writeback`: comment (`comment-change-summary.md`) + QA transition attempt. Same budget/escalation triggers as the defect row. | `in_review` (gains the PR link on success; gains the escalation reason on hand-off) |
+| `too-large` | `jira-escalation`: invoke the `planner` skill via the Skill tool (its `context: fork` frontmatter forks it into an isolated session that scales the plan to the task — flat phases for <~1 week / ≤3 phases, a multi-phase plan otherwise) → plan saved to the private workspace per hard-rule §11 (never this repo) → full plan text posted via `comment-too-large.md` (posted directly by `jira-escalation`, not `jira-writeback`) — **no** transition; any branch/worktree `jira-delivery` already created before this fired is removed together with it | `in_review` (gains the escalation reason) |
 
 `needs-fix` and `too-large` are fully implemented as of this phase:
 `jira-delivery` and `jira-escalation` are both in this agent's `skills:`
 frontmatter (see above), and the two rows above describe the real flow, not
 a placeholder. `jira-delivery` is the only path that ever creates a branch,
 commits, or opens a PR; `jira-escalation` is the only path that ever invokes
-a planner or writes a plan. See
+the `planner` skill or writes a plan. See
 `plugins/jira-pack/skills/jira-delivery/SKILL.md` and
 `plugins/jira-pack/skills/jira-escalation/SKILL.md` for the full detail this
 table only summarizes.
@@ -412,7 +413,7 @@ still executes so the dry-run's answer is honest, but zero writes fire —
 | A feature/task ticket's baseline suite runs green | `class: change` and `jira.repro.test` exits 0 with nothing failing | This is the expected starting state, not a verdict. Continue to the absence proof and acceptance criteria (`jira-triage` Step 2b); `cannot-reproduce` is unreachable here by rule |
 | A `class: change` ticket's new test passes on its first run | `jira-delivery` Step 2a's red run comes back green | Do not implement. Either the behavior already exists (`already-fixed`, with that test as evidence) or the test does not assert the criterion (one tightening re-dispatch against `maxAttempts`, then `needs-info`) |
 | Acceptance criteria too vague to test | `jira-triage` Step 2b.3 cannot produce a single assertable statement | `needs-info` with those questions; never hand an executor a specification to invent |
-| Verdict is `too-large` | Fork reaches the `too-large` branch, or `jira-delivery` hands off mid-attempt | Delegate to `jira-escalation` (planner → private-workspace plan → full-text comment, no transition); never attempt to fix the ticket directly from this agent |
+| Verdict is `too-large` | Fork reaches the `too-large` branch, or `jira-delivery` hands off mid-attempt | Delegate to `jira-escalation` (the `planner` skill, forked → private-workspace plan → full-text comment, no transition); never attempt to fix the ticket directly from this agent |
 
 # How to use
 
