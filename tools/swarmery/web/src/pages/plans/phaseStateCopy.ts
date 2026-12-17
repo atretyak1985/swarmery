@@ -79,7 +79,11 @@ export function blockerTitle(blocker: PhaseStateBlocker, terms: ProviderTerms): 
       return branch !== null ? t`${branch} has unlanded changes` : t`The run branch has unlanded changes`;
     }
     case 'already-landed':
-      return t`Landed — the run branch can now be closed`;
+      // A phase that only checked things has nothing a change request could
+      // carry: say that, so "open a PR" is not what the operator looks for.
+      return p?.noChanges === true
+        ? t`Nothing to land — this phase changed no files, so no ${terms.change} is needed. Close the phase to finish it`
+        : t`Landed — the run branch can now be closed`;
     case 'not-pushed':
       return paramStr(p, 'landingState') === 'pushed' ? t`Pushed — no ${terms.change} open yet` : t`Ready to push — nothing pushed yet`;
     case 'pr-open':
@@ -231,7 +235,7 @@ export function actionExplanation(id: PhaseStateActionId | string, terms: Provid
     case 'open-pr':
       return t`Opens a ${terms.change} for the branch already on the remote.`;
     case 'close-phase':
-      return t`Deletes the run branch and settles the phase as merged.`;
+      return t`Deletes the run branch — on the remote too, if it is still there — and settles the phase as merged, which ticks its landing criteria.`;
     default:
       return '';
   }

@@ -57,8 +57,8 @@ func TestGitPushGitLabFailuresClassified(t *testing.T) {
 	cases := map[string]error{
 		"remote: You are not allowed to push code to this project.\nfatal: unable to access":                                      ErrNoPushAccess,
 		"remote: HTTP Basic: Access denied\nfatal: Authentication failed for 'https://gitlab.example.com/group/sub/widgets.git/'": ErrNotAuthenticated,
-		"error: HTTP 401 from gitlab.example.com":                                                                                 ErrNotAuthenticated,
-		" ! [rejected]        b -> b (non-fast-forward)":                                                                          ErrRemoteDiverged,
+		"error: HTTP 401 from gitlab.example.com":        ErrNotAuthenticated,
+		" ! [rejected]        b -> b (non-fast-forward)": ErrRemoteDiverged,
 	}
 	for stderr, want := range cases {
 		f := &FakeExec{Errs: map[string]string{"git push": stderr}}
@@ -101,5 +101,45 @@ func TestNetCtxKeepsCallerDeadline(t *testing.T) {
 	dl, ok := nc.Deadline()
 	if !ok || time.Until(dl) > NetTimeout || time.Until(dl) < NetTimeout-5*time.Second {
 		t.Fatalf("NetCtx deadline = %v (ok=%v), want ≈ NetTimeout", dl, ok)
+	}
+}
+
+func TestGitDeleteRemoteBranch(t *testing.T) {
+	f := &FakeExec{}
+	env := []string{"GITLAB_TOKEN=x"}
+	if err := GitDeleteRemoteBranch(context.Background(), f, env, pushTarget, "swarm/phase-6"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Calls) != 1 || f.Calls[0] != "git push origin --delete swarm/phase-6" {
+		t.Fatalf("calls = %v", f.Calls)
+	}
+	if strings.Join(f.Envs[0], "|") != "GITLAB_TOKEN=x" {
+		t.Fatalf("env = %v", f.Envs[0])
+	}
+	for _, b := range []string{"", "+main", "--force", "a:main", "a b"} {
+		f := &FakeExec{}
+		if err := GitDeleteRemoteBranch(context.Background(), f, nil, pushTarget, b); !errors.Is(err, ErrInvalidRef) {
+			t.Errorf("branch %q: err = %v, want ErrInvalidRef", b, err)
+		}
+		if len(f.Calls) != 0 {
+			t.Errorf("branch %q reached git: %v", b, f.Calls)
+		}
+	}
+}
+
+// A branch the host already dropped leaves only a stale tracking ref: that is
+// a success, and the ref goes so "still on origin" reads the same afterwards.
+func TestGitDeleteRemoteBranchAlreadyGoneOnTheHost(t *testing.T) {
+	f := &FakeExec{Fn: func(_ string, _ []string, _ string, args []string) (string, string, error, bool) {
+		if args[0] == "push" {
+			return "", "error: unable to delete 'b': remote ref does not exist", errors.New("exit status 1"), true
+		}
+		return "", "", nil, true
+	}}
+	if err := GitDeleteRemoteBranch(context.Background(), f, nil, pushTarget, "b"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Calls) != 2 || f.Calls[1] != "git update-ref -d refs/remotes/origin/b" {
+		t.Fatalf("calls = %v", f.Calls)
 	}
 }

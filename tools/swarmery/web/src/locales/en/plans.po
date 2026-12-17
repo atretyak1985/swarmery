@@ -1359,8 +1359,8 @@ msgid "Delete this routine"
 msgstr "Delete this routine"
 
 #: src/pages/plans/phaseStateCopy.ts
-msgid "Deletes the run branch and settles the phase as merged."
-msgstr "Deletes the run branch and settles the phase as merged."
+msgid "Deletes the run branch — on the remote too, if it is still there — and settles the phase as merged, which ticks its landing criteria."
+msgstr "Deletes the run branch — on the remote too, if it is still there — and settles the phase as merged, which ticks its landing criteria."
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Deletes the run branch once the phase is settled as merged."
@@ -2547,6 +2547,11 @@ msgstr "nothing new starts until you resume"
 #: src/pages/plans/PlainSummary.tsx
 msgid "nothing to explain yet — the doc has no text for this"
 msgstr "nothing to explain yet — the doc has no text for this"
+
+#. placeholder {0}: terms.change
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Nothing to land — this phase changed no files, so no {0} is needed. Close the phase to finish it"
+msgstr "Nothing to land — this phase changed no files, so no {0} is needed. Close the phase to finish it"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "Nothing to refresh: this phase has no open change request."
@@ -4478,6 +4483,10 @@ msgstr "this phase"
 msgid "this phase asked for the test-first check, but the project declares no test suites (`tdd.suites` in .claude/project.json) — nothing was checked, and nothing is held"
 msgstr "this phase asked for the test-first check, but the project declares no test suites (`tdd.suites` in .claude/project.json) — nothing was checked, and nothing is held"
 
+#: src/pages/plans/LandCriterionAction.tsx
+msgid "This phase changed no files, so there is nothing to open a {changeShort} for. Use Close phase above to finish it — that ticks this criterion."
+msgstr "This phase changed no files, so there is nothing to open a {changeShort} for. Use Close phase above to finish it — that ticks this criterion."
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "this phase declares no ## Forecast, so its run has nothing to be scored against"
 msgstr "this phase declares no ## Forecast, so its run has nothing to be scored against"
@@ -4518,6 +4527,10 @@ msgstr "this run answers its phases' stops itself; every answer is written to th
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "this run changed model mid-flight: {trail}"
 msgstr "this run changed model mid-flight: {trail}"
+
+#: src/pages/plans/LandCriterionAction.tsx
+msgid "This work is already on the default branch, so no {changeShort} is needed. Use Close phase above to finish it — that ticks this criterion."
+msgstr "This work is already on the default branch, so no {changeShort} is needed. Use Close phase above to finish it — that ticks this criterion."
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "those criteria move into a new phase at the end of the plan; this phase goes on without them"
