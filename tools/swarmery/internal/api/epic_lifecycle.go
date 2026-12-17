@@ -16,6 +16,10 @@
 //     is NOT touched (owned by agent-work.sh index);
 //   - restore         is the exact reverse move + README active + date reset.
 //
+// A plan kept in the project's own specs/NNN-slug/ dir is the exception: its
+// zone is the `**Status:**` row of its README (planhome.Header), so every
+// action rewrites that row alone — archive and restore move nothing.
+//
 // After every action the tasks row (and the plan artifact/doc paths on a
 // move) is updated directly so the API answer is immediately consistent, then
 // plan_updated is published; the next watcher/periodic scan converges on the
@@ -45,6 +49,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 )
 
 var (
@@ -119,15 +124,23 @@ func (h *Handler) epicLifecycle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	switch req.Action {
-	case "pause":
-		err = h.lifecycleSetStatus(taskID, taskDir, "paused", "paused")
-	case "resume":
-		err = h.lifecycleSetStatus(taskID, taskDir, "active", "running")
-	case "archive":
-		err = h.lifecycleArchive(taskID, taskDir, planDir)
-	case "restore":
-		err = h.lifecycleRestore(taskID, taskDir, planDir)
+	// A specs/NNN-slug/ plan carries its zone in the README's **Status:** row:
+	// every action rewrites that row and nothing moves. One whose plans home
+	// no longer resolves is refused, never handed to the workspace branch.
+	specs, err := h.specsPlan(taskID, planDir)
+	if err != nil {
+		writeClientErr(w, http.StatusConflict, err.Error())
+		return
+	}
+	if specs {
+		err = h.lifecycleSpecs(taskID, planDir, req.Action)
+	} else {
+		if !inWorkspaceZone(taskDir) {
+			writeClientErr(w, http.StatusConflict,
+				"plan directory is neither a specs/ plan nor under a workspace working/ or archive/ zone")
+			return
+		}
+		err = h.lifecycleWorkspace(taskID, taskDir, planDir, req.Action)
 	}
 	if err != nil {
 		writeErr(w, err)
@@ -141,6 +154,127 @@ func (h *Handler) epicLifecycle(w http.ResponseWriter, r *http.Request) {
 	}
 	publishPlanUpdated(taskID)
 	writeJSON(w, map[string]string{"status": status}, nil)
+}
+
+// lifecycleWorkspace runs one action on a workspace-layout task: the card
+// README under taskDir, zone moves for archive/restore.
+func (h *Handler) lifecycleWorkspace(taskID int64, taskDir, planDir, action string) error {
+	var err error
+	switch action {
+	case "pause":
+		err = h.lifecycleSetStatus(taskID, taskDir, "paused", "paused")
+	case "resume":
+		err = h.lifecycleSetStatus(taskID, taskDir, "active", "running")
+	case "archive":
+		err = h.lifecycleArchive(taskID, taskDir, planDir)
+	case "restore":
+		err = h.lifecycleRestore(taskID, taskDir, planDir)
+	}
+	return err
+}
+
+// specsPlan reports whether planDir is a specs/NNN-slug/ plan of the task's
+// project. The shape decides: a workspace-layout plan dir is always
+// <task>/plan, so a plan dir named NNN-slug is a specs plan. Its parent must
+// then be the SpecsDir planhome resolves for the checkout the scanner indexed
+// it from (the workspace's code_path, else the project path); when that lookup
+// fails or names another dir the answer is an error — the plan is refused, so
+// no write lands in a dir the workspace branch does not own.
+func (h *Handler) specsPlan(taskID int64, planDir string) (bool, error) {
+	if _, _, ok := planhome.ParseDirName(filepath.Base(planDir)); !ok {
+		return false, nil
+	}
+	var codePath string
+	if err := h.DB.QueryRow(`
+		SELECT COALESCE(NULLIF(w.code_path, ''), p.path, '')
+		  FROM tasks t
+		  LEFT JOIN workspaces w ON w.id = t.workspace_id
+		  LEFT JOIN projects p ON p.id = t.project_id
+		 WHERE t.id = ?`, taskID).Scan(&codePath); err != nil {
+		return true, fmt.Errorf("specs plan %s: project lookup: %w", filepath.Base(planDir), err)
+	}
+	if codePath == "" {
+		return true, fmt.Errorf("specs plan %s: the task has no project checkout", filepath.Base(planDir))
+	}
+	specsDir, err := planhome.SpecsDir(codePath)
+	if err != nil {
+		return true, fmt.Errorf("specs plan %s: plans home of %s: %w", filepath.Base(planDir), codePath, err)
+	}
+	if !samePath(filepath.Dir(planDir), specsDir) {
+		return true, fmt.Errorf("specs plan %s: %s is not the project's plans home %s",
+			filepath.Base(planDir), filepath.Dir(planDir), specsDir)
+	}
+	return true, nil
+}
+
+// inWorkspaceZone reports whether taskDir has the workspace card layout
+// <ns>/workspace/{working,archive}/YYYY/MM/DD/<slug> — the only place the
+// workspace branch's README rewrites and zone moves may write.
+func inWorkspaceZone(taskDir string) bool {
+	zoneRoot := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(taskDir))))
+	zone := filepath.Base(zoneRoot)
+	return (zone == "working" || zone == "archive") && filepath.Base(filepath.Dir(zoneRoot)) == "workspace"
+}
+
+// samePath compares two existing paths with symlinks resolved (macOS /var vs
+// /private/var), falling back to the cleaned forms.
+func samePath(a, b string) bool {
+	if ra, err := filepath.EvalSymlinks(a); err == nil {
+		a = ra
+	}
+	if rb, err := filepath.EvalSymlinks(b); err == nil {
+		b = rb
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
+}
+
+// lifecycleSpecs runs one action on a specs/ plan: the README **Status:** row
+// is rewritten (backup first, writePlanDocFile) and the tasks row updated —
+// archive and restore move nothing, so no artifact or doc path changes either.
+func (h *Handler) lifecycleSpecs(taskID int64, planDir, action string) error {
+	var header, update string
+	var args []any
+	switch action {
+	case "pause":
+		header, update, args = planhome.StatusPaused,
+			`UPDATE tasks SET status = 'paused' WHERE id = ?`, []any{taskID}
+	case "resume":
+		header, update, args = planhome.StatusActive,
+			`UPDATE tasks SET status = 'running' WHERE id = ?`, []any{taskID}
+	case "archive":
+		now := time.Now().UTC().Format(boardTSFormat)
+		header, update, args = planhome.StatusArchived,
+			`UPDATE tasks SET status = 'done', archived_at = ?, finished_at = ? WHERE id = ?`,
+			[]any{now, now, taskID}
+	case "restore":
+		header, update, args = planhome.StatusActive,
+			`UPDATE tasks SET status = 'running', archived_at = NULL, finished_at = NULL WHERE id = ?`,
+			[]any{taskID}
+	default:
+		return fmt.Errorf("unknown lifecycle action %q", action)
+	}
+	if err := setSpecsStatus(planDir, header); err != nil {
+		return err
+	}
+	_, err := h.DB.Exec(update, args...)
+	return err
+}
+
+// setSpecsStatus rewrites the **Status:** row of <planDir>/README.md through
+// planhome.SetStatus, backing the current file up first. A specs plan without
+// a README was never indexed, so a missing file is an error here.
+func setSpecsStatus(planDir, status string) error {
+	readme := filepath.Join(planDir, "README.md")
+	raw, err := os.ReadFile(readme)
+	if err != nil {
+		return err
+	}
+	next := planhome.SetStatus(string(raw), status)
+	if next == string(raw) {
+		return nil
+	}
+	_, err = writePlanDocFile(readme, next)
+	return err
 }
 
 // resolveEpicDirs returns the plan dir and its parent task dir for a
@@ -387,6 +521,7 @@ func upsertCardStatus(text, status string) string {
 // moveTaskZone renames <ws>/workspace/<from>/YYYY/MM/DD/<slug> to the
 // mirrored path under <to>/ (date segment preserved — external_id stays
 // stable) and prunes the now-empty DD → MM → YYYY parents left behind.
+// Workspace layout only: a specs/NNN-slug/ plan never moves (lifecycleSpecs).
 func moveTaskZone(taskDir, from, to string) (string, error) {
 	// slug → DD → MM → YYYY → zone root.
 	zoneRoot := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(taskDir))))

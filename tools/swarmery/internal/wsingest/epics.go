@@ -1191,7 +1191,12 @@ func planHash(planDir string) (string, bool) {
 // the whole plan dir (not a single file) so a phase-doc checkbox flip is picked
 // up. Every stumble is a warn — the card scan already succeeded.
 func (s *Scanner) scanEpics(taskID int64, dir string, warn func(string, ...any)) {
-	planDir := filepath.Join(dir, "plan")
+	s.scanPlanDir(taskID, filepath.Join(dir, "plan"), warn)
+}
+
+// scanPlanDir is scanEpics on an explicit plan dir: the workspace layout keeps
+// the plan in <taskDir>/plan/, a specs/NNN-slug/ plan IS its own dir.
+func (s *Scanner) scanPlanDir(taskID int64, planDir string, warn func(string, ...any)) {
 	fi, err := os.Stat(planDir)
 	if err != nil || !fi.IsDir() {
 		return // no plan/ — the common case, not a warning
