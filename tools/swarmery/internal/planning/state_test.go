@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -807,15 +808,18 @@ func TestWizardSnapshot_StaleProceedingReconcile(t *testing.T) {
 
 // ── PLAN SAVED path-shape gate (issue #188) ──
 
-func TestValidPlanDir(t *testing.T) {
+// The workspace task-dir shape — what a wizard holding no specs/ reservation
+// may still save into (planDirAccepted; the specs/ shape is pinned by
+// specs_number_test.go).
+func TestLegacyPlanDir(t *testing.T) {
 	for _, dir := range []string{
 		"/ws/acme/workspace/working/2026/08/09/dark-mode/plan",
 		"/ws/acme/workspace/working/2026/08/09/dark-mode/plan/",
 		"/ws/acme/workspace/working/2026/08/09/dark-mode",
 		"/ws/acme/workspace/archive/2026/01/31/old-task/plan",
 	} {
-		if !validPlanDir(dir) {
-			t.Errorf("validPlanDir(%q) = false, want true", dir)
+		if !legacyPlanDir(dir) {
+			t.Errorf("legacyPlanDir(%q) = false, want true", dir)
 		}
 	}
 	for _, dir := range []string{
@@ -824,9 +828,35 @@ func TestValidPlanDir(t *testing.T) {
 		"/ws/acme/workspace/plans/2026-08-06-milestone/plan",   // frozen flat tree — the #188 repro
 		"/ws/acme/workspace/working/2026-08-09/dark-mode/plan", // date not split into dirs
 		"/ws/acme/workspace/working/2026/08/dark-mode/plan",    // day segment missing
+		"/ws/acme/../workspace/working/2026/08/09/dark-mode",   // climbs
 	} {
-		if validPlanDir(dir) {
-			t.Errorf("validPlanDir(%q) = true, want false", dir)
+		if legacyPlanDir(dir) {
+			t.Errorf("legacyPlanDir(%q) = true, want false", dir)
+		}
+	}
+}
+
+// The flat specs/ shape: a direct NNN-slug child of the specs dir, its number
+// the wanted one (0 = any), never through "..".
+func TestSpecsPlanDir(t *testing.T) {
+	specs := filepath.Join(t.TempDir(), "specs")
+	for _, tc := range []struct {
+		dir  string
+		want int
+		ok   bool
+	}{
+		{filepath.Join(specs, "004-foo"), 4, true},
+		{filepath.Join(specs, "004-foo") + "/", 4, true},
+		{filepath.Join(specs, "004-foo"), 0, true},
+		{filepath.Join(specs, "005-foo"), 4, false},
+		{filepath.Join(specs, "004-foo", "plan"), 4, false},
+		{filepath.Join(specs, "nested", "004-foo"), 4, false},
+		{specs + "/../specs/004-foo", 4, false},
+		{filepath.Join(specs, "4-foo"), 4, false},
+		{"specs/004-foo", 4, false}, // relative
+	} {
+		if got := specsPlanDir(tc.dir, specs, tc.want); got != tc.ok {
+			t.Errorf("specsPlanDir(%q, want %d) = %v, want %v", tc.dir, tc.want, got, tc.ok)
 		}
 	}
 }

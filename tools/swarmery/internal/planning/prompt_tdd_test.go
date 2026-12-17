@@ -44,6 +44,8 @@ func TestStartPassesTheProjectsSuitesFact(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			db := testDB(t)
 			dir := t.TempDir()
+			// A git root: Start refuses a project with no plans home.
+			specsGit(t, dir, "init", "-q")
 			if err := os.MkdirAll(filepath.Join(dir, ".claude"), 0o755); err != nil {
 				t.Fatal(err)
 			}
