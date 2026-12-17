@@ -56,9 +56,42 @@ func TestMintMicroPlan_SC14_ACarvedNamespaceGetsNoNewMicroPlan(t *testing.T) {
 	}
 }
 
+// The regression the carved-namespace lookup exists for, in its SC-14 form.
+// A card whose micro-plan already sits in the namespace onboarding carved must
+// keep using THAT plan — not one under <root>/<registry slug>, which names a
+// tree onboarding never created and which wsingest would index as a separate
+// workspace and project, splitting the card from its plan.
+func TestMintMicroPlan_UsesTheCarvedWorkspaceNotTheRegistrySlug(t *testing.T) {
+	db := testDB(t)
+	r := &stubRunner{}
+	s := newTestService(t, db, r, &stubWt{root: t.TempDir()})
+	s.WorkspaceRoot = t.TempDir()
+
+	carved := filepath.Join(s.WorkspaceRoot, "carved-by-onboarding")
+	carveWorkspace(t, db, "carved-by-onboarding", carved, 1)
+	want := legacyCardDir(t, carved, "T-42", s.clock())
+	legacyCardDir(t, filepath.Join(s.WorkspaceRoot, "p"), "T-42", s.clock())
+
+	id := insertTask(t, db, "T-42", taskOpts{})
+	s.Schedule()
+	waitFor(t, func() bool { return column(t, db, id) != "todo" })
+
+	dir := workspaceDirOf(t, s, id)
+	if dir == "" {
+		t.Fatal("tasks.workspace_dir is empty — nothing joins the card to its micro-plan")
+	}
+	if stray := filepath.Join(s.WorkspaceRoot, "p"); strings.HasPrefix(dir, stray+string(filepath.Separator)) {
+		t.Fatalf("micro-plan taken from the registry-slug tree %q — the split is back", stray)
+	}
+	if dir != want {
+		t.Fatalf("workspace_dir = %q, want the carved namespace's micro-plan %q", dir, want)
+	}
+}
+
 // SC-14: a project with no workspace row used to get its micro-plans under
-// <root>/<registry slug>. A plan already sitting there is reused.
-func TestMintMicroPlan_SC14_ReusesAMicroPlanUnderTheRegistrySlug(t *testing.T) {
+// <root>/<registry slug>, so that spelling remains the legacy fallback: a plan
+// already sitting there is reused.
+func TestMintMicroPlan_FallsBackToRegistrySlugWhenNoWorkspaceMapped(t *testing.T) {
 	db := testDB(t)
 	r := &stubRunner{}
 	s := newTestService(t, db, r, &stubWt{root: t.TempDir()})

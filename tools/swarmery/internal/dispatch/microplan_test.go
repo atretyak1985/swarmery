@@ -43,6 +43,9 @@ func TestAdmit_MintsAMicroPlanAndTellsTheExecutorAboutIt(t *testing.T) {
 		t.Fatalf("the micro-plan's phase doc is missing: %v", err)
 	}
 	assertUnderServiceWorking(t, projectPathOf(t, db, 1), dir, "card-t-42")
+	if strings.HasPrefix(dir, s.WorkspaceRoot+string(filepath.Separator)) {
+		t.Errorf("micro-plan landed under the workspace root, not the service tree: %q", dir)
+	}
 	if base := filepath.Base(dir); base != "card-t-42" {
 		t.Errorf("dir leaf = %q, want card-t-42", base)
 	}
