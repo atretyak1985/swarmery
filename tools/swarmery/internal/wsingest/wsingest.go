@@ -324,9 +324,12 @@ func workspaceCodeNorms(workspaces []*workspace) []string {
 }
 
 type projectRow struct {
-	id   int64
-	path string
-	norm string
+	id       int64
+	path     string
+	norm     string
+	slug     string
+	name     string
+	archived bool
 }
 
 // resolveCodePath maps a workspace slug to its consumer project checkout:
@@ -623,6 +626,22 @@ func (s *Scanner) Scan() (Stats, error) {
 			specsDirs = append(specsDirs, specsDir)
 		}
 	}
+	// Every other known project: one whose checkout keeps plans in specs/ but
+	// that no namespace above mapped. The namespaces run first, so a checkout
+	// they covered is in specsSeen and is not walked twice.
+	for _, pr := range projects {
+		if pr.archived {
+			continue
+		}
+		ws, specCards, specsDir := s.scanProjectSpecs(pr, root, len(workspaces), specsSeen, now, warn)
+		if ws != nil {
+			workspaces = append(workspaces, ws)
+			cards = append(cards, specCards...)
+		}
+		if specsDir != "" {
+			specsDirs = append(specsDirs, specsDir)
+		}
+	}
 	stats.Workspaces = len(workspaces)
 
 	// Record the indexed task dirs (+ their plan/ subdirs) for the fsnotify
@@ -761,7 +780,7 @@ func maxTime(a, b time.Time) time.Time {
 // ─── DB plumbing (all writes are converging upserts) ────────────────────────
 
 func (s *Scanner) loadProjects() ([]projectRow, error) {
-	rows, err := s.db.Query(`SELECT id, path FROM projects`)
+	rows, err := s.db.Query(`SELECT id, path, slug, COALESCE(name, ''), archived FROM projects ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -769,7 +788,7 @@ func (s *Scanner) loadProjects() ([]projectRow, error) {
 	var out []projectRow
 	for rows.Next() {
 		var pr projectRow
-		if err := rows.Scan(&pr.id, &pr.path); err != nil {
+		if err := rows.Scan(&pr.id, &pr.path, &pr.slug, &pr.name, &pr.archived); err != nil {
 			return nil, err
 		}
 		pr.norm = normPath(pr.path)

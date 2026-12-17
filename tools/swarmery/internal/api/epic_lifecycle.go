@@ -125,10 +125,21 @@ func (h *Handler) epicLifecycle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A specs/NNN-slug/ plan carries its zone in the README's **Status:** row:
-	// every action rewrites that row and nothing moves.
-	if h.isSpecsPlan(taskID, planDir) {
+	// every action rewrites that row and nothing moves. One whose plans home
+	// no longer resolves is refused, never handed to the workspace branch.
+	specs, err := h.specsPlan(taskID, planDir)
+	if err != nil {
+		writeClientErr(w, http.StatusConflict, err.Error())
+		return
+	}
+	if specs {
 		err = h.lifecycleSpecs(taskID, planDir, req.Action)
 	} else {
+		if !inWorkspaceZone(taskDir) {
+			writeClientErr(w, http.StatusConflict,
+				"plan directory is neither a specs/ plan nor under a workspace working/ or archive/ zone")
+			return
+		}
 		err = h.lifecycleWorkspace(taskID, taskDir, planDir, req.Action)
 	}
 	if err != nil {
@@ -162,14 +173,16 @@ func (h *Handler) lifecycleWorkspace(taskID int64, taskDir, planDir, action stri
 	return err
 }
 
-// isSpecsPlan reports whether planDir is a specs/NNN-slug/ plan of the task's
-// project: its parent is the SpecsDir planhome resolves for the checkout the
-// scanner indexed it from (the workspace's code_path, else the project path).
-// Any lookup failure answers false — the workspace path then refuses the zone
-// move loudly rather than moving a dir it does not recognise.
-func (h *Handler) isSpecsPlan(taskID int64, planDir string) bool {
+// specsPlan reports whether planDir is a specs/NNN-slug/ plan of the task's
+// project. The shape decides: a workspace-layout plan dir is always
+// <task>/plan, so a plan dir named NNN-slug is a specs plan. Its parent must
+// then be the SpecsDir planhome resolves for the checkout the scanner indexed
+// it from (the workspace's code_path, else the project path); when that lookup
+// fails or names another dir the answer is an error — the plan is refused, so
+// no write lands in a dir the workspace branch does not own.
+func (h *Handler) specsPlan(taskID int64, planDir string) (bool, error) {
 	if _, _, ok := planhome.ParseDirName(filepath.Base(planDir)); !ok {
-		return false
+		return false, nil
 	}
 	var codePath string
 	if err := h.DB.QueryRow(`
@@ -177,14 +190,30 @@ func (h *Handler) isSpecsPlan(taskID int64, planDir string) bool {
 		  FROM tasks t
 		  LEFT JOIN workspaces w ON w.id = t.workspace_id
 		  LEFT JOIN projects p ON p.id = t.project_id
-		 WHERE t.id = ?`, taskID).Scan(&codePath); err != nil || codePath == "" {
-		return false
+		 WHERE t.id = ?`, taskID).Scan(&codePath); err != nil {
+		return true, fmt.Errorf("specs plan %s: project lookup: %w", filepath.Base(planDir), err)
+	}
+	if codePath == "" {
+		return true, fmt.Errorf("specs plan %s: the task has no project checkout", filepath.Base(planDir))
 	}
 	specsDir, err := planhome.SpecsDir(codePath)
 	if err != nil {
-		return false
+		return true, fmt.Errorf("specs plan %s: plans home of %s: %w", filepath.Base(planDir), codePath, err)
 	}
-	return samePath(filepath.Dir(planDir), specsDir)
+	if !samePath(filepath.Dir(planDir), specsDir) {
+		return true, fmt.Errorf("specs plan %s: %s is not the project's plans home %s",
+			filepath.Base(planDir), filepath.Dir(planDir), specsDir)
+	}
+	return true, nil
+}
+
+// inWorkspaceZone reports whether taskDir has the workspace card layout
+// <ns>/workspace/{working,archive}/YYYY/MM/DD/<slug> — the only place the
+// workspace branch's README rewrites and zone moves may write.
+func inWorkspaceZone(taskDir string) bool {
+	zoneRoot := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(taskDir))))
+	zone := filepath.Base(zoneRoot)
+	return (zone == "working" || zone == "archive") && filepath.Base(filepath.Dir(zoneRoot)) == "workspace"
 }
 
 // samePath compares two existing paths with symlinks resolved (macOS /var vs

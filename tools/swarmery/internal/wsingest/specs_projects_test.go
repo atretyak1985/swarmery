@@ -57,7 +57,7 @@ func TestSpecsScan_SC11_ProjectWithoutNamespaceIsWalked(t *testing.T) {
 	if n := count(t, db, `SELECT COUNT(*) FROM workspaces WHERE project_id = ?`, pid); n != 1 {
 		t.Errorf("workspace rows for the project = %d, want 1", n)
 	}
-	if n := count(t, db, `SELECT COUNT(*) FROM epic_phases e JOIN tasks t ON t.id = e.task_id WHERE t.external_id='001-demo'`); n != 1 {
+	if n := count(t, db, `SELECT COUNT(*) FROM epic_phases e JOIN tasks t ON t.id = e.workspace_task_id WHERE t.external_id='001-demo'`); n != 1 {
 		t.Errorf("001-demo phases = %d, want 1", n)
 	}
 }
