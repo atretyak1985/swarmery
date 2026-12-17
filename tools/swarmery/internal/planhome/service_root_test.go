@@ -8,12 +8,12 @@ import (
 	"testing"
 )
 
-// gitRepo makes a real git repository (skipping when git is not installed) and
-// writes the given .gitignore body ("" = none).
+// gitRepo makes a real git repository and writes the given .gitignore body
+// ("" = none). These tests need git on PATH: EnsureIgnored asks git first.
 func gitRepo(t *testing.T, gitignore string) string {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not installed")
+		t.Fatalf("git is required for the EnsureIgnored tests: %v", err)
 	}
 	dir := t.TempDir()
 	cmd := exec.Command("git", "init", "-q", dir)
