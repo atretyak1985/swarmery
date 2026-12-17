@@ -164,4 +164,12 @@ describe('Plans — decision table over the README in Files mode', () => {
     await screen.findByText('README body');
     expect(screen.queryByRole('region', { name: 'Decisions and criteria' })).toBeNull();
   });
+
+  it('SC-9: the retired Plan-tab URL (details/plan) still lands on the table, now over files/README.md', async () => {
+    epics = [epic({ evidence: TABLE, planReviewStatus: 'none' })];
+    mount(`${BASE}/${epics[0]?.externalId ?? ''}/details/plan`);
+    const region = await screen.findByRole('region', { name: 'Decisions and criteria' });
+    expect(within(region).getByRole('cell', { name: 'D-1' })).toBeTruthy();
+    await screen.findByText('README body');
+  });
 });
