@@ -1,8 +1,9 @@
 // The one sidebar (Swarmery v4 handoff §2, 196px), rendered by BOTH shells: the
 // fleet shell (App.tsx, scope = All projects) and the project shell
 // (workspace/ProjectWorkspaceLayout.tsx, scope = the :slug). The project switcher
-// on top IS the scope control. On desktop there is no top header: the wordmark,
-// the theme and language switches live on this rail's first row, and usage and
+// on top IS the scope control and the rail's title (the scope's name where the
+// wordmark was). On desktop there is no top header: that title, the theme and
+// language switches live on this rail's first row, and usage and
 // daemon health in its footer (HealthFooter). Below `desk` the rail is hidden and
 // each shell keeps its compact header, so all of that stays reachable.
 //
@@ -194,7 +195,7 @@ export function Sidebar({
 
   return (
     <>
-      {/* The rail's first two rows stay outside the scroller: the project menu is
+      {/* The rail's header stays outside the scroller: the project menu is
           wider than the rail and an overflow container would clip it. */}
       <nav
         aria-label={t`primary`}
@@ -203,7 +204,7 @@ export function Sidebar({
         } ${PANEL_EASE}`}
       >
         <div
-          className={`flex px-1.5 pt-0.5 ${collapsed ? 'flex-col items-center gap-1' : 'items-center justify-between'}`}
+          className={`flex px-1.5 pt-0.5 ${collapsed ? 'flex-col items-center gap-1' : 'items-center justify-between gap-2'}`}
         >
           {collapsed ? (
             // Collapsed, the mark is the whole header and the way back out: it
@@ -220,15 +221,10 @@ export function Sidebar({
             </button>
           ) : (
             <>
-              <Link
-                to="/"
-                aria-label={slug === null ? t`swarmery home` : t`back to all projects`}
-                className="font-mono text-[13px] leading-[normal] font-bold tracking-[-0.02em] text-ink hover:text-brand"
-              >
-                {/* i18n-ignore — the product's name */}
-                swarmery
-              </Link>
-              <span className="flex items-center gap-0.5">
+              {/* The scope's name is the rail's title, and the way to another
+                  project: a click opens the project list. */}
+              <ProjectSwitcher projects={projects} currentSlug={slug} subPath={slug === null ? '' : subPath} />
+              <span className="flex shrink-0 items-center gap-0.5">
                 {/* The toggle is 26px tall; the row stays the design's 22px. */}
                 <span className="-my-0.5 mr-0.5">
                   <LanguageToggle />
@@ -254,14 +250,6 @@ export function Sidebar({
               </span>
             </>
           )}
-        </div>
-        <div className="mt-3">
-          <ProjectSwitcher
-            projects={projects}
-            currentSlug={slug}
-            subPath={slug === null ? '' : subPath}
-            compact={collapsed}
-          />
         </div>
         <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className={`flex flex-col ${collapsed ? 'gap-1' : 'gap-px'}`}>{placesIn('main').map(row)}</div>

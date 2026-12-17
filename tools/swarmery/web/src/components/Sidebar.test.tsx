@@ -166,12 +166,17 @@ describe('Sidebar', () => {
     expect(rail().className).toContain('w-[196px]');
   });
 
-  it('carries the wordmark home, on the fleet and inside a project', () => {
-    renderSidebar({ slug: null });
-    expect(within(rail()).getByRole('link', { name: 'swarmery home' }).getAttribute('href')).toBe('/');
-    cleanup();
+  it('titles the rail with the scope instead of the wordmark, and the title opens the project list', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
-    expect(within(rail()).getByRole('link', { name: 'back to all projects' }).getAttribute('href')).toBe('/');
+    expect(within(rail()).queryByRole('link', { name: /swarmery home|back to all projects/ })).toBeNull();
+    expect(within(rail()).queryByText('swarmery')).toBeNull();
+    const title = within(rail()).getAllByRole('button')[0];
+    expect(title.getAttribute('aria-label')).toBe('switch project');
+    expect(title.textContent).toBe('shop');
+    expect(within(rail()).getAllByRole('button', { name: 'switch project' })).toHaveLength(1);
+    fireEvent.click(title);
+    expect(screen.getByRole('textbox', { name: 'search projects' })).toBeTruthy();
+    expect(screen.getByRole('listbox', { name: 'projects' })).toBeTruthy();
   });
 
   it('dims project-only places under All projects and routes them through the last project', () => {
@@ -291,10 +296,10 @@ describe('collapsing the rail', () => {
     renderSidebar({ slug: null });
     collapse();
     expect(rail().className).toContain('w-[56px]');
-    expect(within(rail()).queryByRole('link', { name: 'swarmery home' })).toBeNull();
+    expect(within(rail()).queryByRole('button', { name: 'switch project' })).toBeNull();
     fireEvent.keyDown(window, { key: '[' });
     expect(rail().className).toContain('w-[196px]');
-    expect(within(rail()).getByRole('link', { name: 'swarmery home' }).textContent).toBe('swarmery');
+    expect(within(rail()).getByRole('button', { name: 'switch project' })).toBeTruthy();
   });
 
   it('shows only the mark when collapsed, and a click on it expands the rail', () => {
@@ -335,15 +340,6 @@ describe('collapsing the rail', () => {
     const before = document.documentElement.dataset.mode;
     fireEvent.keyDown(window, { key: 't' });
     expect(document.documentElement.dataset.mode).not.toBe(before);
-  });
-
-  it('shows the switcher as its dot and leaves the menu working', () => {
-    renderSidebar({ slug: null });
-    collapse();
-    const trigger = screen.getByRole('button', { name: 'switch project' });
-    expect(trigger.textContent).toBe('');
-    fireEvent.click(trigger);
-    expect(screen.getByRole('textbox', { name: 'search projects' })).toBeTruthy();
   });
 
   it('owns the list and rail keys too, and stays out of a field', () => {
