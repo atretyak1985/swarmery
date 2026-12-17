@@ -175,25 +175,29 @@ func TestStart_FetchesThePlansRepoFirst(t *testing.T) {
 	}
 }
 
-// SC-13: CheckPlansHome refuses a project on disk with no plans home — naming
-// plansRepo — and a broken plansRepo; it passes a home, an unknown project and
-// a root that is not on this disk.
-func TestCheckPlansHome_SC13(t *testing.T) {
-	s, _, db, _ := specsFixture(t)
-	if err := s.CheckPlansHome(1); err != nil {
-		t.Errorf("project with a home: %v", err)
-	}
-	if err := s.CheckPlansHome(99); err != nil {
-		t.Errorf("unknown project: %v", err)
-	}
-
+// SC-13: Start itself refuses a project on disk with no plans home — naming
+// plansRepo — and a broken plansRepo, before a slot is taken or a wizard row
+// written, so every caller (the wizard route, the retro-analysis route) gets
+// the same refusal; a root that is not on this disk keeps the workspace prompt.
+func TestStart_SC13_RefusesNoPlansHome(t *testing.T) {
+	s, r, db, _ := specsFixture(t)
 	bare := t.TempDir()
 	if _, err := db.Exec(`UPDATE projects SET path = ? WHERE id = 1`, bare); err != nil {
 		t.Fatal(err)
 	}
-	err := s.CheckPlansHome(1)
+	_, err := s.Start(1, "idea", "", "")
 	if !errors.Is(err, ErrNoPlansHome) || !strings.Contains(err.Error(), "plansRepo") {
-		t.Errorf("no home: err = %v, want ErrNoPlansHome naming plansRepo", err)
+		t.Fatalf("no home: err = %v, want ErrNoPlansHome naming plansRepo", err)
+	}
+	if s.Snapshot(1).Active {
+		t.Error("a refused Start left the project's slot taken")
+	}
+	var rows int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM planning_sessions`).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 0 {
+		t.Errorf("a refused Start wrote %d wizard rows", rows)
 	}
 
 	if err := os.MkdirAll(filepath.Join(bare, ".claude"), 0o755); err != nil {
@@ -202,14 +206,17 @@ func TestCheckPlansHome_SC13(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bare, ".claude", "project.json"), []byte(`{"plansRepo":"../outside"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CheckPlansHome(1); !errors.Is(err, ErrNoPlansHome) || !strings.Contains(err.Error(), "plansRepo") {
+	if _, err := s.Start(1, "idea", "", ""); !errors.Is(err, ErrNoPlansHome) || !strings.Contains(err.Error(), "plansRepo") {
 		t.Errorf("broken plansRepo: err = %v, want ErrNoPlansHome naming plansRepo", err)
+	}
+	if n := r.count(); n != 0 {
+		t.Errorf("a refused Start spawned %d planner runs", n)
 	}
 
 	if _, err := db.Exec(`UPDATE projects SET path = '/repo/not-on-this-disk' WHERE id = 1`); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CheckPlansHome(1); err != nil {
+	if _, err := s.Start(1, "idea", "", ""); err != nil {
 		t.Errorf("root not on disk: %v", err)
 	}
 }

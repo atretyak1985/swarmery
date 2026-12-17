@@ -237,10 +237,14 @@ func (s *Service) Start(projectID int64, idea, model, effort string) (sessionUUI
 	if !path.Valid || path.String == "" {
 		return "", ErrNoPath
 	}
-	// No plans home → the workspace prompt. The API refuses such a project
-	// before it gets here (CheckPlansHome); this branch serves the callers that
-	// skip that check and project roots that are not on this disk.
-	home, hasHome, _ := plansHome(path.String)
+	// A new plan goes into the project's specs/: a root on this disk with no
+	// plans home, or a broken plansRepo, is refused here — for every caller —
+	// before a slot is taken. Only a root that is not on this disk keeps the
+	// workspace prompt (no planner can run there; the spawn says so itself).
+	home, hasHome, err := plansHome(path.String)
+	if err != nil {
+		return "", err
+	}
 
 	s.mu.Lock()
 	if _, busy := s.active[projectID]; busy {
@@ -301,25 +305,6 @@ func (s *Service) Start(projectID int64, idea, model, effort string) (sessionUUI
 		WritableDirs: s.planWritable(uuid)}
 	s.spawn(func() { s.runAndHandle(ctx, cancel, projectID, spec) })
 	return uuid, nil
-}
-
-// CheckPlansHome reports whether the project can take a new plan: nil when its
-// plans home resolves, ErrNoPlansHome (wrapped, the message naming plansRepo)
-// when its root is on disk with no home or a broken plansRepo. An unknown or
-// pathless project is nil here — Start answers those with its own errors.
-func (s *Service) CheckPlansHome(projectID int64) error {
-	var path sql.NullString
-	if err := s.DB.QueryRow(`SELECT path FROM projects WHERE id = ?`, projectID).Scan(&path); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
-		}
-		return err
-	}
-	if !path.Valid || path.String == "" {
-		return nil
-	}
-	_, _, err := plansHome(path.String)
-	return err
 }
 
 // plansHome resolves where a new plan of the project goes. A project root that
