@@ -205,42 +205,55 @@ export function Sidebar({
         <div
           className={`flex px-1.5 pt-0.5 ${collapsed ? 'flex-col items-center gap-1' : 'items-center justify-between'}`}
         >
-          <Link
-            to="/"
-            aria-label={slug === null ? t`swarmery home` : t`back to all projects`}
-            className="font-mono text-[13px] leading-[normal] font-bold tracking-[-0.02em] text-ink hover:text-brand"
-          >
-            {/* i18n-ignore — the product's name */}
-            {collapsed ? 's' : 'swarmery'}
-          </Link>
-          <span className={`flex items-center gap-0.5 ${collapsed ? 'flex-col' : ''}`}>
-            {/* The toggle is 26px tall; the row stays the design's 22px. */}
-            {!collapsed && (
-              <span className="-my-0.5 mr-0.5">
-                <LanguageToggle />
-              </span>
-            )}
+          {collapsed ? (
+            // Collapsed, the mark is the whole header and the way back out: it
+            // expands the rail, so no panel icon sits under it.
             <button
               type="button"
               onClick={() => togglePanel('nav')}
               aria-label={navToggleLabel}
               data-tip={navToggleLabel}
-              className="grid h-[22px] w-[22px] place-items-center rounded-[5px] text-ink-3 transition-colors hover:bg-surface2 hover:text-ink"
+              className="grid h-10 w-10 place-items-center rounded-[10px] font-mono text-[24px] leading-none font-extrabold tracking-[-0.02em] text-ink transition-colors hover:text-brand"
             >
-              <PanelIcon side="left" />
+              {/* i18n-ignore — the product's initial */}
+              s
             </button>
-            {!collapsed && (
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={t`theme`}
-                data-tip={t`theme · t`}
-                className="h-[22px] w-[22px] rounded-[5px] text-[12px] leading-none text-ink-3 transition-colors hover:bg-surface2 hover:text-ink"
+          ) : (
+            <>
+              <Link
+                to="/"
+                aria-label={slug === null ? t`swarmery home` : t`back to all projects`}
+                className="font-mono text-[13px] leading-[normal] font-bold tracking-[-0.02em] text-ink hover:text-brand"
               >
-                {theme === 'dark' ? '☾' : '☀'}
-              </button>
-            )}
-          </span>
+                {/* i18n-ignore — the product's name */}
+                swarmery
+              </Link>
+              <span className="flex items-center gap-0.5">
+                {/* The toggle is 26px tall; the row stays the design's 22px. */}
+                <span className="-my-0.5 mr-0.5">
+                  <LanguageToggle />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => togglePanel('nav')}
+                  aria-label={navToggleLabel}
+                  data-tip={navToggleLabel}
+                  className="grid h-[22px] w-[22px] place-items-center rounded-[5px] text-ink-3 transition-colors hover:bg-surface2 hover:text-ink"
+                >
+                  <PanelIcon side="left" />
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={t`theme`}
+                  data-tip={t`theme · t`}
+                  className="h-[22px] w-[22px] rounded-[5px] text-[12px] leading-none text-ink-3 transition-colors hover:bg-surface2 hover:text-ink"
+                >
+                  {theme === 'dark' ? '☾' : '☀'}
+                </button>
+              </span>
+            </>
+          )}
         </div>
         <div className="mt-3">
           <ProjectSwitcher

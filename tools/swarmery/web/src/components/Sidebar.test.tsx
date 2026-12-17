@@ -291,10 +291,22 @@ describe('collapsing the rail', () => {
     renderSidebar({ slug: null });
     collapse();
     expect(rail().className).toContain('w-[56px]');
-    expect(within(rail()).getByRole('link', { name: 'swarmery home' }).textContent).toBe('s');
+    expect(within(rail()).queryByRole('link', { name: 'swarmery home' })).toBeNull();
     fireEvent.keyDown(window, { key: '[' });
     expect(rail().className).toContain('w-[196px]');
     expect(within(rail()).getByRole('link', { name: 'swarmery home' }).textContent).toBe('swarmery');
+  });
+
+  it('shows only the mark when collapsed, and a click on it expands the rail', () => {
+    renderSidebar({ slug: null });
+    collapse();
+    const mark = within(rail()).getByRole('button', { name: 'expand sidebar · [' });
+    expect(mark.textContent).toBe('s');
+    expect(mark.querySelector('svg')).toBeNull();
+    expect(within(rail()).queryByRole('button', { name: 'theme' })).toBeNull();
+    fireEvent.click(mark);
+    expect(rail().className).toContain('w-[196px]');
+    expect(within(rail()).getByRole('button', { name: 'collapse sidebar · [' })).toBeTruthy();
   });
 
   it('keeps the Needs you badge and names every row by its label', () => {
