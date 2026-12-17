@@ -77,9 +77,8 @@ echo "Agents: $agent_count | Commands: $command_count | Skills: $skill_count | H
 
 ```bash
 today=$(date +%Y%m%d)
-# Resolve the workspace (swarmery model), falling back to legacy project-local .claude-workspace/
-WS="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT}/workspace"
-[ -d "$WS" ] || WS="${CLAUDE_PROJECT_DIR:-.}/.claude-workspace"   # legacy layout
+# Resolve the workspace: the project's .swarmery/workspace (or a not-yet-moved legacy one)
+WS="$(bash "${CLAUDE_PLUGIN_ROOT}/bin/service-root.sh")"
 metrics_glob="${WS}/metrics/session-${today}-*.jsonl"
 metrics_files=$(ls $metrics_glob 2>/dev/null)
 if [ -n "$metrics_files" ]; then
@@ -225,7 +224,7 @@ Type it with no arguments. It gathers every data source it can reach and skips t
 ## Inputs
 
 - No arguments — the command takes none.
-- `AGENT_WORKSPACE_ROOT` and `AGENT_PROJECT` — environment variables that locate the workspace holding today's metrics — optional; a legacy project-local workspace directory is used as a fallback.
+- `SWARMERY_SERVICE_ROOT` — environment variable overriding where the workspace holding today's metrics lives — optional; by default it is the project's `.swarmery/workspace`.
 - `CLAUDE_PROJECT_DIR` — used to shorten file paths in the report — optional.
 
 ## What you get back

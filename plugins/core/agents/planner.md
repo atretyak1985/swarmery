@@ -67,7 +67,8 @@ README is missing, or `manifest.json` is not valid JSON.
 # The plan contract
 
 Plans live in the private workspace task dir
-(`${AGENT_WORKSPACE_ROOT}/${AGENT_PROJECT}/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/`)
+(`<service-root>/working/{YYYY}/{MM}/{DD}/{slug}/plan/`, where `<service-root>` is what
+`${CLAUDE_PLUGIN_ROOT}/bin/service-root.sh` prints)
 in the exact format the dashboard ingests — the `workspace-plans` skill
 carries the full format; honor it precisely:
 

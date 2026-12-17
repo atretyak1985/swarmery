@@ -5,7 +5,8 @@ planner's habit disagree, this file wins.
 
 ## Location and identity
 
-- Plan root: `${AGENT_WORKSPACE_ROOT}/${AGENT_PROJECT}/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/`
+- Plan root: `<service-root>/working/{YYYY}/{MM}/{DD}/{slug}/plan/`, where `<service-root>` is what
+  `${CLAUDE_PLUGIN_ROOT}/bin/service-root.sh` prints (the project's `.swarmery/workspace`)
 - Task-id `yyyy-mm-dd-slug` is DERIVED from the path: date = the `YYYY/MM/DD`
   prefix (task start date), slug = the leaf folder name. Never date-prefix the
   leaf folder.

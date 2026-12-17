@@ -14,7 +14,7 @@
 # Run it FROM THE PROJECT ROOT. Creates:
 #   .claude/settings.json   — marketplace + enabled plugins + env (skipped if it exists)
 #   .claude/project.json    — flavor config skeleton to fill in (skipped if it exists)
-#   <workspace>/<slug>/…    — the workspace namespace
+#   .swarmery/workspace/…   — the project's service data dir (gitignored)
 # The statusline is NOT installed here — it is opt-in (see docs/ONBOARDING.md
 # "Statusline"), so re-running init never re-adds wiring you removed.
 # Then: start a fresh Claude Code session and accept the marketplace trust prompt.
@@ -43,6 +43,8 @@ done
 # source of truth shared with the control-plane onboarding endpoint. When the
 # binary is on PATH we hand off to it and skip the inline bash fallback, which
 # stays only for machines that haven't installed the control plane yet.
+# WS_ROOT is only that binary's --workspace-root; the fallback below keeps all
+# service data inside the project at .swarmery/workspace.
 if command -v swarmery >/dev/null 2>&1; then
   exec swarmery onboard "$SLUG" "${PACKS[@]:-}" \
     --dir "$(pwd)" \
@@ -72,15 +74,13 @@ else
 ${plugins}
   },
   "env": {
-    "AGENT_PROJECT": "${SLUG}",
-    "AGENT_WORKSPACE_ROOT": "${WS_ROOT}"
+    "AGENT_PROJECT": "${SLUG}"
   },
   "permissions": {
     "deny": [
       "Read(./.env)", "Read(./.env.*)", "Read(./secrets/**)",
       "Edit(./.env)", "Edit(./.env.*)"
-    ],
-    "additionalDirectories": ["${WS_ROOT}"]
+    ]
   }
 }
 EOF
@@ -113,10 +113,19 @@ EOF
   echo "✓ .claude/project.json — FILL IN the TODO fields (agents read this at runtime)"
 fi
 
-# ── workspace namespace ────────────────────────────────────────────
-mkdir -p "${WS_ROOT}/${SLUG}/wiki" \
-         "${WS_ROOT}/${SLUG}/workspace"/{working,archive,plans,specs,sessions,logs,metrics}
-echo "✓ workspace: ${WS_ROOT}/${SLUG}/"
+# ── service data dir ───────────────────────────────────────────────
+# Service data lives inside the project, never in a separate tree; in a git
+# repo the dir is ignored so it never lands in a commit.
+mkdir -p .swarmery/workspace/{working,archive,sessions,logs,metrics}
+echo "✓ service data: ${PROJECT_DIR}/.swarmery/workspace/"
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+   && ! git check-ignore -q .swarmery/ 2>/dev/null; then
+  if [ -s .gitignore ] && [ -n "$(tail -c 1 .gitignore)" ]; then
+    printf '\n' >> .gitignore
+  fi
+  printf '.swarmery/\n' >> .gitignore
+  echo "✓ .gitignore: added .swarmery/"
+fi
 
 # ── validate if node is around ─────────────────────────────────────
 if command -v node >/dev/null 2>&1; then
