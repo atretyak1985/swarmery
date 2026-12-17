@@ -178,4 +178,42 @@ describe('FilePane', () => {
     await flush();
     expect(screen.getByTestId('code-viewer').textContent).toBe('// b.ts\n');
   });
+  it('a markdown file opens rendered, with its raw text under File', async () => {
+    getFile.mockResolvedValue(file({ content: '# Title\n\nSome **bold** text.\n', language: 'markdown' }));
+    render(<FilePane slug="shop" rootId="r1" path="docs/README.md" status={null} />);
+    await flush();
+    const preview = screen.getByTestId('source-markdown');
+    expect(preview.querySelector('h2')?.textContent).toBe('Title');
+    expect(preview.querySelector('strong')?.textContent).toBe('bold');
+    expect(screen.queryByTestId('code-viewer')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Preview' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Diff' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'File' }));
+    await flush();
+    expect(screen.getByTestId('code-viewer').textContent).toBe('# Title\n\nSome **bold** text.\n');
+    expect(screen.queryByTestId('source-markdown')).toBeNull();
+  });
+
+  it('a changed markdown file offers Preview, File and Diff', async () => {
+    getFile.mockResolvedValue(file({ content: '# Title\n', language: 'markdown' }));
+    getDiff.mockResolvedValue({ patch: PATCH, truncated: false });
+    render(<FilePane slug="shop" rootId="r1" path="README.md" status="modified" />);
+    await flush();
+    expect(screen.getByTestId('source-markdown')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Diff' }));
+    await flush();
+    expect(screen.getByTestId('source-diff')).toBeTruthy();
+  });
+
+  it('leaving a markdown file for a source file drops back to the viewer', async () => {
+    getFile.mockImplementation((_s, _r, path) => Promise.resolve(file({ content: `# ${path}\n`, hash: path })));
+    const { rerender } = render(<FilePane slug="shop" rootId="r1" path="a.md" status={null} />);
+    await flush();
+    expect(screen.getByTestId('source-markdown')).toBeTruthy();
+    rerender(<FilePane slug="shop" rootId="r1" path="b.ts" status={null} />);
+    await flush();
+    expect(screen.getByTestId('code-viewer').textContent).toBe('# b.ts\n');
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+  });
 });

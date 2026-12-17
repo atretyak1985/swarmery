@@ -2,6 +2,9 @@
 // read-only viewer, or — for a file git sees as changed — its working-tree
 // diff, behind a File / Diff switch.
 //
+// Nothing here is editable, so a markdown file opens rendered (Preview); its
+// raw text stays one click away under File.
+//
 // What cannot be shown says why instead: a binary file, a file over 1 MB, a
 // secret file (the server answers 403 code=secret_file and sends no content).
 //
@@ -18,6 +21,7 @@ import { fetchSourceDiff, fetchSourceFile, SourceError } from '../../api/source'
 import type { SourceDiff, SourceFile, SourceStatus } from '../../api/types';
 import { splitPatch } from '../../components/DiffView';
 import { Empty, ErrorBox, Loading } from '../../components/ui';
+import { Markdown } from '../../lib/markdown';
 import { POLL_MS } from './useSourceTree';
 
 const CodeViewer = lazy(() => import('./CodeViewer'));
@@ -82,10 +86,30 @@ function PatchView({ diff }: { diff: SourceDiff }): JSX.Element {
   );
 }
 
-function ModeSwitch({ mode, onMode }: { mode: 'file' | 'diff'; onMode: (m: 'file' | 'diff') => void }): JSX.Element {
+type Mode = 'preview' | 'file' | 'diff';
+
+function isMarkdownPath(path: string): boolean {
+  return /\.(md|markdown)$/i.test(path);
+}
+
+function initialMode(path: string): Mode {
+  return isMarkdownPath(path) ? 'preview' : 'file';
+}
+
+function ModeSwitch({
+  mode,
+  modes,
+  onMode,
+}: {
+  mode: Mode;
+  modes: readonly Mode[];
+  onMode: (m: Mode) => void;
+}): JSX.Element {
   const { t } = useLingui();
-  const btn = (m: 'file' | 'diff', label: string): JSX.Element => (
+  const labels: Record<Mode, string> = { preview: t`Preview`, file: t`File`, diff: t`Diff` };
+  const btn = (m: Mode): JSX.Element => (
     <button
+      key={m}
       type="button"
       aria-pressed={mode === m}
       onClick={() => {
@@ -95,13 +119,12 @@ function ModeSwitch({ mode, onMode }: { mode: 'file' | 'diff'; onMode: (m: 'file
         mode === m ? 'bg-surface2 text-ink' : 'text-ink-dim hover:text-ink'
       }`}
     >
-      {label}
+      {labels[m]}
     </button>
   );
   return (
     <div role="group" aria-label={t`View`} className="flex shrink-0 gap-0.5 rounded-md border border-line p-0.5">
-      {btn('file', t`File`)}
-      {btn('diff', t`Diff`)}
+      {modes.map(btn)}
     </div>
   );
 }
@@ -110,7 +133,8 @@ export function FilePane({ slug, rootId, path, status, header }: FilePaneProps):
   const { t } = useLingui();
   const [file, setFile] = useState<Load<SourceFile>>({ status: 'loading' });
   const [diff, setDiff] = useState<Load<SourceDiff>>({ status: 'loading' });
-  const [mode, setMode] = useState<'file' | 'diff'>('file');
+  const markdown = isMarkdownPath(path);
+  const [mode, setMode] = useState<Mode>(() => initialMode(path));
   const hashRef = useRef<string | null>(null);
 
   // A new file: load it, then poll it while the tab is visible.
@@ -119,7 +143,7 @@ export function FilePane({ slug, rootId, path, status, header }: FilePaneProps):
     hashRef.current = null;
     setFile({ status: 'loading' });
     setDiff({ status: 'loading' });
-    setMode('file');
+    setMode(initialMode(path));
     const load = (): void => {
       fetchSourceFile(slug, rootId, path)
         .then((f) => {
@@ -191,6 +215,18 @@ export function FilePane({ slug, rootId, path, status, header }: FilePaneProps):
         <Trans>This file is larger than 1 MB — open it in a terminal.</Trans>
       </Empty>
     );
+  else if (markdown && mode === 'preview')
+    body = (
+      <div data-testid="source-markdown" className="h-full overflow-auto px-5 py-4 text-[13px] leading-relaxed">
+        {file.value.content === '' ? (
+          <Empty>
+            <Trans>This file is empty.</Trans>
+          </Empty>
+        ) : (
+          <Markdown text={file.value.content} codeLabels />
+        )}
+      </div>
+    );
   else
     body = (
       <Suspense fallback={<Loading label={t`loading viewer…`} />}>
@@ -198,12 +234,14 @@ export function FilePane({ slug, rootId, path, status, header }: FilePaneProps):
       </Suspense>
     );
 
+  const modes: Mode[] = [...(markdown ? (['preview'] as const) : []), 'file', ...(status !== null ? (['diff'] as const) : [])];
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {(header !== undefined || status !== null) && (
+      {(header !== undefined || modes.length > 1) && (
         <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-1.5">
           <div className="min-w-0 flex-1">{header}</div>
-          {status !== null && <ModeSwitch mode={mode} onMode={setMode} />}
+          {modes.length > 1 && <ModeSwitch mode={mode} modes={modes} onMode={setMode} />}
         </div>
       )}
       <div className="min-h-0 flex-1">{body}</div>

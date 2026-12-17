@@ -115,10 +115,10 @@ afterEach(cleanup);
 
 describe('Sidebar', () => {
   it('renders the ten places in both scopes, with no Inbox row [SC-7]', () => {
-    const labels = ['Today', 'Needs you', 'Sessions', 'Plans', 'Health', 'Learning', 'Knowledge', 'Docs', 'System', 'Settings'];
+    const labels = ['Dashboard', 'Needs you', 'Sessions', 'Plans', 'Health', 'Learning', 'Knowledge', 'Docs', 'System', 'Settings'];
     renderSidebar({ slug: null });
     for (const label of labels) expect(row(label)).toBeTruthy();
-    expect(within(rail()).getAllByRole('link', { name: /^(Today|Needs you|Sessions|Plans|Health|Learning|Knowledge|Docs|System|Settings)/ })).toHaveLength(10);
+    expect(within(rail()).getAllByRole('link', { name: /^(Dashboard|Needs you|Sessions|Plans|Health|Learning|Knowledge|Docs|System|Settings)/ })).toHaveLength(10);
     expect(within(rail()).queryByRole('link', { name: /^Inbox/ })).toBeNull();
     cleanup();
     renderSidebar({ slug: 'shop' }, '/p/shop');
@@ -177,7 +177,7 @@ describe('Sidebar', () => {
     window.localStorage.setItem('swarmery.lastProject', 'shop');
     renderSidebar({ slug: null });
     for (const name of ['Plans', 'Knowledge']) expect(row(name).getAttribute('title')).toContain('opens in a project');
-    for (const name of ['Today', 'Needs you', 'Sessions', 'Health']) {
+    for (const name of ['Dashboard', 'Needs you', 'Sessions', 'Health']) {
       expect(row(name).className).not.toContain('opacity-60');
     }
     expect(row('Plans').getAttribute('href')).toBe('/p/shop/plans');
@@ -223,7 +223,7 @@ describe('Sidebar', () => {
   it('marks the place owning the current path, including absorbed pages', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop/serena');
     expect(row('Knowledge').getAttribute('aria-current')).toBe('page');
-    expect(row('Today').getAttribute('aria-current')).toBeNull();
+    expect(row('Dashboard').getAttribute('aria-current')).toBeNull();
   });
 
   it('opens the command palette on ⌘K and Ctrl+K, and from the footer button', () => {
@@ -241,10 +241,10 @@ describe('Sidebar', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
     const where = (): string | null => screen.getByRole('status', { name: 'where' }).textContent;
     const expected: [string, string][] = [
-      ['2', '/p/shop/needs-you'],
-      ['3', '/p/shop/sessions'],
-      ['4', '/p/shop/plans'],
-      ['5', '/p/shop/code'],
+      ['2', '/p/shop/code'],
+      ['3', '/p/shop/plans'],
+      ['4', '/p/shop/sessions'],
+      ['5', '/p/shop/needs-you'],
       ['1', '/p/shop'],
     ];
     for (const [key, path] of expected) {
@@ -300,7 +300,7 @@ describe('collapsing the rail', () => {
     collapse();
     expect(within(row('Needs you')).getByText('4')).toBeTruthy();
     expect(row('Needs you').getAttribute('aria-label')).toBe('Needs you · 4 waiting');
-    for (const label of ['Today', 'Sessions', 'Plans', 'Health', 'Docs', 'Settings']) {
+    for (const label of ['Dashboard', 'Sessions', 'Plans', 'Health', 'Docs', 'Settings']) {
       expect(row(label).getAttribute('aria-label')).toBe(label);
     }
     expect(screen.getByRole('button', { name: 'Search & actions' })).toBeTruthy();

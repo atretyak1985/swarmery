@@ -81,7 +81,18 @@ interface PlaceDef {
 const RETIRED_INBOX = `inbox`;
 
 const DEFS: readonly PlaceDef[] = [
-  { id: 'today', label: msg`Today`, section: 'main', projectOnly: false, path: '', segments: [''] },
+  { id: 'today', label: msg`Dashboard`, section: 'main', projectOnly: false, path: '', segments: [''] },
+  // The project's source tree (checkout + agent worktrees), read-only.
+  { id: 'code', label: msg`Code`, section: 'main', projectOnly: true, path: 'code', segments: ['code'] },
+  {
+    id: 'plans',
+    label: msg`Plans`,
+    section: 'main',
+    projectOnly: true,
+    path: 'plans',
+    segments: ['planning', 'plans', 'board', 'playbooks'],
+  },
+  { id: 'sessions', label: msg`Sessions`, section: 'main', projectOnly: false, path: 'sessions', segments: ['sessions'] },
   // Needs you owns /approvals too: it redirects here, and approvals/manage keeps
   // the rules + history page. The retired Inbox's paths redirect here as well.
   {
@@ -92,17 +103,6 @@ const DEFS: readonly PlaceDef[] = [
     path: 'needs-you',
     segments: ['needs-you', 'approvals', RETIRED_INBOX],
   },
-  { id: 'sessions', label: msg`Sessions`, section: 'main', projectOnly: false, path: 'sessions', segments: ['sessions'] },
-  {
-    id: 'plans',
-    label: msg`Plans`,
-    section: 'main',
-    projectOnly: true,
-    path: 'plans',
-    segments: ['planning', 'plans', 'board', 'playbooks'],
-  },
-  // The project's source tree (checkout + agent worktrees), read-only.
-  { id: 'code', label: msg`Code`, section: 'main', projectOnly: true, path: 'code', segments: ['code'] },
   { id: 'health', label: msg`Health`, section: 'improve', projectOnly: false, path: 'health', segments: ['health', 'analytics', 'retro'] },
   {
     id: 'learning',
