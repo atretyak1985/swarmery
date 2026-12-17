@@ -16,7 +16,8 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SourceEntry } from '../../api/types';
 import { cleanup, fireEvent, render, screen, within } from '../../test/render';
-import { SourceTree } from './SourceTree';
+import { iconFor } from './EntryIcon';
+import { INDENT_PX, SourceTree } from './SourceTree';
 
 function entry(name: string, over: Partial<SourceEntry> = {}): SourceEntry {
   return { name, type: 'file', size: 1, ignored: false, secret: false, status: null, hasChanges: false, ...over };
@@ -132,7 +133,8 @@ describe('SourceTree', () => {
     expect(item('node_modules').className).toContain('opacity-60');
     expect(item('src').className).not.toContain('opacity-60');
     expect(within(item('README.md')).getByText('M')).toBeTruthy();
-    expect(item('.env').textContent).toContain('🔒');
+    expect(item('.env').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('lock');
+    expect(within(item('.env')).getByText('secret: content is not shown')).toBeTruthy();
     expect(within(item('src')).getByTestId('changes-dot')).toBeTruthy();
     expect(within(item('README.md')).queryByTestId('changes-dot')).toBeNull();
 
@@ -143,11 +145,34 @@ describe('SourceTree', () => {
     expect(within(item('gone.ts')).getByText('D')).toBeTruthy();
   });
 
-  it('indents 16 px per level', () => {
+  it('puts a chevron on folders only and an icon on every row', () => {
+    render(<Harness onOpen={vi.fn()} />);
+    expect(item('src').querySelector('[data-chevron]')?.getAttribute('data-chevron')).toBe('closed');
+    expect(item('src').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('folder');
+    expect(item('README.md').querySelector('[data-chevron]')).toBeNull();
+    expect(item('README.md').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('badge');
+    fireEvent.click(item('src'));
+    expect(item('src').querySelector('[data-chevron]')?.getAttribute('data-chevron')).toBe('open');
+  });
+
+  it('picks the icon from the entry name', () => {
+    const file = (name: string, secret = false) => iconFor({ name, type: 'file', secret });
+    expect(file('a.ts')).toMatchObject({ glyph: 'badge', label: 'TS' });
+    expect(file('App.tsx').glyph).toBe('atom');
+    expect(file('package.json').glyph).toBe('braces');
+    expect(file('run.sh').glyph).toBe('terminal');
+    expect(file('Makefile').glyph).toBe('terminal');
+    expect(file('.gitignore').glyph).toBe('ignore');
+    expect(file('.env', true).glyph).toBe('lock');
+    expect(file('notes').glyph).toBe('doc');
+    expect(iconFor({ name: 'src', type: 'dir', secret: false }).glyph).toBe('folder');
+  });
+
+  it('indents one step per level', () => {
     render(<Harness onOpen={vi.fn()} />);
     fireEvent.click(item('src'));
     const top = Number.parseFloat(item('src').style.paddingLeft);
     const child = Number.parseFloat(item('lib').style.paddingLeft);
-    expect(child - top).toBe(16);
+    expect(child - top).toBe(INDENT_PX);
   });
 });
