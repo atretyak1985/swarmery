@@ -368,11 +368,11 @@ describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
 
 describe('SC-3 — a details URL opens plan details on that tab / that revision', () => {
   it('/details/<tab> opens plan details on that tab', async () => {
-    const r = mount(`${BASE}/${B.externalId}/details/edit`);
+    const r = mount(`${BASE}/${B.externalId}/details/plain`);
     await waitFor(() => {
-      expect(selectedTab('plan details tabs')).toBe('Edit');
+      expect(selectedTab('plan details tabs')).toBe('In plain words');
     });
-    expect(at(r)).toBe(`${BASE}/${B.externalId}/details/edit`);
+    expect(at(r)).toBe(`${BASE}/${B.externalId}/details/plain`);
   });
 
   it('/details/revisions opens the Revisions tab', async () => {
@@ -409,10 +409,10 @@ describe('SC-3 — a details URL opens plan details on that tab / that revision'
     expect(r.state.historyAction).toBe('REPLACE');
   });
 
-  it('Summary on an incomplete plan canonicalises to Plan (replace)', async () => {
+  it('Summary on an incomplete plan canonicalises to In plain words (replace)', async () => {
     const r = mount(`${BASE}/${B.externalId}/details/summary`);
-    await settled(r, `${BASE}/${B.externalId}/details/plan`);
-    expect(selectedTab('plan details tabs')).toBe('Plan');
+    await settled(r, `${BASE}/${B.externalId}/details/plain`);
+    expect(selectedTab('plan details tabs')).toBe('In plain words');
   });
 });
 
@@ -475,16 +475,16 @@ describe('SC-4 — every click is one history entry; Back retraces them', () => 
   });
 
   it('re-clicking the selected plan adds no entry and keeps its open details', async () => {
-    const r = mount(`${BASE}/${B.externalId}/details/plan`);
+    const r = mount(`${BASE}/${B.externalId}/details/plain`);
     await waitFor(() => {
-      expect(selectedTab('plan details tabs')).toBe('Plan');
+      expect(selectedTab('plan details tabs')).toBe('In plain words');
     });
     fireEvent.click(listItem('Beta'));
     await waitFor(() => {
       expect(r.state.historyAction).toBe('REPLACE');
     });
-    expect(at(r)).toBe(`${BASE}/${B.externalId}/details/plan`);
-    expect(selectedTab('plan details tabs')).toBe('Plan');
+    expect(at(r)).toBe(`${BASE}/${B.externalId}/details/plain`);
+    expect(selectedTab('plan details tabs')).toBe('In plain words');
   });
 
   it('the child-route moves re-render the page — they do not remount it', async () => {

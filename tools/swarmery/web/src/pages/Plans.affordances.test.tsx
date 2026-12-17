@@ -180,6 +180,11 @@ function stubFetch(): void {
           : json(body());
       }
       if (/\/docs\?path=/.test(url)) return json({ path: 'doc.md', content: '# doc\n' });
+      if (/\/api\/epics\/\d+\/files$/.test(url))
+        return json({
+          files: [{ path: 'README.md', type: 'file', size: 6, modTime: '2026-10-01T10:00:00Z', editable: true }],
+          truncated: false,
+        });
       return json([]);
     }),
   );
@@ -419,15 +424,18 @@ describe('SC-9 — every selection is a real anchor with its canonical href', ()
   });
 
   it('plan-details tabs link to their details URLs', async () => {
-    mount(`${BASE}/${B.externalId}/details/plan`);
+    mount(`${BASE}/${B.externalId}/details/plain`);
     await waitFor(() => {
-      expect(tabIn('plan details tabs', /^Plan$/).getAttribute('aria-selected')).toBe('true');
+      expect(tabIn('plan details tabs', /^In plain words$/).getAttribute('aria-selected')).toBe('true');
     });
-    expect(tabIn('plan details tabs', /^Plan$/).getAttribute('href')).toBe(`${BASE}/${B.externalId}/details/plan`);
+    expect(tabIn('plan details tabs', /^In plain words$/).getAttribute('href')).toBe(
+      `${BASE}/${B.externalId}/details/plain`,
+    );
     expect(tabIn('plan details tabs', /^Revisions/).getAttribute('href')).toBe(
       `${BASE}/${B.externalId}/details/revisions`,
     );
-    expect(tabIn('plan details tabs', /^Edit$/).getAttribute('href')).toBe(`${BASE}/${B.externalId}/details/edit`);
+    // The plan's docs (README, spec, editing) moved to Files mode.
+    expect(within(screen.getByRole('tablist', { name: 'plan details tabs' })).queryByRole('tab', { name: /^Edit$/ })).toBeNull();
   });
 
   it('clicking a phase name is ONE entry (the row does not navigate a second time)', async () => {
@@ -522,7 +530,7 @@ describe('SC-8 — a stale link names what it could not find', () => {
     expect(notice()).toBeNull();
     cleanup();
     const r2 = mount(`${BASE}/${B.externalId}/details/summary`);
-    await settled(r2, `${BASE}/${B.externalId}/details/plan`);
+    await settled(r2, `${BASE}/${B.externalId}/details/plain`);
     expect(notice()).toBeNull();
     cleanup();
     const r3 = mount(`${BASE}/${DONE.externalId}/phase/1/edit`);
@@ -609,15 +617,20 @@ describe('SC-11 — document.title names the open state', () => {
   });
 });
 
+// The plan README's editor is Files mode's Edit view since sdd-repo-specs
+// phase 5 (`/files/README.md`, then Edit).
+const README_FILE = `${BASE}/${B.externalId}/files/README.md`;
+
 describe('SC-12 — an unsaved Edit cannot be lost without a prompt', () => {
   async function editPlan(r: Router): Promise<HTMLTextAreaElement> {
-    await settled(r, `${BASE}/${B.externalId}/details/edit`);
+    await settled(r, README_FILE);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit', pressed: false }));
     return (await screen.findByRole('textbox', { name: 'plan doc source' })) as HTMLTextAreaElement;
   }
 
   it('dirty: in-app navigation asks, and false cancels it', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const r = mount(`${BASE}/${B.externalId}`, `${BASE}/${B.externalId}/details/edit`);
+    const r = mount(`${BASE}/${B.externalId}`, README_FILE);
     const ta = await editPlan(r);
     fireEvent.change(ta, { target: { value: '# doc\nedited\n' } });
 
@@ -625,13 +638,13 @@ describe('SC-12 — an unsaved Edit cannot be lost without a prompt', () => {
     await waitFor(() => {
       expect(confirm).toHaveBeenCalledWith('Discard unsaved changes to README.md?');
     });
-    expect(at(r)).toBe(`${BASE}/${B.externalId}/details/edit`);
+    expect(at(r)).toBe(README_FILE);
 
     await back(r); // Back
     await waitFor(() => {
       expect(confirm).toHaveBeenCalledTimes(2);
     });
-    expect(at(r)).toBe(`${BASE}/${B.externalId}/details/edit`);
+    expect(at(r)).toBe(README_FILE);
     expect((screen.getByRole('textbox', { name: 'plan doc source' }) as HTMLTextAreaElement).value).toBe(
       '# doc\nedited\n',
     );
@@ -639,11 +652,11 @@ describe('SC-12 — an unsaved Edit cannot be lost without a prompt', () => {
 
   it('dirty: true lets the navigation through', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const r = mount(`${BASE}/${B.externalId}/details/edit`);
+    const r = mount(README_FILE);
     const ta = await editPlan(r);
     fireEvent.change(ta, { target: { value: 'changed' } });
-    fireEvent.click(tabIn('plan details tabs', /^Plan$/));
-    await settled(r, `${BASE}/${B.externalId}/details/plan`);
+    fireEvent.click(screen.getByRole('tab', { name: 'Phases' }));
+    await settled(r, `${BASE}/${B.externalId}`);
     expect(confirm).toHaveBeenCalledTimes(1);
   });
 
@@ -662,7 +675,7 @@ describe('SC-12 — an unsaved Edit cannot be lost without a prompt', () => {
 
   it('clean: navigation does not prompt', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const r = mount(`${BASE}/${B.externalId}/details/edit`);
+    const r = mount(README_FILE);
     await editPlan(r);
     fireEvent.click(listItem('Alpha'));
     await settled(r, `${BASE}/${A.externalId}`);
@@ -670,7 +683,7 @@ describe('SC-12 — an unsaved Edit cannot be lost without a prompt', () => {
   });
 
   it('beforeunload is cancelled (returnValue set) only while dirty', async () => {
-    const r = mount(`${BASE}/${B.externalId}/details/edit`);
+    const r = mount(README_FILE);
     const ta = await editPlan(r);
 
     const clean = new Event('beforeunload', { cancelable: true });
