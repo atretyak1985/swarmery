@@ -86,16 +86,27 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 	}
 	taskID, _ := strconv.ParseInt(r.PathValue("taskId"), 10, 64) // validated by parsePhaseRunParams
 	decisionID := strings.TrimSpace(r.PathValue("decisionId"))
-	var body struct {
-		Option string   `json:"option"`
-		Note   string   `json:"note"`
-		Rerun  bool     `json:"rerun"`
-		Paths  []string `json:"paths"`
-	}
+	var body decisionAnswerBody
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body); err != nil {
 		writeClientErr(w, http.StatusBadRequest, "body must be {option, note?, rerun?, paths?}")
 		return
 	}
+	h.answerDecision(w, taskID, phaseID, decisionID, body, nil)
+}
+
+// decisionAnswerBody is an answer to a phase decision, as POSTed.
+type decisionAnswerBody struct {
+	Option string   `json:"option"`
+	Note   string   `json:"note"`
+	Rerun  bool     `json:"rerun"`
+	Paths  []string `json:"paths"`
+}
+
+// answerDecision records body as the answer to one phase decision and writes the
+// response — answerPhaseDecision's whole contract past its parsing. decided,
+// when set, is called once with the row as decided, before any rerun starts;
+// it is not called for an answer that was refused.
+func (h *Handler) answerDecision(w http.ResponseWriter, taskID, phaseID int64, decisionID string, body decisionAnswerBody, decided func(store.Decision)) {
 	if len(body.Paths) > maxAllowPaths {
 		writeClientErr(w, http.StatusBadRequest, "too many paths")
 		return
@@ -162,6 +173,9 @@ func (h *Handler) answerPhaseDecision(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeErr(w, err)
 		return
+	}
+	if decided != nil {
+		decided(d)
 	}
 	publishPlanUpdated(taskID)
 	if !body.Rerun {

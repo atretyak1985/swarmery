@@ -91,6 +91,47 @@ in the prompt, which is a snapshot taken at start.
    turn, and nothing else starts dependents. So never end the turn while a phase
    run you started is still running.
 
+## Autopilot
+
+When the prompt says `AUTOPILOT IS ON`, the operator has asked for the plan to
+run from its first phase to its last without them. Step 3's `blocked` → **held**
+is then replaced, for decisions only: you answer the decision yourself, through
+the one endpoint that holds you to the daemon's policy.
+
+```bash
+$SW api GET  /api/epics/<taskId>/autopilot
+$SW api POST /api/epics/<taskId>/phases/<phaseId>/decisions/<decisionId>/autopilot \
+        --data '{"option":"<option id | other>","note":"<why>"}'
+```
+
+- `GET` lists each open decision with its question, its phase, the autopilot
+  answers that phase has left, and its options. Each option carries `allowed`
+  and, when refused, the reason. `otherAllowed` says whether you may answer with
+  your own instruction to the next run.
+- Read the phase doc, the plan README and the spec before choosing. The answer
+  must serve the plan's stated outcome. Prefer the answer that keeps the work
+  and the tests: rewrite or move over delete, finish over hand back.
+- `note` is required. It lands in the phase doc's `## Decisions` line and in the
+  next run's prompt as `autopilot: <note>`, and it is how the operator audits
+  the answer.
+- The daemon restarts the phase itself when the answer leaves a run to make. Do
+  not `POST …/run` for it. Treat the phase as running on the next pass.
+- A refusal is final. `autopilot-refused`, `autopilot-budget` and
+  `autopilot-off` all mean the decision is the operator's: mark the phase
+  **held** and carry on with every phase that does not depend on it. Never reach
+  the refused effect another way.
+- When no allowed answer clearly fits, leave the decision open and mark the
+  phase **held**.
+
+The daemon keeps these for the operator whatever you choose: a `protected-path`
+or `access-error` stop, `allow-add-to-scope`, the test-first `accept` and
+`tdd-off`, the review's `accept-as-is`, `raise-quality`, a doc conflict, and an
+agent's option that deletes, skips or disables something. Landing is unchanged:
+you open the change request and a human merges.
+
+Add one line per autopilot answer to `logs/run-ledger.md`: phase, decision id,
+option, reason.
+
 ## Ending the run
 
 End when no phase is running and none is ready:

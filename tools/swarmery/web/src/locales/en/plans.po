@@ -55,6 +55,10 @@ msgid "— tracked as <0>{planId}</0>"
 msgstr "— tracked as <0>{planId}</0>"
 
 #: src/pages/plans/PlanRunControls.tsx
+msgid "· autopilot"
+msgstr "· autopilot"
+
+#: src/pages/plans/PlanRunControls.tsx
 msgid "· on phase {working}"
 msgstr "· on phase {working}"
 
@@ -898,6 +902,10 @@ msgstr "auto"
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 msgstr "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "autopilot"
+msgstr "autopilot"
 
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "Back"
@@ -2699,6 +2707,10 @@ msgstr "opus 5.5 — default"
 msgid "orchestrate"
 msgstr "orchestrate"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "orchestrate, and answer the phases' stops itself so the plan runs start to finish without you — it never widens a guard, waives a gate, deletes or merges; those still wait for you"
+msgstr "orchestrate, and answer the phases' stops itself so the plan runs start to finish without you — it never widens a guard, waives a gate, deletes or merges; those still wait for you"
+
 #: src/pages/plans/PlanSessions.tsx
 msgid "other sessions"
 msgstr "other sessions"
@@ -4358,6 +4370,10 @@ msgstr "the run failed — click for why"
 msgid "the run finished but ticked no acceptance criteria — click for why"
 msgstr "the run finished but ticked no acceptance criteria — click for why"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "the run keeps going, but the next stop waits for you"
+msgstr "the run keeps going, but the next stop waits for you"
+
 #: src/pages/plans/phaseChips.tsx
 msgid "the run ticked every acceptance criterion"
 msgstr "the run ticked every acceptance criterion"
@@ -4495,6 +4511,10 @@ msgstr "this plan has no files yet"
 msgid "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."
 msgstr "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "this run answers its phases' stops itself; every answer is written to the phase doc as \"autopilot: …\""
+msgstr "this run answers its phases' stops itself; every answer is written to the phase doc as \"autopilot: …\""
+
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "this run changed model mid-flight: {trail}"
 msgstr "this run changed model mid-flight: {trail}"
@@ -4537,6 +4557,10 @@ msgstr "trigger"
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "turn {0}"
 msgstr "turn {0}"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "turn off"
+msgstr "turn off"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Turn the test-first check off for this phase"
