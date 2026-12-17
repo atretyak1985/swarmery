@@ -15,6 +15,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/dispatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procbudget"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quota"
@@ -50,7 +51,8 @@ var switchSites = map[string]func() bool{
 		c, _ := lessons.ConfigFromEnv(settings.Getenv, nil)
 		return c.Enabled
 	},
-	"SWARMERY_RESCRUB": func() bool { c, _ := redact.RescrubConfigFromEnv(settings.Getenv); return !c.Disabled },
+	"SWARMERY_RESCRUB":         func() bool { c, _ := redact.RescrubConfigFromEnv(settings.Getenv); return !c.Disabled },
+	"SWARMERY_PLANNING_STAGES": planning.StagesEnabled,
 }
 
 // switchSitesElsewhere are the editable switches whose site is unexported in
