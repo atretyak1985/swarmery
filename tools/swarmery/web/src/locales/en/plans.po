@@ -1140,6 +1140,10 @@ msgstr "closed by push / PR / merge — ticked when the change request merges"
 msgid "Closing…"
 msgstr "Closing…"
 
+#: src/pages/plans/files/PlanFileTree.tsx
+msgid "collapse plan files · \\"
+msgstr "collapse plan files · \\"
+
 #: src/pages/plans/TddVerdict.tsx
 msgid "commit"
 msgstr "commit"
@@ -1415,6 +1419,7 @@ msgstr "Discard new routine?"
 msgid "Discard note?"
 msgstr "Discard note?"
 
+#: src/pages/plans/files/PlanFilePane.tsx
 #: src/pages/plans/planDetailShell.tsx
 msgid "Discard unsaved changes to {path}?"
 msgstr "Discard unsaved changes to {path}?"
@@ -1434,7 +1439,6 @@ msgstr "dispatch an implementer + a fresh reviewer per phase"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/phaseStateCopy.ts
-#: src/pages/plans/PlanDetailPanel.tsx
 msgid "doc"
 msgstr "doc"
 
@@ -1513,8 +1517,8 @@ msgstr "earlier reviews"
 msgid "edit"
 msgstr "edit"
 
+#: src/pages/plans/files/PlanFilePane.tsx
 #: src/pages/plans/PhasePanel.tsx
-#: src/pages/plans/plansTarget.ts
 #: src/pages/Routines.tsx
 msgid "Edit"
 msgstr "Edit"
@@ -1591,6 +1595,10 @@ msgstr "epics…"
 msgid "every automatic criterion is green; {note}."
 msgstr "every automatic criterion is green; {note}."
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "every file of the plan, opened side by side"
+msgstr "every file of the plan, opened side by side"
+
 #: src/pages/Routines.tsx
 msgid "every minute"
 msgstr "every minute"
@@ -1621,6 +1629,10 @@ msgstr "execution record"
 #: src/pages/plans/StalledBadge.tsx
 msgid "executor"
 msgstr "executor"
+
+#: src/pages/plans/files/PlanFileTree.tsx
+msgid "expand plan files · \\"
+msgstr "expand plan files · \\"
 
 #: src/pages/plans/ForecastStory.tsx
 msgid "expected"
@@ -1657,9 +1669,27 @@ msgstr "failed:"
 msgid "far off plan"
 msgstr "far off plan"
 
+#: src/pages/plans/files/PlanFilePane.tsx
+msgid "file view"
+msgstr "file view"
+
+#: src/pages/plans/files/PlanFilePane.tsx
+msgid "file…"
+msgstr "file…"
+
+#: src/pages/plans/files/PlanFileTree.tsx
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "files"
 msgstr "files"
+
+#: src/pages/plans/PlanHeader.tsx
+#: src/pages/plans/plansTarget.ts
+msgid "Files"
+msgstr "Files"
+
+#: src/pages/plans/files/PlanFileTree.tsx
+msgid "files…"
+msgstr "files…"
 
 #: src/pages/Board.tsx
 msgid "filter by label"
@@ -2805,6 +2835,7 @@ msgid "phases"
 msgstr "phases"
 
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/PlanHeader.tsx
 msgid "Phases"
 msgstr "Phases"
 
@@ -2815,6 +2846,10 @@ msgstr "Phases depend on this one: {dependentList}. What happens to them?"
 #: src/pages/plans/DepsList.tsx
 msgid "phases this one waits on"
 msgstr "phases this one waits on"
+
+#: src/pages/plans/files/PlanFilesView.tsx
+msgid "pick a file from the tree"
+msgstr "pick a file from the tree"
 
 #: src/pages/plans/PhaseNextAction.tsx
 msgid "Pick an answer"
@@ -2843,10 +2878,6 @@ msgid "plan"
 msgstr "plan"
 
 #: src/pages/plans/plansTarget.ts
-msgid "Plan"
-msgstr "Plan"
-
-#: src/pages/plans/plansTarget.ts
 msgid "Plan {externalId} not found — showing the plan list"
 msgstr "Plan {externalId} not found — showing the plan list"
 
@@ -2865,6 +2896,10 @@ msgstr "plan details tabs"
 #: src/pages/plans/planDetailShell.tsx
 msgid "plan doc source"
 msgstr "plan doc source"
+
+#: src/pages/plans/files/PlanFileTree.tsx
+msgid "plan files"
+msgstr "plan files"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PlanHeader.tsx
@@ -2906,6 +2941,10 @@ msgstr "plan sessions"
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "plan summary"
 msgstr "plan summary"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan view"
+msgstr "plan view"
 
 #: src/pages/plans/forecastStoryModel.ts
 msgid "Planned as {size} phase, it ended in {took}{tail}."
@@ -2997,6 +3036,10 @@ msgstr "PR"
 msgid "PR open"
 msgstr "PR open"
 
+#: src/pages/plans/files/PlanFilePane.tsx
+msgid "Preview"
+msgstr "Preview"
+
 #: src/pages/plans/PhasePanel.tsx
 msgid "previous phase"
 msgstr "previous phase"
@@ -3085,6 +3128,10 @@ msgstr "Questions, answers, and AI reasoning for each plan update."
 msgid "Queued — waiting for a dispatch slot"
 msgstr "Queued — waiting for a dispatch slot"
 
+#: src/pages/plans/files/PlanFilePane.tsx
+msgid "quote selection"
+msgstr "quote selection"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Raise this phase to strict and relaunch from a clean branch"
 msgstr "Raise this phase to strict and relaunch from a clean branch"
@@ -3117,10 +3164,6 @@ msgstr "read the change request's status from the code host now"
 #: src/pages/PlanningMode.tsx
 msgid "reading the repo and preparing the next question…"
 msgstr "reading the repo and preparing the next question…"
-
-#: src/pages/plans/PlanDetailPanel.tsx
-msgid "readme…"
-msgstr "readme…"
 
 #: src/pages/plans/landingModel.ts
 msgid "ready to land"
@@ -3607,6 +3650,10 @@ msgstr "select a playbook"
 msgid "select an epic"
 msgstr "select an epic"
 
+#: src/pages/plans/files/PlanFilePane.tsx
+msgid "select text in the file, then quote it"
+msgstr "select text in the file, then quote it"
+
 #: src/pages/Playbooks.tsx
 msgid "Selectable execution recipes. A task picks one on the board; the dispatcher runs its stages sequentially in one worktree. <0/> Built-ins are read-only — duplicate one to edit its prompts."
 msgstr "Selectable execution recipes. A task picks one on the board; the dispatcher runs its stages sequentially in one worktree. <0/> Built-ins are read-only — duplicate one to edit its prompts."
@@ -3732,13 +3779,13 @@ msgstr "skipping…"
 msgid "sonnet 5 — faster, cheaper"
 msgstr "sonnet 5 — faster, cheaper"
 
+#: src/pages/plans/files/PlanFilePane.tsx
+msgid "Source"
+msgstr "Source"
+
 #: src/pages/Playbooks.tsx
 msgid "spawns run with --permission-mode {permissionMode}"
 msgstr "spawns run with --permission-mode {permissionMode}"
-
-#: src/pages/plans/plansTarget.ts
-msgid "Spec"
-msgstr "Spec"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "spec {specCovered}/{specTotal}"
@@ -3747,10 +3794,6 @@ msgstr "spec {specCovered}/{specTotal}"
 #: src/pages/plans/PlanHeader.tsx
 msgid "spec coverage — criteria covered by at least one phase"
 msgstr "spec coverage — criteria covered by at least one phase"
-
-#: src/pages/plans/PlanDetailPanel.tsx
-msgid "spec…"
-msgstr "spec…"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PlanBar.tsx
@@ -4103,6 +4146,10 @@ msgstr "The last run ticked some criteria but did not finish the phase."
 msgid "the last run used {runModel} (from its session)"
 msgstr "the last run used {runModel} (from its session)"
 
+#: src/pages/plans/files/PlanFileTree.tsx
+msgid "the list is cut short — the plan has more files than are shown"
+msgstr "the list is cut short — the plan has more files than are shown"
+
 #: src/pages/planning/RevisionReview.tsx
 msgid "the live file changed since this revision was staged — reload before applying"
 msgstr "the live file changed since this revision was staged — reload before applying"
@@ -4190,6 +4237,10 @@ msgstr "the plan run is on it · {done} of {total} criteria"
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "The plan takes shape here as you answer — each reply rebuilds it."
 msgstr "The plan takes shape here as you answer — each reply rebuilds it."
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "the plan's phases and their runs"
+msgstr "the plan's phases and their runs"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "the plan's README: goal, phases, decisions"
@@ -4335,6 +4386,10 @@ msgstr "These branches hold commits under a phase id no plan row has any more. L
 msgid "this doc was changed by an applied revision {revisedAgo} — <0>see Revisions</0>"
 msgstr "this doc was changed by an applied revision {revisedAgo} — <0>see Revisions</0>"
 
+#: src/pages/plans/files/PlanFilePane.tsx
+msgid "this file is empty"
+msgstr "this file is empty"
+
 #: src/pages/Playbooks.tsx
 msgid "this is a project playbook — edit its file directly; it overrides the built-in of the same name"
 msgstr "this is a project playbook — edit its file directly; it overrides the built-in of the same name"
@@ -4370,6 +4425,11 @@ msgstr "this plan"
 #: src/pages/plans/DecisionTable.tsx
 msgid "This plan declares no decisions and no spec criteria in the machine shape — there is nothing to trace to evidence."
 msgstr "This plan declares no decisions and no spec criteria in the machine shape — there is nothing to trace to evidence."
+
+#: src/pages/plans/files/PlanFilesView.tsx
+#: src/pages/plans/files/PlanFileTree.tsx
+msgid "this plan has no files yet"
+msgstr "this plan has no files yet"
 
 #: src/pages/plans/LandFailure.tsx
 msgid "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."
@@ -4597,6 +4657,10 @@ msgstr "what slipped through"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "What the agent did"
 msgstr "What the agent did"
+
+#: src/pages/plans/files/PlanFileTree.tsx
+msgid "what this plan is made of"
+msgstr "what this plan is made of"
 
 #: src/pages/plans/TddVerdict.tsx
 msgid "what to do:"

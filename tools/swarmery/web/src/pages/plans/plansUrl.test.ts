@@ -69,7 +69,7 @@ const ROWS: { name: string; target: PlansTarget; href: string }[] = [
     target: { plan: EXT, detail: { kind: 'phase' as const, seq: 3, tab } },
     href: `/p/${SLUG}/plans/${EXT}/phase/3/${tab}`,
   })),
-  ...(['plan', 'spec', 'summary', 'revisions', 'edit'] as const).map((tab) => ({
+  ...(['plain', 'summary', 'revisions'] as const).map((tab) => ({
     name: `plan details tab ${tab}`,
     target: { plan: EXT, detail: { kind: 'plan' as const, tab } },
     href: `/p/${SLUG}/plans/${EXT}/details/${tab}`,
@@ -78,6 +78,16 @@ const ROWS: { name: string; target: PlansTarget; href: string }[] = [
     name: 'one revision',
     target: { plan: EXT, detail: { kind: 'plan', tab: 'revisions', revId: 42 } },
     href: `/p/${SLUG}/plans/${EXT}/details/revisions/42`,
+  },
+  {
+    name: 'Files mode, no file named',
+    target: { plan: EXT, detail: { kind: 'files', path: null } },
+    href: `/p/${SLUG}/plans/${EXT}/files`,
+  },
+  {
+    name: 'Files mode, a nested file',
+    target: { plan: EXT, detail: { kind: 'files', path: 'contracts/a.md' } },
+    href: `/p/${SLUG}/plans/${EXT}/files/contracts/a.md`,
   },
 ];
 
@@ -100,8 +110,8 @@ describe('plansPath — every URL-table row', () => {
   });
 
   it('drops a revId on any tab but revisions', () => {
-    expect(plansPath(SLUG, { plan: EXT, detail: { kind: 'plan', tab: 'plan', revId: 7 } })).toBe(
-      `/p/${SLUG}/plans/${EXT}/details/plan`,
+    expect(plansPath(SLUG, { plan: EXT, detail: { kind: 'plan', tab: 'plain', revId: 7 } })).toBe(
+      `/p/${SLUG}/plans/${EXT}/details/plain`,
     );
   });
 });
@@ -137,6 +147,18 @@ describe('a retired phase tab (plan phase 5: runs dropped)', () => {
     const parsed = parseHref(href);
     expect(parsed.invalidTab).toBeFalsy();
     expect(parsed.detail).toEqual({ kind: 'phase', seq: 3, tab: 'review' });
+  });
+});
+
+describe('SC-9 — the retired Plan tab: `plan` is no longer a details tab', () => {
+  // SC-9 retired the Plan tab. `details/plan` is now an unknown details tab that
+  // reads as the Plan document itself — README.md in Files mode — and is flagged,
+  // so the page replaces the history entry with the canonical files URL.
+  it('an unknown plan-details tab reads as Plan and is flagged', () => {
+    const r = parseHref(`/p/${SLUG}/plans/${EXT}/details/plan`);
+    expect(r.detail).toEqual({ kind: 'files', path: 'README.md' });
+    expect(r.invalidTab).toBe(true);
+    expect(plansPath(SLUG, targetOf(r))).toBe(`/p/${SLUG}/plans/${EXT}/files/README.md`);
   });
 });
 
@@ -184,9 +206,9 @@ describe('parsePlansRoute — invalid segments degrade to the nearest valid leve
     expect(plansPath(SLUG, targetOf(r))).toBe(`/p/${SLUG}/plans/${EXT}/phase/3`);
   });
 
-  it('an unknown plan-details tab reads as Plan and is flagged', () => {
+  it('an unknown plan-details tab reads as In plain words and is flagged', () => {
     const r = parseHref(`/p/${SLUG}/plans/${EXT}/details/bogus`);
-    expect(r.detail).toEqual({ kind: 'plan', tab: 'plan' });
+    expect(r.detail).toEqual({ kind: 'plan', tab: 'plain' });
     expect(r.invalidTab).toBe(true);
   });
 

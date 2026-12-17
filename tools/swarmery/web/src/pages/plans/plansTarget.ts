@@ -39,8 +39,8 @@ export function revisionNotFound(revId: number): string {
   return t`Revision #${id} not found`;
 }
 
-// PlanDetailTab (plan/spec/summary/revisions/edit) lives in plans/plansUrl.ts:
-// it is part of the URL scheme now.
+// PlanDetailTab (plain/summary/revisions) lives in plans/plansUrl.ts: it is part
+// of the URL scheme now. The plan's documents open in Files mode.
 
 /** Phase panel tabs (story/criteria/runs/report/edit). Report always exists —
  * an empty note beats hiding it ("where do I read the summary?" was a dead end). */
@@ -57,12 +57,14 @@ export type PhaseDetailTab = PhaseTab;
  * survives. */
 export type DetailTarget =
   | { kind: 'phase'; seq: number; tab: PhaseDetailTab }
-  | { kind: 'plan'; tab: PlanDetailTab };
+  | { kind: 'plan'; tab: PlanDetailTab }
+  | { kind: 'files'; path: string | null };
 
 /** Same selection with the phase resolved against the current epic. */
 export type DetailSel =
   | { kind: 'phase'; phase: EpicPhase; tab: PhaseDetailTab }
-  | { kind: 'plan'; tab: PlanDetailTab };
+  | { kind: 'plan'; tab: PlanDetailTab }
+  | { kind: 'files'; path: string | null };
 
 /** Which URL-named level did not exist — named by the stale-link notice (SC-8).
  * `task` is the numeric `?task=`/`?plan=` hand-off (NaN for a non-numeric id). */
@@ -96,18 +98,16 @@ export function staleNotice(missing: PlansMissing, search: string): string | nul
 
 /** Plan-details tab labels, as PlanDetailPanel shows them (Revisions without its count). */
 export const PLAN_DETAIL_TAB_LABEL: Record<PlanDetailTab, MessageDescriptor> = {
-  plan: msg`Plan`,
   plain: msg`In plain words`,
-  spec: msg`Spec`,
   summary: msg`Summary`,
   revisions: msg`Revisions`,
-  edit: msg`Edit`,
 };
 
 /**
  * `document.title` of the Plans tab (SC-11):
  *   phase         `Runs · Phase 3 — <plan> · <project> — Swarmery`
  *   plan details  `Revisions — <plan> · <project> — Swarmery`
+ *   files         `spec.md — <plan> · <project> — Swarmery` (`Files — …` with none open)
  *   plan          `<plan> · Plans · <project> — Swarmery`
  *   no plan       `Plans · <project> — Swarmery`
  * A phase the plan does not have reads as the plan (the URL is about to be
@@ -127,6 +127,10 @@ export function plansTitle(epic: Epic | null, detail: DetailTarget | null, proje
     const tab = i18n._(PLAN_DETAIL_TAB_LABEL[detail.tab]);
     return `${tab} — ${title} · ${tail}`;
   }
+  if (detail?.kind === 'files') {
+    const file = detail.path ?? t`Files`;
+    return `${file} — ${title} · ${tail}`;
+  }
   return t`${title} · Plans · ${tail}`;
 }
 
@@ -136,7 +140,8 @@ export function plansTitle(epic: Epic | null, detail: DetailTarget | null, proje
  * of the status chosen when none is named, an unknown plan / phase dropped to
  * the nearest valid level, and an unavailable tab mapped to the tab its panel
  * already falls back to (Edit on a done phase → Report; Summary on an
- * incomplete plan or Spec without a spec.md → Plan).
+ * incomplete plan → In plain words). A Files-mode target is kept as it is: the
+ * file list is not loaded here, the Files view reports a missing file itself.
  *
  * Pure and deterministic in (route, epics), so replacing to it is idempotent:
  * its own output parses back to the same target. A revision id is validated
@@ -179,9 +184,9 @@ export function canonicalPlansTarget(
     const tab: PhaseDetailTab = d.tab === 'edit' && phaseStatus(p, resolvedSeqs) === 'done' ? 'report' : d.tab;
     return { target: { plan: epic.externalId, detail: { kind: 'phase', seq: d.seq, tab } }, missing: null };
   }
+  if (d.kind === 'files') return { target: { plan: epic.externalId, detail: d }, missing: null };
   const complete = planComplete(epic, resolvedSeqs);
-  const tab: PlanDetailTab =
-    (d.tab === 'summary' && !complete) || (d.tab === 'spec' && !epic.hasSpec) ? 'plan' : d.tab;
+  const tab: PlanDetailTab = d.tab === 'summary' && !complete ? 'plain' : d.tab;
   const detail: PlansDetail =
     tab === 'revisions' && d.revId !== undefined ? { kind: 'plan', tab, revId: d.revId } : { kind: 'plan', tab };
   return { target: { plan: epic.externalId, detail }, missing: null };

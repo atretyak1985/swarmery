@@ -1,5 +1,6 @@
 // A plan on screen: its header, then the phases or the plan's details. An open
-// phase is a page of its own and takes the whole column.
+// phase is a page of its own and takes the whole column. In Files mode the
+// header stays and the plan's files (PlanFilesView) take the phases' island.
 //
 // Two islands from `desk` up (D-17): a fixed band on top — the full header, or
 // (a phase open) the amber blocker plus the condensed PlanBar — and a scrolling
@@ -27,9 +28,12 @@ import { PlanDetailPanel } from './PlanDetailPanel';
 import { PlanHeader } from './PlanHeader';
 import { computeResolvedSeqs, phaseStatus, planComplete } from './planModel';
 import { PlanSessions, usePlanSessions } from './PlanSessions';
-import { decisionAnchor } from './DecisionTable';
+import { DecisionTable, decisionAnchor } from './DecisionTable';
+import { epicFilesSource } from './files/planFilesSource';
+import { PlanFilesView } from './files/PlanFilesView';
+import { SpecCoverage } from './PlanDetailPanel';
 import type { DetailSel, PhaseDetailTab } from './plansTarget';
-import type { PlanDetailTab } from './plansUrl';
+import { PLAN_DOC_FILE, type PlanOpenTarget, type PlanPageMode, planPageMode } from './plansUrl';
 import { useTerminalSessions } from './TerminalBadge';
 import type { Reverify } from './useReverify';
 import type { AcceptVerifyControl } from './useAcceptVerify';
@@ -42,6 +46,8 @@ export function EpicDetail({
   onDocChanged,
   onOpenPhase,
   onOpenPlan,
+  onMode,
+  onFilePath,
   onCloseDetail,
   phaseHref,
   planHref,
@@ -73,11 +79,16 @@ export function EpicDetail({
   /** A doc write (save or checkbox toggle) landed — refetch so the rollup follows. */
   onDocChanged: () => void;
   onOpenPhase: (seq: number, tab: PhaseDetailTab) => void;
-  onOpenPlan: (tab: PlanDetailTab) => void;
+  /** A details tab, or a plan-doc door (its file in Files mode). */
+  onOpenPlan: (tab: PlanOpenTarget) => void;
+  /** The header's «Phases | Files» switch. */
+  onMode: (mode: PlanPageMode) => void;
+  /** Files mode's active file changed (a tree click, a tab, a restore). */
+  onFilePath: (path: string | null) => void;
   onCloseDetail: () => void;
-  /** The URLs of a phase panel tab / a plan-details tab — what their links point at. */
+  /** The URLs of a phase panel tab / a plan-details tab or door — what their links point at. */
   phaseHref: (seq: number, tab: PhaseDetailTab) => string;
-  planHref: (tab: PlanDetailTab) => string;
+  planHref: (tab: PlanOpenTarget) => string;
   /** The revision the URL names (`/details/revisions/<revId>`), or null. */
   revId: number | null;
   /** Open one revision on the Revisions tab (a push). */
@@ -209,8 +220,9 @@ export function EpicDetail({
   };
 
   // Escape backs out of the details — the same affordance the rail's ✕ had,
-  // without stealing the key while the phase list is showing.
-  const open = detail !== null;
+  // without stealing the key while the phase list is showing. Files mode is a
+  // mode, not a detail: Escape there belongs to the editor and the tabs.
+  const open = detail !== null && detail.kind !== 'files';
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent): void => {
@@ -223,6 +235,52 @@ export function EpicDetail({
   }, [open, onCloseDetail]);
 
   const onPhasePage = detail?.kind === 'phase';
+  const mode = planPageMode(detail);
+  const filesSource = useMemo(
+    () => epicFilesSource(epic.taskId, { onSaved: onDocChanged }),
+    [epic.taskId, onDocChanged],
+  );
+  // What sits over a plan doc in Files mode: the decision → phase → evidence
+  // table over the README (absent from an older daemon's payload), the
+  // coverage rail over the spec.
+  const aboveFile = (path: string): JSX.Element | null =>
+    path === PLAN_DOC_FILE.plan && epic.evidence !== undefined ? (
+      <DecisionTable table={epic.evidence} />
+    ) : path === PLAN_DOC_FILE.spec ? (
+      <SpecCoverage epic={epic} />
+    ) : null;
+
+  const runStrip = runMsg !== null && (
+    <div
+      data-testid="run-error"
+      className="mb-[18px] flex items-start gap-2 rounded-md border border-red/40 bg-red/10 px-2.5 py-1.5 font-mono text-[10.5px] text-red"
+    >
+      <div className="min-w-0 flex-1">
+        <span>{runMsg}</span>
+        {runBranches.length > 0 && (
+          <DepsUnmergedActions
+            taskId={epic.taskId}
+            phases={epic.phases}
+            branches={runBranches}
+            // A failed /vcs fetch must not hide the way out: neutral words.
+            terms={terms ?? NEUTRAL_TERMS}
+            onLanded={onDocChanged}
+          />
+        )}
+      </div>
+      {onForceRun !== null && (
+        <button
+          type="button"
+          disabled={runBusy !== null}
+          onClick={onForceRun}
+          data-tip={t`run this phase again even though nothing has changed since it blocked`}
+          className="shrink-0 rounded-md border border-red/40 px-2 py-0.5 font-mono text-[10.5px] text-red transition-colors hover:bg-red/10 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Trans>Run anyway</Trans>
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div className="desk:flex desk:min-h-0 desk:flex-1 desk:flex-col desk:gap-2">
@@ -242,6 +300,8 @@ export function EpicDetail({
           onRunPlan={onRunPlan}
           onCancelPlanRun={onCancelPlanRun}
           onOpenPlan={onOpenPlan}
+          mode={mode}
+          onMode={onMode}
           stagedCount={stagedCount}
           reviseBusy={reviseBusy}
           onRevise={() => {
@@ -256,9 +316,23 @@ export function EpicDetail({
         />
       </div>
 
-      {/* The scrolling island: everything else. The phase's own header (inside
+      {/* Files mode: the phases' island gives way to the plan's files — the
+          open file and its tabs on the left, the tree on the right, each its
+          own island scrolling on its own. */}
+      {detail?.kind === 'files' ? (
+        <div className="flex min-h-0 flex-col px-4 pt-[18px] pb-10 desk:flex-1 desk:p-0">
+          {runStrip}
+          <PlanFilesView
+            source={filesSource}
+            activePath={detail.path}
+            onActivePathChange={onFilePath}
+            renderAbove={aboveFile}
+          />
+        </div>
+      ) : (
+      /* The scrolling island: everything else. The phase's own header (inside
           PhaseDetailPanel → PhasePanel) is `sticky top-0` of THIS scroll, not
-          chained to the fixed band above — the two islands never share one. */}
+          chained to the fixed band above — the two islands never share one. */
       <div className="min-h-0 px-4 pt-[18px] pb-10 desk:flex-1 desk:overflow-y-auto desk:rounded-xl desk:border desk:border-line desk:bg-surface desk:px-7">
         {/* Leaving the details is the first thing offered while they are open. */}
         {detail?.kind === 'plan' && (
@@ -267,37 +341,7 @@ export function EpicDetail({
           </div>
         )}
 
-        {runMsg !== null && (
-          <div
-            data-testid="run-error"
-            className="mb-[18px] flex items-start gap-2 rounded-md border border-red/40 bg-red/10 px-2.5 py-1.5 font-mono text-[10.5px] text-red"
-          >
-            <div className="min-w-0 flex-1">
-              <span>{runMsg}</span>
-              {runBranches.length > 0 && (
-                <DepsUnmergedActions
-                  taskId={epic.taskId}
-                  phases={epic.phases}
-                  branches={runBranches}
-                  // A failed /vcs fetch must not hide the way out: neutral words.
-                  terms={terms ?? NEUTRAL_TERMS}
-                  onLanded={onDocChanged}
-                />
-              )}
-            </div>
-            {onForceRun !== null && (
-              <button
-                type="button"
-                disabled={runBusy !== null}
-                onClick={onForceRun}
-                data-tip={t`run this phase again even though nothing has changed since it blocked`}
-                className="shrink-0 rounded-md border border-red/40 px-2 py-0.5 font-mono text-[10.5px] text-red transition-colors hover:bg-red/10 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Trans>Run anyway</Trans>
-              </button>
-            )}
-          </div>
-        )}
+        {runStrip}
 
         {/* The plan's details open in place of the ledger; "← all phases" (or
             Escape) backs out to it. The sessions stay under either, and under a
@@ -339,7 +383,6 @@ export function EpicDetail({
               tab={detail.tab}
               onTab={onOpenPlan}
               tabHref={planHref}
-              onDocChanged={onDocChanged}
               revisions={revisions}
               revisionsErr={revisionsErr}
               stagedCount={stagedCount}
@@ -391,6 +434,7 @@ export function EpicDetail({
           )}
         </div>
       </div>
+      )}
 
       <ReviseModal
         open={reviseOpen}
