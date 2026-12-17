@@ -150,7 +150,8 @@ const DECISION_STATE: PhaseState = {
   },
 };
 
-let phaseState: PhaseState = DECISION_STATE;
+/** null: the state request never answers (the block stays loading). */
+let phaseState: PhaseState | null = DECISION_STATE;
 
 beforeEach(() => {
   phaseState = DECISION_STATE;
@@ -162,7 +163,9 @@ beforeEach(() => {
       const response = (body: unknown, status = 200): Response =>
         ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response;
       if (url.startsWith('/api/epics?')) return Promise.resolve(response(epics));
-      if (/\/phases\/11\/state$/.test(url)) return Promise.resolve(response(phaseState));
+      if (/\/phases\/11\/state$/.test(url)) {
+        return phaseState === null ? new Promise<Response>(() => undefined) : Promise.resolve(response(phaseState));
+      }
       // The Review tab's branch diff: none here, the decision is what is tested.
       if (/\/phases\/\d+\/review$/.test(url))
         return Promise.resolve(response({ error: 'no run branch', code: 'no-run-branch' }, 409));
@@ -246,8 +249,9 @@ describe('phase page — where an open decision is answered', () => {
     noNeedsYouLinks();
   });
 
-  it('hand checks only: the banner switches to the Criteria tab', async () => {
-    phaseState = { ...STATE_BASE, blocker: { code: 'manual-open', params: { manualOpen: 2 } }, next: { id: 'manual-tick', enabled: true } };
+  it('hand checks only: the banner switches to the Criteria tab while the state loads', async () => {
+    // With the state in, the banner focuses the block's checklist instead.
+    phaseState = null;
     epics = [epic([phase({ manualOpen: 2 })])];
     render(<PlansAt path={STORY} />);
     const banner = await screen.findByRole('button', { name: /manual checks only you can close/ });

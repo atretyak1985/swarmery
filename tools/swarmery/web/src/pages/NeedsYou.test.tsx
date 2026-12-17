@@ -156,7 +156,8 @@ async function renderPage(url = '/needs-you'): Promise<void> {
       <NeedsYou />
     </MemoryRouter>,
   );
-  await screen.findByText(/blocked on you/);
+  // The count: the loading line also reads "blocked on you".
+  await screen.findByText(/\d+ blocked on you/);
 }
 
 function rows(): HTMLElement[] {
