@@ -13,6 +13,8 @@
 //                          prose and a free-text box that answers via the SAME
 //                          answer endpoint (questionId "" + otherText — the
 //                          endpoint owns the resume, NOT sendSessionMessage).
+//  · awaiting_review     — the staged wizard stopped after a stage: StageReview
+//                          (the stage's files + Approve / Return with a remark).
 //  · done                — "Plan ready" + link to the Plans page (the plan→board
 //                          activation flow was removed in phase 4) + "Start
 //                          another plan", which swaps the card for the intake
@@ -53,6 +55,8 @@ import { QuestionCard } from './planning/QuestionCard';
 import { RunningPlanPanel } from './planning/RunningPlanPanel';
 import { HistoryDrawer } from './planning/HistoryDrawer';
 import { RefineModal } from './planning/RefineModal';
+import { StageReview } from './planning/StageReview';
+import { isWizardStage } from './planning/wizardFilesSource';
 
 // Settle-poll cadence for the "plan ready" workspace task (wsingest rescans on
 // a 60s cadence, so we poll a little faster once the wizard is done).
@@ -193,7 +197,8 @@ export function PlanningMode(): JSX.Element {
   // Legacy net: a pre-wizard in-memory run reports active with no status row.
   const thinking =
     wstatus === 'generating' || wstatus === 'proceeding' || (wstatus === '' && status?.active === true);
-  const wizardOpen = thinking || wstatus === 'awaiting_answer';
+  const wizardOpen = thinking || wstatus === 'awaiting_answer' || wstatus === 'awaiting_review';
+  const stage = isWizardStage(status?.stage) ? status.stage : null;
 
   // Revise mode (plan-revision phase 4): the wizard interviews against an
   // EXISTING plan and stages a diff — this page renders the same interview
@@ -517,6 +522,15 @@ export function PlanningMode(): JSX.Element {
       .then(() => aliveRef.current && optimistic('proceeding'))
       .catch(fail)
       .finally(() => aliveRef.current && setBusy(false));
+  };
+
+  /** A stage decision went through: the next stage runs (proceeding) or the
+   * plan is done — refetch either way, the snapshot carries the next stage. */
+  const stageDecided = (next: string): void => {
+    if (!aliveRef.current) return;
+    setError(null);
+    if (next === 'proceeding') optimistic('proceeding');
+    loadStatus();
   };
 
   const projectLabel = useMemo(() => project?.name ?? project?.slug ?? slug, [project, slug]);
@@ -1046,6 +1060,7 @@ export function PlanningMode(): JSX.Element {
               <RunningPlanPanel
                 plan={status.runningPlan}
                 status={wstatus}
+                stage={wstatus === 'proceeding' ? stage : null}
                 busy={busy}
                 onRefine={() => setRefineOpen(true)}
                 onProceed={submitProceed}
@@ -1053,6 +1068,30 @@ export function PlanningMode(): JSX.Element {
             </div>
           )}
         </div>
+      )}
+
+      {/* AWAITING REVIEW — the staged wizard stopped after a stage. Keyed by
+          the stage, so a new stop starts with an empty remark and opens its
+          own main file. */}
+      {wstatus === 'awaiting_review' && projectId !== null && (
+        <>
+          <Card>{runHeader(t`Stage ready for review`, false)}</Card>
+          {stage !== null ? (
+            <StageReview
+              key={stage}
+              projectId={projectId}
+              stage={stage}
+              onDecided={stageDecided}
+              onError={fail}
+            />
+          ) : (
+            <div className="mt-3">
+              <Empty>
+                <Trans>the wizard is waiting for review, but its snapshot names no stage — reload the page</Trans>
+              </Empty>
+            </div>
+          )}
+        </>
       )}
 
       {/* AWAITING — the two-pane wizard (structured question) */}

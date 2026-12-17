@@ -1734,6 +1734,65 @@ export async function proceedPlanning(projectId: number): Promise<{ status: stri
   return (await res.json()) as { status: string };
 }
 
+/** POST a staged-wizard verb (approve / return); 409 when the wizard is not
+ * waiting for review — the caller refetches the status. */
+async function postPlanningStage(projectId: number, verb: 'approve' | 'return', body?: unknown): Promise<{ status: string }> {
+  const res = await apiFetch(`/api/projects/${String(projectId)}/planning/stage/${verb}`, {
+    method: 'POST',
+    ...(body !== undefined ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error ?? t`stage ${verb} failed: ${{ status: res.status }}`);
+  }
+  return (await res.json()) as { status: string };
+}
+
+/**
+ * POST /api/projects/{id}/planning/stage/approve — accept the stage under
+ * review: 202 {status:"proceeding"} when the next stage starts, 200
+ * {status:"done"} after the last one.
+ */
+export function approvePlanningStage(projectId: number): Promise<{ status: string }> {
+  if (MOCK) return Promise.resolve({ status: 'proceeding' });
+  return postPlanningStage(projectId, 'approve');
+}
+
+/** POST /api/projects/{id}/planning/stage/return {remark} — run the same stage
+ * again around the operator's remark. 202 {status:"proceeding"}. */
+export function returnPlanningStage(projectId: number, remark: string): Promise<{ status: string }> {
+  if (MOCK) return Promise.resolve({ status: 'proceeding' });
+  return postPlanningStage(projectId, 'return', { remark });
+}
+
+/** GET /api/projects/{id}/planning/files — the files of the plan dir the
+ * project's wizard session is writing. */
+export function fetchPlanningFiles(projectId: number): Promise<PlanFilesList> {
+  if (MOCK) return Promise.resolve({ files: [], truncated: false });
+  return get(`/api/projects/${String(projectId)}/planning/files`);
+}
+
+/** GET /api/projects/{id}/planning/doc?path= — one file of that plan dir. */
+export function fetchPlanningDoc(projectId: number, path: string): Promise<PlanDoc> {
+  if (MOCK) return Promise.resolve({ path, content: '' });
+  return get(`/api/projects/${String(projectId)}/planning/doc?path=${encodeURIComponent(path)}`);
+}
+
+/** PUT /api/projects/{id}/planning/doc?path= {content} — the operator's hand
+ * fix of one .md file at a review stop; 409 outside awaiting_review. */
+export async function savePlanningDoc(projectId: number, path: string, content: string): Promise<void> {
+  if (MOCK) return;
+  const res = await apiFetch(`/api/projects/${String(projectId)}/planning/doc?path=${encodeURIComponent(path)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content }),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error ?? t`save doc failed: ${{ status: res.status }}`);
+  }
+}
+
 /** PATCH /api/planning/sessions/{id}/turns/{seq}/cost — flip one interview
  *  question's cost-to-change. Returns the updated question. */
 export async function setPlanningTurnCost(

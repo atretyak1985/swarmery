@@ -1,0 +1,175 @@
+// The staged wizard's review stop (SC-10): the planner closed a stage and the
+// wizard waits in `awaiting_review`. The stop shows the plan's files in the
+// same tree + tabs + pane as the plan page (PlanFilesView over the wizard's
+// own source), with the stage's files marked and its main file open, and asks
+// for a decision: Approve (the next stage starts, or the plan is done after
+// "phases") or Return with a remark (the same stage runs again around it).
+//
+// A fragment selected in the open file can be quoted into the remark, so the
+// operator points at the text instead of retelling it. A file can also be
+// fixed by hand (the pane's Edit view) — the server allows that only here.
+
+import { Trans, useLingui } from '@lingui/react/macro';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { approvePlanningStage, returnPlanningStage } from '../../api';
+import { Loading } from '../../components/ui';
+import { PlanFilesView } from '../plans/files/PlanFilesView';
+import type { PlanFilesSource } from '../plans/files/planFilesSource';
+import { appendQuote, type StageQuote } from './stageQuote';
+import { StageRemark } from './StageRemark';
+import {
+  isStageFile,
+  STAGE_LABEL,
+  stageDefaultFile,
+  stageNumber,
+  WIZARD_STAGES,
+  type WizardStage,
+  wizardFilesSource,
+} from './wizardFilesSource';
+
+export function StageReview({
+  projectId,
+  stage,
+  onDecided,
+  onError,
+}: {
+  projectId: number;
+  stage: WizardStage;
+  /** A decision went through; `status` is the wizard's next status. */
+  onDecided: (status: string) => void;
+  /** A decision failed (a 409 when the wizard moved): show it and refetch. */
+  onError: (e: unknown) => void;
+}): JSX.Element {
+  const { t, i18n } = useLingui();
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [remark, setRemark] = useState('');
+  const [caretAt, setCaretAt] = useState(0);
+  const [busy, setBusy] = useState(false);
+
+  // The listing is read once here, before the view mounts (so the previous
+  // stage's open tab never flashes up), and handed to the view's first list()
+  // so the stop costs one request; later list() calls (a retry) read afresh.
+  // When the view takes that first listing, the stage's main file opens (the
+  // phases stage has no fixed name) in the same update as the tree fills.
+  type Listing = Awaited<ReturnType<PlanFilesSource['list']>>;
+  const [ready, setReady] = useState(false);
+  const firstList = useRef<Listing | null>(null);
+  const defaulted = useRef(false);
+  useEffect(() => {
+    let alive = true;
+    wizardFilesSource(projectId)
+      .list()
+      .then((r) => {
+        firstList.current = r;
+      })
+      .catch(() => {
+        // The view reads again and shows the error with its retry.
+      })
+      .finally(() => alive && setReady(true));
+    return () => {
+      alive = false;
+    };
+  }, [projectId]);
+  const source = useMemo<PlanFilesSource>(() => {
+    const base = wizardFilesSource(projectId);
+    return {
+      ...base,
+      list: async () => {
+        const cached = firstList.current;
+        firstList.current = null;
+        const r = cached ?? (await base.list());
+        if (!defaulted.current) {
+          defaulted.current = true;
+          const first = stageDefaultFile(stage, Array.isArray(r.files) ? r.files : []);
+          if (first !== null) setActivePath(first);
+        }
+        return r;
+      },
+    };
+  }, [projectId, stage]);
+  const marked = useMemo(() => (path: string) => isStageFile(stage, path), [stage]);
+
+  const quote = (q: StageQuote): void => {
+    setRemark((prev) => appendQuote(prev, q));
+    setCaretAt((n) => n + 1);
+  };
+
+  const decide = (call: () => Promise<{ status: string }>): void => {
+    setBusy(true);
+    call()
+      .then((r) => onDecided(r.status))
+      .catch(onError)
+      .finally(() => setBusy(false));
+  };
+
+  const n = stageNumber(stage);
+  const last = n === WIZARD_STAGES.length;
+  const canReturn = !busy && remark.trim() !== '';
+
+  return (
+    <section aria-label={t`stage review`} className="mt-3 flex flex-1 flex-col gap-3">
+      <div className="rounded-xl border border-amber/40 bg-amber/5 px-4 py-3">
+        <div className="font-mono text-[10.5px] tracking-[0.1em] text-ink-faint uppercase">
+          <Trans>waiting for your review</Trans>
+        </div>
+        <h2 className="mt-0.5 font-display text-[17px] font-semibold text-ink">
+          <Trans>
+            Stage {n} of {WIZARD_STAGES.length} — {i18n._(STAGE_LABEL[stage])}
+          </Trans>
+        </h2>
+        <p className="mt-1 max-w-[80ch] text-[12.5px] leading-relaxed text-ink-dim">
+          {last ? (
+            <Trans>
+              Read the files this stage wrote (marked in the tree). Approve to finish the plan, or return the stage
+              with a remark.
+            </Trans>
+          ) : (
+            <Trans>
+              Read the files this stage wrote (marked in the tree). Approve to start the next stage, or return this
+              one with a remark. You can also fix a file by hand in its Edit view.
+            </Trans>
+          )}
+        </p>
+      </div>
+
+      {ready ? (
+        <PlanFilesView
+          source={source}
+          activePath={activePath}
+          onActivePathChange={setActivePath}
+          onQuote={quote}
+          marked={marked}
+        />
+      ) : (
+        <Loading label={t`the stage's files…`} />
+      )}
+
+      <div className="rounded-xl border border-line bg-surface px-4 py-3">
+        <StageRemark value={remark} onChange={setRemark} disabled={busy} caretAt={caretAt} />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => decide(() => approvePlanningStage(projectId))}
+            className="rounded-lg border border-green/45 bg-green/12 px-3.5 py-1.5 text-[12.5px] font-semibold text-green transition-colors hover:bg-green/20 disabled:opacity-50"
+          >
+            <Trans>Approve</Trans>
+          </button>
+          <button
+            type="button"
+            disabled={!canReturn}
+            onClick={() => decide(() => returnPlanningStage(projectId, remark.trim()))}
+            className="rounded-lg border border-line bg-surface px-3.5 py-1.5 text-[12.5px] font-semibold text-ink-2 transition-colors hover:bg-surface2 disabled:opacity-50"
+          >
+            <Trans>Return with remark</Trans>
+          </button>
+          {remark.trim() === '' && (
+            <span className="font-mono text-[10.5px] text-ink-faint">
+              <Trans>returning needs a remark</Trans>
+            </span>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

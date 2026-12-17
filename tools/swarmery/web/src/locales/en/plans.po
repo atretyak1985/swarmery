@@ -169,6 +169,11 @@ msgstr "{0, plural, one {touched # area{offNote}} few {touched # areas{offNote}}
 msgid "{0, plural, one {touched # protected file} few {touched # protected files} many {touched # protected files} other {touched # protected files}}"
 msgstr "{0, plural, one {touched # protected file} few {touched # protected files} many {touched # protected files} other {touched # protected files}}"
 
+#. placeholder {0}: node.path
+#: src/pages/plans/files/PlanFileTree.tsx
+msgid "{0} — written by this stage"
+msgstr "{0} — written by this stage"
+
 #. placeholder {0}: epic.rollup.done
 #. placeholder {1}: epic.rollup.total
 #: src/pages/plans/PlanHeader.tsx
@@ -805,6 +810,10 @@ msgstr "Apply this revision?"
 #: src/pages/planning/RevisionReview.tsx
 msgid "applying…"
 msgstr "applying…"
+
+#: src/pages/planning/StageReview.tsx
+msgid "Approve"
+msgstr "Approve"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "approved"
@@ -2834,6 +2843,7 @@ msgstr "phase state"
 msgid "phases"
 msgstr "phases"
 
+#: src/pages/planning/wizardFilesSource.ts
 #: src/pages/plans/PhaseLedger.tsx
 #: src/pages/plans/PlanHeader.tsx
 msgid "Phases"
@@ -3161,6 +3171,14 @@ msgstr "read from each phase doc's Status line, which the run sets when it start
 msgid "read the change request's status from the code host now"
 msgstr "read the change request's status from the code host now"
 
+#: src/pages/planning/StageReview.tsx
+msgid "Read the files this stage wrote (marked in the tree). Approve to finish the plan, or return the stage with a remark."
+msgstr "Read the files this stage wrote (marked in the tree). Approve to finish the plan, or return the stage with a remark."
+
+#: src/pages/planning/StageReview.tsx
+msgid "Read the files this stage wrote (marked in the tree). Approve to start the next stage, or return this one with a remark. You can also fix a file by hand in its Edit view."
+msgstr "Read the files this stage wrote (marked in the tree). Approve to start the next stage, or return this one with a remark. You can also fix a file by hand in its Edit view."
+
 #: src/pages/PlanningMode.tsx
 msgid "reading the repo and preparing the next question…"
 msgstr "reading the repo and preparing the next question…"
@@ -3249,6 +3267,10 @@ msgstr "Reload review"
 #: src/pages/plans/DecisionTable.tsx
 msgid "remaining"
 msgstr "remaining"
+
+#: src/pages/planning/StageRemark.tsx
+msgid "remark for the planner"
+msgstr "remark for the planner"
 
 #: src/pages/Routines.tsx
 msgid "remove step"
@@ -3359,9 +3381,17 @@ msgstr "Retry run"
 msgid "Return to the agent"
 msgstr "Return to the agent"
 
+#: src/pages/planning/StageReview.tsx
+msgid "Return with remark"
+msgstr "Return with remark"
+
 #: src/pages/plans/landingModel.ts
 msgid "returned to agent"
 msgstr "returned to agent"
+
+#: src/pages/planning/StageReview.tsx
+msgid "returning needs a remark"
+msgstr "returning needs a remark"
 
 #: src/pages/plans/planDetailShell.tsx
 msgid "revert"
@@ -3795,6 +3825,10 @@ msgstr "spec {specCovered}/{specTotal}"
 msgid "spec coverage — criteria covered by at least one phase"
 msgstr "spec coverage — criteria covered by at least one phase"
 
+#: src/pages/planning/wizardFilesSource.ts
+msgid "Specification"
+msgstr "Specification"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PlanBar.tsx
 msgid "spent"
@@ -3808,9 +3842,23 @@ msgstr "Split them off into a new phase"
 msgid "stage"
 msgstr "stage"
 
+#. placeholder {0}: WIZARD_STAGES.length
+#. placeholder {1}: i18n._(STAGE_LABEL[stage])
+#: src/pages/planning/StageReview.tsx
+msgid "Stage {n} of {0} — {1}"
+msgstr "Stage {n} of {0} — {1}"
+
 #: src/pages/Playbooks.tsx
 msgid "stage chain"
 msgstr "stage chain"
+
+#: src/pages/PlanningMode.tsx
+msgid "Stage ready for review"
+msgstr "Stage ready for review"
+
+#: src/pages/planning/StageReview.tsx
+msgid "stage review"
+msgstr "stage review"
 
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "staged"
@@ -4007,6 +4055,10 @@ msgstr "TDD check"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "tech-lead (default)"
 msgstr "tech-lead (default)"
+
+#: src/pages/planning/wizardFilesSource.ts
+msgid "Technical plan"
+msgstr "Technical plan"
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "test caught"
@@ -4326,6 +4378,10 @@ msgstr "the run’s diff was not measured"
 msgid "the run's diff, verdict and landing controls"
 msgstr "the run's diff, verdict and landing controls"
 
+#: src/pages/planning/StageReview.tsx
+msgid "the stage's files…"
+msgstr "the stage's files…"
+
 #: src/pages/plans/AllowPathsField.tsx
 msgid "The stop named no file. Paths or globs to open (each under a protected glob):"
 msgstr "The stop named no file. Paths or globs to open (each under a protected glob):"
@@ -4373,6 +4429,10 @@ msgstr "the whole plan is running{agentPart} (mode: {mode})"
 #: src/pages/PlanningMode.tsx
 msgid "the wizard finished; its staged diff is being picked up by the daemon…"
 msgstr "the wizard finished; its staged diff is being picked up by the daemon…"
+
+#: src/pages/PlanningMode.tsx
+msgid "the wizard is waiting for review, but its snapshot names no stage — reload the page"
+msgstr "the wizard is waiting for review, but its snapshot names no stage — reload the page"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "the work is confirmed; the phase doc's Completion Report is empty"
@@ -4589,6 +4649,10 @@ msgstr "Waiting for your check"
 msgid "Waiting for your decision"
 msgstr "Waiting for your decision"
 
+#: src/pages/planning/StageReview.tsx
+msgid "waiting for your review"
+msgstr "waiting for your review"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Waiting on other phases"
 msgstr "Waiting on other phases"
@@ -4649,6 +4713,10 @@ msgstr "what next"
 #: src/pages/planning/ReviseModal.tsx
 msgid "what should change, and why"
 msgstr "what should change, and why"
+
+#: src/pages/planning/StageRemark.tsx
+msgid "what should the planner change? select text in a file and quote it"
+msgstr "what should the planner change? select text in a file and quote it"
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "what slipped through"
@@ -4768,6 +4836,13 @@ msgstr "write the staged changes into the plan docs"
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Write what you saw before saving."
 msgstr "Write what you saw before saving."
+
+#. placeholder {0}: stageNumber(stage)
+#. placeholder {1}: WIZARD_STAGES.length
+#. placeholder {2}: i18n._(STAGE_LABEL[stage])
+#: src/pages/planning/RunningPlanPanel.tsx
+msgid "writing stage {0} of {1} — {2}"
+msgstr "writing stage {0} of {1} — {2}"
 
 #: src/pages/PlanningMode.tsx
 msgid "Writing the plan"

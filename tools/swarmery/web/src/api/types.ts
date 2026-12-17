@@ -2696,11 +2696,15 @@ export interface PlanningTurn {
   reasoning: string;
 }
 
+/** Go `planning.Stage` — the staged wizard's stages, in order. */
+export type PlanningStage = '' | 'spec' | 'plan' | 'phases';
+
 /** The closed wizard status set persisted in planning_sessions.status. */
 export type PlanningWizardStatus =
   | 'generating'
   | 'awaiting_answer'
   | 'proceeding'
+  | 'awaiting_review'
   | 'done'
   | 'failed'
   | 'cancelled';
@@ -2727,6 +2731,10 @@ export interface PlanningStatus {
   sessionId: number | null;
   startedAt: string | null;
   status: PlanningWizardStatus | '';
+  /** The staged wizard's stage (SWARMERY_PLANNING_STAGES): the one being
+   * written (`proceeding`) or waiting for review (`awaiting_review`). '' for a
+   * one-shot wizard and before the first stage; absent from an older daemon. */
+  stage?: PlanningStage;
   currentQuestion: PlanningQuestion | null;
   runningPlan: PlanningSummary | null;
   rawReply: string | null;

@@ -3,26 +3,31 @@
 // "Refine" (course-correct via RefineModal) and "Continue with the plan"
 // (inline confirm → end the interview, write the plan). Both are disabled
 // unless the wizard is awaiting an answer — everything else is mid-generation
-// or terminal.
+// or terminal. While a staged wizard writes a stage, `stage` names it.
 
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 import type { PlanningStatus, PlanningSummary } from '../../api/types';
+import { STAGE_LABEL, stageNumber, WIZARD_STAGES, type WizardStage } from './wizardFilesSource';
 
 export function RunningPlanPanel({
   plan,
   status,
+  stage = null,
   busy,
   onRefine,
   onProceed,
 }: {
   plan: PlanningSummary | null;
   status: PlanningStatus['status'];
+  /** The stage being written; null when the wizard is not staged. */
+  stage?: WizardStage | null;
   busy: boolean;
   onRefine: () => void;
   onProceed: () => void;
 }): JSX.Element {
   // Inline proceed confirmation — the first click arms, the second commits.
+  const { i18n } = useLingui();
   const [confirming, setConfirming] = useState(false);
   const actionable = status === 'awaiting_answer' && !busy;
 
@@ -31,6 +36,13 @@ export function RunningPlanPanel({
       <div className="mb-1 font-mono text-[10.5px] tracking-[0.1em] text-ink-faint uppercase">
         <Trans>running plan</Trans>
       </div>
+      {stage !== null && (
+        <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-brand/40 bg-brand/10 px-2 py-0.5 font-mono text-[10.5px] text-brand">
+          <Trans>
+            writing stage {stageNumber(stage)} of {WIZARD_STAGES.length} — {i18n._(STAGE_LABEL[stage])}
+          </Trans>
+        </div>
+      )}
 
       {plan === null ? (
         <p className="text-[12.5px] leading-relaxed text-ink-dim">

@@ -136,6 +136,8 @@ export function PlanFilePane({ source, path, entry, above, onQuote }: PlanFilePa
         {onQuote !== undefined && shown !== 'edit' && (
           <button
             type="button"
+            // Pressing a button would collapse the selection before the click.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={quote}
             data-tip={t`select text in the file, then quote it`}
             className="rounded-md border border-line px-2 py-0.5 font-mono text-[10.5px] text-ink-dim transition-colors hover:text-brand"

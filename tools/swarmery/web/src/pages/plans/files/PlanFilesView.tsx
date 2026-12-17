@@ -25,6 +25,8 @@ export interface PlanFilesViewProps {
   onQuote?(quote: { path: string; text: string }): void;
   /** Extra content over a file's body (not while editing), by path. */
   renderAbove?(path: string): ReactNode;
+  /** Files the tree marks with a dot (and unfolds the folders of). */
+  marked?(path: string): boolean;
 }
 
 export function PlanFilesView({
@@ -33,6 +35,7 @@ export function PlanFilesView({
   onActivePathChange,
   onQuote,
   renderAbove,
+  marked,
 }: PlanFilesViewProps): JSX.Element {
   const files = usePlanFiles(source, activePath, onActivePathChange);
   const { list } = files;
@@ -67,7 +70,13 @@ export function PlanFilesView({
           )}
         </div>
       </section>
-      <PlanFileTree list={list} onRetry={files.reload} activePath={activePath} onOpen={files.activate} />
+      <PlanFileTree
+        list={list}
+        onRetry={files.reload}
+        activePath={activePath}
+        onOpen={files.activate}
+        marked={marked}
+      />
     </div>
   );
 }
