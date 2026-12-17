@@ -812,8 +812,8 @@ msgid "applying…"
 msgstr "applying…"
 
 #: src/pages/planning/StageReview.tsx
-msgid "Approve"
-msgstr "Approve"
+msgid "Approve stage"
+msgstr "Approve stage"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "approved"

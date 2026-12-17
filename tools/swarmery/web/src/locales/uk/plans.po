@@ -812,7 +812,7 @@ msgid "applying…"
 msgstr "застосування…"
 
 #: src/pages/planning/StageReview.tsx
-msgid "Approve"
+msgid "Approve stage"
 msgstr "Схвалити"
 
 #: src/pages/plans/LandingStatus.tsx

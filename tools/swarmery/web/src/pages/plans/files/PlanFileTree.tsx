@@ -10,7 +10,7 @@
 // shortcut), and a header in the same "word · what it is" form.
 
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PanelIcon } from '../../../components/PanelIcon';
 import { Empty, ErrorBox, Loading } from '../../../components/ui';
 import { togglePanel, usePanels } from '../../../lib/panels';
@@ -42,16 +42,14 @@ export function PlanFileTree({ list, onRetry, activePath, onOpen, marked }: Plan
     const up = ancestorsOf(activePath);
     setExpanded((prev) => (up.every((d) => prev.has(d)) ? prev : new Set([...prev, ...up])));
   }, [activePath]);
-  // The marked files' folders unfold once per listing.
-  const markedRef = useRef(marked);
-  markedRef.current = marked;
-  useEffect(() => {
-    const isMarked = markedRef.current;
-    if (files === null || isMarked === undefined) return;
-    const up = files.filter((f) => f.type === 'file' && isMarked(f.path)).flatMap((f) => ancestorsOf(f.path));
-    if (up.length === 0) return;
-    setExpanded((prev) => (up.every((d) => prev.has(d)) ? prev : new Set([...prev, ...up])));
-  }, [files]);
+  // The marked files' folders unfold once per listing — in the same render
+  // the listing arrives in, so a marked file is never one frame late.
+  const [unfoldedFor, setUnfoldedFor] = useState<typeof files>(null);
+  if (files !== null && marked !== undefined && unfoldedFor !== files) {
+    setUnfoldedFor(files);
+    const up = files.filter((f) => f.type === 'file' && marked(f.path)).flatMap((f) => ancestorsOf(f.path));
+    if (up.length > 0) setExpanded((prev) => (up.every((d) => prev.has(d)) ? prev : new Set([...prev, ...up])));
+  }
   const toggle = (path: string): void =>
     setExpanded((prev) => {
       const next = new Set(prev);

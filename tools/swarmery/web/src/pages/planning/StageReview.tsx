@@ -49,23 +49,21 @@ export function StageReview({
   // The listing is read once here, before the view mounts (so the previous
   // stage's open tab never flashes up), and handed to the view's first list()
   // so the stop costs one request; later list() calls (a retry) read afresh.
-  // When the view takes that first listing, the stage's main file opens (the
-  // phases stage has no fixed name) in the same update as the tree fills.
   type Listing = Awaited<ReturnType<PlanFilesSource['list']>>;
-  const [ready, setReady] = useState(false);
+  const [preload, setPreload] = useState<{ files: Listing['files'] } | null>(null);
   const firstList = useRef<Listing | null>(null);
-  const defaulted = useRef(false);
   useEffect(() => {
     let alive = true;
     wizardFilesSource(projectId)
       .list()
       .then((r) => {
         firstList.current = r;
+        if (alive) setPreload({ files: Array.isArray(r.files) ? r.files : [] });
       })
       .catch(() => {
         // The view reads again and shows the error with its retry.
-      })
-      .finally(() => alive && setReady(true));
+        if (alive) setPreload({ files: [] });
+      });
     return () => {
       alive = false;
     };
@@ -74,19 +72,27 @@ export function StageReview({
     const base = wizardFilesSource(projectId);
     return {
       ...base,
-      list: async () => {
+      list: () => {
         const cached = firstList.current;
         firstList.current = null;
-        const r = cached ?? (await base.list());
-        if (!defaulted.current) {
-          defaulted.current = true;
-          const first = stageDefaultFile(stage, Array.isArray(r.files) ? r.files : []);
-          if (first !== null) setActivePath(first);
-        }
-        return r;
+        return cached !== null ? Promise.resolve(cached) : base.list();
       },
     };
-  }, [projectId, stage]);
+  }, [projectId]);
+
+  // The first file the view proposes on its own (a stored tab, or its first
+  // file once the tree is in) is swapped for the stage's main file — spec.md,
+  // README.md or the lowest phase doc — whatever tab the last stop left open.
+  const defaulted = useRef(false);
+  const stageMain = preload === null ? null : stageDefaultFile(stage, preload.files);
+  const changeActive = (path: string | null): void => {
+    if (!defaulted.current) {
+      defaulted.current = true;
+      setActivePath(stageMain ?? path);
+      return;
+    }
+    setActivePath(path);
+  };
   const marked = useMemo(() => (path: string) => isStageFile(stage, path), [stage]);
 
   const quote = (q: StageQuote): void => {
@@ -132,11 +138,11 @@ export function StageReview({
         </p>
       </div>
 
-      {ready ? (
+      {preload !== null ? (
         <PlanFilesView
           source={source}
           activePath={activePath}
-          onActivePathChange={setActivePath}
+          onActivePathChange={changeActive}
           onQuote={quote}
           marked={marked}
         />
@@ -153,7 +159,7 @@ export function StageReview({
             onClick={() => decide(() => approvePlanningStage(projectId))}
             className="rounded-lg border border-green/45 bg-green/12 px-3.5 py-1.5 text-[12.5px] font-semibold text-green transition-colors hover:bg-green/20 disabled:opacity-50"
           >
-            <Trans>Approve</Trans>
+            <Trans>Approve stage</Trans>
           </button>
           <button
             type="button"
