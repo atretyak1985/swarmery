@@ -36,9 +36,89 @@ export type SessionFacts = {
   readonly root?: string
   readonly home?: string
   readonly tmpdir?: string
+  /** The legacy workspace root variable ({@link LEGACY_WORKSPACE_ENV}). */
   readonly workspaceRoot?: string
   readonly agentProject?: string
+  /** SWARMERY_SERVICE_ROOT, the explicit service-root override. */
+  readonly serviceRoot?: string
+  /** The primary checkout behind the session root ({@link primaryCheckout}). */
+  readonly primary?: string
   readonly project?: ProjectConfig
+}
+
+/**
+ * The legacy variable naming the separate workspace tree. Read only to find a
+ * project whose service data has not been moved into `.swarmery/` yet; the
+ * one place outside core's service-root.sh that names it.
+ */
+export const LEGACY_WORKSPACE_ENV = 'AGENT_WORKSPACE_ROOT'
+
+/**
+ * The primary checkout behind `dir`, from the text of `<dir>/.git` and of the
+ * `commondir` file in the git dir it points at. A linked worktree's `.git` is
+ * a file `gitdir: <primary>/.git/worktrees/<name>`, whose `commondir` names
+ * the shared `.git`; the primary checkout is that directory's parent. Any
+ * other shape (a `.git` directory, no `.git`, unreadable text) answers `dir`.
+ */
+export const primaryCheckout = (dir: string, dotGit: unknown, commondir: unknown): string => {
+  const base = normalize(dir, '/', undefined)
+  if (typeof dotGit !== 'string') return base
+  const m = /^gitdir:\s*(.+?)\s*$/m.exec(dotGit)
+  if (m === null || m[1] === undefined) return base
+  const gitDir = normalize(m[1], base, undefined)
+  let common: string | undefined
+  if (typeof commondir === 'string' && commondir.trim() !== '') common = normalize(commondir.trim(), gitDir, undefined)
+  else {
+    const at = gitDir.lastIndexOf('/worktrees/')
+    if (at > 0) common = gitDir.slice(0, at)
+  }
+  if (common === undefined || common === gitDir) return base
+  const parent = common.slice(0, common.lastIndexOf('/'))
+  return parent === '' ? '/' : parent
+}
+
+/** The service-root inputs: the facts above plus which directories exist. */
+export type ServiceRootFacts = Pick<SessionFacts, 'workspaceRoot' | 'agentProject' | 'serviceRoot' | 'primary'> & {
+  /** The project directory the session runs in. */
+  readonly projectDir: string
+  readonly exists: (dir: string) => boolean
+}
+
+/**
+ * Where the project's service data lives, by the same four steps, in the same
+ * order, as core's `bin/service-root.sh`:
+ * 1. SWARMERY_SERVICE_ROOT, when set;
+ * 2. `<primary checkout>/.swarmery/workspace`, when it exists;
+ * 3. `<legacy workspace root>/<AGENT_PROJECT>/workspace`, when both are set
+ *    and it exists;
+ * 4. otherwise the step-2 candidate.
+ */
+export const serviceRoot = (f: ServiceRootFacts): string => {
+  if (nonEmpty(f.serviceRoot)) return normalize(f.serviceRoot, f.projectDir, undefined)
+  const candidate = serviceCandidate(f)
+  if (f.exists(candidate)) return candidate
+  const legacy = legacyWorkspace(f)
+  if (legacy !== undefined && f.exists(legacy)) return legacy
+  return candidate
+}
+
+const serviceCandidate = (f: Pick<ServiceRootFacts, 'primary' | 'projectDir'>): string =>
+  normalize('.swarmery/workspace', nonEmpty(f.primary) ? f.primary : f.projectDir, undefined)
+
+const legacyWorkspace = (f: Pick<ServiceRootFacts, 'workspaceRoot' | 'agentProject' | 'projectDir'>): string | undefined =>
+  nonEmpty(f.workspaceRoot) && nonEmpty(f.agentProject) && isSegment(f.agentProject.trim())
+    ? normalize(`${f.workspaceRoot}/${f.agentProject.trim()}/workspace`, f.projectDir, undefined)
+    : undefined
+
+/**
+ * Every directory {@link serviceRoot} can answer for these facts, in step
+ * order. The fence cannot see which of them exist, and a directory that does
+ * not exist yet is the one the first write creates, so it opens all of them.
+ */
+export const serviceRootChoices = (f: Omit<ServiceRootFacts, 'exists'>): string[] => {
+  if (nonEmpty(f.serviceRoot)) return [serviceRoot({ ...f, exists: () => false })]
+  const legacy = legacyWorkspace(f)
+  return unique([serviceCandidate(f), ...(legacy !== undefined ? [legacy] : [])])
 }
 
 const flag = (value: unknown, fallback: boolean): boolean =>
@@ -105,10 +185,13 @@ const widening = (dir: string, home: string | undefined, anchors: readonly strin
 const isSegment = (name: string): boolean => !name.includes('/') && name !== '.' && name !== '..'
 
 /**
- * The roots: the session root and cwd; with a project.json its directory,
- * every `repos[]` entry (relative to that directory) and the workspace
- * `<AGENT_WORKSPACE_ROOT>/<AGENT_PROJECT or name>`; always `~/.claude`, the
- * temp dirs and `extraRoots` (relative to the project directory).
+ * The roots: the session root and cwd; every directory the service root can
+ * resolve to ({@link serviceRootChoices}), so a session in a linked worktree
+ * reaches the primary checkout's `.swarmery/workspace`; with a project.json
+ * its directory, every `repos[]` entry (relative to that directory) and the
+ * legacy workspace `<legacy workspace root>/<AGENT_PROJECT or name>`; always
+ * `~/.claude`, the temp dirs and `extraRoots` (relative to the project
+ * directory).
  *
  * A declared root (`repos[]`, `extraRoots`) is dropped when it is `/`, the
  * home directory or a directory above it, or a directory above the project
@@ -147,6 +230,15 @@ export const buildContext = (facts: SessionFacts, options: GuardOptions): GuardC
     if (fromEnv || isSegment(name.trim())) roots.push(at(`${facts.workspaceRoot}/${name}`, base))
     else ignored.push(`guard-pack: ignored workspace root (project name ${JSON.stringify(name)} is not one path segment)`)
   }
+  roots.push(
+    ...serviceRootChoices({
+      projectDir: at(root, '/'),
+      primary: facts.primary,
+      serviceRoot: facts.serviceRoot,
+      workspaceRoot: facts.workspaceRoot,
+      agentProject: facts.agentProject,
+    }),
+  )
   if (homeDir !== undefined) roots.push(`${homeDir}/.claude`)
   roots.push(...tmpRoots(facts.tmpdir).map(t => at(t, '/')))
   for (const extra of options.extraRoots) declare(at(extra, base), 'extraRoots')

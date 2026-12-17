@@ -13,7 +13,14 @@ import { type PackPolicy, isHeavyMcpTool, isOffered, packPolicy } from './offer'
 import { type ProdPattern, type SecretRule, compileProd, compileSecrets, parseJson } from './patterns'
 import { type ModeBook, matchProd, modeOf, noteMode, prodVerdict, projectProdPatterns } from './prodguard'
 import { hasToolResult, redactBlocks, statusLine } from './redaction'
-import { type GuardContext, type ProjectConfig, buildContext, parseOptions, parseProject } from './roots'
+import {
+  type GuardContext,
+  type ProjectConfig,
+  buildContext,
+  parseOptions,
+  parseProject,
+  primaryCheckout,
+} from './roots'
 
 /** A `$` call's answer, or undefined when it rejects. */
 const settle = async <T>(call: Promise<T>): Promise<T | undefined> => {
@@ -47,13 +54,23 @@ export const register: Register = (on, rawOptions) => {
       const tmpdir = await settle($.env.get('TMPDIR'))
       const workspaceRoot = await settle($.env.get('AGENT_WORKSPACE_ROOT'))
       const agentProject = await settle($.env.get('AGENT_PROJECT'))
+      const serviceRoot = await settle($.env.get('SWARMERY_SERVICE_ROOT'))
+      // A linked worktree's .git is a file naming its git dir; that dir's
+      // commondir names the shared .git of the primary checkout.
+      const dotGit = await settle($.fs.read(`${root}/.git`))
+      const gitDir = typeof dotGit === 'string' ? /^gitdir:\s*(.+?)\s*$/m.exec(dotGit)?.[1] : undefined
+      const commondir =
+        gitDir === undefined
+          ? undefined
+          : await settle($.fs.read(`${gitDir.startsWith('/') ? gitDir : `${root}/${gitDir}`}/commondir`))
+      const primary = primaryCheckout(root, dotGit, commondir)
 
       let project: ProjectConfig | undefined
       for (const dir of [...new Set([cwd, root])]) {
         project = parseProject(dir, await settle($.fs.read(`${dir}/.claude/project.json`)))
         if (project !== undefined) break
       }
-      ctx = buildContext({ cwd, root, home, tmpdir, workspaceRoot, agentProject, project }, options)
+      ctx = buildContext({ cwd, root, home, tmpdir, workspaceRoot, agentProject, serviceRoot, primary, project }, options)
       if (options.isolation) {
         for (const line of ctx.ignored) {
           try {
