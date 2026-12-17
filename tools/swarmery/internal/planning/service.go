@@ -245,9 +245,11 @@ func (s *Service) Start(projectID int64, idea, model, effort string) (sessionUUI
 	s.notify(projectID) // active=true → page shows the run
 
 	// The project facts the prompt adapts to: whether a `**TDD:** on` would be
-	// checked at all, and the `quality.level` the planner proposes against.
+	// checked at all, the `quality.level` the planner proposes against, and
+	// whether PROCEED will run the staged wizard (read now; Proceed reads the
+	// setting again, and the staged PHASE B covers a flip in between).
 	projectJSON := filepath.Join(path.String, ".claude", "project.json")
-	promptOpts := PromptOptions{TDDSuites: len(tddcheck.Suites(projectJSON)) > 0}
+	promptOpts := PromptOptions{TDDSuites: len(tddcheck.Suites(projectJSON)) > 0, Stages: StagesEnabled()}
 	promptOpts.Quality, promptOpts.QualitySet = quality.ProjectLevel(projectJSON)
 	spec := RunSpec{Prompt: BuildPromptWith(idea, s.WorkspaceRoot, promptOpts), SessionUUID: uuid, Cwd: path.String, Model: modelID, Effort: effortID,
 		WritableDirs: s.planWritable()}
