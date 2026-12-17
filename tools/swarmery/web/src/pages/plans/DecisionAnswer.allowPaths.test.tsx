@@ -11,10 +11,10 @@
 // {action:"pr"} (SC-11); "Find PR" is offered while the work is pushed or in
 // review (SC-20).
 
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EpicPhase, PhaseState, ProviderTerms, Session } from '../../api/types';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '../../test/render';
+import { act, cleanup, fireEvent, render, screen } from '../../test/render';
 import { PhaseStateBlock, type PhaseStateBlockProps } from './PhaseStateBlock';
 import { resetSkipAvailability } from './SkipPhaseButton';
 
@@ -51,7 +51,6 @@ vi.mock('../../workspace/ProjectWorkspaceLayout', () => ({ useWorkspaceTerminalI
 
 const HERE = '/p/demo/plans/9/phase/7/story';
 const TERMS: ProviderTerms = { provider: 'Host A', change: 'pull request', changeShort: 'PR' };
-const PR = 'https://host.example/pull/7';
 
 afterEach(cleanup);
 beforeEach(() => {

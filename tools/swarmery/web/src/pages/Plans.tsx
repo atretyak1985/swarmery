@@ -52,7 +52,7 @@ import { EpicDetail } from './plans/EpicDetail';
 import { PHASE_RUN_EFFORT_KEY, PHASE_RUN_MODEL_KEY, type PhaseRunEffort, type PhaseRunModel, readStoredPhaseRunEffort, readStoredPhaseRunModel } from './plans/PhaseRunPickers';
 import { PlanList } from './plans/PlanList';
 import { canonicalPlansTarget, FILTER_LABEL, planFilterOf, plansTitle, revisionNotFound, staleNotice, type DetailSel, type DetailTarget, type EpicFilter } from './plans/plansTarget';
-import { parsePlansRoute, plansHref, sameHref, type PlansRouteParams, type PlansTarget } from './plans/plansUrl';
+import { parsePlansRoute, planOpenDetail, plansHref, sameHref, type PlansRouteParams, type PlansTarget } from './plans/plansUrl';
 import { useReverify } from './plans/useReverify';
 import { useAcceptVerify } from './plans/useAcceptVerify';
 
@@ -94,10 +94,11 @@ export function Plans(): JSX.Element {
           phaseTab: params.phaseTab,
           planTab: params.planTab,
           revId: params.revId,
+          '*': params['*'],
         },
         location.search,
       ),
-    [params.plan, params.seq, params.phaseTab, params.planTab, params.revId, location.search],
+    [params.plan, params.seq, params.phaseTab, params.planTab, params.revId, params['*'], location.search],
   );
   const urlEpic = useMemo(
     () => (route.plan !== null ? ((epics ?? []).find((e) => e.externalId === route.plan) ?? null) : null),
@@ -112,7 +113,9 @@ export function Plans(): JSX.Element {
       ? null
       : route.detail.kind === 'phase'
         ? { kind: 'phase', seq: route.detail.seq, tab: route.detail.tab }
-        : { kind: 'plan', tab: route.detail.tab };
+        : route.detail.kind === 'files'
+          ? { kind: 'files', path: route.detail.path }
+          : { kind: 'plan', tab: route.detail.tab };
   const urlRevId = route.detail?.kind === 'plan' ? (route.detail.revId ?? null) : null;
 
   const here = `${location.pathname}${location.search}`;
@@ -475,6 +478,8 @@ export function Plans(): JSX.Element {
   if (activeEpic !== null && detailTarget !== null) {
     if (detailTarget.kind === 'plan') {
       detail = { kind: 'plan', tab: detailTarget.tab };
+    } else if (detailTarget.kind === 'files') {
+      detail = { kind: 'files', path: detailTarget.path };
     } else {
       const p = activeEpic.phases.find((x) => x.seq === detailTarget.seq);
       detail = p !== undefined ? { kind: 'phase', phase: p, tab: detailTarget.tab } : null;
@@ -482,7 +487,7 @@ export function Plans(): JSX.Element {
   }
 
   const openDetails = (): void => {
-    if (activeEpic !== null) go({ plan: activeEpic.externalId, detail: { kind: 'plan', tab: 'plan' } });
+    if (activeEpic !== null) go({ plan: activeEpic.externalId, detail: planOpenDetail('plan') });
   };
   const newPlanHref = `/p/${encodeURIComponent(slug)}/plans${tabParamHref(location.search, 'tab', 'new', 'plans')}`;
 
@@ -555,13 +560,27 @@ export function Plans(): JSX.Element {
               onLifecycle={lifecycle}
               onDocChanged={reload}
               onOpenPhase={(seq, tab) => go({ plan: activeEpic.externalId, detail: { kind: 'phase', seq, tab } })}
-              onOpenPlan={(tab) => go({ plan: activeEpic.externalId, detail: { kind: 'plan', tab } })}
+              onOpenPlan={(tab) => go({ plan: activeEpic.externalId, detail: planOpenDetail(tab) })}
+              onMode={(mode) =>
+                go(
+                  mode === 'files'
+                    ? { plan: activeEpic.externalId, detail: { kind: 'files', path: null } }
+                    : { plan: activeEpic.externalId },
+                )
+              }
+              onFilePath={(path) => {
+                const target: PlansTarget = { plan: activeEpic.externalId, detail: { kind: 'files', path } };
+                // Filling in a files URL that names no file (the stored tab
+                // back, a first visit's README) is a correction, not a step.
+                if (detailTarget?.kind === 'files' && detailTarget.path === null) correct(target);
+                else go(target);
+              }}
               onCloseDetail={() => go({ plan: activeEpic.externalId })}
               phaseHref={(seq, tab) =>
                 plansHref(slug, { plan: activeEpic.externalId, detail: { kind: 'phase', seq, tab } }, location.search)
               }
               planHref={(tab) =>
-                plansHref(slug, { plan: activeEpic.externalId, detail: { kind: 'plan', tab } }, location.search)
+                plansHref(slug, { plan: activeEpic.externalId, detail: planOpenDetail(tab) }, location.search)
               }
               revId={urlRevId}
               onOpenRevision={(revId) =>

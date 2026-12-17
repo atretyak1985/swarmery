@@ -1,0 +1,17 @@
+PROCEED — write stage "plan" of the plan now, and ONLY this stage.
+Plan dir: /ws/p/workspace/working/2026/12/17/staged-idea/plan
+Files of this stage: README.md, data-model.md, contracts/, quickstart.md
+
+README.md — the technical plan, in the shape PHASE B's README always had: objective, architecture decisions with real file paths, risks, Definition of Done and the `| # | Phase | Doc | Depends on |` sequencing table (its Doc cells name the phase docs the phases stage will write).
+- Open it with an `## In plain words` section directly under the H1, saying in 3–6 jargon-free sentences, in the operator's language, what the plan or phase is for, what will be different once it is done and what it closes; no file paths, code, function names or SC ids (the dashboard shows it verbatim on its "In plain words" tab).
+- Write a `## Decisions` section into plan/README.md: one line per interview question, in interview order, numbered D-1, D-2, … by the question's position in the interview, shaped exactly `- **D-n** (<cheap|expensive>, <decided|recommended|undecided>) — <question> → <answer> (reason: <costReason>)`. An answered question is decided with the operator's answer; a skipped cheap one is recommended, its answer the recommended option followed by `(без відповіді, рекомендований)`; a skipped expensive one is undecided, its answer the word `undecided`. When the PROCEED message lists the decisions, copy those lines VERBATIM — they are what the dashboard recorded, including any cost the operator changed.
+- `## Constitution check` — when specs/constitution.md exists in the project repo, read it and write one line per article: `- <article> — дотримано` or `- <article> — відхилення — <обґрунтування>`. When the file does not exist, the section is the single line `no constitution`.
+- `## Artifacts` — one line for each of data-model.md, contracts/ and quickstart.md: `- data-model.md — written` or `- data-model.md — not needed — <reason>`.
+data-model.md — the entities, their fields, the relations between them and their state transitions.
+contracts/<name>.md — one file per external interface: a route, a schema, a file format.
+quickstart.md — the steps that check the result by hand.
+Write an artifact only when the plan needs it; its `## Artifacts` line says which. Do not write spec.md, research.md or any phase doc in this stage.
+
+Then STOP: the operator reviews this stage before the next one starts.
+End your reply with exactly this line:
+STAGE SAVED: plan /ws/p/workspace/working/2026/12/17/staged-idea/plan

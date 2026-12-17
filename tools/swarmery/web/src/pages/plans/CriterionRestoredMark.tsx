@@ -77,7 +77,7 @@ export function CriterionRestoredMark({
       data-testid="criterion-restored"
       data-tip={tip}
       aria-label={tip}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: the tooltip is the point; a keyboard user must reach it too.
+      // Focusable on purpose: the tooltip is the point; a keyboard user must reach it too.
       tabIndex={0}
       className="mt-0.5 inline-block rounded border border-amber/40 px-1.5 py-px font-mono text-[10px] text-amber focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber"
     >

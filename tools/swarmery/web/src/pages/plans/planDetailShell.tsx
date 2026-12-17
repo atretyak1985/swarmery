@@ -115,21 +115,33 @@ export function DetailTabs<T extends string>({
   );
 }
 
-/** Inline raw-markdown editor — the Edit tab of both detail panels. Loads the
- * doc itself, PUTs on Save (the daemon writes a timestamped backup), and tells
- * the page to refetch so the rollup follows. Replaces the doc modal. */
+/** Where a DocEditor reads and writes its doc when it is not a saved plan's
+ * (Files mode over another source). `save` answers with the stored text. */
+export interface DocEditorIO {
+  load: () => Promise<{ content: string }>;
+  save: (content: string) => Promise<{ content: string; backup?: string }>;
+}
+
+/** Inline raw-markdown editor — the Edit tab of the phase panel and the Edit
+ * view of Files mode. Loads the doc itself, PUTs on Save (the daemon writes a
+ * timestamped backup), and tells the page to refetch so the rollup follows.
+ * Replaces the doc modal. With `io` it reads and writes through that instead
+ * of the plan docs endpoint. */
 export function DocEditor({
   taskId,
+  io,
   path,
   version,
   onSaved,
+  onDirtyChange,
 }: {
-  taskId: number;
   path: string;
   /** Bumps to re-fetch when the doc changed server-side. */
   version: string | null;
   onSaved: () => void;
-}): JSX.Element {
+  /** Told whenever the draft starts or stops differing from the saved text. */
+  onDirtyChange?: ((dirty: boolean) => void) | undefined;
+} & ({ taskId: number; io?: undefined } | { taskId?: undefined; io: DocEditorIO })): JSX.Element {
   const { t } = useLingui();
   const [content, setContent] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -137,12 +149,16 @@ export function DocEditor({
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
+  // The latest io: a caller may build it inline, and it must not re-fetch.
+  const ioRef = useRef(io);
+  ioRef.current = io;
   useEffect(() => {
     let alive = true;
     setContent(null);
     setError(null);
     setNote(null);
-    fetchPlanDoc(taskId, path)
+    const load = ioRef.current?.load ?? (() => fetchPlanDoc(taskId ?? 0, path));
+    load()
       .then((d) => {
         if (!alive) return;
         setContent(d.content);
@@ -159,7 +175,8 @@ export function DocEditor({
   const save = (): void => {
     setSaving(true);
     setError(null);
-    savePlanDoc(taskId, path, draft)
+    const write = ioRef.current?.save ?? ((text: string) => savePlanDoc(taskId ?? 0, path, text));
+    write(draft)
       .then((doc) => {
         setContent(doc.content);
         setDraft(doc.content);
@@ -175,6 +192,11 @@ export function DocEditor({
   // confirmed; a reload or a closed tab gets the native beforeunload prompt
   // (the pages/Memory.tsx idiom).
   const unsaved = content !== null && draft !== content;
+  const dirtyChangeRef = useRef(onDirtyChange);
+  dirtyChangeRef.current = onDirtyChange;
+  useEffect(() => {
+    dirtyChangeRef.current?.(unsaved);
+  }, [unsaved]);
   const shouldBlock = useCallback<BlockerFunction>(
     ({ currentLocation, nextLocation }) =>
       unsaved &&

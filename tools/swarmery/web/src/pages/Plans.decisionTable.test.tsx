@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 //
-// The decision → phase → evidence table is mounted INLINE on the plan's Plan tab
-// (verify-not-trust phase 12): the real route tree opens `/details/plan`, and the
-// table sits in the centre column above the README — no drawer. An epic from an
-// older daemon (no `evidence` field) shows the README alone.
+// The decision → phase → evidence table is mounted INLINE over the plan README
+// (verify-not-trust phase 12) — since sdd-repo-specs phase 5, over README.md in
+// Files mode: the real route tree opens `/files/README.md`, and the table sits
+// above the README's text in the file pane — no drawer. An epic from an older
+// daemon (no `evidence` field) shows the README alone.
 
 import { cleanup, configure, render, screen, within } from '../test/render';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -121,6 +122,11 @@ beforeEach(() => {
       if (url.startsWith('/api/sessions?')) return json({ sessions: [], nextCursor: null });
       if (/\/api\/epics\/\d+\/revisions$/.test(url)) return json({ revisions: [] });
       if (/\/docs\?path=/.test(url)) return json({ path: 'README.md', content: 'README body' });
+      if (/\/api\/epics\/\d+\/files$/.test(url))
+        return json({
+          files: [{ path: 'README.md', type: 'file', size: 11, modTime: '2026-10-23T10:00:00Z', editable: true }],
+          truncated: false,
+        });
       return json([]);
     }),
   );
@@ -139,6 +145,29 @@ function mount(path: string): void {
   render(<RouterProvider router={router} />);
 }
 
+describe('Plans — decision table over the README in Files mode', () => {
+  it('renders the table inline above the README', async () => {
+    epics = [epic({ evidence: TABLE, planReviewStatus: 'none' })];
+    mount(`${BASE}/${epics[0]?.externalId ?? ''}/files/README.md`);
+    const region = await screen.findByRole('region', { name: 'Decisions and criteria' });
+    expect(within(region).getByRole('cell', { name: 'D-1' })).toBeTruthy();
+    expect(region.querySelector('[data-chip="remaining"]')).not.toBeNull();
+    const readme = await screen.findByText('README body');
+    // Same column, table first.
+    expect(region.compareDocumentPosition(readme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows the README alone for an epic without evidence (older daemon)', async () => {
+    epics = [epic()];
+    mount(`${BASE}/${epics[0]?.externalId ?? ''}/files/README.md`);
+    await screen.findByText('README body');
+    expect(screen.queryByRole('region', { name: 'Decisions and criteria' })).toBeNull();
+  });
+});
+
+// SC-9: the Plan tab's own URL (details/plan) now lands on files/README.md, so
+// the original Plan-tab tests run unchanged against that landing.
 describe('Plans — decision table on the Plan tab', () => {
   it('renders the table inline above the README', async () => {
     epics = [epic({ evidence: TABLE, planReviewStatus: 'none' })];

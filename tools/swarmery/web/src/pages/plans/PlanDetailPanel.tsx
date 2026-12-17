@@ -11,16 +11,14 @@ import { ErrorBox, Loading } from '../../components/ui';
 import { fmtDateTime } from '../../lib/format';
 import { Markdown } from '../../lib/markdown';
 import { ORIGIN_LABEL, RevisionReview } from '../planning/RevisionReview';
-import { DecisionTable } from './DecisionTable';
 import { RailSection } from './ForecastVsActual';
 import { SpecTraceChip } from './SpecTraceChip';
 import { PHASE_CHIP, phaseChip, ProgressBar } from './phaseChips';
 import { PlainSummary } from './PlainSummary';
-import { DetailShell, DetailTabs, DocEditor } from './planDetailShell';
+import { DetailShell, DetailTabs } from './planDetailShell';
 import { computeResolvedSeqs, extractSection, phaseStatus, planComplete } from './planModel';
 import { EPIC_STATUS_LABEL, PLAN_DETAIL_TAB_LABEL } from './plansTarget';
 import type { PlanDetailTab } from './plansUrl';
-import { usePlanDoc } from './usePlanDoc';
 
 // Plan status badge — the theme has no `yellow` token; `amber` is the app's
 // semantic waiting/approval color, so paused uses it.
@@ -32,17 +30,15 @@ const STATUS_BADGE: Record<Epic['status'], string> = {
 };
 
 
-/** Plan details panel: a Plan tab (the plan README markdown), a Spec tab
- * (rendered spec.md + per-criterion coverage; only when the plan has one), an
- * Edit tab (raw README) and — only when every phase is done — a Summary tab
- * with the per-phase executed work. Rendered inline in place of the phase
- * list. */
+/** Plan details panel: In plain words, Revisions and — only when every phase
+ * is done — a Summary tab with the per-phase executed work. Rendered inline in
+ * place of the phase list. The plan's documents (README, spec, editing them)
+ * open in Files mode. */
 export function PlanDetailPanel({
   epic,
   tab,
   onTab,
   tabHref,
-  onDocChanged,
   revisions,
   revisionsErr,
   stagedCount,
@@ -54,7 +50,6 @@ export function PlanDetailPanel({
   onTab: (tab: PlanDetailTab) => void;
   /** Each tab's URL — makes the tabs real links. */
   tabHref?: ((tab: PlanDetailTab) => string) | undefined;
-  onDocChanged: () => void;
   /** The plan's revisions, newest first (fetched by EpicDetail). */
   revisions: PlanRevision[] | null;
   revisionsErr: string | null;
@@ -68,19 +63,14 @@ export function PlanDetailPanel({
   const { t, i18n } = useLingui();
   const resolvedSeqs = useMemo(() => computeResolvedSeqs(epic.phases), [epic.phases]);
   const complete = planComplete(epic, resolvedSeqs);
-  // The Summary tab exists only on complete plans, the Spec tab only on plans
-  // with a spec.md — a stale selection (e.g. a rescan un-ticked a box, or
-  // removed the spec) degrades to the Plan tab instead of a dead panel.
-  const activeTab: PlanDetailTab =
-    (tab === 'summary' && !complete) || (tab === 'spec' && !epic.hasSpec) ? 'plan' : tab;
+  // The Summary tab exists only on complete plans — a stale selection (e.g. a
+  // rescan un-ticked a box) degrades to In plain words instead of a dead panel.
+  const activeTab: PlanDetailTab = tab === 'summary' && !complete ? 'plain' : tab;
   const staged = String(stagedCount);
   const tabs: { id: PlanDetailTab; label: string }[] = [
-    { id: 'plan', label: i18n._(PLAN_DETAIL_TAB_LABEL.plan) },
     { id: 'plain', label: i18n._(PLAN_DETAIL_TAB_LABEL.plain) },
-    ...(epic.hasSpec ? [{ id: 'spec' as const, label: i18n._(PLAN_DETAIL_TAB_LABEL.spec) }] : []),
     ...(complete ? [{ id: 'summary' as const, label: i18n._(PLAN_DETAIL_TAB_LABEL.summary) }] : []),
     { id: 'revisions', label: stagedCount > 0 ? t`Revisions (${staged})` : i18n._(PLAN_DETAIL_TAB_LABEL.revisions) },
-    { id: 'edit', label: i18n._(PLAN_DETAIL_TAB_LABEL.edit) },
   ];
   const title = epic.title;
 
@@ -107,19 +97,8 @@ export function PlanDetailPanel({
         <DetailTabs label={t`plan details tabs`} tabs={tabs} active={activeTab} onTab={onTab} hrefFor={tabHref} />
       }
     >
-      {activeTab === 'edit' ? (
-        <DocEditor taskId={epic.taskId} path="README.md" version={null} onSaved={onDocChanged} />
-      ) : activeTab === 'plan' ? (
-        <>
-          {/* The decision → phase → evidence table, inline above the README;
-              absent from an older daemon's payload. */}
-          {epic.evidence !== undefined && <DecisionTable table={epic.evidence} />}
-          <PlanReadme epic={epic} />
-        </>
-      ) : activeTab === 'plain' ? (
+      {activeTab === 'plain' ? (
         <PlainSummary taskId={epic.taskId} kind="plan" />
-      ) : activeTab === 'spec' ? (
-        <PlanSpec epic={epic} />
       ) : activeTab === 'revisions' ? (
         <PlanRevisionsTab
           revisions={revisions}
@@ -279,24 +258,15 @@ function unknownRefLabel(seq: number, cid: string): string {
   return t`phase ${phase} covers ${cid}, which the spec never declares`;
 }
 
-/** Plan tab body — the plan README markdown. */
-function PlanReadme({ epic }: { epic: Epic }): JSX.Element {
-  const { t } = useLingui();
-  const [readme] = usePlanDoc(epic.taskId, 'README.md', null);
-  if (readme === null) return <Loading label={t`readme…`} />;
-  return <Markdown text={readme} />;
-}
-
-/** Spec tab body — the rendered plan/spec.md under a coverage rail: progress
- * bar plus one row per criterion (tick glyph, cid chip, text, then the phase
+/** The spec's coverage rail, shown over spec.md in Files mode: progress bar
+ * plus one row per criterion (tick glyph, cid chip, text, then the phase
  * chips whose `**Covers:**` line claims it — or an amber `uncovered` — and,
  * beside them, the SC ↔ test state chip with its test paths). Phase
  * `Covers` references to ids the spec never declared surface as amber notes
- * (speculation signal). The rail exists only when the scanner parsed criteria
- * rows (`epic.spec`); a spec.md without SC lines still renders as markdown. */
-function PlanSpec({ epic }: { epic: Epic }): JSX.Element {
+ * (speculation signal). Nothing when the scanner parsed no criteria rows
+ * (`epic.spec` null). */
+export function SpecCoverage({ epic }: { epic: Epic }): JSX.Element | null {
   const { t } = useLingui();
-  const [doc] = usePlanDoc(epic.taskId, 'spec.md', null);
   const spec = epic.spec;
   // Tone the P{seq} chips like the phase rows do — the covering phase's own
   // derived status through `phaseChip`, so a done phase covers in green.
@@ -369,15 +339,6 @@ function PlanSpec({ epic }: { epic: Epic }): JSX.Element {
             </div>
           )}
         </RailSection>
-      )}
-      {doc === null ? (
-        <Loading label={t`spec…`} />
-      ) : spec !== null ? (
-        <RailSection label={t`doc`}>
-          <Markdown text={doc} />
-        </RailSection>
-      ) : (
-        <Markdown text={doc} />
       )}
     </>
   );

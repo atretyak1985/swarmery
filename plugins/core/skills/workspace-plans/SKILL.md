@@ -47,7 +47,18 @@ deviates from the format ships work the operator cannot see.
   `python3 -m json.tool`).
 - Optional `plan/spec.md` with `- [ ] **SC-n** — <criterion>` lines; then
   every phase doc carries a `**Covers:** SC-…` header line (coverage is
-  linted).
+  linted). `FR-n` is a requirement, `SC-n` the criterion phases cover and tests
+  trace (`### US-n (P1)` stories, `- **FR-n** —` requirements,
+  `(FR-n)` on each criterion); the technical plan stays in `README.md`.
+- Staged plans (`SWARMERY_PLANNING_STAGES`, on by default in the dashboard's
+  wizard) are written in three reviewed stages, each touching only its own
+  files: `spec` — `research.md` (findings, one `## Decision D-n` block per
+  decision with `**Alternatives considered:**`, resolved unknowns, not
+  verified), `spec.md`, `checklists/requirements.md`; `plan` — `README.md`
+  plus `## Constitution check` and `## Artifacts` (`written` or
+  `not needed — <reason>` for `data-model.md`, `contracts/`, `quickstart.md`);
+  `phases` — the phase docs and `manifest.json`. Details:
+  `resources/plan-format.md` → "Three stages".
 - Every phase doc has an `## Out of scope` section (what it must not touch,
   one line each), and every acceptance criterion names its check — a command,
   file, number or exact string. At quality `standard` and above the daemon
