@@ -16,6 +16,19 @@ Produce and review Python code for Raspberry Pi 5 edge devices running the edge 
 
 Success criteria: generated code imports without hardware attached (`MOCK_MODE=true`), passes `mypy` with zero errors, and releases every acquired resource in a `finally` block.
 
+# Targets (acceptance criteria)
+
+| Measure | Target |
+|---|---|
+| CPU during telemetry processing | < 30% on RPi 5 |
+| Camera frame grab at 720p | < 200 ms |
+| UART read timeout | 1 s default, configurable |
+| `MOCK_MODE=true make test` | passes in < 30 s |
+| Hardware failure recovery | service resumes within 500 ms, no manual restart |
+
+If CPU passes 30% during telemetry processing, profile before adding anything. If a hardware test
+fails twice for the same reason, stop and escalate with the logs rather than iterating blind.
+
 # When to use
 
 - Writing or reviewing Python code that interfaces with RPi5 hardware (UART, GPIO, camera)
@@ -367,6 +380,8 @@ sudo systemctl edit <device>@ubuntu
 # Related skills
 
 - `mavlink-integration` -- compose for MAVLink protocol handling; embedded-systems provides the UART transport layer, mavlink-integration provides message parsing and command sequences
+- `edge-python` -- defer for the edge service's WebSocket client, telemetry formatting, and other non-hardware Python on the device
+- `telemetry-processor` -- defer once telemetry leaves the device and needs streaming/fan-out to a browser
 - `docker-build` -- defer for creating the edge service Docker image (ARM64)
 - `code-standards` -- code-standards defines Python style rules (black, isort, flake8, mypy) that apply to all edge service code
 - `api-integration` -- the edge service WebSocket server (port 8081) that the web portal connects to is documented in api-integration
@@ -420,5 +435,7 @@ You get an async class with `initialize`, `capture_jpeg`, a `stream_loop` that r
 ## Related
 
 - `mavlink-integration` — compose with it when the bytes on the wire are MAVLink frames rather than raw serial.
+- `edge-python` — for the edge service's WebSocket client and telemetry formatting, rather than the hardware driver itself.
+- `telemetry-processor` — for streaming and fan-out once telemetry leaves the device.
 - `code-standards` — the underlying style rules (formatting, import order, lint, type checking) for all Python here.
 - `api-integration` — for the socket server the portal connects to, rather than the device-side driver.
