@@ -354,7 +354,7 @@ func fetchOrigin(repoRoot string) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", "fetch", "--quiet", "origin")
 	cmd.Dir = repoRoot
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		log.Printf("planning: fetch origin in %s before numbering: %v %s (numbering from the refs already there)",
 			repoRoot, err, strings.TrimSpace(string(out)))
