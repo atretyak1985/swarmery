@@ -6,17 +6,24 @@
 // folder then steps out to the parent, Enter opens a file (or toggles a
 // folder). A click toggles a folder and opens a file.
 //
-// Marks: a git-ignored entry is dimmed, a secret carries 🔒, a changed entry
+// A row reads chevron → icon → name: folders carry the fold chevron, files leave
+// its column empty so every icon of one level lines up. A child level starts
+// under its parent's icon.
+//
+// Marks: a git-ignored entry is dimmed, a secret carries the lock icon, a changed entry
 // shows its status letter (A/M/D/U/R) on the right and its name in the status
 // colour (deleted also struck through), a folder with changes below it a dot.
 
 import { useLingui } from '@lingui/react/macro';
 import { useMemo, useRef, useState } from 'react';
 import type { SourceEntry, SourceStatus } from '../../api/types';
+import { EntryIcon } from './EntryIcon';
 
 /** Indent per nesting level, px. */
-export const INDENT_PX = 16;
+export const INDENT_PX = 19;
 const BASE_PAD_PX = 6;
+/** What a note line adds to reach the name column: the chevron and icon columns with their gaps. */
+const NAME_COL_PX = 41;
 
 const STATUS_LETTER: Record<SourceStatus, string> = {
   added: 'A',
@@ -162,7 +169,7 @@ export function SourceTree(props: SourceTreeProps): JSX.Element {
   };
 
   return (
-    <ul role="tree" aria-label={t`Source files`} className="py-1 font-mono text-[12.5px] select-none">
+    <ul role="tree" aria-label={t`Source files`} className="py-1 text-[13px] select-none">
       {rows.map((row) => {
         const pad = `${String(BASE_PAD_PX + (row.level - 1) * INDENT_PX)}px`;
         if (row.kind === 'note') {
@@ -170,8 +177,8 @@ export function SourceTree(props: SourceTreeProps): JSX.Element {
             <li
               key={row.key}
               role="none"
-              style={{ paddingLeft: `${String(BASE_PAD_PX + row.level * INDENT_PX)}px` }}
-              className={`py-0.5 text-[11.5px] ${row.note === 'error' ? 'text-red' : 'text-ink-faint'}`}
+              style={{ paddingLeft: `${String(BASE_PAD_PX + (row.level - 1) * INDENT_PX + NAME_COL_PX)}px` }}
+              className={`py-[3px] text-[12px] ${row.note === 'error' ? 'text-red' : 'text-ink-faint'}`}
             >
               {row.note === 'loading' ? t`loading…` : row.note === 'empty' ? t`(empty)` : row.text}
             </li>
@@ -221,23 +228,36 @@ export function SourceTree(props: SourceTreeProps): JSX.Element {
             onKeyDown={(e) => {
               onKeyDown(e, row);
             }}
-            className={`flex cursor-pointer items-center gap-1 rounded-sm py-[2px] pr-2 outline-none focus-visible:ring-1 focus-visible:ring-brand ${
-              selected ? 'bg-sel text-ink' : 'text-ink-2 hover:bg-surface2'
+            className={`flex h-6 cursor-pointer items-center rounded pr-2 outline-none focus-visible:ring-1 focus-visible:ring-brand ${
+              selected ? 'bg-tree-sel text-ink' : 'text-ink-2 hover:bg-surface2'
             } ${entry.ignored ? 'opacity-60' : ''}`}
           >
-            <span aria-hidden="true" className="w-3 shrink-0 text-center text-[10px] text-ink-faint">
-              {dir ? (open ? '▾' : '▸') : ''}
+            <span aria-hidden="true" className="mr-[5px] h-4 w-4 shrink-0 text-ink-dim">
+              {dir && (
+                <svg
+                  data-chevron={open ? 'open' : 'closed'}
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d={open ? 'M3.5 6 8 10.5 12.5 6' : 'M6 3.5 10.5 8 6 12.5'} />
+                </svg>
+              )}
             </span>
-            <span className={`truncate ${status !== null ? STATUS_TONE[status] : ''}`}>{entry.name}</span>
+            <EntryIcon entry={entry} />
+            <span className={`ml-1 truncate ${status !== null ? STATUS_TONE[status] : ''}`}>{entry.name}</span>
             {entry.type === 'symlink' && (
-              <span className="shrink-0 text-ink-faint" data-tip={t`symbolic link`}>
+              <span className="ml-1 shrink-0 text-ink-faint" data-tip={t`symbolic link`}>
                 ↪
               </span>
             )}
             {entry.secret && (
-              <span role="img" aria-label={t`secret: content is not shown`} className="shrink-0 text-[11px]">
-                🔒
-              </span>
+              <span className="sr-only">{t`secret: content is not shown`}</span>
             )}
             {dir && entry.hasChanges && (
               <span

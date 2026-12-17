@@ -23,6 +23,7 @@
   --color-field: #15171c; /* inputs, idle nav pill, bare buttons */
   --color-surface2: #1a1c22; /* raised / hover fill, active nav, prompt bubbles, code chips */
   --color-sel: var(--color-surface2); /* the selected list row (design --sel) */
+  --color-tree-sel: #2e436e; /* the selected row of the Code place's file tree — an IDE's blue */
   --color-base: #08090b; /* the wash under the whole shell — one step darker than
     --color-bg, so the sidebar (which has no fill of its own, D-4) and the gaps
     between the list/detail/rail islands read as a distinct layer beneath them */
@@ -147,6 +148,7 @@
   --color-surface: #ffffff; /* cards, panels, sheets — brightest surface */
   --color-field: #f0ebe1; /* inputs, idle nav pill, bare buttons */
   --color-surface2: #f1eee6; /* raised / hover fill, active nav, prompt bubbles, code chips */
+  --color-tree-sel: #d4e2ff; /* the selected row of the Code place's file tree */
   --color-base: #e8e3d8; /* the wash under the whole shell — darker than --color-bg */
 
   /* ---- hairlines ---- */
