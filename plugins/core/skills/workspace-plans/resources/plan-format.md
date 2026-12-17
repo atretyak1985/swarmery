@@ -19,7 +19,8 @@ planner's habit disagree, this file wins.
   row `**Started:** YYYY-MM-DD · **Status:** active` — the start date and the
   archive flag. Archiving rewrites the row to `archived`; the folder never moves.
 - Frozen: the private workspace tree
-  (`${AGENT_WORKSPACE_ROOT}/${AGENT_PROJECT}/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/`,
+  (`<service-root>/working/{YYYY}/{MM}/{DD}/{slug}/plan/`, where `<service-root>` is
+  what `${CLAUDE_PLUGIN_ROOT}/bin/service-root.sh` prints,
   task-id `yyyy-mm-dd-slug` derived from that path) holds plans written before
   plans moved into `specs/`. It is still read; never add a new plan to it.
 - Flat layout — no phase subdirectories. `step-NN-*.md` files are legacy
