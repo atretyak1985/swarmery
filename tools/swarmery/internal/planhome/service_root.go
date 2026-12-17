@@ -118,7 +118,7 @@ func repoRoot(dir string) (string, bool) {
 // global excludes file, broad patterns like ".*") counts. known is false when
 // git could not answer (not installed, a .git it cannot read).
 func gitCheckIgnored(projectPath string) (ignored, known bool) {
-	cmd := exec.Command("git", "-C", projectPath, "check-ignore", "-q", ServiceDir+"/x")
+	cmd := exec.Command("git", "--no-optional-locks", "-C", projectPath, "check-ignore", "-q", ServiceDir+"/x")
 	cmd.Env = gitEnv()
 	err := cmd.Run()
 	if err == nil {
