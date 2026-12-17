@@ -53,13 +53,13 @@ const BTN_STOPS = `${BTN} border-brand bg-transparent font-medium text-brand hov
 
 const HEADER_COLLAPSED_KEY = 'swarmery.planHeaderCollapsed';
 
-/** Whether the operator folded the header last time; open when storage is
- * unavailable (Safari private mode throws on access, not just on write). */
+/** Folded unless the operator unfolded it last time; folded too when storage
+ * is unavailable (Safari private mode throws on access, not just on write). */
 function readStoredCollapsed(): boolean {
   try {
-    return localStorage.getItem(HEADER_COLLAPSED_KEY) === '1';
+    return localStorage.getItem(HEADER_COLLAPSED_KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 

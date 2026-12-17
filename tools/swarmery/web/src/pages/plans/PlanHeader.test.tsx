@@ -116,6 +116,8 @@ function openMenu(): HTMLElement {
 }
 
 beforeEach(() => {
+  // The header opens folded; these claims are about the unfolded band.
+  localStorage.setItem('swarmery.planHeaderCollapsed', '0');
   fetchPlanDoc.mockReset();
   fetchPlanDoc.mockResolvedValue({ path: 'README.md', content: '## Objective\n\nProtect the API. Then more.\n' });
 });
@@ -345,23 +347,25 @@ describe('PlanHeader', () => {
     expect(onOpenPlan).toHaveBeenLastCalledWith('summary');
   });
 
-  it('folds down to the title, actions and phase bar, and remembers it', async () => {
+  it('opens folded to the title, actions and phase bar, and remembers an unfold', async () => {
+    localStorage.clear();
     mount(epic({ phases: [manual, idle] }));
-    expect(await screen.findByText('Protect the API.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'collapse plan header' }));
-    expect(screen.queryByText('Protect the API.')).toBeNull();
     expect(screen.queryByText(/criteria/)).toBeNull();
+    expect(screen.queryByText('Protect the API.')).toBeNull();
     expect(screen.getByText('Rate limiter for public API')).toBeTruthy();
     expect(screen.getByRole('link', { name: /^phase 1 ·/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'plan actions' })).toBeTruthy();
-    cleanup();
-
-    // A later visit opens folded, and unfolds back to everything.
-    mount(epic({ phases: [manual, idle] }));
-    expect(screen.queryByText(/criteria/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'expand plan header' }));
     expect(screen.getByText(/criteria/)).toBeTruthy();
     expect(await screen.findByText('Protect the API.')).toBeTruthy();
+    cleanup();
+
+    // A later visit opens the way it was left, and folds back.
+    mount(epic({ phases: [manual, idle] }));
+    expect(screen.getByText(/criteria/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'collapse plan header' }));
+    expect(screen.queryByText(/criteria/)).toBeNull();
+    expect(screen.queryByText('Protect the API.')).toBeNull();
   });
 
   it('links a staged revision from the state line', () => {
