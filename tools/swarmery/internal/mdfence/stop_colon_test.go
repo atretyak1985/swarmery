@@ -68,3 +68,42 @@ func TestParseStopStructuralErrorStillUnparsable(t *testing.T) {
 		t.Fatalf("ParseStop = %+v, %v; want unparsable", st, err)
 	}
 }
+
+// stagedWizardStop is a stop block whose option label quotes a marker with ": "
+// in it and whose criterion carries ": " too: neither is a plain yaml scalar.
+const stagedWizardStop = "```yaml\nkind: stop\n" +
+	"trigger: criterion-impossible\n" +
+	"reason: Fixing finding R1-1 would break the tests-only first commit, whose helpers expect awaiting_review.\n" +
+	"criteria:\n" +
+	"  - \"OnSessionTurns: STAGE SAVED closes spec/plan, PLAN SAVED closes phases\"\n" +
+	"options:\n" +
+	"  - id: allow-edit-first-commit-tests\n" +
+	"    label: Add a TDD allow row, so they close spec/plan with \"STAGE SAVED: <stage> <dir>\"\n" +
+	"    consequence: The next run changes those helpers; PLAN SAVED on spec/plan fails.\n" +
+	"  - id: accept-plan-saved-any-stage\n" +
+	"    label: Accept the current behaviour (PLAN SAVED closes whichever stage is running; STAGE SAVED must name it)\n" +
+	"    consequence: No code change; the next review checks against the amended doc.\n" +
+	"```\n\nPHASE BLOCKED: criterion-impossible\n"
+
+func TestParseStopColonInOptionLabel(t *testing.T) {
+	st, err := ParseStop(stagedWizardStop)
+	if err != nil {
+		t.Fatalf("ParseStop = %v, want the block read", err)
+	}
+	if got := st.OptionIDs(); !reflect.DeepEqual(got, []string{"allow-edit-first-commit-tests", "accept-plan-saved-any-stage"}) {
+		t.Fatalf("options = %q", got)
+	}
+	if want := `Add a TDD allow row, so they close spec/plan with "STAGE SAVED: <stage> <dir>"`; st.Options[0].Label != want {
+		t.Errorf("label = %q, want %q", st.Options[0].Label, want)
+	}
+	if len(st.Criteria) != 1 || len(st.Flags) != 0 {
+		t.Errorf("criteria = %q, flags = %q", st.Criteria, st.Flags)
+	}
+}
+
+func TestRequoteStopTextLeavesQuotedAndBlockScalars(t *testing.T) {
+	in := "reason: \"a: b\"\noptions:\n  - id: x\n    label: |\n      two\n    consequence: 'c: d'\n"
+	if out, changed := requoteStopText(in); changed || out != in {
+		t.Fatalf("requoteStopText changed %q into %q", in, out)
+	}
+}

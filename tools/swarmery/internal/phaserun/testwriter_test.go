@@ -358,6 +358,38 @@ func TestTestWriter_WriteOutsideGlobs_HandsOver(t *testing.T) {
 	}
 }
 
+// A dependency symlink the worktree manager lends (`node_modules` is not matched
+// by a dir-only `node_modules/` ignore, so git reports it untracked) is not a
+// write of the test-writer: the stage passes and the executor runs.
+func TestTestWriter_LentDependencySymlinks_NotCountedAsWrites(t *testing.T) {
+	h := newTWHarness(t, "strict", TDDOn, func(t *testing.T, wt string) {
+		for _, rel := range []string{"node_modules", ".venv"} {
+			if err := os.Symlink(t.TempDir(), filepath.Join(wt, rel)); err != nil {
+				t.Fatalf("symlink %s: %v", rel, err)
+			}
+		}
+		commitTests(t, wt)
+	})
+	h.start(t)
+
+	if state, _, reason := h.testWriterRow(t); state == TestWriterFailed {
+		t.Fatalf("test-writer failed over lent symlinks: %q", reason)
+	}
+	if h.exec.specCount() == 0 {
+		t.Fatal("the executor did not run after a clean test-writer stage")
+	}
+}
+
+// An untracked file the manager did NOT place is still a write outside the globs.
+func TestWithoutPlaced_KeepsEverythingElse(t *testing.T) {
+	status := "?? node_modules\n?? evals/node_modules\n?? notes.txt\n M node_modules\n"
+	got := porcelainPaths(withoutPlaced(status, []string{"node_modules", "evals/node_modules"}))
+	want := []string{"notes.txt", "node_modules"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("paths = %v, want %v", got, want)
+	}
+}
+
 // (e) the suites PASS at the stage's commit: the tests prove nothing, so the
 // phase goes to the operator and the executor never starts.
 func TestTestWriter_SuitesPassAtCommit_HandsOver(t *testing.T) {

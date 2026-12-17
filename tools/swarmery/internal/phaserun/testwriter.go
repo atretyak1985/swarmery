@@ -369,7 +369,7 @@ func (s *Service) runTestWriter(parent context.Context, phaseID int64, info phas
 		return fail("the worktree's state after the test-writer could not be read: %v", gerr)
 	}
 	files := ownPaths(strings.Split(committed, "\n"))
-	dirty := ownPaths(porcelainPaths(status))
+	dirty := ownPaths(porcelainPaths(withoutPlaced(status, worktree.ManagerPlacedPaths(acq.Path))))
 	if outside := outsideSuites(suites, append(append([]string{}, files...), dirty...)); len(outside) > 0 {
 		return fail("the test-writer wrote outside the suites' test globs: %s", strings.Join(outside, ", "))
 	}
@@ -489,6 +489,22 @@ func porcelainPaths(status string) []string {
 		out = append(out, strings.Trim(p, `"`))
 	}
 	return out
+}
+
+// withoutPlaced drops from `git status --porcelain=v1` output the untracked
+// entries the worktree manager placed itself (a lent dependency symlink such as
+// `node_modules`, a synced config file): git lists them in every worktree, and
+// none of them is something the test-writer wrote. A tracked change on such a
+// path, and every other untracked path, stays.
+func withoutPlaced(status string, placed []string) string {
+	var keep []string
+	for _, line := range strings.Split(status, "\n") {
+		if rest, untracked := strings.CutPrefix(strings.TrimRight(line, "\r"), "?? "); untracked && isPlacedPath(rest, placed) {
+			continue
+		}
+		keep = append(keep, line)
+	}
+	return strings.Join(keep, "\n")
 }
 
 // outsideSuites are the paths no suite's globs match.
