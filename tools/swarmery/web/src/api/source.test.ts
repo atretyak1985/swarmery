@@ -41,6 +41,13 @@ describe('source api', () => {
     expect(called().pathname).toBe('/api/projects/shop/source/roots');
   });
 
+  it('every read carries the dashboard session: the routes answer the operator alone', async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, { roots: [] }));
+    await fetchSourceRoots('shop');
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(new Headers(init?.headers).get('X-Swarmery-Session')).toBe('sess-src');
+  });
+
   it('fetchSourceTree: root + path in the query, entries unwrapped, refresh only when asked', async () => {
     const entry = {
       name: 'a.ts',

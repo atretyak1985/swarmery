@@ -127,7 +127,11 @@ daemon" from the address it actually listens on, and both are extended only by
   listener's own address literal. A dashboard reached as `localhost` or
   through a `SWARMERY_TRUSTED_ORIGINS` alias is never unlocked (`403`; the
   browser keeps a session per origin, so such a page stays read-only) — open
-  the dashboard with `swarmery open`, which uses the literal address. Before
+  the dashboard with `swarmery open`, which uses the literal address. The
+  locked banner's **Unlock** button does the same without a terminal:
+  `POST /api/session/open` (the listener's own address-literal `Origin`, one
+  per 10 s) makes the daemon run its own `swarmery open`, so the ticket goes
+  to a new tab of the default browser and never to the caller. Before
   minting a ticket, `swarmery open` and the notch make the listener prove it is
   the daemon (a signed `GET /api/link/health` whose answer must carry a valid
   `X-Swarmery-Sig`): with the daemon down, or another process on its port,

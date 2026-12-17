@@ -68,8 +68,9 @@ var mustWrapGit = []string{
 // drives git but never run git themselves. Each entry says what it runs; an
 // entry the scanner no longer needs fails the test, so the list cannot rot.
 var spawnsOnlyOtherBinaries = map[string]string{
-	"internal/api/resume.go":     "claude --resume (bin from claudebin)",
-	"internal/improve/runner.go": "claude -p (the rewriter)",
+	"internal/api/resume.go":       "claude --resume (bin from claudebin)",
+	"internal/api/session_open.go": "this binary's own `open` (os.Executable)",
+	"internal/improve/runner.go":   "claude -p (the rewriter)",
 }
 
 // censusFile is what the scanner learns about one non-test .go file.

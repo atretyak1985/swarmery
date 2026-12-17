@@ -848,6 +848,10 @@ msgstr "An error event appeared"
 msgid "an error event in session #{sessionId}"
 msgstr "an error event in session #{sessionId}"
 
+#: src/components/DashboardLockedBanner.tsx
+msgid "An unlocked dashboard opened in a new tab of your default browser."
+msgstr "An unlocked dashboard opened in a new tab of your default browser."
+
 #: src/components/RetroImproveCard.tsx
 msgid "analysing…"
 msgstr "analysing…"
@@ -3348,6 +3352,10 @@ msgstr "open the planning session →"
 msgid "open usage"
 msgstr "open usage"
 
+#: src/components/DashboardLockedBanner.tsx
+msgid "opening…"
+msgstr "opening…"
+
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "or discard it"
 msgstr "or discard it"
@@ -4979,6 +4987,10 @@ msgstr "The code expired before it was entered. Get a new one."
 msgid "The concurrent-run limit (default 2)"
 msgstr "The concurrent-run limit (default 2)"
 
+#: src/components/DashboardLockedBanner.tsx
+msgid "The daemon could not open a browser. Run <0>swarmery open</0> yourself."
+msgstr "The daemon could not open a browser. Run <0>swarmery open</0> yourself."
+
 #: src/terminal/closeReason.ts
 msgid "The daemon could not start a shell here."
 msgstr "The daemon could not start a shell here."
@@ -5326,6 +5338,10 @@ msgstr "unknown day"
 #: src/lib/docFigures.tsx
 msgid "unknown figure: {name}"
 msgstr "unknown figure: {name}"
+
+#: src/components/DashboardLockedBanner.tsx
+msgid "Unlock"
+msgstr "Unlock"
 
 #: src/api.ts
 msgid "unmute failed: {status}"

@@ -105,6 +105,9 @@ func NewHolder(path, initial string) *Holder {
 	return &Holder{path: path, tok: initial, now: time.Now}
 }
 
+// Path is the token file the Holder reloads from.
+func (h *Holder) Path() string { return h.path }
+
 // Get returns the current token. It is the getter RequireToken takes.
 func (h *Holder) Get() string {
 	h.mu.Lock()

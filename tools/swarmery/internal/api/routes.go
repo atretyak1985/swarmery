@@ -121,6 +121,10 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// …and whether the session the dashboard holds still verifies (204/401),
 	// so a dead one is dropped instead of silently failing every socket.
 	mux.HandleFunc("GET /api/session", h.sessionCheck)
+	// …and the locked banner's "Unlock" button (session_open.go): the daemon
+	// runs its own `swarmery open`, so the ticket goes to the operator's
+	// browser and never to the caller. Own fence, like the unlock route.
+	mux.HandleFunc("POST /api/session/open", h.sessionOpen)
 
 	// wave C: stats
 	mux.HandleFunc("GET /api/stats/today", h.statsToday)
