@@ -293,3 +293,62 @@ func BuildProceedMessage(decisionLines ...string) string {
 	return msg + "\n\nThe interview's decisions, as recorded — write these lines VERBATIM as the README's `## Decisions` section:\n\n" +
 		strings.Join(decisionLines, "\n")
 }
+
+// stageFiles lists what each stage of a staged wizard writes into the plan dir.
+var stageFiles = map[Stage][]string{
+	StageSpec:   {"research.md", "spec.md", "checklists/requirements.md"},
+	StagePlan:   {"README.md", "data-model.md", "contracts/", "quickstart.md"},
+	StagePhases: {"phase-N-*.md", "manifest.json"},
+}
+
+// stageDoneLine is the completion line a stage must end its reply with: the
+// last stage reuses the one-shot "PLAN SAVED:" sentinel, the others name their
+// stage after "STAGE SAVED:".
+func stageDoneLine(stage Stage, dir string) string {
+	if dir == "" {
+		dir = "<absolute plan dir>"
+	}
+	if stage == StagePhases {
+		return planSavedMarker + " " + dir
+	}
+	return stageSavedMarker + " " + string(stage) + " " + dir
+}
+
+// BuildStageMessage renders the resume message that starts one stage of a
+// staged wizard (gates.go): the stage, the plan dir ("" before the spec stage
+// has minted it), the files the stage writes and the line that closes it. The
+// planner must stop after this stage — the operator reviews it before the next
+// one starts. decisionLines are BuildProceedMessage's, passed when the stage
+// starts from PROCEED.
+func BuildStageMessage(stage Stage, planDir string, decisionLines ...string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "PROCEED — write stage %q of the plan now, and ONLY this stage.\n", string(stage))
+	if planDir == "" {
+		b.WriteString("Plan dir: create it per PHASE B of your instructions.\n")
+	} else {
+		fmt.Fprintf(&b, "Plan dir: %s\n", planDir)
+	}
+	fmt.Fprintf(&b, "Files of this stage: %s\n", strings.Join(stageFiles[stage], ", "))
+	b.WriteString("Then STOP: the operator reviews this stage before the next one starts.\n")
+	fmt.Fprintf(&b, "End your reply with exactly this line:\n%s", stageDoneLine(stage, planDir))
+	if len(decisionLines) > 0 {
+		b.WriteString("\n\nThe interview's decisions, as recorded — write these lines VERBATIM as the README's `## Decisions` section:\n\n")
+		b.WriteString(strings.Join(decisionLines, "\n"))
+	}
+	return b.String()
+}
+
+// BuildStageReturnMessage renders the resume message that sends a stage back:
+// the operator's remark verbatim in a fenced block, and the instruction to
+// rewrite THE SAME stage around it and stop again.
+func BuildStageReturnMessage(stage Stage, planDir, remark string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "RETURNED — the operator sent stage %q back with this remark:\n\n```\n%s\n```\n\n", string(stage), remark)
+	if planDir != "" {
+		fmt.Fprintf(&b, "Plan dir: %s\n", planDir)
+	}
+	fmt.Fprintf(&b, "Rewrite stage %q around the remark — its files only: %s\n", string(stage), strings.Join(stageFiles[stage], ", "))
+	b.WriteString("Then STOP again for review.\n")
+	fmt.Fprintf(&b, "End your reply with exactly this line:\n%s", stageDoneLine(stage, planDir))
+	return b.String()
+}

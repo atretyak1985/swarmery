@@ -293,6 +293,11 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("POST /api/projects/{id}/planning/answer", requireLocalOrigin(h.answerPlanning))
 	mux.HandleFunc("POST /api/projects/{id}/planning/refine", requireLocalOrigin(h.refinePlanning))
 	mux.HandleFunc("POST /api/projects/{id}/planning/proceed", requireLocalOrigin(h.proceedPlanning))
+	// staged wizard (SWARMERY_PLANNING_STAGES): approve the stage under review
+	// (the next one starts, or the wizard finishes after phases) or return it
+	// with a remark (the same stage runs again).
+	mux.HandleFunc("POST /api/projects/{id}/planning/stage/approve", requireLocalOrigin(h.approvePlanningStage))
+	mux.HandleFunc("POST /api/projects/{id}/planning/stage/return", requireLocalOrigin(h.returnPlanningStage))
 	// decision ids (verify-not-trust phase 2): flip a question's cost-to-change.
 	mux.HandleFunc("PATCH /api/planning/sessions/{id}/turns/{seq}/cost", requireLocalOrigin(h.patchPlanningTurnCost))
 

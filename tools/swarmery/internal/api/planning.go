@@ -257,6 +257,10 @@ func writeWizardErr(w http.ResponseWriter, err error) bool {
 		writeClientErr(w, http.StatusConflict, "answer does not match the current question")
 	case errors.Is(err, planning.ErrEmptyAnswer):
 		writeClientErr(w, http.StatusBadRequest, "raw-fallback answer requires non-empty otherText")
+	case errors.Is(err, planning.ErrNotInReview):
+		writeClientErr(w, http.StatusConflict, "planning session is not awaiting a stage review")
+	case errors.Is(err, planning.ErrEmptyRemark):
+		writeClientErr(w, http.StatusBadRequest, "remark is required")
 	default:
 		writeErr(w, err)
 	}
@@ -447,6 +451,59 @@ func (h *Handler) proceedPlanning(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.spawnWizardResume(w, svc, uuid, text, "proceeding")
+}
+
+// POST /api/projects/{id}/planning/stage/approve (no body) → 202
+// {status:"proceeding"} when the next stage starts (spec→plan→phases), 200
+// {status:"done"} when the approved stage was the last one (no planner turn).
+// requireLocalOrigin. 404 no wizard; 409 not awaiting_review, or the resume
+// cannot start (same matrix as proceed).
+func (h *Handler) approvePlanningStage(w http.ResponseWriter, r *http.Request) {
+	id, svc, ok := wizardProject(w, r)
+	if !ok {
+		return
+	}
+	text, uuid, err := svc.ApproveStage(id)
+	if writeWizardErr(w, err) {
+		return
+	}
+	if text == "" {
+		writeJSON(w, map[string]string{"status": planning.StatusDone}, nil)
+		return
+	}
+	h.spawnWizardResume(w, svc, uuid, text, planning.StatusProceeding)
+}
+
+// POST /api/projects/{id}/planning/stage/return {remark} → 202
+// {status:"proceeding"}: the same stage runs again around the remark.
+// requireLocalOrigin. 400 bad body / blank or too long remark; 404 no wizard;
+// 409 not awaiting_review (same matrix as proceed).
+func (h *Handler) returnPlanningStage(w http.ResponseWriter, r *http.Request) {
+	id, svc, ok := wizardProject(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Remark string `json:"remark"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
+		writeClientErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	body.Remark = strings.TrimSpace(body.Remark)
+	if body.Remark == "" {
+		writeClientErr(w, http.StatusBadRequest, "remark is required")
+		return
+	}
+	if len(body.Remark) > maxRefineLen {
+		writeClientErr(w, http.StatusBadRequest, "remark too long (max 4000 chars)")
+		return
+	}
+	text, uuid, err := svc.ReturnStage(id, body.Remark)
+	if writeWizardErr(w, err) {
+		return
+	}
+	h.spawnWizardResume(w, svc, uuid, text, planning.StatusProceeding)
 }
 
 // PATCH /api/planning/sessions/{id}/turns/{seq}/cost {cost, reason?} → 200
