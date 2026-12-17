@@ -447,6 +447,28 @@ func stageDoneLine(stage Stage, dir string) string {
 	return stageSavedMarker + " " + string(stage) + " " + dir
 }
 
+// stageEarlier lists the stages whose files exist before each stage starts.
+var stageEarlier = map[Stage][]Stage{
+	StagePlan:   {StageSpec},
+	StagePhases: {StageSpec, StagePlan},
+}
+
+// stageRereadLine tells the planner starting a later stage that the operator
+// may have fixed an earlier stage's files by hand at its review stop, so the
+// files on disk — not what it remembers writing — are the source of truth.
+// "" for the first stage.
+func stageRereadLine(stage Stage) string {
+	var files []string
+	for _, st := range stageEarlier[stage] {
+		files = append(files, stageFiles[st]...)
+	}
+	if len(files) == 0 {
+		return ""
+	}
+	return "The operator may have fixed files of the earlier stages by hand at their review stop: re-read " +
+		strings.Join(files, ", ") + " from disk before you write, and build on them as they are now."
+}
+
 // BuildStageMessage renders the resume message that starts one stage of a
 // staged wizard (gates.go): the stage, the plan dir ("" before the spec stage
 // has minted it), the files the stage writes, the stage's content contract and
@@ -461,7 +483,11 @@ func BuildStageMessage(stage Stage, planDir string, decisionLines ...string) str
 	} else {
 		fmt.Fprintf(&b, "Plan dir: %s\n", planDir)
 	}
-	fmt.Fprintf(&b, "Files of this stage: %s\n\n", strings.Join(stageFiles[stage], ", "))
+	fmt.Fprintf(&b, "Files of this stage: %s\n", strings.Join(stageFiles[stage], ", "))
+	if line := stageRereadLine(stage); line != "" {
+		b.WriteString(line + "\n")
+	}
+	b.WriteString("\n")
 	b.WriteString(stageBodies[stage])
 	if len(decisionLines) > 0 {
 		b.WriteString("\n" + stageDecisionsIntro(stage) + "\n\n")

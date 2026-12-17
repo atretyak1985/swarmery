@@ -2,7 +2,9 @@ package api
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -10,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planfiles"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 )
 
 // planFilesResponse is the body of GET /api/epics/{taskId}/files and
@@ -123,6 +126,70 @@ func (h *Handler) getPlanningDoc(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writePlanDocBody(w, path, rel)
+}
+
+// putPlanningDoc — PUT /api/projects/{id}/planning/doc?path= {content}. The
+// operator fixes a file of the staged wizard's plan by hand at a review stop.
+// Only a markdown file that already exists in the plan dir, and only while the
+// wizard waits in awaiting_review: any other status (a stage being written
+// right now) answers 409, so a file never changes under the planner. The old
+// bytes are backed up first, as on the epic docs PUT.
+func (h *Handler) putPlanningDoc(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseProjectIDParam(w, r)
+	if !ok {
+		return
+	}
+	rel := r.URL.Query().Get("path")
+	if strings.TrimSpace(rel) == "" {
+		writeClientErr(w, http.StatusBadRequest, "path query param required")
+		return
+	}
+	if !strings.EqualFold(filepath.Ext(rel), ".md") {
+		writeClientErr(w, http.StatusBadRequest, "only .md files of the plan can be edited")
+		return
+	}
+	var reqBody struct {
+		Content string `json:"content"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, planDocMaxBytes+4096)).Decode(&reqBody); err != nil {
+		writeClientErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	if len(reqBody.Content) > planDocMaxBytes {
+		writeClientErr(w, http.StatusRequestEntityTooLarge, "doc too large")
+		return
+	}
+	var status string
+	if err := h.DB.QueryRow(
+		`SELECT COALESCE(status, '') FROM planning_sessions WHERE project_id = ? ORDER BY id DESC LIMIT 1`,
+		id).Scan(&status); err != nil {
+		writePlanningPlanErr(w, err)
+		return
+	}
+	if status != planning.StatusAwaitingReview {
+		writeClientErr(w, http.StatusConflict, "the plan's files can be edited only while a stage waits for review")
+		return
+	}
+	planDir, err := h.wizardPlanDir(id)
+	if err != nil {
+		writePlanningPlanErr(w, err)
+		return
+	}
+	path, err := planfiles.Resolve(planDir, rel)
+	if err != nil {
+		writePlanDocErr(w, err)
+		return
+	}
+	if fi, err := os.Stat(path); err != nil || !fi.Mode().IsRegular() {
+		writeClientErr(w, http.StatusNotFound, "doc not found")
+		return
+	}
+	backup, err := writePlanDocFile(path, reqBody.Content)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, planDocResponse{Path: rel, Content: reqBody.Content, Backup: backup}, nil)
 }
 
 func writePlanningPlanErr(w http.ResponseWriter, err error) {

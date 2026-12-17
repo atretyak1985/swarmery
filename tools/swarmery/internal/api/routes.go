@@ -291,6 +291,8 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// The plan dir the wizard session is writing: its file list and one file.
 	mux.HandleFunc("GET /api/projects/{id}/planning/files", h.getPlanningFiles)
 	mux.HandleFunc("GET /api/projects/{id}/planning/doc", h.getPlanningDoc)
+	// A hand fix of one .md file at a review stop (409 outside awaiting_review).
+	mux.HandleFunc("PUT /api/projects/{id}/planning/doc", requireLocalOrigin(h.putPlanningDoc))
 	// interactive planning v2 (phase 2): the wizard verbs — answer the current
 	// question, refine with free-form instructions, or proceed to plan writing.
 	// Each resumes the planner session headlessly (startResume) and answers 202.

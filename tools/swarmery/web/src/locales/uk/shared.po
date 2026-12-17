@@ -4700,6 +4700,10 @@ msgstr "Розділити донизу"
 msgid "Split right"
 msgstr "Розділити праворуч"
 
+#: src/api.ts
+msgid "stage {verb} failed: {status}"
+msgstr "стадія: дія {verb} не вдалася: {status}"
+
 #: src/workspace/boardModel.ts
 msgid "stale"
 msgstr "застаріло"

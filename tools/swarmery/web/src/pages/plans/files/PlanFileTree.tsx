@@ -1,6 +1,8 @@
 // Files mode's right rail: the plan dir as a tree. A click on a file opens it
 // (a new tab, or the tab it already has); a click on a folder unfolds it. The
-// folders on the way to the open file unfold on their own.
+// folders on the way to the open file unfold on their own. `marked` (the
+// planning wizard's review stop: the files the stage just wrote) puts a dot on
+// those files and unfolds their folders too.
 //
 // The rail is the session rail's twin (pages/detail/SessionRail): 220–260px,
 // collapsing to a 28px strip through the same panel state (`rail` in
@@ -22,9 +24,10 @@ export interface PlanFileTreeProps {
   onRetry: () => void;
   activePath: string | null;
   onOpen: (path: string) => void;
+  marked?: ((path: string) => boolean) | undefined;
 }
 
-export function PlanFileTree({ list, onRetry, activePath, onOpen }: PlanFileTreeProps): JSX.Element {
+export function PlanFileTree({ list, onRetry, activePath, onOpen, marked }: PlanFileTreeProps): JSX.Element {
   const { t } = useLingui();
   const { rail: collapsed } = usePanels();
   const files = list.state === 'ready' ? list.files : null;
@@ -39,6 +42,14 @@ export function PlanFileTree({ list, onRetry, activePath, onOpen }: PlanFileTree
     const up = ancestorsOf(activePath);
     setExpanded((prev) => (up.every((d) => prev.has(d)) ? prev : new Set([...prev, ...up])));
   }, [activePath]);
+  // The marked files' folders unfold once per listing — in the same render
+  // the listing arrives in, so a marked file is never one frame late.
+  const [unfoldedFor, setUnfoldedFor] = useState<typeof files>(null);
+  if (files !== null && marked !== undefined && unfoldedFor !== files) {
+    setUnfoldedFor(files);
+    const up = files.filter((f) => f.type === 'file' && marked(f.path)).flatMap((f) => ancestorsOf(f.path));
+    if (up.length > 0) setExpanded((prev) => (up.every((d) => prev.has(d)) ? prev : new Set([...prev, ...up])));
+  }
   const toggle = (path: string): void =>
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -92,6 +103,7 @@ export function PlanFileTree({ list, onRetry, activePath, onOpen }: PlanFileTree
                   activePath={activePath}
                   onToggle={toggle}
                   onOpen={onOpen}
+                  marked={marked}
                 />
               ))}
             </ul>
@@ -131,6 +143,7 @@ function TreeRow({
   activePath,
   onToggle,
   onOpen,
+  marked,
 }: {
   node: FileTreeNode;
   level: number;
@@ -138,8 +151,11 @@ function TreeRow({
   activePath: string | null;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
+  marked?: ((path: string) => boolean) | undefined;
 }): JSX.Element {
+  const { t } = useLingui();
   const isDir = node.type === 'dir';
+  const isMarked = !isDir && marked?.(node.path) === true;
   const open = isDir && expanded.has(node.path);
   const selected = !isDir && node.path === activePath;
   return (
@@ -150,7 +166,8 @@ function TreeRow({
         aria-level={level}
         aria-expanded={isDir ? open : undefined}
         aria-selected={isDir ? undefined : selected}
-        title={node.path}
+        title={isMarked ? t`${node.path} — written by this stage` : node.path}
+        data-marked={isMarked ? '' : undefined}
         onClick={() => (isDir ? onToggle(node.path) : onOpen(node.path))}
         style={{ paddingLeft: 6 + (level - 1) * INDENT_PX }}
         className={`flex w-full min-w-0 items-center gap-1.5 truncate rounded-md py-1 pr-2 text-left font-mono text-[11.5px] transition-colors ${
@@ -161,6 +178,7 @@ function TreeRow({
           {isDir ? (open ? '▾' : '▸') : ''}
         </span>
         {node.name}
+        {isMarked && <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />}
       </button>
       {open && node.children.length > 0 && (
         <ul role="group" className="space-y-px">
@@ -173,6 +191,7 @@ function TreeRow({
               activePath={activePath}
               onToggle={onToggle}
               onOpen={onOpen}
+              marked={marked}
             />
           ))}
         </ul>

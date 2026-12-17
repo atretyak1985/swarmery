@@ -1,6 +1,7 @@
 PROCEED — write stage "phases" of the plan now, and ONLY this stage.
-Plan dir: /ws/p/workspace/working/2026/12/17/staged-idea/plan
+Plan dir: /ws-root/acme/workspace/working/2026/12/17/bulk-export/plan
 Files of this stage: phase-N-*.md, manifest.json
+The operator may have fixed files of the earlier stages by hand at their review stop: re-read research.md, spec.md, checklists/requirements.md, README.md, data-model.md, contracts/, quickstart.md from disk before you write, and build on them as they are now.
 
 The phase docs (`phase-N-<slug>.md`) and manifest.json, by the rules PHASE B always had — the phase-doc layout of the core workspace-plans skill's `resources/plan-format.md` (header rows, `## Risks`, `## Guard`), and:
 - Every phase doc has a self-contained copy-paste agent prompt, measurable acceptance criteria and, as the doc's LAST section, an empty `## Completion Report` stub for the executor to fill at phase end (the dashboard renders exactly that section as the phase's summary, so a doc without the stub leaves the operator with "no summary of the work written").
@@ -19,4 +20,4 @@ The phase docs (`phase-N-<slug>.md`) and manifest.json, by the rules PHASE B alw
 
 Then STOP: the operator reviews this stage before the next one starts.
 End your reply with exactly this line:
-PLAN SAVED: /ws/p/workspace/working/2026/12/17/staged-idea/plan
+PLAN SAVED: /ws-root/acme/workspace/working/2026/12/17/bulk-export/plan

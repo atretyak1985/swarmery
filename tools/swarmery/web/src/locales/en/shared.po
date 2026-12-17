@@ -4700,6 +4700,10 @@ msgstr "Split down"
 msgid "Split right"
 msgstr "Split right"
 
+#: src/api.ts
+msgid "stage {verb} failed: {status}"
+msgstr "stage {verb} failed: {status}"
+
 #: src/workspace/boardModel.ts
 msgid "stale"
 msgstr "stale"

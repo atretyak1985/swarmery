@@ -169,6 +169,11 @@ msgstr "{0, plural, one {змінено # область{offNote}} few {змін
 msgid "{0, plural, one {touched # protected file} few {touched # protected files} many {touched # protected files} other {touched # protected files}}"
 msgstr "{0, plural, one {торкнувся # захищеного файлу} few {торкнувся # захищених файлів} many {торкнувся # захищених файлів} other {торкнувся # захищеного файлу}}"
 
+#. placeholder {0}: node.path
+#: src/pages/plans/files/PlanFileTree.tsx
+msgid "{0} — written by this stage"
+msgstr "{0} — записано цією стадією"
+
 #. placeholder {0}: epic.rollup.done
 #. placeholder {1}: epic.rollup.total
 #: src/pages/plans/PlanHeader.tsx
@@ -805,6 +810,10 @@ msgstr "Застосувати цю ревізію?"
 #: src/pages/planning/RevisionReview.tsx
 msgid "applying…"
 msgstr "застосування…"
+
+#: src/pages/planning/StageReview.tsx
+msgid "Approve stage"
+msgstr "Схвалити"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "approved"
@@ -2834,6 +2843,7 @@ msgstr "стан фази"
 msgid "phases"
 msgstr "фази"
 
+#: src/pages/planning/wizardFilesSource.ts
 #: src/pages/plans/PhaseLedger.tsx
 #: src/pages/plans/PlanHeader.tsx
 msgid "Phases"
@@ -3161,6 +3171,14 @@ msgstr "з рядка Status кожного документа фази, яки�
 msgid "read the change request's status from the code host now"
 msgstr "зчитати статус пул-реквеста з хостингу коду зараз"
 
+#: src/pages/planning/StageReview.tsx
+msgid "Read the files this stage wrote (marked in the tree). Approve to finish the plan, or return the stage with a remark."
+msgstr "Перегляньте файли, які записала ця стадія (позначені в дереві). Схваліть, щоб завершити план, або поверніть стадію із зауваженням."
+
+#: src/pages/planning/StageReview.tsx
+msgid "Read the files this stage wrote (marked in the tree). Approve to start the next stage, or return this one with a remark. You can also fix a file by hand in its Edit view."
+msgstr "Перегляньте файли, які записала ця стадія (позначені в дереві). Схваліть, щоб почати наступну стадію, або поверніть цю із зауваженням. Файл можна й виправити власноруч у режимі «Редагувати»."
+
 #: src/pages/PlanningMode.tsx
 msgid "reading the repo and preparing the next question…"
 msgstr "читає репозиторій і готує наступне питання…"
@@ -3249,6 +3267,10 @@ msgstr "Перезавантажити перегляд"
 #: src/pages/plans/DecisionTable.tsx
 msgid "remaining"
 msgstr "залишилось"
+
+#: src/pages/planning/StageRemark.tsx
+msgid "remark for the planner"
+msgstr "зауваження для планувальника"
 
 #: src/pages/Routines.tsx
 msgid "remove step"
@@ -3359,9 +3381,17 @@ msgstr "Повторити запуск"
 msgid "Return to the agent"
 msgstr "Повернути агентові"
 
+#: src/pages/planning/StageReview.tsx
+msgid "Return with remark"
+msgstr "Повернути із зауваженням"
+
 #: src/pages/plans/landingModel.ts
 msgid "returned to agent"
 msgstr "повернуто агенту"
+
+#: src/pages/planning/StageReview.tsx
+msgid "returning needs a remark"
+msgstr "щоб повернути, потрібне зауваження"
 
 #: src/pages/plans/planDetailShell.tsx
 msgid "revert"
@@ -3795,6 +3825,10 @@ msgstr "спец. {specCovered}/{specTotal}"
 msgid "spec coverage — criteria covered by at least one phase"
 msgstr "покриття специфікації — критерії, покриті хоча б однією фазою"
 
+#: src/pages/planning/wizardFilesSource.ts
+msgid "Specification"
+msgstr "Постановка"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PlanBar.tsx
 msgid "spent"
@@ -3808,9 +3842,23 @@ msgstr "Винести їх у нову фазу"
 msgid "stage"
 msgstr "стадія"
 
+#. placeholder {0}: WIZARD_STAGES.length
+#. placeholder {1}: i18n._(STAGE_LABEL[stage])
+#: src/pages/planning/StageReview.tsx
+msgid "Stage {n} of {0} — {1}"
+msgstr "Стадія {n} з {0} — {1}"
+
 #: src/pages/Playbooks.tsx
 msgid "stage chain"
 msgstr "ланцюжок етапів"
+
+#: src/pages/PlanningMode.tsx
+msgid "Stage ready for review"
+msgstr "Стадія чекає на перегляд"
+
+#: src/pages/planning/StageReview.tsx
+msgid "stage review"
+msgstr "перегляд стадії"
 
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "staged"
@@ -4007,6 +4055,10 @@ msgstr "Перевірка TDD"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "tech-lead (default)"
 msgstr "tech-lead (типово)"
+
+#: src/pages/planning/wizardFilesSource.ts
+msgid "Technical plan"
+msgstr "Технічний план"
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "test caught"
@@ -4326,6 +4378,10 @@ msgstr "дифф запуску не виміряно"
 msgid "the run's diff, verdict and landing controls"
 msgstr "дифф запуску, вердикт і керування посадкою"
 
+#: src/pages/planning/StageReview.tsx
+msgid "the stage's files…"
+msgstr "файли стадії…"
+
 #: src/pages/plans/AllowPathsField.tsx
 msgid "The stop named no file. Paths or globs to open (each under a protected glob):"
 msgstr "Зупинка не назвала жодного файлу. Шляхи або glob-и, які відкрити (кожен під захищеним glob-ом):"
@@ -4373,6 +4429,10 @@ msgstr "виконується весь план{agentPart} (режим: {mode})
 #: src/pages/PlanningMode.tsx
 msgid "the wizard finished; its staged diff is being picked up by the daemon…"
 msgstr "майстер завершив роботу; демон підхоплює підготовлений дифф…"
+
+#: src/pages/PlanningMode.tsx
+msgid "the wizard is waiting for review, but its snapshot names no stage — reload the page"
+msgstr "майстер чекає на перегляд, але його знімок не називає стадії — перезавантажте сторінку"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "the work is confirmed; the phase doc's Completion Report is empty"
@@ -4589,6 +4649,10 @@ msgstr "Очікує вашої перевірки"
 msgid "Waiting for your decision"
 msgstr "Очікує вашого рішення"
 
+#: src/pages/planning/StageReview.tsx
+msgid "waiting for your review"
+msgstr "чекає на ваш перегляд"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Waiting on other phases"
 msgstr "Очікування інших фаз"
@@ -4649,6 +4713,10 @@ msgstr "що далі"
 #: src/pages/planning/ReviseModal.tsx
 msgid "what should change, and why"
 msgstr "що має змінитися і чому"
+
+#: src/pages/planning/StageRemark.tsx
+msgid "what should the planner change? select text in a file and quote it"
+msgstr "що має змінити планувальник? виділіть текст у файлі й процитуйте його"
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "what slipped through"
@@ -4768,6 +4836,13 @@ msgstr "записати підготовлені зміни в документ
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Write what you saw before saving."
 msgstr "Перш ніж зберегти, напишіть, що ви побачили."
+
+#. placeholder {0}: stageNumber(stage)
+#. placeholder {1}: WIZARD_STAGES.length
+#. placeholder {2}: i18n._(STAGE_LABEL[stage])
+#: src/pages/planning/RunningPlanPanel.tsx
+msgid "writing stage {0} of {1} — {2}"
+msgstr "пише стадію {0} з {1} — {2}"
 
 #: src/pages/PlanningMode.tsx
 msgid "Writing the plan"
