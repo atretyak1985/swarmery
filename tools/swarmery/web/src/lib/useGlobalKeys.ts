@@ -13,7 +13,7 @@
 import { useEffect, useRef } from 'react';
 
 export interface GlobalKeyHandlers {
-  /** 1–5, as a zero-based index into the main places. */
+  /** 1–5, as a zero-based index into the main rows (a digit past the last row does nothing). */
   onPlace?: (index: number) => void;
   onTheme?: () => void;
   onNext?: () => void;

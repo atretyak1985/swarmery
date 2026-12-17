@@ -6,7 +6,7 @@
 // daemon health in its footer (HealthFooter). Below `desk` the rail is hidden and
 // each shell keeps its compact header, so all of that stays reachable.
 //
-// Rows come from lib/nav.ts — ten places in three groups (main, Improve, the
+// Rows come from lib/nav.ts — ten rows in three groups (main, Improve, the
 // bottom cluster). Project-only places (Plans, Knowledge) read like any other row
 // under All projects and resolve through the last-visited project, so muscle
 // memory never breaks. Two badges, both for what blocks: Needs you (everything
@@ -14,7 +14,7 @@
 // that state). What can wait carries no badge: it sits below Needs you's queue. Sessions shows a live dot while it has no badge.
 //
 // The sidebar also owns the global keyboard: ⌘K / Ctrl+K and the palette it
-// opens, 1–5, t and the panel keys [ ] \, so they work the same in both shells. The
+// opens, 1–4, t and the panel keys [ ] \, so they work the same in both shells. The
 // palette renders OUTSIDE the <nav>: the rail is display:none below `desk`, and a
 // fixed overlay inside a hidden parent would never paint.
 //
@@ -33,7 +33,7 @@ import { ProjectSwitcher } from '../workspace/ProjectSwitcher';
 import { NavIcon } from './NavIcon';
 import { PanelIcon } from './PanelIcon';
 import { loadLastProject } from '../lib/lastProject';
-import { PLACES, placesIn, resolvePlaceHref, type Place } from '../lib/nav';
+import { NAV_PLACES, PLACES, placesIn, resolvePlaceHref, type Place } from '../lib/nav';
 import { PANEL_EASE, setListBadge, togglePanel, usePanels } from '../lib/panels';
 import { useScope } from '../lib/scope';
 import { useTheme } from '../lib/theme';
@@ -395,7 +395,7 @@ export function MobileNav({
   if (variant === 'strip') {
     return (
       <div className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2 desk:hidden">
-        {PLACES.map((place) => {
+        {NAV_PLACES.map((place) => {
           const active = place.match(pathname);
           return (
             <Link
@@ -421,7 +421,7 @@ export function MobileNav({
       aria-label={t`primary (mobile)`}
       className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t border-line bg-bg/95 px-1 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))] backdrop-blur-md desk:hidden"
     >
-      {PLACES.map((place) => {
+      {NAV_PLACES.map((place) => {
         const active = place.match(pathname);
         return (
           <Link

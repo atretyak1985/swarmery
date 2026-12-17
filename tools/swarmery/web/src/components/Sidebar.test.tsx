@@ -114,12 +114,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Sidebar', () => {
-  it('renders the ten places in both scopes, with no Inbox row [SC-7]', () => {
-    const labels = ['Dashboard', 'Needs you', 'Sessions', 'Plans', 'Health', 'Learning', 'Knowledge', 'Docs', 'System', 'Settings'];
+  it('renders the nine rows in both scopes, with no Inbox and no Dashboard row [SC-7]', () => {
+    const labels = ['Needs you', 'Sessions', 'Plans', 'Health', 'Learning', 'Knowledge', 'Docs', 'System', 'Settings'];
     renderSidebar({ slug: null });
     for (const label of labels) expect(row(label)).toBeTruthy();
-    expect(within(rail()).getAllByRole('link', { name: /^(Dashboard|Needs you|Sessions|Plans|Health|Learning|Knowledge|Docs|System|Settings)/ })).toHaveLength(10);
+    expect(within(rail()).getAllByRole('link', { name: /^(Needs you|Sessions|Plans|Health|Learning|Knowledge|Docs|System|Settings)/ })).toHaveLength(9);
     expect(within(rail()).queryByRole('link', { name: /^Inbox/ })).toBeNull();
+    expect(within(rail()).queryByRole('link', { name: /^Dashboard/ })).toBeNull();
     cleanup();
     renderSidebar({ slug: 'shop' }, '/p/shop');
     for (const label of labels) expect(row(label)).toBeTruthy();
@@ -177,7 +178,7 @@ describe('Sidebar', () => {
     window.localStorage.setItem('swarmery.lastProject', 'shop');
     renderSidebar({ slug: null });
     for (const name of ['Plans', 'Knowledge']) expect(row(name).getAttribute('title')).toContain('opens in a project');
-    for (const name of ['Dashboard', 'Needs you', 'Sessions', 'Health']) {
+    for (const name of ['Needs you', 'Sessions', 'Health']) {
       expect(row(name).className).not.toContain('opacity-60');
     }
     expect(row('Plans').getAttribute('href')).toBe('/p/shop/plans');
@@ -223,7 +224,7 @@ describe('Sidebar', () => {
   it('marks the place owning the current path, including absorbed pages', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop/serena');
     expect(row('Knowledge').getAttribute('aria-current')).toBe('page');
-    expect(row('Dashboard').getAttribute('aria-current')).toBeNull();
+    expect(row('Sessions').getAttribute('aria-current')).toBeNull();
   });
 
   it('opens the command palette on ⌘K and Ctrl+K, and from the footer button', () => {
@@ -237,15 +238,16 @@ describe('Sidebar', () => {
     expect(screen.getByRole('dialog', { name: 'command palette' })).toBeTruthy();
   });
 
-  it('goes to the five main places on 1–5, in the design order [SC-7]', () => {
+  it('goes to the four main rows on 1–4, in the design order [SC-7]', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
     const where = (): string | null => screen.getByRole('status', { name: 'where' }).textContent;
     const expected: [string, string][] = [
-      ['2', '/p/shop/code'],
-      ['3', '/p/shop/plans'],
-      ['4', '/p/shop/sessions'],
+      ['1', '/p/shop/code'],
+      ['2', '/p/shop/plans'],
+      ['3', '/p/shop/sessions'],
+      ['4', '/p/shop/needs-you'],
+      // 5 has no row behind it since the Dashboard row went: it stays put.
       ['5', '/p/shop/needs-you'],
-      ['1', '/p/shop'],
     ];
     for (const [key, path] of expected) {
       fireEvent.keyDown(window, { key });
@@ -300,7 +302,7 @@ describe('collapsing the rail', () => {
     collapse();
     expect(within(row('Needs you')).getByText('4')).toBeTruthy();
     expect(row('Needs you').getAttribute('aria-label')).toBe('Needs you · 4 waiting');
-    for (const label of ['Dashboard', 'Sessions', 'Plans', 'Health', 'Docs', 'Settings']) {
+    for (const label of ['Sessions', 'Plans', 'Health', 'Docs', 'Settings']) {
       expect(row(label).getAttribute('aria-label')).toBe(label);
     }
     expect(screen.getByRole('button', { name: 'Search & actions' })).toBeTruthy();
