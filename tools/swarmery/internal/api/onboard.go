@@ -21,6 +21,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/onboard"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 )
 
 // onboardCfg is attached once at daemon startup. The zero value (no Roots)
@@ -58,8 +59,10 @@ type onboardRequest struct {
 type onboardResponse struct {
 	Slug string `json:"slug"`
 	Path string `json:"path"`
-	// WorkspaceRoot echoes the value actually used (default or override) so the
-	// UI can show where the namespace landed.
+	// WorkspaceRoot is where the project's service data landed: its own
+	// <path>/.swarmery namespace (workspace/ + wiki/), which onboarding now
+	// scaffolds in place of a namespace under the separate workspace root. The
+	// field keeps its name so the UI shows the new location unchanged.
 	WorkspaceRoot string   `json:"workspaceRoot"`
 	Steps         []string `json:"steps"`
 }
@@ -117,9 +120,10 @@ func (h *Handler) onboardProject(w http.ResponseWriter, r *http.Request) {
 
 	// Per-project workspace override; empty falls back to the server default.
 	// The default is operator config and trusted as is. An override comes from
-	// the request body and is fenced like the target path: onboarding carves
-	// directories and writes overlay/project.json under it, so an unfenced
-	// value would let any caller create files anywhere the daemon can write.
+	// the request body and is fenced like the target path: it is baked into the
+	// project's settings.json (AGENT_WORKSPACE_ROOT, additionalDirectories) that
+	// the plugins still read, so an unfenced value would hand any caller's path
+	// to every session the project runs.
 	wsRoot := onboardCfg.WorkspaceRoot
 	if override := strings.TrimSpace(req.WorkspaceRoot); override != "" {
 		fenced, ferr := resolveUnderRoots(override, onboardCfg.Roots)
@@ -171,7 +175,7 @@ func (h *Handler) onboardProject(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSONStatus(w, http.StatusCreated, onboardResponse{
-		Slug: req.Slug, Path: target, WorkspaceRoot: wsRoot, Steps: steps,
+		Slug: req.Slug, Path: target, WorkspaceRoot: planhome.ServiceRoot(target), Steps: steps,
 	})
 }
 

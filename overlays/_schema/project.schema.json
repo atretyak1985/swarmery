@@ -14,6 +14,7 @@
     "mainApp": { "type": "string" },
     "apps": { "type": "array", "items": { "type": "string" } },
     "repos": { "type": "array", "items": { "type": "string" }, "description": "workspace-relative code paths agents search" },
+    "plansRepo": { "type": "string", "description": "path from the project root to the repository that holds specs/ (the project's plans); needed only when the project root is not itself a git repository. Relative, inside the project root" },
     "device": { "type": "string", "description": "edge/IoT device repo name, if any" },
     "domainTerms": {
       "type": "object",

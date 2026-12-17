@@ -121,9 +121,13 @@ func TestAttachRestoresFullDetachedProject(t *testing.T) {
 		t.Error("statusline.sh not redeployed")
 	}
 
-	// workspace namespace carved.
-	if _, err := os.Stat(filepath.Join(wsRoot, "demo", "workspace", "working")); err != nil {
-		t.Error("workspace namespace not carved")
+	// SC-14: the service tree is carved inside the project, not under the
+	// workspace root.
+	if _, err := os.Stat(filepath.Join(dir, ".swarmery", "workspace", "working")); err != nil {
+		t.Error("service tree not carved")
+	}
+	if _, err := os.Stat(filepath.Join(wsRoot, "demo")); !os.IsNotExist(err) {
+		t.Errorf("a workspace namespace was carved under the workspace root: %v", err)
 	}
 }
 
@@ -157,13 +161,13 @@ func TestAttachFreshDirActsLikeOnboard(t *testing.T) {
 		t.Errorf("project.json name = %v, want my-app", pj["name"])
 	}
 
-	// Attach is as much a first-time-managed entry point as Run: a project
-	// telemetry has never seen must get the same workspace-scanner pin, or
-	// the phantom-project bug this exists to prevent still happens on the
-	// attach path (see writeCodePathOverlay's doc comment).
-	overlay := readSettings(t, filepath.Join(wsRoot, "my-app", "overlay", "project.json"))
-	if overlay["codePath"] != dir {
-		t.Errorf("overlay codePath = %v, want %v", overlay["codePath"], dir)
+	// SC-14: attach is as much a first-time-managed entry point as Run, so it
+	// scaffolds the same service tree and writes nothing under the workspace root.
+	if _, err := os.Stat(filepath.Join(dir, ".swarmery", "workspace", "working")); err != nil {
+		t.Errorf("service tree not carved: %v", err)
+	}
+	if entries, err := os.ReadDir(wsRoot); err != nil || len(entries) != 0 {
+		t.Errorf("the workspace root was written to: %v %v", entries, err)
 	}
 }
 

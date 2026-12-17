@@ -105,6 +105,26 @@ describe('SC-8 — PlanFilesView over a fake source', () => {
     expect(screen.queryByRole('tablist', { name: 'Open files' })).toBeNull();
   });
 
+  it('SC-8: a close in the same tick the README opened is not undone', async () => {
+    mount(fakeSource('t2b'), null);
+    // Click the close button from a MutationObserver: the first moment the
+    // tab is in the DOM, ahead of any effect the opening render left pending.
+    const clicked = new Promise<void>((resolve) => {
+      const seen = new MutationObserver(() => {
+        const button = screen.queryByRole('button', { name: 'Close README.md' });
+        if (button === null) return;
+        seen.disconnect();
+        fireEvent.click(button);
+        resolve();
+      });
+      seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await clicked;
+    await screen.findByText('pick a file from the tree');
+    expect(active()).toBe('');
+    expect(screen.queryByRole('tablist', { name: 'Open files' })).toBeNull();
+  });
+
   it('SC-8: two files give two tabs; closing the active one activates the other', async () => {
     mount(fakeSource('t3'), 'README.md');
     await screen.findByText('text of README.md');
