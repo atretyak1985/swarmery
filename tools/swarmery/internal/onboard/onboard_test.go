@@ -79,29 +79,24 @@ func TestRunCreatesSettingsProjectAndWorkspace(t *testing.T) {
 		t.Errorf("enabledPacks = %#v, want [web-pack]", project["enabledPacks"])
 	}
 
-	// Workspace namespace tree.
-	for _, sub := range []string{"wiki", "workspace/working", "workspace/archive", "workspace/sessions", "workspace/metrics"} {
-		p := filepath.Join(cfg.WorkspaceRoot, cfg.Slug, sub)
+	// Service tree, inside the project (SC-14).
+	for _, sub := range []string{"wiki", "workspace/working", "workspace/archive", "workspace/sessions", "workspace/logs", "workspace/metrics"} {
+		p := filepath.Join(cfg.ProjectDir, ".swarmery", sub)
 		if info, err := os.Stat(p); err != nil || !info.IsDir() {
-			t.Errorf("expected workspace dir %s", p)
+			t.Errorf("expected service dir %s", p)
 		}
 	}
-	// The frozen workspace/plans/ tree must NOT be scaffolded — its presence
-	// invited planners to save where the epic scanner never looks (issue #188).
-	if _, err := os.Stat(filepath.Join(cfg.WorkspaceRoot, cfg.Slug, "workspace", "plans")); !os.IsNotExist(err) {
-		t.Error("workspace/plans must not be scaffolded (frozen tree, issue #188)")
+	// Neither the frozen plans/ tree (issue #188) nor specs/ (plans live in the
+	// project's own specs/ now) is scaffolded in the service tree.
+	for _, sub := range []string{"plans", "specs"} {
+		if _, err := os.Stat(filepath.Join(cfg.ProjectDir, ".swarmery", "workspace", sub)); !os.IsNotExist(err) {
+			t.Errorf("workspace/%s must not be scaffolded", sub)
+		}
 	}
-
-	// overlay/project.json pins the workspace scanner's project binding to the
-	// real project directory, so wsingest never falls through to a phantom
-	// project row keyed by the workspace path itself (project swarmery,
-	// 2026-09-24).
-	overlay := readJSON(t, filepath.Join(cfg.WorkspaceRoot, cfg.Slug, "overlay", "project.json"))
-	if overlay["codePath"] != cfg.ProjectDir {
-		t.Errorf("overlay codePath = %v, want %v", overlay["codePath"], cfg.ProjectDir)
-	}
-	if overlay["name"] != cfg.Slug {
-		t.Errorf("overlay name = %v, want %v", overlay["name"], cfg.Slug)
+	// Nothing lands under the separate workspace root any more — no namespace,
+	// no overlay pin.
+	if _, err := os.Stat(cfg.WorkspaceRoot); !os.IsNotExist(err) {
+		t.Errorf("onboarding wrote the workspace root %s (err=%v)", cfg.WorkspaceRoot, err)
 	}
 }
 
@@ -118,15 +113,10 @@ func TestRunIsIdempotentAndNeverOverwrites(t *testing.T) {
 		t.Fatalf("write sentinel: %v", err)
 	}
 
-	// Same for a hand-tuned overlay/project.json — a re-run must not clobber an
-	// operator's deliberate codePath redirect either. A realistic redirect (a
-	// different codePath, not just unparseable JSON) is what exercises the
-	// actual claim: the redirect survives, not just "the bytes are unrelated".
-	overlayPath := filepath.Join(cfg.WorkspaceRoot, cfg.Slug, "overlay", "project.json")
-	redirectedPath := filepath.Join(t.TempDir(), "elsewhere")
-	overlaySentinel := []byte(`{"name":"acme-app","codePath":"` + redirectedPath + `"}`)
-	if err := os.WriteFile(overlayPath, overlaySentinel, 0o644); err != nil {
-		t.Fatalf("write overlay sentinel: %v", err)
+	// A file the operator left in the service tree survives a re-run.
+	notePath := filepath.Join(cfg.ProjectDir, ".swarmery", "workspace", "logs", "note.md")
+	if err := os.WriteFile(notePath, []byte("keep me"), 0o644); err != nil {
+		t.Fatalf("write note: %v", err)
 	}
 
 	res, err := Run(cfg)
@@ -137,20 +127,8 @@ func TestRunIsIdempotentAndNeverOverwrites(t *testing.T) {
 	if string(got) != string(sentinel) {
 		t.Errorf("second Run overwrote existing settings.json: %s", got)
 	}
-	gotOverlay, _ := os.ReadFile(overlayPath)
-	if string(gotOverlay) != string(overlaySentinel) {
-		t.Errorf("second Run overwrote existing overlay/project.json: %s", gotOverlay)
-	}
-	// A stale pin must be flagged, not silently kept — an operator watching the
-	// step log needs to know the workspace is still bound to a dead path.
-	var flaggedStale bool
-	for _, s := range res.Steps {
-		if contains(s, "pins codePath="+redirectedPath) {
-			flaggedStale = true
-		}
-	}
-	if !flaggedStale {
-		t.Errorf("expected a stale-pin warning step, got %v", res.Steps)
+	if gotNote, _ := os.ReadFile(notePath); string(gotNote) != "keep me" {
+		t.Errorf("second Run touched a file in the service tree: %q", gotNote)
 	}
 	// The step log should acknowledge the skip.
 	var skipped bool
@@ -224,88 +202,47 @@ func TestRunEmptyPacksProducesEmptyArray(t *testing.T) {
 	}
 }
 
-// carveWorkspace is the only onboarding sink that joins the (per-caller) slug
-// onto the workspace root, so it re-fences the result even though Validate
-// already rejects bad slugs. A slug that tries to escape must never MkdirAll
-// outside the workspace root.
-func TestCarveWorkspaceRefusesSlugEscape(t *testing.T) {
-	wsRoot := t.TempDir()
-	if err := carveWorkspace(wsRoot, "../evil", &Result{}); err == nil {
-		t.Fatal("expected carveWorkspace to refuse a traversal slug")
-	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(wsRoot), "evil")); err == nil {
-		t.Fatal("traversal slug carved a directory outside the workspace root")
+// carveWorkspace needs the project dir; an empty one is refused rather than
+// scaffolding .swarmery/ in the process cwd.
+func TestCarveWorkspaceRequiresAProjectDir(t *testing.T) {
+	if err := carveWorkspace(" ", &Result{}); err == nil {
+		t.Fatal("expected carveWorkspace to refuse an empty project dir")
 	}
 }
 
-// writeCodePathOverlay carries the same per-sink fence carveWorkspace
-// documents — a malformed slug must never place a write outside the
-// workspace root.
-func TestWriteCodePathOverlayRefusesSlugEscape(t *testing.T) {
-	wsRoot := t.TempDir()
-	if err := writeCodePathOverlay(wsRoot, "../evil", "/some/project", &Result{}); err == nil {
-		t.Fatal("expected writeCodePathOverlay to refuse a traversal slug")
+// carveWorkspace reports a .gitignore change as a step, so the operator sees
+// the edit to a tracked file; outside a repository there is none to report.
+func TestCarveWorkspaceReportsTheGitignoreStep(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(wsRoot), "evil")); err == nil {
-		t.Fatal("traversal slug wrote outside the workspace root")
+	res := &Result{}
+	if err := carveWorkspace(dir, res); err != nil {
+		t.Fatal(err)
 	}
-}
-
-// slugSegment is the local guarantee behind both workspace joins: the value
-// joined onto the root is one kebab-case path element. A slug that stays
-// inside the root but nests ("a/b") is refused too; the prefix fence alone
-// let that through.
-func TestSlugSegment(t *testing.T) {
-	for _, tc := range []struct {
-		slug string
-		ok   bool
-	}{
-		{"acme-app", true},
-		{"a1", true},
-		{"", false},
-		{".", false},
-		{"..", false},
-		{"../evil", false},
-		{"a/b", false},
-		{"/abs", false},
-		{"Acme", false},
-		{"acme app", false},
-	} {
-		seg, err := slugSegment(tc.slug)
-		if tc.ok && (err != nil || seg != tc.slug) {
-			t.Errorf("slugSegment(%q) = (%q, %v), want (%q, nil)", tc.slug, seg, err, tc.slug)
-		}
-		if !tc.ok && err == nil {
-			t.Errorf("slugSegment(%q) = %q, want an error", tc.slug, seg)
+	var reported bool
+	for _, s := range res.Steps {
+		if contains(s, ".gitignore") {
+			reported = true
 		}
 	}
-}
+	if !reported {
+		t.Errorf("expected a .gitignore step, got %v", res.Steps)
+	}
 
-func TestCarveWorkspaceRefusesNestedSlug(t *testing.T) {
-	wsRoot := t.TempDir()
-	if err := carveWorkspace(wsRoot, "a/b", &Result{}); err == nil {
-		t.Fatal("expected carveWorkspace to refuse a nested slug")
+	plain := t.TempDir()
+	res = &Result{}
+	if err := carveWorkspace(plain, res); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(wsRoot, "a")); err == nil {
-		t.Fatal("nested slug carved a directory")
+	for _, s := range res.Steps {
+		if contains(s, ".gitignore") {
+			t.Errorf("a .gitignore step outside a repository: %v", res.Steps)
+		}
 	}
-}
-
-// The overlay dir can already exist (carveWorkspace's sibling namespace, or a
-// prior partial run) without project.json in it — that must still be treated
-// as "write it", not "skip: exists".
-func TestWriteCodePathOverlayFillsMissingFileInExistingDir(t *testing.T) {
-	wsRoot := t.TempDir()
-	overlayDir := filepath.Join(wsRoot, "acme-app", "overlay")
-	if err := os.MkdirAll(overlayDir, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := writeCodePathOverlay(wsRoot, "acme-app", "/real/project", &Result{}); err != nil {
-		t.Fatalf("writeCodePathOverlay: %v", err)
-	}
-	overlay := readJSON(t, filepath.Join(overlayDir, "project.json"))
-	if overlay["codePath"] != "/real/project" {
-		t.Errorf("codePath = %v, want /real/project", overlay["codePath"])
+	if _, err := os.Stat(filepath.Join(plain, ".gitignore")); !os.IsNotExist(err) {
+		t.Errorf(".gitignore written outside a repository: %v", err)
 	}
 }
 

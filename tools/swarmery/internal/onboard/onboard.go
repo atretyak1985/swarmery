@@ -1,14 +1,16 @@
 // Package onboard is the single source of truth for bootstrapping a new
 // swarmery consumer project: it writes the project's .claude/settings.json and
 // .claude/project.json skeleton, optionally deploys the statusline scripts, and
-// carves the per-project workspace namespace. Both the CLI (`swarmery onboard`)
-// and the control-plane API reuse Run so the logic lives in exactly one place —
-// scripts/init.sh delegates here when the binary is installed.
+// scaffolds the project's own service tree (<project>/.swarmery/, git-ignored).
+// Both the CLI (`swarmery onboard`) and the control-plane API reuse Run so the
+// logic lives in exactly one place — scripts/init.sh delegates here when the
+// binary is installed.
 //
-// It is the Go port of scripts/init.sh and is behaviourally equivalent:
-// existing settings.json / project.json are never overwritten (idempotent
-// re-runs), the same kebab-case slug rule and known-pack allow-list apply, and
-// the same workspace namespace tree is created.
+// It is the Go port of scripts/init.sh: existing settings.json / project.json
+// are never overwritten (idempotent re-runs) and the same kebab-case slug rule
+// and known-pack allow-list apply. Where they differ, this side leads: the
+// service tree lives in the project (<project>/.swarmery/workspace), not in a
+// namespace under the separate workspace root.
 package onboard
 
 import (
@@ -19,6 +21,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 )
 
 // DefaultMarketplaceRepo is the GitHub marketplace source baked into a new
@@ -101,7 +105,7 @@ func Validate(cfg Config) error {
 }
 
 // Run performs onboarding: settings.json + project.json (both skipped if they
-// already exist), optional statusline deploy, and the workspace namespace. It
+// already exist), optional statusline deploy, and the service tree. It
 // is idempotent — re-running only fills what is missing.
 func Run(cfg Config) (*Result, error) {
 	if err := Validate(cfg); err != nil {
@@ -128,10 +132,7 @@ func Run(cfg Config) (*Result, error) {
 	if err := deployStatusline(claudeDir, cfg.StatuslineSrc, res); err != nil {
 		return nil, err
 	}
-	if err := carveWorkspace(cfg.WorkspaceRoot, cfg.Slug, res); err != nil {
-		return nil, err
-	}
-	if err := writeCodePathOverlay(cfg.WorkspaceRoot, cfg.Slug, cfg.ProjectDir, res); err != nil {
+	if err := carveWorkspace(cfg.ProjectDir, res); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -265,113 +266,41 @@ func statuslineSrcDir(src string) bool {
 	return err == nil && info.IsDir()
 }
 
-// slugSegment returns slug as the single path element it must be. Validate
-// and the attach path already restrict slugs to [a-z0-9-]+, but that check
-// lives in another function, so it does not guard the joins below as far as
-// a reader (or a path-injection scanner) can see. Taking filepath.Base and
-// re-checking it here makes the guarantee local: the value joined onto the
-// workspace root is the Base result, and it has no separator and no "..".
-func slugSegment(slug string) (string, error) {
-	seg := filepath.Base(slug)
-	if seg != slug || !slugRe.MatchString(seg) {
-		return "", fmt.Errorf("invalid slug %q: want one kebab-case path element", slug)
-	}
-	return seg, nil
-}
+// serviceSubdirs is the service tree onboarding scaffolds under
+// <project>/.swarmery/workspace — the layout the separate workspace repo used to
+// carry, minus specs/ (plans live in the project's own specs/ now) and minus
+// the frozen plans/ tree (issue #188).
+var serviceSubdirs = []string{"working", "archive", "sessions", "logs", "metrics"}
 
-func carveWorkspace(wsRoot, slug string, res *Result) error {
-	// wsRoot is the trusted base; slug is validated to [a-z0-9-]+ by Validate (and
-	// on the attach path), so it carries no path separators. Re-fence every carved
-	// dir under a cleaned wsRoot anyway as defense-in-depth: a malformed slug from
-	// any future caller can then never MkdirAll outside the workspace root. The
-	// HasPrefix guard is also the sanitizing barrier for the path-injection sink.
-	seg, err := slugSegment(slug)
+// carveWorkspace scaffolds the project's service tree:
+// <project>/.swarmery/workspace/{working,archive,sessions,logs,metrics} and
+// <project>/.swarmery/wiki. Card micro-plans, logs, metrics and session notes
+// live there, inside the project, and git is told to ignore .swarmery/ first —
+// it is never part of the project's history. Nothing is written under the
+// separate workspace root any more. Idempotent: existing dirs are kept, and the
+// .gitignore entry is appended at most once.
+func carveWorkspace(projectDir string, res *Result) error {
+	if strings.TrimSpace(projectDir) == "" {
+		return fmt.Errorf("project dir is required")
+	}
+	appended, err := planhome.EnsureIgnoredReport(projectDir)
 	if err != nil {
 		return err
 	}
-	cleanRoot := filepath.Clean(wsRoot)
-	base := filepath.Join(cleanRoot, seg)
-	dirs := []string{filepath.Join(base, "wiki")}
-	// No "plans" entry: that tree is frozen history, and scaffolding it invited
-	// planners to save where the epic scanner never looks (issue #188).
-	for _, sub := range []string{"working", "archive", "specs", "sessions", "logs", "metrics"} {
-		dirs = append(dirs, filepath.Join(base, "workspace", sub))
+	if appended {
+		res.step(fmt.Sprintf("✓ .gitignore: %s/ added", planhome.ServiceDir))
+	}
+	root := planhome.ServiceRoot(projectDir)
+	dirs := []string{filepath.Join(root, "wiki")}
+	for _, sub := range serviceSubdirs {
+		dirs = append(dirs, filepath.Join(root, planhome.WorkspaceDir, sub))
 	}
 	for _, d := range dirs {
-		if d != cleanRoot && !strings.HasPrefix(d, cleanRoot+string(filepath.Separator)) {
-			return fmt.Errorf("refusing to carve workspace outside %s: %s", cleanRoot, d)
-		}
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return fmt.Errorf("mkdir %s: %w", d, err)
 		}
 	}
-	res.step(fmt.Sprintf("✓ workspace: %s/", base))
-	return nil
-}
-
-// writeCodePathOverlay pins the workspace scanner's project binding at onboard
-// time. internal/wsingest resolves a workspace slug to a projects row through,
-// in order: this overlay's codePath, then any registered project's
-// .claude/project.json whose name matches the slug, then a projects.path
-// basename match — and it caches whichever row it lands on in the workspaces
-// table, re-applying that cached id to every task on every future scan.
-//
-// Without this file, a project whose .claude/project.json is shared across
-// machines (and therefore cannot commit a literal absolute codePath — see
-// this repo's own project.json) or was never rewritten by writeProject (it
-// already existed) falls through to a path-basename match against WHATEVER
-// project row it hits first — which can be a phantom row keyed by the
-// workspace directory itself. Once that phantom binding is cached, every
-// scan re-stamps every plan back onto it, and it survives a manual DB fix
-// (project swarmery, 2026-09-24: plans kept reverting off project 27 onto a
-// phantom project 19 until this file existed).
-//
-// Idempotent: never overwrites an existing overlay, so an operator's hand
-// tuning (or a deliberate redirect to a different codePath) is never clobbered
-// by a re-run.
-//
-// This prevents new poisoning; it does not repair an already-poisoned
-// workspace whose cached workspaces.project_id points at a phantom row that
-// no registered project's path matches — that needs a one-time manual fix on
-// top of this file (see the swarmery incident above: healing it worked only
-// because project 27 already existed with the right path).
-func writeCodePathOverlay(wsRoot, slug, projectDir string, res *Result) error {
-	seg, err := slugSegment(slug)
-	if err != nil {
-		return err
-	}
-	cleanRoot := filepath.Clean(wsRoot)
-	dir := filepath.Join(cleanRoot, seg, "overlay")
-	// Same re-fencing carveWorkspace documents as a per-sink invariant: a
-	// malformed slug must never MkdirAll outside the workspace root.
-	if dir != cleanRoot && !strings.HasPrefix(dir, cleanRoot+string(filepath.Separator)) {
-		return fmt.Errorf("refusing to write overlay outside %s: %s", cleanRoot, dir)
-	}
-	path := filepath.Join(dir, "project.json")
-	if existing, err := os.ReadFile(path); err == nil {
-		var parsed struct {
-			CodePath string `json:"codePath"`
-		}
-		if json.Unmarshal(existing, &parsed) == nil && parsed.CodePath != "" && parsed.CodePath != projectDir {
-			res.step(fmt.Sprintf("! overlay/project.json pins codePath=%s, not %s — left untouched", parsed.CodePath, projectDir))
-			return nil
-		}
-		res.step("• overlay/project.json exists — not touching it")
-		return nil
-	} else if !os.IsNotExist(err) {
-		return fmt.Errorf("read %s: %w", path, err)
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("mkdir %s: %w", dir, err)
-	}
-	overlay := map[string]string{
-		"name":     slug,
-		"codePath": projectDir,
-	}
-	if err := writeJSON(path, overlay); err != nil {
-		return err
-	}
-	res.step(fmt.Sprintf("✓ overlay/project.json (codePath → %s)", projectDir))
+	res.step(fmt.Sprintf("✓ service dirs: %s/", planhome.ServiceWorkspace(projectDir)))
 	return nil
 }
 
