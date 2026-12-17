@@ -40,6 +40,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procfind"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 )
@@ -256,17 +257,85 @@ func extractMarkerPath(text, marker string) string {
 	return strings.TrimSpace(rest)
 }
 
-// planDirShapeRe is the only task-dir shape the workspace scanner
-// (internal/wsingest) ever walks — workspace/{working,archive}/YYYY/MM/DD/<slug>/
-// — with the plan/ leaf the sentinel usually points at accepted too. A PLAN
-// SAVED path outside this shape would be invisible on the Plans page forever
-// (issue #188), so OnSessionTurns refuses to treat it as completion.
+// planDirShapeRe is the task-dir shape of the workspace tree the scanner
+// (internal/wsingest) walks — workspace/{working,archive}/YYYY/MM/DD/<slug>/ —
+// with the plan/ leaf the sentinel usually points at accepted too. Plans used
+// to be written there; it is accepted now only for a wizard that holds no
+// specs/ reservation (planDirAccepted). A PLAN SAVED path outside every
+// accepted shape would be invisible on the Plans page forever (issue #188), so
+// OnSessionTurns refuses to treat it as completion.
 var planDirShapeRe = regexp.MustCompile(`/workspace/(?:working|archive)/\d{4}/\d{2}/\d{2}/[^/]+(?:/plan)?/?$`)
 
-// validPlanDir reports whether an extracted PLAN SAVED path matches the
-// scanner-visible task-dir shape.
-func validPlanDir(dir string) bool {
-	return dir != "" && planDirShapeRe.MatchString(filepath.ToSlash(dir))
+// legacyPlanDir reports whether an extracted PLAN SAVED path matches the
+// workspace task-dir shape.
+func legacyPlanDir(dir string) bool {
+	return dir != "" && !hasDotDot(dir) && planDirShapeRe.MatchString(filepath.ToSlash(dir))
+}
+
+// hasDotDot reports whether any segment of p is "..": a PLAN SAVED path that
+// climbs is never a plan dir, whatever it cleans to.
+func hasDotDot(p string) bool {
+	for _, seg := range strings.Split(filepath.ToSlash(p), "/") {
+		if seg == ".." {
+			return true
+		}
+	}
+	return false
+}
+
+// specsPlanDir reports whether dir is a plan dir directly under specsDir — a
+// flat NNN-slug child, its number equal to want (0 = any number). The parent
+// is compared after EvalSymlinks on both sides, so /var and /private/var (or a
+// symlinked checkout) name the same specs/.
+func specsPlanDir(dir, specsDir string, want int) bool {
+	if dir == "" || specsDir == "" || hasDotDot(dir) || !filepath.IsAbs(dir) {
+		return false
+	}
+	clean := filepath.Clean(dir)
+	num, _, ok := planhome.ParseDirName(filepath.Base(clean))
+	if !ok || (want != 0 && num != want) {
+		return false
+	}
+	return samePath(filepath.Dir(clean), specsDir)
+}
+
+// samePath compares two dirs with symlinks resolved; a side that cannot be
+// resolved (not on disk) is compared cleaned.
+func samePath(a, b string) bool {
+	resolve := func(p string) string {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return filepath.Clean(p)
+	}
+	return resolve(a) == resolve(b)
+}
+
+// planDirAccepted reports whether a PLAN SAVED / STAGE SAVED path may become
+// the wizard's plan dir.
+//
+//   - A wizard holding a reservation (Start on a project with a plans home)
+//     accepts only <SpecsDir>/<its number>-<slug>/ — not another number, not a
+//     nested dir, not the workspace tree.
+//   - A wizard holding none — one started before plans moved into specs/, one
+//     whose project root was not on disk at Start, or one that outlived a
+//     daemon restart (reservations live in memory) — accepts the workspace
+//     shape, and a flat NNN-slug dir under its project's specs/ when that
+//     project has a plans home.
+func (s *Service) planDirAccepted(row *wizardRow, dir string) bool {
+	if dir == "" || hasDotDot(dir) {
+		return false
+	}
+	if r, ok := s.reservationOf(row.uuid); ok {
+		return specsPlanDir(dir, r.specsDir, r.number)
+	}
+	if legacyPlanDir(dir) {
+		return true
+	}
+	if specs := s.sessionSpecsDir(row.uuid); specs != "" {
+		return specsPlanDir(dir, specs, 0)
+	}
+	return false
 }
 
 // OnSessionTurns advances the wizard when new transcript turns land for a
@@ -315,7 +384,7 @@ func (s *Service) OnSessionTurns(sessionUUID string) {
 	// may write the plan without a PROCEED if the idea needed no interview.
 	if (row.status == StatusProceeding || row.status == StatusGenerating) &&
 		strings.Contains(text, planSavedMarker) {
-		if dir := extractPlanDir(text); validPlanDir(dir) {
+		if dir := extractPlanDir(text); s.planDirAccepted(row, dir) {
 			// CAS: a Cancel landing between the row read and this write must win —
 			// 'done' may only replace the still-open statuses the read observed.
 			res, err := s.DB.Exec(

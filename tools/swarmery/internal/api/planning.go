@@ -188,6 +188,17 @@ func (h *Handler) startPlanning(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A new plan goes into the project's specs/: a project with nowhere to put
+	// it is refused before a planner spawns.
+	if err := planningSvc.CheckPlansHome(id); err != nil {
+		if errors.Is(err, planning.ErrNoPlansHome) {
+			writeConflict(w, codePlansHomeMissing, err.Error())
+			return
+		}
+		writeErr(w, err)
+		return
+	}
+
 	uuid, err := planningSvc.Start(id, body.Idea, body.Model, body.Effort)
 	switch {
 	case errors.Is(err, planning.ErrUnknownModel), errors.Is(err, planning.ErrUnknownEffort):

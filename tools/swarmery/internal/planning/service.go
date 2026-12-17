@@ -20,14 +20,17 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrev"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
@@ -53,6 +56,11 @@ var (
 	// ErrRevisionOpen: the plan already has a staged revision awaiting a
 	// decision — one open revision per plan (409).
 	ErrRevisionOpen = errors.New("a staged revision is already open for this plan")
+	// ErrNoPlansHome: the project keeps no plans of its own — its root is not a
+	// git repository and its .claude/project.json names no (valid) plansRepo —
+	// so a new plan has no specs/ to go into (409 plans-home-missing). The
+	// wrapped message names the setting.
+	ErrNoPlansHome = errors.New("project has no plans home")
 )
 
 // run is one in-flight planner: its cancel (aborts the child claude), start
@@ -117,6 +125,23 @@ type Service struct {
 	// In-memory only: a daemon restart mid-interview degrades the origin to
 	// operator_revise, which is honest — nobody can prove the trigger anymore.
 	triggers map[string]int64
+	// reservations holds the plan number each plan-mode wizard was told to use,
+	// keyed by session uuid, so two wizards started back to back never get the
+	// same number before either has written its dir. A reservation is dropped
+	// once its wizard is done, failed or cancelled (pruneReservations). In
+	// memory only: after a daemon restart the wizard holds none, and
+	// planDirAccepted falls back to the shape checks.
+	reservations map[string]reservation
+	// Fetch refreshes the remote refs of a plans repository before a number is
+	// issued (best-effort; nil ⇒ fetchOrigin). Test seam.
+	Fetch func(repoRoot string)
+}
+
+// reservation is the specs/ dir and number a plan-mode wizard writes into.
+type reservation struct {
+	projectID int64
+	specsDir  string
+	number    int
 }
 
 // NewService builds a planning service. The caller wires DB + Run (ClaudeRunner);
@@ -212,6 +237,10 @@ func (s *Service) Start(projectID int64, idea, model, effort string) (sessionUUI
 	if !path.Valid || path.String == "" {
 		return "", ErrNoPath
 	}
+	// No plans home → the workspace prompt. The API refuses such a project
+	// before it gets here (CheckPlansHome); this branch serves the callers that
+	// skip that check and project roots that are not on this disk.
+	home, hasHome, _ := plansHome(path.String)
 
 	s.mu.Lock()
 	if _, busy := s.active[projectID]; busy {
@@ -222,6 +251,19 @@ func (s *Service) Start(projectID int64, idea, model, effort string) (sessionUUI
 	ctx, cancel := context.WithCancel(context.Background())
 	s.active[projectID] = run{cancel: cancel, startedAt: s.clock(), uuid: uuid}
 	s.mu.Unlock()
+
+	// The plan's number, issued before the wizard row exists so a failure
+	// leaves nothing behind but the released slot.
+	var number int
+	if hasHome {
+		if number, err = s.reserveNumber(uuid, projectID, home); err != nil {
+			cancel()
+			s.mu.Lock()
+			delete(s.active, projectID)
+			s.mu.Unlock()
+			return "", err
+		}
+	}
 
 	// Durable wizard row (phase 2). Supersede any still-open previous wizard
 	// first — the newest row IS the project's wizard (newestWizard), so leaving
@@ -251,27 +293,194 @@ func (s *Service) Start(projectID int64, idea, model, effort string) (sessionUUI
 	projectJSON := filepath.Join(path.String, ".claude", "project.json")
 	promptOpts := PromptOptions{TDDSuites: len(tddcheck.Suites(projectJSON)) > 0, Stages: StagesEnabled()}
 	promptOpts.Quality, promptOpts.QualitySet = quality.ProjectLevel(projectJSON)
+	if hasHome {
+		promptOpts.SpecsDir, promptOpts.Number = home.SpecsDir, number
+		promptOpts.Today = s.clock().Format("2006-01-02")
+	}
 	spec := RunSpec{Prompt: BuildPromptWith(idea, s.WorkspaceRoot, promptOpts), SessionUUID: uuid, Cwd: path.String, Model: modelID, Effort: effortID,
-		WritableDirs: s.planWritable()}
+		WritableDirs: s.planWritable(uuid)}
 	s.spawn(func() { s.runAndHandle(ctx, cancel, projectID, spec) })
 	return uuid, nil
 }
 
-// planWritable is what a PLAN-mode run may write under: the workspace root this
-// daemon scans, or nothing when none is configured (bare unit tests) — a
-// missing root must not widen the planner to the whole disk.
-func (s *Service) planWritable() []string {
-	if root := strings.TrimSpace(s.WorkspaceRoot); root != "" {
-		return []string{root}
+// CheckPlansHome reports whether the project can take a new plan: nil when its
+// plans home resolves, ErrNoPlansHome (wrapped, the message naming plansRepo)
+// when its root is on disk with no home or a broken plansRepo. An unknown or
+// pathless project is nil here — Start answers those with its own errors.
+func (s *Service) CheckPlansHome(projectID int64) error {
+	var path sql.NullString
+	if err := s.DB.QueryRow(`SELECT path FROM projects WHERE id = ?`, projectID).Scan(&path); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
 	}
-	return nil
+	if !path.Valid || path.String == "" {
+		return nil
+	}
+	_, _, err := plansHome(path.String)
+	return err
+}
+
+// plansHome resolves where a new plan of the project goes. A project root that
+// is on disk but has no plans home is ErrNoPlansHome — a new plan goes into
+// specs/, so there is nowhere to put it. A root that is not on this disk at all
+// is no error (hasHome=false): no planner can run there either, and the spawn
+// reports that itself.
+func plansHome(projectPath string) (home planhome.Home, hasHome bool, err error) {
+	h, err := planhome.Resolve(projectPath)
+	switch {
+	case err == nil:
+		return h, true, nil
+	case errors.Is(err, planhome.ErrNoHome):
+		if _, statErr := os.Stat(projectPath); statErr != nil {
+			return planhome.Home{}, false, nil
+		}
+		return planhome.Home{}, false, fmt.Errorf("%w: the project root is not a git repository and its .claude/project.json names no plansRepo — set plansRepo to the repository, relative to the project root, whose specs/ keeps the plans", ErrNoPlansHome)
+	default:
+		return planhome.Home{}, false, fmt.Errorf("%w: %v", ErrNoPlansHome, err)
+	}
+}
+
+// fetchTimeout bounds the refresh before a number is issued: an unreachable
+// remote must not hold the operator's Start for long.
+const fetchTimeout = 5 * time.Second
+
+// fetchOrigin refreshes origin's refs in repoRoot so NextNumber sees plans
+// merged or pushed elsewhere. Best-effort: a failure (offline, no remote) is
+// logged and numbering goes on from the refs already there.
+func fetchOrigin(repoRoot string) {
+	ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "fetch", "--quiet", "origin")
+	cmd.Dir = repoRoot
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		log.Printf("planning: fetch origin in %s before numbering: %v %s (numbering from the refs already there)",
+			repoRoot, err, strings.TrimSpace(string(out)))
+	}
+}
+
+// reserveNumber issues the plan number for session uuid in home: one past the
+// largest taken anywhere planhome.NextNumber looks and past every number still
+// reserved in the same specs/ dir by a wizard that is not finished yet. The
+// project's own earlier wizards hold nothing any more: Start supersedes them.
+func (s *Service) reserveNumber(uuid string, projectID int64, home planhome.Home) (int, error) {
+	fetch := s.Fetch
+	if fetch == nil {
+		fetch = fetchOrigin
+	}
+	fetch(home.RepoRoot)
+	n, err := planhome.NextNumber(home)
+	if err != nil {
+		return 0, err
+	}
+	s.pruneReservations()
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, r := range s.reservations {
+		if r.projectID == projectID {
+			delete(s.reservations, id)
+			continue
+		}
+		if samePath(r.specsDir, home.SpecsDir) && r.number >= n {
+			n = r.number + 1
+		}
+	}
+	if s.reservations == nil {
+		s.reservations = make(map[string]reservation)
+	}
+	s.reservations[uuid] = reservation{projectID: projectID, specsDir: home.SpecsDir, number: n}
+	return n, nil
+}
+
+// pruneReservations drops the reservations of wizards that are done, failed
+// or cancelled: their number is either on disk now or free again. A wizard
+// whose row cannot be read keeps its reservation (a lost row only wastes a
+// number; a dropped live one could hand the number out twice).
+func (s *Service) pruneReservations() {
+	s.mu.Lock()
+	uuids := make([]string, 0, len(s.reservations))
+	for uuid := range s.reservations {
+		uuids = append(uuids, uuid)
+	}
+	s.mu.Unlock()
+
+	var finished []string
+	for _, uuid := range uuids {
+		var status string
+		if err := s.DB.QueryRow(`SELECT status FROM planning_sessions WHERE session_uuid = ?`, uuid).Scan(&status); err != nil {
+			continue
+		}
+		switch status {
+		case StatusDone, StatusFailed, StatusCancelled:
+			finished = append(finished, uuid)
+		}
+	}
+	if len(finished) == 0 {
+		return
+	}
+	s.mu.Lock()
+	for _, uuid := range finished {
+		delete(s.reservations, uuid)
+	}
+	s.mu.Unlock()
+}
+
+// reservationOf returns the reservation of session uuid, if it holds one.
+func (s *Service) reservationOf(uuid string) (reservation, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.reservations[uuid]
+	return r, ok
+}
+
+// sessionSpecsDir is the specs/ dir of the plans home of the project behind a
+// wizard, "" when the wizard or its project is unknown or the project has no
+// plans home.
+func (s *Service) sessionSpecsDir(uuid string) string {
+	var path sql.NullString
+	err := s.DB.QueryRow(`
+		SELECT p.path FROM planning_sessions ps JOIN projects p ON p.id = ps.project_id
+		 WHERE ps.session_uuid = ?`, uuid).Scan(&path)
+	if err != nil || !path.Valid || path.String == "" {
+		return ""
+	}
+	h, err := planhome.Resolve(path.String)
+	if err != nil {
+		return ""
+	}
+	return h.SpecsDir
+}
+
+// planWritable is what a PLAN-mode run may write under. A wizard holding a
+// reservation writes its project's specs/ — the whole dir, because the slug,
+// and so the plan's own dir, is the planner's to pick (the prompt confines it
+// to its NNN-slug, planDirAccepted refuses any other dir and git status shows
+// a stray write). A wizard holding none (started before plans moved into
+// specs/, or after a daemon restart) gets its project's specs/ when there is
+// one plus the workspace root this daemon scans. Nothing configured → nothing:
+// a missing root must not widen the planner to the whole disk.
+func (s *Service) planWritable(uuid string) []string {
+	if r, ok := s.reservationOf(uuid); ok {
+		return []string{r.specsDir}
+	}
+	var dirs []string
+	if specs := s.sessionSpecsDir(uuid); specs != "" {
+		dirs = append(dirs, specs)
+	}
+	if root := strings.TrimSpace(s.WorkspaceRoot); root != "" {
+		dirs = append(dirs, root)
+	}
+	return dirs
 }
 
 // WritableDirs is the writable set of the wizard behind sessionUUID, for a
 // resume of it: the PROCEED turn that writes the plan (or stages the revision)
 // is a resume, so it must carry the same Edit rules as the first turn.
-// plan-mode → the workspace root; revise-mode → its scratch dir; an unknown
-// uuid → none.
+// plan-mode → planWritable; revise-mode → its scratch dir; an unknown uuid →
+// none.
 func (s *Service) WritableDirs(sessionUUID string) []string {
 	var mode string
 	err := s.DB.QueryRow(`SELECT mode FROM planning_sessions WHERE session_uuid = ?`, sessionUUID).Scan(&mode)
@@ -284,7 +493,7 @@ func (s *Service) WritableDirs(sessionUUID string) []string {
 	if mode == ModeRevise {
 		return []string{filepath.Join(s.scratchRoot(), sessionUUID)}
 	}
-	return s.planWritable()
+	return s.planWritable(sessionUUID)
 }
 
 // scratchRoot resolves the staging root for revise sessions.
