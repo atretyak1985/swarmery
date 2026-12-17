@@ -164,12 +164,27 @@ describe('Plans — decision table over the README in Files mode', () => {
     await screen.findByText('README body');
     expect(screen.queryByRole('region', { name: 'Decisions and criteria' })).toBeNull();
   });
+});
 
-  it('SC-9: the retired Plan-tab URL (details/plan) still lands on the table, now over files/README.md', async () => {
+// SC-9: the Plan tab's own URL (details/plan) now lands on files/README.md, so
+// the original Plan-tab tests run unchanged against that landing.
+describe('Plans — decision table on the Plan tab', () => {
+  it('renders the table inline above the README', async () => {
     epics = [epic({ evidence: TABLE, planReviewStatus: 'none' })];
     mount(`${BASE}/${epics[0]?.externalId ?? ''}/details/plan`);
     const region = await screen.findByRole('region', { name: 'Decisions and criteria' });
     expect(within(region).getByRole('cell', { name: 'D-1' })).toBeTruthy();
+    expect(region.querySelector('[data-chip="remaining"]')).not.toBeNull();
+    const readme = await screen.findByText('README body');
+    // Same column, table first.
+    expect(region.compareDocumentPosition(readme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows the README alone for an epic without evidence (older daemon)', async () => {
+    epics = [epic()];
+    mount(`${BASE}/${epics[0]?.externalId ?? ''}/details/plan`);
     await screen.findByText('README body');
+    expect(screen.queryByRole('region', { name: 'Decisions and criteria' })).toBeNull();
   });
 });
