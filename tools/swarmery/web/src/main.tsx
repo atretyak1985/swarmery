@@ -33,6 +33,7 @@ import { InboxRedirect } from './pages/canwait/InboxRedirect';
 import {
   consumeUnlockFragment,
   verifyStoredSession,
+  watchSessionStorage,
   watchUnlockFragment,
 } from './lib/dashboardSession';
 import './index.css';
@@ -47,6 +48,9 @@ import './index.css';
 const unlocked = consumeUnlockFragment();
 void unlocked.then(() => verifyStoredSession());
 watchUnlockFragment();
+// A session another tab stored (the banner's Unlock button opens one) unlocks
+// this tab too.
+watchSessionStorage();
 
 // Fleet pages are lazy: only the shell (App) and Today are in the entry chunk,
 // so first load stays inside the budget. Each route element is wrapped in a

@@ -2,12 +2,15 @@
 // tree,file,diff} (Go: internal/api/source.go). A root is addressed by the id
 // the roots call gives it, never by a path; every path below it is relative.
 //
+// Every route is operator-only, reads included, so each call carries the
+// dashboard session (operatorRead).
+//
 // A non-2xx answer becomes a SourceError carrying the server's `error` text,
 // its machine `code` (e.g. "secret_file") when it sent one, and the status.
 
 import { t } from '@lingui/core/macro';
 import { MOCK } from '../api';
-import { apiFetch } from '../lib/dashboardSession';
+import { operatorRead } from '../lib/dashboardSession';
 import type { SourceDiff, SourceEntry, SourceFile, SourceRoot } from './types';
 
 /** A refused source call: the server's message, its code and the HTTP status. */
@@ -30,7 +33,7 @@ function sourceUrl(slug: string, what: string, params?: Record<string, string>):
 }
 
 async function getJSON<T>(url: string): Promise<T> {
-  const res = await apiFetch(url);
+  const res = await operatorRead(url);
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: unknown; code?: unknown } | null;
     const message =

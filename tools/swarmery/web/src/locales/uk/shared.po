@@ -848,6 +848,10 @@ msgstr "З'явилась подія з помилкою"
 msgid "an error event in session #{sessionId}"
 msgstr "подія помилки в сесії #{sessionId}"
 
+#: src/components/DashboardLockedBanner.tsx
+msgid "An unlocked dashboard opened in a new tab of your default browser."
+msgstr "Розблокований дашборд відкрито в новій вкладці типового браузера."
+
 #: src/components/RetroImproveCard.tsx
 msgid "analysing…"
 msgstr "аналізуємо…"
@@ -3348,6 +3352,10 @@ msgstr "відкрити сесію планування →"
 msgid "open usage"
 msgstr "відкрити використання"
 
+#: src/components/DashboardLockedBanner.tsx
+msgid "opening…"
+msgstr "відкриваю…"
+
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "or discard it"
 msgstr "або відкинути"
@@ -4979,6 +4987,10 @@ msgstr "Код сплив, перш ніж його ввели. Отримайт
 msgid "The concurrent-run limit (default 2)"
 msgstr "Ліміт паралельних запусків (за умовчанням 2)"
 
+#: src/components/DashboardLockedBanner.tsx
+msgid "The daemon could not open a browser. Run <0>swarmery open</0> yourself."
+msgstr "Демон не зміг відкрити браузер. Виконайте <0>swarmery open</0> самостійно."
+
 #: src/terminal/closeReason.ts
 msgid "The daemon could not start a shell here."
 msgstr "Демон не зміг запустити тут shell."
@@ -5326,6 +5338,10 @@ msgstr "невідомий день"
 #: src/lib/docFigures.tsx
 msgid "unknown figure: {name}"
 msgstr "невідома фігура: {name}"
+
+#: src/components/DashboardLockedBanner.tsx
+msgid "Unlock"
+msgstr "Розблокувати"
 
 #: src/api.ts
 msgid "unmute failed: {status}"

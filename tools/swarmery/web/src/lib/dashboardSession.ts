@@ -124,6 +124,43 @@ export function watchUnlockFragment(): () => void {
   return () => window.removeEventListener('hashchange', onHashChange);
 }
 
+/**
+ * Notice a session another tab of this browser stored. The banner's Unlock
+ * button (and `swarmery open` typed while this tab is up) unlocks in a NEW
+ * tab; localStorage is shared, so this tab is unlocked too and only has to
+ * stop saying it is not. Returns the unsubscribe function.
+ */
+export function watchSessionStorage(): () => void {
+  const onStorage = (e: StorageEvent): void => {
+    if (e.key !== SESSION_STORAGE_KEY || e.newValue === null || e.newValue === '') return;
+    memoryToken = e.newValue;
+    if (lockedNotice) dismissLockedNotice();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => window.removeEventListener('storage', onStorage);
+}
+
+export const OPEN_PATH = '/api/session/open';
+
+/** How a request to open an unlocked dashboard ended. */
+export type UnlockRequestResult = 'opened' | 'cooldown' | 'failed';
+
+/**
+ * Ask the daemon to open an unlocked dashboard in the default browser — what
+ * `swarmery open` does. The page gets no ticket and no session back: the new
+ * tab redeems its own, and this one learns through watchSessionStorage.
+ * Never rejects.
+ */
+export async function requestUnlock(): Promise<UnlockRequestResult> {
+  try {
+    const res = await fetch(OPEN_PATH, { method: 'POST' });
+    if (res.ok) return 'opened';
+    return res.status === 429 ? 'cooldown' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
 /** The first render waits on the exchange; a daemon that never answers must
  * not hold the page blank. */
 const UNLOCK_TIMEOUT_MS = 5_000;
@@ -276,6 +313,21 @@ export function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
   const base = init?.headers ?? (input instanceof Request ? input.headers : undefined);
   const sent = token === null ? init : { ...init, headers: withSessionHeader(base, token) };
   return fetch(input, sent).then((res) => {
+    if (res.status === 401 && typeof res.clone === 'function') void noteIfLocked(res.clone());
+    return res;
+  });
+}
+
+/**
+ * `fetch` for a read the daemon answers the operator alone (the routes behind
+ * requireDashboardSession, where a GET needs the session too): the session
+ * header rides along when the page has one, and a 401 `dashboard_locked`
+ * answer raises the locked banner.
+ */
+export function operatorRead(input: string): Promise<Response> {
+  const token = getSession();
+  const init: RequestInit | undefined = token === null ? undefined : { headers: { [SESSION_HEADER]: token } };
+  return (init === undefined ? fetch(input) : fetch(input, init)).then((res) => {
     if (res.status === 401 && typeof res.clone === 'function') void noteIfLocked(res.clone());
     return res;
   });
