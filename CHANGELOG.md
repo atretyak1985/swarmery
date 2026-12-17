@@ -20,7 +20,7 @@ Two things ship from this repository on separate clocks:
 
 ### Added
 
-- **Plan autopilot (control plane; core 3.46.0).** A fifth way to start a
+- **Plan autopilot (control plane; core 3.47.0).** A fifth way to start a
   whole-plan run: `autopilot` is an orchestrated run that answers the decisions
   its phase runs raise, so a plan runs from its first phase to its last without
   the operator. The orchestrator answers through one gated endpoint
