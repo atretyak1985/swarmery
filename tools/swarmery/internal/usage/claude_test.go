@@ -134,6 +134,8 @@ func newClient(s *stub, creds *Creds) (*Client, *[]time.Duration) {
 		Now:      func() time.Time { return testNow },
 		APIBase:  s.srv.URL,
 		AuthBase: s.srv.URL,
+		// Every Fetch asks the stub; the reuse tests set their own ReadEvery.
+		ReadEvery: -1,
 		LoadCreds: func(context.Context) (*Creds, error) {
 			if creds == nil {
 				return nil, ErrNoCreds
@@ -1542,5 +1544,99 @@ func TestParsePayloadTolerance(t *testing.T) {
 func TestParsePayloadRejectsNonObject(t *testing.T) {
 	if _, err := parsePayload([]byte(`["not","an","object"]`), testNow); err == nil {
 		t.Error("parsePayload(array) = nil error, want a decode failure")
+	}
+}
+
+// A good reading answers every Fetch for ReadEvery: a modal polling every 30s
+// costs one upstream request per interval, and the reset countdown still moves.
+func TestFetchReusesARecentReading(t *testing.T) {
+	s := newStub(t, serveJSON(fixture(t, "usage-full.json")), nil)
+	c, _ := newClient(s, testCreds())
+	c.ReadEvery = 0
+	now := testNow
+	c.Now = func() time.Time { return now }
+
+	first := c.Fetch(context.Background())
+	if first.Status != StatusOK || len(first.Windows) == 0 {
+		t.Fatalf("first fetch = %q (%s), want ok with windows", first.Status, first.Error)
+	}
+
+	now = now.Add(defaultReadEvery - time.Second)
+	p := c.Fetch(context.Background())
+	if got := s.usageRequests(); got != 1 {
+		t.Fatalf("usage requests inside the interval = %d, want 1", got)
+	}
+	if p.Status != StatusOK || p.Error != "" || len(p.Windows) != len(first.Windows) {
+		t.Fatalf("reused card = %q / %q / %d windows, want ok with %d", p.Status, p.Error, len(p.Windows), len(first.Windows))
+	}
+	if p.Windows[0].ResetMs >= first.Windows[0].ResetMs {
+		t.Errorf("reset countdown = %d, want less than the first reading's %d", p.Windows[0].ResetMs, first.Windows[0].ResetMs)
+	}
+
+	now = now.Add(time.Second)
+	c.Fetch(context.Background())
+	if got := s.usageRequests(); got != 2 {
+		t.Errorf("usage requests after the interval = %d, want 2", got)
+	}
+}
+
+// An operator-requested read goes upstream sooner, but not more than once per
+// freshReadEvery.
+func TestFetchFreshHasItsOwnFloor(t *testing.T) {
+	s := newStub(t, serveJSON(fixture(t, "usage-full.json")), nil)
+	c, _ := newClient(s, testCreds())
+	c.ReadEvery = 0
+	now := testNow
+	c.Now = func() time.Time { return now }
+	fresh := WithFresh(context.Background())
+
+	c.Fetch(fresh)
+	now = now.Add(freshReadEvery - time.Second)
+	if p := c.Fetch(fresh); p.Status != StatusOK {
+		t.Fatalf("status = %q (%s), want ok from the kept reading", p.Status, p.Error)
+	}
+	if got := s.usageRequests(); got != 1 {
+		t.Fatalf("usage requests inside the fresh floor = %d, want 1", got)
+	}
+
+	now = now.Add(time.Second)
+	c.Fetch(fresh)
+	if got := s.usageRequests(); got != 2 {
+		t.Errorf("usage requests after the fresh floor = %d, want 2", got)
+	}
+}
+
+// A reading belongs to the credential that earned it.
+func TestForgetReadingDropsTheReadingAndTheCooldown(t *testing.T) {
+	limited := false
+	body := fixture(t, "usage-full.json")
+	s := newStub(t, func(_ int, w http.ResponseWriter) {
+		if limited {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.Write(body)
+	}, nil)
+	c, _ := newClient(s, testCreds())
+	c.ReadEvery = 0
+
+	c.Fetch(context.Background())
+	c.forgetReading()
+	c.Fetch(context.Background())
+	if got := s.usageRequests(); got != 2 {
+		t.Fatalf("usage requests after forgetting the reading = %d, want 2", got)
+	}
+
+	c.ReadEvery = -1
+	limited = true
+	c.Fetch(context.Background())
+	before := s.usageRequests()
+	c.forgetReading()
+	limited = false
+	if p := c.Fetch(context.Background()); p.Status != StatusOK {
+		t.Errorf("status = %q (%s), want ok: the cooldown went with the reading", p.Status, p.Error)
+	}
+	if got := s.usageRequests(); got != before+1 {
+		t.Errorf("usage requests after forgetting the cooldown = %d, want %d", got, before+1)
 	}
 }

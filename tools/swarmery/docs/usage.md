@@ -284,6 +284,11 @@ A 429 that survives them starts a cooldown with no upstream request at all: 2 mi
 doubled on every further 429 in a row (one probe each) up to 30 minutes, or the server's
 `Retry-After` when that is longer. The first good reading resets it.
 
+A good reading is reused for 5 minutes: every poll inside that window is answered from
+it, with the reset countdowns recomputed, and costs no upstream request. `?fresh=1`
+shortens the window to 1 minute, so the Refresh button gets a new reading and a run of
+clicks does not become a run of requests.
+
 Provider failures answer **HTTP 200** with an error card. The only non-200s are a `500` for
 malformed `SWARMERY_USAGE_LIMITS` and a `500` if the estimate card's token query fails.
 

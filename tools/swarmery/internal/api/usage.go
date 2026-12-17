@@ -427,7 +427,8 @@ func (h *Handler) estimateProvider(now time.Time) (usage.Provider, bool, error) 
 // TestUsageResponseCarriesNoSecrets, which scans the WHOLE body including
 // accounts[].
 func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Query().Get("fresh") != "1" {
+	fresh := r.URL.Query().Get("fresh") == "1"
+	if !fresh {
 		if body, ok := cachedUsage(); ok {
 			writeJSON(w, body, nil)
 			return
@@ -436,6 +437,9 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), claudeFetchTimeout)
 	defer cancel()
+	if fresh {
+		ctx = usage.WithFresh(ctx)
+	}
 
 	now := time.Now()
 	// The live card always appears for every account, whatever its status — an
