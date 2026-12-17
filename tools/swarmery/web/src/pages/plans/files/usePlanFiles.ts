@@ -82,7 +82,10 @@ export function usePlanFiles(
     sourceRef.current
       .list()
       .then((r) => {
-        if (alive) setList({ key, value: { state: 'ready', files: r.files, truncated: r.truncated } });
+        if (!alive) return;
+        // An answer without a list (an older daemon's fallback) reads as empty.
+        const files = Array.isArray(r.files) ? r.files : [];
+        setList({ key, value: { state: 'ready', files, truncated: r.truncated === true } });
       })
       .catch((e: unknown) => {
         if (alive) setList({ key, value: { state: 'error', error: e instanceof Error ? e.message : String(e) } });

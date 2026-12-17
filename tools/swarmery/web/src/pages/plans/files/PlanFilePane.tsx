@@ -77,7 +77,6 @@ export function PlanFilePane({ source, path, entry, above, onQuote }: PlanFilePa
   const [doc, setDoc] = useState<{ state: 'loading' } | { state: 'error'; error: string } | { state: 'ready'; content: string }>({
     state: 'loading',
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: version is the re-read trigger
   useEffect(() => {
     let alive = true;
     setDoc({ state: 'loading' });
