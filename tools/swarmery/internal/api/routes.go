@@ -284,6 +284,9 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /api/projects/{id}/planning", h.getPlanning)
 	mux.HandleFunc("POST /api/projects/{id}/planning", requireLocalOrigin(h.startPlanning))
 	mux.HandleFunc("POST /api/projects/{id}/planning/cancel", requireLocalOrigin(h.cancelPlanning))
+	// The plan dir the wizard session is writing: its file list and one file.
+	mux.HandleFunc("GET /api/projects/{id}/planning/files", h.getPlanningFiles)
+	mux.HandleFunc("GET /api/projects/{id}/planning/doc", h.getPlanningDoc)
 	// interactive planning v2 (phase 2): the wizard verbs — answer the current
 	// question, refine with free-form instructions, or proceed to plan writing.
 	// Each resumes the planner session headlessly (startResume) and answers 202.
@@ -509,6 +512,7 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}", requireLocalOrigin(h.answerPhaseDecision))
 	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}/needs/{index}", requireLocalOrigin(h.markAccessNeed))
 	mux.HandleFunc("GET /api/epics/{taskId}/docs", h.getPlanDoc)
+	mux.HandleFunc("GET /api/epics/{taskId}/files", h.getPlanFiles)
 	mux.HandleFunc("PUT /api/epics/{taskId}/docs", requireLocalOrigin(h.putPlanDoc))
 	mux.HandleFunc("PATCH /api/epics/{taskId}/docs", requireLocalOrigin(h.patchPlanDoc))
 	// The "In plain words" tabs (plain.go): GET serves a cached retelling, POST
