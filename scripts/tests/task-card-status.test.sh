@@ -48,7 +48,7 @@ TODAY_PATH="$(date +%Y)/$(date +%m)/$(date +%d)"
 # stderr (its coloured log lines) kept aside for failure messages.
 aw() {
   local ws="$1"; shift
-  AGENT_WORKSPACE_ROOT="$ws" AGENT_PROJECT=proj CLAUDE_PROJECT_DIR="$REPO" \
+  SWARMERY_SERVICE_ROOT="$ws/proj/workspace" CLAUDE_PROJECT_DIR="$REPO" \
     bash "$AW" "$@" 2>>"$AWLOG"
 }
 
@@ -56,21 +56,21 @@ aw() {
 # runs it (by path, so the shebang decides the interpreter).
 banner() {
   printf '{"session_id":"t","hook_event_name":"SessionStart","source":"startup"}' \
-    | HOME="$HOMEDIR" CLAUDE_PROJECT_DIR="$REPO" AGENT_WORKSPACE_ROOT="$1" AGENT_PROJECT=proj \
+    | HOME="$HOMEDIR" CLAUDE_PROJECT_DIR="$REPO" SWARMERY_SERVICE_ROOT="$1/proj/workspace" \
       "$START" 2>/dev/null
 }
 
 # link <workspace-root> <uuid> — task-session-log.sh for one session uuid.
 link() {
   printf '{"session_id":"%s"}' "$2" \
-    | HOME="$HOMEDIR" CLAUDE_PROJECT_DIR="$REPO" AGENT_WORKSPACE_ROOT="$1" AGENT_PROJECT=proj \
+    | HOME="$HOMEDIR" CLAUDE_PROJECT_DIR="$REPO" SWARMERY_SERVICE_ROOT="$1/proj/workspace" \
       "$LINK" >/dev/null 2>&1 || true
 }
 
 # bridge <workspace-root> — session-context-bridge.sh's stdout with the daemon down.
 bridge() {
   printf '{"session_id":"t","hook_event_name":"SessionStart","source":"startup"}' \
-    | HOME="$HOMEDIR" CLAUDE_PROJECT_DIR="$REPO" AGENT_WORKSPACE_ROOT="$1" AGENT_PROJECT=proj \
+    | HOME="$HOMEDIR" CLAUDE_PROJECT_DIR="$REPO" SWARMERY_SERVICE_ROOT="$1/proj/workspace" \
       SWARMERY_PORT="$DEAD_PORT" "$BRIDGE" 2>/dev/null
 }
 

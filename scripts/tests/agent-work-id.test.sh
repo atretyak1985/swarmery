@@ -8,8 +8,8 @@
 # `complete` / `restore` MOVE what they resolve. Anything else exits 2 before a
 # path is built. `--latest` stays accepted.
 #
-# Hermetic: the workspace is a mktemp dir reached through AGENT_PROJECT +
-# AGENT_WORKSPACE_ROOT, so no real workspace is read or written.
+# Hermetic: the workspace is a mktemp dir reached through
+# SWARMERY_SERVICE_ROOT, so no real workspace is read or written.
 # Run: bash scripts/tests/agent-work-id.test.sh
 set -uo pipefail
 
@@ -39,7 +39,7 @@ printf 'not a task\n'              > "$WS/victim/README.md"
 # aw <args...> — run the CLI against the sandbox workspace; sets RC.
 RC=0
 aw() {
-  env AGENT_PROJECT=id-suite AGENT_WORKSPACE_ROOT="$T/wsroot" HOME="$T" \
+  env SWARMERY_SERVICE_ROOT="$T/wsroot/id-suite/workspace" HOME="$T" \
     CLAUDE_PROJECT_DIR="$T" bash "$AW" "$@" >/dev/null 2>&1
   RC=$?
 }

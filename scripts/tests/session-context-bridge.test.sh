@@ -51,14 +51,14 @@ task() {
 # with the hook input the harness would pipe (source defaults to startup).
 hook_out() {
   printf '{"session_id":"t","hook_event_name":"SessionStart","source":"%s"}' "${4:-startup}" \
-    | CLAUDE_PROJECT_DIR="$REPO" AGENT_WORKSPACE_ROOT="$1" AGENT_PROJECT=proj \
+    | CLAUDE_PROJECT_DIR="$REPO" SWARMERY_SERVICE_ROOT="$1/proj/workspace" \
       SWARMERY_PORT="$2" SWARMERY_CONTEXT_BRIDGE="${3:-1}" "$HOOK" 2>/dev/null
 }
 
 # hook_rc <workspace-root> <port> [bridge-flag] [source] — the hook's exit code.
 hook_rc() {
   printf '{"session_id":"t","hook_event_name":"SessionStart","source":"%s"}' "${4:-startup}" \
-    | CLAUDE_PROJECT_DIR="$REPO" AGENT_WORKSPACE_ROOT="$1" AGENT_PROJECT=proj \
+    | CLAUDE_PROJECT_DIR="$REPO" SWARMERY_SERVICE_ROOT="$1/proj/workspace" \
       SWARMERY_PORT="$2" SWARMERY_CONTEXT_BRIDGE="${3:-1}" "$HOOK" >/dev/null 2>&1
   printf '%s' "$?"
 }
@@ -176,7 +176,7 @@ for src in startup resume clear; do
   contains "$out" "### NEXT.md (newer-task)" "source=$src still gets the bridge"
 done
 # No hook input at all (a hand-run hook, stdin at EOF) behaves as a cold start.
-out=$(CLAUDE_PROJECT_DIR="$REPO" AGENT_WORKSPACE_ROOT="$WS" AGENT_PROJECT=proj \
+out=$(CLAUDE_PROJECT_DIR="$REPO" SWARMERY_SERVICE_ROOT="$WS/proj/workspace" \
   SWARMERY_PORT="$DEAD_PORT" "$HOOK" 2>/dev/null </dev/null)
 contains "$out" "### NEXT.md (newer-task)" "an empty hook input is a cold start"
 
@@ -247,7 +247,7 @@ lacks    "$out" 'line-041' "the NEXT.md slice stops at 40 lines"
 # cannot be what stops it. 40 lines x 117 bytes would be 4680; the 2048-byte
 # slice plus the "### NEXT.md (big-task)" header and its newline lands at 2072.
 # Drop `head -c "$MAX_NEXT"` from the hook and this reads 3072 instead.
-CLAUDE_PROJECT_DIR="$REPO" AGENT_WORKSPACE_ROOT="$WSBIG" AGENT_PROJECT=proj \
+CLAUDE_PROJECT_DIR="$REPO" SWARMERY_SERVICE_ROOT="$WSBIG/proj/workspace" \
   SWARMERY_PORT="$DEAD_PORT" "$HOOK" > "$TESTDIR/next-cap.out" 2>/dev/null
 next_bytes=$(wc -c < "$TESTDIR/next-cap.out" | tr -d ' ')
 if [ "$next_bytes" -gt 2048 ] && [ "$next_bytes" -le 2100 ]; then
@@ -264,7 +264,7 @@ if [ -z "$port" ]; then
 else
   # Measured on the raw stream, not on "$(…)" — command substitution eats the
   # trailing newline and would under-report the very byte the cap is about.
-  CLAUDE_PROJECT_DIR="$REPO" AGENT_WORKSPACE_ROOT="$WSBIG" AGENT_PROJECT=proj \
+  CLAUDE_PROJECT_DIR="$REPO" SWARMERY_SERVICE_ROOT="$WSBIG/proj/workspace" \
     SWARMERY_PORT="$port" "$HOOK" > "$TESTDIR/big.out" 2>/dev/null
   bytes=$(wc -c < "$TESTDIR/big.out" | tr -d ' ')
   if [ "$bytes" -le 3072 ] && [ "$bytes" -gt 0 ]; then
@@ -278,7 +278,7 @@ else
   # The brief portion is the file past the "### Handoff brief" header: 1024
   # sliced bytes plus the newline the hook appends. Drop `head -c
   # "$MAX_HANDOFF"` from the hook and this reads ~2984 instead.
-  CLAUDE_PROJECT_DIR="$REPO" AGENT_WORKSPACE_ROOT="$WSTINY" AGENT_PROJECT=proj \
+  CLAUDE_PROJECT_DIR="$REPO" SWARMERY_SERVICE_ROOT="$WSTINY/proj/workspace" \
     SWARMERY_PORT="$port" "$HOOK" > "$TESTDIR/tiny.out" 2>/dev/null
   brief_bytes=$(sed -n '/^### Handoff brief/,$p' "$TESTDIR/tiny.out" | tail -n +2 | wc -c | tr -d ' ')
   if [ "$brief_bytes" -ge 1000 ] && [ "$brief_bytes" -le 1060 ]; then

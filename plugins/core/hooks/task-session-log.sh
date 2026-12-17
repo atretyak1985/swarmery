@@ -22,14 +22,10 @@ input=$(cat 2>/dev/null || true)
 session_id=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 [ -n "$session_id" ] || exit 0
 
-# ── Workspace resolution — mirrors agent-work.sh (swarmery model first,
-#    legacy project-local .claude-workspace fallback) ────────────────────
-if [ -n "${AGENT_PROJECT:-}" ]; then
-  ws_root="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}"
-  working_dir="${ws_root}/${AGENT_PROJECT}/workspace/working"
-else
-  working_dir="${CLAUDE_PROJECT_DIR:-$(pwd)}/.claude-workspace/working"
-fi
+# ── Workspace resolution — the same service-root.sh agent-work.sh uses ──
+# shellcheck source=../bin/service-root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh" 2>/dev/null || exit 0
+working_dir="$(swarmery_service_root)/working"
 
 # Task dir: working/YYYY/MM/DD/<slug> derived from the canonical task id
 # (yyyy-mm-dd-slug), with agent-work.sh's find-by-slug fallback for cards

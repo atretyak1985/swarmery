@@ -26,19 +26,17 @@ usage() {
   sed -n '2,/^set -uo/p' "$0" | sed -e 's/^# \{0,1\}//' -e '/^set -uo/d'
 }
 
+# shellcheck source=../plugins/core/bin/service-root.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/plugins/core/bin/service-root.sh"
+
 # Resolution order kept deliberately identical to the hook's guard_log_file():
 # if the two ever disagree, this script silently reports zero hits for a rule
 # that is firing, and the flip decision gets made from an empty table.
 resolve_log() {
   if [ -n "${BASH_SHAPE_GUARD_LOG:-}" ]; then
     printf '%s' "$BASH_SHAPE_GUARD_LOG"
-  elif [ -n "${AGENT_PROJECT:-}" ]; then
-    printf '%s/%s/workspace/metrics/%s' \
-      "${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}" "$AGENT_PROJECT" "$LOG_BASENAME"
-  elif [ -n "${CLAUDE_PROJECT_DIR:-}" ]; then
-    printf '%s/.claude-workspace/metrics/%s' "${CLAUDE_PROJECT_DIR%/}" "$LOG_BASENAME"
   else
-    printf '%s/swarmery-guard/%s' "${TMPDIR:-/tmp}" "$LOG_BASENAME"
+    printf '%s/metrics/%s' "$(swarmery_service_root)" "$LOG_BASENAME"
   fi
 }
 
