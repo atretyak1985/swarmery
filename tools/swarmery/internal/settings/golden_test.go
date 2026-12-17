@@ -145,6 +145,7 @@ var oldFallback = map[string]string{
 	"SWARMERY_PLAIN_MODEL":               plainsum.DefaultModel,                                    // plainsum/runner.go:21
 	"SWARMERY_PLANNING_EFFORT":           planning.DefaultEffort,                                   // planning/runner.go:90
 	"SWARMERY_PLANNING_PERMISSION_MODE":  "dontAsk",                                                // claudeflags/permission.go:132 planner site
+	"SWARMERY_PLANNING_STAGES":           "true",                                                   // SC-3, SC-4: the staged wizard (and its stage prompts) is on by default
 	"SWARMERY_PLANRUN_AGENT":             "tech-lead",                                              // planrun/runner.go:136 fallbackAgent
 	"SWARMERY_PLANRUN_EFFORT":            planrun.DefaultEffort,                                    // planrun/runner.go:115
 	"SWARMERY_PLANRUN_MODEL":             planning.DefaultModel,                                    // planrun/runner.go:127
