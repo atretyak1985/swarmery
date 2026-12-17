@@ -29,10 +29,10 @@ describe('nav model', () => {
   it('defines exactly the eleven places, grouped main / improve / bottom [SC-7]', () => {
     expect(PLACES.map((p) => p.id)).toEqual([
       'today',
-      'needs-you',
-      'sessions',
-      'plans',
       'code',
+      'plans',
+      'sessions',
+      'needs-you',
       'health',
       'learning',
       'knowledge',
@@ -40,10 +40,10 @@ describe('nav model', () => {
       'system',
       'settings',
     ]);
-    expect(placesIn('main').map((p) => p.label)).toEqual(['Today', 'Needs you', 'Sessions', 'Plans', 'Code']);
+    expect(placesIn('main').map((p) => p.label)).toEqual(['Dashboard', 'Code', 'Plans', 'Sessions', 'Needs you']);
     expect(placesIn('improve').map((p) => p.label)).toEqual(['Health', 'Learning', 'Knowledge']);
     expect(placesIn('bottom').map((p) => p.label)).toEqual(['Docs', 'System', 'Settings']);
-    expect(PLACES.filter((p) => p.projectOnly).map((p) => p.id)).toEqual(['plans', 'code', 'knowledge']);
+    expect(PLACES.filter((p) => p.projectOnly).map((p) => p.id)).toEqual(['code', 'plans', 'knowledge']);
   });
 
   it('builds hrefs per scope', () => {

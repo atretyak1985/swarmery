@@ -1704,6 +1704,10 @@ msgstr "темна"
 msgid "Dark"
 msgstr "Темна"
 
+#: src/lib/nav.ts
+msgid "Dashboard"
+msgstr "Дашборд"
+
 #: src/components/DashboardLockedBanner.tsx
 msgid "dashboard locked"
 msgstr "дашборд заблоковано"
@@ -5251,10 +5255,6 @@ msgstr "до {0}"
 #: src/workspace/boardModel.ts
 msgid "today"
 msgstr "сьогодні"
-
-#: src/lib/nav.ts
-msgid "Today"
-msgstr "Сьогодні"
 
 #: src/lib/sessionsView.ts
 msgid "today · {name}"
