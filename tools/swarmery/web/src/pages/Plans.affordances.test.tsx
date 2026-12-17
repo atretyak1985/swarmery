@@ -378,33 +378,18 @@ describe('SC-9 — every selection is a real anchor with its canonical href', ()
     expect(screen.getByRole('button', { name: '+ new' })).toBeTruthy();
   });
 
-  it('the plan id is copied from the header, and copying navigates nowhere', async () => {
-    const realClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    try {
-      const r = mount(`${BASE}/${B.externalId}?scope=swarmery`);
-      await waitFor(() => {
-        expect(listItem('Beta').getAttribute('aria-current')).toBe('true');
-      });
-      const link = listItem('Alpha');
-      const chip = screen.getByRole('button', { name: `copy id: ${B.externalId}` });
-      // A row is one link with nothing interactive inside it.
-      expect(link.querySelector('button')).toBeNull();
+  it('a list row is one link with nothing interactive inside it, and the header carries no id chip', async () => {
+    const r = mount(`${BASE}/${B.externalId}?scope=swarmery`);
+    await waitFor(() => {
+      expect(listItem('Beta').getAttribute('aria-current')).toBe('true');
+    });
+    const link = listItem('Alpha');
+    expect(link.querySelector('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: `copy id: ${B.externalId}` })).toBeNull();
 
-      await act(async () => {
-        fireEvent.click(chip);
-      });
-      expect(writeText).toHaveBeenCalledWith(B.externalId);
-      expect(at(r)).toBe(`${BASE}/${B.externalId}?scope=swarmery`);
-
-      fireEvent.click(link);
-      await settled(r, `${BASE}/${A.externalId}?scope=swarmery`);
-      expect(r.state.historyAction).toBe('PUSH');
-    } finally {
-      if (realClipboard) Object.defineProperty(navigator, 'clipboard', realClipboard);
-      else Reflect.deleteProperty(navigator, 'clipboard');
-    }
+    fireEvent.click(link);
+    await settled(r, `${BASE}/${A.externalId}?scope=swarmery`);
+    expect(r.state.historyAction).toBe('PUSH');
   });
 
   it('PhasePanel tabs link to their panel URLs', async () => {

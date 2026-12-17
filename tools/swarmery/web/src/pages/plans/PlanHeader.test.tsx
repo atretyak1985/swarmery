@@ -119,7 +119,10 @@ beforeEach(() => {
   fetchPlanDoc.mockReset();
   fetchPlanDoc.mockResolvedValue({ path: 'README.md', content: '## Objective\n\nProtect the API. Then more.\n' });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 describe('PlanHeader', () => {
   it('shows the goal from the README, what was spent, and no forecast', async () => {
@@ -330,15 +333,35 @@ describe('PlanHeader', () => {
     expect(page).not.toHaveBeenCalled();
   });
 
-  it('opens README, spec and the summary of a finished plan', () => {
+  it('opens the plan from its title, spec and the summary of a finished plan', () => {
     const { onOpenPlan } = mount(epic(), { complete: true });
     expect(screen.queryByRole('button', { name: '▶ run plan' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '❐ README' }));
+    expect(screen.queryByRole('button', { name: /README/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Rate limiter for public API' }));
     expect(onOpenPlan).toHaveBeenLastCalledWith('plan');
     fireEvent.click(screen.getByRole('button', { name: 'spec 20/20' }));
     expect(onOpenPlan).toHaveBeenLastCalledWith('spec');
     fireEvent.click(screen.getByRole('button', { name: '✓ summary' }));
     expect(onOpenPlan).toHaveBeenLastCalledWith('summary');
+  });
+
+  it('folds down to the title, actions and phase bar, and remembers it', async () => {
+    mount(epic({ phases: [manual, idle] }));
+    expect(await screen.findByText('Protect the API.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'collapse plan header' }));
+    expect(screen.queryByText('Protect the API.')).toBeNull();
+    expect(screen.queryByText(/criteria/)).toBeNull();
+    expect(screen.getByText('Rate limiter for public API')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^phase 1 ·/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'plan actions' })).toBeTruthy();
+    cleanup();
+
+    // A later visit opens folded, and unfolds back to everything.
+    mount(epic({ phases: [manual, idle] }));
+    expect(screen.queryByText(/criteria/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'expand plan header' }));
+    expect(screen.getByText(/criteria/)).toBeTruthy();
+    expect(await screen.findByText('Protect the API.')).toBeTruthy();
   });
 
   it('links a staged revision from the state line', () => {
