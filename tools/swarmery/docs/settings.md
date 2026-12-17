@@ -41,7 +41,7 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_MICRO_PLANS` | daemon | bool | `on` | live | yes | Whether dispatched board cards materialize a micro-plan dir and doc in the workspace; 0/false/off/no restores the pre-micro-plan behaviour. |
 | `SWARMERY_PHASERUN_TIMEOUT` | daemon | duration | `4h` | live | yes | Wall-clock bound on one phase run, as a Go duration; an invalid value falls back to the default. |
 | `SWARMERY_PHASE_DOC` | child | string | — | live | no | Workspace-relative path of the phase doc a phase run was lent, set on the spawned claude process so the core plugin's phase-guard hook scopes its checks to that one doc; empty when the run has no lent doc. |
-| `SWARMERY_PLANNING_STAGES` | daemon | bool | `off` | live | yes | Makes the planning wizard write the plan in three reviewed stages (spec, plan, phases), stopping after each for the operator to approve or return it; off keeps the one-shot plan. |
+| `SWARMERY_PLANNING_STAGES` | daemon | bool | `true` | live | yes | Makes the planning wizard write the plan in three reviewed stages (spec, plan, phases), stopping after each for the operator to approve or return it; off keeps the one-shot plan. |
 | `SWARMERY_PLANRUN_AGENT` | daemon | string | `tech-lead` | live | yes | Agent passed as --agent to plan runs whose caller names none. |
 | `SWARMERY_PLANRUN_TIMEOUT` | daemon | duration | `8h` | live | yes | Wall-clock bound on one plan run, as a Go duration; an invalid value falls back to the default. |
 | `SWARMERY_PREFLIGHT_PING` | daemon | bool | `on` | live | yes | Whether the run-admission account pre-flight also runs the minimal `claude -p` ping after `claude auth status`; off skips the ping. |

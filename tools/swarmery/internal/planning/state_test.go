@@ -347,6 +347,7 @@ func TestRefine_HappyPath(t *testing.T) {
 }
 
 func TestProceed_ThenPlanSaved(t *testing.T) {
+	t.Setenv(tStagesSetting, "off") // the one-shot path; staged is the default
 	db := testDB(t)
 	s, uuid := answeredFixture(t, db)
 

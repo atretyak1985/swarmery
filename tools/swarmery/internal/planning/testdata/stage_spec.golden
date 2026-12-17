@@ -1,0 +1,32 @@
+PROCEED — write stage "spec" of the plan now, and ONLY this stage.
+Plan dir: create it per PHASE B of your instructions.
+Files of this stage: research.md, spec.md, checklists/requirements.md
+
+research.md — what you learned before deciding:
+- `## Findings` — facts about the repository, each with the path it comes from.
+- One `## Decision D-n — <title>` block per interview decision, numbered like the README's `## Decisions`, with the lines `**Decision:**` (what was chosen), `**Rationale:**` (why) and `**Alternatives considered:**` (every rejected option, and why it lost).
+- `## Resolved unknowns` — each question the research answered, with its answer.
+- `## Not verified` — what you could not check, and what would check it.
+spec.md — the WHAT/WHY, with no implementation detail:
+- `## Problem`
+- `## User stories` — one `### US-n (P1) — <title>` per story (priority P1, P2, P3, …), each with an `**Independent test:**` line and its scenarios written as given / when / then, in the operator's language.
+- `## Requirements` — `- **FR-n** — <requirement>`, each one testable.
+- `## Non-goals`
+- `## Acceptance criteria` — `- [ ] **SC-n** — <criterion> (FR-n[, FR-m])`: stable SC ids, one measurable behavior each, naming the requirements it proves.
+  FR-n is a requirement; SC-n is a criterion — the phases cover SC ids and the tests trace them. The technical plan stays out of spec.md: it goes in README.md at the plan stage.
+checklists/requirements.md — the spec's self-check, one checkbox per check:
+- `- [ ] spec.md holds no implementation detail`
+- `- [ ] every FR-n is testable`
+- `- [ ] every SC-n is measurable and names its FR-n`
+- `- [ ] every user story is testable on its own`
+- `- [ ] no NEEDS CLARIFICATION marker is left`
+  Tick a box only for a check you actually made; leave the others open.
+
+The interview's decisions, as recorded — each one gets its `## Decision D-n — <title>` block in research.md now, and at the plan stage README.md carries these lines VERBATIM as its `## Decisions` section:
+
+- **D-1** (cheap, decided) — Which store? → SQLite (reason: a config value)
+- **D-2** (expensive, undecided) — Which wire format? → undecided (reason: a public contract)
+
+Then STOP: the operator reviews this stage before the next one starts.
+End your reply with exactly this line:
+STAGE SAVED: spec <absolute plan dir>

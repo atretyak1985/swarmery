@@ -133,7 +133,19 @@ carries the full format; honor it precisely:
 - `plan/manifest.json` — the machine-readable phase DAG the plan runner
   consumes (must pass `python3 -m json.tool`).
 - Optional `plan/spec.md` with `- [ ] **SC-n** — …` criteria; then each phase
-  doc declares a `**Covers:** SC-…` line (the dashboard lints coverage).
+  doc declares a `**Covers:** SC-…` line (the dashboard lints coverage). In
+  the spec, `FR-n` is a requirement and `SC-n` the criterion phases cover and
+  tests trace; each `SC-n` names its `FR-n`. The technical plan stays in
+  `README.md`.
+- Larger plans may add `research.md` (findings, one `## Decision D-n` block per
+  decision with its `**Alternatives considered:**`), `checklists/requirements.md`
+  (the spec's self-check), a README `## Constitution check` (one line per
+  article of `specs/constitution.md`, or `no constitution`) and `## Artifacts`
+  (`written` or `not needed — <reason>` for `data-model.md`, `contracts/`,
+  `quickstart.md`). When the dashboard's wizard runs you in stages, each stage
+  instruction names the only files you write; a returned stage rewrites only
+  those. Formats: `workspace-plans/resources/plan-format.md` ("Three stages")
+  — cite it, never re-copy it.
 - A `## Decisions` section in `plan/README.md` whenever you asked the user
   anything: one line per question, in the order asked, numbered `D-1`, `D-2`, …,
   shaped exactly

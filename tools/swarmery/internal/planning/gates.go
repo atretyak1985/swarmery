@@ -1,6 +1,6 @@
 package planning
 
-// Staged wizard (SWARMERY_PLANNING_STAGES, off by default). With the setting on,
+// Staged wizard (SWARMERY_PLANNING_STAGES, on by default). With the setting on,
 // PROCEED does not write the whole plan in one turn: the planner writes it in
 // three stages — spec, plan, phases — and stops after each one in
 // awaiting_review until the operator approves it (the next stage starts) or
@@ -17,7 +17,8 @@ package planning
 //
 // A row with stage '' is the one-shot wizard and never enters this file's
 // paths, so with the setting off the PROCEED → PLAN SAVED → done path is
-// unchanged.
+// unchanged. The stage instructions themselves (what each stage writes) are
+// BuildStageMessage / BuildStageReturnMessage in prompt.go.
 
 import (
 	"database/sql"
@@ -70,7 +71,7 @@ const stageSavedMarker = "STAGE SAVED:"
 const stagesEnv = "SWARMERY_PLANNING_STAGES"
 
 // StagesEnabled reports whether SWARMERY_PLANNING_STAGES is on, through the
-// settings resolver (stored → env → the registry default, off). Read per
+// settings resolver (stored → env → the registry default, on). Read per
 // PROCEED, so a change applies to the next wizard that proceeds.
 func StagesEnabled() bool {
 	return settings.Bool(stagesEnv)

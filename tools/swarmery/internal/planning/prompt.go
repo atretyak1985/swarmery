@@ -45,10 +45,73 @@ const effortRule = "Every phase doc's header block must carry an `**Effort:**` l
 // both wizard templates, like phaseAProtocol, so the two cannot drift.
 const blastRadiusStep = `Before writing a phase doc's ` + "`## Risks`" + ` section (after ` + "`## Acceptance Criteria`" + `), compute its blast radius — who calls what the phase changes — per the core workspace-plans skill's ` + "`resources/blast-radius.md`" + `. For the top-level symbols the phase changes in each file of its Forecast files (a file it creates has no callers yet), run from the target repo: ` + "`graft callers \"<sym>\" --depth 2`" + ` when <repo>/graft/.graph/wiring.json exists, else ` + "`graphify query \"what depends on <sym>?\"`" + ` when <repo>/graphify-out/graph.json exists; ALWAYS the sweep ` + "`rg -n --no-heading -w \"<sym>\" --type go --type ts <repo>`" + ` (for a Go function, the qualified ` + "`<pkg>.<Sym>(`" + ` across the repo plus the bare ` + "`<Sym>(`" + ` inside its own package, where its tests call it); and Serena's find_referencing_symbols when lsp-pack is enabled in the project's .claude/settings.json and its tools are in your session. Never build or refresh an index for this. Write the result as the section's first bullet: ` + "`Blast radius: <N> callers in <pkgs> — <file:line, …> (sources: …)`" + ` — at most 20 callers listed, otherwise the count and the packages; when the chain cannot run, ` + "`Blast radius: not computed — <reason>`" + `.`
 
+// The PHASE B rules, one constant each, so the one-shot template and the staged
+// wizard's stage messages (BuildStageMessage) state them in the same words and
+// cannot drift: the phases stage carries the phase-doc rules, the plan stage the
+// README ones. Concatenated into promptTemplate they render the one-shot prompt
+// byte for byte (the recorded golden, goldenPlanPrompt).
+const (
+	sizingRule   = "Stop asking questions. Plan with the @planner approach (core's consolidated planning agent): size the phase count to the scope — 1-3 phases for < ~1 week of work, a fuller multi-phase DAG for larger efforts."
+	locationRule = `Write the plan to the PRIVATE WORKSPACE, never into a code repo. The task dir MUST match this exact shape — the dashboard's epic scanner walks ONLY workspace/{working,archive}/<YYYY>/<MM>/<DD>/<slug>/, so a plan saved anywhere else silently never appears on the Plans page:
+  {{.WorkspaceRoot}}/<project>/workspace/working/<YYYY>/<MM>/<DD>/<slug>/plan/README.md
+  where the root above is the one THIS daemon scans — use it verbatim, never a path you inferred from documentation or $HOME — <project> is the workspace dir for this repo (list the root to confirm which one), <YYYY>/<MM>/<DD> is today's date as three separate directories, and <slug> is a lowercase kebab slug WITHOUT a date prefix. NEVER save under workspace/plans/ — that tree is frozen history, even if the directory exists on disk.`
+	completionReportStub   = "an empty `## Completion Report` stub for the executor to fill at phase end (the dashboard renders exactly that section as the phase's summary, so a doc without the stub leaves the operator with \"no summary of the work written\")"
+	coversRule             = "Every phase doc's header block must carry a `**Covers:** SC-…` line naming the spec criteria that phase delivers; every SC id must be covered by at least one phase, and no phase may cover an id the spec does not declare."
+	scTagRule              = "A phase's first-commit tests carry the `SC-n` ids they prove — in a comment or in the test name (`// SC-3`, `it('SC-3 …')`) — and its copy-paste agent prompt says so; the dashboard traces each criterion to those tagged tests (verified / partial / no coverage)."
+	forecastRule           = "Give every phase doc a `## Forecast` section just before `## Completion Report`, holding one `kind: prior` yaml block in the shape documented in the core workspace-plans skill's `resources/plan-format.md` (areas is the only required key). It is a prediction, not a limit: do whatever the phase actually needs."
+	decisionsRule          = "Write a `## Decisions` section into plan/README.md: one line per interview question, in interview order, numbered D-1, D-2, … by the question's position in the interview, shaped exactly `- **D-n** (<cheap|expensive>, <decided|recommended|undecided>) — <question> → <answer> (reason: <costReason>)`. An answered question is decided with the operator's answer; a skipped cheap one is recommended, its answer the recommended option followed by `(без відповіді, рекомендований)`; a skipped expensive one is undecided, its answer the word `undecided`. When the PROCEED message lists the decisions, copy those lines VERBATIM — they are what the dashboard recorded, including any cost the operator changed."
+	dependsOnDecisionsRule = "Every phase doc whose work depends on a decision carries a `**Depends on decisions:** D-n, …` line in its header block (ALWAYS for a phase that would build on an undecided one) — the dashboard refuses to start that phase while a listed decision is undecided and expensive to change."
+	plainWordsTail         = "saying in 3–6 jargon-free sentences, in the operator's language, what the plan or phase is for, what will be different once it is done and what it closes; no file paths, code, function names or SC ids (the dashboard shows it verbatim on its \"In plain words\" tab)."
+	plainWordsRule         = "Open the README and every phase doc with an `## In plain words` section — directly under the H1 in README.md, and after the header rows (before `## Goal`) in every phase doc — " + plainWordsTail
+	outOfScopeRule         = "Give every phase doc an `## Out of scope` section right after `## Goal`: what the phase must not touch, one line each. The run prompt hands it to the executor to re-read before every commit."
+	criterionRule          = "Every acceptance criterion names its check: a command, a file, a number or an exact string. A criterion like \"works correctly\" with nothing that can fail is linted `criterion_vague`."
+	noImplementRule        = "Do NOT implement anything and do NOT create git branches — planning only."
+	writeToolRule          = "Create every plan file with the Write tool (it creates the missing directories; there is no mkdir in this run). Writes are allowed ONLY under the workspace root above; a write anywhere else, the project repo included, is denied."
+)
+
+// oneShotPhaseB is the PHASE B of a wizard that writes the whole plan in the
+// PROCEED turn (SWARMERY_PLANNING_STAGES off).
+const oneShotPhaseB = `PHASE B — PLAN (only after the operator sends the PROCEED instruction):
+- ` + sizingRule + `
+- ` + locationRule + `
+- Plan contents per the workspace convention (CLAUDE.md section 11 / core pack): plan/README.md (objective, real file paths, phase sequencing table, risks, Definition of Done) plus phase-N docs, each with a self-contained copy-paste agent prompt, measurable acceptance criteria, and — as the doc's LAST section — ` + completionReportStub + `. Honor every decision and the final running plan from the interview.
+- Before the phase docs, write plan/spec.md — the WHAT/WHY: a short problem statement, user stories, and an "## Acceptance criteria" section whose items are checkboxes shaped exactly ` + "`- [ ] **SC-1** — <criterion>`" + ` (stable SC-n ids, one behavior each).
+- ` + coversRule + `
+- ` + scTagRule + `
+- ` + effortRule + `
+- {{.QualityRow}}
+- ` + forecastRule + `
+- ` + blastRadiusStep + `
+- ` + decisionsRule + `
+- ` + dependsOnDecisionsRule + `
+- ` + plainWordsRule + `
+- ` + outOfScopeRule + `
+- ` + criterionRule + `
+- ` + noImplementRule + `
+- ` + writeToolRule + `
+- Finish your FINAL message with this exact line on its own:
+  PLAN SAVED: <absolute path to the plan dir>`
+
+// stagedPhaseB is the PHASE B of a staged wizard (SWARMERY_PLANNING_STAGES on):
+// the rules every stage shares — where the plan goes, how to write files, the
+// project's phase-doc rules (quality row; the appended TEST-FIRST PHASES) — and
+// the promise that each stage arrives as its own instruction
+// (BuildStageMessage), which carries that stage's content contract.
+const stagedPhaseB = `PHASE B — STAGED PLAN (only after the operator sends the PROCEED instruction):
+- ` + sizingRule + `
+- ` + locationRule + `
+- The plan is written in three stages the operator reviews one by one: spec (research.md, spec.md, checklists/requirements.md), plan (README.md and the artifacts it needs) and phases (the phase docs and manifest.json). After PROCEED you receive the instruction for ONE stage: write only the files of that stage, end your reply with the line it names, and stop — the next stage starts only when the operator approves this one. A stage the operator returns comes back with their remark: rewrite only that stage's files around it.
+- If a PROCEED instruction names no stage, it asks for the whole plan in one turn: write the three stages in order, as the core workspace-plans skill's ` + "`resources/plan-format.md`" + ` describes them ("Three stages"), and finish with the line ` + "`PLAN SAVED: <absolute path to the plan dir>`" + `.
+- Honor every decision and the final running plan from the interview in every stage.
+- For the phase docs (stage phases): {{.QualityRow}}
+- ` + noImplementRule + `
+- ` + writeToolRule
+
 // promptTemplate is the Interactive Planning v2 wizard prompt.  It instructs
 // the agent to research the repo first, then run PHASE A (structured interview
 // — one JSON question per turn) until it receives the PROCEED instruction,
-// and only then write the plan to the private workspace (PHASE B).
+// and only then write the plan to the private workspace (PHASE B: the whole
+// plan in one turn, or — Stages — one reviewed stage per instruction).
 //
 // text/template so {{.Idea}} interpolates without any prompt-side format bug.
 var promptTemplate = template.Must(template.New("planner").Parse(
@@ -58,28 +121,7 @@ var promptTemplate = template.Must(template.New("planner").Parse(
 
 {{.QualityRule}}
 
-PHASE B — PLAN (only after the operator sends the PROCEED instruction):
-- Stop asking questions. Plan with the @planner approach (core's consolidated planning agent): size the phase count to the scope — 1-3 phases for < ~1 week of work, a fuller multi-phase DAG for larger efforts.
-- Write the plan to the PRIVATE WORKSPACE, never into a code repo. The task dir MUST match this exact shape — the dashboard's epic scanner walks ONLY workspace/{working,archive}/<YYYY>/<MM>/<DD>/<slug>/, so a plan saved anywhere else silently never appears on the Plans page:
-  {{.WorkspaceRoot}}/<project>/workspace/working/<YYYY>/<MM>/<DD>/<slug>/plan/README.md
-  where the root above is the one THIS daemon scans — use it verbatim, never a path you inferred from documentation or $HOME — <project> is the workspace dir for this repo (list the root to confirm which one), <YYYY>/<MM>/<DD> is today's date as three separate directories, and <slug> is a lowercase kebab slug WITHOUT a date prefix. NEVER save under workspace/plans/ — that tree is frozen history, even if the directory exists on disk.
-- Plan contents per the workspace convention (CLAUDE.md section 11 / core pack): plan/README.md (objective, real file paths, phase sequencing table, risks, Definition of Done) plus phase-N docs, each with a self-contained copy-paste agent prompt, measurable acceptance criteria, and — as the doc's LAST section — an empty ` + "`## Completion Report`" + ` stub for the executor to fill at phase end (the dashboard renders exactly that section as the phase's summary, so a doc without the stub leaves the operator with "no summary of the work written"). Honor every decision and the final running plan from the interview.
-- Before the phase docs, write plan/spec.md — the WHAT/WHY: a short problem statement, user stories, and an "## Acceptance criteria" section whose items are checkboxes shaped exactly ` + "`- [ ] **SC-1** — <criterion>`" + ` (stable SC-n ids, one behavior each).
-- Every phase doc's header block must carry a ` + "`**Covers:** SC-…`" + ` line naming the spec criteria that phase delivers; every SC id must be covered by at least one phase, and no phase may cover an id the spec does not declare.
-- A phase's first-commit tests carry the ` + "`SC-n`" + ` ids they prove — in a comment or in the test name (` + "`// SC-3`" + `, ` + "`it('SC-3 …')`" + `) — and its copy-paste agent prompt says so; the dashboard traces each criterion to those tagged tests (verified / partial / no coverage).
-- ` + effortRule + `
-- {{.QualityRow}}
-- Give every phase doc a ` + "`## Forecast`" + ` section just before ` + "`## Completion Report`" + `, holding one ` + "`kind: prior`" + ` yaml block in the shape documented in the core workspace-plans skill's ` + "`resources/plan-format.md`" + ` (areas is the only required key). It is a prediction, not a limit: do whatever the phase actually needs.
-- ` + blastRadiusStep + `
-- Write a ` + "`## Decisions`" + ` section into plan/README.md: one line per interview question, in interview order, numbered D-1, D-2, … by the question's position in the interview, shaped exactly ` + "`- **D-n** (<cheap|expensive>, <decided|recommended|undecided>) — <question> → <answer> (reason: <costReason>)`" + `. An answered question is decided with the operator's answer; a skipped cheap one is recommended, its answer the recommended option followed by ` + "`(без відповіді, рекомендований)`" + `; a skipped expensive one is undecided, its answer the word ` + "`undecided`" + `. When the PROCEED message lists the decisions, copy those lines VERBATIM — they are what the dashboard recorded, including any cost the operator changed.
-- Every phase doc whose work depends on a decision carries a ` + "`**Depends on decisions:** D-n, …`" + ` line in its header block (ALWAYS for a phase that would build on an undecided one) — the dashboard refuses to start that phase while a listed decision is undecided and expensive to change.
-- Open the README and every phase doc with an ` + "`## In plain words`" + ` section — directly under the H1 in README.md, and after the header rows (before ` + "`## Goal`" + `) in every phase doc — saying in 3–6 jargon-free sentences, in the operator's language, what the plan or phase is for, what will be different once it is done and what it closes; no file paths, code, function names or SC ids (the dashboard shows it verbatim on its "In plain words" tab).
-- Give every phase doc an ` + "`## Out of scope`" + ` section right after ` + "`## Goal`" + `: what the phase must not touch, one line each. The run prompt hands it to the executor to re-read before every commit.
-- Every acceptance criterion names its check: a command, a file, a number or an exact string. A criterion like "works correctly" with nothing that can fail is linted ` + "`criterion_vague`" + `.
-- Do NOT implement anything and do NOT create git branches — planning only.
-- Create every plan file with the Write tool (it creates the missing directories; there is no mkdir in this run). Writes are allowed ONLY under the workspace root above; a write anywhere else, the project repo included, is denied.
-- Finish your FINAL message with this exact line on its own:
-  PLAN SAVED: <absolute path to the plan dir>
+{{if .Stages}}` + stagedPhaseB + `{{else}}` + oneShotPhaseB + `{{end}}
 
 The user's idea:
 {{.Idea}}`))
@@ -195,6 +237,11 @@ type PromptOptions struct {
 	// zero value is the no-block case: BuildPrompt's prompt.
 	Quality    quality.Level
 	QualitySet bool
+	// Stages: the wizard writes the plan in three reviewed stages
+	// (SWARMERY_PLANNING_STAGES, gates.go). PHASE B then only announces the
+	// stage instructions (BuildStageMessage) instead of carrying the whole
+	// plan's rules; false renders the one-shot prompt unchanged.
+	Stages bool
 }
 
 // tddPlannerRule is the paragraph a plan-mode prompt gains when the project
@@ -216,11 +263,15 @@ func BuildPromptWith(idea, workspaceRoot string, opts PromptOptions) string {
 	}
 	var b strings.Builder
 	rule, row := qualityPrompt(opts.Quality, opts.QualitySet)
-	_ = promptTemplate.Execute(&b, struct{ Idea, WorkspaceRoot, QualityRule, QualityRow string }{
+	_ = promptTemplate.Execute(&b, struct {
+		Idea, WorkspaceRoot, QualityRule, QualityRow string
+		Stages                                       bool
+	}{
 		Idea:          strings.TrimSpace(idea),
 		WorkspaceRoot: root,
 		QualityRule:   rule,
 		QualityRow:    row,
+		Stages:        opts.Stages,
 	})
 	if opts.TDDSuites {
 		b.WriteString(tddPlannerRule)
@@ -301,6 +352,88 @@ var stageFiles = map[Stage][]string{
 	StagePhases: {"phase-N-*.md", "manifest.json"},
 }
 
+// phasesReadmeRule is the one README.md edit the phases stage may make: the
+// plan stage owns the rest of the README, and a phases run (or a returned one)
+// that rewrote it would undo what the operator approved.
+const phasesReadmeRule = "In README.md change ONLY the `| # | Phase | Doc | Depends on |` sequencing table, so its Doc cells name the phase docs this stage writes."
+
+// specStageBody is the content contract of the spec stage: research.md (what
+// the interview learned, with the rejected alternatives), spec.md (US / FR /
+// SC) and the spec's self-check checklist.
+const specStageBody = `research.md — what you learned before deciding:
+- ` + "`## Findings`" + ` — facts about the repository, each with the path it comes from.
+- One ` + "`## Decision D-n — <title>`" + ` block per interview decision, numbered like the README's ` + "`## Decisions`" + `, with the lines ` + "`**Decision:**`" + ` (what was chosen), ` + "`**Rationale:**`" + ` (why) and ` + "`**Alternatives considered:**`" + ` (every rejected option, and why it lost).
+- ` + "`## Resolved unknowns`" + ` — each question the research answered, with its answer.
+- ` + "`## Not verified`" + ` — what you could not check, and what would check it.
+spec.md — the WHAT/WHY, with no implementation detail:
+- ` + "`## Problem`" + `
+- ` + "`## User stories`" + ` — one ` + "`### US-n (P1) — <title>`" + ` per story (priority P1, P2, P3, …), each with an ` + "`**Independent test:**`" + ` line and its scenarios written as given / when / then, in the operator's language.
+- ` + "`## Requirements`" + ` — ` + "`- **FR-n** — <requirement>`" + `, each one testable.
+- ` + "`## Non-goals`" + `
+- ` + "`## Acceptance criteria`" + ` — ` + "`- [ ] **SC-n** — <criterion> (FR-n[, FR-m])`" + `: stable SC ids, one measurable behavior each, naming the requirements it proves.
+  FR-n is a requirement; SC-n is a criterion — the phases cover SC ids and the tests trace them. The technical plan stays out of spec.md: it goes in README.md at the plan stage.
+checklists/requirements.md — the spec's self-check, one checkbox per check:
+- ` + "`- [ ] spec.md holds no implementation detail`" + `
+- ` + "`- [ ] every FR-n is testable`" + `
+- ` + "`- [ ] every SC-n is measurable and names its FR-n`" + `
+- ` + "`- [ ] every user story is testable on its own`" + `
+- ` + "`- [ ] no NEEDS CLARIFICATION marker is left`" + `
+  Tick a box only for a check you actually made; leave the others open.
+`
+
+// planStageBody is the content contract of the plan stage: the README in the
+// shape PHASE B always gave it, plus the constitution check and the artifacts
+// list, and the three optional artifacts.
+const planStageBody = `README.md — the technical plan, in the shape PHASE B's README always had: objective, architecture decisions with real file paths, risks, Definition of Done and the ` + "`| # | Phase | Doc | Depends on |`" + ` sequencing table (its Doc cells name the phase docs the phases stage will write).
+- Open it with an ` + "`## In plain words`" + ` section directly under the H1, ` + plainWordsTail + `
+- ` + decisionsRule + `
+- ` + "`## Constitution check`" + ` — when specs/constitution.md exists in the project repo, read it and write one line per article: ` + "`- <article> — дотримано`" + ` or ` + "`- <article> — відхилення — <обґрунтування>`" + `. When the file does not exist, the section is the single line ` + "`no constitution`" + `.
+- ` + "`## Artifacts`" + ` — one line for each of data-model.md, contracts/ and quickstart.md: ` + "`- data-model.md — written`" + ` or ` + "`- data-model.md — not needed — <reason>`" + `.
+data-model.md — the entities, their fields, the relations between them and their state transitions.
+contracts/<name>.md — one file per external interface: a route, a schema, a file format.
+quickstart.md — the steps that check the result by hand.
+Write an artifact only when the plan needs it; its ` + "`## Artifacts`" + ` line says which. Do not write spec.md, research.md or any phase doc in this stage.
+`
+
+// phasesStageBody is the content contract of the phases stage: the phase docs
+// and manifest.json, by every phase-doc rule the one-shot PHASE B carries (the
+// same constants), plus the project's rules from the initial prompt.
+const phasesStageBody = `The phase docs (` + "`phase-N-<slug>.md`" + `) and manifest.json, by the rules PHASE B always had — the phase-doc layout of the core workspace-plans skill's ` + "`resources/plan-format.md`" + ` (header rows, ` + "`## Risks`" + `, ` + "`## Guard`" + `), and:
+- Every phase doc has a self-contained copy-paste agent prompt, measurable acceptance criteria and, as the doc's LAST section, ` + completionReportStub + `.
+- ` + coversRule + `
+- ` + scTagRule + `
+- ` + effortRule + `
+- The project's phase-doc rules from your initial instructions — the quality level and, when they are there, TEST-FIRST PHASES — apply to every phase doc.
+- ` + forecastRule + `
+- ` + blastRadiusStep + `
+- ` + dependsOnDecisionsRule + `
+- Open every phase doc with an ` + "`## In plain words`" + ` section after the header rows (before ` + "`## Goal`" + `), ` + plainWordsTail + `
+- ` + outOfScopeRule + `
+- ` + criterionRule + `
+- manifest.json mirrors the README's sequencing table, per ` + "`resources/plan-format.md`" + `.
+- ` + phasesReadmeRule + ` Leave spec.md, research.md, checklists/ and the plan stage's artifacts as they are.
+`
+
+// stageBodies maps a stage to its content contract.
+var stageBodies = map[Stage]string{
+	StageSpec:   specStageBody,
+	StagePlan:   planStageBody,
+	StagePhases: phasesStageBody,
+}
+
+// stageDecisionsIntro says what the recorded decision lines are for in stage:
+// the spec stage turns each into a research.md block (and the README copies
+// them at the plan stage); the plan stage copies them into the README.
+func stageDecisionsIntro(stage Stage) string {
+	switch stage {
+	case StageSpec:
+		return "The interview's decisions, as recorded — each one gets its `## Decision D-n — <title>` block in research.md now, and at the plan stage README.md carries these lines VERBATIM as its `## Decisions` section:"
+	case StagePhases:
+		return "The interview's decisions, as recorded — the README's `## Decisions` section; cite them in `**Depends on decisions:**`:"
+	}
+	return "The interview's decisions, as recorded — write these lines VERBATIM as the README's `## Decisions` section:"
+}
+
 // stageDoneLine is the completion line a stage must end its reply with: the
 // last stage reuses the one-shot "PLAN SAVED:" sentinel, the others name their
 // stage after "STAGE SAVED:".
@@ -316,10 +449,10 @@ func stageDoneLine(stage Stage, dir string) string {
 
 // BuildStageMessage renders the resume message that starts one stage of a
 // staged wizard (gates.go): the stage, the plan dir ("" before the spec stage
-// has minted it), the files the stage writes and the line that closes it. The
-// planner must stop after this stage — the operator reviews it before the next
-// one starts. decisionLines are BuildProceedMessage's, passed when the stage
-// starts from PROCEED.
+// has minted it), the files the stage writes, the stage's content contract and
+// the line that closes it. The planner must stop after this stage — the
+// operator reviews it before the next one starts. decisionLines are
+// BuildProceedMessage's, passed when the stage starts from PROCEED.
 func BuildStageMessage(stage Stage, planDir string, decisionLines ...string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "PROCEED — write stage %q of the plan now, and ONLY this stage.\n", string(stage))
@@ -328,26 +461,37 @@ func BuildStageMessage(stage Stage, planDir string, decisionLines ...string) str
 	} else {
 		fmt.Fprintf(&b, "Plan dir: %s\n", planDir)
 	}
-	fmt.Fprintf(&b, "Files of this stage: %s\n", strings.Join(stageFiles[stage], ", "))
-	b.WriteString("Then STOP: the operator reviews this stage before the next one starts.\n")
-	fmt.Fprintf(&b, "End your reply with exactly this line:\n%s", stageDoneLine(stage, planDir))
+	fmt.Fprintf(&b, "Files of this stage: %s\n\n", strings.Join(stageFiles[stage], ", "))
+	b.WriteString(stageBodies[stage])
 	if len(decisionLines) > 0 {
-		b.WriteString("\n\nThe interview's decisions, as recorded — write these lines VERBATIM as the README's `## Decisions` section:\n\n")
+		b.WriteString("\n" + stageDecisionsIntro(stage) + "\n\n")
 		b.WriteString(strings.Join(decisionLines, "\n"))
+		b.WriteString("\n")
 	}
+	b.WriteString("\nThen STOP: the operator reviews this stage before the next one starts.\n")
+	fmt.Fprintf(&b, "End your reply with exactly this line:\n%s", stageDoneLine(stage, planDir))
 	return b.String()
 }
 
 // BuildStageReturnMessage renders the resume message that sends a stage back:
-// the operator's remark verbatim in a fenced block, and the instruction to
-// rewrite THE SAME stage around it and stop again.
+// the operator's remark verbatim in a fenced block, the files of THE SAME stage
+// as the only ones to rewrite, and the rule for a remark that reaches into an
+// earlier stage — change nothing, explain, and close the stage again.
 func BuildStageReturnMessage(stage Stage, planDir, remark string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "RETURNED — the operator sent stage %q back with this remark:\n\n```\n%s\n```\n\n", string(stage), remark)
 	if planDir != "" {
 		fmt.Fprintf(&b, "Plan dir: %s\n", planDir)
 	}
-	fmt.Fprintf(&b, "Rewrite stage %q around the remark — its files only: %s\n", string(stage), strings.Join(stageFiles[stage], ", "))
+	fmt.Fprintf(&b, "Rewrite stage %q around the remark. Files of this stage — rewrite only these files:\n", string(stage))
+	for _, f := range stageFiles[stage] {
+		fmt.Fprintf(&b, "- %s\n", f)
+	}
+	if stage == StagePhases {
+		b.WriteString(phasesReadmeRule + "\n")
+	}
+	b.WriteString("Keep the stage's content rules from its instruction.\n")
+	b.WriteString("If the remark can only be met by changing a file of an earlier stage, change nothing: say so in your reply, explain what the remark needs, and end it with the same line.\n")
 	b.WriteString("Then STOP again for review.\n")
 	fmt.Fprintf(&b, "End your reply with exactly this line:\n%s", stageDoneLine(stage, planDir))
 	return b.String()

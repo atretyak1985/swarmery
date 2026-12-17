@@ -1,0 +1,17 @@
+RETURNED — the operator sent stage "plan" back with this remark:
+
+```
+split the storage contract
+```
+
+Plan dir: /ws/p/workspace/working/2026/12/17/staged-idea/plan
+Rewrite stage "plan" around the remark. Files of this stage — rewrite only these files:
+- README.md
+- data-model.md
+- contracts/
+- quickstart.md
+Keep the stage's content rules from its instruction.
+If the remark can only be met by changing a file of an earlier stage, change nothing: say so in your reply, explain what the remark needs, and end it with the same line.
+Then STOP again for review.
+End your reply with exactly this line:
+STAGE SAVED: plan /ws/p/workspace/working/2026/12/17/staged-idea/plan
