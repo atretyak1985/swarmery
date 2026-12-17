@@ -7,6 +7,9 @@
 //   /p/<slug>/plans/<externalId>/phase/<seq>[/<phaseTab>]        (story omitted)
 //   /p/<slug>/plans/<externalId>/details/<planTab>
 //   /p/<slug>/plans/<externalId>/details/revisions/<revId>
+//   /p/<slug>/plans/<externalId>/files[/<plan-relative path>]           (Files mode)
+//   retired, replaced: details/plan → files/README.md, details/spec → files/spec.md,
+//                      details/edit → files/README.md
 //   legacy, permanent: /p/<slug>/plans?task=<id>|?plan=<id>[&phase=<seq>][&tab=revisions]
 //
 // The plan is addressed by `externalId` (survives a DB rebuild), the phase by
@@ -21,17 +24,53 @@ import type { PhaseTab } from './PhasePanel';
 
 export type PlansStatus = 'active' | 'done' | 'archived';
 
-/** Plan-details tab ids. Spec exists only on plans with a spec.md; Summary
- * only on complete plans. */
-export type PlanDetailTab = 'plan' | 'plain' | 'spec' | 'summary' | 'revisions' | 'edit';
+/** Plan-details tab ids. Summary exists only on complete plans. The plan's
+ * documents themselves (README, spec, editing) live in Files mode. */
+export type PlanDetailTab = 'plain' | 'summary' | 'revisions';
+
+/** The plan-doc doors the details panel used to own (its retired `plan`,
+ * `spec` and `edit` tabs). Producers still name them — the header's README and
+ * spec buttons, "Edit phases" — and each opens one file in Files mode. */
+export type PlanDocDoor = 'plan' | 'spec' | 'edit';
+
+/** The plan file each door opens. */
+export const PLAN_DOC_FILE: Readonly<Record<PlanDocDoor, string>> = {
+  plan: 'README.md',
+  spec: 'spec.md',
+  edit: 'README.md',
+};
+
+/** What a plan-level "open" names: a details tab or a plan-doc door. */
+export type PlanOpenTarget = PlanDetailTab | PlanDocDoor;
 
 export const PLANS_STATUSES: readonly PlansStatus[] = ['active', 'done', 'archived'];
 export const PHASE_TAB_IDS: readonly PhaseTab[] = ['story', 'plain', 'criteria', 'review', 'report', 'edit'];
-export const PLAN_DETAIL_TAB_IDS: readonly PlanDetailTab[] = ['plan', 'plain', 'spec', 'summary', 'revisions', 'edit'];
+export const PLAN_DETAIL_TAB_IDS: readonly PlanDetailTab[] = ['plain', 'summary', 'revisions'];
+const PLAN_DOC_DOORS: readonly PlanDocDoor[] = ['plan', 'spec', 'edit'];
 
+/** The plan page's two modes: the phase list (and the phase / details panels
+ * that replace it), or the plan's files. */
+export type PlanPageMode = 'phases' | 'files';
+
+/** What the plan page shows. `files` is Files mode; its `path` is the open
+ * file (plan-relative, "/"-separated), null while the URL names none. */
 export type PlansDetail =
   | { kind: 'phase'; seq: number; tab: PhaseTab }
-  | { kind: 'plan'; tab: PlanDetailTab; revId?: number };
+  | { kind: 'plan'; tab: PlanDetailTab; revId?: number }
+  | { kind: 'files'; path: string | null };
+
+/** The page mode a detail puts the plan page in. */
+export function planPageMode(detail: { kind: string } | null | undefined): PlanPageMode {
+  return detail?.kind === 'files' ? 'files' : 'phases';
+}
+
+/** The detail a plan-level "open" leads to: a details tab, or — for a
+ * plan-doc door — its file in Files mode. */
+export function planOpenDetail(target: PlanOpenTarget): PlansDetail {
+  return isOneOf(PLAN_DOC_DOORS, target)
+    ? { kind: 'files', path: PLAN_DOC_FILE[target] }
+    : { kind: 'plan', tab: target };
+}
 
 /** One addressable state of the Plans place. `status` only matters while no
  * plan is named (a plan's own status decides its filter). */
@@ -50,6 +89,7 @@ export const PLANS_ROUTE_PATHS: readonly string[] = [
   'plans/:plan/phase/:seq/:phaseTab',
   'plans/:plan/details/:planTab',
   'plans/:plan/details/revisions/:revId',
+  'plans/:plan/files/*',
 ];
 
 /** The route params those paths produce (already URI-decoded by the router). */
@@ -59,6 +99,8 @@ export interface PlansRouteParams {
   phaseTab?: string | undefined;
   planTab?: string | undefined;
   revId?: string | undefined;
+  /** The `files/*` splat: the open file's plan-relative path ('' for none). */
+  '*'?: string | undefined;
 }
 
 /** Search params this module owns. `tab` is owned only when it is the legacy
@@ -75,6 +117,11 @@ function pathOf(slug: string, target: PlansTarget): string {
   if (d.kind === 'phase') {
     path += `/phase/${String(d.seq)}`;
     if (d.tab !== 'story') path += `/${d.tab}`;
+    return path;
+  }
+  if (d.kind === 'files') {
+    path += '/files';
+    if (d.path !== null && d.path !== '') path += `/${d.path.split('/').map(encodeURIComponent).join('/')}`;
     return path;
   }
   path += `/details/${d.tab}`;
@@ -146,8 +193,9 @@ export interface ParsedPlansRoute {
    * valid level: an unknown tab string reads as the default tab, a
    * non-numeric seq as "no phase", a non-numeric revId as "no revision". */
   detail: PlansDetail | null;
-  /** A tab / seq / revId segment was present but malformed — the caller
-   * canonicalises by replacing to the degraded target. */
+  /** A tab / seq / revId segment was present but malformed — or names a
+   * retired plan-doc tab (`details/plan|spec|edit`) — and the caller
+   * canonicalises by replacing to the degraded / Files-mode target. */
   invalidTab: boolean;
   /** `?task=` / `?plan=` on a plan-less path; null otherwise. */
   legacy: LegacyPlansLink | null;
@@ -161,6 +209,16 @@ function positiveInt(raw: string | undefined | null): number | null {
 
 function isOneOf<T extends string>(ids: readonly T[], raw: string): raw is T {
   return (ids as readonly string[]).includes(raw);
+}
+
+/** The splat of a files URL as a plan-relative path: empty segments dropped,
+ * null when nothing is left. */
+function filePathOf(splat: string): string | null {
+  const path = splat
+    .split('/')
+    .filter((seg) => seg !== '')
+    .join('/');
+  return path === '' ? null : path;
 }
 
 /** Parse the route params + search of a Plans URL. Pure. */
@@ -199,11 +257,19 @@ export function parsePlansRoute(params: PlansRouteParams, search: string): Parse
     const revId = positiveInt(params.revId);
     if (revId === null) invalidTab = true;
     detail = revId === null ? { kind: 'plan', tab: 'revisions' } : { kind: 'plan', tab: 'revisions', revId };
+  } else if (params['*'] !== undefined) {
+    detail = { kind: 'files', path: filePathOf(params['*']) };
   } else if (params.planTab !== undefined) {
     const raw = params.planTab;
-    const tab = isOneOf(PLAN_DETAIL_TAB_IDS, raw) ? raw : null;
-    if (tab === null) invalidTab = true;
-    detail = { kind: 'plan', tab: tab ?? 'plan' };
+    if (isOneOf(PLAN_DOC_DOORS, raw)) {
+      // A retired plan-doc tab: its file in Files mode, by replace.
+      invalidTab = true;
+      detail = planOpenDetail(raw);
+    } else {
+      const tab = isOneOf(PLAN_DETAIL_TAB_IDS, raw) ? raw : null;
+      if (tab === null) invalidTab = true;
+      detail = { kind: 'plan', tab: tab ?? 'plain' };
+    }
   }
   return { plan, status, detail, invalidTab, legacy: null };
 }

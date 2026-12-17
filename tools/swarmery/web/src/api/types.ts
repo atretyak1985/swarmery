@@ -5458,6 +5458,23 @@ export interface PlanDoc {
   backup?: string;
 }
 
+/** One entry of a plan dir listing (GET /api/epics/{taskId}/files): a
+ * plan-relative, "/"-separated path; `editable` only for markdown. */
+export interface PlanFileEntry {
+  path: string;
+  type: 'file' | 'dir';
+  size: number;
+  modTime: string;
+  editable: boolean;
+}
+
+/** GET /api/epics/{taskId}/files — every file of the plan dir, sub-folders
+ * included, dirs first per level; `truncated` when the daemon's cap cut it. */
+export interface PlanFilesList {
+  files: PlanFileEntry[];
+  truncated: boolean;
+}
+
 // --- fusion phase 17: agent hub ----------------------------------------------
 // Agent-centric READ-ONLY aggregation. Go DTOs live in internal/api/agent_hub.go.
 // Reuses Recommendation / AgentChangeProposal / RetroLesson for the Insights tab

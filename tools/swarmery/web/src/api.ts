@@ -68,6 +68,8 @@ import type {
   PermissionRequest,
   PermissionRequestStatus,
   PlanDoc,
+  PlanFileEntry,
+  PlanFilesList,
   PlanRevision,
   TerminalSession,
   PlanRunMode,
@@ -3021,6 +3023,24 @@ export async function cancelEpicPlanRun(taskId: number): Promise<{ status: strin
 export function fetchPlanDoc(taskId: number, path: string): Promise<PlanDoc> {
   if (MOCK) return mockApi.planDoc(taskId, path);
   return get(`/api/epics/${String(taskId)}/docs?path=${encodeURIComponent(path)}`);
+}
+
+/** GET /api/epics/{taskId}/files — the plan dir's files, for Files mode. */
+export function fetchPlanFiles(taskId: number): Promise<PlanFilesList> {
+  if (MOCK) {
+    // The mock serves docs by path only: offer the README and the phase docs
+    // it knows, as a flat plan dir.
+    const modTime = new Date().toISOString();
+    const files: PlanFileEntry[] = ['README.md', 'phase-1.md', 'phase-2.md'].map((path) => ({
+      path,
+      type: 'file',
+      size: 0,
+      modTime,
+      editable: true,
+    }));
+    return Promise.resolve({ files, truncated: false });
+  }
+  return get(`/api/epics/${String(taskId)}/files`);
 }
 
 /** What a plain-language retelling covers: one phase doc, its Completion

@@ -41,7 +41,7 @@ import {
   segmentState,
   segmentWord,
 } from './planModel';
-import { plansHref, type PlanDetailTab } from './plansUrl';
+import { plansHref, type PlanOpenTarget, type PlanPageMode } from './plansUrl';
 import { SEGMENT_TONE } from './segmentTone';
 import { usePlanDoc } from './usePlanDoc';
 
@@ -150,7 +150,13 @@ export interface PlanHeaderProps {
   phaseRunActive: boolean;
   onRunPlan: (agent: string, mode: PlanRunMode) => void;
   onCancelPlanRun: () => void;
-  onOpenPlan: (tab: PlanDetailTab) => void;
+  /** A details tab, or a plan-doc door (`plan`/`spec`/`edit` → that file in
+   * Files mode). */
+  onOpenPlan: (tab: PlanOpenTarget) => void;
+  /** Which mode the plan page is in — the «Phases | Files» switch's state. */
+  mode?: PlanPageMode;
+  /** The switch; without it the header draws none. */
+  onMode?: ((mode: PlanPageMode) => void) | undefined;
   /** Revisions waiting for a decision. */
   stagedCount: number;
   reviseBusy: boolean;
@@ -198,6 +204,8 @@ export function PlanHeader({
   onRunPlan,
   onCancelPlanRun,
   onOpenPlan,
+  mode = 'phases',
+  onMode,
   stagedCount,
   reviseBusy,
   onRevise,
@@ -421,6 +429,7 @@ export function PlanHeader({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {onMode !== undefined && <ModeSwitch mode={mode} onMode={onMode} />}
             {epic.status === 'archived' ? (
               <button type="button" disabled className={BTN_PLAIN}>
                 {t`archived`}
@@ -573,5 +582,34 @@ export function PlanHeader({
         )}
       </DetailHeader>
     </header>
+  );
+}
+
+/** The plan page's «Phases | Files» switch: two segments, the active one from
+ * the URL (the page's mode). */
+function ModeSwitch({ mode, onMode }: { mode: PlanPageMode; onMode: (mode: PlanPageMode) => void }): JSX.Element {
+  const { t } = useLingui();
+  const segments: { id: PlanPageMode; label: string; tip: string }[] = [
+    { id: 'phases', label: t`Phases`, tip: t`the plan's phases and their runs` },
+    { id: 'files', label: t`Files`, tip: t`every file of the plan, opened side by side` },
+  ];
+  return (
+    <div role="tablist" aria-label={t`plan view`} className="mr-1 inline-flex overflow-hidden rounded-md border border-line-strong">
+      {segments.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          role="tab"
+          aria-selected={mode === s.id}
+          data-tip={s.tip}
+          onClick={() => onMode(s.id)}
+          className={`px-2.5 py-1 font-mono text-[10.5px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
+            mode === s.id ? 'bg-surface2 text-brand' : 'bg-transparent text-ink-dim hover:text-ink'
+          }`}
+        >
+          {s.label}
+        </button>
+      ))}
+    </div>
   );
 }
