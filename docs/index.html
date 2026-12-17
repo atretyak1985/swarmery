@@ -280,10 +280,10 @@
   <h3 class="reveal">Domain packs</h3>
   <table class="reveal">
     <tr><th>Pack</th><th>Domain</th><th>Ships</th><th>Enable when…</th></tr>
-    <tr><td><code>uav-pack</code></td><td>UAV / drones</td><td>agents: mavlink-specialist, telemetry-processor, embedded-systems, edge-python-specialist · skills: mavlink-integration, mission-creation, embedded-systems</td><td>the product flies</td></tr>
-    <tr><td><code>iot-pack</code></td><td>IoT devices</td><td>agent: iot-data-specialist (BLE, telemetry ingest, health metrics)</td><td>the product ships hardware/wearables</td></tr>
-    <tr><td><code>web-pack</code></td><td>Web marketing</td><td>agents: seo-specialist, i18n-specialist, landing-page-specialist · command: /figma-style</td><td>the product has marketing sites / CRO work</td></tr>
-    <tr><td><code>infra-pack</code></td><td>Infra &amp; delivery</td><td>agents: helm-deployment, gitlab-ci-specialist, keycloak-specialist · skills: kubernetes-deployment, helm-chart-expert, gitops-promotion, IaC, gitlab-ci-cd, gcp-cicd-auth, keycloak, deployment, release-promotion · /ci-diagnose</td><td>the product deploys to k8s / uses GitLab CI</td></tr>
+    <tr><td><code>uav-pack</code></td><td>UAV / drones</td><td>skills: mavlink-integration, telemetry-processor, embedded-systems, edge-python, mission-creation</td><td>the product flies</td></tr>
+    <tr><td><code>iot-pack</code></td><td>IoT devices</td><td>skill: iot-data (BLE, telemetry ingest, health metrics)</td><td>the product ships hardware/wearables</td></tr>
+    <tr><td><code>web-pack</code></td><td>Web marketing</td><td>skills: seo-geo, i18n, landing-page · command: /figma-style</td><td>the product has marketing sites / CRO work</td></tr>
+    <tr><td><code>infra-pack</code></td><td>Infra &amp; delivery</td><td>skills: kubernetes-deployment, helm-chart-expert, gitops-promotion, IaC, gitlab-ci-cd, gcp-cicd-auth, keycloak, deployment, release-promotion · /ci-diagnose</td><td>the product deploys to k8s / uses GitLab CI</td></tr>
     <tr><td><code>lsp-pack</code></td><td>Code navigation</td><td>Serena LSP MCP server (semantic search, references) — requires the serena binary (uv) on the machine</td><td>you want symbol-level navigation</td></tr>
   </table>
   <p class="reveal">Repo layout note: every plugin keeps its components at the <strong>plugin root</strong> (<code>agents/</code>, <code>skills/</code>, …); only <code>plugin.json</code> lives under <code>.claude-plugin/</code>. That's the Claude Code plugin contract.</p>

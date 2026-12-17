@@ -1495,9 +1495,11 @@ func TestDeleteRunBranch_ErrRunning(t *testing.T) {
 	}
 
 	close(r.block)
+	// run_state turns terminal before the run's teardown lets go of the slot,
+	// and the slot is what DeleteRunBranch refuses on.
 	waitFor(t, func() bool {
 		state, _, _, _ := phaseRow(t, db, p1)
-		return state == "done"
+		return state == "done" && !s.InFlight(p1)
 	})
 	// Once the run is over the deletion is allowed.
 	if _, _, err := s.DeleteRunBranch(p1); err != nil {

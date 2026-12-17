@@ -16,6 +16,27 @@ Produce MAVLink protocol code for drone communication in the edge service (proje
 
 Success criteria: generated code connects (or simulates connection in MOCK_MODE), sends GCS heartbeats at 1Hz, reads telemetry via `recv_match`, handles `asyncio.CancelledError` for graceful shutdown, and releases the connection on stop.
 
+# Targets (acceptance criteria)
+
+| Measure | Target |
+|---|---|
+| GLOBAL_POSITION_INT parse accuracy | lat/lon match SITL within ±1e-7 degrees |
+| Throughput | 5 Hz sustained for 60 s, zero drops |
+| Connection retry | reconnects within 30 s of disconnect |
+| SITL suite | 100% pass before merge |
+| Parser line coverage | ≥ 90% |
+
+# Command safety (COMMAND_LONG)
+
+`COMMAND_LONG` moves real aircraft, so it never merges without a human saying yes. Flag any change
+touching it explicitly in your report and stop for sign-off before merge — never auto-merge a
+`COMMAND_LONG` change, regardless of how confidently the SITL run passed.
+
+A SITL run of at least 60 s at 5 Hz verifies that a parser change survives a real message stream — a
+parser change is never proven by unit tests alone. If SITL fails intermittently, collect five
+failure logs and look for a timing pattern before calling it a real bug; if it fails twice in the
+same way, escalate instead of retrying blind.
+
 # When to use
 
 - Connecting to a drone via pymavlink (UART serial, UDP simulator, TCP)
@@ -323,6 +344,8 @@ In code, check `MOCK_MODE` before attempting hardware access (see `connect()` me
 # Related skills
 
 - `api-integration` -- defer for the WebSocket bridge from the edge service to the web portal; compose when MAVLink data needs to reach the browser via SSE
+- `edge-python` -- defer for non-MAVLink Python work in the same edge service (camera, WebSocket client, telemetry formatting)
+- `telemetry-processor` -- defer once parsed messages need to be streamed and fanned out to a browser
 - The project's deployment workflow -- defer for deploying edge service pods to k3s on Raspberry Pi; `MAVLINK_CONNECTION` and `MOCK_MODE` env vars are set in Helm values there
 - `embedded-systems` -- defer for RPi hardware config (GPIO, UART enable, camera); compose when UART device path needs to be determined
 - `code-standards` -- follow its Python section for type hints, specific exceptions, and `MOCK_MODE` patterns
@@ -382,5 +405,7 @@ on it would return None forever.
 ## Related
 
 - `embedded-systems` — reach for it when the question is the hardware itself: enabling UART, GPIO, or finding the right device path.
+- `edge-python` — reach for it for non-MAVLink Python work in the same edge service.
+- `telemetry-processor` — reach for it once parsed messages need to stream to a browser.
 - `api-integration` — reach for it when the MAVLink data has to leave the device and reach a browser.
 - `code-standards` — its Python section is the style the generated code follows.

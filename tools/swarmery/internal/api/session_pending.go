@@ -82,7 +82,7 @@ var pendingSessionSources = []pendingSessionSource{
 		  LEFT JOIN projects p ON p.id = t.project_id
 		 WHERE v.verify_session_uuid = ?`},
 	{Table: "planning_sessions", Column: "session_uuid", Kind: "planning", query: `
-		SELECT s.status IN ('generating', 'awaiting_answer', 'proceeding'), COALESCE(s.created_at, ''),
+		SELECT s.status IN ('generating', 'awaiting_answer', 'proceeding', 'awaiting_review'), COALESCE(s.created_at, ''),
 		       COALESCE(s.idea, ''), NULL, s.id, COALESCE(p.slug, '')
 		  FROM planning_sessions s
 		  LEFT JOIN projects p ON p.id = s.project_id

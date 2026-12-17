@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -38,6 +39,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planfiles"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
@@ -1735,11 +1737,14 @@ func relToPlan(planDir, doc string) string {
 const planDocMaxBytes = 1 << 20 // 1 MiB
 
 // resolvePlanDoc confines ?path= to the task's plan/ dir and returns the
-// absolute file path. The plan dir comes from task_artifacts (kind='plan').
-// Confinement: both the plan dir and the target are resolved through
-// EvalSymlinks (the dir must exist; the file may not yet, so its PARENT is
-// resolved) and the target must be strictly under the plan dir. A traversal or
-// symlink escape yields ErrPathEscape.
+// absolute file path. The plan dir comes from task_artifacts (kind='plan');
+// the path check itself is planfiles.Resolve (absolute → ErrAbsolute, a ".."
+// segment or a symlink escape → ErrEscape, a type outside planfiles.Readable →
+// ErrKind). A missing file whose parent lies inside the plan dir still resolves
+// (nil error) — readers see fs.ErrNotExist from their own read, writers create
+// it; a missing parent is fs.ErrNotExist.
+//
+// Writers go through resolvePlanDocForWrite, which keeps the markdown-only rule.
 var errPathEscape = errors.New("path escapes the plan directory")
 
 func (h *Handler) resolvePlanDoc(taskID int64, rel string) (string, error) {
@@ -1752,38 +1757,40 @@ func (h *Handler) resolvePlanDoc(taskID int64, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	path, err := planfiles.Resolve(planDir, rel)
+	if err != nil && path != "" && errors.Is(err, fs.ErrNotExist) {
+		return path, nil
+	}
+	return path, err
+}
 
-	rootAbs, err := filepath.EvalSymlinks(planDir)
-	if err != nil {
+// resolvePlanDocForWrite is resolvePlanDoc for the PUT/PATCH callers: only
+// markdown plan docs are editable, and any refusal (including a missing parent
+// dir) answers as errPathEscape — the write paths' behaviour is unchanged.
+func (h *Handler) resolvePlanDocForWrite(taskID int64, rel string) (string, error) {
+	// The write paths keep their historical normalisation: a leading "/" is
+	// stripped and ".." is clamped at the plan root before confinement (reads
+	// refuse both instead).
+	rel = strings.TrimPrefix(filepath.Clean("/"+rel), "/")
+	path, err := h.resolvePlanDoc(taskID, rel)
+	if errors.Is(err, sql.ErrNoRows) {
 		return "", err
 	}
-	// Join rel onto the plan dir; a leading "/" or ".." must not escape. Clean
-	// first, then verify the resolved parent stays under the root.
-	rel = strings.TrimPrefix(filepath.Clean("/"+rel), "/") // strip any leading slash, normalize ..
-	target := filepath.Join(rootAbs, rel)
-
-	// Resolve the target's PARENT (the file itself may not exist on a fresh
-	// write) and re-check containment against the real root.
-	parentReal, err := filepath.EvalSymlinks(filepath.Dir(target))
 	if err != nil {
-		return "", errPathEscape // a non-existent/again-symlinked parent → refuse
-	}
-	final := filepath.Join(parentReal, filepath.Base(target))
-	if final != rootAbs && !strings.HasPrefix(final, rootAbs+string(os.PathSeparator)) {
-		return "", errPathEscape
-	}
-	if !strings.HasSuffix(strings.ToLower(final), ".md") {
-		return "", errPathEscape // only markdown plan docs are editable
-	}
-	// If the file itself EXISTS, resolve its full symlink chain and re-check
-	// containment — a symlink INSIDE plan/ pointing OUT (its parent resolves to
-	// the plan dir, so the check above passes) must not leak the target.
-	if realFinal, err := filepath.EvalSymlinks(final); err == nil {
-		if realFinal != rootAbs && !strings.HasPrefix(realFinal, rootAbs+string(os.PathSeparator)) {
+		if isPlanPathRefusal(err) || errors.Is(err, fs.ErrNotExist) {
 			return "", errPathEscape
 		}
+		return "", err
 	}
-	return final, nil
+	if !strings.HasSuffix(strings.ToLower(path), ".md") {
+		return "", errPathEscape // only markdown plan docs are editable
+	}
+	return path, nil
+}
+
+// isPlanPathRefusal reports a planfiles.Resolve refusal of the path itself.
+func isPlanPathRefusal(err error) bool {
+	return errors.Is(err, planfiles.ErrAbsolute) || errors.Is(err, planfiles.ErrEscape) || errors.Is(err, planfiles.ErrKind)
 }
 
 // planDocResponse is the GET/PUT body: the content + its relative path.
@@ -1810,16 +1817,7 @@ func (h *Handler) getPlanDoc(w http.ResponseWriter, r *http.Request) {
 		writePlanDocErr(w, err)
 		return
 	}
-	body, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			writeClientErr(w, http.StatusNotFound, "doc not found")
-			return
-		}
-		writeErr(w, err)
-		return
-	}
-	writeJSON(w, planDocResponse{Path: rel, Content: string(body)}, nil)
+	writePlanDocBody(w, path, rel)
 }
 
 // putPlanDoc — PUT /api/epics/{taskId}/docs?path= {content}. Overwrite a plan
@@ -1845,7 +1843,7 @@ func (h *Handler) putPlanDoc(w http.ResponseWriter, r *http.Request) {
 		writeClientErr(w, http.StatusRequestEntityTooLarge, "doc too large")
 		return
 	}
-	path, err := h.resolvePlanDoc(taskID, rel)
+	path, err := h.resolvePlanDocForWrite(taskID, rel)
 	if err != nil {
 		writePlanDocErr(w, err)
 		return
@@ -1954,7 +1952,7 @@ func writePlanDocEditErr(w http.ResponseWriter, err error) {
 // closes the doc's last open criterion hands the phase to the plan branch
 // review (planReviewOnTick).
 func (h *Handler) flipPlanDocCheckbox(taskID int64, rel string, done bool, locate func(lines []string) (int, error)) (planDocResponse, error) {
-	path, err := h.resolvePlanDoc(taskID, rel)
+	path, err := h.resolvePlanDocForWrite(taskID, rel)
 	if err != nil {
 		return planDocResponse{}, err
 	}
@@ -2050,7 +2048,7 @@ func (h *Handler) phaseOfDoc(taskID int64, path string) (int64, string, bool) {
 // the backup holds the bytes read before it and is written only when the doc
 // actually changed.
 func (h *Handler) markPlanDocCriterion(w http.ResponseWriter, taskID int64, rel string, line int, class string) {
-	path, err := h.resolvePlanDoc(taskID, rel)
+	path, err := h.resolvePlanDocForWrite(taskID, rel)
 	if err != nil {
 		writePlanDocErr(w, err)
 		return
@@ -2136,8 +2134,12 @@ func parseTaskIDParam(w http.ResponseWriter, r *http.Request) (int64, bool) {
 // writePlanDocErr maps confinement/lookup errors to the right status.
 func writePlanDocErr(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, errPathEscape):
+	case errors.Is(err, errPathEscape), errors.Is(err, planfiles.ErrAbsolute), errors.Is(err, planfiles.ErrEscape):
 		writeClientErr(w, http.StatusBadRequest, "invalid path")
+	case errors.Is(err, planfiles.ErrKind):
+		writeClientErr(w, http.StatusUnsupportedMediaType, "unsupported file type")
+	case errors.Is(err, fs.ErrNotExist):
+		writeClientErr(w, http.StatusNotFound, "doc not found")
 	case errors.Is(err, sql.ErrNoRows):
 		writeClientErr(w, http.StatusNotFound, "no plan directory for this task")
 	default:

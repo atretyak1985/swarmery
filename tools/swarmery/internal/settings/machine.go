@@ -161,6 +161,8 @@ var machine = []Spec{
 	{Env: "SWARMERY_PLANNING_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "high", Reload: ReloadLive, Editable: true, Description: "Fallback reasoning effort passed as --effort to planner runs whose request names none; off omits the flag."},
 	// read per planner run: internal/planning/runner.go:222 (claudeflags.ModeFor(SitePlanner, permEnv))
 	{Env: "SWARMERY_PLANNING_PERMISSION_MODE", Kind: KindDaemon, Group: GroupPermissions, Type: TypeEnum, Enum: []string{"acceptEdits", "auto", "bypassPermissions", "dontAsk", "manual", "plan"}, Default: "dontAsk", Reload: ReloadLive, Editable: true, Description: "--permission-mode for planner runs and their resumes, overriding SWARMERY_PERMISSION_MODE; off omits the flag."},
+	// read per PROCEED: internal/planning/gates.go:76 (StagesEnabled, called from Proceed in internal/planning/state.go)
+	{Env: "SWARMERY_PLANNING_STAGES", Kind: KindDaemon, Group: GroupRuns, Type: TypeBool, Default: "off", Reload: ReloadLive, Editable: true, Description: "Makes the planning wizard write the plan in three reviewed stages (spec, plan, phases), stopping after each for the operator to approve or return it; off keeps the one-shot plan."},
 	// read per plan run: internal/planrun/runner.go:143 (DefaultAgent called at internal/planrun/service.go:458 and internal/api/planrun.go:176)
 	{Env: "SWARMERY_PLANRUN_AGENT", Kind: KindDaemon, Group: GroupRuns, Type: TypeString, Default: "tech-lead", Reload: ReloadLive, Editable: true, Description: "Agent passed as --agent to plan runs whose caller names none."},
 	// read per plan run: internal/planrun/runner.go:239 (claudeflags.Effort)

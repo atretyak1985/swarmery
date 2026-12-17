@@ -47,8 +47,8 @@ its audit step and changes nothing until the owner agrees to its recommendation.
 
 ## Related
 
-- `plugins/web-pack/skills/seo-geo/SKILL.md` — the procedure, rules and verification.
-- `plugins/web-pack/agents/seo-specialist.md` — single-page meta tags and Core Web Vitals.
+- `plugins/web-pack/skills/seo-geo/SKILL.md` — the procedure, rules and verification, including the
+  "Quick fixes" section for single-page meta tags and Core Web Vitals.
 - `plugins/architecture-pack/commands/visualize.md` — the thin-proxy command format this file follows.
 
 # How to use
@@ -68,8 +68,9 @@ requests once you agree.
 
 ## When not to use it
 
-- You need one meta tag or a page-speed fix — ask `seo-specialist`.
-- You are working on landing-page conversion — ask `landing-page-specialist`.
+- You need one meta tag or a page-speed fix — the `seo-geo` skill's "Quick fixes" section covers
+  that without the full audit workflow.
+- You are working on landing-page conversion — use the `landing-page` skill.
 
 ## How to invoke
 

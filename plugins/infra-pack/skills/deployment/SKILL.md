@@ -13,6 +13,18 @@ docs:
 
 Orchestrate the project's service deployments across local-dev (Minikube), the staging environment (project.json → cloud.envAlias; typically a cloud VM + Minikube), and production (e.g. edge device + k3s) using Helm, producing a deploy status report with pod health and endpoint verification. This skill covers the single-environment deploy-and-verify cycle; it defers image building to `docker-build`, chart template authoring to `helm-chart-expert`, and cross-environment promotion to `release-promotion`.
 
+# Targets
+
+| Measure | Target |
+|---|---|
+| `helm lint` / `helm template` / `helm upgrade --dry-run` | all exit 0 |
+| Pod readiness after deploy | all pods Running within 3 minutes |
+| Rollback | `helm rollback` completes within 2 minutes; previous digest confirmed via `helm history` |
+
+The asymmetry that governs this work: a chart edit costs seconds, a bad rollout costs an outage. So
+everything renders before it applies, everything promoted is pinned by digest, and every deploy has
+a rollback already identified before the live deploy runs.
+
 # When to use this skill
 
 - Trigger A -- Deploying a Helm release to any single project environment

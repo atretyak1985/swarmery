@@ -2,7 +2,7 @@
 name: seo-geo
 version: "1.0.0"
 owner: "swarmery-core"
-description: "Use when asked to set up, audit or improve SEO or GEO (being found and cited by search engines and AI assistants) for a website or web app, usually via /seo-geo: canonical, robots.txt, sitemap, noindex, Open Graph, JSON-LD, answer-first content, a search console's page-indexing report, duplicate hosts. NOT for landing-page conversion work (landing-page-specialist), translation coverage (i18n-specialist) or Core Web Vitals tuning (seo-specialist)."
+description: "Use when asked to set up, audit or improve SEO or GEO (being found and cited by search engines and AI assistants) for a website or web app, usually via /seo-geo: canonical, robots.txt, sitemap, noindex, Open Graph, JSON-LD, answer-first content, a search console's page-indexing report, duplicate hosts, meta tags, structured data, or Core Web Vitals (LCP/CLS/INP) on a single page. NOT for landing-page conversion work (landing-page) or translation coverage (i18n)."
 allowed-tools: Read, Write, Edit, Bash, Grep, Glob
 color: teal
 docs:
@@ -24,6 +24,32 @@ assumptions fixes problems the site does not have and misses the ones it does.
 The work is three steps in order: audit, recommendation, implementation after the owner says yes.
 The project's own instructions (`CLAUDE.md`, reply language, commit style) win over this skill where
 they differ.
+
+## Quick fixes (single page, no full audit)
+
+Not every request needs the three-PR workflow below. When the ask is narrower — one page's meta
+tags, one piece of structured data, or a Core Web Vitals regression — fix it directly instead of
+opening a full audit:
+
+- **Meta tags.** Unique `<title>` and `<meta name="description">` per page (under 160 characters,
+  primary keyword near the front), Open Graph (`og:title`, `og:description`, `og:image`, `og:type`),
+  Twitter Card (`summary_large_image`), canonical URL, `hreflang` pairs for each supported language.
+  Use the project's existing head-management library (e.g. `react-helmet-async`, framework metadata
+  APIs) rather than hand-rolled `<head>` mutation.
+- **Structured data.** One `@graph` or a single `@type` block per page, built from facts already on
+  the page — no invented `datePublished`, ratings, or `FAQPage` entries. Escape `<` when serialising;
+  every URL absolute.
+- **Core Web Vitals.** LCP < 2.5s (preload the hero image/font, avoid client-only hero rendering),
+  CLS < 0.1 (reserve space for images and embeds, avoid layout-shifting web fonts), INP < 200ms
+  (defer non-critical JS, keep animation off the main thread). Measure before and after — a vitals
+  fix with no before/after number is a guess wearing a checklist.
+- **Images.** WebP where supported, descriptive `alt` text, lazy-load below-fold images, preload the
+  hero image.
+- **Heading hierarchy.** Single `h1` per page, no skipped levels.
+
+This still follows the skill's core principle — measure first, change only what the measurement
+calls for — but skips the owner recommendation step for a change this narrow. Still verify with the
+checks in "Verification" below before reporting done.
 
 ## Step 1. Audit (change nothing)
 
@@ -154,9 +180,8 @@ it is reported.
 
 ## When not to use it
 
-- You are improving conversion on a landing page — use `landing-page-specialist`.
-- You are checking translation coverage — use `i18n-specialist`.
-- You only need a meta tag or a Core Web Vitals fix on one page — use `seo-specialist`.
+- You are improving conversion on a landing page — use `landing-page`.
+- You are checking translation coverage — use `i18n`.
 
 ## How to invoke
 

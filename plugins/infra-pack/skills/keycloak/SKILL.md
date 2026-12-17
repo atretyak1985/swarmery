@@ -14,6 +14,22 @@ docs:
 
 Provide Keycloak identity and access management patterns for the platform. Cover realm setup, client configuration for Auth.js v5 in the web portal repo (project.json → mainApp), two-stage Helm deployment (init/full), bootstrap admin recovery, issuer mismatch fixes, and NetworkPolicy requirements. For Helm chart template authoring beyond Keycloak values, defer to `helm-chart-expert`. For GCP firewall or ingress debugging, defer to `kubernetes-deployment`.
 
+# Targets
+
+| Measure | Target |
+|---|---|
+| Token endpoint | p95 < 500 ms |
+| Pod readiness after deploy | within 120 s |
+| Session cookies | `Secure`, `HttpOnly`, `SameSite=Lax` |
+| Credentials | injected via env vars or K8s secrets, never hardcoded |
+| Transport | HTTPS enforced on every auth endpoint |
+
+Auth fails closed and fails loudly — a broken realm locks every user out at once. That is why the
+rollback for Stage 2 is "disable ingress", not "debug it live"; Stage 1's rollback is redeploying
+the previous release. If Stage 2 fails, disable ingress immediately, write down what failed, and
+escalate — a half-configured realm behind a live ingress is worse than no ingress. Production Stage
+2 requires human approval.
+
 # When to use
 
 - Configuring the `<keycloak-realm>` realm, clients, roles, or groups in Keycloak
