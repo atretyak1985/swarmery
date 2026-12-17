@@ -5,6 +5,7 @@ package api
 // tmpdirs throughout — never the machine's filesystem outside t.TempDir().
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -61,8 +62,20 @@ func TestOnboardHappyPath(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(proj, ".claude", "settings.json")); err != nil {
 		t.Errorf("settings.json not written: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(ws, "my-project", "workspace", "working")); err != nil {
-		t.Errorf("workspace namespace not carved: %v", err)
+	// SC-14: the service tree is scaffolded inside the project, and the
+	// separate workspace root is left untouched.
+	if _, err := os.Stat(filepath.Join(proj, ".swarmery", "workspace", "working")); err != nil {
+		t.Errorf("service tree not carved: %v", err)
+	}
+	if entries, err := os.ReadDir(ws); err != nil || len(entries) != 0 {
+		t.Errorf("the workspace root was written to: %v %v", entries, err)
+	}
+	wantNS, err := filepath.EvalSymlinks(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(wantNS, ".swarmery"); out["workspaceRoot"] != want {
+		t.Errorf("workspaceRoot = %v, want the project's service namespace %v", out["workspaceRoot"], want)
 	}
 }
 
@@ -106,18 +119,38 @@ func TestOnboardWorkspaceRootOverride(t *testing.T) {
 		map[string]any{"slug": "ovr-project", "path": proj, "workspaceRoot": overrideWS},
 		http.StatusCreated)
 
-	// The fence resolves symlinks (macOS tmp is /var → /private/var), so the
-	// echo is the resolved directory, exactly as for the target path.
+	// The fence resolves symlinks (macOS tmp is /var → /private/var), so both
+	// paths are compared resolved, exactly as for the target path.
 	wantWS, err := filepath.EvalSymlinks(overrideWS)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out["workspaceRoot"] != wantWS {
-		t.Errorf("workspaceRoot echo = %v, want %v", out["workspaceRoot"], wantWS)
+	wantProj, err := filepath.EvalSymlinks(proj)
+	if err != nil {
+		t.Fatal(err)
 	}
-	// Namespace carved under the OVERRIDE, not the server default.
-	if _, err := os.Stat(filepath.Join(overrideWS, "ovr-project", "workspace", "working")); err != nil {
-		t.Errorf("namespace not carved under override: %v", err)
+	// SC-14: the response names the project's own service namespace whichever
+	// workspace root was in force.
+	if want := filepath.Join(wantProj, ".swarmery"); out["workspaceRoot"] != want {
+		t.Errorf("workspaceRoot = %v, want %v", out["workspaceRoot"], want)
+	}
+	// The override still reaches the project's settings, which the plugins read.
+	settings, err := os.ReadFile(filepath.Join(proj, ".claude", "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed struct {
+		Env map[string]string `json:"env"`
+	}
+	if err := json.Unmarshal(settings, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if got := parsed.Env["AGENT_WORKSPACE_ROOT"]; got != wantWS {
+		t.Errorf("AGENT_WORKSPACE_ROOT = %q, want the override %q", got, wantWS)
+	}
+	// Nothing is carved under either workspace root.
+	if _, err := os.Stat(filepath.Join(overrideWS, "ovr-project")); !os.IsNotExist(err) {
+		t.Errorf("override workspace should be untouched: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(serverWS, "ovr-project")); !os.IsNotExist(err) {
 		t.Errorf("server-default workspace should be untouched")

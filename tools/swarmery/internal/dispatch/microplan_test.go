@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/taskdir"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 )
@@ -41,8 +42,9 @@ func TestAdmit_MintsAMicroPlanAndTellsTheExecutorAboutIt(t *testing.T) {
 	if _, err := os.Stat(doc); err != nil {
 		t.Fatalf("the micro-plan's phase doc is missing: %v", err)
 	}
-	if !strings.HasPrefix(dir, s.WorkspaceRoot) {
-		t.Errorf("micro-plan landed outside the workspace root: %q", dir)
+	assertUnderServiceWorking(t, projectPathOf(t, db, 1), dir, "card-t-42")
+	if strings.HasPrefix(dir, s.WorkspaceRoot+string(filepath.Separator)) {
+		t.Errorf("micro-plan landed under the workspace root, not the service tree: %q", dir)
 	}
 	if base := filepath.Base(dir); base != "card-t-42" {
 		t.Errorf("dir leaf = %q, want card-t-42", base)
@@ -130,12 +132,11 @@ func TestAdmit_MintFailureIsNonFatal(t *testing.T) {
 	db := testDB(t)
 	r := &stubRunner{}
 	s := newTestService(t, db, r, &stubWt{})
-	// A FILE where the workspace root should be: every MkdirAll under it fails.
-	blocked := filepath.Join(t.TempDir(), "not-a-dir")
-	if err := os.WriteFile(blocked, []byte("x"), 0o644); err != nil {
+	s.WorkspaceRoot = t.TempDir()
+	// A FILE where the project's service dir should be: every MkdirAll under it fails.
+	if err := os.WriteFile(filepath.Join(projectPathOf(t, db, 1), ".swarmery"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.WorkspaceRoot = blocked
 	id := insertTask(t, db, "T-42", taskOpts{})
 
 	s.Schedule()
@@ -220,7 +221,7 @@ func TestRunPlaybook_LinksTheSessionToTheMicroPlanToo(t *testing.T) {
 	}
 	// And wsingest has already indexed the dir the mint is about to create: the
 	// workspace task row plus the 'plan' artifact that points at its plan/ dir.
-	dir := taskdir.Dir(s.WorkspaceRoot, "p", "T-42", s.clock())
+	dir := taskdir.DirIn(planhome.ServiceRoot(projectPathOf(t, db, 1)), "T-42", s.clock())
 	res, err := db.Exec(`INSERT INTO tasks (project_id, title, prompt, status, created_at,
 		source, external_id) VALUES (1,'micro','goal','running','2026-08-17T00:00:00Z',
 		'workspace','2026-08-17-card-t-42')`)
