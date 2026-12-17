@@ -416,6 +416,19 @@ describe('SC-3 — a details URL opens plan details on that tab / that revision'
   });
 });
 
+describe('SC-9 — the retired Plan tab: its fallback is now In plain words', () => {
+  // SC-9 retired the Plan tab that Summary on an incomplete plan used to fall back
+  // to. The canonicalisation is still a replace; it lands on In plain words, and
+  // the details tab bar no longer offers a Plan tab.
+  it('Summary on an incomplete plan canonicalises to Plan (replace)', async () => {
+    const r = mount('/elsewhere', `${BASE}/${B.externalId}/details/summary`);
+    await settled(r, `${BASE}/${B.externalId}/details/plain`);
+    expect(r.state.historyAction).toBe('REPLACE');
+    const tabs = within(screen.getByRole('tablist', { name: 'plan details tabs' })).getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).not.toContain('Plan');
+  });
+});
+
 describe('SC-4 — every click is one history entry; Back retraces them', () => {
   it('A → B → phase 3 → Criteria, then Back ×3 = Story → panel closed → A', async () => {
     const r = mount('/elsewhere', BASE);

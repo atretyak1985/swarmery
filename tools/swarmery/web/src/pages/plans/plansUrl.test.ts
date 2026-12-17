@@ -150,6 +150,18 @@ describe('a retired phase tab (plan phase 5: runs dropped)', () => {
   });
 });
 
+describe('SC-9 — the retired Plan tab: `plan` is no longer a details tab', () => {
+  // SC-9 retired the Plan tab. `details/plan` is now an unknown details tab that
+  // reads as the Plan document itself — README.md in Files mode — and is flagged,
+  // so the page replaces the history entry with the canonical files URL.
+  it('an unknown plan-details tab reads as Plan and is flagged', () => {
+    const r = parseHref(`/p/${SLUG}/plans/${EXT}/details/plan`);
+    expect(r.detail).toEqual({ kind: 'files', path: 'README.md' });
+    expect(r.invalidTab).toBe(true);
+    expect(plansPath(SLUG, targetOf(r))).toBe(`/p/${SLUG}/plans/${EXT}/files/README.md`);
+  });
+});
+
 describe('plansHref — merges the current search', () => {
   it('keeps ?scope= on every navigation', () => {
     expect(plansHref(SLUG, { plan: EXT }, '?scope=swarmery')).toBe(`/p/${SLUG}/plans/${EXT}?scope=swarmery`);
