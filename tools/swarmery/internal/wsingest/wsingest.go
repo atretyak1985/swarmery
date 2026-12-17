@@ -404,6 +404,23 @@ type card struct {
 	status     string     // tasks.status value: running | done
 	startedAt  time.Time  // card start date (external_id date), UTC midnight
 	archivedAt *time.Time // archive zone only
+	specs      bool       // a specs/NNN-slug/ plan: dir is the plan dir itself
+}
+
+// taskCard is one indexed card of a scan pass and the workspace it belongs to.
+type taskCard struct {
+	taskID int64
+	card   card
+	wsIdx  int
+}
+
+// planPrefix is the path prefix of the card's plan files: <dir>/plan/ for a
+// workspace card, <dir>/ for a specs/ plan.
+func (c card) planPrefix() string {
+	if c.specs {
+		return c.dir + string(filepath.Separator)
+	}
+	return planPrefix(c.dir)
 }
 
 // parseCard reads one task dir tolerantly; it never fails — missing/broken
@@ -535,12 +552,11 @@ func (s *Scanner) Scan() (Stats, error) {
 
 	now := time.Now().UTC()
 	var workspaces []*workspace
-	type taskCard struct {
-		taskID int64
-		card   card
-		wsIdx  int
-	}
 	var cards []taskCard
+	// specs/ dirs already walked this pass: two namespaces mapped to one
+	// checkout must not index its plans twice under two workspace rows.
+	specsSeen := map[string]bool{}
+	var specsDirs []string
 
 	for _, e := range entries {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), "_") || strings.HasPrefix(e.Name(), ".") {
@@ -599,18 +615,31 @@ func (s *Scanner) Scan() (Stats, error) {
 				s.scanEpics(taskID, dir, warn)
 			}
 		}
+
+		// The second layout: plans kept in the project's own specs/ tree.
+		specCards, specsDir := s.scanSpecs(ws, wsIdx, specsSeen, now, warn)
+		cards = append(cards, specCards...)
+		if specsDir != "" {
+			specsDirs = append(specsDirs, specsDir)
+		}
 	}
 	stats.Workspaces = len(workspaces)
 
 	// Record the indexed task dirs (+ their plan/ subdirs) for the fsnotify
 	// watcher in Run — .backups trees are filtered at event time, not here.
-	watch := make([]string, 0, 2*len(cards))
+	// A specs/ dir is watched itself too, so a new NNN-slug/ plan dir is seen
+	// within a second rather than on the next periodic tick.
+	watch := make([]string, 0, 2*len(cards)+len(specsDirs))
 	for _, tc := range cards {
 		watch = append(watch, tc.card.dir)
+		if tc.card.specs {
+			continue // the plan dir IS the card dir
+		}
 		if fi, err := os.Stat(filepath.Join(tc.card.dir, "plan")); err == nil && fi.IsDir() {
 			watch = append(watch, filepath.Join(tc.card.dir, "plan"))
 		}
 	}
+	watch = append(watch, specsDirs...)
 	s.setWatchList(watch)
 
 	// Explicit links: logs/sessions.md uuid refs → task_sessions('explicit').
@@ -688,7 +717,7 @@ func (s *Scanner) Scan() (Stats, error) {
 	// plan; that is evidence, not registration (decision D3: read-only inference, no
 	// slot accounting, no changes to how those sessions run).
 	for _, tc := range cards {
-		s.linkPlanDirEditors(tc.taskID, tc.card.dir, warn)
+		s.linkPlanDirEditors(tc.taskID, tc.card.planPrefix(), warn)
 	}
 
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM tasks WHERE source = 'workspace'`).Scan(&stats.Tasks); err != nil {
@@ -973,14 +1002,14 @@ func prefixRange(prefix string) (lo, hi string) {
 	return prefix, string(hiBytes)
 }
 
-// linkPlanDirEditors links sessions that edited files under <taskDir>/plan/ to that
-// task. Both zones are covered because the caller iterates every card, working and
+// linkPlanDirEditors links sessions that edited files under the task's plan dir
+// (prefix: the dir plus a trailing separator, see card.planPrefix) to that task. Both zones are covered because the caller iterates every card, working and
 // archive alike — a session may well keep editing a plan after it was archived.
-func (s *Scanner) linkPlanDirEditors(taskID int64, taskDir string, warn func(string, ...any)) {
-	if taskDir == "" {
+func (s *Scanner) linkPlanDirEditors(taskID int64, prefix string, warn func(string, ...any)) {
+	if prefix == "" {
 		return
 	}
-	lo, hi := prefixRange(planPrefix(taskDir))
+	lo, hi := prefixRange(prefix)
 	// Collect before writing — single connection, see linkRunSessions.
 	var sessionIDs []int64
 	var rows *sql.Rows
