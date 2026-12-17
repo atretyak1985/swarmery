@@ -14,7 +14,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/textdiff"
 )
 
-const tStagePlanDir = "/ws/p/workspace/working/2026/12/17/staged-idea/plan"
+const tStagePlanDir = "/ws-root/acme/workspace/working/2026/12/17/bulk-export/plan"
 
 func requireAll(t *testing.T, what, msg string, musts ...string) {
 	t.Helper()

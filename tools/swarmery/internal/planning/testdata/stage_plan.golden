@@ -1,6 +1,7 @@
 PROCEED — write stage "plan" of the plan now, and ONLY this stage.
-Plan dir: /ws/p/workspace/working/2026/12/17/staged-idea/plan
+Plan dir: /ws-root/acme/workspace/working/2026/12/17/bulk-export/plan
 Files of this stage: README.md, data-model.md, contracts/, quickstart.md
+The operator may have fixed files of the earlier stages by hand at their review stop: re-read research.md, spec.md, checklists/requirements.md from disk before you write, and build on them as they are now.
 
 README.md — the technical plan, in the shape PHASE B's README always had: objective, architecture decisions with real file paths, risks, Definition of Done and the `| # | Phase | Doc | Depends on |` sequencing table (its Doc cells name the phase docs the phases stage will write).
 - Open it with an `## In plain words` section directly under the H1, saying in 3–6 jargon-free sentences, in the operator's language, what the plan or phase is for, what will be different once it is done and what it closes; no file paths, code, function names or SC ids (the dashboard shows it verbatim on its "In plain words" tab).
@@ -14,4 +15,4 @@ Write an artifact only when the plan needs it; its `## Artifacts` line says whic
 
 Then STOP: the operator reviews this stage before the next one starts.
 End your reply with exactly this line:
-STAGE SAVED: plan /ws/p/workspace/working/2026/12/17/staged-idea/plan
+STAGE SAVED: plan /ws-root/acme/workspace/working/2026/12/17/bulk-export/plan
