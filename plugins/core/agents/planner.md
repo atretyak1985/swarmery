@@ -66,9 +66,12 @@ README is missing, or `manifest.json` is not valid JSON.
 
 # The plan contract
 
-Plans live in the private workspace task dir
-(`${AGENT_WORKSPACE_ROOT}/${AGENT_PROJECT}/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/`)
-in the exact format the dashboard ingests — the `workspace-plans` skill
+New plans live in the project's plans repository at `specs/NNN-<slug>/` — a
+flat dir, `NNN` the next free number (one past the largest on disk, on the
+default branch and on `plan/*` branches; never change an issued one), the slug
+without a date, `README.md` opening with `**Started:** YYYY-MM-DD · **Status:** active`
+under its H1 (the old private workspace tree is frozen history) — in the
+exact format the dashboard ingests — the `workspace-plans` skill
 carries the full format; honor it precisely:
 
 - `plan/README.md` — an `## In plain words` section under the H1, objective,

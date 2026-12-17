@@ -55,6 +55,10 @@ msgid "— tracked as <0>{planId}</0>"
 msgstr "— відстежується як <0>{planId}</0>"
 
 #: src/pages/plans/PlanRunControls.tsx
+msgid "· autopilot"
+msgstr "· автопілот"
+
+#: src/pages/plans/PlanRunControls.tsx
 msgid "· on phase {working}"
 msgstr "· на фазі {working}"
 
@@ -894,6 +898,10 @@ msgstr "авто"
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 msgstr "автоматичні критерії перевіряє верифікатор · [MANUAL] позначаєте лише ви · [LAND] закривається під час злиття"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "autopilot"
+msgstr "автопілот"
 
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "Back"
@@ -2707,6 +2715,10 @@ msgstr "opus 5.5 — типово"
 msgid "orchestrate"
 msgstr "оркестрація"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "orchestrate, and answer the phases' stops itself so the plan runs start to finish without you — it never widens a guard, waives a gate, deletes or merges; those still wait for you"
+msgstr "оркестрація, яка сама відповідає на зупинки фаз, тож план іде від початку до кінця без вас — вона ніколи не розширює guard, не знімає перевірку, не видаляє й не зливає; це й далі чекає на вас"
+
 #: src/pages/plans/PlanSessions.tsx
 msgid "other sessions"
 msgstr "інші сесії"
@@ -4366,6 +4378,10 @@ msgstr "запуск невдалий — клікніть, щоб дізнат�
 msgid "the run finished but ticked no acceptance criteria — click for why"
 msgstr "запуск завершився, але не відмітив жодного критерію приймання — клікніть, щоб дізнатись чому"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "the run keeps going, but the next stop waits for you"
+msgstr "запуск триває, але наступна зупинка чекатиме на вас"
+
 #: src/pages/plans/phaseChips.tsx
 msgid "the run ticked every acceptance criterion"
 msgstr "запуск відмітив усі критерії приймання"
@@ -4503,6 +4519,10 @@ msgstr "у цьому плані ще немає файлів"
 msgid "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."
 msgstr "У цьому проєкті задано vcs.forkRemote, а здача через форк ще не підтримується — приберіть його, щоб здавати в origin, або запушіть і відкрийте {change} вручну."
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "this run answers its phases' stops itself; every answer is written to the phase doc as \"autopilot: …\""
+msgstr "цей запуск сам відповідає на зупинки фаз; кожну відповідь записано в документ фази як «autopilot: …»"
+
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "this run changed model mid-flight: {trail}"
 msgstr "цей запуск змінив модель на ходу: {trail}"
@@ -4545,6 +4565,10 @@ msgstr "тригер"
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "turn {0}"
 msgstr "хід {0}"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "turn off"
+msgstr "вимкнути"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Turn the test-first check off for this phase"

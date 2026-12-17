@@ -23,7 +23,9 @@ package planning
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"log"
+	"path/filepath"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
@@ -140,7 +142,18 @@ func (s *Service) ApproveStage(projectID int64) (text, sessionUUID string, err e
 	if err := s.moveStage(row, StatusProceeding, next, ErrNotInReview); err != nil {
 		return "", "", err
 	}
-	return BuildStageMessage(next, row.planDir.String), row.uuid, nil
+	return s.stageMessage(row, next), row.uuid, nil
+}
+
+// stageMessage is the instruction that starts stage for the wizard in row: a
+// wizard holding a specs/ reservation is told its reserved dir while it has
+// none yet.
+func (s *Service) stageMessage(row *wizardRow, stage Stage, decisionLines ...string) string {
+	var target string
+	if r, ok := s.reservationOf(row.uuid); ok && row.planDir.String == "" {
+		target = filepath.Join(r.specsDir, fmt.Sprintf("%03d-<slug>", r.number))
+	}
+	return BuildStageMessageIn(stage, row.planDir.String, target, decisionLines...)
 }
 
 // ReturnStage sends the stage under review back with the operator's remark: the
@@ -175,7 +188,7 @@ func (s *Service) proceedStaged(row *wizardRow) (text, sessionUUID string, err e
 	if err := s.moveStage(row, StatusProceeding, stage, ErrNotAwaiting); err != nil {
 		return "", "", err
 	}
-	return BuildStageMessage(stage, row.planDir.String, s.recordDecisions(row.id)...), row.uuid, nil
+	return s.stageMessage(row, stage, s.recordDecisions(row.id)...), row.uuid, nil
 }
 
 // lastAssistantTurn is lastAssistantText with the turn's row id: the id is the
@@ -238,8 +251,8 @@ func (s *Service) onStageTurn(row *wizardRow) bool {
 		s.failStage(row, "the planner closed stage "+string(marked)+" while the wizard was on stage "+row.stage)
 		return true
 	}
-	if !validPlanDir(dir) {
-		s.failStage(row, "the planner closed stage "+row.stage+" with a plan dir off the workspace convention: "+dir)
+	if !s.planDirAccepted(row, dir) {
+		s.failStage(row, "the planner closed stage "+row.stage+" with a plan dir off the plan dir convention: "+dir)
 		return true
 	}
 	// CAS: a Cancel landing between the row read and this write must win.

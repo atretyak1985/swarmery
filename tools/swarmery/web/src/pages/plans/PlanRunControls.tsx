@@ -9,6 +9,7 @@ import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { setPlanAutopilot } from '../../api';
 import { fetchSystemItems } from '../../api/system';
 import type { EpicPhase, PlanRun, PlanRunMode } from '../../api/types';
 import { fmtElapsed } from '../../lib/format';
@@ -24,6 +25,11 @@ const PLAN_RUN_MODES: { id: PlanRunMode; label: MessageDescriptor; hint: Message
     id: 'orchestrate',
     label: msg`orchestrate`,
     hint: msg`start every phase as its own run, chain dependents as they finish, open a PR per phase — works across repositories`,
+  },
+  {
+    id: 'autopilot',
+    label: msg`autopilot`,
+    hint: msg`orchestrate, and answer the phases' stops itself so the plan runs start to finish without you — it never widens a guard, waives a gate, deletes or merges; those still wait for you`,
   },
   { id: 'auto', label: msg`auto`, hint: msg`let the run-plan skill triage the route from the phase DAG` },
   {
@@ -47,12 +53,15 @@ function phaseList(phases: readonly EpicPhase[], state: 'running' | 'blocked'): 
  * run that stops on a blocker is the one the operator has to read; nothing otherwise. */
 export function PlanRunLive({
   run,
+  taskId,
   phases,
   now,
   busy,
   onCancel,
 }: {
   run: PlanRun;
+  /** The plan the run belongs to; with it an autopilot run offers its off switch. */
+  taskId?: number;
   phases: readonly EpicPhase[];
   now: number;
   busy: boolean;
@@ -60,6 +69,7 @@ export function PlanRunLive({
 }): JSX.Element | null {
   const { t } = useLingui();
   const sessionHref = useSessionHref();
+  const [autopilotOff, setAutopilotOff] = useState(false);
   const sessionLink =
     run.runSessionUuid !== null ? (
       <Link
@@ -110,6 +120,27 @@ export function PlanRunLive({
         {working === '' ? t`· preparing — no phase started yet` : t`· on phase ${working}`}
       </span>
       {sessionLink}
+      {run.autopilot === true && !autopilotOff && (
+        <span
+          className="text-brand"
+          data-tip={t`this run answers its phases' stops itself; every answer is written to the phase doc as "autopilot: …"`}
+        >
+          <Trans>· autopilot</Trans>
+          {taskId !== undefined && (
+            <button
+              type="button"
+              onClick={() => {
+                setAutopilotOff(true);
+                setPlanAutopilot(taskId, false).catch(() => setAutopilotOff(false));
+              }}
+              className="ml-1.5 text-ink-dim underline-offset-2 transition-colors hover:text-ink hover:underline"
+              data-tip={t`the run keeps going, but the next stop waits for you`}
+            >
+              <Trans>turn off</Trans>
+            </button>
+          )}
+        </span>
+      )}
       <button
         type="button"
         disabled={busy}

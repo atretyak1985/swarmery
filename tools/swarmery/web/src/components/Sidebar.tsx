@@ -234,7 +234,7 @@ export function Sidebar({
                   onClick={() => togglePanel('nav')}
                   aria-label={navToggleLabel}
                   data-tip={navToggleLabel}
-                  className="grid h-[22px] w-[22px] place-items-center rounded-[5px] text-ink-3 transition-colors hover:bg-surface2 hover:text-ink"
+                  className="grid h-[22px] w-[22px] place-items-center rounded-[5px] text-ink-3 transition-colors hover:bg-base-sel hover:text-ink"
                 >
                   <PanelIcon side="left" />
                 </button>
@@ -243,7 +243,7 @@ export function Sidebar({
                   onClick={toggleTheme}
                   aria-label={t`theme`}
                   data-tip={t`theme · t`}
-                  className="h-[22px] w-[22px] rounded-[5px] text-[12px] leading-none text-ink-3 transition-colors hover:bg-surface2 hover:text-ink"
+                  className="h-[22px] w-[22px] rounded-[5px] text-[12px] leading-none text-ink-3 transition-colors hover:bg-base-sel hover:text-ink"
                 >
                   {theme === 'dark' ? '☾' : '☀'}
                 </button>
@@ -271,7 +271,7 @@ export function Sidebar({
               aria-haspopup="dialog"
               aria-label={collapsed ? t`Search & actions` : undefined}
               data-tip={t`jump to anything, or type a task and dispatch it`}
-              className={`flex items-center text-[13px] leading-[normal] font-medium text-ink-3 transition-colors hover:bg-surface2/50 hover:text-ink ${
+              className={`flex items-center text-[13px] leading-[normal] font-medium text-ink-3 transition-colors hover:bg-base-sel/50 hover:text-ink ${
                 collapsed ? 'h-10 w-10 justify-center rounded-[10px]' : 'w-full gap-2 rounded-[7px] px-2 py-1.5'
               }`}
             >
@@ -345,7 +345,7 @@ function SidebarRow({
       title={compact ? undefined : hint}
       className={`relative flex shrink-0 items-center text-[13px] leading-[normal] font-medium transition-colors ${
         compact ? 'h-10 w-10 justify-center rounded-[10px]' : 'gap-2 rounded-[7px] px-2 py-1.5'
-      } ${active ? 'bg-surface2 text-ink' : 'text-ink-3 hover:bg-surface2/50 hover:text-ink'}`}
+      } ${active ? 'bg-base-sel text-ink' : 'text-ink-3 hover:bg-base-sel/50 hover:text-ink'}`}
     >
       <span aria-hidden="true" className={`shrink-0 ${compact ? '' : 'w-4 text-center'} ${iconTone}`}>
         <NavIcon name={place.id} size={compact ? 20 : 16} />
@@ -358,7 +358,7 @@ function SidebarRow({
             compact
               ? 'absolute -top-1 -right-1 flex h-[15px] min-w-[15px] items-center justify-center border-[1.5px] border-base px-[3px] text-[9px] leading-none'
               : 'px-1.5 text-[10px] leading-4'
-          } ${urgent ? 'bg-brand-bg text-brand' : compact ? 'bg-line-strong text-ink' : 'bg-surface2 text-ink-dim'}`}
+          } ${urgent ? 'bg-brand-bg text-brand' : compact ? 'bg-line-strong text-ink' : 'bg-base-sel text-ink-dim'}`}
         >
           {badge}
         </span>

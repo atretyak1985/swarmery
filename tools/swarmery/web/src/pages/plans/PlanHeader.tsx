@@ -371,7 +371,7 @@ export function PlanHeader({
           <div className="border-b border-line bg-surface2 px-4 pb-3 desk:px-7">
             <PlanRunDialog
               initialAgent={run?.agent ?? ''}
-              initialMode={run?.mode ?? 'orchestrate'}
+              initialMode={run?.autopilot === true ? 'autopilot' : (run?.mode ?? 'orchestrate')}
               onCancel={() => setDialogOpen(false)}
               onRun={(agent, mode) => {
                 setDialogOpen(false);
@@ -515,7 +515,7 @@ export function PlanHeader({
         {dialogOpen && (
           <PlanRunDialog
             initialAgent={run?.agent ?? ''}
-            initialMode={run?.mode ?? 'orchestrate'}
+            initialMode={run?.autopilot === true ? 'autopilot' : (run?.mode ?? 'orchestrate')}
             onCancel={() => setDialogOpen(false)}
             onRun={(agent, mode) => {
               setDialogOpen(false);
@@ -592,7 +592,7 @@ export function PlanHeader({
                 is done (the plan landed by per-phase runs): only a live run shows then. */}
             {run != null && (!complete || run.runState === 'running') && (
               <div className="pb-3">
-                <PlanRunLive run={run} phases={epic.phases} now={now} busy={planRunBusy} onCancel={onCancelPlanRun} />
+                <PlanRunLive run={run} taskId={epic.taskId} phases={epic.phases} now={now} busy={planRunBusy} onCancel={onCancelPlanRun} />
               </div>
             )}
             {stagedCount > 0 && (

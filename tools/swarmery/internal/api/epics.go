@@ -679,6 +679,9 @@ type planRunDTO struct {
 	RunSessionUUID *string `json:"runSessionUuid"`
 	RunStartedAt   *string `json:"runStartedAt"`
 	RunError       *string `json:"runError"`
+	// Autopilot: the plan's autopilot switch is on (plan_autopilot) — an
+	// orchestrated run answers its phases' decisions itself.
+	Autopilot bool `json:"autopilot"`
 	// RunEvents is this run's completion-loop timeline — see epicPhaseDTO.RunEvents.
 	RunEvents []runcore.RunEvent `json:"runEvents"`
 }
@@ -992,8 +995,10 @@ func (h *epicsReq) linkedSessionsByTask() (map[int64][]linkedSessionDTO, error) 
 // cheaper to fetch once than to look up per epic.
 func (h *epicsReq) planRunsByTask() (map[int64]*planRunDTO, error) {
 	rows, err := h.rq().Query(`
-		SELECT workspace_task_id, agent, mode, run_state, run_session_uuid, run_started_at, run_error
-		  FROM plan_runs`)
+		SELECT r.workspace_task_id, r.agent, r.mode, r.run_state, r.run_session_uuid, r.run_started_at, r.run_error,
+		       COALESCE(a.enabled, 0)
+		  FROM plan_runs r
+		  LEFT JOIN plan_autopilot a ON a.workspace_task_id = r.workspace_task_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -1005,9 +1010,11 @@ func (h *epicsReq) planRunsByTask() (map[int64]*planRunDTO, error) {
 			dto                               planRunDTO
 			agent, uuid, startedAt, runErrStr sql.NullString
 		)
-		if err := rows.Scan(&taskID, &agent, &dto.Mode, &dto.RunState, &uuid, &startedAt, &runErrStr); err != nil {
+		var autopilot int
+		if err := rows.Scan(&taskID, &agent, &dto.Mode, &dto.RunState, &uuid, &startedAt, &runErrStr, &autopilot); err != nil {
 			return nil, err
 		}
+		dto.Autopilot = autopilot != 0
 		if agent.Valid {
 			dto.Agent = &agent.String
 		}

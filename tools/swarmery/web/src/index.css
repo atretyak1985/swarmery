@@ -24,9 +24,13 @@
   --color-surface2: #1a1c22; /* raised / hover fill, active nav, prompt bubbles, code chips */
   --color-sel: var(--color-surface2); /* the selected list row (design --sel) */
   --color-tree-sel: #2e436e; /* the selected row of the Code place's file tree — an IDE's blue */
-  --color-base: #08090b; /* the wash under the whole shell — one step darker than
-    --color-bg, so the sidebar (which has no fill of its own, D-4) and the gaps
-    between the list/detail/rail islands read as a distinct layer beneath them */
+  --color-base: #1c1f26; /* the wash under the whole shell — lighter than
+    --color-bg in dark mode, so the list/detail/rail islands read as darker
+    wells sunk into it; the sidebar (no fill of its own, D-4) and the gaps
+    between the islands sit directly on it */
+  --color-base-sel: color-mix(in srgb, var(--color-ink) 9%, transparent); /* the
+    active / hovered row of anything that sits on the wash (sidebar nav, status
+    bar) — a translucent lift, so it also reads over the project tint */
 
   /* ---- hairlines ---- */
   --color-line: #23262e; /* default graphite border */
@@ -150,6 +154,7 @@
   --color-surface2: #f1eee6; /* raised / hover fill, active nav, prompt bubbles, code chips */
   --color-tree-sel: #d4e2ff; /* the selected row of the Code place's file tree */
   --color-base: #e8e3d8; /* the wash under the whole shell — darker than --color-bg */
+  --color-base-sel: var(--color-surface2); /* light mode, every palette: the raised fill reads on the darker wash */
 
   /* ---- hairlines ---- */
   --color-line: #e3ded1; /* default hairline */
@@ -217,7 +222,7 @@
   --color-surface: #101720;
   --color-field: #121a24;
   --color-surface2: #18222e;
-  --color-base: #07090c;
+  --color-base: #16202a;
   --color-line: #1f2b38;
   --color-line-strong: #2a3946;
   --color-line-soft: #16202a;
@@ -278,7 +283,7 @@
   --color-surface: #101a16;
   --color-field: #121e18;
   --color-surface2: #182820;
-  --color-base: #070b09;
+  --color-base: #16221c;
   --color-line: #1e2c24;
   --color-line-strong: #293a30;
   --color-line-soft: #16221c;
@@ -340,7 +345,7 @@
   --color-surface: #1c1314;
   --color-field: #201618;
   --color-surface2: #2a1e20;
-  --color-base: #0c0808;
+  --color-base: #241a1c;
   --color-line: #2e2224;
   --color-line-strong: #3a2c2e;
   --color-line-soft: #241a1c;
@@ -402,7 +407,7 @@
   --color-surface: #16191c;
   --color-field: #181c1f;
   --color-surface2: #20252a;
-  --color-base: #0a0b0c;
+  --color-base: #1c2126;
   --color-line: #262c31;
   --color-line-strong: #333a41;
   --color-line-soft: #1c2126;
@@ -468,7 +473,7 @@
   --color-surface: #1a1512;
   --color-field: #1e1815;
   --color-surface2: #28201c;
-  --color-base: #0b0807;
+  --color-base: #221c18;
   --color-line: #2c2420;
   --color-line-strong: #3a2e28;
   --color-line-soft: #221c18;
@@ -573,11 +578,21 @@
       1;
   }
 
-  /* App shell base: the darker wash under the whole app, set once on the
-     outermost shell. The sidebar (no border/fill of its own, D-4) and the
-     8px gaps around the list/detail/rail islands sit directly on this. */
+  /* App shell base: the wash under the whole app, set once on the outermost
+     shell. The sidebar (no border/fill of its own, D-4) and the 8px gaps
+     around the list/detail/rail islands sit directly on this. Inside a
+     project the shell sets --shell-tint to that project's color, and the wash
+     glows with it from the top-left corner; with no project the mix resolves
+     to transparent and the wash stays flat. */
   .app-shell {
     background-color: var(--color-base);
+    background-image: radial-gradient(
+      ellipse 760px 460px at 0 0,
+      color-mix(in srgb, var(--shell-tint, transparent) 34%, transparent) 0%,
+      color-mix(in srgb, var(--shell-tint, transparent) 14%, transparent) 45%,
+      transparent 100%
+    );
+    background-repeat: no-repeat;
   }
 
   /* Page island (D-3): a route outside PlaceLayout gets the same bordered,

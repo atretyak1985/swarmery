@@ -118,6 +118,12 @@ const (
 	// is not one of the branch codes above.
 	codeBadColumn = "bad-column"
 
+	// codePlansHomeMissing: the planning wizard writes a new plan into the
+	// project's own specs/, and this project has none — its root is not a git
+	// repository and its .claude/project.json names no (valid) plansRepo. The
+	// message names the setting, which is the fix.
+	codePlansHomeMissing = "plans-home-missing"
+
 	// codeBranchLivePhase: the orphan-cleanup route was handed a branch that IS a
 	// live phase row's run branch. That route exists to delete work stranded under
 	// an id generation that no longer has a row; pointing it at a live phase would
