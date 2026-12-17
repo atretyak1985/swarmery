@@ -1,6 +1,6 @@
 package main
 
-// `swarmery plan-check <plan-dir> [--json]` — the planner's completeness gate
+// `swarmery plan-check <plan-dir> [--json] [--constitution <file>]` — the planner's completeness gate
 // (wsingest.CheckPlan). Reads files only, never the database, so a planner can
 // run it while the daemon serves.
 //
@@ -18,13 +18,14 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
-const planCheckUsage = "usage: swarmery plan-check <plan-dir> [--json]"
+const planCheckUsage = "usage: swarmery plan-check <plan-dir> [--json] [--constitution <file>]"
 
 func cmdPlanCheck(args []string, out, errOut io.Writer) int {
 	fs := flag.NewFlagSet("plan-check", flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	fs.Usage = func() { fmt.Fprintln(errOut, planCheckUsage) }
 	asJSON := fs.Bool("json", false, "print the result as JSON")
+	constitution := fs.String("constitution", "", "the project's constitution file (default <plan-dir>/../constitution.md)")
 	// Accept the dir before or after the flag.
 	var dir string
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -48,7 +49,7 @@ func cmdPlanCheck(args []string, out, errOut io.Writer) int {
 		return 2
 	}
 
-	c := wsingest.CheckPlan(dir)
+	c := wsingest.CheckPlanWith(dir, wsingest.PlanCheckOptions{ConstitutionPath: *constitution})
 	if *asJSON {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
@@ -81,9 +82,19 @@ func writePlanCheck(w io.Writer, c wsingest.PlanCheck) {
 	if c.Manifest != "" {
 		fmt.Fprintln(w, "FAIL "+c.Manifest)
 	}
+	list("FAIL requirements no covered criterion names", c.UncoveredRequirements)
+	list("FAIL criteria naming undeclared requirements", c.UnknownRequirements)
+	list("FAIL phases depending on undeclared decisions", c.UnknownDecisions)
 	list("warn **Covers:** ids spec.md does not declare", c.UnknownCovers)
 	list("warn phase docs the README table does not name", c.Untracked)
 	list("warn header lints", c.Lints)
+	if c.NoConstitutionCheck {
+		fmt.Fprintln(w, `warn README has no "## Constitution check"`)
+	}
+	list("warn checklist items still open", c.ChecklistOpen)
+	if c.NoChecklist {
+		fmt.Fprintln(w, "warn spec declares requirements but has no checklists/requirements.md")
+	}
 	if c.OK() {
 		fmt.Fprintln(w, "OK — every table row has its doc and every spec criterion is covered")
 	}

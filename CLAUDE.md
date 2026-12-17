@@ -77,24 +77,9 @@ ALL new plans, specs, and design docs — including ones for `tools/swarmery` �
 
 ## Hard rules
 
-### Vendor neutrality (docs/NEUTRALITY.md)
+The project's hard rules — vendor neutrality, the graduation rule, template resolution, plugin semver, operator gates and the work-artifacts location — are the numbered articles of `specs/constitution.md`, imported here:
 
-- **Brand tokens** (company/product names, internal repo names, env aliases, cloud regions) are forbidden **everywhere** in `plugins/**`.
-- **Domain vocabulary** (drones, wearables, …) is legitimate only inside its own domain pack, forbidden in `core`.
-- Scripts and hooks read flavor from `${CLAUDE_PROJECT_DIR}/.claude/project.json` at runtime; never hard-code paths or project names.
-- Prose examples use neutral placeholders (`apps/<mainApp>`, `<device>`, `<envAlias>`) or neutral example domains (`orders/line-items`).
-- Agent frontmatter identity is `swarmery-core`.
-- `scripts/scan-flavor.sh` is the ratchet: the count must stay at zero.
-
-### Graduation rule — flow goes UP only (docs/EXTENDING.md)
-
-New components are born project-local (in a consumer's `.claude/`). When a second project needs one, promote it to a domain pack; when every project needs it, promote to `core`. Never copy framework files downward into projects. Promotion = de-flavor it → move into pack/core → bump that plugin's semver → delete the donor's local copy.
-
-On a name collision, a consumer's project-local component overrides the plugin's — that's the intended override mechanism, not forking.
-
-### Template resolution
-
-Agents look in `${CLAUDE_PROJECT_DIR}/.claude/templates/` first, then fall back to `${CLAUDE_PLUGIN_ROOT}/templates/`. Generic templates ship with core; project-specific ones stay with the project.
+@specs/constitution.md
 
 ## Working rhythm
 

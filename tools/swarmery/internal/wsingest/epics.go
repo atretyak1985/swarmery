@@ -442,6 +442,57 @@ func parseSpecCriteria(md string) (crits []SpecCriterion, dups []string) {
 }
 
 var (
+	// specRequirementRe: `- **FR-1** — text` in spec.md's `## Requirements`.
+	specRequirementRe = regexp.MustCompile(`(?i)^\s*[-*]\s+\*\*(FR-\d+)\*\*`)
+	// criterionReqTailRe: a parenthesised list made only of FR ids, `(FR-1, FR-3)`.
+	criterionReqTailRe = regexp.MustCompile(`(?i)\(\s*(FR-\d+(?:\s*,\s*FR-\d+)*)\s*\)`)
+	frTokenRe          = regexp.MustCompile(`(?i)\bFR-\d+\b`)
+)
+
+// ParseSpecRequirements returns the FR ids spec.md declares on `- **FR-n** — …`
+// lines, de-duplicated, in written order. nil when the spec declares none —
+// every plan written before the format. Pure; unit-tested.
+func ParseSpecRequirements(spec string) []string {
+	var out []string
+	seen := map[string]bool{}
+	forEachLineOutsideFences(spec, func(_ int, line string) {
+		m := specRequirementRe.FindStringSubmatch(line)
+		if m == nil {
+			return
+		}
+		id := strings.ToUpper(m[1])
+		if seen[id] {
+			return
+		}
+		seen[id] = true
+		out = append(out, id)
+	})
+	return out
+}
+
+// ParseCriterionRequirements returns the FR ids a spec criterion's text names in
+// its tail `(FR-1, FR-3)`: the LAST parenthesised group whose content is only FR
+// ids, so a parenthesis inside the criterion's own prose is not read as one.
+// De-duplicated, in written order; nil when the criterion names none.
+func ParseCriterionRequirements(criterion string) []string {
+	all := criterionReqTailRe.FindAllStringSubmatch(criterion, -1)
+	if len(all) == 0 {
+		return nil
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, tok := range frTokenRe.FindAllString(all[len(all)-1][1], -1) {
+		id := strings.ToUpper(tok)
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out
+}
+
+var (
 	// The phase doc's header table row: `| **Covers** | SC-1, SC-3 |`.
 	coversRowRe = regexp.MustCompile(`(?i)^\|\s*\*\*Covers:?\*\*\s*\|\s*(.+?)\s*\|\s*$`)
 	// The prose header form: `**Covers:** SC-1, SC-3`.
