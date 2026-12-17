@@ -5442,8 +5442,9 @@ export interface LinkedSession {
 
 /** How a plan run executes its phases. `auto` leaves the run-plan skill's own
  * DAG triage authoritative; the other two force the one call it cannot derive
- * from the manifest. */
-export type PlanRunMode = 'orchestrate' | 'auto' | 'subagents' | 'inline';
+ * from the manifest. `autopilot` is a way to START a run, never what a run row
+ * holds: the daemon runs it as `orchestrate` with PlanRun.autopilot set. */
+export type PlanRunMode = 'orchestrate' | 'auto' | 'subagents' | 'inline' | 'autopilot';
 
 /** The plan_runs row for one epic. */
 export interface PlanRun {
@@ -5454,6 +5455,9 @@ export interface PlanRun {
   runSessionUuid: string | null;
   runStartedAt: string | null;
   runError: string | null;
+  /** The plan's autopilot switch is on: an orchestrated run answers the
+   * decisions its phases raise instead of stopping for the operator. */
+  autopilot?: boolean;
   /** This run's completion-loop timeline — see RunEvent. */
   runEvents: RunEvent[];
 }

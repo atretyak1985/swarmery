@@ -517,6 +517,11 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// verify-not-trust phase 4: answer a guard decision (answered on the phase).
 	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}", requireLocalOrigin(h.answerPhaseDecision))
 	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}/needs/{index}", requireLocalOrigin(h.markAccessNeed))
+	// Plan autopilot (autopilot.go): the plan's switch and its open decisions as
+	// an orchestrated run may answer them, and that run's one way to answer.
+	mux.HandleFunc("GET /api/epics/{taskId}/autopilot", h.getAutopilot)
+	mux.HandleFunc("PUT /api/epics/{taskId}/autopilot", requireLocalOrigin(h.putAutopilot))
+	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}/autopilot", requireLocalOrigin(h.answerDecisionAutopilot))
 	mux.HandleFunc("GET /api/epics/{taskId}/docs", h.getPlanDoc)
 	mux.HandleFunc("GET /api/epics/{taskId}/files", h.getPlanFiles)
 	mux.HandleFunc("PUT /api/epics/{taskId}/docs", requireLocalOrigin(h.putPlanDoc))

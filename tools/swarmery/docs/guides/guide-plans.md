@@ -302,6 +302,26 @@ Three modes are available when you start a whole-plan run: **auto** lets the ski
 choose its route from the DAG, **subagent-driven** forces an executor plus a fresh
 reviewer per phase, and **inline** makes the controller do the work itself.
 
+A fourth mode, **orchestrate**, runs no phase itself: the controller starts each
+phase as its own daemon run, chains dependents as they finish and opens a change
+request per phase. **Autopilot** is orchestrate plus one permission: when a phase
+stops on a decision, the controller answers it instead of waiting for you, so the
+plan runs from its first phase to its last unattended.
+
+The daemon, not the controller's prompt, decides what an autopilot may answer.
+It may pick one of the stop's own options, hand the criteria over or split them
+into a new phase, write its own instruction to the next run, repeat a review, or
+relaunch a failed test-first run. It may not answer a `protected-path` or
+`access-error` stop, widen a guard (`allow-add-to-scope`), waive a gate (`accept`,
+`tdd-off`, `accept-as-is`), raise the quality level, settle a doc conflict, or take
+an option whose text says it deletes, skips or disables something — that last
+check reads the option's words, so treat it as a screen, not a proof. A phase gets
+at most three autopilot answers; the next stop is yours. Every answer is written
+to the phase doc's `## Decisions` as `autopilot: <reason>`, and the running-plan
+line shows **autopilot** with a **turn off** link that takes effect at the next
+stop. Merging is never the autopilot's: it opens change requests and a human
+merges them.
+
 > [!WARNING]
 > Only one run per plan can be in flight, and starting a whole-plan run is refused
 > while any of its phases is running. The reverse is guarded in the interface rather
@@ -593,7 +613,9 @@ one of exactly three ways:
 |---|---|
 | `GET /api/epics` | List plans with their phases and rollup; `?reportsFor=<externalId,…>` keeps completion reports only for the named plans (empty keeps none) and marks the rest `reportsOmitted` |
 | `GET`/`PUT`/`PATCH` `/api/epics/{taskId}/docs` | Read, save, or tick one checkbox in a plan document |
-| `POST /api/epics/{taskId}/run` | Run the whole plan (`{agent, mode}`) |
+| `POST /api/epics/{taskId}/run` | Run the whole plan (`{agent, mode}`; mode `autopilot`, or `autopilot: true`, starts an orchestrated run that answers its phases' decisions) |
+| `GET`/`PUT` `/api/epics/{taskId}/autopilot` | Read the plan's autopilot switch, its open decisions with what an autopilot may answer, and the answers given; `PUT {enabled}` turns the switch |
+| `POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}/autopilot` | The orchestrator's answer to a decision (`{option, note}`); `409` `autopilot-off`, `autopilot-not-running`, `autopilot-refused` or `autopilot-budget` leaves it open |
 | `POST /api/epics/{taskId}/phases/{phaseId}/run` | Run one phase |
 | `POST /api/epics/{taskId}/run/cancel` | Stop the run |
 | `GET /api/epics/{taskId}/phases/{phaseId}/diagnosis` | Derived run outcome and blockers |

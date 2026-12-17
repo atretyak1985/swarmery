@@ -1058,6 +1058,10 @@ msgstr "auto-approve presets are configured per project — open a project's Set
 msgid "auto: strict for an L or XL phase, standard for the rest"
 msgstr "auto: strict for an L or XL phase, standard for the rest"
 
+#: src/api.ts
+msgid "autopilot switch failed ({status})"
+msgstr "autopilot switch failed ({status})"
+
 #: src/lib/sessionsView.ts
 msgid "awaiting reply"
 msgstr "awaiting reply"
