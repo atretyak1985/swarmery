@@ -2,9 +2,11 @@ package planning
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"text/template"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 )
 
@@ -55,6 +57,12 @@ const (
 	locationRule = `Write the plan to the PRIVATE WORKSPACE, never into a code repo. The task dir MUST match this exact shape — the dashboard's epic scanner walks ONLY workspace/{working,archive}/<YYYY>/<MM>/<DD>/<slug>/, so a plan saved anywhere else silently never appears on the Plans page:
   {{.WorkspaceRoot}}/<project>/workspace/working/<YYYY>/<MM>/<DD>/<slug>/plan/README.md
   where the root above is the one THIS daemon scans — use it verbatim, never a path you inferred from documentation or $HOME — <project> is the workspace dir for this repo (list the root to confirm which one), <YYYY>/<MM>/<DD> is today's date as three separate directories, and <slug> is a lowercase kebab slug WITHOUT a date prefix. NEVER save under workspace/plans/ — that tree is frozen history, even if the directory exists on disk.`
+	// specsLocationRule is locationRule for a project with a plans home: the
+	// plan goes into the project's own specs/ under the number the daemon
+	// reserved for this session (PromptOptions.SpecsDir/Number).
+	specsLocationRule = `Write the plan INTO THIS PROJECT, under its specs/ dir. Its number is already issued and reserved for this plan: do not change it, and do not pick another even if you see a free one. The plan dir is flat (no plan/ subdir inside it) and MUST be exactly:
+  {{.SpecsDir}}/{{.PlanNumber}}-<slug>/README.md
+  where {{.PlanNumber}} is the issued number, verbatim, and <slug> is a lowercase kebab slug WITHOUT a date prefix. Write only inside that one dir — every other dir under specs/ belongs to another plan, never touch it. Directly under the H1 of README.md put the row ` + "`**Started:** {{.Today}} · **Status:** active`" + ` — the dashboard reads the plan's start date and its archive flag from that row.`
 	completionReportStub   = "an empty `## Completion Report` stub for the executor to fill at phase end (the dashboard renders exactly that section as the phase's summary, so a doc without the stub leaves the operator with \"no summary of the work written\")"
 	coversRule             = "Every phase doc's header block must carry a `**Covers:** SC-…` line naming the spec criteria that phase delivers; every SC id must be covered by at least one phase, and no phase may cover an id the spec does not declare."
 	scTagRule              = "A phase's first-commit tests carry the `SC-n` ids they prove — in a comment or in the test name (`// SC-3`, `it('SC-3 …')`) — and its copy-paste agent prompt says so; the dashboard traces each criterion to those tagged tests (verified / partial / no coverage)."
@@ -67,28 +75,34 @@ const (
 	criterionRule          = "Every acceptance criterion names its check: a command, a file, a number or an exact string. A criterion like \"works correctly\" with nothing that can fail is linted `criterion_vague`."
 	noImplementRule        = "Do NOT implement anything and do NOT create git branches — planning only."
 	writeToolRule          = "Create every plan file with the Write tool (it creates the missing directories; there is no mkdir in this run). Writes are allowed ONLY under the workspace root above; a write anywhere else, the project repo included, is denied."
+	specsWriteToolRule     = "Create every plan file with the Write tool (it creates the missing directories; there is no mkdir in this run). Write ONLY inside your plan dir above; a write outside the project's specs/ is denied, and a write into another plan's dir shows up in git status as a mistake."
 )
+
+// templatedDecisionsRule is decisionsRule as the one-shot template states it:
+// the README sits in plan/ in the workspace shape and at the top of a flat
+// specs/NNN-slug dir ({{.PlanPrefix}}).
+var templatedDecisionsRule = strings.Replace(decisionsRule, "plan/README.md", "{{.PlanPrefix}}README.md", 1)
 
 // oneShotPhaseB is the PHASE B of a wizard that writes the whole plan in the
 // PROCEED turn (SWARMERY_PLANNING_STAGES off).
-const oneShotPhaseB = `PHASE B — PLAN (only after the operator sends the PROCEED instruction):
+var oneShotPhaseB = `PHASE B — PLAN (only after the operator sends the PROCEED instruction):
 - ` + sizingRule + `
-- ` + locationRule + `
-- Plan contents per the workspace convention (CLAUDE.md section 11 / core pack): plan/README.md (objective, real file paths, phase sequencing table, risks, Definition of Done) plus phase-N docs, each with a self-contained copy-paste agent prompt, measurable acceptance criteria, and — as the doc's LAST section — ` + completionReportStub + `. Honor every decision and the final running plan from the interview.
-- Before the phase docs, write plan/spec.md — the WHAT/WHY: a short problem statement, user stories, and an "## Acceptance criteria" section whose items are checkboxes shaped exactly ` + "`- [ ] **SC-1** — <criterion>`" + ` (stable SC-n ids, one behavior each).
+- {{if .SpecsDir}}` + specsLocationRule + `{{else}}` + locationRule + `{{end}}
+- Plan contents per the workspace convention (CLAUDE.md section 11 / core pack): {{.PlanPrefix}}README.md (objective, real file paths, phase sequencing table, risks, Definition of Done) plus phase-N docs, each with a self-contained copy-paste agent prompt, measurable acceptance criteria, and — as the doc's LAST section — ` + completionReportStub + `. Honor every decision and the final running plan from the interview.
+- Before the phase docs, write {{.PlanPrefix}}spec.md — the WHAT/WHY: a short problem statement, user stories, and an "## Acceptance criteria" section whose items are checkboxes shaped exactly ` + "`- [ ] **SC-1** — <criterion>`" + ` (stable SC-n ids, one behavior each).
 - ` + coversRule + `
 - ` + scTagRule + `
 - ` + effortRule + `
 - {{.QualityRow}}
 - ` + forecastRule + `
 - ` + blastRadiusStep + `
-- ` + decisionsRule + `
+- ` + templatedDecisionsRule + `
 - ` + dependsOnDecisionsRule + `
 - ` + plainWordsRule + `
 - ` + outOfScopeRule + `
 - ` + criterionRule + `
 - ` + noImplementRule + `
-- ` + writeToolRule + `
+- {{if .SpecsDir}}` + specsWriteToolRule + `{{else}}` + writeToolRule + `{{end}}
 - Finish your FINAL message with this exact line on its own:
   PLAN SAVED: <absolute path to the plan dir>`
 
@@ -99,13 +113,13 @@ const oneShotPhaseB = `PHASE B — PLAN (only after the operator sends the PROCE
 // (BuildStageMessage), which carries that stage's content contract.
 const stagedPhaseB = `PHASE B — STAGED PLAN (only after the operator sends the PROCEED instruction):
 - ` + sizingRule + `
-- ` + locationRule + `
+- {{if .SpecsDir}}` + specsLocationRule + `{{else}}` + locationRule + `{{end}}
 - The plan is written in three stages the operator reviews one by one: spec (research.md, spec.md, checklists/requirements.md), plan (README.md and the artifacts it needs) and phases (the phase docs and manifest.json). After PROCEED you receive the instruction for ONE stage: write only the files of that stage, end your reply with the line it names, and stop — the next stage starts only when the operator approves this one. A stage the operator returns comes back with their remark: rewrite only that stage's files around it.
 - If a PROCEED instruction names no stage, it asks for the whole plan in one turn: write the three stages in order, as the core workspace-plans skill's ` + "`resources/plan-format.md`" + ` describes them ("Three stages"), and finish with the line ` + "`PLAN SAVED: <absolute path to the plan dir>`" + `.
 - Honor every decision and the final running plan from the interview in every stage.
 - For the phase docs (stage phases): {{.QualityRow}}
 - ` + noImplementRule + `
-- ` + writeToolRule
+- {{if .SpecsDir}}` + specsWriteToolRule + `{{else}}` + writeToolRule + `{{end}}`
 
 // promptTemplate is the Interactive Planning v2 wizard prompt.  It instructs
 // the agent to research the repo first, then run PHASE A (structured interview
@@ -242,7 +256,19 @@ type PromptOptions struct {
 	// stage instructions (BuildStageMessage) instead of carrying the whole
 	// plan's rules; false renders the one-shot prompt unchanged.
 	Stages bool
+	// SpecsDir is the project's plans home (planhome.Home.SpecsDir) and Number
+	// the plan number the service reserved for this session. With SpecsDir set
+	// the planner writes into <SpecsDir>/<NNN>-<slug>/ — a flat dir, its number
+	// fixed — instead of the workspace tree; "" keeps the workspace prompt.
+	SpecsDir string
+	Number   int
+	// Today is the date the README's **Started:** row carries (YYYY-MM-DD);
+	// "" leaves a placeholder for the planner to fill.
+	Today string
 }
+
+// todayPlaceholder is the **Started:** value when the caller passes no date.
+const todayPlaceholder = "<today, YYYY-MM-DD>"
 
 // tddPlannerRule is the paragraph a plan-mode prompt gains when the project
 // declares test suites. Appended, never interleaved: the prompt without it is
@@ -263,16 +289,28 @@ func BuildPromptWith(idea, workspaceRoot string, opts PromptOptions) string {
 	}
 	var b strings.Builder
 	rule, row := qualityPrompt(opts.Quality, opts.QualitySet)
-	_ = promptTemplate.Execute(&b, struct {
+	data := struct {
 		Idea, WorkspaceRoot, QualityRule, QualityRow string
 		Stages                                       bool
+		SpecsDir, PlanNumber, PlanPrefix, Today      string
 	}{
 		Idea:          strings.TrimSpace(idea),
 		WorkspaceRoot: root,
 		QualityRule:   rule,
 		QualityRow:    row,
 		Stages:        opts.Stages,
-	})
+		PlanPrefix:    "plan/",
+	}
+	if specs := strings.TrimSpace(opts.SpecsDir); specs != "" {
+		data.SpecsDir = filepath.Clean(specs)
+		data.PlanNumber = fmt.Sprintf("%03d", opts.Number) // planhome.DirName's padding
+		data.PlanPrefix = ""
+		data.Today = strings.TrimSpace(opts.Today)
+		if data.Today == "" {
+			data.Today = todayPlaceholder
+		}
+	}
+	_ = promptTemplate.Execute(&b, data)
 	if opts.TDDSuites {
 		b.WriteString(tddPlannerRule)
 	}
@@ -476,11 +514,41 @@ func stageRereadLine(stage Stage) string {
 // operator reviews it before the next one starts. decisionLines are
 // BuildProceedMessage's, passed when the stage starts from PROCEED.
 func BuildStageMessage(stage Stage, planDir string, decisionLines ...string) string {
+	return BuildStageMessageIn(stage, planDir, "", decisionLines...)
+}
+
+// BuildStageMessageIn is BuildStageMessage for a wizard writing into a
+// project's specs/: target is the reserved dir shape (<SpecsDir>/<NNN>-<slug>),
+// named while planDir is still "" so the spec stage creates exactly that dir.
+// A flat specs/NNN-slug plan dir — target set, or planDir of that shape — has
+// its README at the top, so the README rules name README.md, not plan/README.md.
+func BuildStageMessageIn(stage Stage, planDir, target string, decisionLines ...string) string {
+	msg := buildStageMessage(stage, planDir, target, decisionLines...)
+	if target != "" || flatPlanDir(planDir) {
+		msg = strings.ReplaceAll(msg, "plan/README.md", "README.md")
+	}
+	return msg
+}
+
+// flatPlanDir reports whether dir has the specs/NNN-slug shape.
+func flatPlanDir(dir string) bool {
+	if dir == "" {
+		return false
+	}
+	clean := filepath.Clean(dir)
+	_, _, ok := planhome.ParseDirName(filepath.Base(clean))
+	return ok && filepath.Base(filepath.Dir(clean)) == "specs"
+}
+
+func buildStageMessage(stage Stage, planDir, target string, decisionLines ...string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "PROCEED — write stage %q of the plan now, and ONLY this stage.\n", string(stage))
-	if planDir == "" {
+	switch {
+	case planDir == "" && target != "":
+		fmt.Fprintf(&b, "Plan dir: %s/ — create it per PHASE B of your instructions; its number is already issued, keep it.\n", target)
+	case planDir == "":
 		b.WriteString("Plan dir: create it per PHASE B of your instructions.\n")
-	} else {
+	default:
 		fmt.Fprintf(&b, "Plan dir: %s\n", planDir)
 	}
 	fmt.Fprintf(&b, "Files of this stage: %s\n", strings.Join(stageFiles[stage], ", "))

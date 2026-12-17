@@ -190,6 +190,11 @@ func (h *Handler) planFromRetroAnalysis(w http.ResponseWriter, r *http.Request) 
 	case errors.Is(err, planning.ErrNoPath):
 		writeClientErr(w, http.StatusConflict, "project has no known path to plan in")
 		return
+	case errors.Is(err, planning.ErrNoPlansHome):
+		// A new plan goes into the project's specs/: nowhere to put it is a
+		// refusal the operator fixes with plansRepo, named in the message.
+		writeConflict(w, codePlansHomeMissing, err.Error())
+		return
 	case errors.Is(err, planning.ErrActive):
 		// Mirrors startPlanning: the body carries the ACTIVE session's uuid so
 		// the UI can link to it instead of printing a bare 409.
