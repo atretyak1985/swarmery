@@ -27,6 +27,11 @@ in backticks):
 | 2 | Backend logic | `phase-2-backend-logic.md` | 1 |
 ```
 
+A plan written by the staged wizard also carries `## Constitution check` and
+`## Artifacts` sections (see "`## Constitution check`" and "Optional
+artifacts" below), and sits beside `research.md`, `spec.md` and
+`checklists/requirements.md` (see "Three stages").
+
 ## plan/phase-N-<slug>.md (≤ ~150 lines each)
 
 Section order:
@@ -456,6 +461,110 @@ check passed; `partial` — a tagged test exists but nothing proved it test-firs
 (`**TDD:** off`, or a verdict other than pass); `none` — no test carries the
 tag. A later phase upgrades a criterion's state and never downgrades it. At
 `off` nothing is traced and the Spec tab is unchanged.
+
+## `spec.md` structure: US / FR / SC
+
+The staged wizard (see "Three stages" below) writes spec.md in this shape; a
+hand-written spec may use it too. The `## Acceptance criteria` lines above stay
+the part the platform parses.
+
+```markdown
+# Spec — <title>
+
+## Problem
+## User stories
+### US-1 (P1) — <title>
+**Independent test:** <how this story is checked on its own>
+- Given <state>, when <action>, then <outcome>.
+## Requirements
+- **FR-1** — <requirement, testable>
+## Non-goals
+## Acceptance criteria
+- [ ] **SC-1** — <criterion> (FR-1[, FR-2])
+```
+
+`FR-n` is a requirement: what the system must do. `SC-n` is a criterion: the
+measurable behavior the phases cover (`**Covers:**`) and the tests trace (SC
+tags) — each one names the `FR-n` it proves. Priorities run `P1`, `P2`, `P3`, …;
+every story is testable on its own. The spec carries no implementation detail:
+the technical plan stays in `README.md`.
+
+`checklists/requirements.md` is the spec's self-check, one checkbox per check —
+no implementation detail in the spec; every `FR-n` testable; every `SC-n`
+measurable and naming its `FR-n`; every story testable on its own; no
+`NEEDS CLARIFICATION` marker left. The planner ticks a box only for a check it
+actually made.
+
+## `research.md`
+
+What the planner learned before deciding — the record of the options a plan
+did NOT take:
+
+```markdown
+# Research — <title>
+
+## Findings
+- <fact about the repository> (`<path>`)
+
+## Decision D-1 — <title>
+**Decision:** <what was chosen>
+**Rationale:** <why>
+**Alternatives considered:** <each rejected option, and why it lost>
+
+## Resolved unknowns
+- <question> → <answer>
+
+## Not verified
+- <what could not be checked, and what would check it>
+```
+
+One `## Decision D-n` block per interview decision, numbered like the
+README's `## Decisions`.
+
+## Optional artifacts
+
+Written only when the plan needs them; the README's `## Artifacts` section has
+one line for each, `written` or `not needed — <reason>`:
+
+```markdown
+## Artifacts
+- data-model.md — written
+- contracts/ — not needed — no external interface changes
+- quickstart.md — written
+```
+
+- `data-model.md` — entities, their fields, the relations between them and
+  their state transitions.
+- `contracts/<name>.md` — one file per external interface: a route, a schema,
+  a file format.
+- `quickstart.md` — the steps that check the result by hand.
+
+## `## Constitution check`
+
+A README section: when the project repo has `specs/constitution.md`, one line
+per article — `- <article> — дотримано` (complies) or
+`- <article> — відхилення — <обґрунтування>` (a deviation, with its
+justification). Without that file the section is the single line
+`no constitution`.
+
+## Three stages
+
+With `SWARMERY_PLANNING_STAGES` on (the default) the dashboard's planning
+wizard writes a plan in three stages and stops after each one for the operator
+to approve it (the next stage starts) or return it with a remark (the same
+stage is rewritten). Each stage writes only its own files:
+
+| Stage | Files | Closing line |
+|---|---|---|
+| `spec` | `research.md`, `spec.md`, `checklists/requirements.md` | `STAGE SAVED: spec <abs dir>` |
+| `plan` | `README.md` (with `## Constitution check` and `## Artifacts`), and `data-model.md`, `contracts/`, `quickstart.md` when needed | `STAGE SAVED: plan <abs dir>` |
+| `phases` | `phase-N-<slug>.md`, `manifest.json`; in `README.md` only the sequencing table | `PLAN SAVED: <abs dir>` |
+
+A returned stage rewrites only that stage's files; a remark that can only be
+met by changing an earlier stage's file changes nothing — the planner says so
+and closes the stage with the same line. With the setting off the wizard
+writes the whole plan in one turn, as before; a planner asked for the whole
+plan at once writes the three stages' files in this order.
 
 ## `## Decisions` (README, whenever the plan rests on answered or open questions)
 
