@@ -32,8 +32,10 @@ const (
 	userAgent        = "swarmery-dashboard"
 	maxRetries       = 3
 	initialRetryWait = time.Second
-	// rateLimitCooldown is the shortest pause after a 429; a longer Retry-After wins.
-	rateLimitCooldown = 2 * time.Minute
+	// rateLimitCooldown is the shortest pause after a 429; a longer Retry-After
+	// wins. Each further 429 in a row doubles it, up to maxRateLimitCooldown.
+	rateLimitCooldown    = 2 * time.Minute
+	maxRateLimitCooldown = 30 * time.Minute
 	// maxInlineRetryWait is the longest backoff slept inside a request. A longer
 	// one ends the attempt and becomes the cooldown instead.
 	maxInlineRetryWait = 5 * time.Second
@@ -96,6 +98,10 @@ type Client struct {
 	lastReadingAt time.Time
 	// coolUntil is when the next usage request may go out after a 429.
 	coolUntil time.Time
+	// strikes counts the cooldowns started since the last good reading. It
+	// lengthens each next cooldown and limits a limited account to one probe per
+	// cooldown.
+	strikes int
 }
 
 // rateLimitedMsg is the 429 outcome's message; keepReading appends the age of
@@ -116,23 +122,36 @@ func rateLimitedFail() *fail {
 	return &fail{msg: rateLimitedMsg + " — retry later", rateLimited: true}
 }
 
-// coolDown starts the pause after a 429: at least rateLimitCooldown, longer when
-// the server's Retry-After says so.
+// coolDown starts the pause after a 429: rateLimitCooldown doubled for every
+// cooldown already spent since the last good reading, capped at
+// maxRateLimitCooldown, and longer still when the server's Retry-After says so.
 func (c *Client) coolDown(retryAfter string) {
-	wait := rateLimitCooldown
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	wait := maxRateLimitCooldown
+	if c.strikes < 4 {
+		wait = rateLimitCooldown << c.strikes
+	}
 	if s := strings.TrimSpace(retryAfter); s != "" {
 		if d := retryDelay(s, 0); d > wait {
 			wait = d
 		}
 	}
-	c.mu.Lock()
+	c.strikes++
 	c.coolUntil = c.now().Add(wait)
-	c.mu.Unlock()
+}
+
+// limited reports whether the last usage request ended in a cooldown.
+func (c *Client) limited() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.strikes > 0
 }
 
 func (c *Client) rememberReading(body []byte) {
 	c.mu.Lock()
 	c.lastReading, c.lastReadingAt = body, c.now()
+	c.strikes = 0
 	c.mu.Unlock()
 }
 
@@ -444,8 +463,10 @@ func (c *Client) tokenExpired(expiresAtMs int64) bool {
 // one refresh attempt on 401/403, up to maxRetries attempts on 429 honouring
 // Retry-After (seconds) or exponential backoff from 1s, and immediate failure
 // on any other non-200. The last 429, or one whose wait exceeds
-// maxInlineRetryWait, starts the cooldown (coolDown).
+// maxInlineRetryWait, starts the cooldown (coolDown). An account already
+// limited gets a single probe: its first 429 starts the next, longer cooldown.
 func (c *Client) fetchUsage(ctx context.Context, creds *Creds, token string, refreshed bool) (body []byte, f *fail) {
+	probe := c.limited()
 	for attempt := 0; attempt < maxRetries; attempt++ {
 		status, header, b, err := c.get(ctx, c.apiBase()+oauthUsagePath, token)
 		if err != nil {
@@ -464,7 +485,7 @@ func (c *Client) fetchUsage(ctx context.Context, creds *Creds, token string, ref
 
 		case status == http.StatusTooManyRequests:
 			retryAfter := header.Get("Retry-After")
-			if delay := retryDelay(retryAfter, attempt); attempt < maxRetries-1 && delay <= maxInlineRetryWait {
+			if delay := retryDelay(retryAfter, attempt); !probe && attempt < maxRetries-1 && delay <= maxInlineRetryWait {
 				c.wait(delay)
 				continue
 			}

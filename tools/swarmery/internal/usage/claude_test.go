@@ -462,8 +462,57 @@ func TestFetch429CoolsDown(t *testing.T) {
 
 	now = now.Add(2 * time.Second)
 	c.Fetch(context.Background())
-	if got := s.usageRequests(); got != 2*maxRetries {
-		t.Errorf("usage requests after the cooldown = %d, want %d", got, 2*maxRetries)
+	if got := s.usageRequests(); got != maxRetries+1 {
+		t.Errorf("usage requests after the cooldown = %d, want %d: one probe, no retries", got, maxRetries+1)
+	}
+}
+
+// Each 429 in a row doubles the cooldown up to the cap, and a good reading
+// brings it back to the shortest one.
+func TestFetch429CooldownGrowsUntilAGoodReading(t *testing.T) {
+	limited := true
+	body := fixture(t, "usage-full.json")
+	s := newStub(t, func(_ int, w http.ResponseWriter) {
+		if limited {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.Write(body)
+	}, nil)
+	c, _ := newClient(s, testCreds())
+	now := testNow
+	c.Now = func() time.Time { return now }
+
+	c.Fetch(context.Background())
+	for _, want := range []time.Duration{
+		rateLimitCooldown, 2 * rateLimitCooldown, 4 * rateLimitCooldown, 8 * rateLimitCooldown,
+		maxRateLimitCooldown, maxRateLimitCooldown,
+	} {
+		before := s.usageRequests()
+		now = now.Add(want - time.Second)
+		c.Fetch(context.Background())
+		if got := s.usageRequests(); got != before {
+			t.Fatalf("a request went out %s into a %s cooldown", want-time.Second, want)
+		}
+		now = now.Add(time.Second)
+		c.Fetch(context.Background())
+		if got := s.usageRequests(); got != before+1 {
+			t.Fatalf("usage requests after a %s cooldown = %d, want %d", want, got, before+1)
+		}
+	}
+
+	limited = false
+	now = now.Add(maxRateLimitCooldown)
+	if p := c.Fetch(context.Background()); p.Status != StatusOK {
+		t.Fatalf("status = %q (%s), want ok once the limit clears", p.Status, p.Error)
+	}
+	limited = true
+	c.Fetch(context.Background())
+	before := s.usageRequests()
+	now = now.Add(rateLimitCooldown)
+	c.Fetch(context.Background())
+	if got := s.usageRequests(); got != before+1 {
+		t.Errorf("usage requests %s after the first 429 since a good reading = %d, want %d", rateLimitCooldown, got, before+1)
 	}
 }
 

@@ -254,7 +254,7 @@ against a captured payload; do not paper over it with a computed guess.
 | ``Claude token expired and no refresh token — run `claude` to re-login`` | error | re-run the CLI login |
 | ``Claude token refresh failed — run `claude` to re-login`` | error | re-run the CLI login |
 | ``Claude auth rejected — run `claude` to re-login`` | error | the token was refused even after one refresh |
-| `Claude usage rate-limited (HTTP 429) — retry later` | error | three attempts were spent honouring `Retry-After`; wait |
+| `Claude usage rate-limited (HTTP 429) — retry later` | error | Anthropic is rate-limiting the usage endpoint; the card keeps the last reading and the daemon asks again by itself after a pause |
 | `Claude usage request failed: …` | error | network/DNS/TLS; the message is scrubbed of secrets |
 | `HTTP <code>: <snippet>` | error | upstream answered something unexpected — likely an endpoint change |
 | `Claude usage response was not valid JSON` | error | the payload shape changed; capture it and fix the parser |
@@ -280,6 +280,9 @@ account but never for an unknown one), and `409` while `SWARMERY_USAGE_OAUTH=0`.
 Unscoped — quota is an account-level fact, so there is no `project` parameter. The whole
 live fetch is bounded at 20 seconds (individual HTTP calls at 15s), with up to 3 attempts
 on 429 honouring a numeric `Retry-After` and otherwise backing off 1s → 2s → 4s.
+A 429 that survives them starts a cooldown with no upstream request at all: 2 minutes,
+doubled on every further 429 in a row (one probe each) up to 30 minutes, or the server's
+`Retry-After` when that is longer. The first good reading resets it.
 
 Provider failures answer **HTTP 200** with an error card. The only non-200s are a `500` for
 malformed `SWARMERY_USAGE_LIMITS` and a `500` if the estimate card's token query fails.
