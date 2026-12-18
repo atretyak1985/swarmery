@@ -12,7 +12,7 @@ import { actionClass } from '../../components/place/PageDetail';
 import type { NumberItem } from '../../components/place/NumbersStrip';
 import { Loading } from '../../components/ui';
 import { fmtAgo, fmtElapsed } from '../../lib/format';
-import { Markdown } from '../../lib/markdown';
+import { InlineMarkdown, Markdown } from '../../lib/markdown';
 import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
 import { useProjectWorkspace } from '../../workspace/ProjectContext';
@@ -127,7 +127,9 @@ function ChecksList({
               <span aria-hidden="true">✓</span>
             </button>
             <div className="min-w-0">
-              <div className={`text-[13px] leading-normal ${c.done ? 'text-ink-dim' : 'text-ink'}`}>{text}</div>
+              <div className={`text-[13px] leading-normal break-words ${c.done ? 'text-ink-dim' : 'text-ink'}`}>
+                <InlineMarkdown text={text} />
+              </div>
               {lint(c)}
               {action(c)}
             </div>
@@ -514,7 +516,7 @@ export function PhaseDetailPanel({
           <Loading label={t`doc…`} />
         ) : plainSection !== null ? (
           <div className="max-w-[66ch] text-[15px] leading-[1.65] text-pretty text-ink">
-            <Markdown text={plainSection} />
+            <Markdown text={plainSection} softWrap />
           </div>
         ) : (
           <PlainSummary taskId={epic.taskId} kind="phase" path={phase.docRelPath} version={phase.docUpdatedAt} />
@@ -523,13 +525,13 @@ export function PhaseDetailPanel({
         <div className="space-y-5">
           {goal !== null && (
             <div className="max-w-[70ch] text-[13.5px] leading-[1.65] text-pretty text-ink-2">
-              <Markdown text={goal} />
+              <Markdown text={goal} softWrap />
             </div>
           )}
           <PhaseCard
             embedded
             phase={phase}
-            {...(phase.completionReport !== null ? { report: <Markdown text={phase.completionReport} /> } : {})}
+            {...(phase.completionReport !== null ? { report: <Markdown text={phase.completionReport} softWrap /> } : {})}
             terms={terms}
             decisionHref={(d) => decisionTurnHref(projectSlug, d)}
             stopHref={null}
@@ -609,7 +611,7 @@ export function PhaseDetailPanel({
                 <Trans>doc</Trans>
               </summary>
               <div className="mt-2">
-                <Markdown text={doc} />
+                <Markdown text={doc} softWrap />
               </div>
             </details>
           )}
@@ -685,12 +687,12 @@ function PhaseSummary({
       {checks.length > 0 && score}
       {phase.completionReport !== null && (
         <RailSection label={t`what was done`}>
-          <Markdown text={phase.completionReport} />
+          <Markdown text={phase.completionReport} softWrap />
         </RailSection>
       )}
       {execRecord !== null && (
         <RailSection label={t`execution record`}>
-          <Markdown text={execRecord} />
+          <Markdown text={execRecord} softWrap />
         </RailSection>
       )}
     </>

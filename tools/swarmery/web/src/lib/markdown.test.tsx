@@ -18,7 +18,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { CODE_PRE_CLASS, CodeBlock, MermaidView, calloutType, mermaidTheme, parseStats } from './docBlocks';
 import { FIGURE_NAMES } from './docFigures';
-import { Markdown } from './markdown';
+import { InlineMarkdown, Markdown } from './markdown';
 
 /** Render markdown the way the app does — inside a router, since links become
  * react-router <Link>s that throw outside one. */
@@ -194,5 +194,40 @@ describe('heading ids under `anchors`', () => {
 
   it('only a trailing, space-separated `{#id}` counts as attribute syntax', () => {
     expect(renderAnchored('## Use {#x} mid-line')).toContain('{#x} mid-line');
+  });
+});
+
+describe('softWrap', () => {
+  const src = 'a hard-wrapped\nsentence that goes on\n\nnext paragraph';
+
+  it('is off by default: single newlines stay visible line breaks (chat)', () => {
+    const html = render(src);
+    expect(html).toContain('whitespace-pre-line');
+    expect(html).toContain('a hard-wrapped\nsentence');
+  });
+
+  it('joins a paragraph\'s source lines with a space and keeps paragraph breaks', () => {
+    const html = renderStatic(
+      <MemoryRouter>
+        <Markdown text={src} softWrap />
+      </MemoryRouter>,
+    );
+    expect(html).not.toContain('whitespace-pre-line');
+    expect(html).toContain('a hard-wrapped sentence that goes on');
+    expect(html.match(/<p /g)?.length).toBe(2);
+  });
+});
+
+describe('InlineMarkdown', () => {
+  it('renders `code` as <code> with no block wrapper', () => {
+    const html = renderStatic(
+      <MemoryRouter>
+        <InlineMarkdown text="`go test ./...` is green (`SC-15`)" />
+      </MemoryRouter>,
+    );
+    expect(html).toContain('<code');
+    expect(html).toContain('go test ./...');
+    expect(html).not.toContain('`');
+    expect(html).not.toContain('<p');
   });
 });

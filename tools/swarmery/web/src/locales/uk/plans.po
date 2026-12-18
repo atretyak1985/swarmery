@@ -2588,6 +2588,10 @@ msgstr "Зливати нічого — фаза не змінила жодно�
 msgid "Nothing to refresh: this phase has no open change request."
 msgstr "Нічого оновлювати: у цієї фази немає відкритого пул-реквеста."
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Now"
+msgstr "Зараз"
+
 #: src/pages/Routines.tsx
 msgid "off"
 msgstr "вимк."
@@ -2698,6 +2702,7 @@ msgid "open the last run →"
 msgstr "відкрити останній запуск →"
 
 #: src/pages/plans/PhaseNextAction.tsx
+#: src/pages/plans/PhaseStateBlock.tsx
 msgid "open the live run →"
 msgstr "відкрити запуск наживо →"
 
