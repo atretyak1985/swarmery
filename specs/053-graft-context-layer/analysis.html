@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Graft × swarmery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --bg: #f6f2ea;
+    --bg-raise: #fbf8f2;
+    --ink: #2a2620;
+    --ink-dim: #6b6157;
+    --ink-faint: #958a7c;
+    --line: #ded5c4;
+    --line-soft: #e6dfd0;
+    --accent: #b8731d;
+    --accent-ink: #8a5512;
+    --accent-wash: rgba(232, 161, 58, 0.14);
+    --good: #2f8a5c;
+    --warn: #b8731d;
+    --bad: #b5453a;
+    --bad-wash: rgba(181, 69, 58, 0.10);
+    --good-wash: rgba(47, 138, 92, 0.12);
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e0f12;
+      --bg-raise: #14161b;
+      --ink: #ece7df;
+      --ink-dim: #a49b8f;
+      --ink-faint: #6f6860;
+      --line: #23262e;
+      --line-soft: #1c1f26;
+      --accent: #e8a13a;
+      --accent-ink: #f0b65e;
+      --accent-wash: rgba(232, 161, 58, 0.12);
+      --good: #58c08a;
+      --warn: #e8a13a;
+      --bad: #e07a6c;
+      --bad-wash: rgba(224, 122, 108, 0.12);
+      --good-wash: rgba(88, 192, 138, 0.12);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e0f12;
+    --bg-raise: #14161b;
+    --ink: #ece7df;
+    --ink-dim: #a49b8f;
+    --ink-faint: #6f6860;
+    --line: #23262e;
+    --line-soft: #1c1f26;
+    --accent: #e8a13a;
+    --accent-ink: #f0b65e;
+    --accent-wash: rgba(232, 161, 58, 0.12);
+    --good: #58c08a;
+    --warn: #e8a13a;
+    --bad: #e07a6c;
+    --bad-wash: rgba(224, 122, 108, 0.12);
+    --good-wash: rgba(88, 192, 138, 0.12);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 56px 28px 96px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 56px;
+  }
+  .prose { max-width: 68ch; }
+
+  h1, h2, h3 { font-family: var(--serif); font-weight: 500; text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(38px, 5vw, 56px); line-height: 1.05; letter-spacing: -0.01em; font-variation-settings: "opsz" 144; }
+  h2 { font-size: 28px; line-height: 1.2; margin-bottom: 18px; }
+  h3 { font-size: 19px; line-height: 1.3; font-weight: 600; margin-bottom: 6px; }
+  p { margin: 0 0 14px; }
+  p:last-child { margin-bottom: 0; }
+  a { color: var(--accent-ink); text-decoration-color: var(--line); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  code, .mono { font-family: var(--mono); font-size: 0.88em; }
+  code { background: var(--accent-wash); padding: 1px 5px; border-radius: 4px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    margin-bottom: 14px;
+  }
+  .meta { font-family: var(--mono); font-size: 12.5px; color: var(--ink-faint); display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 22px; }
+
+  /* header */
+  header .lede { font-family: var(--serif); font-size: 21px; line-height: 1.4; color: var(--ink-dim); margin-top: 22px; max-width: 62ch; font-variation-settings: "opsz" 20; }
+  header .lede strong { color: var(--ink); font-weight: 500; }
+
+  /* verdict */
+  .verdict {
+    border-left: 3px solid var(--accent);
+    padding: 4px 0 4px 22px;
+    font-size: 17.5px;
+  }
+
+  /* stat tiles */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .stat { background: var(--bg-raise); padding: 18px 20px 16px; display: grid; row-gap: 6px; align-content: start; }
+  .stat .n { font-family: var(--mono); font-size: 30px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .stat .n small { font-size: 15px; color: var(--ink-dim); margin-left: 4px; letter-spacing: 0; }
+  .stat .l { font-size: 13.5px; color: var(--ink-dim); line-height: 1.35; }
+  .stat.bad .n { color: var(--bad); }
+  .stat.warn .n { color: var(--warn); }
+  .stat.ok .n { color: var(--good); }
+  .footnote { font-size: 13px; color: var(--ink-faint); margin-top: 12px; max-width: 72ch; }
+
+  /* tables */
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 14.5px; }
+  th, td { text-align: left; padding: 12px 16px; vertical-align: top; border-bottom: 1px solid var(--line-soft); }
+  th { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-dim); font-weight: 500; background: var(--bg-raise); }
+  tr:last-child td { border-bottom: 0; }
+  td.k { font-weight: 600; white-space: nowrap; }
+  .pill { display: inline-block; font-family: var(--mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .pill.eq { background: var(--good-wash); color: var(--good); }
+  .pill.gap { background: var(--bad-wash); color: var(--bad); }
+  .pill.part { background: var(--accent-wash); color: var(--accent-ink); }
+
+  /* take / skip */
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px 40px; }
+  .col h3 { margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .items { list-style: none; margin: 0; padding: 0; display: grid; row-gap: 16px; }
+  .items li { display: grid; grid-template-columns: 22px 1fr; column-gap: 10px; }
+  .items .mark { font-family: var(--mono); font-size: 13px; line-height: 1.7; color: var(--accent-ink); }
+  .items.skip .mark { color: var(--ink-faint); }
+  .items b { font-weight: 600; }
+  .items span.body { font-size: 15px; color: var(--ink); }
+  .items span.body .why { color: var(--ink-dim); }
+
+  /* architecture page proposals */
+  .props { display: grid; row-gap: 14px; }
+  .prop { display: grid; grid-template-columns: 150px 1fr; column-gap: 22px; padding: 16px 0; border-top: 1px solid var(--line-soft); }
+  .prop:last-child { border-bottom: 1px solid var(--line-soft); }
+  .prop .tag { font-family: var(--mono); font-size: 12px; color: var(--ink-dim); line-height: 1.6; }
+  .prop .tag b { display: block; color: var(--ink); font-weight: 500; font-size: 13px; }
+  .prop p { font-size: 15px; }
+
+  /* phases */
+  .phases { display: grid; row-gap: 0; border-top: 1px solid var(--line); }
+  .phase { display: grid; grid-template-columns: 64px 1fr; column-gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+  .phase .num { font-family: var(--serif); font-size: 34px; line-height: 1; color: var(--accent); font-variation-settings: "opsz" 40; }
+  .phase h3 { margin-bottom: 8px; }
+  .phase p { font-size: 15px; }
+  .phase .gate { font-size: 13.5px; color: var(--ink-dim); margin-top: 8px; }
+  .phase .gate b { color: var(--ink); font-weight: 500; }
+
+  .sources { font-size: 13.5px; color: var(--ink-dim); }
+  .sources ul { margin: 0; padding-left: 18px; display: grid; row-gap: 4px; }
+
+  @media (max-width: 640px) {
+    .page { padding: 40px 18px 72px; row-gap: 44px; }
+    .prop { grid-template-columns: 1fr; row-gap: 6px; }
+    .phase { grid-template-columns: 44px 1fr; column-gap: 14px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    a { transition: text-decoration-color 120ms ease; }
+    a:hover { text-decoration-color: var(--accent); }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header>
+    <div class="eyebrow">Оцінка · agent-система swarmery</div>
+    <h1>Graft × swarmery</h1>
+    <p class="lede">Що з <a href="https://github.com/trailhq/Graft">trailhq/Graft</a> варто взяти в нашу агентну систему, що вже є, і як це змінює сторінку <strong>Architecture</strong> в дашборді.</p>
+    <div class="meta">
+      <span>8 вересня 2026</span>
+      <span>проєкт swarmery · вікно 14 днів</span>
+      <span>Graft 6 091★ · MIT · TypeScript</span>
+    </div>
+  </header>
+
+  <section class="prose">
+    <div class="verdict">
+      <p>Graft вирішує саме ту проблему, яку swarmery вже вміє <em>вимірювати</em>, але не закриває: агент щоразу наново відкриває репозиторій через grep. Наші артефакти, graphify-граф і architecture-map, існують, але застаріли і ними майже не користуються.</p>
+      <p>Брати варто не код Graft, а три його механіки: детермінований структурний шар без LLM, який оновлюється перед кожним запитом; інжекцію контексту на кожен промпт, а не лише на старті сесії; і blast radius після редагування. Сам Graft варто спробувати як опційний пак на одному проєкті й міряти результат.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Виміри · база демона, проєкт swarmery, 14 днів</div>
+    <div class="stats">
+      <div class="stat bad"><div class="n">59<small>%</small></div><div class="l">розвідувальних tool-calls: Read, Grep, Glob та bash grep / cat / sed / find / ls — 2 480 із 4 169</div></div>
+      <div class="stat bad"><div class="n">19</div><div class="l">звернень до graphify або architecture-map за той самий період</div></div>
+      <div class="stat bad"><div class="n">0</div><div class="l">викликів Serena з lsp-pack: інструмент увімкнений, агент до нього не тягнеться</div></div>
+      <div class="stat warn"><div class="n">130</div><div class="l">комітів між architecture-map (d8cbac7, 24 серпня) і HEAD</div></div>
+      <div class="stat warn"><div class="n">651</div><div class="l">комітів між graphify-графом (28 липня) і HEAD</div></div>
+      <div class="stat"><div class="n">4<small>/ 6</small></div><div class="l">проєктів на сторінці Architecture без headCommit: мульти-репо воркспейси без .git у корені</div></div>
+    </div>
+    <p class="footnote">Це та сама пара фактів, яку правило R7 в advisor описує прозою: карта застаріла → їй не довіряють → агент гріпає. Граф і карта є, але не працюють як контекстний шар. Розвідувальна частка — це метрика, за якою треба міряти будь-яке рішення нижче.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Паритет</div>
+    <h2>Що ми вже маємо, а чого немає</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Graft</th><th>swarmery сьогодні</th><th>Стан</th><th>Різниця</th></tr></thead>
+        <tbody>
+          <tr><td class="k">graft map</td><td>/architecture-map: шари, модулі, іменовані flows, API, таблиці БД</td><td><span class="pill eq">є, багатше</span></td><td>Наша карта концептуально багатша, але її генерує модель, тому оновлення дороге і його відкладають.</td></tr>
+          <tr><td class="k">graft build --deep</td><td>graphify: LLM-витяг понять, communities, INFERRED-ребра</td><td><span class="pill eq">є</span></td><td>Дублювати не треба. Graphify залишити для документів і медіа.</td></tr>
+          <tr><td class="k">SessionStart orientation</td><td>architecture-digest.sh: модулі по шарах + flows на старті сесії</td><td><span class="pill eq">є</span></td><td>Практично ідентично. До 30-го ходу дайджест уже витіснений з уваги.</td></tr>
+          <tr><td class="k">stale banner / graft check</td><td>PreToolUse-гейт на research-агентів, R7 в advisor, nudge після Bash</td><td><span class="pill eq">є, суворіше</span></td><td>Детекція у нас сильніша. Слабке місце — ремедіація: у Graft це 3 мс tree-sitter, у нас LLM-прогін.</td></tr>
+          <tr><td class="k">graft callers --depth N</td><td>/impact поверх graphify affected з fallback на ripgrep</td><td><span class="pill part">частково</span></td><td>Працює лише зі свіжим graphify-графом, який 651 коміт як мертвий. Фактично завжди падає у ripgrep.</td></tr>
+          <tr><td class="k">Структурний шар, tree-sitter, $0, refresh перед кожним запитом</td><td>немає</td><td><span class="pill gap">немає</span></td><td>Ключова відмінність. Обидва наші графи потребують моделі для оновлення.</td></tr>
+          <tr><td class="k">UserPromptSubmit injection з порогом релевантності</td><td>інжекція лише на SessionStart</td><td><span class="pill gap">немає</span></td><td>Graft інжектить локатори під конкретний промпт, а при слабкому збігу дає nudge не більше двох разів на сесію.</td></tr>
+          <tr><td class="k">PostToolUse blast radius на Edit/Write</td><td>на цьому хуку лише code-formatter і type-checker</td><td><span class="pill gap">немає</span></td><td>«Хто залежить від цього файлу» одразу після правки. Потребує структурного графа.</td></tr>
+          <tr><td class="k">Tokens saved: рядок у виводі, акумулятор, statusline</td><td>session economics без розвідувальної частки</td><td><span class="pill gap">немає</span></td><td>Нам потрібна своя метрика, а не їхня: частка розвідувальних викликів на сесію і проєкт.</td></tr>
+          <tr><td class="k">Картки в .ignore, які ловить ripgrep</td><td>architecture-out/ у .gitignore, grep його не бачить</td><td><span class="pill gap">немає</span></td><td>Graft повертає gitignored-граф в область ripgrep, щоб рефлекторний grep приземлявся на картку на 150 токенів.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="two">
+      <div class="col">
+        <h3>Взяти</h3>
+        <ul class="items">
+          <li><span class="mark">01</span><span class="body"><b>Детермінований структурний шар.</b> Не писати свій tree-sitter. Graft — MIT, npm, без залежностей, сам пише <code>.claude/skills/graft/SKILL.md</code>. Правильна форма для нас — <code>graft-pack</code> за зразком graphify-pack, що обгортає зовнішній CLI. <span class="why">Це знімає причину недовіри до карти: структура завжди свіжа за $0.</span></span></li>
+          <li><span class="mark">02</span><span class="body"><b>Інжекція на кожен промпт.</b> UserPromptSubmit-хук із порогом релевантності і лімітом два nudge на сесію. <span class="why">Serena з нулем викликів показує ту саму хворобу: інструмент доступний, але агент не тягнеться, поки його не підштовхнути в момент промпту.</span></span></li>
+          <li><span class="mark">03</span><span class="body"><b>Blast radius після редагування.</b> PostToolUse на Edit|Write показує, хто залежить від файлу. <span class="why">Дешево, щойно є структурний граф. Без нього — нема звідки взяти ребра.</span></span></li>
+          <li><span class="mark">04</span><span class="body"><b>Розвідувальна частка як продуктова метрика.</b> Своя версія «tokens saved»: відсоток викликів Read/Grep/Glob/cat/grep на сесію й проєкт у Go. <span class="why">Без неї неможливо довести, що будь-який контекстний шар окупається.</span></span></li>
+          <li><span class="mark">05</span><span class="body"><b>Картки, які ловить grep.</b> Тримати проєкцію карти в місці, яке бачить ripgrep, через <code>.ignore</code>. <span class="why">Найдешевший спосіб зустріти агента там, де він уже шукає.</span></span></li>
+        </ul>
+      </div>
+      <div class="col">
+        <h3>Не брати</h3>
+        <ul class="items skip">
+          <li><span class="mark">—</span><span class="body"><b>LLM-прохід Graft (<code>--deep</code>).</b> <span class="why">Дублює graphify. Два LLM-проходи по одному репо — подвійна вартість за одне знання.</span></span></li>
+          <li><span class="mark">—</span><span class="body"><b>Ритуал «graft saved ~N tokens» у кожній відповіді.</b> <span class="why">Маркетинговий шум у виводі агента. Наш вимір живе в дашборді, а не в репліці.</span></span></li>
+          <li><span class="mark">—</span><span class="body"><b>Telemetry і proven-config.</b> <span class="why">Внутрішня інфраструктура Graft, до нашої системи не стосується.</span></span></li>
+          <li><span class="mark">—</span><span class="body"><b>Заміна architecture-map на <code>graft map</code>.</b> <span class="why">Їхня мапа — директорії й хаби за in-degree. Наша — іменовані flows із файловими якорями. Це різні рівні, і наш вищий.</span></span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Дашборд · /p/&lt;project&gt;/architecture</div>
+    <h2>Що змінити на сторінці Architecture</h2>
+    <p class="prose" style="margin-bottom:22px">Сьогодні це iframe із HTML-картою, кнопка rebuild і прогрес провізії. Усі дані для пунктів нижче вже лежать в <code>architecture-map.json</code>, жоден не потребує LLM.</p>
+    <div class="props">
+      <div class="prop">
+        <div class="tag"><b>Blast radius гілки</b>Go, без LLM</div>
+        <p><code>git diff main...HEAD --name-only</code> мапиться на <code>modules[].path</code>, а через файлові якорі кроків — на flows. Поверх карти показати «зачеплено 4 модулі, 2 flows» із підсвіткою. Це ідея <code>graft blast</code> на рівні модулів, і наша карта дає для цього все.</p>
+      </div>
+      <div class="prop">
+        <div class="tag"><b>Свіжість як число</b>Go, без LLM</div>
+        <p>«Карта відстає на 130 комітів, diff торкнувся 11 із 56 модулів» замість булевого stale. Той самий мапінг, що і вище. Кнопка rebuild стає чесною: показує, скільки роботи в incremental-режимі.</p>
+      </div>
+      <div class="prop">
+        <div class="tag"><b>Панель використання</b>Go + React</div>
+        <p>Розвідувальна частка сесій проєкту за 14 днів поруч із віком карти. Advisor R7 уже пов'язує ці два факти в прозі, сторінка має показати їх графіком, щоб було видно, чи карта окупається.</p>
+      </div>
+      <div class="prop">
+        <div class="tag"><b>Свіжість для мульти-репо</b>Go, виправлення</div>
+        <p>Для 4 із 6 проєктів <code>headCommit</code> порожній, бо це воркспейси без <code>.git</code> у корені. Свіжість там рахувати per-repo зі списку repos у <code>project.json</code>, а не з кореня.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">План</div>
+    <h2>Три фази, кожна з вимірним виходом</h2>
+    <div class="phases">
+      <div class="phase">
+        <div class="num">1</div>
+        <div>
+          <h3>Виміряти до будь-яких змін</h3>
+          <p>Розвідувальна частка tool-calls на сесію і проєкт у Go, таймсерія на Analytics і на сторінці Architecture. Blast radius гілки та свіжість-як-число з наявного JSON. Виправити headCommit для мульти-репо.</p>
+          <p class="gate"><b>Готово, коли:</b> на Architecture видно частку за 14 днів, зачеплені гілкою модулі й flows, і жоден проєкт не показує порожній headCommit.</p>
+        </div>
+      </div>
+      <div class="phase">
+        <div class="num">2</div>
+        <div>
+          <h3>Пілот Graft на одному проєкті</h3>
+          <p><code>npm i -g @nanonets/graft && graft init</code> у одному активному проєкті, без <code>--deep</code>. Два тижні роботи як зазвичай. Порівняти розвідувальну частку до і після за метрикою з фази 1.</p>
+          <p class="gate"><b>Рішення:</b> частка впала помітно і стабільно — переходимо до фази 3. Ні — залишаємо лише пункти фази 1 і закриваємо питання.</p>
+        </div>
+      </div>
+      <div class="phase">
+        <div class="num">3</div>
+        <div>
+          <h3>graft-pack і хуки</h3>
+          <p>Обгорнути CLI в опційний пак за зразком graphify-pack: UserPromptSubmit-інжекція з порогом і лімітом nudge, PostToolUse blast radius на Edit|Write, картки в <code>.ignore</code>. <code>/impact</code> переводити з graphify affected на <code>graft callers</code>. Graphify лишається для документів і медіа.</p>
+          <p class="gate"><b>Готово, коли:</b> пак у marketplace із semver, neutrality scan чистий, а розвідувальна частка тримається на рівні пілота у другому проєкті.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sources prose">
+    <div class="eyebrow">Джерела</div>
+    <ul>
+      <li>Graft: README, <code>.claude/skills/graft/SKILL.md</code>, <code>src/claude/hooks.ts</code>, <code>src/claude/format.ts</code>, <code>src/context/{node-file,check,savings}.ts</code>, <code>src/blast/</code>, <code>src/graph/{map,cards}.ts</code>.</li>
+      <li>swarmery: <code>plugins/core/hooks/{architecture-digest,architecture-freshness,post_bash_index_check}.sh</code>, <code>plugins/architecture-pack</code>, <code>plugins/graphify-pack</code>, <code>plugins/core/commands/impact.md</code>, <code>internal/advisor/rules.go</code> (R7), <code>internal/api/tools_dash.go</code>, <code>web/src/pages/Architecture.tsx</code>.</li>
+      <li>Цифри: <code>~/.swarmery/swarmery.db</code>, таблиця events, проєкт <code>-Volumes-Work-swarmery</code>, 14 днів до 8 вересня 2026.</li>
+    </ul>
+  </section>
+</div>
+</body>
+</html>

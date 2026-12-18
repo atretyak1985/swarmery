@@ -1,0 +1,11 @@
+{
+  "task": "triage-run-cap",
+  "source": "planner",
+  "planner": "controller",
+  "phases": [
+    { "id": 1, "file": "phase-1-banner-cap.md", "title": "Inbox banner sends kinds + cap",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a", "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-health-trigger.md", "title": "Health → Friction trigger (friction + agent)",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": null, "kind": "implementation", "manual_legs": false }
+  ]
+}

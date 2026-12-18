@@ -1,0 +1,58 @@
+{
+  "planner": "task-planner",
+  "task_id": "2026-08-10-project-scoped-approvals",
+  "repo": "/Volumes/Work/swarmery-wt-approvals",
+  "branch": "feat/project-scoped-approvals",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-backend-scope-filter.md",
+      "title": "Backend ?project= filter + Go test",
+      "repos": ["tools/swarmery"],
+      "depends_on": [],
+      "parallel_group": "backend",
+      "kind": "backend",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-api-layer-shared-hook.md",
+      "title": "Frontend API layer + shared session→project hook",
+      "repos": ["tools/swarmery"],
+      "depends_on": [1],
+      "parallel_group": "frontend",
+      "kind": "frontend",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-sidebar-ui.md",
+      "title": "Sidebar UI — scoped badge + expandable list (read-only)",
+      "repos": ["tools/swarmery"],
+      "depends_on": [2],
+      "parallel_group": "frontend",
+      "kind": "frontend",
+      "manual_legs": true
+    },
+    {
+      "id": 4,
+      "file": "phase-4-sidebar-actions.md",
+      "title": "Sidebar inline approve/deny actions",
+      "repos": ["tools/swarmery"],
+      "depends_on": [3],
+      "parallel_group": "frontend",
+      "kind": "frontend",
+      "manual_legs": true
+    },
+    {
+      "id": 5,
+      "file": "phase-5-project-rail-optional.md",
+      "title": "Project-workspace rail (optional, independently droppable)",
+      "repos": ["tools/swarmery"],
+      "depends_on": [],
+      "parallel_group": "optional",
+      "kind": "frontend",
+      "manual_legs": true
+    }
+  ]
+}

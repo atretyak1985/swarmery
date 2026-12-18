@@ -1,0 +1,22 @@
+{
+  "task": "complexity-routing",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-route-package.md", "title": "Pure router package",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-signals-shadow.md", "title": "Signals + shadow recording",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-outcomes-ui.md", "title": "Outcome join, API and UI",
+      "repos": ["swarmery"], "depends_on": [2], "parallel_group": "after-2",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-active-mode.md", "title": "Active mode on both surfaces",
+      "repos": ["swarmery"], "depends_on": [2], "parallel_group": "after-2",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 5, "file": "phase-5-quality-gate.md", "title": "Quality gate",
+      "repos": ["swarmery"], "depends_on": [3, 4], "parallel_group": null,
+      "kind": "quality-gate", "manual_legs": false }
+  ]
+}

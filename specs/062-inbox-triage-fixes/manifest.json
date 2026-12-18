@@ -1,0 +1,87 @@
+{
+  "task": "inbox-triage-fixes",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-classifier-foundations.md",
+      "title": "Classifier foundations: taxonomy, failure matcher, zero-turn skip, eval replay",
+      "repos": ["swarmery"],
+      "depends_on": [],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-d2-deterministic-rules.md",
+      "title": "D2 deterministic rules and the agreement gate",
+      "repos": ["swarmery"],
+      "depends_on": [1],
+      "parallel_group": "after-foundations",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-account-circuit-breaker.md",
+      "title": "Account circuit breaker with pre-flight probe",
+      "repos": ["swarmery"],
+      "depends_on": [1],
+      "parallel_group": "after-foundations",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 4,
+      "file": "phase-4-phase-worktree-stacking.md",
+      "title": "Phase worktree stacking and the blocked re-run guard",
+      "repos": ["swarmery"],
+      "depends_on": [3],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 5,
+      "file": "phase-5-auto-mode-outage-signal.md",
+      "title": "Auto mode classifier outage signal",
+      "repos": ["swarmery"],
+      "depends_on": [1, 3],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 6,
+      "file": "phase-6-hook-template-and-tmp-exemptions.md",
+      "title": "Sensitive-files hook: template and temp-dir exemptions",
+      "repos": ["swarmery"],
+      "depends_on": [],
+      "parallel_group": "independent",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 7,
+      "file": "phase-7-plugin-drift-audit-and-repair.md",
+      "title": "Plugin drift: detector audit and operator-gated repair",
+      "repos": ["swarmery"],
+      "depends_on": [],
+      "parallel_group": "independent",
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 8,
+      "file": "phase-8-quality-gate-and-shadow-agreement.md",
+      "title": "Quality gate, deploy checks and the shadow-agreement re-run",
+      "repos": ["swarmery"],
+      "depends_on": [2, 4, 5, 6, 7],
+      "parallel_group": null,
+      "kind": "quality-gate",
+      "manual_legs": true
+    }
+  ]
+}

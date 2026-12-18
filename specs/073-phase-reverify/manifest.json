@@ -1,0 +1,16 @@
+{
+  "task": "phase-reverify",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-reverify-backend.md", "title": "Reverify service + endpoint",
+      "repos": ["/Volumes/Work/swarmery"], "depends_on": [], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-reverify-ui.md", "title": "Plans UI + guide",
+      "repos": ["/Volumes/Work/swarmery"], "depends_on": [1], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-quality-gate.md", "title": "Quality gate + live dogfood",
+      "repos": ["/Volumes/Work/swarmery"], "depends_on": [1, 2], "parallel_group": null,
+      "kind": "quality-gate", "manual_legs": true }
+  ]
+}

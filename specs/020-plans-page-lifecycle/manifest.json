@@ -1,0 +1,56 @@
+{
+  "task": "plans-page-lifecycle",
+  "source": "planner",
+  "planner": "implementation-planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-daemon-live-progress-and-lifecycle.md",
+      "title": "Daemon: live progress (fsnotify + plan_updated) + plan lifecycle API",
+      "repos": ["tools/swarmery"],
+      "depends_on": [],
+      "parallel_group": "A",
+      "kind": "implementation",
+      "estimate": "1.5d",
+      "confidence": "HIGH",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-plans-ui-rework.md",
+      "title": "Plans UI rework: detail drawer, status chips, lifecycle controls, live progress",
+      "repos": ["tools/swarmery/web"],
+      "depends_on": [1],
+      "parallel_group": null,
+      "kind": "implementation",
+      "estimate": "1d",
+      "confidence": "HIGH",
+      "manual_legs": true
+    },
+    {
+      "id": 3,
+      "file": "phase-3-workspace-order-and-agent-contracts.md",
+      "title": "Workspace order: naming standard, mandatory-tick contracts, agent-work.sh lifecycle",
+      "repos": ["plugins/core", "evals"],
+      "depends_on": [],
+      "parallel_group": "A",
+      "kind": "implementation",
+      "estimate": "1d",
+      "confidence": "HIGH",
+      "manual_legs": false
+    },
+    {
+      "id": 4,
+      "file": "phase-4-quality-gate.md",
+      "title": "Quality gate: full-loop E2E smoke + repo gates",
+      "repos": ["tools/swarmery", "tools/swarmery/web", "plugins/core"],
+      "depends_on": [1, 2, 3],
+      "parallel_group": null,
+      "kind": "quality-gate",
+      "estimate": "0.5d",
+      "confidence": "HIGH",
+      "manual_legs": true
+    }
+  ],
+  "critical_path": [1, 2, 4]
+}

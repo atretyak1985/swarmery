@@ -1,0 +1,17 @@
+{
+  "task": "vcs-signin-stale-close",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-close-ref-layout.md",
+      "title": "Red-first test + layout-phase close ref",
+      "repos": ["swarmery"],
+      "depends_on": [],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    }
+  ]
+}

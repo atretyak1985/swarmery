@@ -1,0 +1,13 @@
+{
+  "task": "phasereport-verifier-classes",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-diagnose.md", "title": "Діагноз: де класи збирають fail-рядки",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": null,
+      "kind": "analysis", "manual_legs": false },
+    { "id": 2, "file": "phase-2-fix.md", "title": "Класи лише з inconclusive + тест",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false }
+  ]
+}

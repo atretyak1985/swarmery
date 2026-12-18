@@ -1,0 +1,85 @@
+{
+  "task": "harness2-learning-upgrades",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-effect-verdicts.md",
+      "title": "Effect verdicts, confounders, retire gate, ranking",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "foundation",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-lesson-discipline.md",
+      "title": "Lesson discipline: one lesson, confidence, NO_ENTRY",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "foundation",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-improve-form-lens.md",
+      "title": "Improve: form ladder, KEEP_BASE outcome, lens, strict parser",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 4,
+      "file": "phase-4-promptfoo-probe.md",
+      "title": "Promptfoo probe of a proposal",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        3
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 5,
+      "file": "phase-5-harness-lint.md",
+      "title": "Harness lint: skill_missing_helper, always_on_budget",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "foundation",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 6,
+      "file": "phase-6-bench-probe.md",
+      "title": "Bench step of probe (--plugin-dir spike)",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        4
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    }
+  ]
+}

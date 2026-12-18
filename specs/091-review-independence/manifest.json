@@ -1,0 +1,57 @@
+{
+  "task": "review-independence",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-blind-grader-inputs.md",
+      "title": "Сліпі входи для рев'ювера і верифікатора",
+      "repos": ["swarmery"],
+      "depends_on": [],
+      "parallel_group": "a",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-grader-inputs-record.md",
+      "title": "Запис входів кожного вердикту і картка фази",
+      "repos": ["swarmery"],
+      "depends_on": [1],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-disagreement-report.md",
+      "title": "Сигнали незгоди у звіті фазових запусків",
+      "repos": ["swarmery"],
+      "depends_on": [],
+      "parallel_group": "a",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 4,
+      "file": "phase-4-core-blind-review-brief.md",
+      "title": "Правило сліпого брифу в core",
+      "repos": ["swarmery"],
+      "depends_on": [],
+      "parallel_group": "a",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 5,
+      "file": "phase-5-quality-gate.md",
+      "title": "Фінальна перевірка, встановлення і жива перевірка",
+      "repos": ["swarmery"],
+      "depends_on": [1, 2, 3, 4],
+      "parallel_group": null,
+      "kind": "quality-gate",
+      "manual_legs": true
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "task": "phase-landing-repo-provider",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-repoprovider-core.md", "title": "RepoProvider core, GitHub via gh, credstore",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-board-land-and-scrub.md", "title": "Board land on RepoProvider + agent env scrub flag",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": "A", "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-phase-landing-api.md", "title": "Landing schema, vcs config, phase review + land API",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": "A", "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-return-to-agent.md", "title": "Return to agent with feedback",
+      "repos": ["swarmery"], "depends_on": [3], "parallel_group": "B", "kind": "implementation", "manual_legs": false },
+    { "id": 5, "file": "phase-5-plans-review-ui.md", "title": "Plans UI: Review tab, landing chip, auth banner",
+      "repos": ["swarmery"], "depends_on": [3], "parallel_group": "B", "kind": "implementation", "manual_legs": false },
+    { "id": 6, "file": "phase-6-gitlab-provider.md", "title": "GitLab via glab + self-hosted detection",
+      "repos": ["swarmery"], "depends_on": [3], "parallel_group": "B", "kind": "implementation", "manual_legs": false },
+    { "id": 7, "file": "phase-7-status-poller.md", "title": "PR/MR status poller and merged lifecycle",
+      "repos": ["swarmery"], "depends_on": [5, 6], "parallel_group": "C", "kind": "implementation", "manual_legs": false },
+    { "id": 8, "file": "phase-8-device-flow-and-pat.md", "title": "Device-flow login and PAT without CLI",
+      "repos": ["swarmery"], "depends_on": [5, 6], "parallel_group": "C", "kind": "implementation", "manual_legs": true },
+    { "id": 9, "file": "phase-9-quality-gate.md", "title": "Quality gate, docs, dogfood install",
+      "repos": ["swarmery"], "depends_on": [2, 4, 7, 8], "parallel_group": null, "kind": "quality-gate", "manual_legs": true }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "task": "system-docs-tab",
+  "source": "planner",
+  "planner": "implementation-planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-docs-contract.md",
+      "title": "Docs contract, schema & fixtures",
+      "repos": ["swarmery"],
+      "depends_on": [],
+      "parallel_group": null,
+      "kind": "implementation",
+      "estimate": "0.5d",
+      "confidence": "HIGH",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-backend-parse-serve.md",
+      "title": "Scanner + API: parse & serve docs",
+      "repos": ["swarmery"],
+      "depends_on": [1],
+      "parallel_group": "A",
+      "kind": "implementation",
+      "estimate": "1d",
+      "confidence": "HIGH",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-lint-coverage.md",
+      "title": "Lint rules & coverage metric",
+      "repos": ["swarmery"],
+      "depends_on": [2],
+      "parallel_group": "B",
+      "kind": "implementation",
+      "estimate": "1d",
+      "confidence": "MEDIUM",
+      "manual_legs": false
+    },
+    {
+      "id": 4,
+      "file": "phase-4-docs-tab-ui.md",
+      "title": "Docs tab UI (System + Agent Hub)",
+      "repos": ["swarmery"],
+      "depends_on": [2],
+      "parallel_group": "B",
+      "kind": "implementation",
+      "estimate": "2d",
+      "confidence": "MEDIUM",
+      "manual_legs": false
+    },
+    {
+      "id": 5,
+      "file": "phase-5-docgen-pipeline.md",
+      "title": "Generation pipeline (scripts/docgen/)",
+      "repos": ["swarmery"],
+      "depends_on": [1],
+      "parallel_group": "A",
+      "kind": "implementation",
+      "estimate": "1.5d",
+      "confidence": "MEDIUM",
+      "manual_legs": false
+    },
+    {
+      "id": 6,
+      "file": "phase-6-backfill-review.md",
+      "title": "Backfill all 134 items + human review",
+      "repos": ["swarmery"],
+      "depends_on": [5],
+      "parallel_group": null,
+      "kind": "implementation",
+      "estimate": "3d",
+      "confidence": "LOW",
+      "manual_legs": true
+    },
+    {
+      "id": 7,
+      "file": "phase-7-quality-gate.md",
+      "title": "Quality gate & CI ratchet",
+      "repos": ["swarmery"],
+      "depends_on": [3, 4, 6],
+      "parallel_group": null,
+      "kind": "quality-gate",
+      "estimate": "1d",
+      "confidence": "MEDIUM",
+      "manual_legs": true
+    }
+  ],
+  "critical_path": [1, 5, 6, 7]
+}

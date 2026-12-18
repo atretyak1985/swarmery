@@ -1,0 +1,21 @@
+{
+  "task": "needs-you-queue",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-awaiting-reply-detector.md", "title": "Entrypoint capture + awaiting_reply detector",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a", "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-prod-deploy-class.md", "title": "Production-deploy approval class",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a", "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-needs-you-api.md", "title": "Needs-you API endpoint",
+      "repos": ["swarmery"], "depends_on": [1, 2], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-reply-extractor.md", "title": "Flag-gated Haiku reply extractor",
+      "repos": ["swarmery"], "depends_on": [3], "parallel_group": "b", "kind": "implementation", "manual_legs": false },
+    { "id": 5, "file": "phase-5-web-needs-you.md", "title": "Web Needs-you view + confirm-locally UI",
+      "repos": ["swarmery"], "depends_on": [3], "parallel_group": "b", "kind": "implementation", "manual_legs": false },
+    { "id": 6, "file": "phase-6-notch-awaiting.md", "title": "Notch expands on awaiting_reply",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": "b", "kind": "implementation", "manual_legs": false },
+    { "id": 7, "file": "phase-7-quality-gate.md", "title": "Quality gate",
+      "repos": ["swarmery"], "depends_on": [4, 5, 6], "parallel_group": null, "kind": "quality-gate", "manual_legs": true }
+  ]
+}

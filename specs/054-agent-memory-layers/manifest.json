@@ -1,0 +1,28 @@
+{
+  "task": "agent-memory-layers",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-session-context-bridge.md", "title": "Session context bridge",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-retention-schedule.md", "title": "Retention on a schedule",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-memory-consolidation.md", "title": "Memory consolidation",
+      "repos": ["swarmery"], "depends_on": [2], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-lesson-dedup.md", "title": "Lesson dedup and R11",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 5, "file": "phase-5-improve-skill-scope.md", "title": "Improve loop skill scope",
+      "repos": ["swarmery"], "depends_on": [4], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false },
+    { "id": 6, "file": "phase-6-worktree-memory.md", "title": "Worktree memory parity",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A",
+      "kind": "implementation", "manual_legs": true },
+    { "id": 7, "file": "phase-7-quality-gate.md", "title": "Quality gate",
+      "repos": ["swarmery"], "depends_on": [1, 2, 3, 4, 5, 6], "parallel_group": null,
+      "kind": "quality-gate", "manual_legs": false }
+  ]
+}

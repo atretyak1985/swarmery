@@ -1,0 +1,11 @@
+{
+  "task": "landing-dogfood",
+  "source": "operator",
+  "planner": "main-session",
+  "phases": [
+    { "id": 1, "file": "phase-1-dogfood-log.md", "title": "Dogfood log entry (doc-only)",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": null, "kind": "implementation", "manual_legs": true },
+    { "id": 2, "file": "phase-2-dependent-entry.md", "title": "Dependent entry after the merge",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": null, "kind": "implementation", "manual_legs": true }
+  ]
+}

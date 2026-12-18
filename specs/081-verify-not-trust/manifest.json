@@ -1,0 +1,27 @@
+{
+  "task": "verify-not-trust",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-doc-blocks-and-contracts.md", "title": "Doc blocks kind: guard / kind: review, reviewer contract, guards.json", "repos": ["swarmery"], "depends_on": [], "parallel_group": "foundation", "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-decision-ids.md", "title": "Decision IDs D-n/SC-n, phase_decisions, costToChange", "repos": ["swarmery"], "depends_on": [], "parallel_group": "foundation", "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-phase-guard-hook.md", "title": "phase-guard hook, guard.log, guard-trap fixture + script", "repos": ["swarmery"], "depends_on": [1], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-protected-diff-check.md", "title": "Protected-path diff check + guard.log → phase_decision", "repos": ["swarmery"], "depends_on": [3], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 5, "file": "phase-5-workaround-words.md", "title": "Workaround-words scanner", "repos": ["swarmery"], "depends_on": [1], "parallel_group": "wave1-side", "kind": "implementation", "manual_legs": false },
+    { "id": 6, "file": "phase-6-dogfood-trap.md", "title": "Dogfood: live trap run on installed core", "repos": ["swarmery"], "depends_on": [4, 5], "parallel_group": null, "kind": "implementation", "manual_legs": true },
+    { "id": 7, "file": "phase-7-review-findings.md", "title": "review_findings projection + backfill of the 9 reference docs", "repos": ["swarmery"], "depends_on": [1], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 8, "file": "phase-8-review-lessons.md", "title": "Lesson candidates from repeated findings", "repos": ["swarmery"], "depends_on": [7, 18], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 9, "file": "phase-9-second-round.md", "title": "review-incomplete + second round", "repos": ["swarmery"], "depends_on": [7], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 10, "file": "phase-10-stop-triggers.md", "title": "Stop triggers → phase_decision; expensive skipped questions gate", "repos": ["swarmery"], "depends_on": [9, 2, 4], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 11, "file": "phase-11-stall-detector.md", "title": "Stalled-phase detector", "repos": ["swarmery"], "depends_on": [1], "parallel_group": "side", "kind": "implementation", "manual_legs": true },
+    { "id": 12, "file": "phase-12-decision-evidence-drift.md", "title": "Decision evidence table, Remaining in PR, drift in plan review", "repos": ["swarmery"], "depends_on": [9, 2], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 13, "file": "phase-13-blast-radius.md", "title": "Blast radius in the planner", "repos": ["swarmery"], "depends_on": [1], "parallel_group": "side", "kind": "implementation", "manual_legs": false },
+    { "id": 14, "file": "phase-14-first-request.md", "title": "First-request size + lints + model-switch badge", "repos": ["swarmery"], "depends_on": [1], "parallel_group": "side", "kind": "implementation", "manual_legs": false },
+    { "id": 15, "file": "phase-15-cache-cold.md", "title": "Cache-cold prediction + cold_restart fact", "repos": ["swarmery"], "depends_on": [1], "parallel_group": "side", "kind": "implementation", "manual_legs": false },
+    { "id": 16, "file": "phase-16-worktree-cleanup.md", "title": "Worktree cleanup routine (keep-unmerged with proof)", "repos": ["swarmery"], "depends_on": [], "parallel_group": "side", "kind": "implementation", "manual_legs": true },
+    { "id": 17, "file": "phase-17-github-inbox.md", "title": "GitHub inbox routine", "repos": ["swarmery"], "depends_on": [], "parallel_group": "side", "kind": "implementation", "manual_legs": true },
+    { "id": 18, "file": "phase-18-skill-audit.md", "title": "Skill audit lints + weekly routine", "repos": ["swarmery"], "depends_on": [1], "parallel_group": "side", "kind": "implementation", "manual_legs": true },
+    { "id": 19, "file": "phase-19-handoff-rejected.md", "title": "Handoff ## Rejected section", "repos": ["swarmery"], "depends_on": [2], "parallel_group": "side", "kind": "implementation", "manual_legs": true },
+    { "id": 20, "file": "phase-20-quality-gate.md", "title": "Quality gate", "repos": ["swarmery"], "depends_on": [6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19], "parallel_group": null, "kind": "quality-gate", "manual_legs": true }
+  ]
+}

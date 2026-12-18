@@ -1,0 +1,16 @@
+{
+  "task": "reverify-rekeyed-phases",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-stamp-successor.md", "title": "Verdict follows the re-key",
+      "repos": ["/Volumes/Work/swarmery"], "depends_on": [], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-reverify-carried-branch.md", "title": "«Verify again» on re-keyed rows",
+      "repos": ["/Volumes/Work/swarmery"], "depends_on": [1], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-quality-gate.md", "title": "Quality gate + live dogfood",
+      "repos": ["/Volumes/Work/swarmery"], "depends_on": [1, 2], "parallel_group": null,
+      "kind": "quality-gate", "manual_legs": true }
+  ]
+}

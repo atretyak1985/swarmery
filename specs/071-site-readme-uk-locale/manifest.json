@@ -1,0 +1,15 @@
+{
+  "task": "site-readme-uk-locale",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-builder-i18n.md", "title": "Шар локалізації в генераторі",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A", "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-uk-site-content.md", "title": "Український контент сайту",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-readme-uk.md", "title": "README.uk.md",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A", "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-quality-gate.md", "title": "Quality gate, вичитка, PR",
+      "repos": ["swarmery"], "depends_on": [2, 3], "parallel_group": null, "kind": "quality-gate", "manual_legs": true }
+  ]
+}

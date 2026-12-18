@@ -1,0 +1,25 @@
+{
+  "task": "inbox-triage-agent",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-label-source.md", "title": "Label source + System sessions out of the queue",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a", "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-triage-core.md", "title": "Triage core: runs, verdicts, policy, judge",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a", "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-classifier-source.md", "title": "Classifier source: agent labels, audit sample, undo",
+      "repos": ["swarmery"], "depends_on": [1, 2], "parallel_group": "b", "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-decision-sources.md", "title": "Advisor, lesson and retirement sources + accept",
+      "repos": ["swarmery"], "depends_on": [2], "parallel_group": "b", "kind": "implementation", "manual_legs": false },
+    { "id": 5, "file": "phase-5-web-inbox.md", "title": "Web Inbox: banner, suggestions, handled-by-agent",
+      "repos": ["swarmery"], "depends_on": [3, 4], "parallel_group": "c", "kind": "implementation", "manual_legs": false },
+    { "id": 6, "file": "phase-6-nightly-routine.md", "title": "Nightly routine + swarmery triage run",
+      "repos": ["swarmery"], "depends_on": [3], "parallel_group": "c", "kind": "implementation", "manual_legs": false },
+    { "id": 7, "file": "phase-7-health-sources.md", "title": "Health sources: friction groups, failing agents",
+      "repos": ["swarmery"], "depends_on": [4], "parallel_group": "c", "kind": "implementation", "manual_legs": false },
+    { "id": 8, "file": "phase-8-web-health.md", "title": "Web Health: friction states and count",
+      "repos": ["swarmery"], "depends_on": [5, 7], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 9, "file": "phase-9-quality-gate.md", "title": "Quality gate + first live run",
+      "repos": ["swarmery"], "depends_on": [6, 8], "parallel_group": null, "kind": "quality-gate", "manual_legs": true }
+  ]
+}

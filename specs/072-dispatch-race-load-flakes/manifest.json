@@ -1,0 +1,25 @@
+{
+  "task": "dispatch-race-load-flakes",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-dispatch-admission-race.md", "title": "Dispatch: release slot before poke + rerun flag",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-sysscan-rescan-flake.md", "title": "Go sysscan: progress-vs-stall bounds",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-web-load-flakes.md", "title": "Web: Plans cold-mount waits + LanguageToggle",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-shell-preflight-timing.md", "title": "Shell: accounts-preflight i5 + suite runner",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 5, "file": "phase-5-api-package-duration.md", "title": "Go api: package timeout from measured durations",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 6, "file": "phase-6-final-gate.md", "title": "Final gate",
+      "repos": ["swarmery"], "depends_on": [1, 2, 3, 4, 5], "parallel_group": null,
+      "kind": "quality-gate", "manual_legs": false }
+  ]
+}

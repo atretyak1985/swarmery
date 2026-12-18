@@ -1,0 +1,17 @@
+{
+  "task": "memory-engineering-gaps",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-memory-staleness-lint.md", "title": "Stale-fact lint: package, CLI, API, R13",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A", "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-memory-page-stale-facts.md", "title": "Memory page: Stale facts panel",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-correction-ledger.md", "title": "Correction ledger + R14",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "A", "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-weekly-memory-review.md", "title": "Weekly memory-review routine",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 5, "file": "phase-5-quality-gate.md", "title": "Quality gate",
+      "repos": ["swarmery"], "depends_on": [1, 2, 3, 4], "parallel_group": null, "kind": "quality-gate", "manual_legs": false }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "task": "harness2-live-review",
+  "source": "split",
+  "planner": "claude",
+  "phases": [
+    { "id": 1, "file": "phase-1-live-verdict-review.md", "title": "Live verdict review (>= 2026-11-06)", "repos": ["swarmery"], "depends_on": [], "parallel_group": null, "kind": "verification", "manual_legs": true },
+    { "id": 2, "file": "phase-2-article.md", "title": "Substack article with phase-1 numbers", "repos": ["swarmery"], "depends_on": [1], "parallel_group": null, "kind": "docs", "manual_legs": true }
+  ]
+}

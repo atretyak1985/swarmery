@@ -1,0 +1,20 @@
+{
+  "task": "prod-deploy-pretooluse-ask",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-ask-mode-spike.md", "title": "Spike: does PreToolUse ask force a prompt, per mode",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": null,
+      "kind": "spike", "manual_legs": true },
+    { "id": 2, "file": "phase-2-core-hook.md", "title": "Core hook, canonical pattern list, behavioural tests",
+      "repos": ["swarmery"], "depends_on": [1], "parallel_group": null,
+      "kind": "implementation", "manual_legs": true },
+    { "id": 3, "file": "phase-3-daemon-parity.md", "title": "Daemon parity test against the canonical list",
+      "repos": ["swarmery"], "depends_on": [2], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false,
+      "external_depends_on": ["2026-10-06-needs-you-queue#2"] },
+    { "id": 4, "file": "phase-4-release-quality-gate.md", "title": "Release: semver, docs, burn-in row, quality gate",
+      "repos": ["swarmery"], "depends_on": [3], "parallel_group": null,
+      "kind": "quality-gate", "manual_legs": false }
+  ]
+}

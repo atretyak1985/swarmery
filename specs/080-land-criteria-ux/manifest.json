@@ -1,0 +1,25 @@
+{
+  "task": "land-criteria-ux",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-criteria-land-action.md", "title": "Дія на [LAND] у вкладці Criteria",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-needs-you-awaiting-merge.md", "title": "Needs you: «очікує злиття»",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-review-branch-mismatch.md", "title": "Попередження про розбіжність гілок у Review",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-pr-discovery.md", "title": "Виявлення PR для run_branch",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a",
+      "kind": "implementation", "manual_legs": true },
+    { "id": 5, "file": "phase-5-planner-land-contract.md", "title": "Контракт планувальника: [LAND] без гілки",
+      "repos": ["swarmery"], "depends_on": [2, 4], "parallel_group": null,
+      "kind": "implementation", "manual_legs": true },
+    { "id": 6, "file": "phase-6-quality-gate.md", "title": "Quality gate",
+      "repos": ["swarmery"], "depends_on": [1, 2, 3, 4, 5], "parallel_group": null,
+      "kind": "quality-gate", "manual_legs": true }
+  ]
+}

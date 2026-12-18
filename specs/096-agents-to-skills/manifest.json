@@ -1,0 +1,11 @@
+{
+  "task": "agents-to-skills",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-contract-drift-check.md", "title": "Contract drift check", "repos": ["swarmery"], "depends_on": [], "parallel_group": "a", "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-pack-specialists-to-skills.md", "title": "Pack specialists to skills", "repos": ["swarmery"], "depends_on": [], "parallel_group": "a", "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-core-generalists-to-skills.md", "title": "Core generalists to skills", "repos": ["swarmery"], "depends_on": [2], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-attribute-general-purpose.md", "title": "Attribute general-purpose spend", "repos": ["swarmery"], "depends_on": [], "parallel_group": "a", "kind": "implementation", "manual_legs": true }
+  ]
+}

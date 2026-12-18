@@ -1,0 +1,228 @@
+{
+  "task": "security-audit",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-artifact-embed-isolation.md",
+      "title": "Artifact embed isolation + SPA headers",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "a",
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 2,
+      "file": "phase-2-worktree-symlink-confinement.md",
+      "title": "Worktree symlink confinement",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "a",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-core-hooks-injection.md",
+      "title": "Core hooks: injection fixes",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "a",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 4,
+      "file": "phase-4-core-hooks-confinement.md",
+      "title": "Core hooks: path confinement + fail-closed guard",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        3
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 5,
+      "file": "phase-5-ingest-redaction-perms.md",
+      "title": "Ingest redaction + DB file permissions",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "a",
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 6,
+      "file": "phase-6-link-signed-auth.md",
+      "title": "Signed link auth + client-side prod-deploy match",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "a",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 7,
+      "file": "phase-7-guard-pack-fence.md",
+      "title": "guard-pack fence roots + pattern widening",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "a",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 8,
+      "file": "phase-8-headless-permission-spike.md",
+      "title": "Headless permission spike",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "a",
+      "kind": "spike",
+      "manual_legs": false
+    },
+    {
+      "id": 9,
+      "file": "phase-9-headless-permission-defaults.md",
+      "title": "Headless permission defaults",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        8
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 10,
+      "file": "phase-10-daemon-api-hardening.md",
+      "title": "Daemon API hardening",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 11,
+      "file": "phase-11-originless-auth.md",
+      "title": "Origin-less requests need link auth",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        6,
+        10
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 12,
+      "file": "phase-12-reaudit-gate.md",
+      "title": "Re-audit quality gate",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        14,
+        15,
+        16
+      ],
+      "parallel_group": null,
+      "kind": "quality-gate",
+      "manual_legs": true
+    },
+    {
+      "id": 13,
+      "file": "phase-13-approvals-redaction.md",
+      "title": "Redact secrets in stored approval requests",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        5
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 14,
+      "file": "phase-14-dashboard-session.md",
+      "title": "Dashboard session credential (re-audit H1)",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        11
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 15,
+      "file": "phase-15-exposed-listener-auth.md",
+      "title": "Exposed listener: no bearer, no open reads (M1, M2)",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        14
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 16,
+      "file": "phase-16-redaction-deny-dompurify.md",
+      "title": "Redaction coverage, executor deny gaps, dompurify (M3, M4, M5)",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "b",
+      "kind": "implementation",
+      "manual_legs": true
+    }
+  ]
+}

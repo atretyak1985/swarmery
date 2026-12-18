@@ -1,0 +1,25 @@
+{
+  "task": "operational-verification-gaps",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-handoff-anchors.md", "title": "Handoff anchors, non-goals, open risks",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-quota-admission-gate.md", "title": "Quota admission gate",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-frozen-bench-suite.md", "title": "Frozen bench suite",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a",
+      "kind": "implementation", "manual_legs": true },
+    { "id": 4, "file": "phase-4-modeleval-bench-signal.md", "title": "modeleval consumes the bench",
+      "repos": ["swarmery"], "depends_on": [3], "parallel_group": null,
+      "kind": "implementation", "manual_legs": false },
+    { "id": 5, "file": "phase-5-file-contention-view.md", "title": "File contention view",
+      "repos": ["swarmery"], "depends_on": [], "parallel_group": "a",
+      "kind": "implementation", "manual_legs": false },
+    { "id": 6, "file": "phase-6-quality-gate.md", "title": "Quality gate",
+      "repos": ["swarmery"], "depends_on": [1, 2, 4, 5], "parallel_group": null,
+      "kind": "quality-gate", "manual_legs": false }
+  ]
+}

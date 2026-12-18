@@ -1,0 +1,43 @@
+{
+  "task": "phaserun-followups",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-plan-review-hook.md",
+      "title": "Рев'ю плану після ручного та landpoll-тику",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "A",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-verifier-daemon-deny.md",
+      "title": "Verifier і reviewer без доступу до API демона",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "A",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-installer-kickstart.md",
+      "title": "Інсталятор: kickstart після невдалого bootstrap",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": "A",
+      "kind": "implementation",
+      "manual_legs": false
+    }
+  ]
+}

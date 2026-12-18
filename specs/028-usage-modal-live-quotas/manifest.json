@@ -1,0 +1,88 @@
+{
+  "task": "usage-modal-live-quotas",
+  "source": "planner",
+  "planner": "implementation-planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-claude-oauth-usage-client.md",
+      "title": "Claude OAuth usage client (internal/usage)",
+      "repos": ["swarmery"],
+      "depends_on": [],
+      "parallel_group": null,
+      "kind": "implementation",
+      "estimate": "4h",
+      "confidence": "HIGH",
+      "manual_legs": false,
+      "status": "done",
+      "commit": "2966d232af32709f39ca88962221af77c49cbe84"
+    },
+    {
+      "id": 2,
+      "file": "phase-2-usage-api-provider-contract.md",
+      "title": "/api/usage provider contract + estimate migration",
+      "repos": ["swarmery"],
+      "depends_on": [1],
+      "parallel_group": null,
+      "kind": "implementation",
+      "estimate": "3h",
+      "confidence": "HIGH",
+      "manual_legs": false,
+      "status": "done-uncommitted",
+      "commit": "fcd5ae370762d3f55ae8d859f25cf562e7c2947f"
+    },
+    {
+      "id": 3,
+      "file": "phase-3-consolidate-and-land.md",
+      "title": "Consolidate, review and land Phases 1-2",
+      "repos": ["swarmery"],
+      "depends_on": [2],
+      "parallel_group": null,
+      "kind": "implementation",
+      "estimate": "2h",
+      "confidence": "MEDIUM",
+      "manual_legs": true,
+      "status": "pending"
+    },
+    {
+      "id": 4,
+      "file": "phase-4-usage-modal-ui.md",
+      "title": "Usage modal UI",
+      "repos": ["swarmery"],
+      "depends_on": [3],
+      "parallel_group": null,
+      "kind": "implementation",
+      "estimate": "5h",
+      "confidence": "MEDIUM",
+      "manual_legs": true,
+      "status": "pending"
+    },
+    {
+      "id": 5,
+      "file": "phase-5-header-chip-and-preferences.md",
+      "title": "Header chip + per-operator preferences",
+      "repos": ["swarmery"],
+      "depends_on": [4],
+      "parallel_group": null,
+      "kind": "implementation",
+      "estimate": "3h",
+      "confidence": "MEDIUM",
+      "manual_legs": true,
+      "status": "pending"
+    },
+    {
+      "id": 6,
+      "file": "phase-6-hardening-and-release.md",
+      "title": "Hardening, docs, release",
+      "repos": ["swarmery"],
+      "depends_on": [5],
+      "parallel_group": null,
+      "kind": "quality-gate",
+      "estimate": "3h",
+      "confidence": "LOW",
+      "manual_legs": true,
+      "status": "pending"
+    }
+  ],
+  "critical_path": [1, 2, 3, 4, 5, 6]
+}

@@ -1,0 +1,243 @@
+{
+  "task": "proportional-quality-gates",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-quality-level-setting.md",
+      "title": "Quality level setting + header row",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-tdd-hollow-check.md",
+      "title": "Anti-gaming hollow check + remedy text",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": "after-1",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-frozen-criteria.md",
+      "title": "Frozen criteria at copy-back",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": "after-1",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 4,
+      "file": "phase-4-spec-finding-class.md",
+      "title": "spec finding class to operator",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": "after-1",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 5,
+      "file": "phase-5-criteria-lint-out-of-scope.md",
+      "title": "Criteria lint + out-of-scope",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": "after-1",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 6,
+      "file": "phase-6-planner-proposes-quality.md",
+      "title": "Planner proposes the level; failing phases can be raised",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1,
+        4,
+        5
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 7,
+      "file": "phase-7-sc-test-traceability.md",
+      "title": "SC to test traceability",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        2,
+        5,
+        6
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 8,
+      "file": "phase-8-strict-test-writer.md",
+      "title": "Strict independent test-writer",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        3,
+        7
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 9,
+      "file": "phase-9-quality-dashboard.md",
+      "title": "Quality in the dashboard",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        12,
+        13
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 10,
+      "file": "phase-10-quality-gate.md",
+      "title": "Quality gate: docs, semver, full suite",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        12,
+        13,
+        14,
+        15
+      ],
+      "parallel_group": null,
+      "kind": "quality-gate",
+      "manual_legs": true
+    },
+    {
+      "id": 11,
+      "file": "phase-11-frozen-criteria-followup.md",
+      "title": "Phase 11 — Frozen criteria at copy-back (follow-up)",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        3
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 12,
+      "file": "phase-12-implicit-decisions.md",
+      "title": "Implicit decisions: declared vs found",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        4,
+        5,
+        6
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 13,
+      "file": "phase-13-preexisting-test-churn.md",
+      "title": "Pre-existing test churn check",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        7,
+        12
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 14,
+      "file": "phase-14-attempt-history.md",
+      "title": "Attempt history: relaunch archives, not erases",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        6
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 15,
+      "file": "phase-15-copyback-merge-guard.md",
+      "title": "Copy-back merges instead of overwriting",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        3,
+        11
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    }
+  ]
+}
