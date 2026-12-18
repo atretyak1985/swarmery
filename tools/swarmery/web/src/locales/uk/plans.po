@@ -680,6 +680,11 @@ msgstr "повний звіт агента"
 msgid "all ({totalCount})"
 msgstr "усі ({totalCount})"
 
+#. placeholder {0}: counts.all
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "all {0}"
+msgstr "усі {0}"
+
 #: src/pages/plans/PhaseOverviewTab.tsx
 msgid "all {total} criteria →"
 msgstr "усі {total} критеріїв →"
@@ -930,6 +935,10 @@ msgstr "авто"
 msgid "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 msgstr "автоматичні критерії перевіряє верифікатор · [MANUAL] позначаєте лише ви · [LAND] закривається під час злиття"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "automatic"
+msgstr "автоматичні"
+
 #: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
 msgid "autopilot"
@@ -1177,6 +1186,10 @@ msgstr "закрито"
 #: src/pages/plans/CriterionLint.tsx
 msgid "closed by push / PR / merge — ticked when the change request merges"
 msgstr "закривається push / PR / злиттям — відмічається, коли пул-реквест злито"
+
+#: src/pages/plans/criteriaModel.ts
+msgid "closes when it lands"
+msgstr "закриється під час злиття"
 
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Closing…"
@@ -2052,6 +2065,16 @@ msgstr "залишає гілку запуску"
 msgid "label: any"
 msgstr "мітка: будь-яка"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgctxt "criteria filter chip: the [LAND] class"
+msgid "land"
+msgstr "злиття"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgctxt "criteria group heading: the [LAND] class"
+msgid "land"
+msgstr "злиття"
+
 #: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/phasePipelineModel.ts
 msgid "Land"
@@ -2157,6 +2180,7 @@ msgstr "великий промах"
 msgid "Make each check yourself, then tick it here."
 msgstr "Виконайте кожну перевірку самі, потім позначте її тут."
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "manual"
 msgstr "вручну"
@@ -2210,9 +2234,18 @@ msgstr "Позначити виконаним"
 msgid "mark expensive"
 msgstr "позначити дорогим"
 
+#: src/pages/plans/criteriaModel.ts
+msgid "marked"
+msgstr "позначено"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Marked done by you"
 msgstr "Ви позначили виконаним"
+
+#. placeholder {0}: state.tickedInRun
+#: src/pages/plans/criteriaModel.ts
+msgid "marked in run #{0}"
+msgstr "позначено у запуску #{0}"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Marked merged by you"
@@ -4565,6 +4598,10 @@ msgstr "перевіряльник не дійшов висновку (сере�
 msgid "the verifier could not conclude; accepted without a verdict on {date} — {reason}"
 msgstr "перевірка не дала висновку; прийнято без висновку {date} — {reason}"
 
+#: src/pages/plans/criteriaModel.ts
+msgid "the verifier has not run yet"
+msgstr "верифікатор ще не запускався"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "the whole plan is running{agentPart} (mode: {mode})"
 msgstr "виконується весь план{agentPart} (режим: {mode})"
@@ -5048,6 +5085,10 @@ msgstr "Так, архівувати {amnestyMatched}"
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "Yes, write the plan"
 msgstr "Так, записати план"
+
+#: src/pages/plans/criteriaModel.ts
+msgid "you mark it"
+msgstr "позначаєте ви"
 
 #: src/pages/plans/usePhaseDecisionAnswer.ts
 msgid "your answer, in your own words (required)"

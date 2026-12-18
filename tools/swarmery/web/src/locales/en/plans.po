@@ -680,6 +680,11 @@ msgstr "agent's full report"
 msgid "all ({totalCount})"
 msgstr "all ({totalCount})"
 
+#. placeholder {0}: counts.all
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "all {0}"
+msgstr "all {0}"
+
 #: src/pages/plans/PhaseOverviewTab.tsx
 msgid "all {total} criteria →"
 msgstr "all {total} criteria →"
@@ -930,6 +935,10 @@ msgstr "auto"
 msgid "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 msgstr "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "automatic"
+msgstr "automatic"
+
 #: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
 msgid "autopilot"
@@ -1177,6 +1186,10 @@ msgstr "closed"
 #: src/pages/plans/CriterionLint.tsx
 msgid "closed by push / PR / merge — ticked when the change request merges"
 msgstr "closed by push / PR / merge — ticked when the change request merges"
+
+#: src/pages/plans/criteriaModel.ts
+msgid "closes when it lands"
+msgstr "closes when it lands"
 
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Closing…"
@@ -2052,6 +2065,16 @@ msgstr "keeps the run branch"
 msgid "label: any"
 msgstr "label: any"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgctxt "criteria filter chip: the [LAND] class"
+msgid "land"
+msgstr "land"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgctxt "criteria group heading: the [LAND] class"
+msgid "land"
+msgstr "land"
+
 #: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/phasePipelineModel.ts
 msgid "Land"
@@ -2157,6 +2180,7 @@ msgstr "major miss"
 msgid "Make each check yourself, then tick it here."
 msgstr "Make each check yourself, then tick it here."
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "manual"
 msgstr "manual"
@@ -2210,9 +2234,18 @@ msgstr "Mark done"
 msgid "mark expensive"
 msgstr "mark expensive"
 
+#: src/pages/plans/criteriaModel.ts
+msgid "marked"
+msgstr "marked"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Marked done by you"
 msgstr "Marked done by you"
+
+#. placeholder {0}: state.tickedInRun
+#: src/pages/plans/criteriaModel.ts
+msgid "marked in run #{0}"
+msgstr "marked in run #{0}"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Marked merged by you"
@@ -4565,6 +4598,10 @@ msgstr "the verifier could not conclude (env or timeout) — this is not a faili
 msgid "the verifier could not conclude; accepted without a verdict on {date} — {reason}"
 msgstr "the verifier could not conclude; accepted without a verdict on {date} — {reason}"
 
+#: src/pages/plans/criteriaModel.ts
+msgid "the verifier has not run yet"
+msgstr "the verifier has not run yet"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "the whole plan is running{agentPart} (mode: {mode})"
 msgstr "the whole plan is running{agentPart} (mode: {mode})"
@@ -5048,6 +5085,10 @@ msgstr "Yes, archive {amnestyMatched}"
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "Yes, write the plan"
 msgstr "Yes, write the plan"
+
+#: src/pages/plans/criteriaModel.ts
+msgid "you mark it"
+msgstr "you mark it"
 
 #: src/pages/plans/usePhaseDecisionAnswer.ts
 msgid "your answer, in your own words (required)"
