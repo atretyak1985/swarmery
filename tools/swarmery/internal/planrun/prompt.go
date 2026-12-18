@@ -321,3 +321,52 @@ Only when no allowed answer fits — you cannot tell which one the plan wants �
 
 In logs/run-ledger.md add one line per autopilot answer: phase, decision id, the option and your reason.`, taskID, bin, runcore.AutopilotMaxAnswersPerPhase)
 }
+
+// SafeRunArg reports whether v is a plain token — letters, digits and . _ : - [ ]
+// — that can be printed inside a quoted shell argument: a model id or an effort
+// level is, and a value carrying a quote or a space is not.
+func SafeRunArg(v string) bool {
+	if v == "" || len(v) > 64 {
+		return false
+	}
+	for _, r := range v {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case r == '.', r == '_', r == ':', r == '-', r == '[', r == ']':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// OnlyPhaseNote is what an orchestrate prompt gains when the run is for ONE
+// phase (StartOptions.OnlyPhaseID): the controller runs route D over that phase
+// alone. model and effort, when set, are the body it starts the phase with.
+func OnlyPhaseNote(taskID int64, p Phase, bin, model, effort string) string {
+	start := fmt.Sprintf("%s api POST /api/epics/%d/phases/%d/run", bin, taskID, p.ID)
+	// The body is printed inside single quotes of a shell command the controller
+	// runs: only a plain token goes in (SafeRunArg), anything else is left out.
+	// Written out field by field: each value is a SafeRunArg token, so it needs
+	// no escaping inside the JSON or inside the shell's single quotes.
+	var fields []string
+	if m := strings.TrimSpace(model); m != "" && SafeRunArg(m) {
+		fields = append(fields, `"model":"`+m+`"`)
+	}
+	if e := strings.TrimSpace(effort); e != "" && SafeRunArg(e) {
+		fields = append(fields, `"effort":"`+e+`"`)
+	}
+	if len(fields) > 0 {
+		start += " --data '{" + strings.Join(fields, ",") + "}'"
+	}
+	return fmt.Sprintf(`
+
+THIS RUN IS FOR ONE PHASE ONLY: Phase %[1]d (phaseId %[2]d) — %[3]s.
+The operator started this phase alone. Follow route D for this phase and no other:
+- Start it with exactly: %[4]s
+  If it is already running, adopt it. If the daemon refuses with deps-unmet, do not start its dependencies — end with PLAN BLOCKED at phase %[1]d and name them.
+- Never start, return, land or clean up any other phase, whatever state it is in.
+- Watch it, check its result, give it the one more round route D allows, and land it (land {"action":"pr"}) when it is accepted.
+- End your run as soon as this phase is accepted and landed (PLAN DONE means "this phase is done" here), or held (PLAN BLOCKED at phase %[1]d: <reason>). The plan-end drift review does not apply.`,
+		p.Seq, p.ID, p.Name, start)
+}

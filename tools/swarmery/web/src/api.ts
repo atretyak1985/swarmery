@@ -3022,7 +3022,7 @@ export async function cancelEpicPhaseRun(
  */
 export async function runEpicPlan(
   taskId: number,
-  opts: { agent?: string; mode?: PlanRunMode } = {},
+  opts: { agent?: string; mode?: PlanRunMode; phaseId?: number; model?: string; effort?: string } = {},
 ): Promise<{ status: string; sessionUuid: string; agent: string; mode: PlanRunMode }> {
   if (MOCK)
     return {
@@ -3034,7 +3034,15 @@ export async function runEpicPlan(
   const res = await apiFetch(`/api/epics/${String(taskId)}/run`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ agent: opts.agent ?? '', mode: opts.mode ?? 'auto' }),
+    // phaseId narrows the run to one phase (an orchestration of that phase
+    // alone); model and effort are what that phase is started with.
+    body: JSON.stringify({
+      agent: opts.agent ?? '',
+      mode: opts.mode ?? 'auto',
+      ...(opts.phaseId !== undefined ? { phaseId: opts.phaseId } : {}),
+      ...(opts.model !== undefined && opts.model !== '' ? { model: opts.model } : {}),
+      ...(opts.effort !== undefined && opts.effort !== '' ? { effort: opts.effort } : {}),
+    }),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as {

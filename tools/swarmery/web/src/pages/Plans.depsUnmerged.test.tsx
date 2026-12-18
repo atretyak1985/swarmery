@@ -11,6 +11,7 @@
 // `npx vitest run src/pages/Plans.depsUnmerged.test.tsx`.
 
 import { cleanup, fireEvent, render, screen, waitFor } from '../test/render';
+import { confirmPlainRun } from '../test/phaseRun';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Epic, EpicPhase, VcsInfo } from '../api/types';
@@ -182,6 +183,7 @@ describe('the deps-unmerged refusal', () => {
     render(<PlansAtRoute />);
     fireEvent.click(await phaseLink(2));
     fireEvent.click(await screen.findByRole('button', { name: RUN_PHASE }));
+    confirmPlainRun();
     await waitFor(() => expect(calls.some((c) => c.url === '/api/epics/77/phases/12/run')).toBe(true));
 
     await screen.findByText(DEPS_UNMERGED.message);
@@ -207,6 +209,7 @@ describe('the deps-unmerged refusal', () => {
     await waitFor(() => expect(calls.some((c) => c.url.startsWith('/api/projects/3/vcs'))).toBe(true));
     fireEvent.click(await phaseLink(2));
     fireEvent.click(await screen.findByRole('button', { name: RUN_PHASE }));
+    confirmPlainRun();
 
     await screen.findByText(DEPS_UNMERGED.message);
     const open = await screen.findByRole('button', { name: 'Open CR for swarm/phase-11' });

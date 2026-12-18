@@ -322,6 +322,15 @@ line shows **autopilot** with a **turn off** link that takes effect at the next
 stop. Merging is never the autopilot's: it opens change requests and a human
 merges them.
 
+Autopilot is the mode the run panel opens on. Starting a single phase asks the
+same question in a small dialog — **autopilot** (the default) or **plain run**.
+On autopilot the daemon starts an orchestration narrowed to that one phase: it
+starts the phase with the model and effort you picked, answers the stops it may,
+opens the change request, and ends without touching any other phase. A plain run
+is the run the button always started, which waits for you at every stop. While a
+whole-plan run is in flight the dialog is skipped: its orchestrator already
+drives the phases.
+
 > [!WARNING]
 > Only one run per plan can be in flight, and starting a whole-plan run is refused
 > while any of its phases is running. The reverse is guarded in the interface rather
@@ -613,7 +622,7 @@ one of exactly three ways:
 |---|---|
 | `GET /api/epics` | List plans with their phases and rollup; `?reportsFor=<externalId,…>` keeps completion reports only for the named plans (empty keeps none) and marks the rest `reportsOmitted` |
 | `GET`/`PUT`/`PATCH` `/api/epics/{taskId}/docs` | Read, save, or tick one checkbox in a plan document |
-| `POST /api/epics/{taskId}/run` | Run the whole plan (`{agent, mode}`; mode `autopilot`, or `autopilot: true`, starts an orchestrated run that answers its phases' decisions) |
+| `POST /api/epics/{taskId}/run` | Run the whole plan (`{agent, mode}`; mode `autopilot`, or `autopilot: true`, starts an orchestrated run that answers its phases' decisions; `phaseId` narrows it to one phase, started with `model` / `effort`) |
 | `GET`/`PUT` `/api/epics/{taskId}/autopilot` | Read the plan's autopilot switch, its open decisions with what an autopilot may answer, and the answers given; `PUT {enabled}` turns the switch |
 | `POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}/autopilot` | The orchestrator's answer to a decision (`{option, note}`); `409` `autopilot-off`, `autopilot-not-running`, `autopilot-refused` or `autopilot-budget` leaves it open |
 | `POST /api/epics/{taskId}/phases/{phaseId}/run` | Run one phase |

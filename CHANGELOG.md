@@ -20,6 +20,12 @@ Two things ship from this repository on separate clocks:
 
 ### Added
 
+- **Autopilot by default, and for a single phase (control plane).** The run
+  panel opens on `autopilot`. Starting one phase now asks how in a small dialog —
+  autopilot (the default) or a plain run; on autopilot the daemon starts an
+  orchestration narrowed to that phase (`POST /api/epics/{taskId}/run` with
+  `phaseId`), which starts it with the chosen model and effort, answers the stops
+  the autopilot policy allows, opens the change request and ends.
 - **Plan autopilot (control plane; core 3.47.0).** A fifth way to start a
   whole-plan run: `autopilot` is an orchestrated run that answers the decisions
   its phase runs raise, so a plan runs from its first phase to its last without

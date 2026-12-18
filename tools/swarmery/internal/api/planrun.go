@@ -56,6 +56,13 @@ type planRunBody struct {
 	// writes the plan's switch, so a run started without it is not on autopilot
 	// because an earlier one was.
 	Autopilot bool `json:"autopilot"`
+	// PhaseID narrows the run to ONE phase of the plan (planrun.StartOptions):
+	// an orchestration that starts, watches, answers (with autopilot) and lands
+	// that phase alone. It implies mode orchestrate. Model and Effort are what
+	// that phase is started with; absent leaves each to the phase doc.
+	PhaseID int64  `json:"phaseId"`
+	Model   string `json:"model"`
+	Effort  string `json:"effort"`
 }
 
 // parsePlanRunTask parses {taskId}. Writes the error response itself.
@@ -103,7 +110,11 @@ func (h *Handler) runPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uuid, err := planrunSvc.Start(taskID, agent, string(mode))
+	if body.PhaseID != 0 {
+		mode = planrun.ModeOrchestrate
+	}
+	uuid, err := planrunSvc.StartWith(taskID, agent, string(mode),
+		planrun.StartOptions{OnlyPhaseID: body.PhaseID, Model: body.Model, Effort: body.Effort})
 	var (
 		dirtyErr *planrun.BranchDirtyError
 		spansErr *planrun.PlanSpansReposError
@@ -118,6 +129,10 @@ func (h *Handler) runPlan(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, planrun.ErrPlanNotFound):
 		writeClientErr(w, http.StatusNotFound, "plan not found")
+	case errors.Is(err, planrun.ErrBadRunArg):
+		writeClientErr(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, planrun.ErrPhaseNotFound):
+		writeClientErr(w, http.StatusNotFound, "phase not found in this plan")
 	case errors.Is(err, planrun.ErrRunning):
 		writeConflict(w, codeAlreadyRunning, "a run is already active for this plan")
 	case errors.Is(err, planrun.ErrPhaseRunning):
@@ -139,7 +154,11 @@ func (h *Handler) runPlan(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, planrun.ErrNoPhases):
 		writeConflict(w, codeNoPhases, "plan has no phases")
 	case errors.Is(err, planrun.ErrComplete):
-		writeConflict(w, codePlanComplete, "every phase of this plan is already done")
+		msg := "every phase of this plan is already done"
+		if body.PhaseID != 0 {
+			msg = "this phase is already done"
+		}
+		writeConflict(w, codePlanComplete, msg)
 	case errors.Is(err, planrun.ErrNoDoc):
 		writeConflict(w, codeDocUnreadable, "plan README is unreadable")
 	case errors.Is(err, planrun.ErrNoPath):
@@ -249,6 +268,10 @@ func (h *Handler) deletePlanRunBranch(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, planrun.ErrPlanNotFound):
 		writeClientErr(w, http.StatusNotFound, "plan not found")
+	case errors.Is(err, planrun.ErrBadRunArg):
+		writeClientErr(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, planrun.ErrPhaseNotFound):
+		writeClientErr(w, http.StatusNotFound, "phase not found in this plan")
 	case errors.Is(err, planrun.ErrRunning):
 		writeConflict(w, codeAlreadyRunning, "a run is active for this plan")
 	case errors.Is(err, planrun.ErrNoPath):

@@ -490,6 +490,7 @@ msgstr "▶ retry plan"
 msgid "▶ run"
 msgstr "▶ run"
 
+#: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
 msgid "▶ Run"
 msgstr "▶ Run"
@@ -692,6 +693,10 @@ msgstr "an extra-large"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "an extra-small"
 msgstr "an extra-small"
+
+#: src/pages/plans/PhaseRunModal.tsx
+msgid "an orchestrator starts the phase, answers the stops it may answer, and opens the change request — it never widens a guard, waives a gate, deletes or merges"
+msgstr "an orchestrator starts the phase, answers the stops it may answer, and opens the change request — it never widens a guard, waives a gate, deletes or merges"
 
 #: src/pages/plans/forecastStoryModel.ts
 msgid "an unmeasured time"
@@ -899,6 +904,7 @@ msgstr "auto"
 msgid "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 msgstr "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 
+#: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
 msgid "autopilot"
 msgstr "autopilot"
@@ -996,6 +1002,7 @@ msgstr "by {decidedBy}"
 #: src/pages/Board.tsx
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseReopens.tsx
+#: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
 msgid "cancel"
 msgstr "cancel"
@@ -1913,6 +1920,10 @@ msgstr "how hard every Run phase / Retry run on this plan thinks. Leave it on th
 #: src/pages/PlanningMode.tsx
 msgid "how hard the planning interview thinks, on every turn of this wizard — the first spawn and each resume. Leave it on the default to let the daemon's knob and the planner's pinned default decide. Note that NO effort is not the cheap end — an unpinned claude run thinks at xhigh, the deepest setting."
 msgstr "how hard the planning interview thinks, on every turn of this wizard — the first spawn and each resume. Leave it on the default to let the daemon's knob and the planner's pinned default decide. Note that NO effort is not the cheap end — an unpinned claude run thinks at xhigh, the deepest setting."
+
+#: src/pages/plans/PhaseRunModal.tsx
+msgid "How should this phase run?"
+msgstr "How should this phase run?"
 
 #: src/pages/plans/DecisionTable.tsx
 msgid "id"
@@ -2914,6 +2925,10 @@ msgstr "pick one"
 msgid "Places where the agent changed the plan"
 msgstr "Places where the agent changed the plan"
 
+#: src/pages/plans/PhaseRunModal.tsx
+msgid "plain run"
+msgstr "plain run"
+
 #: src/pages/plans/PhasePanel.tsx
 msgid "Plain words"
 msgstr "Plain words"
@@ -3589,6 +3604,10 @@ msgstr "run now"
 #: src/pages/Routines.tsx
 msgid "Run now"
 msgstr "Run now"
+
+#: src/pages/plans/PhaseRunModal.tsx
+msgid "run phase"
+msgstr "run phase"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "Run phase"
@@ -4316,6 +4335,10 @@ msgstr "The phase is running — mark this step once its run has finished."
 #: src/pages/plans/LandFailure.tsx
 msgid "The phase is still running — land it once the run has finished."
 msgstr "The phase is still running — land it once the run has finished."
+
+#: src/pages/plans/PhaseRunModal.tsx
+msgid "the phase runs on its own and waits for you at every stop"
+msgstr "the phase runs on its own and waits for you at every stop"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "the phase waits on your answer"
