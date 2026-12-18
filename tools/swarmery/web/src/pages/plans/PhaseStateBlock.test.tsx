@@ -110,6 +110,42 @@ describe('PhaseStateBlock', () => {
     expect(screen.queryByRole('region', { name: 'phase state' })).toBeNull();
   });
 
+  // plan phase 1 (D-2): a phase the daemon offers no action for is not "stuck" —
+  // off the Review tab it gets the same thin status line a running phase gets,
+  // never the boxed "why it is stuck" block every tab would otherwise open with.
+  it('off the Review tab a not-started phase with no next action gets the slim line, not the boxed block', () => {
+    renderBlock(
+      { blocker: { code: 'not-started', params: {} }, next: null, others: [], story, checks } as unknown as PhaseState,
+      { detail: false },
+    );
+    expect(screen.getByTestId('state-slim')).toBeTruthy();
+    expect(screen.queryByTestId('state-why')).toBeNull();
+  });
+
+  it('off the Review tab a deps phase with no next action gets the slim line, not the boxed block', () => {
+    renderBlock(
+      { blocker: { code: 'deps', params: {} }, next: null, others: [], story, checks } as unknown as PhaseState,
+      { detail: false },
+    );
+    expect(screen.getByTestId('state-slim')).toBeTruthy();
+    expect(screen.queryByTestId('state-why')).toBeNull();
+  });
+
+  it('off the Review tab a deps phase WITH a next action keeps the full boxed block', () => {
+    renderBlock(
+      {
+        blocker: { code: 'deps', params: { deps: [{ seq: 2 }] } },
+        next: { id: 'run', enabled: true },
+        others: [],
+        story,
+        checks,
+      } as unknown as PhaseState,
+      { detail: false },
+    );
+    expect(screen.getByTestId('state-why')).toBeTruthy();
+    expect(screen.queryByTestId('state-slim')).toBeNull();
+  });
+
   it('on the Review tab a done phase keeps its agent story and checks', () => {
     renderBlock({ blocker: { code: 'done', params: {} }, next: null, others: [], story, checks } as unknown as PhaseState);
     expect(screen.getByText('What the agent did')).toBeTruthy();
