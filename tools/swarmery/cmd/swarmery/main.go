@@ -3162,6 +3162,10 @@ func cmdServe(args []string) error {
 	// The diagnosis endpoint reads git directly (branch ancestry) through the same
 	// boundary the worktree manager uses.
 	api.AttachPhaseDiag(wtMgr.Git, wtMgr)
+	// The files endpoint's live-measurement path (epics_phase_files.go) resolves
+	// a phase's repo the same way phaserun.Service.Start does, so it looks for the
+	// run's branch where it actually committed.
+	api.AttachPhaseFiles(wtMgr.Git, phaserunSvc.RunRoot)
 
 	// Plan runs: hand a WHOLE plan to one agent — one headless session in one
 	// worktree, driving core's run-plan skill (state on plan_runs). Same
