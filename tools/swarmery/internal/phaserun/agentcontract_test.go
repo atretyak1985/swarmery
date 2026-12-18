@@ -11,13 +11,15 @@ import (
 )
 
 // agentsDir is plugins/core/agents, reached from this package
-// (tools/swarmery/internal/phaserun) four levels up. A build that vendors
-// only tools/swarmery has no such tree, so callers skip rather than fail.
+// (tools/swarmery/internal/phaserun) four levels up. The module is only built
+// and tested inside the repository (CI checks out the whole tree), so a
+// missing tree fails: a contract check that quietly stops running would let
+// the agent files and their Go copies drift apart unnoticed.
 func agentsDir(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join("..", "..", "..", "..", "plugins", "core", "agents")
 	if _, err := os.Stat(dir); err != nil {
-		t.Skipf("plugins/core/agents not present at %s (vendored build?): %v", dir, err)
+		t.Fatalf("plugins/core/agents not present at %s: %v", dir, err)
 	}
 	return dir
 }
