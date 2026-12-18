@@ -403,8 +403,11 @@ describe('SC-9 — every selection is a real anchor with its canonical href', ()
     expect(href(/^Document/)).toBe(`${BASE}/${B.externalId}/phase/2/doc?scope=swarmery`);
     // The header's "edit" button is a shortcut to the Document tab (D-3: doc is a real tab now).
     fireEvent.click(within(d).getByRole('button', { name: 'edit' }));
+    const panel = await screen.findByRole('tabpanel', { name: 'Document' });
+    // Phase 6: the Document tab opens on its outline + rendered doc, with its
+    // own `edit` button to reach the editor — not the editor outright.
     await waitFor(() => {
-      expect(screen.getByRole('textbox')).toBeTruthy();
+      expect(within(panel).getByRole('button', { name: 'edit' })).toBeTruthy();
     });
   });
 
@@ -649,6 +652,8 @@ describe('SC-12 — an unsaved Edit cannot be lost without a prompt', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const r = mount(`${BASE}/${B.externalId}/phase/2/edit`);
     await settled(r, `${BASE}/${B.externalId}/phase/2/doc`);
+    const panel = await screen.findByRole('tabpanel', { name: 'Document' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'edit' }));
     const ta = (await screen.findByRole('textbox', { name: 'plan doc source' })) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: 'changed' } });
     const d = screen.getByRole('region', { name: 'Beta 2' });

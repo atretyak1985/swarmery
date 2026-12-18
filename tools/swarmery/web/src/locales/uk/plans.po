@@ -1519,6 +1519,10 @@ msgstr "документ…"
 msgid "Document"
 msgstr "Документ"
 
+#: src/pages/plans/PhaseDocTab.tsx
+msgid "document outline"
+msgstr "зміст документа"
+
 #: src/pages/plans/forecastStoryModel.ts
 msgid "doing nothing"
 msgstr "без результату"
@@ -1572,6 +1576,7 @@ msgid "earlier reviews"
 msgstr "попередніх рев'ю"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseDocTab.tsx
 msgid "edit"
 msgstr "редагувати"
 
@@ -4091,6 +4096,10 @@ msgstr "назва кроку"
 #: src/pages/Routines.tsx
 msgid "Steps"
 msgstr "Кроки"
+
+#: src/pages/plans/PhaseDocTab.tsx
+msgid "still empty…"
+msgstr "ще порожньо…"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "stop"
