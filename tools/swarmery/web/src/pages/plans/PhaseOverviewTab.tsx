@@ -258,7 +258,7 @@ export function PhaseOverviewTab({
         <PhaseCard
           embedded
           phase={phase}
-          {...(phase.completionReport !== null ? { report: <Markdown text={phase.completionReport} softWrap /> } : {})}
+          {...(phase.completionReport != null ? { report: <Markdown text={phase.completionReport} softWrap /> } : {})}
           terms={terms}
           {...(decisionHref !== undefined ? { decisionHref } : {})}
           stopHref={null}
