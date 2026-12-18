@@ -181,12 +181,12 @@ describe('PhaseLedger', () => {
   it('opens the phase from anywhere on its line', () => {
     mount([done, idle]);
     fireEvent.click(within(line('Design bucket')).getByText('1'));
-    expect(at()).toBe('/plan/phase/1/story');
+    expect(at()).toBe('/plan/phase/1/overview');
   });
 
   it('keeps the name a real link, for the keyboard and a new tab', () => {
     mount([done]);
-    expect(screen.getByRole('link', { name: 'Limiter core' }).getAttribute('href')).toBe('/plan/phase/2/story');
+    expect(screen.getByRole('link', { name: 'Limiter core' }).getAttribute('href')).toBe('/plan/phase/2/overview');
   });
 
   it('opens nothing in place: no expansion, no caret', () => {
@@ -220,7 +220,7 @@ describe('PhaseLedger', () => {
   it('links a landed phase to its report, in green', () => {
     mount([done]);
     const report = within(line('Limiter core')).getByRole('link', { name: '✓ report' });
-    expect(report.getAttribute('href')).toBe('/plan/phase/2/report');
+    expect(report.getAttribute('href')).toBe('/plan/phase/2/forecast');
     expect(report.className).toContain('text-green');
   });
 
@@ -248,10 +248,9 @@ describe('PhaseLedger', () => {
     );
   });
 
-  // The answer is given in the phase's own details, on the tab that holds its
-  // form — never on the needs-you queue, whose oldest item may be another phase.
-  // A guard stop and a review decision answer on Review; a plan decision's rows
-  // (with the planning-turn link) are on Story.
+  // The answer is given in the phase's own details, in the state block that
+  // heads every tab — never on the needs-you queue, whose oldest item may be
+  // another phase. Every kind of hold answers on Overview (phaseAnswerTab).
   it('sends a phase held by a decision to the phase tab that answers it, not to needs-you', () => {
     const held = {
       ...base,
@@ -270,16 +269,16 @@ describe('PhaseLedger', () => {
     const holding = { ...base, id: 18, seq: 8, name: 'Plan decision', decisionHold: { decisions: ['D-1'] } } as unknown as EpicPhase;
     mount([held, holding, reviewed]);
     for (const [name, href] of [
-      ['Guarded change', '/plan/phase/7/story'],
-      ['Reviewed change', '/plan/phase/9/story'],
-      ['Plan decision', '/plan/phase/8/story'],
+      ['Guarded change', '/plan/phase/7/overview'],
+      ['Reviewed change', '/plan/phase/9/overview'],
+      ['Plan decision', '/plan/phase/8/overview'],
     ] as const) {
       const answer = within(line(name)).getByRole('link', { name: 'answer' });
       expect(answer.getAttribute('href')).toBe(href);
       expect(answer.getAttribute('href')).not.toContain('needs-you');
     }
     fireEvent.click(within(line('Guarded change')).getByRole('link', { name: 'answer' }));
-    expect(at()).toBe('/plan/phase/7/story');
+    expect(at()).toBe('/plan/phase/7/overview');
   });
 
   // All ticked, the verifier timed out, and the last run (a rebase) ticked nothing:
@@ -319,6 +318,6 @@ describe('PhaseLedger', () => {
     const row = line('Lesson discipline');
     expect(within(row).queryByRole('button')).toBeNull();
     expect(within(row).getByText('no completion report')).toBeTruthy();
-    expect(within(row).getByRole('link', { name: 'write report' }).getAttribute('href')).toBe('/plan/phase/6/report');
+    expect(within(row).getByRole('link', { name: 'write report' }).getAttribute('href')).toBe('/plan/phase/6/forecast');
   });
 });

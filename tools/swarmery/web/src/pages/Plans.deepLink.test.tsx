@@ -354,10 +354,10 @@ describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
     expect(at(r)).toBe(`${BASE}/${B.externalId}/phase/2/criteria`);
   });
 
-  it('/phase/<seq> alone is Story', async () => {
+  it('/phase/<seq> alone is Overview', async () => {
     mount(`${BASE}/${B.externalId}/phase/3`);
     const d = await screen.findByRole('region', { name: 'Beta 3' });
-    expect(within(d).getByRole('tab', { name: 'Story' }).getAttribute('aria-selected')).toBe('true');
+    expect(within(d).getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('collapses the plan to its condensed bar while the phase is open, which stays on the page', async () => {
@@ -372,18 +372,18 @@ describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
     expect(planTitle.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('an invalid tab string is canonicalised to Story by replace', async () => {
+  it('an invalid tab string is canonicalised to Overview by replace', async () => {
     const r = mount('/elsewhere', `${BASE}/${B.externalId}/phase/2/bogus`);
     await settled(r, `${BASE}/${B.externalId}/phase/2`);
     expect(r.state.historyAction).toBe('REPLACE');
     await screen.findByRole('region', { name: 'Beta 2' });
   });
 
-  it('Edit on a done phase canonicalises to Report (the tab its panel falls back to)', async () => {
+  it('/phase/<seq>/edit canonicalises to Document, done or not (edit was never its own tab)', async () => {
     const r = mount(`${BASE}/${DONE.externalId}/phase/1/edit`);
-    await settled(r, `${BASE}/${DONE.externalId}/phase/1/report`);
+    await settled(r, `${BASE}/${DONE.externalId}/phase/1/doc`);
     const d = await screen.findByRole('region', { name: 'Shipped 1' });
-    expect(within(d).getByRole('tab', { name: 'Report' }).getAttribute('aria-selected')).toBe('true');
+    expect(within(d).getByRole('tab', { name: 'Document' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('an unknown seq drops to the plan (replace)', async () => {
@@ -393,11 +393,11 @@ describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
     expect(phasePanel()).toBeNull();
   });
 
-  it('/phase/<seq>/review opens the Review tab (the state block\'s detail half)', async () => {
+  it('/phase/<seq>/review canonicalises to Runs (the state block\'s detail half, D-4)', async () => {
     const r = mount(`${BASE}/${B.externalId}/phase/2/review`);
-    await settled(r, `${BASE}/${B.externalId}/phase/2/review`);
+    await settled(r, `${BASE}/${B.externalId}/phase/2/runs`);
     const d = await screen.findByRole('region', { name: 'Beta 2' });
-    expect(within(d).getByRole('tab', { name: 'Review' }).getAttribute('aria-selected')).toBe('true');
+    expect(within(d).getByRole('tab', { name: /^Runs/ }).getAttribute('aria-selected')).toBe('true');
   });
 });
 
@@ -465,7 +465,7 @@ describe('SC-9 — the retired Plan tab: its fallback is now In plain words', ()
 });
 
 describe('SC-4 — every click is one history entry; Back retraces them', () => {
-  it('A → B → phase 3 → Criteria, then Back ×3 = Story → panel closed → A', async () => {
+  it('A → B → phase 3 → Criteria, then Back ×3 = Overview → panel closed → A', async () => {
     const r = mount('/elsewhere', BASE);
     await settled(r, `${BASE}/${A.externalId}`);
     await waitFor(() => {
@@ -486,7 +486,7 @@ describe('SC-4 — every click is one history entry; Back retraces them', () => 
     await back(r);
     await settled(r, `${BASE}/${B.externalId}/phase/3`);
     await waitFor(() => {
-      expect(within(screen.getByRole('region', { name: 'Beta 3' })).getByRole('tab', { name: 'Story' }).getAttribute('aria-selected')).toBe('true');
+      expect(within(screen.getByRole('region', { name: 'Beta 3' })).getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
     });
 
     await back(r);
@@ -542,8 +542,8 @@ describe('SC-4 — every click is one history entry; Back retraces them', () => 
     await settled(r, `${BASE}/${B.externalId}`);
     fireEvent.click(screen.getByRole('link', { name: 'Beta 1' }));
     const d = await screen.findByRole('region', { name: 'Beta 1' });
-    fireEvent.click(within(d).getByRole('tab', { name: 'Report' }));
-    await settled(r, `${BASE}/${B.externalId}/phase/1/report`);
+    fireEvent.click(within(d).getByRole('tab', { name: /^Forecast/ }));
+    await settled(r, `${BASE}/${B.externalId}/phase/1/forecast`);
     await back(r);
     await back(r);
     await settled(r, `${BASE}/${B.externalId}`);
@@ -660,11 +660,11 @@ describe('SC-7 — the numeric ?task= / ?plan= hand-off resolves by replace', ()
     await settled(r, '/elsewhere');
   });
 
-  it('?plan=<id>&phase=<seq> → that phase on Story, keeping ?scope=', async () => {
+  it('?plan=<id>&phase=<seq> → that phase on Overview, keeping ?scope=', async () => {
     const r = mount(`${BASE}?plan=2&phase=3&scope=swarmery`);
     await settled(r, `${BASE}/${B.externalId}/phase/3?scope=swarmery`);
     const d = await screen.findByRole('region', { name: 'Beta 3' });
-    expect(within(d).getByRole('tab', { name: 'Story' }).getAttribute('aria-selected')).toBe('true');
+    expect(within(d).getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
   });
 
   it('?task=<id>&tab=revisions → the Revisions tab, keeping ?scope=', async () => {

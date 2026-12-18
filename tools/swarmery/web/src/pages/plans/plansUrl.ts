@@ -21,6 +21,9 @@
 // `?tab=new|board|playbooks` — is carried through untouched.
 
 import type { PhaseTab } from './PhasePanel';
+// A value import, not a cycle: plansTarget.ts's own import of this module's
+// types is `import type`, erased before anything runs (plan phase 2, D-3).
+import { LEGACY_PHASE_TABS, type LegacyPhaseTab } from './plansTarget';
 
 export type PlansStatus = 'active' | 'done' | 'archived';
 
@@ -44,7 +47,8 @@ export const PLAN_DOC_FILE: Readonly<Record<PlanDocDoor, string>> = {
 export type PlanOpenTarget = PlanDetailTab | PlanDocDoor;
 
 export const PLANS_STATUSES: readonly PlansStatus[] = ['active', 'done', 'archived'];
-export const PHASE_TAB_IDS: readonly PhaseTab[] = ['story', 'plain', 'criteria', 'review', 'report', 'edit'];
+export const PHASE_TAB_IDS: readonly PhaseTab[] = ['overview', 'criteria', 'runs', 'forecast', 'doc'];
+const LEGACY_PHASE_TAB_IDS: readonly LegacyPhaseTab[] = Object.keys(LEGACY_PHASE_TABS) as LegacyPhaseTab[];
 export const PLAN_DETAIL_TAB_IDS: readonly PlanDetailTab[] = ['plain', 'summary', 'revisions'];
 const PLAN_DOC_DOORS: readonly PlanDocDoor[] = ['plan', 'spec', 'edit'];
 
@@ -116,7 +120,7 @@ function pathOf(slug: string, target: PlansTarget): string {
   if (d === undefined) return path;
   if (d.kind === 'phase') {
     path += `/phase/${String(d.seq)}`;
-    if (d.tab !== 'story') path += `/${d.tab}`;
+    if (d.tab !== 'overview') path += `/${d.tab}`;
     return path;
   }
   if (d.kind === 'files') {
@@ -249,9 +253,21 @@ export function parsePlansRoute(params: PlansRouteParams, search: string): Parse
       invalidTab = true;
     } else {
       const raw = params.phaseTab;
-      const tab = raw === undefined ? 'story' : isOneOf(PHASE_TAB_IDS, raw) ? raw : null;
-      if (tab === null) invalidTab = true;
-      detail = { kind: 'phase', seq, tab: tab ?? 'story' };
+      let tab: PhaseTab | null;
+      if (raw === undefined) {
+        tab = 'overview';
+      } else if (isOneOf(PHASE_TAB_IDS, raw)) {
+        tab = raw;
+      } else if (isOneOf(LEGACY_PHASE_TAB_IDS, raw)) {
+        // A retired slug (D-3): still opens its new tab, but flagged so the
+        // page silently replaces the URL with the canonical one.
+        tab = LEGACY_PHASE_TABS[raw];
+        invalidTab = true;
+      } else {
+        tab = null;
+        invalidTab = true;
+      }
+      detail = { kind: 'phase', seq, tab: tab ?? 'overview' };
     }
   } else if (params.revId !== undefined) {
     const revId = positiveInt(params.revId);

@@ -29,7 +29,7 @@ describe('WorkaroundHits', () => {
   it('lists each hit with its word marked and the sentence on each side', () => {
     render(<WorkaroundHits phaseId={4} hits={[hit({})]} total={1} />);
     const section = screen.getByRole('region', { name: 'Places where the agent changed the plan' });
-    expect(within(section).getByText('Changed the plan · 1')).toBeTruthy();
+    expect(within(section).getByText('Worth checking · 1')).toBeTruthy();
     expect(within(section).getByText('turn 9')).toBeTruthy();
     expect(within(section).getByText('The run teardown removes the worktree but keeps the branch.')).toBeTruthy();
     expect(within(section).getByText('PHASE DONE')).toBeTruthy();
