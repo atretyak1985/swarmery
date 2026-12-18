@@ -422,6 +422,7 @@ the token. `{id}` is `sessions.id`.
 | `POST /api/sessions/{id}/link/stop` | none | `202 {"commandId": n}`, `404` unknown session, `409 {"error":"session has no link"}` not controllable |
 | `POST /api/sessions/{id}/link/prompt` | `{"text": string, "asUser"?: bool}` | `202 {"commandId": n}`, `400` text empty, whitespace or over 16 KiB, `404`, `409` as above |
 | `POST /api/sessions/link/bulk-prompt` | `{"sessionIds": [int], "text": string}` | `200 {"queued": [{"id", "commandId"}], "skipped": [{"id", "reason"}]}` with reason `session has no link` or `not found`. `400` for empty or too-long text, an empty list, or more than 50 ids |
+| `POST /api/sessions/{id}/link/enable-control` | none | `200 {"account", "settingsFile", "changed"}`: the mod's `control` option is set to `true` under `pluginConfigs["swarmery-link@swarmery"].options` in the user settings of the session's account (`<config dir>/settings.json`); `changed` is `false` when it was already on. `404` unknown session, `409` with the reason when that file cannot be safely rewritten (a symlink, invalid JSON, a wrong-typed entry). Answers whether or not the control channel is attached |
 
 A bulk prompt is sent with `asUser: false`. A repeated id is queued once. A non-integer
 `{id}` is `400`. With the control channel not attached, every route here and both mod

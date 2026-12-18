@@ -133,6 +133,7 @@ import type {
   ToolsResponse,
   LinkBulkPromptResult,
   LinkCommandQueued,
+  LinkControlEnabled,
   LinkMessageQueued,
   SwarmClaims,
   SwarmMessage,
@@ -2274,6 +2275,18 @@ export function stopLinkTurn(id: number): Promise<LinkCommandQueued> {
  */
 export function sendLinkPrompt(id: number, text: string, asUser: boolean): Promise<LinkCommandQueued> {
   return linkCommand(`/api/sessions/${String(id)}/link/prompt`, { text, asUser });
+}
+
+/**
+ * POST /api/sessions/{id}/link/enable-control — turn swarmery-link's `control`
+ * option on in the user settings of the session's account. Sessions started
+ * afterwards take messages from the dashboard; a running one keeps its options.
+ */
+export async function enableLinkControl(id: number): Promise<LinkControlEnabled> {
+  if (MOCK) return { account: 'default', settingsFile: '~/.claude/settings.json', changed: true };
+  const res = await apiFetch(`/api/sessions/${String(id)}/link/enable-control`, { method: 'POST' });
+  if (!res.ok) throw new Error(await errText(res));
+  return (await res.json()) as LinkControlEnabled;
 }
 
 /**

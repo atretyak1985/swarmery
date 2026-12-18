@@ -29,6 +29,18 @@ msgstr "… (обрізано)"
 msgid "· last action {ago} ago — {now}."
 msgstr "· остання дія {ago} тому — {now}."
 
+#. placeholder {0}: enabled.account
+#. placeholder {1}: enabled.settingsFile
+#: src/pages/detail/CommandInput.tsx
+msgid "\"control\" is now on for the {0} account ({1}). This session started without it: restart it in its terminal, or stop the process from the ⋯ menu above to take over and reply here."
+msgstr "«control» увімкнено для акаунта {0} ({1}). Ця сесія стартувала без неї: перезапустіть її в терміналі або зупиніть процес через меню ⋯ вгорі, щоб перейняти сесію й відповісти тут."
+
+#. placeholder {0}: enabled.account
+#. placeholder {1}: enabled.settingsFile
+#: src/pages/detail/CommandInput.tsx
+msgid "\"control\" was already on for the {0} account ({1}), so this session started before it was set or runs without the swarmery-link mod. Restart it in its terminal, or stop the process from the ⋯ menu above to take over and reply here."
+msgstr "«control» уже була увімкнена для акаунта {0} ({1}) — отже, ця сесія стартувала раніше або працює без мода swarmery-link. Перезапустіть її в терміналі або зупиніть процес через меню ⋯ вгорі, щоб перейняти сесію й відповісти тут."
+
 #: src/pages/detail/Chat.tsx
 #: src/pages/detail/Timeline.tsx
 msgid "(empty prompt)"
@@ -982,6 +994,14 @@ msgstr "правки"
 msgid "elsewhere"
 msgstr "деінде"
 
+#: src/pages/detail/CommandInput.tsx
+msgid "Enable control"
+msgstr "Увімкнути control"
+
+#: src/pages/detail/CommandInput.tsx
+msgid "Enabling…"
+msgstr "Вмикаю…"
+
 #: src/pages/Overview.tsx
 msgid "error"
 msgstr "помилка"
@@ -1646,8 +1666,8 @@ msgid "not sent: {msg}"
 msgstr "не надіслано: {msg}"
 
 #: src/pages/detail/CommandInput.tsx
-msgid "not sent: this terminal session takes no messages from here. Turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
-msgstr "не надіслано: ця термінальна сесія не приймає повідомлень звідси. Увімкніть опцію «control» у swarmery-link (її підхоплюють нові сесії) або зупиніть процес через меню ⋯ вгорі, щоб перейняти сесію."
+msgid "not sent: this terminal session takes no messages from here. Press \"Enable control\" to turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
+msgstr "не надіслано: ця термінальна сесія не приймає повідомлень звідси. Натисніть «Увімкнути control», щоб увімкнути опцію «control» у swarmery-link (її підхоплюють нові сесії), або зупиніть процес через меню ⋯ вгорі, щоб перейняти сесію."
 
 #: src/pages/Approvals.tsx
 msgid "note (optional)"
@@ -2329,8 +2349,8 @@ msgid "session is running in a terminal — a message is delivered when the curr
 msgstr "сесія працює в терміналі — повідомлення буде доставлено, щойно завершиться поточний хід."
 
 #: src/pages/detail/CommandInput.tsx
-msgid "session is running in a terminal without link control — turn on swarmery-link's \"control\" option (it only takes effect for sessions started after that), or stop the process from the ⋯ menu above to take over and continue the conversation here."
-msgstr "сесія працює в терміналі без керування через link. Увімкніть опцію «control» у swarmery-link (вона діє лише для сесій, запущених після цього) або зупиніть процес через меню ⋯ вгорі, щоб перейняти сесію й продовжити розмову тут."
+msgid "session is running in a terminal without link control — press \"Enable control\" to turn on swarmery-link's \"control\" option (it only takes effect for sessions started after that), or stop the process from the ⋯ menu above to take over and continue the conversation here."
+msgstr "сесія працює в терміналі без керування через link — натисніть «Увімкнути control», щоб увімкнути опцію «control» у swarmery-link (діє лише для сесій, запущених після цього), або зупиніть процес через меню ⋯ вгорі, щоб перейняти сесію й продовжити розмову тут."
 
 #: src/pages/detail/SessionPane.tsx
 msgid "session outcome"

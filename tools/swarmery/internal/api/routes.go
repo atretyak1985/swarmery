@@ -343,6 +343,8 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("POST /api/sessions/{id}/link/stop", requireLocalOrigin(h.linkSessionStop))
 	mux.HandleFunc("POST /api/sessions/{id}/link/prompt", requireLocalOrigin(h.linkSessionPrompt))
 	mux.HandleFunc("POST /api/sessions/link/bulk-prompt", requireLocalOrigin(h.linkBulkPrompt))
+	// Turns the mod's control option on for the session's account (link_enable.go).
+	mux.HandleFunc("POST /api/sessions/{id}/link/enable-control", requireLocalOrigin(h.linkEnableControl))
 	// link swarm (link_swarm.go): sessions' send/receive traffic and live file
 	// claims, read-only; the relay queues a `message` command for the SENDING
 	// session's mod behind the origin fence.

@@ -21,7 +21,9 @@
 //   • live terminal process without a link → nothing can deliver the message
 //     while it runs. The box stays editable (draft now), Send is off, and Enter
 //     keeps the draft and says why it did not go (the mod's `control` option, or
-//     stopping the process from the header's ⋯ menu).
+//     stopping the process from the header's ⋯ menu). "Enable control" sets
+//     that option for the session's account; it reaches sessions started
+//     afterwards, so the note it leaves says what to do with this one.
 //
 // The composer offers Stop only for our own headless reply: there it also
 // hands the queue back, which no header action does. For a live terminal
@@ -41,8 +43,8 @@
 
 import { useLingui } from '@lingui/react/macro';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { ProcState } from '../../api/types';
-import { cancelSessionMessage, sendLinkPrompt, sendSessionMessage } from '../../api';
+import type { LinkControlEnabled, ProcState } from '../../api/types';
+import { cancelSessionMessage, enableLinkControl, sendLinkPrompt, sendSessionMessage } from '../../api';
 import { hasLiveProcess } from './redirectChannel';
 
 /** internal/link/commands.go PromptTTL: an undelivered link prompt expires
@@ -97,6 +99,8 @@ export function CommandInput({
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [enabling, setEnabling] = useState(false);
+  const [enabled, setEnabled] = useState<LinkControlEnabled | null>(null);
 
   const live = hasLiveProcess(procState);
   const busy = live || resumeInFlight;
@@ -145,7 +149,17 @@ export function CommandInput({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy]);
 
-  const blockedReason = t`not sent: this terminal session takes no messages from here. Turn on swarmery-link's "control" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over.`;
+  const blockedReason = t`not sent: this terminal session takes no messages from here. Press "Enable control" to turn on swarmery-link's "control" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over.`;
+
+  const enableControl = (): void => {
+    if (enabling) return;
+    setEnabling(true);
+    setError(null);
+    enableLinkControl(sessionId)
+      .then(setEnabled)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setEnabling(false));
+  };
 
   const submit = (): void => {
     const trimmed = text.trim();
@@ -204,7 +218,11 @@ export function CommandInput({
 
   const hint =
     mode === 'blocked'
-      ? t`session is running in a terminal without link control — turn on swarmery-link's "control" option (it only takes effect for sessions started after that), or stop the process from the ⋯ menu above to take over and continue the conversation here.`
+      ? enabled !== null
+        ? enabled.changed
+          ? t`"control" is now on for the ${enabled.account} account (${enabled.settingsFile}). This session started without it: restart it in its terminal, or stop the process from the ⋯ menu above to take over and reply here.`
+          : t`"control" was already on for the ${enabled.account} account (${enabled.settingsFile}), so this session started before it was set or runs without the swarmery-link mod. Restart it in its terminal, or stop the process from the ⋯ menu above to take over and reply here.`
+        : t`session is running in a terminal without link control — press "Enable control" to turn on swarmery-link's "control" option (it only takes effect for sessions started after that), or stop the process from the ⋯ menu above to take over and continue the conversation here.`
       : mode === 'queue'
         ? t`a reply is being generated — messages you send now are queued and go out when it finishes.`
         : mode === 'link'
@@ -269,6 +287,16 @@ export function CommandInput({
             className="min-h-[38px] shrink-0 rounded-[8px] border border-red px-3.5 font-mono text-[11.5px] font-bold text-red transition-colors hover:bg-red-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red disabled:cursor-not-allowed disabled:opacity-50"
           >
             {stopping ? t`Stopping…` : t`Stop`}
+          </button>
+        )}
+        {mode === 'blocked' && enabled === null && (
+          <button
+            type="button"
+            onClick={enableControl}
+            disabled={enabling}
+            className="min-h-[38px] shrink-0 rounded-[8px] border border-brand bg-brand-bg px-3.5 font-mono text-[11.5px] font-bold text-brand transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {enabling ? t`Enabling…` : t`Enable control`}
           </button>
         )}
         {mode !== 'blocked' && (

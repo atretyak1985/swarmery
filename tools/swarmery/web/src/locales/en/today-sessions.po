@@ -29,6 +29,18 @@ msgstr "… (truncated)"
 msgid "· last action {ago} ago — {now}."
 msgstr "· last action {ago} ago — {now}."
 
+#. placeholder {0}: enabled.account
+#. placeholder {1}: enabled.settingsFile
+#: src/pages/detail/CommandInput.tsx
+msgid "\"control\" is now on for the {0} account ({1}). This session started without it: restart it in its terminal, or stop the process from the ⋯ menu above to take over and reply here."
+msgstr "\"control\" is now on for the {0} account ({1}). This session started without it: restart it in its terminal, or stop the process from the ⋯ menu above to take over and reply here."
+
+#. placeholder {0}: enabled.account
+#. placeholder {1}: enabled.settingsFile
+#: src/pages/detail/CommandInput.tsx
+msgid "\"control\" was already on for the {0} account ({1}), so this session started before it was set or runs without the swarmery-link mod. Restart it in its terminal, or stop the process from the ⋯ menu above to take over and reply here."
+msgstr "\"control\" was already on for the {0} account ({1}), so this session started before it was set or runs without the swarmery-link mod. Restart it in its terminal, or stop the process from the ⋯ menu above to take over and reply here."
+
 #: src/pages/detail/Chat.tsx
 #: src/pages/detail/Timeline.tsx
 msgid "(empty prompt)"
@@ -982,6 +994,14 @@ msgstr "edits"
 msgid "elsewhere"
 msgstr "elsewhere"
 
+#: src/pages/detail/CommandInput.tsx
+msgid "Enable control"
+msgstr "Enable control"
+
+#: src/pages/detail/CommandInput.tsx
+msgid "Enabling…"
+msgstr "Enabling…"
+
 #: src/pages/Overview.tsx
 msgid "error"
 msgstr "error"
@@ -1646,8 +1666,8 @@ msgid "not sent: {msg}"
 msgstr "not sent: {msg}"
 
 #: src/pages/detail/CommandInput.tsx
-msgid "not sent: this terminal session takes no messages from here. Turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
-msgstr "not sent: this terminal session takes no messages from here. Turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
+msgid "not sent: this terminal session takes no messages from here. Press \"Enable control\" to turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
+msgstr "not sent: this terminal session takes no messages from here. Press \"Enable control\" to turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
 
 #: src/pages/Approvals.tsx
 msgid "note (optional)"
@@ -2329,8 +2349,8 @@ msgid "session is running in a terminal — a message is delivered when the curr
 msgstr "session is running in a terminal — a message is delivered when the current turn ends."
 
 #: src/pages/detail/CommandInput.tsx
-msgid "session is running in a terminal without link control — turn on swarmery-link's \"control\" option (it only takes effect for sessions started after that), or stop the process from the ⋯ menu above to take over and continue the conversation here."
-msgstr "session is running in a terminal without link control — turn on swarmery-link's \"control\" option (it only takes effect for sessions started after that), or stop the process from the ⋯ menu above to take over and continue the conversation here."
+msgid "session is running in a terminal without link control — press \"Enable control\" to turn on swarmery-link's \"control\" option (it only takes effect for sessions started after that), or stop the process from the ⋯ menu above to take over and continue the conversation here."
+msgstr "session is running in a terminal without link control — press \"Enable control\" to turn on swarmery-link's \"control\" option (it only takes effect for sessions started after that), or stop the process from the ⋯ menu above to take over and continue the conversation here."
 
 #: src/pages/detail/SessionPane.tsx
 msgid "session outcome"
