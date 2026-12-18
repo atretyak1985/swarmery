@@ -47,14 +47,6 @@ const phase = (over: Partial<EpicPhase> = {}): EpicPhase =>
     forecastLints: [],
     surprise: null,
     runEvents: [],
-    completionReport: null,
-    guardDecision: null,
-    reviewDecision: null,
-    decisionHold: null,
-    stalled: null,
-    landing: null,
-    runModel: null,
-    docModel: null,
     ...over,
   }) as unknown as EpicPhase;
 
