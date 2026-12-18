@@ -278,6 +278,15 @@ export interface LinkCommandQueued {
   commandId: number;
 }
 
+/** 200 body of POST /api/sessions/{id}/link/enable-control. */
+export interface LinkControlEnabled {
+  /** The account whose user settings carry the option. */
+  account: string;
+  settingsFile: string;
+  /** false when the option was already on and nothing was written. */
+  changed: boolean;
+}
+
 /** 200 body of POST /api/sessions/link/bulk-prompt. */
 export interface LinkBulkPromptResult {
   queued: { id: number; commandId: number }[];
