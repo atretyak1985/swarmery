@@ -557,8 +557,13 @@ export function Plans(): JSX.Element {
             onFilter={(status) => go({ plan: null, status })}
             selectedTaskId={selected}
             // A row is a real link (Cmd-click opens a new tab). The selected one links
-            // to where we are, so re-clicking it keeps its open details.
-            hrefOf={(e) => (e.taskId === selected ? here : plansHref(slug, { plan: e.externalId }, location.search))}
+            // to where we are, so re-clicking it keeps its open details — except
+            // from a phase page, where the plan's row is the way to all its phases.
+            hrefOf={(e) =>
+              e.taskId === selected && route.detail?.kind !== 'phase'
+                ? here
+                : plansHref(slug, { plan: e.externalId }, location.search)
+            }
             onStep={(e) => go({ plan: e.externalId })}
             onPrimary={openDetails}
             onNew={() => navigate(newPlanHref)}
