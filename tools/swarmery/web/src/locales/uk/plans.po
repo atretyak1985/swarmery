@@ -178,6 +178,21 @@ msgstr "{0, plural, one {торкнувся # захищеного файлу} f
 msgid "{0} — written by this stage"
 msgstr "{0} — записано цією стадією"
 
+#. placeholder {0}: changedFiles.length
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{0} changed"
+msgstr "змінено {0}"
+
+#. placeholder {0}: changedFiles.length
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{0} changed · {unplanned} unplanned"
+msgstr "змінено {0} · поза планом {unplanned}"
+
+#. placeholder {0}: forecast.files.length
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{0} planned"
+msgstr "заплановано {0}"
+
 #. placeholder {0}: epic.rollup.done
 #. placeholder {1}: epic.rollup.total
 #: src/pages/plans/PlanHeader.tsx

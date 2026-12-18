@@ -178,6 +178,21 @@ msgstr "{0, plural, one {touched # protected file} few {touched # protected file
 msgid "{0} — written by this stage"
 msgstr "{0} — written by this stage"
 
+#. placeholder {0}: changedFiles.length
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{0} changed"
+msgstr "{0} changed"
+
+#. placeholder {0}: changedFiles.length
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{0} changed · {unplanned} unplanned"
+msgstr "{0} changed · {unplanned} unplanned"
+
+#. placeholder {0}: forecast.files.length
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{0} planned"
+msgstr "{0} planned"
+
 #. placeholder {0}: epic.rollup.done
 #. placeholder {1}: epic.rollup.total
 #: src/pages/plans/PlanHeader.tsx

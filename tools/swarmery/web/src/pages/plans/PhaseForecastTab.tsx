@@ -1,10 +1,12 @@
 // The phase page's Forecast and actual tab, rebuilt around one table (plan
 // phase 5, D-5, mockup artboard "Прогноз і факт"): forecast vs actual vs
-// deviation for size, duration, outcome, areas and files, with the files list
-// underneath marking each one changed as planned, not touched yet, or changed
-// outside plan. Before this, the tab showed the doc's `## Forecast` block as
-// raw fields with an ISO date and no sense of whether the forecast came true
-// — every date here goes through fmtAgo instead.
+// deviation for size, duration, outcome, areas and files, with the actually
+// changed files listed underneath marking each one changed as planned or
+// changed outside plan (an untouched forecast glob is a pattern, not a file —
+// the files row's counts cover it, and ForecastColumn already shows it
+// verbatim above). Before this, the tab showed the doc's `## Forecast` block
+// as raw fields with an ISO date and no sense of whether the forecast came
+// true — every date here goes through fmtAgo instead.
 //
 // ForecastStory stays exactly where it was, above the table: it already folds
 // ForecastVsActual and the prior/posterior columns behind their own
@@ -102,11 +104,23 @@ function ForecastDeviationTable({ forecast, surprise, files }: ForecastDeviation
 
   const changedFiles = files?.files ?? null;
   const fileRows = changedFiles === null ? [] : classifyForecastFiles(forecast.files, changedFiles.map((f) => f.path));
+  // Untouched forecast globs are patterns, not files the run actually changed —
+  // the table's forecast/actual counts cover them; the list below names only
+  // real changed paths, so it never repeats a glob ForecastColumn already
+  // shows verbatim above.
+  const changedFileRows = fileRows.filter((r) => r.status !== 'planned-untouched');
   const unplanned = fileRows.filter((r) => r.status === 'unplanned').length;
   const filesRow: Row = {
     label: t`files`,
-    forecast: forecast.files.length === 0 ? dash : forecast.files.join(', '),
-    actual: changedFiles === null ? dash : changedFiles.length === 0 ? t`none` : changedFiles.map((f) => f.path).join(', '),
+    forecast: forecast.files.length === 0 ? dash : t`${forecast.files.length} planned`,
+    actual:
+      changedFiles === null
+        ? dash
+        : changedFiles.length === 0
+          ? t`none`
+          : unplanned > 0
+            ? t`${changedFiles.length} changed · ${unplanned} unplanned`
+            : t`${changedFiles.length} changed`,
     deviation: changedFiles === null ? 'pending' : unplanned > 0 ? 'off-plan' : 'on-plan',
   };
 
@@ -149,9 +163,9 @@ function ForecastDeviationTable({ forecast, surprise, files }: ForecastDeviation
           ))}
         </tbody>
       </table>
-      {fileRows.length > 0 && (
+      {changedFileRows.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
-          {fileRows.map((row) => (
+          {changedFileRows.map((row) => (
             <li key={`${row.status}-${row.path}`} className="flex items-center gap-2 font-mono text-[10.5px] text-ink-dim">
               <FileStatusChip status={row.status} />
               <span className="break-all">{row.path}</span>
