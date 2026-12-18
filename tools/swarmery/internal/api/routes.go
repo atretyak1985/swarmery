@@ -571,6 +571,10 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/reviews", h.listPhaseReviews)
 	// Review findings as data (migration 0123): the doc's kind: review rounds.
 	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/findings", h.listPhaseFindings)
+	// The files the phase's run actually changed (epics_phase_files.go,
+	// learning loop phase 12's actuals or a live diff): the Forecast and
+	// actual tab's files row and file list.
+	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/files", h.getPhaseFiles)
 	mux.HandleFunc("GET /api/reviews", h.listReviews)
 	// Review handovers by cause — spec | executor | incomplete — overall, per
 	// project and per plan (reviews_handovers.go, migration 0145).
