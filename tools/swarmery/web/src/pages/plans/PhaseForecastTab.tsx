@@ -142,7 +142,7 @@ function ForecastDeviationTable({ forecast, surprise, files }: ForecastDeviation
           <tr className="border-b border-line text-ink-faint">
             <th className="py-1 pr-3 font-normal" />
             <th className="py-1 pr-3 font-normal">{t`forecast`}</th>
-            <th className="py-1 pr-3 font-normal">{t`actual`}</th>
+            <th className="py-1 pr-3 font-normal">{t({ message: 'actual', context: 'forecast vs actual table column header' })}</th>
             <th className="py-1 font-normal">{t`deviation`}</th>
           </tr>
         </thead>
@@ -189,8 +189,8 @@ export function PhaseForecastTab({
 }: {
   taskId: number;
   phase: EpicPhase;
-  doc: string | null;
-  reportsPending: boolean;
+  doc?: string | null;
+  reportsPending?: boolean;
 }): JSX.Element {
   const forecast = forecastsOf(phase).at(-1) ?? null;
   const [files, setFiles] = useState<PhaseFiles | null>(null);

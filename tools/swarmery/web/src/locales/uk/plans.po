@@ -192,6 +192,7 @@ msgstr "змінено {0} · поза планом {unplanned}"
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "{0} planned"
 msgstr "заплановано {0}"
+
 #. placeholder {0}: counts.auto.done
 #. placeholder {1}: counts.auto.total
 #: src/pages/plans/PhaseOverviewTab.tsx
@@ -331,10 +332,6 @@ msgstr "{done} з {total} критеріїв відмічено"
 #: src/pages/plans/PhaseLedger.tsx
 msgid "{done} of {total} criteria ticked · {manualOpen} [MANUAL] wait on you"
 msgstr "{done} з {total} критеріїв відмічено · [MANUAL] чекають на вас: {manualOpen}"
-
-#: src/pages/plans/PhaseForecastTab.tsx
-msgid "{done}/{total} acceptance criteria met · full list on the Criteria tab"
-msgstr "{done}/{total} критеріїв приймання виконано · повний список на вкладці «Критерії»"
 
 #: src/pages/Board.tsx
 msgid "{doneCount} done"
@@ -671,6 +668,7 @@ msgid "active · {ago} ago"
 msgstr "активний · {ago} тому"
 
 #: src/pages/plans/PhaseForecastTab.tsx
+msgctxt "forecast vs actual table column header"
 msgid "actual"
 msgstr "факт"
 
@@ -1112,10 +1110,6 @@ msgstr "змінено за планом"
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "changed outside plan"
 msgstr "змінено поза планом"
-
-#: src/pages/plans/WorkaroundHits.tsx
-msgid "Changed the plan · {count}"
-msgstr "Відступ від плану · {count}"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "changes requested"
@@ -1735,7 +1729,6 @@ msgstr "Виконується"
 msgid "execution mode"
 msgstr "режим виконання"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "execution record"
 msgstr "запис виконання"
@@ -2033,7 +2026,6 @@ msgstr "Реалізація"
 msgid "in a failure"
 msgstr "невдачею"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "in plain words"
 msgstr "простими словами"
@@ -2575,10 +2567,6 @@ msgstr "у цієї фази немає сесій"
 #: src/pages/plans/PlanSessions.tsx
 msgid "no sessions ran this plan"
 msgstr "цей план не виконувала жодна сесія"
-
-#: src/pages/plans/PhaseForecastTab.tsx
-msgid "no summary of the work written — the executor left neither a <0>## Completion Report</0> nor an <1>## Execution record</1> section in this phase doc"
-msgstr "підсумок роботи не написано — виконавець не лишив у документі фази ні розділу <0>## Completion Report</0>, ні <1>## Execution record</1>"
 
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "no summary written for this phase"
@@ -4245,7 +4233,6 @@ msgstr "набір"
 msgid "Summary"
 msgstr "Підсумок"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "summary…"
 msgstr "підсумок…"
@@ -5015,7 +5002,6 @@ msgstr "з чого складається цей план"
 msgid "what to do:"
 msgstr "що робити:"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "what was done"
 msgstr "що зроблено"

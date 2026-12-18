@@ -192,6 +192,7 @@ msgstr "{0} changed · {unplanned} unplanned"
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "{0} planned"
 msgstr "{0} planned"
+
 #. placeholder {0}: counts.auto.done
 #. placeholder {1}: counts.auto.total
 #: src/pages/plans/PhaseOverviewTab.tsx
@@ -331,10 +332,6 @@ msgstr "{done} of {total} criteria ticked"
 #: src/pages/plans/PhaseLedger.tsx
 msgid "{done} of {total} criteria ticked · {manualOpen} [MANUAL] wait on you"
 msgstr "{done} of {total} criteria ticked · {manualOpen} [MANUAL] wait on you"
-
-#: src/pages/plans/PhaseForecastTab.tsx
-msgid "{done}/{total} acceptance criteria met · full list on the Criteria tab"
-msgstr "{done}/{total} acceptance criteria met · full list on the Criteria tab"
 
 #: src/pages/Board.tsx
 msgid "{doneCount} done"
@@ -671,6 +668,7 @@ msgid "active · {ago} ago"
 msgstr "active · {ago} ago"
 
 #: src/pages/plans/PhaseForecastTab.tsx
+msgctxt "forecast vs actual table column header"
 msgid "actual"
 msgstr "actual"
 
@@ -1112,10 +1110,6 @@ msgstr "changed as planned"
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "changed outside plan"
 msgstr "changed outside plan"
-
-#: src/pages/plans/WorkaroundHits.tsx
-msgid "Changed the plan · {count}"
-msgstr "Changed the plan · {count}"
 
 #: src/pages/plans/LandingStatus.tsx
 msgid "changes requested"
@@ -1735,7 +1729,6 @@ msgstr "Executing"
 msgid "execution mode"
 msgstr "execution mode"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "execution record"
 msgstr "execution record"
@@ -2033,7 +2026,6 @@ msgstr "Implement"
 msgid "in a failure"
 msgstr "in a failure"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "in plain words"
 msgstr "in plain words"
@@ -2575,10 +2567,6 @@ msgstr "no sessions for this phase"
 #: src/pages/plans/PlanSessions.tsx
 msgid "no sessions ran this plan"
 msgstr "no sessions ran this plan"
-
-#: src/pages/plans/PhaseForecastTab.tsx
-msgid "no summary of the work written — the executor left neither a <0>## Completion Report</0> nor an <1>## Execution record</1> section in this phase doc"
-msgstr "no summary of the work written — the executor left neither a <0>## Completion Report</0> nor an <1>## Execution record</1> section in this phase doc"
 
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "no summary written for this phase"
@@ -4245,7 +4233,6 @@ msgstr "suite"
 msgid "Summary"
 msgstr "Summary"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "summary…"
 msgstr "summary…"
@@ -5015,7 +5002,6 @@ msgstr "what this plan is made of"
 msgid "what to do:"
 msgstr "what to do:"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "what was done"
 msgstr "what was done"
