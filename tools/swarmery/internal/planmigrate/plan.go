@@ -171,8 +171,27 @@ func loadNamespace(db *sql.DB, slug, dir string) (namespace, error) {
 	if ns.project == "" {
 		ns.project = code.String
 	}
+	// A code path that is not a directory on this machine — a placeholder left
+	// in a committed project.json, a checkout that moved — maps nothing. The
+	// workspace row's own project is then the checkout: the scanner linked it.
+	if ns.wsID != 0 && !isDir(ns.project) {
+		if linked := linkedProjectPath(db, ns.wsID); isDir(linked) {
+			ns.project = linked
+		}
+	}
 	ns.home, ns.homeErr = planhome.Resolve(ns.project)
 	return ns, nil
+}
+
+// linkedProjectPath is the path of the project the workspace row is linked to
+// (workspaces.project_id); "" when it has none.
+func linkedProjectPath(db *sql.DB, wsID int64) string {
+	var path sql.NullString
+	if err := db.QueryRow(`SELECT p.path FROM workspaces w JOIN projects p ON p.id = w.project_id WHERE w.id = ?`, wsID).
+		Scan(&path); err != nil {
+		return ""
+	}
+	return path.String
 }
 
 func overlayCodePath(nsDir string) string {
@@ -384,7 +403,12 @@ func number(moves []Move) error {
 		})
 		next, err := planhome.NextNumber(homes[dir])
 		if err != nil {
-			return fmt.Errorf("planmigrate: next plan number in %s: %w", dir, err)
+			// One project whose repository cannot be read (a broken .git) holds
+			// its own plans, never every other project's.
+			for _, i := range idx {
+				moves[i].Skip, moves[i].Reason = SkipNoPlansHome, "the next plan number in "+dir+" cannot be read: "+err.Error()
+			}
+			continue
 		}
 		for _, i := range idx {
 			m := &moves[i]
