@@ -15,8 +15,8 @@ package phaserun
 //     point: the tree the reviewer and the verifier grade must be exactly what the
 //     executor left, and running a test suite in it would change it.
 //  3. It must come after returnDoc, because the allow list it honours is the
-//     doc's `**TDD allow:**` — read from the row, which the scan fills from the
-//     doc.
+//     doc's `**TDD allow:**` as the run returned it — read from the doc itself
+//     (tddAllowNow), since the row is only as fresh as the last scan.
 //
 // The stage is BLOCKING, like verifyRun: the phase's slot stays held for the
 // duration, which is what stops a retry from reusing the worktree path under it,
@@ -39,6 +39,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
 // TDDOn / TDDOff mirror wsingest's epic_phases.tdd_mode values, re-exported here
@@ -192,7 +193,7 @@ func (s *Service) tddCheck(phaseID int64, info phaseInfo, startPoint, branch str
 		Base:     base,
 		Head:     head,
 		Suites:   suites,
-		Allow:    info.TDDAllow,
+		Allow:    tddAllowNow(info),
 		Env:      tddSuiteEnv(grant),
 		Quality:  s.qualityLevelOf(phaseID),
 	})
@@ -205,6 +206,22 @@ func (s *Service) tddCheck(phaseID int64, info phaseInfo, startPoint, branch str
 			phaseID, v.Class, v.Check, v.Reason)
 	}
 	return v, true
+}
+
+// tddAllowNow is the doc's `**TDD allow:**` list as the doc stands when the
+// check runs, so a row the run itself wrote and returned releases its files in
+// that run's own check. info.TDDAllow is the copy read at admission; it stays in
+// force only when the doc cannot be read.
+func tddAllowNow(info phaseInfo) []string {
+	if info.DocPath == "" {
+		return info.TDDAllow
+	}
+	body, err := os.ReadFile(info.DocPath)
+	if err != nil {
+		log.Printf("warning: phaserun: the phase doc %s is unreadable for the test-first allow list: %v — using the list read at admission", info.DocPath, err)
+		return info.TDDAllow
+	}
+	return wsingest.ParseTDDAllow(string(body))
 }
 
 // qualityLevelOf is the effective quality level stamped on the phase when its

@@ -525,9 +525,10 @@ type phaseInfo struct {
 	// TDDMode is the phase DOC's opt-in to the deterministic test-first check
 	// (`**TDD:** on`, wsingest.ParseTDD; epic_phases.tdd_mode, migration 0142),
 	// on|off, and TDDAllow the red-commit tests the doc nevertheless releases
-	// (`**TDD allow:**`). Both read at admission for the reason VerifyMode is: the
-	// contract in force when the operator pressed Run is the one this run answers
-	// to, and a rescan mid-run must not retroactively change it.
+	// (`**TDD allow:**`). TDDMode is read at admission for the reason VerifyMode
+	// is: the contract in force when the operator pressed Run is the one this run
+	// answers to. TDDAllow is the admission copy too, but the check prefers the
+	// doc as the run returned it (tddAllowNow).
 	TDDMode  string
 	TDDAllow []string
 	// TestWriter is the strict test-writer stage's run-start decision
