@@ -638,6 +638,10 @@ msgstr "активно"
 msgid "active · {ago} ago"
 msgstr "активний · {ago} тому"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "actual"
+msgstr "факт"
+
 #: src/pages/Routines.tsx
 msgid "Add at least one step."
 msgstr "Додайте хоча б один крок."
@@ -649,6 +653,10 @@ msgstr "додати крок"
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "advisory, never a gate"
 msgstr "лише порада, не гейт"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "after completion"
+msgstr "після завершення"
 
 #: src/pages/plans/PlanRunControls.tsx
 msgid "agent"
@@ -863,6 +871,7 @@ msgid "archiving…"
 msgstr "архівація…"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "areas"
 msgstr "зони"
 
@@ -1051,6 +1060,14 @@ msgstr "пул-реквест"
 msgid "change request opened"
 msgstr "пул-реквест відкрито"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "changed as planned"
+msgstr "змінено за планом"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "changed outside plan"
+msgstr "змінено поза планом"
+
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "Changed the plan · {count}"
 msgstr "Відступ від плану · {count}"
@@ -1181,6 +1198,7 @@ msgid "commit"
 msgstr "коміт"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "confidence"
 msgstr "упевненість"
 
@@ -1434,6 +1452,10 @@ msgstr "подробиці"
 msgid "details →"
 msgstr "деталі →"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "deviation"
+msgstr "відхилення"
+
 #: src/pages/plans/graderInputs.ts
 msgid "diff from {base}"
 msgstr "diff від {base}"
@@ -1538,6 +1560,7 @@ msgstr "Дублювання…"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "duration"
 msgstr "тривалість"
 
@@ -1723,6 +1746,7 @@ msgstr "файл…"
 
 #: src/pages/plans/files/PlanFileTree.tsx
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "files"
 msgstr "файли"
 
@@ -1805,6 +1829,7 @@ msgstr "Наприклад: бібліотека з фази 3 не пройшл
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "forecast"
 msgstr "прогноз"
 
@@ -1879,6 +1904,7 @@ msgid "happened"
 msgstr "сталося"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "held"
 msgstr "справдилась"
 
@@ -2092,6 +2118,7 @@ msgstr "пов’язана сесія"
 msgid "linked to this plan by the daemon"
 msgstr "прив’язано до цього плану демоном"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/TerminalBadge.tsx
 msgid "live"
 msgstr "наживо"
@@ -2124,6 +2151,7 @@ msgid "low — mechanical work"
 msgstr "low — механічна робота"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "major miss"
 msgstr "великий промах"
 
@@ -2196,6 +2224,11 @@ msgstr "Ви позначили змердженим"
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "max — no ceiling"
 msgstr "max — без стелі"
+
+#. placeholder {0}: fmtAgo(files.measuredAt)
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "measured {0}"
+msgstr "виміряно {0}"
 
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
@@ -2497,6 +2530,10 @@ msgstr "ходів ще немає"
 msgid "nobody (it shipped)"
 msgstr "ніхто (воно вийшло)"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "none"
+msgstr "немає"
+
 #: src/pages/plans/phasePipelineModel.ts
 msgid "not applicable"
 msgstr "не застосовується"
@@ -2568,6 +2605,10 @@ msgstr "Не розпочато"
 msgid "Not started yet"
 msgstr "Ще не почато"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "not touched yet"
+msgstr "ще не чіпали"
+
 #: src/pages/plans/DecisionTable.tsx
 msgid "not verified"
 msgstr "не перевірено"
@@ -2614,6 +2655,7 @@ msgid "off"
 msgstr "вимк."
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "off plan"
 msgstr "поза планом"
 
@@ -2630,6 +2672,7 @@ msgid "on"
 msgstr "увімк."
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "on plan"
 msgstr "за планом"
 
@@ -2774,6 +2817,7 @@ msgid "other sessions"
 msgstr "інші сесії"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "outcome"
 msgstr "результат"
 
@@ -3859,6 +3903,7 @@ msgid "since {0}"
 msgstr "з {0}"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "size"
 msgstr "розмір"
 

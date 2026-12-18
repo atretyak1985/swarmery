@@ -5213,6 +5213,30 @@ export interface PhaseForecast {
   docHash: string;
 }
 
+/** One numstat row of a phase's run diff — mirrors gitstat.FileStat. */
+export interface PhaseFile {
+  path: string;
+  added: number;
+  removed: number;
+  /** True for a binary row, where added/removed are 0 by construction. */
+  binary?: boolean;
+}
+
+/** GET /api/epics/{taskId}/phases/{phaseId}/files — mirrors phaseFilesDTO
+ *  (plan phase 5, D-5): the files the phase's run actually changed, for the
+ *  Forecast and actual tab's files row. */
+export interface PhaseFiles {
+  /** null when nothing was measured yet — never `[]` for "unmeasured". */
+  files: PhaseFile[] | null;
+  /** RFC3339, when known; '' before anything was ever measured. */
+  measuredAt: string;
+  /** True when this response was computed live, on this request, rather than
+   *  read from the stored phase_actuals row. */
+  live: boolean;
+  /** Why `files` is null; '' when it is not (or nothing was attempted yet). */
+  reason: string;
+}
+
 /** One problem with a phase's forecasts — mirrors wsingest.ForecastLint. */
 export interface ForecastLint {
   /** The forecast the lint is about: 'prior' | 'posterior' | ''. */

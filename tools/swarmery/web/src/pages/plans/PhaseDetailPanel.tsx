@@ -17,8 +17,7 @@ import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
 import { useProjectWorkspace } from '../../workspace/ProjectContext';
 import { CriterionLint } from './CriterionLint';
-import { ForecastStory } from './ForecastStory';
-import { ForecastSection, forecastsOf, RailSection } from './ForecastVsActual';
+import { forecastsOf, RailSection } from './ForecastVsActual';
 import { LandCriterionAction } from './LandCriterionAction';
 import { isLandingInFlight } from './landingModel';
 import { runSpan, STAGE_TONE } from './PhaseLedger';
@@ -33,6 +32,7 @@ import {
 } from './phaseLedgerModel';
 import { PhaseCard } from './PhaseCard';
 import { AcceptVerifyButton, isUnresolvedOutcome, ReverifyButton } from './phaseChips';
+import { PhaseForecastTab } from './PhaseForecastTab';
 import type { AcceptVerifyControl } from './useAcceptVerify';
 import { PhasePanel } from './PhasePanel';
 import { PhasePipeline } from './PhasePipeline';
@@ -516,8 +516,7 @@ export function PhaseDetailPanel({
         />
       ) : activeTab === 'review' ? null : activeTab === 'report' ? (
         <div className="space-y-5">
-          <ForecastStory phase={phase} />
-          {phase.surprise == null && <ForecastSection phase={phase} />}
+          <PhaseForecastTab taskId={epic.taskId} phase={phase} />
           <PhaseSummary taskId={epic.taskId} phase={phase} doc={doc} reportsPending={epic.reportsOmitted === true} />
         </div>
       ) : activeTab === 'plain' ? (

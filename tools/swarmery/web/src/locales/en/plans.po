@@ -638,6 +638,10 @@ msgstr "active"
 msgid "active · {ago} ago"
 msgstr "active · {ago} ago"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "actual"
+msgstr "actual"
+
 #: src/pages/Routines.tsx
 msgid "Add at least one step."
 msgstr "Add at least one step."
@@ -649,6 +653,10 @@ msgstr "add step"
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "advisory, never a gate"
 msgstr "advisory, never a gate"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "after completion"
+msgstr "after completion"
 
 #: src/pages/plans/PlanRunControls.tsx
 msgid "agent"
@@ -863,6 +871,7 @@ msgid "archiving…"
 msgstr "archiving…"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "areas"
 msgstr "areas"
 
@@ -1051,6 +1060,14 @@ msgstr "change request"
 msgid "change request opened"
 msgstr "change request opened"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "changed as planned"
+msgstr "changed as planned"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "changed outside plan"
+msgstr "changed outside plan"
+
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "Changed the plan · {count}"
 msgstr "Changed the plan · {count}"
@@ -1181,6 +1198,7 @@ msgid "commit"
 msgstr "commit"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "confidence"
 msgstr "confidence"
 
@@ -1434,6 +1452,10 @@ msgstr "details"
 msgid "details →"
 msgstr "details →"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "deviation"
+msgstr "deviation"
+
 #: src/pages/plans/graderInputs.ts
 msgid "diff from {base}"
 msgstr "diff from {base}"
@@ -1538,6 +1560,7 @@ msgstr "Duplicating…"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "duration"
 msgstr "duration"
 
@@ -1723,6 +1746,7 @@ msgstr "file…"
 
 #: src/pages/plans/files/PlanFileTree.tsx
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "files"
 msgstr "files"
 
@@ -1805,6 +1829,7 @@ msgstr "For example: phase 3's library choice failed the a11y gate — replace i
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "forecast"
 msgstr "forecast"
 
@@ -1879,6 +1904,7 @@ msgid "happened"
 msgstr "happened"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "held"
 msgstr "held"
 
@@ -2092,6 +2118,7 @@ msgstr "linked session"
 msgid "linked to this plan by the daemon"
 msgstr "linked to this plan by the daemon"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/TerminalBadge.tsx
 msgid "live"
 msgstr "live"
@@ -2124,6 +2151,7 @@ msgid "low — mechanical work"
 msgstr "low — mechanical work"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "major miss"
 msgstr "major miss"
 
@@ -2196,6 +2224,11 @@ msgstr "Marked merged by you"
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "max — no ceiling"
 msgstr "max — no ceiling"
+
+#. placeholder {0}: fmtAgo(files.measuredAt)
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "measured {0}"
+msgstr "measured {0}"
 
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
@@ -2497,6 +2530,10 @@ msgstr "no turns yet"
 msgid "nobody (it shipped)"
 msgstr "nobody (it shipped)"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "none"
+msgstr "none"
+
 #: src/pages/plans/phasePipelineModel.ts
 msgid "not applicable"
 msgstr "not applicable"
@@ -2568,6 +2605,10 @@ msgstr "Not started"
 msgid "Not started yet"
 msgstr "Not started yet"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "not touched yet"
+msgstr "not touched yet"
+
 #: src/pages/plans/DecisionTable.tsx
 msgid "not verified"
 msgstr "not verified"
@@ -2614,6 +2655,7 @@ msgid "off"
 msgstr "off"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "off plan"
 msgstr "off plan"
 
@@ -2630,6 +2672,7 @@ msgid "on"
 msgstr "on"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "on plan"
 msgstr "on plan"
 
@@ -2774,6 +2817,7 @@ msgid "other sessions"
 msgstr "other sessions"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "outcome"
 msgstr "outcome"
 
@@ -3859,6 +3903,7 @@ msgid "since {0}"
 msgstr "since {0}"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "size"
 msgstr "size"
 
