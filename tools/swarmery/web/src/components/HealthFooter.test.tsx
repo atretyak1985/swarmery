@@ -30,7 +30,6 @@ vi.mock('../lib/health', () => ({
 
 vi.mock('../lib/usageData', () => ({ useUsage: vi.fn() }));
 vi.mock('../lib/activeAccount', () => ({ useActiveUsageAccount: () => null }));
-vi.mock('./PluginDriftBadge', () => ({ PluginDriftBadge: () => null }));
 vi.mock('./usage/LimitsPanel', () => ({
   LimitsPanel: () => <div role="dialog" aria-label="limits panel" />,
   limitBarClass: (percent: number) => (percent >= 90 ? 'bg-red' : 'bg-green'),

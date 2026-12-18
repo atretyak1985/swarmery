@@ -145,6 +145,12 @@ func (p *Provider) Push(ctx context.Context, t repoprovider.Target, branch strin
 	return repoprovider.GitPush(ctx, p.exec, p.callEnv(t.Remote.Host), t, branch)
 }
 
+// DeleteRemoteBranch implements repoprovider.RemoteBranchDeleter through the
+// shared repoprovider.GitDeleteRemoteBranch, with the credentials Push uses.
+func (p *Provider) DeleteRemoteBranch(ctx context.Context, t repoprovider.Target, branch string) error {
+	return repoprovider.GitDeleteRemoteBranch(ctx, p.exec, p.callEnv(t.Remote.Host), t, branch)
+}
+
 // repoArg is the -R value: HOST/OWNER/REPO (OWNER may carry subgroups), or
 // OWNER/REPO when the host is unknown; "" when the remote was not parsed.
 func repoArg(r repoprovider.Remote) string {

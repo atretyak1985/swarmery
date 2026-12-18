@@ -47,6 +47,9 @@ export interface Place {
    * so a locale switch shows up on the next render). */
   readonly label: string;
   section: PlaceSection;
+  /** Routed and reachable (the sidebar logo opens it) but without a row of its
+   * own in the sidebar or the mobile navs. */
+  hidden: boolean;
   /** Only meaningful inside one project (Plans, Knowledge): under All projects
    * the row renders dimmed and resolves through the last-visited project. */
   projectOnly: boolean;
@@ -70,6 +73,8 @@ interface PlaceDef {
   projectOnly: boolean;
   /** Sub-path of the place's landing page ("" = the scope's index). */
   path: string;
+  /** No row in the sidebar or the mobile navs; the place still owns its routes. */
+  hidden?: boolean;
   /** The place is fleet-only today: its href ignores the project scope. */
   fleetOnly?: boolean;
   /** First path segments this place owns ("" = the index route). */
@@ -81,7 +86,9 @@ interface PlaceDef {
 const RETIRED_INBOX = `inbox`;
 
 const DEFS: readonly PlaceDef[] = [
-  { id: 'today', label: msg`Dashboard`, section: 'main', projectOnly: false, path: '', segments: [''] },
+  // The index page keeps its route and its place, without a row: the sidebar
+  // logo is the way in.
+  { id: 'today', label: msg`Dashboard`, section: 'main', projectOnly: false, path: '', hidden: true, segments: [''] },
   // The project's source tree (checkout + agent worktrees), read-only.
   { id: 'code', label: msg`Code`, section: 'main', projectOnly: true, path: 'code', segments: ['code'] },
   {
@@ -144,6 +151,7 @@ function toPlace(def: PlaceDef): Place {
       return i18n._(def.label);
     },
     section: def.section,
+    hidden: def.hidden === true,
     projectOnly: def.projectOnly,
     href: (slug) => {
       // A project-only place has no fleet page: without a project it lands on
@@ -158,9 +166,12 @@ function toPlace(def: PlaceDef): Place {
 
 export const PLACES: readonly Place[] = DEFS.map(toPlace);
 
-/** Places of one sidebar section, in table order. */
+/** The places that get a row: what the sidebar and the mobile navs list. */
+export const NAV_PLACES: readonly Place[] = PLACES.filter((p) => !p.hidden);
+
+/** Rows of one sidebar section, in table order. */
 export function placesIn(section: PlaceSection): readonly Place[] {
-  return PLACES.filter((p) => p.section === section);
+  return NAV_PLACES.filter((p) => p.section === section);
 }
 
 /** The place owning `pathname`, or null for an unrouted path. */

@@ -550,6 +550,10 @@ func (s *Service) Start(taskID int64, agent, mode string) (sessionUUID string, e
 		// cwd IS the project root, so its own .claude settings load as they would
 		// for any session there; there is nothing to inherit.
 		prompt = BuildOrchestratePrompt(taskID, info.PlanDir, string(readme), info.Phases, s.swarmeryBin(), budget)
+		if s.autopilotOn(taskID) {
+			log.Printf("planrun: plan=%d runs on autopilot", taskID)
+			prompt += AutopilotNote(taskID, s.swarmeryBin())
+		}
 	} else {
 		prompt = BuildPromptIn(info.PlanDir, string(readme), info.Phases, runMode, info.RepoRoot, info.ProjectPath, acq.Path, budget)
 		settingsFile = repopath.InheritedSettings(info.ProjectPath, info.RepoRoot, acq.Path)
@@ -577,6 +581,18 @@ func (s *Service) Start(taskID int64, agent, mode string) (sessionUUID string, e
 	runcore.ClearRunEvents(s.DB, Engine, taskID)
 	s.spawn(func() { s.runAndHandle(ctx, cancel, releaseSlot, info, acq, spec, budget) })
 	return uuid, nil
+}
+
+// autopilotOn reports whether the plan's autopilot switch is on (plan_autopilot,
+// migration 0153). An unreadable switch reads as off: the run then stops at a
+// decision, as every orchestrated run did before the switch existed.
+func (s *Service) autopilotOn(taskID int64) bool {
+	var on int
+	err := s.DB.QueryRow(`SELECT enabled FROM plan_autopilot WHERE workspace_task_id = ?`, taskID).Scan(&on)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		log.Printf("warning: planrun: plan=%d autopilot switch unreadable, running without it: %v", taskID, err)
+	}
+	return err == nil && on != 0
 }
 
 // SwarmeryBin is the absolute path of the swarmery binary an orchestrating

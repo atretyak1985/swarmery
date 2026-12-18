@@ -1,21 +1,47 @@
 // Stable per-project accent color (Redesign rails/rows): hashed by slug so a
 // project keeps its color across screens and reloads.
 //
-// A tiny fixed palette collided constantly — once a workspace had more than a
-// handful of projects, most of them landed on the same hue (see the pile of
-// identical pinks in a busy project switcher). Instead we spread hues across
-// the whole wheel, which gives hundreds of visually distinct colors.
+// Projects are told apart by HUE FAMILY, not by a step along one wheel: an even
+// spread over a couple of dozen projects puts neighbours ten degrees apart, and
+// the list reads as one gradient. So the colors come from a short categorical
+// palette — red, green, yellow, blue, … — ordered so that every entry sits far
+// from the one before it. Past one lap of the palette the same hues come back
+// in a second and third shade, which is still a clear step from their
+// neighbours in the list.
 //
-// Reserved hue bands stay out so a project color never collides with a status
-// meaning: no red (reads as "failing"), no green (reads as "active/working").
+// Red and green are in on purpose: a project dot is an identity mark beside a
+// name, never a status light, and leaving them out is what collapsed the
+// palette into shades of one color.
+//
 // Saturation and lightness are pinned so nothing lands on gray/white (reserved
 // for neutral/done text) and every color reads on the dark background.
-const ALLOWED_HUE_RANGES: ReadonlyArray<readonly [number, number]> = [
-  [20, 90], // orange → amber → yellow
-  [175, 345], // cyan → blue → indigo → violet → purple → magenta → pink
-] as const;
+const PALETTE_HUES: readonly number[] = [
+  2, // red
+  135, // green
+  48, // yellow
+  215, // blue
+  26, // orange
+  272, // violet
+  186, // cyan
+  328, // pink
+  88, // lime
+  240, // indigo
+  164, // teal
+  300, // magenta
+];
 
-const HUE_SPAN = ALLOWED_HUE_RANGES.reduce((sum, [lo, hi]) => sum + (hi - lo), 0);
+// Shade laps: the base palette, then a lighter and softer one, then a deeper one.
+const SHADES: ReadonlyArray<readonly [saturation: number, lightness: number]> = [
+  [74, 62],
+  [58, 76],
+  [62, 50],
+];
+
+function paletteColor(index: number): string {
+  const hue = PALETTE_HUES[index % PALETTE_HUES.length] ?? 0;
+  const [saturation, lightness] = SHADES[Math.floor(index / PALETTE_HUES.length) % SHADES.length] ?? [74, 62];
+  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+}
 
 // Avalanche hash (xmur3-style). The old `hash * 31 + char` mixed poorly, so
 // unrelated slugs clustered into the same narrow hue band (most projects came
@@ -31,44 +57,21 @@ function hashSlug(slug: string): number {
   return (hash ^ (hash >>> 16)) >>> 0;
 }
 
-// Walk the reserved-safe ranges to turn a 0..HUE_SPAN offset into a real hue.
-function hueFromOffset(offset: number): number {
-  let remaining = offset % HUE_SPAN;
-  for (const [lo, hi] of ALLOWED_HUE_RANGES) {
-    const span = hi - lo;
-    if (remaining < span) return lo + remaining;
-    remaining -= span;
-  }
-  return 20; // unreachable: remaining < HUE_SPAN, but keeps the return total
-}
-
-function hslColor(hue: number, lightnessTier: number, saturationTier: number): string {
-  const lightness = 62 + (((lightnessTier % 3) + 3) % 3) * 6; // 62 / 68 / 74
-  const saturation = 52 + (((saturationTier % 3) + 3) % 3) * 12; // 52 / 64 / 76
-  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
-}
-
 // Stand-alone color for a single slug (used where the full project list isn't
-// available). Stable per slug, but two unrelated slugs can still land nearby.
+// available). Stable per slug, but two unrelated slugs can still share a color.
 export function projectColor(slug: string): string {
-  const hash = hashSlug(slug);
-  return hslColor(hueFromOffset(hash), Math.floor(hash / HUE_SPAN), Math.floor(hash / (HUE_SPAN * 3)));
+  return paletteColor(hashSlug(slug) % (PALETTE_HUES.length * SHADES.length));
 }
 
-// Guaranteed-distinct colors for a *known* set of slugs: hues are spread evenly
-// across the wheel by index, so no two projects share (or nearly share) a color.
+// Guaranteed-distinct colors for a *known* set of slugs (up to the palette's
+// 36 hue-and-shade pairs; past that they repeat): each project takes the next
+// palette entry, so neighbours in a sorted project list always contrast.
 // Slugs are sorted first, so a project's color is stable for a given set and
 // only shifts when the set's membership changes. Prefer this wherever the whole
 // project list is in hand (e.g. the project switcher).
 export function projectColorMap(slugs: readonly string[]): Map<string, string> {
   const ordered = [...new Set(slugs)].sort((a, b) => a.localeCompare(b));
-  const count = Math.max(ordered.length, 1);
   const map = new Map<string, string>();
-  ordered.forEach((slug, i) => {
-    const hue = hueFromOffset(Math.round((i / count) * HUE_SPAN));
-    // Rotate lightness/saturation tiers on a different period than the hue step
-    // so neighbouring entries separate on brightness as well as hue.
-    map.set(slug, hslColor(hue, i, i * 2 + 1));
-  });
+  ordered.forEach((slug, i) => map.set(slug, paletteColor(i)));
   return map;
 }

@@ -1058,6 +1058,10 @@ msgstr "пресети автопогодження задаються для к
 msgid "auto: strict for an L or XL phase, standard for the rest"
 msgstr "auto: strict для фаз розміру L чи XL, standard для решти"
 
+#: src/api.ts
+msgid "autopilot switch failed ({status})"
+msgstr "не вдалося перемкнути автопілот ({status})"
+
 #: src/lib/sessionsView.ts
 msgid "awaiting reply"
 msgstr "чекає відповіді"

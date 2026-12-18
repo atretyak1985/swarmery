@@ -114,12 +114,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Sidebar', () => {
-  it('renders the ten places in both scopes, with no Inbox row [SC-7]', () => {
-    const labels = ['Dashboard', 'Needs you', 'Sessions', 'Plans', 'Health', 'Learning', 'Knowledge', 'Docs', 'System', 'Settings'];
+  it('renders the nine rows in both scopes, with no Inbox and no Dashboard row [SC-7]', () => {
+    const labels = ['Needs you', 'Sessions', 'Plans', 'Health', 'Learning', 'Knowledge', 'Docs', 'System', 'Settings'];
     renderSidebar({ slug: null });
     for (const label of labels) expect(row(label)).toBeTruthy();
-    expect(within(rail()).getAllByRole('link', { name: /^(Dashboard|Needs you|Sessions|Plans|Health|Learning|Knowledge|Docs|System|Settings)/ })).toHaveLength(10);
+    expect(within(rail()).getAllByRole('link', { name: /^(Needs you|Sessions|Plans|Health|Learning|Knowledge|Docs|System|Settings)/ })).toHaveLength(9);
     expect(within(rail()).queryByRole('link', { name: /^Inbox/ })).toBeNull();
+    expect(within(rail()).queryByRole('link', { name: /^Dashboard/ })).toBeNull();
     cleanup();
     renderSidebar({ slug: 'shop' }, '/p/shop');
     for (const label of labels) expect(row(label)).toBeTruthy();
@@ -165,19 +166,24 @@ describe('Sidebar', () => {
     expect(rail().className).toContain('w-[196px]');
   });
 
-  it('carries the wordmark home, on the fleet and inside a project', () => {
-    renderSidebar({ slug: null });
-    expect(within(rail()).getByRole('link', { name: 'swarmery home' }).getAttribute('href')).toBe('/');
-    cleanup();
+  it('titles the rail with the scope instead of the wordmark, and the title opens the project list', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
-    expect(within(rail()).getByRole('link', { name: 'back to all projects' }).getAttribute('href')).toBe('/');
+    expect(within(rail()).queryByRole('link', { name: /swarmery home|back to all projects/ })).toBeNull();
+    expect(within(rail()).queryByText('swarmery')).toBeNull();
+    const title = within(rail()).getAllByRole('button')[0];
+    expect(title.getAttribute('aria-label')).toBe('switch project');
+    expect(title.textContent).toBe('shop');
+    expect(within(rail()).getAllByRole('button', { name: 'switch project' })).toHaveLength(1);
+    fireEvent.click(title);
+    expect(screen.getByRole('textbox', { name: 'search projects' })).toBeTruthy();
+    expect(screen.getByRole('listbox', { name: 'projects' })).toBeTruthy();
   });
 
   it('dims project-only places under All projects and routes them through the last project', () => {
     window.localStorage.setItem('swarmery.lastProject', 'shop');
     renderSidebar({ slug: null });
     for (const name of ['Plans', 'Knowledge']) expect(row(name).getAttribute('title')).toContain('opens in a project');
-    for (const name of ['Dashboard', 'Needs you', 'Sessions', 'Health']) {
+    for (const name of ['Needs you', 'Sessions', 'Health']) {
       expect(row(name).className).not.toContain('opacity-60');
     }
     expect(row('Plans').getAttribute('href')).toBe('/p/shop/plans');
@@ -223,7 +229,7 @@ describe('Sidebar', () => {
   it('marks the place owning the current path, including absorbed pages', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop/serena');
     expect(row('Knowledge').getAttribute('aria-current')).toBe('page');
-    expect(row('Dashboard').getAttribute('aria-current')).toBeNull();
+    expect(row('Sessions').getAttribute('aria-current')).toBeNull();
   });
 
   it('opens the command palette on ⌘K and Ctrl+K, and from the footer button', () => {
@@ -237,15 +243,16 @@ describe('Sidebar', () => {
     expect(screen.getByRole('dialog', { name: 'command palette' })).toBeTruthy();
   });
 
-  it('goes to the five main places on 1–5, in the design order [SC-7]', () => {
+  it('goes to the four main rows on 1–4, in the design order [SC-7]', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
     const where = (): string | null => screen.getByRole('status', { name: 'where' }).textContent;
     const expected: [string, string][] = [
-      ['2', '/p/shop/code'],
-      ['3', '/p/shop/plans'],
-      ['4', '/p/shop/sessions'],
+      ['1', '/p/shop/code'],
+      ['2', '/p/shop/plans'],
+      ['3', '/p/shop/sessions'],
+      ['4', '/p/shop/needs-you'],
+      // 5 has no row behind it since the Dashboard row went: it stays put.
       ['5', '/p/shop/needs-you'],
-      ['1', '/p/shop'],
     ];
     for (const [key, path] of expected) {
       fireEvent.keyDown(window, { key });
@@ -289,10 +296,28 @@ describe('collapsing the rail', () => {
     renderSidebar({ slug: null });
     collapse();
     expect(rail().className).toContain('w-[56px]');
-    expect(within(rail()).getByRole('link', { name: 'swarmery home' }).textContent).toBe('s');
+    expect(within(rail()).queryByRole('button', { name: 'switch project' })).toBeNull();
     fireEvent.keyDown(window, { key: '[' });
     expect(rail().className).toContain('w-[196px]');
-    expect(within(rail()).getByRole('link', { name: 'swarmery home' }).textContent).toBe('swarmery');
+    expect(within(rail()).getByRole('button', { name: 'switch project' })).toBeTruthy();
+  });
+
+  it('shows only the mark when collapsed, and a click on it expands the rail', () => {
+    renderSidebar({ slug: null });
+    collapse();
+    const mark = within(rail()).getByRole('button', { name: 'expand sidebar · [' });
+    expect(mark.textContent).toBe('S');
+    expect(mark.querySelector('svg')).toBeNull();
+    expect(within(rail()).queryByRole('button', { name: 'theme' })).toBeNull();
+    fireEvent.click(mark);
+    expect(rail().className).toContain('w-[196px]');
+    expect(within(rail()).getByRole('button', { name: 'collapse sidebar · [' })).toBeTruthy();
+  });
+
+  it('shows the current project initial as the collapsed mark', () => {
+    renderSidebar({ slug: 'acme' }, '/p/acme');
+    collapse();
+    expect(within(rail()).getByRole('button', { name: 'expand sidebar · [' }).textContent).toBe('A');
   });
 
   it('keeps the Needs you badge and names every row by its label', () => {
@@ -300,7 +325,7 @@ describe('collapsing the rail', () => {
     collapse();
     expect(within(row('Needs you')).getByText('4')).toBeTruthy();
     expect(row('Needs you').getAttribute('aria-label')).toBe('Needs you · 4 waiting');
-    for (const label of ['Dashboard', 'Sessions', 'Plans', 'Health', 'Docs', 'Settings']) {
+    for (const label of ['Sessions', 'Plans', 'Health', 'Docs', 'Settings']) {
       expect(row(label).getAttribute('aria-label')).toBe(label);
     }
     expect(screen.getByRole('button', { name: 'Search & actions' })).toBeTruthy();
@@ -321,15 +346,6 @@ describe('collapsing the rail', () => {
     const before = document.documentElement.dataset.mode;
     fireEvent.keyDown(window, { key: 't' });
     expect(document.documentElement.dataset.mode).not.toBe(before);
-  });
-
-  it('shows the switcher as its dot and leaves the menu working', () => {
-    renderSidebar({ slug: null });
-    collapse();
-    const trigger = screen.getByRole('button', { name: 'switch project' });
-    expect(trigger.textContent).toBe('');
-    fireEvent.click(trigger);
-    expect(screen.getByRole('textbox', { name: 'search projects' })).toBeTruthy();
   });
 
   it('owns the list and rail keys too, and stays out of a field', () => {

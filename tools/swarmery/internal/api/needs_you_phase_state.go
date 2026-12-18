@@ -102,7 +102,7 @@ func landedFor(db *sql.DB, phaseID int64, branch string) bool {
 	if ref == "" {
 		return false
 	}
-	landed, err := phasestate.AlreadyLanded(git, repo, branch, ref)
+	landed, err := phasestate.AlreadyLanded(git, repo, phasestate.RunBranchRef(git, repo, branch), ref)
 	return err == nil && landed
 }
 

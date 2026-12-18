@@ -40,7 +40,9 @@ describe('nav model', () => {
       'system',
       'settings',
     ]);
-    expect(placesIn('main').map((p) => p.label)).toEqual(['Dashboard', 'Code', 'Plans', 'Sessions', 'Needs you']);
+    // Dashboard keeps its place and its route, without a row.
+    expect(PLACES.filter((p) => p.hidden).map((p) => p.id)).toEqual(['today']);
+    expect(placesIn('main').map((p) => p.label)).toEqual(['Code', 'Plans', 'Sessions', 'Needs you']);
     expect(placesIn('improve').map((p) => p.label)).toEqual(['Health', 'Learning', 'Knowledge']);
     expect(placesIn('bottom').map((p) => p.label)).toEqual(['Docs', 'System', 'Settings']);
     expect(PLACES.filter((p) => p.projectOnly).map((p) => p.id)).toEqual(['code', 'plans', 'knowledge']);

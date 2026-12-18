@@ -103,6 +103,11 @@ type Facts struct {
 	BranchAhead       int
 	BranchBase        string
 	AlreadyLanded     bool // AlreadyLanded(run branch, default ref)
+	// BranchNoChanges: the run branch changed no file since it forked
+	// (LandedResult.NoChanges) — there is nothing a change request could carry.
+	BranchNoChanges bool
+	// RemoteBranch: origin/<run branch> still exists; close deletes it too.
+	RemoteBranch bool
 }
 
 // Decision is an open decision holding the phase.

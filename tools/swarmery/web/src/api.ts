@@ -3067,6 +3067,21 @@ export async function deletePlanRunBranch(
   return (await res.json()) as { deleted: boolean; branch: string };
 }
 
+/** PUT /api/epics/{taskId}/autopilot — turn the plan's autopilot switch. Off
+ * takes effect at once: a run in flight stops answering decisions. */
+export async function setPlanAutopilot(taskId: number, enabled: boolean): Promise<void> {
+  if (MOCK) return;
+  const res = await apiFetch(`/api/epics/${String(taskId)}/autopilot`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ enabled }),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? t`autopilot switch failed (${{ status: res.status }})`);
+  }
+}
+
 /** POST /api/epics/{taskId}/run/cancel — 202 / 409 when idle. */
 export async function cancelEpicPlanRun(taskId: number): Promise<{ status: string }> {
   if (MOCK) return { status: 'cancelling' };

@@ -296,3 +296,28 @@ func BuildOrchestratePrompt(taskID int64, planDir, readme string, phases []Phase
 	}{taskID, planDir, bin, orchestrateManifest(phases), readme, runcore.TurnContract(budget)})
 	return b.String()
 }
+
+// AutopilotNote is what an orchestrate prompt gains when the plan's autopilot
+// switch is on: the orchestrator answers the decisions its phase runs raise,
+// through the one endpoint that holds it to the daemon's policy. It overrides the
+// prompt's "a phase decision the daemon holds — STOP" and route D's "blocked →
+// held" for the decisions that endpoint lets through, and nothing else.
+func AutopilotNote(taskID int64, bin string) string {
+	return fmt.Sprintf(`
+
+AUTOPILOT IS ON for this plan. The operator has asked you to carry the plan from its first phase to its last without them, so for THIS run the rule "a phase decision the daemon holds — STOP" and route D's "blocked → held" are replaced by the procedure below. Everything else in route D stands: you still never edit code, never merge, and still give a failed or rejected phase one more round and no third.
+
+When a phase is held by a decision (its decisionHold is set, or its last run ended blocked):
+1. Read what is open and what you may do about it:
+   %[2]s api GET /api/epics/%[1]d/autopilot
+   Each entry of "decisions" carries the question, the phase, how many autopilot answers the phase has left, and its options — each with "allowed" and, when refused, why. "otherAllowed" says whether you may answer with your own instruction.
+2. Decide as the operator would. Read the phase doc and the plan's README and spec before choosing; the answer must serve the plan's stated outcome, not merely unblock the run. Prefer the answer that keeps the work and the tests: rewrite or move over delete, finish over hand back. Never pick an answer because it is the fastest way to tick a criterion.
+3. Answer:
+   %[2]s api POST /api/epics/%[1]d/phases/<phaseId>/decisions/<decisionId>/autopilot --data '{"option":"<option id | other>","note":"<why, and — for other — the exact instruction to the next run>"}'
+   "note" is required: it is written into the phase doc and into the next run's prompt, and it is how the operator audits you. The daemon restarts the phase itself when the answer leaves a run to make — do not POST …/run for it; treat the phase as running on the next pass.
+4. A refusal is final for you. Code autopilot-refused (the answer is the operator's: a protected path, an access problem, a waived gate, a deletion), autopilot-budget (the phase used its %[3]d answers) and autopilot-off (the operator turned the switch off) all mean: mark the phase held with the decision's question as written and carry on with every phase that does not depend on it. Never look for another route to the same effect — not a different option, not an instruction that asks the run to do what the refused option did.
+
+Only when no allowed answer fits — you cannot tell which one the plan wants — leave the decision open and mark the phase held. An honest "PLAN BLOCKED at phase <n>" is a better end than a guess that rewrites the plan.
+
+In logs/run-ledger.md add one line per autopilot answer: phase, decision id, the option and your reason.`, taskID, bin, runcore.AutopilotMaxAnswersPerPhase)
+}

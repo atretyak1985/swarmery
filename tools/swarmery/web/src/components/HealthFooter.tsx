@@ -1,8 +1,8 @@
 // The sidebar's bottom block (Swarmery v4): the limits button, spend today and one bar
 // per subscription, then the daemon's health. With the top header gone on desktop it
 // carries what the header's usage chip and status did: the button opens the limits
-// panel, and health keeps its version and its plugin-drift badge. Collapsed, the rail
-// keeps the bars alone.
+// panel, and health keeps its version. The plugin-drift badge stays on the top
+// header's health line and is not repeated here. Collapsed, the rail keeps the bars alone.
 //
 // Spend is GET /api/stats/today (one aggregate, polled like health). The numbers come
 // from the shared usage poller and never from a fetch of their own.
@@ -15,7 +15,6 @@ import { fmtCost } from '../lib/format';
 import { useHealth, versionLabel, versionTitle } from '../lib/health';
 import { accountLimit, limitsHead } from '../lib/limits';
 import { useUsage } from '../lib/usageData';
-import { PluginDriftBadge } from './PluginDriftBadge';
 import { LimitsPanel, limitBarClass, limitTextClass } from './usage/LimitsPanel';
 
 const POLL_MS = 60_000;
@@ -143,7 +142,6 @@ export function HealthFooter({ compact = false }: { compact?: boolean }): JSX.El
                   {health === null ? t`daemon healthy` : versionLabel(health)}
                 </span>
               )}
-              <PluginDriftBadge health={health} />
             </>
           )}
         </span>

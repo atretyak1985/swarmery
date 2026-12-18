@@ -1,7 +1,8 @@
-// Project switcher (fusion phase 4; Canvas v3 artboard 2b): the control at the
-// top of the one Sidebar (components/Sidebar.tsx), in both shells. A trigger
-// showing the scope — a project, or "All projects" (currentSlug null, the fleet
-// shell) — opening a dropdown with a search input + filtered project list + an
+// Project switcher (fusion phase 4; Canvas v3 artboard 2b): the title of the
+// one Sidebar (components/Sidebar.tsx), in both shells, where the wordmark used
+// to be. The trigger reads as a heading — the scope's name: a project, or
+// "All projects" (currentSlug null, the fleet shell) — and a click on it opens
+// a dropdown with a search input + filtered project list + an
 // "All projects →" link back to the fleet view. Selecting a project navigates
 // to /p/{slug} (preserving the current sub-route tab where possible). Distinct
 // from the header ProjectDropdown (that filters fleet scope; this NAVIGATES).
@@ -20,14 +21,11 @@ export function ProjectSwitcher({
   currentSlug,
   /** Current workspace sub-tab (e.g. "board") to preserve across a switch. */
   subPath,
-  compact = false,
 }: {
   projects: Project[];
   /** The project in scope, or null for All projects (no project). */
   currentSlug: string | null;
   subPath: string;
-  /** The collapsed sidebar: the trigger shrinks to its swatch, the menu stays whole. */
-  compact?: boolean;
 }): JSX.Element {
   const navigate = useNavigate();
   const { t } = useLingui();
@@ -99,14 +97,13 @@ export function ProjectSwitcher({
   };
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative min-w-0 flex-1">
       <button
         ref={buttonRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t`switch project`}
-        data-tip={compact ? label : undefined}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' && open) {
@@ -114,9 +111,7 @@ export function ProjectSwitcher({
             focusOption(1);
           }
         }}
-        className={`flex w-full items-center rounded-[7px] border border-line bg-bg text-left whitespace-nowrap transition-colors hover:border-line-strong aria-expanded:border-line-strong ${
-          compact ? 'h-9 justify-center' : 'gap-[7px] px-[9px] py-1.5'
-        }`}
+        className="group flex max-w-full items-center gap-[7px] text-left whitespace-nowrap"
       >
         {/* Project swatch; All projects is the neutral grey one. */}
         <span
@@ -124,23 +119,14 @@ export function ProjectSwitcher({
           className={`h-[7px] w-[7px] shrink-0 rounded-full ${allProjects ? 'bg-ink-dim' : ''}`}
           style={allProjects ? undefined : { backgroundColor: colorFor(current?.slug ?? currentSlug) }}
         />
-        {!compact && (
-          <>
-            <span
-              className={`min-w-0 flex-1 truncate font-mono text-[11px] leading-[normal] ${allProjects ? 'text-ink-dim' : 'text-ink-2'}`}
-            >
-              {label}
-            </span>
-            <span aria-hidden="true" className="font-mono text-[11px] leading-[normal] text-ink-faint">
-              ▾
-            </span>
-          </>
-        )}
+        <span className="min-w-0 truncate font-mono text-[13px] leading-[normal] font-bold tracking-[-0.02em] text-ink transition-colors group-hover:text-brand group-aria-expanded:text-brand">
+          {label}
+        </span>
       </button>
       {open && (
         <div
           ref={menuRef}
-          className="absolute top-full left-0 z-30 mt-1.5 max-h-[70vh] w-full min-w-[220px] overflow-hidden rounded-[11px] border border-line-strong bg-field shadow-[0_16px_34px_rgba(0,0,0,0.5)]"
+          className="absolute top-full left-0 z-30 mt-2 max-h-[70vh] w-full min-w-[220px] overflow-hidden rounded-[11px] border border-line-strong bg-field shadow-[0_16px_34px_rgba(0,0,0,0.5)]"
         >
           <div className="border-b border-line p-2">
             <input

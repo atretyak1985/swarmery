@@ -5,9 +5,12 @@ package api
 // delete, so the guard is exercised against git, not a script of it.
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -331,5 +334,150 @@ func TestPhaseState_DepsCarryTheirOwnNextAction(t *testing.T) {
 	_, body = landingJSON(t, http.MethodGet, url, "")
 	if code, next, enabled := blockerAndNext(t, body); code != "not-started" || next != "run" || !enabled {
 		t.Errorf("only [MANUAL] open on the dependency: %s/%s enabled=%v, want not-started/run", code, next, enabled)
+	}
+}
+
+// stubRemoteDelete replaces the origin delete with one that drops the
+// remote-tracking ref, as a real `git push origin --delete` does on success.
+// It returns the branches it was asked to delete.
+func (f *phaseLandingFixture) stubRemoteDelete(t *testing.T, fail error) *[]string {
+	t.Helper()
+	var asked []string
+	prev := deleteRemoteRunBranch
+	deleteRemoteRunBranch = func(_ context.Context, repoDir, _ string, branch string) error {
+		asked = append(asked, branch)
+		if fail != nil {
+			return fail
+		}
+		gitFixture(t, repoDir, "update-ref", "-d", "refs/remotes/origin/"+branch)
+		return nil
+	}
+	t.Cleanup(func() { deleteRemoteRunBranch = prev })
+	return &asked
+}
+
+// A phase that only checked things leaves a run branch with no change of its
+// own, and once its worktree is reclaimed that branch survives only as
+// origin/<branch>. It can never get a change request, so its state must offer
+// the close — not a push or an "open PR" that fails on the missing local ref.
+func TestPhaseState_PushedOnlyBranchWithNoChangesOffersClose(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	f.landOnly(t)
+	f.attachClose(t)
+	if _, err := f.db.Exec(`UPDATE epic_phases SET landing_state = 'pushed' WHERE id = ?`, f.phaseID); err != nil {
+		t.Fatal(err)
+	}
+	main := strings.TrimSpace(gitFixture(t, f.repo, "rev-parse", "main"))
+	gitFixture(t, f.repo, "update-ref", "refs/remotes/origin/"+landTestBranch, main)
+	gitFixture(t, f.repo, "branch", "-D", landTestBranch)
+
+	_, body := f.state(t, f.phaseID)
+	code, next, enabled := blockerAndNext(t, body)
+	if code != "already-landed" || next != "close-phase" || !enabled {
+		t.Fatalf("state = %s/%s enabled=%v, want already-landed/close-phase (body %v)", code, next, enabled, body)
+	}
+	params, _ := body["blocker"].(map[string]any)["params"].(map[string]any)
+	if params["noChanges"] != true || params["remoteBranch"] != true {
+		t.Errorf("params = %v, want noChanges and remoteBranch", params)
+	}
+
+	asked := f.stubRemoteDelete(t, nil)
+	resp, body := f.close(t)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("close status = %d, want 200 (body %v)", resp.StatusCode, body)
+	}
+	if code, _, _ := blockerAndNext(t, body); code != "done" {
+		t.Errorf("after close: %s, want done", code)
+	}
+	if len(*asked) != 1 || (*asked)[0] != landTestBranch {
+		t.Errorf("remote deletes = %v, want [%s]", *asked, landTestBranch)
+	}
+	if got := phaseCol(t, f.db, f.phaseID, "landing_state"); got != landingMerged {
+		t.Errorf("landing_state = %q, want merged", got)
+	}
+	doc, err := os.ReadFile(f.docPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(doc), "- [x] [LAND] PR merged into main") {
+		t.Errorf("[LAND] not ticked:\n%s", doc)
+	}
+}
+
+// Work that landed by a squash still says so (no noChanges), and its close
+// removes origin's copy of the branch along with the local one.
+func TestPhaseClose_DeletesLandedRemoteBranch(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	f.landOnly(t)
+	f.attachClose(t)
+	f.squash(t)
+	tip := strings.TrimSpace(gitFixture(t, f.repo, "rev-parse", landTestBranch))
+	gitFixture(t, f.repo, "update-ref", "refs/remotes/origin/"+landTestBranch, tip)
+
+	_, body := f.state(t, f.phaseID)
+	params, _ := body["blocker"].(map[string]any)["params"].(map[string]any)
+	if _, has := params["noChanges"]; has || params["remoteBranch"] != true {
+		t.Errorf("params = %v, want remoteBranch without noChanges", params)
+	}
+
+	asked := f.stubRemoteDelete(t, nil)
+	resp, body := f.close(t)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %v)", resp.StatusCode, body)
+	}
+	if len(*asked) != 1 || branchExists(t, f.repo, landTestBranch) {
+		t.Errorf("remote deletes = %v, local branch left = %v", *asked, branchExists(t, f.repo, landTestBranch))
+	}
+}
+
+// origin's copy is never deleted on the local branch's word: when it is ahead
+// with changes the default branch lacks, the close refuses and deletes nothing.
+func TestPhaseClose_409RemoteBranchAheadIsLeftAlone(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	f.landOnly(t)
+	f.attachClose(t)
+	f.squash(t)
+	gitFixture(t, f.repo, "checkout", "-q", "-b", "ahead", landTestBranch)
+	if err := os.WriteFile(filepath.Join(f.repo, "extra.txt"), []byte("unlanded\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitFixture(t, f.repo, "add", "-A")
+	gitFixture(t, f.repo, "commit", "-qm", "pushed later")
+	gitFixture(t, f.repo, "update-ref", "refs/remotes/origin/"+landTestBranch, "ahead")
+	gitFixture(t, f.repo, "checkout", "-q", "main")
+
+	asked := f.stubRemoteDelete(t, nil)
+	resp, body := f.close(t)
+	if resp.StatusCode != http.StatusConflict || body["code"] != codeRemoteBranchExists {
+		t.Fatalf("status = %d body %v, want 409 remote-branch-exists", resp.StatusCode, body)
+	}
+	if len(*asked) != 0 || !branchExists(t, f.repo, landTestBranch) {
+		t.Errorf("remote deletes = %v, local branch left = %v — nothing may be deleted", *asked, branchExists(t, f.repo, landTestBranch))
+	}
+}
+
+// A delete the host refuses leaves the phase open and says how to do it by hand.
+func TestPhaseClose_409RemoteDeleteFailedCarriesTheCommand(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	f.landOnly(t)
+	f.attachClose(t)
+	f.squash(t)
+	tip := strings.TrimSpace(gitFixture(t, f.repo, "rev-parse", landTestBranch))
+	gitFixture(t, f.repo, "update-ref", "refs/remotes/origin/"+landTestBranch, tip)
+
+	f.stubRemoteDelete(t, errors.New("remote: protected branch"))
+	resp, body := f.close(t)
+	if resp.StatusCode != http.StatusConflict || body["code"] != codeRemoteBranchExists {
+		t.Fatalf("status = %d body %v, want 409 remote-branch-exists", resp.StatusCode, body)
+	}
+	hint, _ := body["hint"].(string)
+	if !strings.Contains(hint, "push origin --delete") || !strings.Contains(hint, landTestBranch) {
+		t.Errorf("hint = %q, want the delete command", hint)
+	}
+	if !branchExists(t, f.repo, landTestBranch) {
+		t.Error("the local branch was deleted although the phase stayed open")
+	}
+	if got := phaseCol(t, f.db, f.phaseID, "landing_state"); got != landingNone {
+		t.Errorf("landing_state = %q, want none", got)
 	}
 }

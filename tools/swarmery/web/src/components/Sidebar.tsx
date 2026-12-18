@@ -1,12 +1,13 @@
 // The one sidebar (Swarmery v4 handoff §2, 196px), rendered by BOTH shells: the
 // fleet shell (App.tsx, scope = All projects) and the project shell
 // (workspace/ProjectWorkspaceLayout.tsx, scope = the :slug). The project switcher
-// on top IS the scope control. On desktop there is no top header: the wordmark,
-// the theme and language switches live on this rail's first row, and usage and
+// on top IS the scope control and the rail's title (the scope's name where the
+// wordmark was). On desktop there is no top header: that title, the theme and
+// language switches live on this rail's first row, and usage and
 // daemon health in its footer (HealthFooter). Below `desk` the rail is hidden and
 // each shell keeps its compact header, so all of that stays reachable.
 //
-// Rows come from lib/nav.ts — ten places in three groups (main, Improve, the
+// Rows come from lib/nav.ts — ten rows in three groups (main, Improve, the
 // bottom cluster). Project-only places (Plans, Knowledge) read like any other row
 // under All projects and resolve through the last-visited project, so muscle
 // memory never breaks. Two badges, both for what blocks: Needs you (everything
@@ -14,7 +15,7 @@
 // that state). What can wait carries no badge: it sits below Needs you's queue. Sessions shows a live dot while it has no badge.
 //
 // The sidebar also owns the global keyboard: ⌘K / Ctrl+K and the palette it
-// opens, 1–5, t and the panel keys [ ] \, so they work the same in both shells. The
+// opens, 1–4, t and the panel keys [ ] \, so they work the same in both shells. The
 // palette renders OUTSIDE the <nav>: the rail is display:none below `desk`, and a
 // fixed overlay inside a hidden parent would never paint.
 //
@@ -32,9 +33,11 @@ import type { NeedsYouItem, NeedsYouKind, WSMessage } from '../api/types';
 import { ProjectSwitcher } from '../workspace/ProjectSwitcher';
 import { NavIcon } from './NavIcon';
 import { PanelIcon } from './PanelIcon';
+import { projectLabel } from '../lib/format';
 import { loadLastProject } from '../lib/lastProject';
-import { PLACES, placesIn, resolvePlaceHref, type Place } from '../lib/nav';
+import { NAV_PLACES, PLACES, placesIn, resolvePlaceHref, type Place } from '../lib/nav';
 import { PANEL_EASE, setListBadge, togglePanel, usePanels } from '../lib/panels';
+import { findProject } from '../lib/projectSlug';
 import { useScope } from '../lib/scope';
 import { useTheme } from '../lib/theme';
 import { useGlobalKeys } from '../lib/useGlobalKeys';
@@ -190,11 +193,16 @@ export function Sidebar({
       compact={collapsed}
     />
   );
+  // The mark is the current project's initial; under All projects it is the
+  // product's own.
+  const currentProject = findProject(projects, slug);
+  const markSource = currentProject !== null ? projectLabel(currentProject.name, currentProject.slug) : (slug ?? 'S');
+  const mark = (Array.from(markSource.trim())[0] ?? 'S').toUpperCase();
   const navToggleLabel = collapsed ? t`expand sidebar · [` : t`collapse sidebar · [`;
 
   return (
     <>
-      {/* The rail's first two rows stay outside the scroller: the project menu is
+      {/* The rail's header stays outside the scroller: the project menu is
           wider than the rail and an overflow container would clip it. */}
       <nav
         aria-label={t`primary`}
@@ -203,52 +211,51 @@ export function Sidebar({
         } ${PANEL_EASE}`}
       >
         <div
-          className={`flex px-1.5 pt-0.5 ${collapsed ? 'flex-col items-center gap-1' : 'items-center justify-between'}`}
+          className={`flex px-1.5 pt-0.5 ${collapsed ? 'flex-col items-center gap-1' : 'items-center justify-between gap-2'}`}
         >
-          <Link
-            to="/"
-            aria-label={slug === null ? t`swarmery home` : t`back to all projects`}
-            className="font-mono text-[13px] leading-[normal] font-bold tracking-[-0.02em] text-ink hover:text-brand"
-          >
-            {/* i18n-ignore — the product's name */}
-            {collapsed ? 's' : 'swarmery'}
-          </Link>
-          <span className={`flex items-center gap-0.5 ${collapsed ? 'flex-col' : ''}`}>
-            {/* The toggle is 26px tall; the row stays the design's 22px. */}
-            {!collapsed && (
-              <span className="-my-0.5 mr-0.5">
-                <LanguageToggle />
-              </span>
-            )}
+          {collapsed ? (
+            // Collapsed, the mark is the whole header and the way back out: it
+            // expands the rail, so no panel icon sits under it.
             <button
               type="button"
               onClick={() => togglePanel('nav')}
               aria-label={navToggleLabel}
               data-tip={navToggleLabel}
-              className="grid h-[22px] w-[22px] place-items-center rounded-[5px] text-ink-3 transition-colors hover:bg-surface2 hover:text-ink"
+              className="grid h-10 w-10 place-items-center rounded-[10px] font-mono text-[24px] leading-none font-extrabold tracking-[-0.02em] text-ink transition-colors hover:text-brand"
             >
-              <PanelIcon side="left" />
+              {mark}
             </button>
-            {!collapsed && (
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={t`theme`}
-                data-tip={t`theme · t`}
-                className="h-[22px] w-[22px] rounded-[5px] text-[12px] leading-none text-ink-3 transition-colors hover:bg-surface2 hover:text-ink"
-              >
-                {theme === 'dark' ? '☾' : '☀'}
-              </button>
-            )}
-          </span>
-        </div>
-        <div className="mt-3">
-          <ProjectSwitcher
-            projects={projects}
-            currentSlug={slug}
-            subPath={slug === null ? '' : subPath}
-            compact={collapsed}
-          />
+          ) : (
+            <>
+              {/* The scope's name is the rail's title, and the way to another
+                  project: a click opens the project list. */}
+              <ProjectSwitcher projects={projects} currentSlug={slug} subPath={slug === null ? '' : subPath} />
+              <span className="flex shrink-0 items-center gap-0.5">
+                {/* The toggle is 26px tall; the row stays the design's 22px. */}
+                <span className="-my-0.5 mr-0.5">
+                  <LanguageToggle />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => togglePanel('nav')}
+                  aria-label={navToggleLabel}
+                  data-tip={navToggleLabel}
+                  className="grid h-[22px] w-[22px] place-items-center rounded-[5px] text-ink-3 transition-colors hover:bg-base-sel hover:text-ink"
+                >
+                  <PanelIcon side="left" />
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={t`theme`}
+                  data-tip={t`theme · t`}
+                  className="h-[22px] w-[22px] rounded-[5px] text-[12px] leading-none text-ink-3 transition-colors hover:bg-base-sel hover:text-ink"
+                >
+                  {theme === 'dark' ? '☾' : '☀'}
+                </button>
+              </span>
+            </>
+          )}
         </div>
         <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className={`flex flex-col ${collapsed ? 'gap-1' : 'gap-px'}`}>{placesIn('main').map(row)}</div>
@@ -270,7 +277,7 @@ export function Sidebar({
               aria-haspopup="dialog"
               aria-label={collapsed ? t`Search & actions` : undefined}
               data-tip={t`jump to anything, or type a task and dispatch it`}
-              className={`flex items-center text-[13px] leading-[normal] font-medium text-ink-3 transition-colors hover:bg-surface2/50 hover:text-ink ${
+              className={`flex items-center text-[13px] leading-[normal] font-medium text-ink-3 transition-colors hover:bg-base-sel/50 hover:text-ink ${
                 collapsed ? 'h-10 w-10 justify-center rounded-[10px]' : 'w-full gap-2 rounded-[7px] px-2 py-1.5'
               }`}
             >
@@ -344,7 +351,7 @@ function SidebarRow({
       title={compact ? undefined : hint}
       className={`relative flex shrink-0 items-center text-[13px] leading-[normal] font-medium transition-colors ${
         compact ? 'h-10 w-10 justify-center rounded-[10px]' : 'gap-2 rounded-[7px] px-2 py-1.5'
-      } ${active ? 'bg-surface2 text-ink' : 'text-ink-3 hover:bg-surface2/50 hover:text-ink'}`}
+      } ${active ? 'bg-base-sel text-ink' : 'text-ink-3 hover:bg-base-sel/50 hover:text-ink'}`}
     >
       <span aria-hidden="true" className={`shrink-0 ${compact ? '' : 'w-4 text-center'} ${iconTone}`}>
         <NavIcon name={place.id} size={compact ? 20 : 16} />
@@ -357,7 +364,7 @@ function SidebarRow({
             compact
               ? 'absolute -top-1 -right-1 flex h-[15px] min-w-[15px] items-center justify-center border-[1.5px] border-base px-[3px] text-[9px] leading-none'
               : 'px-1.5 text-[10px] leading-4'
-          } ${urgent ? 'bg-brand-bg text-brand' : compact ? 'bg-line-strong text-ink' : 'bg-surface2 text-ink-dim'}`}
+          } ${urgent ? 'bg-brand-bg text-brand' : compact ? 'bg-line-strong text-ink' : 'bg-base-sel text-ink-dim'}`}
         >
           {badge}
         </span>
@@ -395,7 +402,7 @@ export function MobileNav({
   if (variant === 'strip') {
     return (
       <div className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2 desk:hidden">
-        {PLACES.map((place) => {
+        {NAV_PLACES.map((place) => {
           const active = place.match(pathname);
           return (
             <Link
@@ -421,7 +428,7 @@ export function MobileNav({
       aria-label={t`primary (mobile)`}
       className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t border-line bg-bg/95 px-1 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))] backdrop-blur-md desk:hidden"
     >
-      {PLACES.map((place) => {
+      {NAV_PLACES.map((place) => {
         const active = place.match(pathname);
         return (
           <Link

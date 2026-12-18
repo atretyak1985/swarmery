@@ -433,7 +433,17 @@ func candidates(f Facts) []candidate {
 	}
 
 	if f.closable() {
-		add(Blocker{Code: CodeAlreadyLanded, Params: map[string]any{"branch": f.RunBranch}, Since: f.RunEndedAt},
+		// noChanges tells "this phase changed nothing, so no change request
+		// can exist" from "the work landed by another road"; remoteBranch says
+		// the close will delete the branch on origin as well.
+		params := map[string]any{"branch": f.RunBranch}
+		if f.BranchNoChanges {
+			params["noChanges"] = true
+		}
+		if f.RemoteBranch {
+			params["remoteBranch"] = true
+		}
+		add(Blocker{Code: CodeAlreadyLanded, Params: params, Since: f.RunEndedAt},
 			&Action{ID: ActionClosePhase, Enabled: true})
 	}
 

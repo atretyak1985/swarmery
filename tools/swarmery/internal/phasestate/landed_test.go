@@ -258,3 +258,40 @@ func TestDefaultRef(t *testing.T) {
 		t.Errorf("detached HEAD without origin: %q, want empty", got)
 	}
 }
+
+// A branch that changed nothing is landed AND says why: nothing to land is not
+// the same as work that reached the default branch by another road.
+func TestLanded_NoChangesIsNamed(t *testing.T) {
+	repo := newRepo(t)
+	gitT(t, repo, "branch", "swarm/phase-8", "main")
+	res, err := Landed(worktree.ExecGit{}, repo, "swarm/phase-8", "main")
+	if err != nil || !res.Landed || !res.NoChanges {
+		t.Fatalf("empty branch: %+v err=%v, want landed with no changes", res, err)
+	}
+	squashInto(t, repo)
+	res, err = Landed(worktree.ExecGit{}, repo, runBranch, "main")
+	if err != nil || !res.Landed || res.NoChanges {
+		t.Fatalf("squashed branch: %+v err=%v, want landed with changes", res, err)
+	}
+}
+
+func TestRunBranchRef(t *testing.T) {
+	repo := newRepo(t)
+	git := worktree.ExecGit{}
+	if got := RunBranchRef(git, repo, runBranch); got != runBranch {
+		t.Errorf("local branch: %q, want %q", got, runBranch)
+	}
+	// Only the remote-tracking ref is left once the run's worktree is reclaimed.
+	gitT(t, repo, "update-ref", "refs/remotes/origin/"+runBranch, runBranch)
+	gitT(t, repo, "branch", "-D", runBranch)
+	if got := RunBranchRef(git, repo, runBranch); got != "origin/"+runBranch {
+		t.Errorf("pushed-only branch: %q, want origin/%s", got, runBranch)
+	}
+	if ok, err := AlreadyLanded(git, repo, RunBranchRef(git, repo, runBranch), "main"); err != nil || ok {
+		t.Errorf("pushed-only unlanded branch: landed=%v err=%v, want false", ok, err)
+	}
+	// Neither ref: the bare name comes back, and the caller's git call reports it.
+	if got := RunBranchRef(git, repo, "swarm/none"); got != "swarm/none" {
+		t.Errorf("missing branch: %q", got)
+	}
+}
