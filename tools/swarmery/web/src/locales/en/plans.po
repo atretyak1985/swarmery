@@ -1532,6 +1532,10 @@ msgstr "doc…"
 msgid "Document"
 msgstr "Document"
 
+#: src/pages/plans/PhaseDocTab.tsx
+msgid "document outline"
+msgstr "document outline"
+
 #: src/pages/plans/forecastStoryModel.ts
 msgid "doing nothing"
 msgstr "doing nothing"
@@ -1585,6 +1589,7 @@ msgid "earlier reviews"
 msgstr "earlier reviews"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseDocTab.tsx
 msgid "edit"
 msgstr "edit"
 
@@ -4124,6 +4129,10 @@ msgstr "step name"
 #: src/pages/Routines.tsx
 msgid "Steps"
 msgstr "Steps"
+
+#: src/pages/plans/PhaseDocTab.tsx
+msgid "still empty…"
+msgstr "still empty…"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "stop"

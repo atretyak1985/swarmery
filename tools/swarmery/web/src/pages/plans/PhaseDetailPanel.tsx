@@ -415,6 +415,7 @@ export function PhaseDetailPanel({
           doc={doc}
           editable={editable}
           onSaved={onDocChanged}
+          onTab={onTab}
         />
       ) : tab === 'runs' ? (
         <PhaseRunsTab />
