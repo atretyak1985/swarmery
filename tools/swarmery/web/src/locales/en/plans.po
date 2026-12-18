@@ -143,11 +143,6 @@ msgstr "{0, plural, one {# open finding} few {# open findings} many {# open find
 msgid "{0, plural, one {# protected file changed} few {# protected files changed} many {# protected files changed} other {# protected files changed}}"
 msgstr "{0, plural, one {# protected file changed} few {# protected files changed} many {# protected files changed} other {# protected files changed}}"
 
-#. placeholder {0}: runs.length
-#: src/pages/plans/PhaseStateBlock.tsx
-msgid "{0, plural, one {# run ▸} few {# runs ▸} many {# runs ▸} other {# runs ▸}}"
-msgstr "{0, plural, one {# run ▸} few {# runs ▸} many {# runs ▸} other {# runs ▸}}"
-
 #. placeholder {0}: p.checkboxesTotal
 #: src/pages/plans/forecastStoryModel.ts
 msgid "{0, plural, one {none of the # criterion ticked} few {none of the # criteria ticked} many {none of the # criteria ticked} other {none of the # criteria ticked}}"
@@ -1252,6 +1247,7 @@ msgid "Copy: {command}"
 msgstr "Copy: {command}"
 
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "cost"
 msgstr "cost"
 
@@ -1290,6 +1286,7 @@ msgstr "creating…"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "criteria"
 msgstr "criteria"
@@ -1462,10 +1459,6 @@ msgstr "describe your own direction…"
 msgid "details"
 msgstr "details"
 
-#: src/pages/plans/PhaseStateBlock.tsx
-msgid "details →"
-msgstr "details →"
-
 #: src/pages/plans/graderInputs.ts
 msgid "diff from {base}"
 msgstr "diff from {base}"
@@ -1577,6 +1570,7 @@ msgstr "Duplicating…"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "duration"
 msgstr "duration"
 
@@ -1929,10 +1923,6 @@ msgstr "held"
 #: src/pages/plans/DecisionTable.tsx
 msgid "hide {id}"
 msgstr "hide {id}"
-
-#: src/pages/plans/PhaseStateBlock.tsx
-msgid "hide ↑"
-msgstr "hide ↑"
 
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "high — implementation"
@@ -2320,6 +2310,10 @@ msgstr "missing"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "mode"
 msgstr "mode"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "model"
+msgstr "model"
 
 #: src/pages/Playbooks.tsx
 msgid "model {model}"
@@ -2838,6 +2832,7 @@ msgid "other sessions"
 msgstr "other sessions"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "outcome"
 msgstr "outcome"
 
@@ -3666,6 +3661,10 @@ msgstr "Routines"
 #: src/pages/Routines.tsx
 msgid "routines…"
 msgstr "routines…"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "run"
+msgstr "run"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Run"
@@ -4675,6 +4674,10 @@ msgstr "This phase has no run branch yet — run it first; there is nothing to p
 msgid "this phase has no sessions of its own — showing the whole plan; click to narrow anyway"
 msgstr "this phase has no sessions of its own — showing the whole plan; click to narrow anyway"
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "this phase has not run yet"
+msgstr "this phase has not run yet"
+
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "This phase was not run by the daemon — there is no branch to land. Tick the criterion by hand after the merge."
 msgstr "This phase was not run by the daemon — there is no branch to land. Tick the criterion by hand after the merge."
@@ -4733,6 +4736,10 @@ msgstr "tick this criterion in the doc"
 #: src/pages/Routines.tsx
 msgid "Timeout (s)"
 msgstr "Timeout (s)"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "tokens"
+msgstr "tokens"
 
 #: src/pages/PlanningMode.tsx
 msgid "Transform your idea into a plan"
