@@ -46,6 +46,12 @@ import { useProjectWorkspace } from '../../workspace/ProjectContext';
 /** Where "Skip phase" is offered: not while it runs, and not once settled. */
 const NO_SKIP: ReadonlySet<string> = new Set(['running', 'done', 'skipped']);
 
+/** Blocker codes the slim line (off the Review tab) covers when the daemon
+ *  offers no action of its own: the phase has not begun, or it waits on
+ *  another phase's own work — neither is "stuck" the way the boxed block means
+ *  it. A running phase has its own slim line further down. */
+const SLIM_CODES: ReadonlySet<string> = new Set(['not-started', 'deps']);
+
 /** Where "Find PR" is offered: the work is pushed, or a change request is open. */
 const FIND_PR: ReadonlySet<string> = new Set(['not-pushed', 'pr-open']);
 
@@ -338,6 +344,30 @@ export function PhaseStateBlock({
     />
   );
   const rerunNote = rerun !== null && rerun.phaseId === phaseId ? rerun.text : null;
+
+  // A phase that is not yet started, or waiting on another phase's own work,
+  // is not "stuck": off the Review tab it gets one thin status line (title,
+  // age) instead of the boxed "why it is stuck" block every tab would
+  // otherwise open with — but only while the daemon offers no action of its
+  // own (`state.next === null`). Anything it DOES offer still belongs in the
+  // boxed block, where the control lives.
+  if (!detail && state.next === null && others.length === 0 && rerunNote === null && SLIM_CODES.has(blocker.code)) {
+    return (
+      <section
+        aria-label={t`phase state`}
+        data-testid="state-slim"
+        className="mb-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line pb-3"
+      >
+        <span className={`font-bold ${DOT[tone]}`} aria-hidden="true">
+          ●
+        </span>
+        <span className="text-[13px] text-ink">{blockerTitle(blocker, t2)}</span>
+        {blocker.since !== undefined && blocker.since !== '' && (
+          <span className="font-mono text-[10.5px] text-ink-faint">{t`since ${fmtAgo(blocker.since)}`}</span>
+        )}
+      </section>
+    );
+  }
 
   // branch-conflict's "work you don't want" secondary path — never routed
   // through `next` (the daemon only ever offers push-pr/retry for it), so it

@@ -308,6 +308,10 @@ msgstr "{done}/{total} критеріїв приймання виконано ·
 msgid "{doneCount} done"
 msgstr "{doneCount} готово"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "{findings, plural, one {# open finding} few {# open findings} many {# open findings} other {# open findings}}"
+msgstr "{findings, plural, one {# відкрита знахідка} few {# відкриті знахідки} many {# відкритих знахідок} other {# відкритої знахідки}}"
+
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "{first} → fell back to {last}"
 msgstr "{first} → перехід на {last}"
@@ -1386,6 +1390,10 @@ msgstr "видаляємо…"
 msgid "dependencies"
 msgstr "залежності"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "Dependencies"
+msgstr "Залежності"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "dependency pending"
 msgstr "залежність очікує"
@@ -1929,6 +1937,10 @@ msgstr "Як запустити цю фазу?"
 msgid "id"
 msgstr "id"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "Implement"
+msgstr "Реалізація"
+
 #: src/pages/plans/forecastStoryModel.ts
 msgid "in a failure"
 msgstr "невдачею"
@@ -2015,6 +2027,7 @@ msgid "label: any"
 msgstr "мітка: будь-яка"
 
 #: src/pages/plans/OrphanBranches.tsx
+#: src/pages/plans/phasePipelineModel.ts
 msgid "Land"
 msgstr "Влити"
 
@@ -2484,6 +2497,10 @@ msgstr "ходів ще немає"
 msgid "nobody (it shipped)"
 msgstr "ніхто (воно вийшло)"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "not applicable"
+msgstr "не застосовується"
+
 #: src/pages/plans/TddVerdict.tsx
 msgid "not checked yet — this phase asked for the test-first check and carries no verdict"
 msgstr "ще не перевірено — ця фаза просила перевірку «спершу тести» і не має вердикту"
@@ -2871,6 +2888,10 @@ msgstr "Фазу {seq} не знайдено в {planTitle}"
 #: src/pages/plans/PhasePanel.tsx
 msgid "phase details tabs"
 msgstr "вкладки деталей фази"
+
+#: src/pages/plans/PhasePipeline.tsx
+msgid "phase pipeline"
+msgstr "конвеєр фази"
 
 #: src/pages/plans/PlanBarPhases.tsx
 msgid "phase progress"
@@ -3461,6 +3482,7 @@ msgid "review"
 msgstr "рев’ю"
 
 #: src/pages/plans/PhasePanel.tsx
+#: src/pages/plans/phasePipelineModel.ts
 #: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Review"
@@ -4146,6 +4168,10 @@ msgstr "«спершу тести» підтверджено — тести на
 msgid "test-writer"
 msgstr "автор тестів"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "Tests first"
+msgstr "Тести спершу"
+
 #: src/pages/plans/SpecTraceChip.tsx
 msgid "tests from phase {phase} are tagged but not proven test-first: {list}"
 msgstr "тести фази {phase} позначено, але «спершу тести» не доведено: {list}"
@@ -4702,6 +4728,7 @@ msgstr "підтверджено"
 msgid "verifier"
 msgstr "перевіряльник"
 
+#: src/pages/plans/phasePipelineModel.ts
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Verify"
 msgstr "Перевірити"
@@ -4755,6 +4782,10 @@ msgstr "чекає на ваш перегляд"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Waiting on other phases"
 msgstr "Очікування інших фаз"
+
+#: src/pages/plans/phasePipelineModel.ts
+msgid "waiting on phase {list}"
+msgstr "очікування фази {list}"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Waiting on phase {list}"

@@ -308,6 +308,10 @@ msgstr "{done}/{total} acceptance criteria met · full list on the Criteria tab"
 msgid "{doneCount} done"
 msgstr "{doneCount} done"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "{findings, plural, one {# open finding} few {# open findings} many {# open findings} other {# open findings}}"
+msgstr "{findings, plural, one {# open finding} few {# open findings} many {# open findings} other {# open findings}}"
+
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "{first} → fell back to {last}"
 msgstr "{first} → fell back to {last}"
@@ -1386,6 +1390,10 @@ msgstr "deleting…"
 msgid "dependencies"
 msgstr "dependencies"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "Dependencies"
+msgstr "Dependencies"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "dependency pending"
 msgstr "dependency pending"
@@ -1929,6 +1937,10 @@ msgstr "How should this phase run?"
 msgid "id"
 msgstr "id"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "Implement"
+msgstr "Implement"
+
 #: src/pages/plans/forecastStoryModel.ts
 msgid "in a failure"
 msgstr "in a failure"
@@ -2015,6 +2027,7 @@ msgid "label: any"
 msgstr "label: any"
 
 #: src/pages/plans/OrphanBranches.tsx
+#: src/pages/plans/phasePipelineModel.ts
 msgid "Land"
 msgstr "Land"
 
@@ -2484,6 +2497,10 @@ msgstr "no turns yet"
 msgid "nobody (it shipped)"
 msgstr "nobody (it shipped)"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "not applicable"
+msgstr "not applicable"
+
 #: src/pages/plans/TddVerdict.tsx
 msgid "not checked yet — this phase asked for the test-first check and carries no verdict"
 msgstr "not checked yet — this phase asked for the test-first check and carries no verdict"
@@ -2871,6 +2888,10 @@ msgstr "Phase {seq} not found in {planTitle}"
 #: src/pages/plans/PhasePanel.tsx
 msgid "phase details tabs"
 msgstr "phase details tabs"
+
+#: src/pages/plans/PhasePipeline.tsx
+msgid "phase pipeline"
+msgstr "phase pipeline"
 
 #: src/pages/plans/PlanBarPhases.tsx
 msgid "phase progress"
@@ -3461,6 +3482,7 @@ msgid "review"
 msgstr "review"
 
 #: src/pages/plans/PhasePanel.tsx
+#: src/pages/plans/phasePipelineModel.ts
 #: src/pages/plans/PhaseStateBlock.tsx
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Review"
@@ -4146,6 +4168,10 @@ msgstr "test-first confirmed — the tests were written first, failed, and pass 
 msgid "test-writer"
 msgstr "test-writer"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "Tests first"
+msgstr "Tests first"
+
 #: src/pages/plans/SpecTraceChip.tsx
 msgid "tests from phase {phase} are tagged but not proven test-first: {list}"
 msgstr "tests from phase {phase} are tagged but not proven test-first: {list}"
@@ -4702,6 +4728,7 @@ msgstr "verified"
 msgid "verifier"
 msgstr "verifier"
 
+#: src/pages/plans/phasePipelineModel.ts
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Verify"
 msgstr "Verify"
@@ -4755,6 +4782,10 @@ msgstr "waiting for your review"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Waiting on other phases"
 msgstr "Waiting on other phases"
+
+#: src/pages/plans/phasePipelineModel.ts
+msgid "waiting on phase {list}"
+msgstr "waiting on phase {list}"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Waiting on phase {list}"
