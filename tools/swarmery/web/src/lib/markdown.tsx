@@ -262,14 +262,24 @@ function renderTable(header: string, body: string[], key: string): ReactNode {
   );
 }
 
-function flushParagraph(lines: string[], key: string, out: ReactNode[]): void {
+function flushParagraph(lines: string[], key: string, out: ReactNode[], softWrap = false): void {
   if (lines.length === 0) return;
+  // softWrap: a single newline inside a paragraph is the source file's line
+  // wrap, not a break the author meant (CommonMark's soft line break), so the
+  // lines join with a space and the paragraph reflows to its column.
   out.push(
-    <p key={key} className="my-2 leading-relaxed whitespace-pre-line first:mt-0 last:mb-0">
-      {renderInline(lines.join('\n'), key)}
+    <p key={key} className={`my-2 leading-relaxed first:mt-0 last:mb-0${softWrap ? '' : ' whitespace-pre-line'}`}>
+      {renderInline(softWrap ? lines.map((l) => l.trim()).join(' ') : lines.join('\n'), key)}
     </p>,
   );
   lines.length = 0;
+}
+
+/** One line of inline markdown (`code`, **bold**, *italic*, [links]) with no
+ * block wrapper — for a label or a list row that sits inside its own layout,
+ * such as an acceptance criterion, where a <p> would add margins. */
+export function InlineMarkdown({ text }: { text: string }): JSX.Element {
+  return <>{renderInline(text, 'imd')}</>;
 }
 
 /** Renders markdown source as React elements (block-level walk).
@@ -287,15 +297,22 @@ function flushParagraph(lines: string[], key: string, out: ReactNode[]): void {
  * `codeLabels` opts into a mono chip naming the fence's info string (```json →
  * "json") on a header strip above the code. Off by default: chat bubbles and
  * plan panes render many small snippets where the strip is noise; the docs
- * reading pane is the surface the label was designed for. */
+ * reading pane is the surface the label was designed for.
+ *
+ * `softWrap` reflows paragraphs: a single newline inside one becomes a space
+ * (CommonMark's soft break) instead of a visible line break. Off by default
+ * because chat messages use single newlines as intended breaks; plan and phase
+ * docs are hard-wrapped source files, where the breaks land mid-sentence. */
 export function Markdown({
   text,
   anchors = false,
   codeLabels = false,
+  softWrap = false,
 }: {
   text: string;
   anchors?: boolean;
   codeLabels?: boolean;
+  softWrap?: boolean;
 }): JSX.Element {
   const lines = text.split('\n');
   const out: ReactNode[] = [];
@@ -308,7 +325,7 @@ export function Markdown({
 
     // Fenced code block.
     if (line.trimStart().startsWith('```')) {
-      flushParagraph(para, `${key}-p`, out);
+      flushParagraph(para, `${key}-p`, out, softWrap);
       const info = line.trim().slice(3).trim();
       const code: string[] = [];
       i += 1;
@@ -361,7 +378,7 @@ export function Markdown({
     // with its literal `>` marker. A leading GitHub admonition marker
     // (`> [!NOTE]`) becomes a mono label chip instead of literal text.
     if (line.trimStart().startsWith('>')) {
-      flushParagraph(para, `${key}-p`, out);
+      flushParagraph(para, `${key}-p`, out, softWrap);
       const quote: string[] = [];
       while (i < lines.length && (lines[i] ?? '').trimStart().startsWith('>')) {
         quote.push((lines[i] ?? '').replace(/^\s*>\s?/, ''));
@@ -389,7 +406,7 @@ export function Markdown({
 
     // Pipe table: header row + `|---|` separator, then body rows.
     if (isTableRow(line) && isTableSeparator(lines[i + 1] ?? '')) {
-      flushParagraph(para, `${key}-p`, out);
+      flushParagraph(para, `${key}-p`, out, softWrap);
       const header = line;
       i += 2; // header + separator
       const body: string[] = [];
@@ -405,7 +422,7 @@ export function Markdown({
     // deep links like /docs/concepts#handoff resolve.
     const h = /^(#{1,4})\s+(.*)$/.exec(line);
     if (h !== null) {
-      flushParagraph(para, `${key}-p`, out);
+      flushParagraph(para, `${key}-p`, out, softWrap);
       const level = (h[1] ?? '#').length;
       const raw = h[2] ?? '';
       // The `{#id}` suffix is attribute syntax, never prose: stripped on every
@@ -428,7 +445,7 @@ export function Markdown({
     // List (unordered or ordered) — consecutive item lines form one list.
     const isItem = (s: string): boolean => /^\s*([-*]|\d+\.)\s+/.test(s);
     if (isItem(line)) {
-      flushParagraph(para, `${key}-p`, out);
+      flushParagraph(para, `${key}-p`, out, softWrap);
       const ordered = /^\s*\d+\.\s+/.test(line);
       const items: string[] = [];
       while (i < lines.length && isItem(lines[i] ?? '')) {
@@ -454,7 +471,7 @@ export function Markdown({
 
     // Blank line → paragraph boundary.
     if (line.trim() === '') {
-      flushParagraph(para, `${key}-p`, out);
+      flushParagraph(para, `${key}-p`, out, softWrap);
       i += 1;
       continue;
     }
@@ -462,7 +479,7 @@ export function Markdown({
     para.push(line);
     i += 1;
   }
-  flushParagraph(para, 'md-tail-p', out);
+  flushParagraph(para, 'md-tail-p', out, softWrap);
 
   return <>{out}</>;
 }

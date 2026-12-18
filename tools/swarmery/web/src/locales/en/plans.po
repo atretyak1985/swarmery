@@ -2577,6 +2577,10 @@ msgstr "Nothing to land — this phase changed no files, so no {0} is needed. Cl
 msgid "Nothing to refresh: this phase has no open change request."
 msgstr "Nothing to refresh: this phase has no open change request."
 
+#: src/pages/plans/PhaseStateBlock.tsx
+msgid "Now"
+msgstr "Now"
+
 #: src/pages/Routines.tsx
 msgid "off"
 msgstr "off"
@@ -2687,6 +2691,7 @@ msgid "open the last run →"
 msgstr "open the last run →"
 
 #: src/pages/plans/PhaseNextAction.tsx
+#: src/pages/plans/PhaseStateBlock.tsx
 msgid "open the live run →"
 msgstr "open the live run →"
 
