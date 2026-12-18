@@ -156,6 +156,8 @@ let phaseState: PhaseState | null = DECISION_STATE;
 beforeEach(() => {
   phaseState = DECISION_STATE;
   localStorage.clear();
+  // The phase header opens folded; these claims read its unfolded numbers.
+  localStorage.setItem('swarmery.phaseHeaderCollapsed', '0');
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {
