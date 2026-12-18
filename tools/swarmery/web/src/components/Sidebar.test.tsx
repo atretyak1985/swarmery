@@ -306,12 +306,18 @@ describe('collapsing the rail', () => {
     renderSidebar({ slug: null });
     collapse();
     const mark = within(rail()).getByRole('button', { name: 'expand sidebar · [' });
-    expect(mark.textContent).toBe('s');
+    expect(mark.textContent).toBe('S');
     expect(mark.querySelector('svg')).toBeNull();
     expect(within(rail()).queryByRole('button', { name: 'theme' })).toBeNull();
     fireEvent.click(mark);
     expect(rail().className).toContain('w-[196px]');
     expect(within(rail()).getByRole('button', { name: 'collapse sidebar · [' })).toBeTruthy();
+  });
+
+  it('shows the current project initial as the collapsed mark', () => {
+    renderSidebar({ slug: 'acme' }, '/p/acme');
+    collapse();
+    expect(within(rail()).getByRole('button', { name: 'expand sidebar · [' }).textContent).toBe('A');
   });
 
   it('keeps the Needs you badge and names every row by its label', () => {
