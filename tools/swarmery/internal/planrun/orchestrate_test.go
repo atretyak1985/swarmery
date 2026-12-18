@@ -2,6 +2,7 @@ package planrun
 
 import (
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -153,3 +154,44 @@ func TestDenyArgsFor_OrchestratorMayCallSwarmeryAPI(t *testing.T) {
 		}
 	}
 }
+
+// A run for one phase is an orchestration told to touch that phase alone, with
+// the body the operator chose for its start.
+func TestStartWithOnlyPhase(t *testing.T) {
+	db, taskID, _ := fixture(t)
+	var phaseID int64
+	if err := db.QueryRow(`SELECT id FROM epic_phases WHERE workspace_task_id=? AND seq=2`, taskID).Scan(&phaseID); err != nil {
+		t.Fatal(err)
+	}
+	r := &stubRunner{}
+	s := newTestService(db, r, &stubWt{})
+	s.SwarmeryBin = "/opt/bin/swarmery"
+
+	if _, err := s.StartWith(taskID, "", "inline", StartOptions{OnlyPhaseID: phaseID, Model: "opus"}); err != nil {
+		t.Fatalf("StartWith: %v", err)
+	}
+	spec := r.firstSpec()
+	if !spec.Orchestrate {
+		t.Error("a one-phase run is not an orchestration")
+	}
+	for _, want := range []string{
+		"THIS RUN IS FOR ONE PHASE ONLY: Phase 2",
+		"/opt/bin/swarmery api POST /api/epics/" + itoa(taskID) + "/phases/" + itoa(phaseID) + `/run --data '{"model":"opus"}'`,
+		"Never start, return, land or clean up any other phase",
+	} {
+		if !strings.Contains(spec.Prompt, want) {
+			t.Errorf("prompt lacks %q", want)
+		}
+	}
+
+	mustExec(t, db, `DELETE FROM plan_runs`)
+	if _, err := s.StartWith(taskID, "", "", StartOptions{OnlyPhaseID: 987654}); err != ErrPhaseNotFound {
+		t.Errorf("an unknown phase: err = %v, want ErrPhaseNotFound", err)
+	}
+	mustExec(t, db, `UPDATE epic_phases SET checkboxes_done = checkboxes_total WHERE id = ?`, phaseID)
+	if _, err := s.StartWith(taskID, "", "", StartOptions{OnlyPhaseID: phaseID}); err != ErrComplete {
+		t.Errorf("a finished phase: err = %v, want ErrComplete", err)
+	}
+}
+
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }

@@ -231,9 +231,9 @@ describe('PlanHeader', () => {
     const { onRunPlan } = mount(epic());
     fireEvent.click(screen.getByRole('button', { name: '▶ run plan' }));
     fireEvent.click(screen.getByRole('button', { name: '▶ Run' }));
-    // Orchestrate is the default: a whole plan is handed to an orchestrator that
-    // starts each phase as its own run.
-    expect(onRunPlan).toHaveBeenCalledWith('', 'orchestrate');
+    // Autopilot is the default: an orchestrator starts each phase as its own run
+    // and answers their stops itself.
+    expect(onRunPlan).toHaveBeenCalledWith('', 'autopilot');
   });
 
   it('offers pause while a run is live, and keeps its Cancel', () => {

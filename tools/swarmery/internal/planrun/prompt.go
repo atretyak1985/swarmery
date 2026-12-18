@@ -1,6 +1,7 @@
 package planrun
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -320,4 +321,32 @@ When a phase is held by a decision (its decisionHold is set, or its last run end
 Only when no allowed answer fits — you cannot tell which one the plan wants — leave the decision open and mark the phase held. An honest "PLAN BLOCKED at phase <n>" is a better end than a guess that rewrites the plan.
 
 In logs/run-ledger.md add one line per autopilot answer: phase, decision id, the option and your reason.`, taskID, bin, runcore.AutopilotMaxAnswersPerPhase)
+}
+
+// OnlyPhaseNote is what an orchestrate prompt gains when the run is for ONE
+// phase (StartOptions.OnlyPhaseID): the controller runs route D over that phase
+// alone. model and effort, when set, are the body it starts the phase with.
+func OnlyPhaseNote(taskID int64, p Phase, bin, model, effort string) string {
+	start := fmt.Sprintf("%s api POST /api/epics/%d/phases/%d/run", bin, taskID, p.ID)
+	body := map[string]string{}
+	if strings.TrimSpace(model) != "" {
+		body["model"] = strings.TrimSpace(model)
+	}
+	if strings.TrimSpace(effort) != "" {
+		body["effort"] = strings.TrimSpace(effort)
+	}
+	if len(body) > 0 {
+		raw, _ := json.Marshal(body)
+		start += " --data '" + string(raw) + "'"
+	}
+	return fmt.Sprintf(`
+
+THIS RUN IS FOR ONE PHASE ONLY: Phase %[1]d (phaseId %[2]d) — %[3]s.
+The operator started this phase alone. Follow route D for this phase and no other:
+- Start it with exactly: %[4]s
+  If it is already running, adopt it. If the daemon refuses with deps-unmet, do not start its dependencies — end with PLAN BLOCKED at phase %[1]d and name them.
+- Never start, return, land or clean up any other phase, whatever state it is in.
+- Watch it, check its result, give it the one more round route D allows, and land it (land {"action":"pr"}) when it is accepted.
+- End your run as soon as this phase is accepted and landed (PLAN DONE means "this phase is done" here), or held (PLAN BLOCKED at phase %[1]d: <reason>). The plan-end drift review does not apply.`,
+		p.Seq, p.ID, p.Name, start)
 }

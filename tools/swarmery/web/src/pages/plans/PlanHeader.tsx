@@ -371,7 +371,7 @@ export function PlanHeader({
           <div className="border-b border-line bg-surface2 px-4 pb-3 desk:px-7">
             <PlanRunDialog
               initialAgent={run?.agent ?? ''}
-              initialMode={run?.autopilot === true ? 'autopilot' : (run?.mode ?? 'orchestrate')}
+              initialMode="autopilot"
               onCancel={() => setDialogOpen(false)}
               onRun={(agent, mode) => {
                 setDialogOpen(false);
@@ -515,7 +515,7 @@ export function PlanHeader({
         {dialogOpen && (
           <PlanRunDialog
             initialAgent={run?.agent ?? ''}
-            initialMode={run?.autopilot === true ? 'autopilot' : (run?.mode ?? 'orchestrate')}
+            initialMode="autopilot"
             onCancel={() => setDialogOpen(false)}
             onRun={(agent, mode) => {
               setDialogOpen(false);

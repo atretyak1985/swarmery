@@ -234,3 +234,29 @@ func TestRunPlanAutopilot(t *testing.T) {
 		t.Error("a run started without autopilot carries its procedure")
 	}
 }
+
+// Starting one phase on autopilot is an orchestrated run narrowed to that phase,
+// with the switch on; an unknown phase is a 404 and starts nothing.
+func TestRunPlanOnePhaseAutopilot(t *testing.T) {
+	srv, db, taskID, planDir := epicFixture(t)
+	if err := os.WriteFile(planDir+"/README.md", []byte("# My Epic\n\nObjective: ship it.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p1, _ := fixturePhaseIDs(t, db, taskID)
+	r := &planrunStubRunner{}
+	attachPlanRun(t, db, r, true)
+
+	if resp := postPlanRun(t, planRunURL(srv, taskID), `{"autopilot":true,"phaseId":999999}`); resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("unknown phase: status = %d, want 404", resp.StatusCode)
+	}
+	resp := postPlanRun(t, planRunURL(srv, taskID), `{"autopilot":true,"phaseId":`+i64(p1)+`,"effort":"high"}`)
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("status = %d, want 202", resp.StatusCode)
+	}
+	spec := r.lastSpec()
+	if !spec.Orchestrate || !strings.Contains(spec.Prompt, "AUTOPILOT IS ON") ||
+		!strings.Contains(spec.Prompt, "THIS RUN IS FOR ONE PHASE ONLY") ||
+		!strings.Contains(spec.Prompt, `/phases/`+i64(p1)+`/run --data '{"effort":"high"}'`) {
+		t.Errorf("orchestrate = %v; the prompt does not narrow the autopilot run to the phase:\n%s", spec.Orchestrate, spec.Prompt[len(spec.Prompt)-900:])
+	}
+}

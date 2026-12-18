@@ -24,6 +24,7 @@
 // checking, so NOTHING type-checks this file — treat its types as documentation.
 
 import { cleanup, fireEvent, render, screen, waitFor } from '../test/render';
+import { confirmPlainRun } from '../test/phaseRun';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Epic, EpicPhase } from '../api/types';
@@ -199,6 +200,7 @@ describe('phase doc model chip', () => {
     epics = [epic([phase({ docModel: 'sonnet' })])];
     await mountPlans();
     fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+    confirmPlainRun();
     await waitFor(() => {
       expect(runCall()).toBeDefined();
     });
@@ -219,6 +221,8 @@ describe('phase doc model chip', () => {
     expect(docChip()?.getAttribute('data-tip')).toContain('overrides it');
 
     fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+
+    confirmPlainRun();
     await waitFor(() => {
       expect(runCall()).toBeDefined();
     });
