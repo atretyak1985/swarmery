@@ -11,16 +11,26 @@
 // ForecastStory stays exactly where it was, above the table: it already folds
 // ForecastVsActual and the prior/posterior columns behind their own
 // disclosures, so nothing this tab showed before is lost by adding the table
-// beside it.
+// beside it. For an unscored run, ForecastSection (the prior/posterior
+// columns plus forecastLints) still renders too — ForecastStory's own
+// fallback is only the scoring "why", not the forecast's own fields or lints.
+// PhaseSummary (the Completion Report / execution record) is the Report tab's
+// old body, moved here by plan phase 2 — kept as-is beside the table.
 
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fetchPhaseFiles } from '../../api/phasereport';
 import type { EpicPhase, PhaseFiles, PhaseForecast, PhaseSurprise } from '../../api/types';
+import { Loading } from '../../components/ui';
 import { fmtAgo } from '../../lib/format';
+import { Markdown } from '../../lib/markdown';
 import { classifyForecastFiles, type ForecastFileRow } from './forecastFilesModel';
+import { ForecastSection, RailSection } from './ForecastVsActual';
 import { ForecastStory } from './ForecastStory';
 import { forecastsOf } from './ForecastVsActual';
+import { PlainSummary } from './PlainSummary';
+import { extractChecks, type Check } from './planDetailShell';
+import { extractSection } from './planModel';
 
 type Deviation = 'on-plan' | 'off-plan' | 'pending';
 
@@ -173,7 +183,13 @@ function ForecastDeviationTable({ forecast, surprise, files }: ForecastDeviation
           ))}
         </ul>
       )}
-      {files !== null && files.measuredAt !== '' && (
+      {files !== null && files.files === null && (
+        <div className="mt-2 font-mono text-[10px] text-ink-faint">
+          <Trans>not measured</Trans>
+          {files.reason !== '' && ` — ${files.reason}`}
+        </div>
+      )}
+      {files !== null && files.files !== null && files.measuredAt !== '' && (
         <div className="mt-2 font-mono text-[10px] text-ink-faint">
           <Trans>measured {fmtAgo(files.measuredAt)}</Trans>
           {files.live && ` · ${t`live`}`}
@@ -183,9 +199,85 @@ function ForecastDeviationTable({ forecast, surprise, files }: ForecastDeviation
   );
 }
 
+/** The phase's Completion Report, plus the doc's `## Execution record` — the
+ * prose account of WHAT WAS DONE. Acceptance criteria are deliberately NOT
+ * listed again here: they are the phase's contract, in full on Criteria; this
+ * tab keeps only the one-line score, as context for the narrative. */
+function PhaseSummary({
+  taskId,
+  phase,
+  doc,
+  reportsPending,
+}: {
+  taskId: number;
+  phase: EpicPhase;
+  doc: string | null;
+  /** The list came without this plan's reports (fetched for the open plan
+   * only) — null does not yet mean "none written". */
+  reportsPending: boolean;
+}): JSX.Element {
+  const { t } = useLingui();
+  const checks: Check[] = useMemo(() => (doc !== null ? extractChecks(doc) : []), [doc]);
+  const execRecord = useMemo(
+    // i18n-ignore — the doc's own `## Execution record` heading, matched in the markdown
+    () => (doc !== null ? extractSection(doc, 'Execution record') : null),
+    [doc],
+  );
+
+  if (doc === null || reportsPending) return <Loading label={t`summary…`} />;
+
+  const done = checks.filter((c) => c.done).length;
+  const total = checks.length;
+  const score = (
+    <div className="mb-3 font-mono text-[10.5px] text-ink-faint">
+      <Trans>
+        {done}/{total} acceptance criteria met · full list on the Criteria tab
+      </Trans>
+    </div>
+  );
+
+  if (phase.completionReport === null && execRecord === null) {
+    return (
+      <>
+        {checks.length > 0 && score}
+        <div className="font-mono text-[11.5px] text-ink-faint">
+          <Trans>
+            no summary of the work written — the executor left neither a{' '}
+            <span className="text-ink-dim">## Completion Report</span> nor an{' '}
+            <span className="text-ink-dim">## Execution record</span> section in this phase doc
+          </Trans>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {phase.completionReport !== null && (
+        <RailSection label={t`in plain words`}>
+          <PlainSummary taskId={taskId} kind="phase-report" path={phase.docRelPath} version={phase.docUpdatedAt} />
+        </RailSection>
+      )}
+      {checks.length > 0 && score}
+      {phase.completionReport !== null && (
+        <RailSection label={t`what was done`}>
+          <Markdown text={phase.completionReport} softWrap />
+        </RailSection>
+      )}
+      {execRecord !== null && (
+        <RailSection label={t`execution record`}>
+          <Markdown text={execRecord} softWrap />
+        </RailSection>
+      )}
+    </>
+  );
+}
+
 export function PhaseForecastTab({
   taskId,
   phase,
+  doc = null,
+  reportsPending = false,
 }: {
   taskId: number;
   phase: EpicPhase;
@@ -213,7 +305,9 @@ export function PhaseForecastTab({
   return (
     <div className="space-y-5">
       <ForecastStory phase={phase} />
+      {phase.surprise == null && <ForecastSection phase={phase} />}
       {forecast !== null && <ForecastDeviationTable forecast={forecast} surprise={phase.surprise} files={files} />}
+      <PhaseSummary taskId={taskId} phase={phase} doc={doc} reportsPending={reportsPending} />
     </div>
   );
 }

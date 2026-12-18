@@ -333,6 +333,10 @@ msgstr "{done} of {total} criteria ticked"
 msgid "{done} of {total} criteria ticked · {manualOpen} [MANUAL] wait on you"
 msgstr "{done} of {total} criteria ticked · {manualOpen} [MANUAL] wait on you"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{done}/{total} acceptance criteria met · full list on the Criteria tab"
+msgstr "{done}/{total} acceptance criteria met · full list on the Criteria tab"
+
 #: src/pages/Board.tsx
 msgid "{doneCount} done"
 msgstr "{doneCount} done"
@@ -1729,6 +1733,7 @@ msgstr "Executing"
 msgid "execution mode"
 msgstr "execution mode"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "execution record"
 msgstr "execution record"
@@ -2026,6 +2031,7 @@ msgstr "Implement"
 msgid "in a failure"
 msgstr "in a failure"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "in plain words"
 msgstr "in plain words"
@@ -2568,6 +2574,10 @@ msgstr "no sessions for this phase"
 msgid "no sessions ran this plan"
 msgstr "no sessions ran this plan"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "no summary of the work written — the executor left neither a <0>## Completion Report</0> nor an <1>## Execution record</1> section in this phase doc"
+msgstr "no summary of the work written — the executor left neither a <0>## Completion Report</0> nor an <1>## Execution record</1> section in this phase doc"
+
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "no summary written for this phase"
 msgstr "no summary written for this phase"
@@ -2635,6 +2645,10 @@ msgstr "not landed"
 #: src/pages/plans/TerminalBadge.tsx
 msgid "not live"
 msgstr "not live"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "not measured"
+msgstr "not measured"
 
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "not opened yet"
@@ -4233,6 +4247,7 @@ msgstr "suite"
 msgid "Summary"
 msgstr "Summary"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "summary…"
 msgstr "summary…"
@@ -5002,6 +5017,7 @@ msgstr "what this plan is made of"
 msgid "what to do:"
 msgstr "what to do:"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "what was done"
 msgstr "what was done"

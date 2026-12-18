@@ -333,6 +333,10 @@ msgstr "{done} з {total} критеріїв відмічено"
 msgid "{done} of {total} criteria ticked · {manualOpen} [MANUAL] wait on you"
 msgstr "{done} з {total} критеріїв відмічено · [MANUAL] чекають на вас: {manualOpen}"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{done}/{total} acceptance criteria met · full list on the Criteria tab"
+msgstr "{done}/{total} критеріїв виконано · повний список на вкладці Критерії"
+
 #: src/pages/Board.tsx
 msgid "{doneCount} done"
 msgstr "{doneCount} готово"
@@ -1729,6 +1733,7 @@ msgstr "Виконується"
 msgid "execution mode"
 msgstr "режим виконання"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "execution record"
 msgstr "запис виконання"
@@ -2026,6 +2031,7 @@ msgstr "Реалізація"
 msgid "in a failure"
 msgstr "невдачею"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "in plain words"
 msgstr "простими словами"
@@ -2568,6 +2574,10 @@ msgstr "у цієї фази немає сесій"
 msgid "no sessions ran this plan"
 msgstr "цей план не виконувала жодна сесія"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "no summary of the work written — the executor left neither a <0>## Completion Report</0> nor an <1>## Execution record</1> section in this phase doc"
+msgstr "підсумок роботи не написано — виконавець не лишив ані <0>## Completion Report</0>, ані <1>## Execution record</1> у цьому документі фази"
+
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "no summary written for this phase"
 msgstr "для цієї фази підсумок не написано"
@@ -2635,6 +2645,10 @@ msgstr "не здано"
 #: src/pages/plans/TerminalBadge.tsx
 msgid "not live"
 msgstr "не наживо"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "not measured"
+msgstr "не виміряно"
 
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "not opened yet"
@@ -4233,6 +4247,7 @@ msgstr "набір"
 msgid "Summary"
 msgstr "Підсумок"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "summary…"
 msgstr "підсумок…"
@@ -5002,6 +5017,7 @@ msgstr "з чого складається цей план"
 msgid "what to do:"
 msgstr "що робити:"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "what was done"
 msgstr "що зроблено"
