@@ -534,7 +534,7 @@ export function PlanHeader({
                 return (
                   <Link
                     key={phase.seq}
-                    to={plansHref(slug, { plan: epic.externalId, detail: { kind: 'phase', seq: phase.seq, tab: 'story' } }, search)}
+                    to={plansHref(slug, { plan: epic.externalId, detail: { kind: 'phase', seq: phase.seq, tab: 'overview' } }, search)}
                     aria-label={t`phase ${seq} · ${name} · ${word}`}
                     data-tip={t`${seq} · ${name} · ${word}`}
                     data-state={state}

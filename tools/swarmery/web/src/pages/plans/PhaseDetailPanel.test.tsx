@@ -7,16 +7,16 @@
 
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '../../test/render';
+import { cleanup, fireEvent, render, screen, waitFor } from '../../test/render';
 import type { Epic, EpicPhase, PlanDoc } from '../../api/types';
 import { PhaseDetailPanel } from './PhaseDetailPanel';
 import type { Reverify } from './useReverify';
 
-const api = vi.hoisted(() => ({ fetchPlanDoc: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchPlanDoc: vi.fn(), markPlanCriterion: vi.fn() }));
 
 vi.mock('../../api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api')>();
-  return { ...real, fetchPlanDoc: api.fetchPlanDoc };
+  return { ...real, fetchPlanDoc: api.fetchPlanDoc, markPlanCriterion: api.markPlanCriterion };
 });
 
 // The state block is PhaseStateBlock.test.tsx's own territory; here it is a
@@ -45,6 +45,14 @@ const DOC_LAND_OPEN = [
 ].join('\n');
 
 const DOC_LAND_DONE = DOC_LAND_OPEN.replace('- [ ] [LAND]', '- [x] [LAND]');
+
+const DOC_UNMARKED_LAND = [
+  '# Phase 7 — ship it',
+  '',
+  '## Acceptance Criteria',
+  '- [ ] push the branch and open the PR',
+  '',
+].join('\n');
 
 const phase = (over: Partial<EpicPhase> = {}): EpicPhase =>
   ({
@@ -115,7 +123,7 @@ const epic = (p: EpicPhase): Epic =>
 const REVERIFY: Reverify = { busy: new Set(), start: vi.fn() };
 
 /** `doc: null` leaves the doc fetch pending — the panel before its doc loads. */
-function renderPanel(doc: string | null, over: Partial<EpicPhase> = {}) {
+function renderPanel(doc: string | null, over: Partial<EpicPhase> = {}, onDocChanged: () => void = vi.fn()) {
   if (doc === null) api.fetchPlanDoc.mockReturnValue(new Promise(() => undefined));
   else api.fetchPlanDoc.mockResolvedValue({ path: 'phase-7.md', content: doc } as PlanDoc);
   const p = phase(over);
@@ -140,7 +148,7 @@ function renderPanel(doc: string | null, over: Partial<EpicPhase> = {}) {
         reverify={REVERIFY}
         onReverify={vi.fn()}
         now={Date.now()}
-        onDocChanged={vi.fn()}
+        onDocChanged={onDocChanged}
         revisions={null}
         onOpenRevisions={vi.fn()}
         terms={null}
@@ -150,11 +158,11 @@ function renderPanel(doc: string | null, over: Partial<EpicPhase> = {}) {
 }
 
 describe('PhaseDetailPanel', () => {
-  it('renders the state block, a Review tab and no Runs tab (plan phase 5, SC-6)', async () => {
+  it('renders the state block and a Runs tab, which holds its detail (plan phase 2, D-4)', async () => {
     renderPanel(DOC_LAND_OPEN);
     expect(await screen.findByTestId('phase-state-block')).toBeTruthy();
-    expect(screen.queryByRole('tab', { name: /Runs/ })).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Review' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Runs/ })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Review' })).toBeNull();
   });
 
   it('an open [LAND] criterion shows no checkmark (SC-10)', async () => {
@@ -190,5 +198,20 @@ describe('PhaseDetailPanel', () => {
     renderPanel(null, { checkboxesDone: 1, checkboxesTotal: 2 });
     const label = screen.getAllByText('criteria').find((el) => el.previousElementSibling !== null);
     expect(label?.previousElementSibling?.textContent).toBe('1/2');
+  });
+
+  // R1-1 (review round 1): the Criteria tab's onDocPatched must still notify
+  // onDocChanged, the way the pre-split onMarked did (setDoc + onDocChanged()).
+  it('a criterion lint mark refreshes the doc and notifies onDocChanged (R1-1)', async () => {
+    const fresh: PlanDoc = {
+      path: 'phase-7.md',
+      content: DOC_UNMARKED_LAND.replace('- [ ] push', '- [ ] [LAND] push'),
+    };
+    api.markPlanCriterion.mockResolvedValue(fresh);
+    const onDocChanged = vi.fn();
+    renderPanel(DOC_UNMARKED_LAND, {}, onDocChanged);
+    await screen.findByText('push the branch and open the PR');
+    fireEvent.click(screen.getByRole('button', { name: 'Mark [LAND]' }));
+    await waitFor(() => expect(onDocChanged).toHaveBeenCalled());
   });
 });

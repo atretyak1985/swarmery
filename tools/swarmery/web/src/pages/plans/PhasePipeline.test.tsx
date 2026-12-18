@@ -65,7 +65,7 @@ describe('PhasePipeline', () => {
       clicked = tab;
     });
     fireEvent.click(screen.getByText('Verify'));
-    expect(clicked).toBe('review');
+    expect(clicked).toBe('runs');
   });
 
   it('a step without a target (deps) is not a link or button', () => {
