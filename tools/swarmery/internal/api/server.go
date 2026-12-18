@@ -203,7 +203,9 @@ func NewServer(db *sql.DB, watching bool) (http.Handler, error) {
 	mux.Handle("/", requireLocalHost(spaHandler(dist)))
 	// Every request runs under the pprof label subsystem=api (internal/proflabel),
 	// so a daemon CPU profile splits request handling from the background loops.
-	return proflabel.Middleware("api", securityHeaders(gzipJSON(mux))), nil
+	// A task named by an old id (a plan moved by migrate-plans) reaches its
+	// handler under its tasks.id (task_alias.go).
+	return proflabel.Middleware("api", securityHeaders(gzipJSON(h.resolveTaskRefs(mux)))), nil
 }
 
 // spaHandler serves static files from the embedded dist, falling back to
