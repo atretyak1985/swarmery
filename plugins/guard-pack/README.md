@@ -22,8 +22,14 @@ These are read on `session.start`, which fires again on every reload:
 - the session root and cwd (`$.session.root()`, `$.session.cwd()`);
 - with a `.claude/project.json`: the directory that holds it, plus every
   `repos[]` entry, resolved relative to that directory (`"../shared-lib"` works);
-- `<AGENT_WORKSPACE_ROOT>/<AGENT_PROJECT>` when both are set (the project's
-  `name` stands in for an unset `AGENT_PROJECT`);
+- every directory the project's service root can resolve to, by the same
+  steps as core's `bin/service-root.sh`: `SWARMERY_SERVICE_ROOT` when set,
+  else `<primary checkout>/.swarmery/workspace` (in a linked git worktree,
+  the checkout that owns the shared `.git`) and the not-yet-moved legacy
+  `<legacy workspace root>/<AGENT_PROJECT>/workspace`;
+- the legacy workspace namespace `<legacy workspace root>/<AGENT_PROJECT>`
+  when both are set (the project's `name` stands in for an unset
+  `AGENT_PROJECT`) — the variable is named in `hooks/roots.ts`;
 - `~/.claude`, `/tmp`, `/private/tmp`, `$TMPDIR` (and its `/private` spelling);
 - `extraRoots`.
 

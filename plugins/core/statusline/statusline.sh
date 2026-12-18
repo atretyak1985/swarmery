@@ -299,11 +299,13 @@ HOOKS=$(find "$CLAUDE_DIR/hooks" -name "*.sh" 2>/dev/null | wc -l | tr -d ' ')
 # would count a worktree slug's (empty) memory instead of the project's.
 MEM_DIR="$ACCT_CFG_DIR/projects/$(printf '%s' "$PROJECT_DIR" | tr -c 'A-Za-z0-9' '-')/memory"
 MEMORIES=$(find "$MEM_DIR" -name "*.md" -not -name "MEMORY.md" 2>/dev/null | wc -l | tr -d ' ')
-# Active task dirs: working/YYYY/MM/DD/<slug> — swarmery workspace first, legacy fallback
-if [ -n "${AGENT_PROJECT:-}" ]; then
-  WORK_ROOT="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT}/workspace/working"
-else
-  WORK_ROOT="$PROJECT_DIR/.claude-workspace/working"
+# Active task dirs: working/YYYY/MM/DD/<slug> under the service root
+# (service-root.sh, resolved for this render's project dir).
+SERVICE_ROOT_LIB="$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh"
+WORK_ROOT=""
+if [ -r "$SERVICE_ROOT_LIB" ]; then
+  # shellcheck source=../bin/service-root.sh
+  WORK_ROOT="$(. "$SERVICE_ROOT_LIB"; CLAUDE_PROJECT_DIR="$PROJECT_DIR" swarmery_service_root 2>/dev/null)/working"
 fi
 TASKS=$(find "$WORK_ROOT" -mindepth 4 -maxdepth 4 -type d 2>/dev/null | wc -l | tr -d ' ')
 # Recorded sessions

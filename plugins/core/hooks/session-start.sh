@@ -153,12 +153,10 @@ EOF
 # Task cards live at the task root README.md in two layouts:
 #   flat legacy  working/<slug>/README.md              (depth 2)
 #   dated        working/<YYYY>/<MM>/<DD>/<slug>/README.md (depth 5)
-# swarmery model first (AGENT_PROJECT → sibling workspace); legacy fallback.
-if [ -n "${AGENT_PROJECT:-}" ]; then
-  working_dir="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT}/workspace/working"
-else
-  working_dir="${PROJECT_DIR}/.claude-workspace/working"
-fi
+# The workspace comes from service-root.sh.
+# shellcheck source=../bin/service-root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh"
+working_dir="$(swarmery_service_root)/working"
 inflight=""
 newest_next=""
 if [ -d "$working_dir" ]; then

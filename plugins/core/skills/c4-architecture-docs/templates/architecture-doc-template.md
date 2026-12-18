@@ -13,7 +13,8 @@ related-mrs: [{{repo-a !NNN}}, {{repo-b !NN}}]
 # Architecture — {{big-issue title}}
 
 > Copy this file to the issue's task dir at
-> `${AGENT_WORKSPACE_ROOT}/${AGENT_PROJECT}/workspace/working/{{YYYY}}/{{MM}}/{{DD}}/{{slug}}/reports/architecture.md`.
+> `<service-root>/working/{{YYYY}}/{{MM}}/{{DD}}/{{slug}}/reports/architecture.md`
+> (`<service-root>` = the output of core's `bin/service-root.sh`).
 > Keep the whole narrative **≤ 200 lines** — the diagrams carry the detail, prose only frames
 > them. Fill every `{{placeholder}}`; delete guidance blockquotes before you finish.
 
@@ -119,7 +120,7 @@ Diagram: `./c4-l2-container.mmd` → `./c4-l2-container.html`.
 
 <!-- PLACEMENT — do not delete -->
 **Where this doc lives.** Default is **task-scoped**: it stays under the issue's task dir
-`${AGENT_WORKSPACE_ROOT}/${AGENT_PROJECT}/workspace/working/{{YYYY}}/{{MM}}/{{DD}}/{{slug}}/reports/` alongside its `.mmd`/`.html`.
+`<service-root>/working/{{YYYY}}/{{MM}}/{{DD}}/{{slug}}/reports/` alongside its `.mmd`/`.html`.
 **Promote** a copy to the project's architecture docs directory by default (matching
 `@architect`'s `{component}-design.md` output path; or another project docs area for a
 topic-specific doc) **only** when the doc is durable, cross-team, and agreed — the task-dir version

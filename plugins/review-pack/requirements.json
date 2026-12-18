@@ -17,7 +17,7 @@
           },
           "worktreeRoot": {
             "type": "string",
-            "description": "Directory for throwaway review worktrees. Default: pr-review/ under AGENT_WORKSPACE_ROOT, else TMPDIR."
+            "description": "Directory for throwaway review worktrees. Default: pr-review/ under the project's service root (core's bin/service-root.sh), else TMPDIR."
           },
           "knowledge": {
             "type": "string",

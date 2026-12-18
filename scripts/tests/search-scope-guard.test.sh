@@ -10,6 +10,12 @@ set -uo pipefail
 
 HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/plugins/core/hooks/search-scope-guard.sh"
 
+# Hermetic: the hook's warn log lands in a sandbox, never in the service dir
+# of whatever checkout the suite runs from.
+SANDBOX=$(mktemp -d)
+trap 'rm -rf "$SANDBOX"' EXIT
+export SEARCH_SCOPE_GUARD_LOG="$SANDBOX/search-scope-guard.jsonl"
+
 pass=0
 fail=0
 

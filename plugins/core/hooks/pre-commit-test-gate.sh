@@ -123,11 +123,11 @@ if echo "$cmd" | grep -qE '(^|[[:space:]])SKIP_COMMIT_TEST_GATE=1([[:space:]]|$)
   bypass=1
 fi
 if [ "$bypass" = "1" ]; then
-  # Resolve the metrics dir: swarmery model first (AGENT_PROJECT → sibling
-  # workspace), else $CLAUDE_PROJECT_DIR / walk-up legacy .claude-workspace.
+  # Resolve the metrics dir from the service root (service-root.sh).
   _mdir=""
-  if [ -n "${AGENT_PROJECT:-}" ]; then
-    _mdir="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT}/workspace/metrics"
+  # shellcheck source=../bin/service-root.sh
+  if . "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh" 2>/dev/null; then
+    _mdir="$(swarmery_service_root)/metrics"
   else
     metrics_base="${CLAUDE_PROJECT_DIR:-}"
     if [ -z "$metrics_base" ]; then
