@@ -323,12 +323,16 @@ func usage() {
   swarmery rescrub  --count --db <copy.db>          per-class counts of secret-shaped values the
                                    background rescrub would mask (values never printed; read-only)
   swarmery plan-check <plan-dir> [--json]
-  swarmery migrate-plans --dry-run|--apply [--project <slug>] [--workspace-root <dir>] [--db <path>]
+  swarmery migrate-plans --dry-run|--apply [--project <slug>] [--include-in-progress]
+                         [--workspace-root <dir>] [--db <path>]
                                    move the old private workspace into each project: plans to
                                    specs/NNN-slug/ (numbered by start date, old ids kept as
                                    aliases), cards and service data to <project>/.swarmery/
                                    workspace/. --dry-run lists every move and changes nothing;
-                                   --apply exits 2 while the daemon runs. The old workspace stays
+                                   --apply exits 2 while the daemon runs. A plan being worked on
+                                   (a run, or a phase doc saying Status: In progress) stays put;
+                                   --include-in-progress moves the latter. The old workspace stays
+                                   on disk, each moved dir marked .migrated.
   swarmery check test-limits [--project <dir>] [--json]
                                    planner completeness gate: every README table row has its
                                    phase doc and every spec.md criterion is covered (exit 1 if not)

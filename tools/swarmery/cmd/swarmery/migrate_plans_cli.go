@@ -11,6 +11,11 @@ package main
 //              database (the daemon), because a scan pass racing the move
 //              could index a half-moved plan: stop the daemon first.
 //
+// A plan with a phase run, a plan run or a planning session open on it stays
+// where it is (active-run), and so does one whose phase doc says
+// `Status: In progress` — unless --include-in-progress says those rows are
+// stale. Either way the same command moves it later.
+//
 // Exit codes: 0 done (nothing to move included), 1 a move or a read failed,
 // 2 usage error, or the daemon is running / the database is held by another
 // writer (--apply only).
@@ -34,7 +39,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
-const migratePlansUsage = "usage: swarmery migrate-plans --dry-run|--apply [--project <slug>] [--workspace-root <dir>] [--db <path>] [--port <n>]"
+const migratePlansUsage = "usage: swarmery migrate-plans --dry-run|--apply [--project <slug>] [--include-in-progress] [--workspace-root <dir>] [--db <path>] [--port <n>]"
 
 func cmdMigratePlans(args []string, out, errOut io.Writer) int {
 	fs := flag.NewFlagSet("migrate-plans", flag.ContinueOnError)
@@ -46,6 +51,8 @@ func cmdMigratePlans(args []string, out, errOut io.Writer) int {
 	root := fs.String("workspace-root", wsingest.Root(),
 		"the old private workspace (env: AGENT_WORKSPACE_ROOT, SWARMERY_WORKSPACE_ROOT)")
 	project := fs.String("project", "", "only this namespace of the workspace (its dir name)")
+	includeInProgress := fs.Bool("include-in-progress", false,
+		"also move plans whose phase doc says Status: In progress (rows left stale by work that ended)")
 	port := fs.Int("port", envPort(), "daemon port --apply checks is free (env: SWARMERY_PORT)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -54,7 +61,7 @@ func cmdMigratePlans(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, migratePlansUsage)
 		return 2
 	}
-	opts := planmigrate.Options{WorkspaceRoot: *root, Project: *project}
+	opts := planmigrate.Options{WorkspaceRoot: *root, Project: *project, HoldInProgress: !*includeInProgress}
 
 	if *dryRun {
 		db, cleanup, err := openForDryRun(*dbPath)
@@ -198,6 +205,9 @@ func writeMoves(w io.Writer, moves []planmigrate.Move, applied bool) {
 			fmt.Fprintf(w, "  — %s", m.Skip)
 			if m.Reason != "" {
 				fmt.Fprintf(w, ": %s", m.Reason)
+			}
+			if m.InProgressDoc != "" {
+				fmt.Fprint(w, " (no one on it? --include-in-progress moves it)")
 			}
 		case m.Kind == planmigrate.KindPlan:
 			fmt.Fprintf(w, "  → %s  (%s, %s, %d files", m.NewID, m.NewDir, m.Status, m.Files)

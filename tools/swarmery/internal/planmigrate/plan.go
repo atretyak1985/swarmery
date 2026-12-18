@@ -27,8 +27,9 @@ const (
 // Why a move is left where it is. A skipped entry is listed, never moved.
 const (
 	// SkipActiveRun: a phase or plan run of it is running (or a phase run is
-	// blocked on a decision), or a planning session is open on its folder. The
-	// same command moves it once that ends.
+	// blocked on a decision), a planning session is open on its folder, or —
+	// with Options.HoldInProgress — one of its phase docs says
+	// `Status: In progress`. The same command moves it once that ends.
 	SkipActiveRun = "active-run"
 	// SkipAlreadyMigrated: the old dir carries the .migrated marker.
 	SkipAlreadyMigrated = "already-migrated"
@@ -69,6 +70,9 @@ type Move struct {
 	// Conflicts counts the service files Apply left in the old tree because
 	// the target already held a different file of that name.
 	Conflicts int
+	// InProgressDoc names the phase doc (a basename in plan/) whose
+	// `Status: In progress` row held the plan as active-run; "" otherwise.
+	InProgressDoc string
 
 	slug        string
 	home        planhome.Home
@@ -85,6 +89,13 @@ type Options struct {
 	WorkspaceRoot string
 	// Project limits the run to one namespace (its dir name); "" → all.
 	Project string
+	// HoldInProgress leaves a plan where it is (SkipActiveRun) when one of its
+	// phase docs says `Status: In progress` — the row an executor writes when it
+	// starts a phase, and the only trace of a phase worked on by hand, which has
+	// no run in the database. `swarmery migrate-plans` sets it unless the
+	// operator passes --include-in-progress for rows left stale by work that
+	// ended. Runs, plan runs and open planning sessions hold a plan either way.
+	HoldInProgress bool
 }
 
 func (o Options) root() string {
@@ -120,7 +131,7 @@ func Plan(db *sql.DB, o Options) ([]Move, error) {
 		if !isDir(filepath.Join(dir, "workspace")) {
 			continue // not a namespace (a stray dir)
 		}
-		nsMoves, err := planNamespace(db, name, dir)
+		nsMoves, err := planNamespace(db, name, dir, o.HoldInProgress)
 		if err != nil {
 			return nil, err
 		}
@@ -141,6 +152,8 @@ type namespace struct {
 	project string // the project checkout ("" when unmapped)
 	home    planhome.Home
 	homeErr error
+	// holdInProgress is Options.HoldInProgress.
+	holdInProgress bool
 }
 
 func loadNamespace(db *sql.DB, slug, dir string) (namespace, error) {
@@ -176,7 +189,7 @@ func overlayCodePath(nsDir string) string {
 	return strings.TrimSpace(p.CodePath)
 }
 
-func planNamespace(db *sql.DB, slug, dir string) ([]Move, error) {
+func planNamespace(db *sql.DB, slug, dir string, holdInProgress bool) ([]Move, error) {
 	wsDir := filepath.Join(dir, "workspace")
 	if migrated(dir) {
 		return []Move{{Project: slug, Kind: KindService, OldID: "workspace", OldDir: wsDir,
@@ -186,6 +199,7 @@ func planNamespace(db *sql.DB, slug, dir string) ([]Move, error) {
 	if err != nil {
 		return nil, err
 	}
+	ns.holdInProgress = holdInProgress
 	var moves []Move
 	for _, zone := range []string{"working", "archive"} {
 		dirs, _ := filepath.Glob(filepath.Join(wsDir, zone, "[0-9][0-9][0-9][0-9]", "[0-9][0-9]", "[0-9][0-9]", "*"))
@@ -268,6 +282,17 @@ func planTask(db *sql.DB, ns namespace, zone, dir string) (Move, error) {
 	if active {
 		m.Skip, m.Reason = SkipActiveRun, why
 		return m, nil
+	}
+	if !card && ns.holdInProgress {
+		doc, err := inProgressDoc(filepath.Join(dir, "plan"))
+		if err != nil {
+			return m, err
+		}
+		if doc != "" {
+			m.Skip, m.InProgressDoc = SkipActiveRun, doc
+			m.Reason = doc + " says Status: In progress"
+			return m, nil
+		}
 	}
 
 	service := planhome.ServiceWorkspace(ns.project)
@@ -376,11 +401,11 @@ func number(moves []Move) error {
 	return nil
 }
 
-// activeRun reports whether the plan is being worked on right now: a phase run
-// running or blocked on a decision, a test-writer stage running, a plan run
-// running, or a planning session (a new plan or a revision) still open on it.
-// The phase docs' own Status: rows are not read — an "In progress" row is what
-// most unfinished plans carry, not a sign that an agent holds the folder.
+// activeRun reports whether the database shows the plan being worked on right
+// now: a phase run running or blocked on a decision, a test-writer stage
+// running, a plan run running, or a planning session (a new plan or a revision)
+// still open on it. The phase docs' own `Status: In progress` rows are read
+// apart (inProgressDoc), under Options.HoldInProgress.
 func activeRun(db *sql.DB, taskID int64, dir string) (bool, string, error) {
 	var n int
 	if taskID != 0 {
@@ -411,6 +436,39 @@ func activeRun(db *sql.DB, taskID int64, dir string) (bool, string, error) {
 		return true, "a planning session is open on it", nil
 	}
 	return false, "", nil
+}
+
+// phaseDocRe matches a plan dir's phase docs the way the scanner lists them:
+// phase-<n>-<slug>.md and the legacy step-<nn>-<name>.md. The plan README and
+// spec.md are not phase docs — a README's `**Status:** active` row is the plan's
+// own state, not a phase being worked on.
+var phaseDocRe = regexp.MustCompile(`(?i)^(?:phase|step)-.*\.md$`)
+
+// docStatusInProgress is wsingest.DocStatusOf's value for `Status: In progress`
+// (and its spellings: WIP, active, running, started, partial).
+const docStatusInProgress = "in_progress"
+
+// inProgressDoc returns the first phase doc of planDir, by name, whose header
+// says `Status: In progress` as the scanner reads it (wsingest.DocStatusOf);
+// "" when none does.
+func inProgressDoc(planDir string) (string, error) {
+	entries, err := os.ReadDir(planDir)
+	if err != nil {
+		return "", fmt.Errorf("planmigrate: read %s: %w", planDir, err)
+	}
+	for _, e := range entries {
+		if e.IsDir() || !phaseDocRe.MatchString(e.Name()) {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(planDir, e.Name()))
+		if err != nil {
+			return "", fmt.Errorf("planmigrate: read %s: %w", filepath.Join(planDir, e.Name()), err)
+		}
+		if wsingest.DocStatusOf(string(raw)) == docStatusInProgress {
+			return e.Name(), nil
+		}
+	}
+	return "", nil
 }
 
 // cardStatusRe is the task card's `- **Статус**: …` field, as the scanner reads it.
