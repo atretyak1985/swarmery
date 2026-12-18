@@ -358,6 +358,9 @@ type scanUnit struct {
 // already names another tree (a legacy namespace this pass, or a row with a
 // different root) — then "<slug>-<project id>".
 func (s *Scanner) serviceSlug(pr projectRow, units []*scanUnit) string {
+	if slug := s.ownedSlug(pr, units); slug != "" {
+		return slug
+	}
 	base := pr.slug
 	if base == "" {
 		base = filepath.Base(pr.path)
@@ -379,6 +382,38 @@ func (s *Scanner) serviceSlug(pr projectRow, units []*scanUnit) string {
 		return fmt.Sprintf("%s-%d", base, pr.id)
 	}
 	return base
+}
+
+// ownedSlug is the slug of a workspaces row that already files this project's
+// tasks — its project and its checkout — and that no namespace claimed this
+// pass. That is the row of a namespace that is gone: migrated into the project
+// (`swarmery migrate-plans`) and then deleted, or no longer under the workspace
+// root. Its tasks — the plans the migration renamed in place — stay on it
+// instead of being filed a second time under a new row. "" when there is none.
+func (s *Scanner) ownedSlug(pr projectRow, units []*scanUnit) string {
+	claimed := map[string]bool{}
+	for _, u := range units {
+		claimed[u.ws.slug] = true
+	}
+	rows, err := s.db.Query(`SELECT slug, COALESCE(code_path, '') FROM workspaces WHERE project_id = ? ORDER BY id`, pr.id)
+	if err != nil {
+		return ""
+	}
+	type row struct{ slug, code string }
+	var cands []row
+	for rows.Next() {
+		var r row
+		if rows.Scan(&r.slug, &r.code) == nil {
+			cands = append(cands, r)
+		}
+	}
+	rows.Close() // collect, then read further: the store runs on one connection
+	for _, r := range cands {
+		if !claimed[r.slug] && r.code != "" && normPath(r.code) == pr.norm {
+			return r.slug
+		}
+	}
+	return ""
 }
 
 // warnConflictOnce logs, once per daemon run, that a card exists in both trees

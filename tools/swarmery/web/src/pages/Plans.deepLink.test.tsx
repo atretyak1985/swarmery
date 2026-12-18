@@ -153,6 +153,11 @@ let epicsByProject: Record<number, Epic[]> = {};
 let revisionsByTask: Record<number, PlanRevision[]> = {};
 /** A POST /api/epics/<id>/revisions answers 409 naming this open revision. */
 let openRevisionOnStart: number | null = null;
+/** Ids a plan had before `swarmery migrate-plans` moved it → its externalId now
+ * (what GET /api/tasks/<old id> answers through task_aliases). */
+let aliases: Record<string, string> = {};
+/** Every id GET /api/tasks/<id> was asked for. */
+let taskLookups: string[] = [];
 /** Fetches held open until `release(key)`: `epics:<projectId>` or `revisions:<taskId>`. */
 const held = new Set<string>();
 let waiting: { key: string; resolve: () => void }[] = [];
@@ -204,6 +209,14 @@ function stubFetch(): void {
         const all = [...BETA_REVISIONS, ...Object.values(revisionsByTask).flat()];
         const r = all.find((x) => x.id === Number(rev[1]));
         return json({ revision: r, files: [] });
+      }
+      const task = /^\/api\/tasks\/([^/?]+)$/.exec(url);
+      if (task !== null) {
+        const ref = decodeURIComponent(task[1]);
+        taskLookups.push(ref);
+        const to = aliases[ref];
+        if (to !== undefined) return json({ externalId: to });
+        return Promise.resolve(response({ error: 'task not found' }, 404));
       }
       if (/\/docs\?path=/.test(url)) return json({ path: 'doc.md', content: '# doc\n' });
       return json([]);
@@ -272,6 +285,8 @@ beforeEach(() => {
   epicsByProject = {};
   revisionsByTask = {};
   openRevisionOnStart = null;
+  aliases = {};
+  taskLookups = [];
   held.clear();
   waiting = [];
   localStorage.clear();
@@ -308,6 +323,26 @@ describe('SC-1 — a plan URL selects that plan and its group', () => {
     const r = mount('/elsewhere', `${BASE}/2026-01-01-gone`);
     await settled(r, `${BASE}/${A.externalId}`);
     expect(r.state.historyAction).toBe('REPLACE');
+  });
+});
+
+describe('SC-15 — a link minted before migrate-plans moved the plan opens it under its new id', () => {
+  it('replaces the old plan id with the canonical one, keeping the phase and tab, with no stale notice', async () => {
+    aliases = { '2026-08-20-old-beta': B.externalId };
+    const r = mount('/elsewhere', `${BASE}/2026-08-20-old-beta/phase/2/criteria`);
+    await settled(r, `${BASE}/${B.externalId}/phase/2/criteria`);
+    expect(r.state.historyAction).toBe('REPLACE');
+    const d = await screen.findByRole('region', { name: 'Beta 2' });
+    expect(within(d).getByRole('tab', { name: /^Criteria/ }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByText(/not found/)).toBeNull();
+    expect(taskLookups).toEqual(['2026-08-20-old-beta']);
+  });
+
+  it('an old id no plan answers to falls back to the first Active plan with the notice', async () => {
+    const r = mount('/elsewhere', `${BASE}/2026-01-01-gone`);
+    await settled(r, `${BASE}/${A.externalId}`);
+    expect(r.state.historyAction).toBe('REPLACE');
+    expect(await screen.findByText(/Plan 2026-01-01-gone not found/)).toBeTruthy();
   });
 });
 

@@ -47,10 +47,10 @@ import { useProjectWorkspace } from '../../workspace/ProjectContext';
 const NO_SKIP: ReadonlySet<string> = new Set(['running', 'done', 'skipped']);
 
 /** Blocker codes the slim line (off the Review tab) covers when the daemon
- *  offers no action of its own: the agent is simply at work, the phase has not
- *  begun, or it waits on another phase's own work — none of these is "stuck"
- *  the way the boxed block means it. */
-const SLIM_CODES: ReadonlySet<string> = new Set(['running', 'not-started', 'deps']);
+ *  offers no action of its own: the phase has not begun, or it waits on
+ *  another phase's own work — neither is "stuck" the way the boxed block means
+ *  it. A running phase has its own slim line further down. */
+const SLIM_CODES: ReadonlySet<string> = new Set(['not-started', 'deps']);
 
 /** Where "Find PR" is offered: the work is pushed, or a change request is open. */
 const FIND_PR: ReadonlySet<string> = new Set(['not-pushed', 'pr-open']);
@@ -345,13 +345,12 @@ export function PhaseStateBlock({
   );
   const rerunNote = rerun !== null && rerun.phaseId === phaseId ? rerun.text : null;
 
-  // A phase that is simply working, not yet started, or waiting on another
-  // phase's own work is not "stuck": off the Review tab it gets one thin
-  // status line (title, age, the live run's link while running) instead of
-  // the boxed "why it is stuck" block every tab would otherwise open with —
-  // but only while the daemon offers no action of its own (`state.next ===
-  // null`). Anything it DOES offer still belongs in the boxed block, where the
-  // control lives.
+  // A phase that is not yet started, or waiting on another phase's own work,
+  // is not "stuck": off the Review tab it gets one thin status line (title,
+  // age) instead of the boxed "why it is stuck" block every tab would
+  // otherwise open with — but only while the daemon offers no action of its
+  // own (`state.next === null`). Anything it DOES offer still belongs in the
+  // boxed block, where the control lives.
   if (!detail && state.next === null && others.length === 0 && rerunNote === null && SLIM_CODES.has(blocker.code)) {
     return (
       <section
@@ -359,22 +358,12 @@ export function PhaseStateBlock({
         data-testid="state-slim"
         className="mb-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line pb-3"
       >
-        <span
-          className={`font-bold ${DOT[tone]} ${blocker.code === 'running' ? 'motion-safe:animate-pulse' : ''}`}
-          aria-hidden="true"
-        >
+        <span className={`font-bold ${DOT[tone]}`} aria-hidden="true">
           ●
         </span>
         <span className="text-[13px] text-ink">{blockerTitle(blocker, t2)}</span>
         {blocker.since !== undefined && blocker.since !== '' && (
           <span className="font-mono text-[10.5px] text-ink-faint">{t`since ${fmtAgo(blocker.since)}`}</span>
-        )}
-        {blocker.code === 'running' && phase.runSessionUuid !== null && (
-          <span id={PHASE_ANSWER_ID} className="ml-auto">
-            <Link to={sessionHref(phase.runSessionUuid)} className="font-mono text-[11px] text-brand hover:underline">
-              {t`open the live run →`}
-            </Link>
-          </span>
         )}
       </section>
     );
@@ -403,11 +392,39 @@ export function PhaseStateBlock({
       />
     ) : null;
 
+  // A phase whose agent is simply at work is not stuck: off the Review tab it
+  // gets one thin status line (title, age, live-run link) instead of the boxed
+  // "why it is stuck" block, which every tab would otherwise open with.
+  if (!detail && blocker.code === 'running' && others.length === 0 && rerunNote === null) {
+    return (
+      <section
+        aria-label={t`phase state`}
+        data-testid="state-running"
+        className="mb-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line pb-3"
+      >
+        <span className={`font-bold ${DOT[tone]} motion-safe:animate-pulse`} aria-hidden="true">
+          ●
+        </span>
+        <span className="text-[13px] text-ink">{blockerTitle(blocker, t2)}</span>
+        {blocker.since !== undefined && blocker.since !== '' && (
+          <span className="font-mono text-[10.5px] text-ink-faint">{t`since ${fmtAgo(blocker.since)}`}</span>
+        )}
+        {phase.runSessionUuid != null && (
+          <span id={PHASE_ANSWER_ID} className="ml-auto">
+            <Link to={sessionHref(phase.runSessionUuid)} className="font-mono text-[11px] text-brand hover:underline">
+              {t`open the live run →`}
+            </Link>
+          </span>
+        )}
+      </section>
+    );
+  }
+
   return (
     <section aria-label={t`phase state`} className="mb-5 space-y-4 rounded-lg border border-line-strong bg-surface px-3 py-3">
       <div data-testid="state-why" className={`rounded-md border border-l-[3px] px-3 py-2.5 ${BLOCKER_SURFACE[tone]}`}>
         <h3 className="font-mono text-[10px] tracking-[0.14em] text-ink-2 uppercase">
-          <Trans>Why it is stuck</Trans>
+          {blocker.code === 'running' ? <Trans>Now</Trans> : <Trans>Why it is stuck</Trans>}
         </h3>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <span className={`font-bold ${DOT[tone]}`} aria-hidden="true">

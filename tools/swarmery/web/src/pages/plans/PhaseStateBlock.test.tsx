@@ -146,6 +146,27 @@ describe('PhaseStateBlock', () => {
     expect(screen.queryByTestId('state-slim')).toBeNull();
   });
 
+  it('off the Review tab a running phase gets one status line, not the boxed "why it is stuck" block', () => {
+    renderBlock(
+      { blocker: { code: 'running', params: {}, since: new Date().toISOString() }, next: null, others: [], story, checks } as unknown as PhaseState,
+      { detail: false, phase: phase({ runState: 'running', runSessionUuid: 'u-1' }) },
+    );
+    expect(screen.getByTestId('state-running')).toBeTruthy();
+    expect(screen.queryByTestId('state-why')).toBeNull();
+    expect(screen.queryByText('Why it is stuck')).toBeNull();
+    expect(screen.getByRole('link', { name: 'open the live run →' })).toBeTruthy();
+  });
+
+  it('on the Review tab a running phase keeps the full block, headed "Now" rather than "Why it is stuck"', () => {
+    renderBlock(
+      { blocker: { code: 'running', params: {} }, next: null, others: [], story, checks } as unknown as PhaseState,
+      { phase: phase({ runState: 'running', runSessionUuid: 'u-1' }) },
+    );
+    expect(screen.getByTestId('state-why')).toBeTruthy();
+    expect(screen.getByText('Now')).toBeTruthy();
+    expect(screen.queryByText('Why it is stuck')).toBeNull();
+  });
+
   it('on the Review tab a done phase keeps its agent story and checks', () => {
     renderBlock({ blocker: { code: 'done', params: {} }, next: null, others: [], story, checks } as unknown as PhaseState);
     expect(screen.getByText('What the agent did')).toBeTruthy();

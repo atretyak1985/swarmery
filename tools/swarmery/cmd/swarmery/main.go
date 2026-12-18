@@ -243,6 +243,10 @@ func main() {
 	case "plan-check":
 		// Exit code is the contract: 0 complete, 1 problems, 2 usage.
 		os.Exit(cmdPlanCheck(os.Args[2:], os.Stdout, os.Stderr))
+	case "migrate-plans":
+		// Exit code is the contract (migrate_plans_cli.go): 0 done, 1 a move
+		// failed, 2 usage or a database another writer (the daemon) holds.
+		os.Exit(cmdMigratePlans(os.Args[2:], os.Stdout, os.Stderr))
 	case "check":
 		// Exit code is the contract (check_cli.go): 0 for any report, 2 for
 		// a usage error or an unreadable project root.
@@ -319,6 +323,16 @@ func usage() {
   swarmery rescrub  --count --db <copy.db>          per-class counts of secret-shaped values the
                                    background rescrub would mask (values never printed; read-only)
   swarmery plan-check <plan-dir> [--json]
+  swarmery migrate-plans --dry-run|--apply [--project <slug>] [--include-in-progress]
+                         [--workspace-root <dir>] [--db <path>]
+                                   move the old private workspace into each project: plans to
+                                   specs/NNN-slug/ (numbered by start date, old ids kept as
+                                   aliases), cards and service data to <project>/.swarmery/
+                                   workspace/. --dry-run lists every move and changes nothing;
+                                   --apply exits 2 while the daemon runs. A plan being worked on
+                                   (a run, or a phase doc saying Status: In progress) stays put;
+                                   --include-in-progress moves the latter. The old workspace stays
+                                   on disk, each moved dir marked .migrated.
   swarmery check test-limits [--project <dir>] [--json]
                                    planner completeness gate: every README table row has its
                                    phase doc and every spec.md criterion is covered (exit 1 if not)
@@ -1453,7 +1467,8 @@ func cmdBackfill(args []string) error {
 func wsingestFlags(fs *flag.FlagSet) *wsingest.Config {
 	cfg := &wsingest.Config{}
 	fs.StringVar(&cfg.WorkspaceRoot, "workspace-root", wsingest.Root(),
-		"agent-work.sh workspace repo to index (env: AGENT_WORKSPACE_ROOT, SWARMERY_WORKSPACE_ROOT)")
+		"the old agent-work.sh workspace repo to index, if any — a missing one is empty; each project's "+
+			"specs/ and .swarmery/ are indexed either way (env: AGENT_WORKSPACE_ROOT, SWARMERY_WORKSPACE_ROOT)")
 	return cfg
 }
 

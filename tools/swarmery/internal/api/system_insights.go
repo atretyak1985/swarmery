@@ -280,7 +280,7 @@ func computeInsights(db *sql.DB, esc *effectiveScope) (systemInsightsDTO, error)
 	if out.SkillAudit, err = skillAuditFindings(db, esc); err != nil {
 		return out, err
 	}
-	out.SkillAuditReport = latestSkillAuditReport()
+	out.SkillAuditReport = latestSkillAuditReport(db)
 	if cost, cerr := startCostFindings(db, esc); cerr == nil {
 		out.StartCost = cost
 	}
