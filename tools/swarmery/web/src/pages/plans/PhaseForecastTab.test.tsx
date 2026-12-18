@@ -150,4 +150,31 @@ describe('PhaseForecastTab', () => {
     render(<PhaseForecastTab taskId={1} phase={phase({ forecasts: [], surprise: null })} />);
     expect(screen.queryByRole('table')).toBeNull();
   });
+
+  // Round 2 fix (review R1-1): the old Report tab showed the forecast's own
+  // prior/posterior columns and forecastLints whenever a run is unscored —
+  // losing that when the table was added would mean "nothing shown today is
+  // lost" no longer held for an unscored phase.
+  it('still shows the forecast columns and a forecastLint message for an unscored phase', async () => {
+    vi.mocked(api.fetchPhaseFiles).mockResolvedValue({ files: null, measuredAt: '', live: false, reason: '' });
+    render(
+      <PhaseForecastTab
+        taskId={1}
+        phase={phase({
+          surprise: null,
+          forecastLints: [{ kind: 'posterior', code: 'bad-confidence', message: 'confidence is out of range' }],
+        })}
+      />,
+    );
+    expect(await screen.findByText(/confidence is out of range/)).toBeTruthy();
+    expect(screen.getByText(/written/i)).toBeTruthy();
+  });
+
+  // Round 2 fix (review R1-2): files:null must say WHY, not read as "pending".
+  it('shows "not measured" and the reason when the files endpoint could not diff a finished run', async () => {
+    vi.mocked(api.fetchPhaseFiles).mockResolvedValue({ files: null, measuredAt: '', live: true, reason: 'worktree gone' });
+    render(<PhaseForecastTab taskId={1} phase={phase()} />);
+    expect(await screen.findByText(/not measured/i)).toBeTruthy();
+    expect(screen.getByText(/worktree gone/)).toBeTruthy();
+  });
 });
