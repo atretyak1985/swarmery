@@ -3299,6 +3299,11 @@ func cmdServe(args []string) error {
 		})
 	}
 
+	// The mirrors of the default branch merged specs plans are read from
+	// (planstate): one fetch-and-move per project at start, off the boot path.
+	// A no-op while SWARMERY_PLAN_BRANCH_MODE is off.
+	go proflabel.Run(ctx, "planmirrors", newPlanPRPoller(db).RefreshAll)
+
 	// Planner statistics (store.Optimize): without sqlite_stat1 SQLite guesses
 	// between indexes and has picked ones that held the single connection for
 	// seconds per query. Best-effort, and off the boot path — see

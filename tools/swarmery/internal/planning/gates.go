@@ -127,22 +127,40 @@ func (s *Service) moveStage(row *wizardRow, status string, stage Stage, errLost 
 // resume path as Refine. Approving phases — the last stage — finishes the
 // wizard (done) with no planner turn: text is "".
 func (s *Service) ApproveStage(projectID int64) (text, sessionUUID string, err error) {
+	a, err := s.ApproveStageWith(projectID)
+	return a.Text, a.SessionUUID, err
+}
+
+// StageApproval is what approving a stage did. Done is the event the plan
+// state code (internal/planstate, through the api's approve handler) waits for:
+// the last stage — phases — was approved, the wizard is done, and PlanDir is
+// the plan it approved, now ready to be sent for review.
+type StageApproval struct {
+	Text        string // the next stage's message; "" when Done
+	SessionUUID string
+	Done        bool
+	PlanDir     string // the approved plan's dir when Done
+}
+
+// ApproveStageWith is ApproveStage reporting whether the approval finished the
+// wizard, and with which plan dir.
+func (s *Service) ApproveStageWith(projectID int64) (StageApproval, error) {
 	row, err := s.admitReview(projectID)
 	if err != nil {
-		return "", "", err
+		return StageApproval{}, err
 	}
 	next, ok := Stage(row.stage).Next()
 	if !ok {
 		if err := s.moveStage(row, StatusDone, Stage(row.stage), ErrNotInReview); err != nil {
-			return "", "", err
+			return StageApproval{}, err
 		}
 		log.Printf("planning: wizard uuid=%s done — staged plan at %q approved", row.uuid, row.planDir.String)
-		return "", row.uuid, nil
+		return StageApproval{SessionUUID: row.uuid, Done: true, PlanDir: row.planDir.String}, nil
 	}
 	if err := s.moveStage(row, StatusProceeding, next, ErrNotInReview); err != nil {
-		return "", "", err
+		return StageApproval{}, err
 	}
-	return s.stageMessage(row, next), row.uuid, nil
+	return StageApproval{Text: s.stageMessage(row, next), SessionUUID: row.uuid}, nil
 }
 
 // stageMessage is the instruction that starts stage for the wizard in row: a
