@@ -119,8 +119,10 @@ export function ProjectSwitcher({
           className={`h-[7px] w-[7px] shrink-0 rounded-full ${allProjects ? 'bg-ink-dim' : ''}`}
           style={allProjects ? undefined : { backgroundColor: colorFor(current?.slug ?? currentSlug) }}
         />
-        <span className="min-w-0 truncate font-mono text-[13px] leading-[normal] font-bold tracking-[-0.02em] text-ink transition-colors group-hover:text-brand group-aria-expanded:text-brand">
-          {label}
+        {/* The rail's title: larger than a row, and it starts with a capital
+            whatever case the project's slug is written in. */}
+        <span className="min-w-0 truncate font-mono text-[16px] leading-[normal] font-bold tracking-[-0.02em] text-ink transition-colors group-hover:text-brand group-aria-expanded:text-brand">
+          {label.charAt(0).toUpperCase() + label.slice(1)}
         </span>
       </button>
       {open && (
