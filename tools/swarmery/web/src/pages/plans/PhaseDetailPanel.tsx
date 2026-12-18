@@ -436,7 +436,10 @@ export function PhaseDetailPanel({
             onTab('runs');
           }}
           onDocChanged={onDocChanged}
-          onDocPatched={(content) => setDoc(content)}
+          onDocPatched={(content) => {
+            setDoc(content);
+            onDocChanged();
+          }}
         />
       ) : (
         <PhaseOverviewTab
