@@ -232,7 +232,9 @@ func planDirOr(fallback string, candidates ...string) string {
 
 // gitEnv keeps git from prompting (nobody watches a daemon's terminal).
 func gitEnv() []string {
-	return append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	// Optional locks off: the reads here run in the operator's checkout, and a
+	// killed read must never strand an index.lock there.
+	return append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
 }
 
 // git runs one git command in dir and returns its stdout.
