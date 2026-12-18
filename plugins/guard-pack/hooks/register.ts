@@ -52,6 +52,8 @@ export const register: Register = (on, rawOptions) => {
       const root = (await settle($.session.root())) ?? cwd
       const home = await settle($.env.get('HOME'))
       const tmpdir = await settle($.env.get('TMPDIR'))
+      // The name is spelled out here, not taken from roots.ts's constant: the
+      // engine lists the variables a module reads from the literal at the call.
       const workspaceRoot = await settle($.env.get('AGENT_WORKSPACE_ROOT'))
       const agentProject = await settle($.env.get('AGENT_PROJECT'))
       const serviceRoot = await settle($.env.get('SWARMERY_SERVICE_ROOT'))

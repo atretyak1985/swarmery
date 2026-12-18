@@ -1,6 +1,7 @@
 package phaserun
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -55,6 +56,78 @@ func TestEffectiveVerifyBase_IgnoresASideHoldingOwnWork(t *testing.T) {
 
 	if got := gitService(r).effectiveVerifyBase(r.dir, start, "swarm/phase-1"); got != start {
 		t.Fatalf("base = %s, want start %s", got, start)
+	}
+}
+
+// The source-tree phase 4 shape: the run was cut from a base that lacked a
+// dependency landed minutes earlier, and the executor fast-forwarded onto the
+// moved base before its first commit. No merge commit exists, and the base
+// still has to move — otherwise the dependency's commit reads as the run's own
+// first one.
+func TestEffectiveVerifyBase_MovesPastAFastForwardedBase(t *testing.T) {
+	r := newTempRepo(t)
+	stale := r.tip("main")
+	r.run("branch", "swarm/phase-1", "main")
+	r.commit("dependency landed 1")
+	moved := r.commit("dependency landed 2")
+	r.run("checkout", "-q", "swarm/phase-1")
+	r.run("merge", "-q", "--ff-only", "main")
+	first := r.commit("phase tests")
+	r.commit("phase code")
+	r.run("checkout", "-q", "main")
+	r.commit("unrelated work landed later")
+
+	got := gitService(r).effectiveVerifyBase(r.dir, stale, "swarm/phase-1")
+	if got != moved {
+		t.Fatalf("base = %s, want the fast-forwarded main %s (stale %s)", got, moved, stale)
+	}
+	own := strings.Fields(r.run("rev-list", "--reverse", got+"..swarm/phase-1"))
+	if len(own) != 2 || own[0] != first {
+		t.Errorf("commits after the moved base = %v, want the phase's 2 starting at %s", own, first)
+	}
+}
+
+// The same answer from inside a worktree of the run branch, which is where the
+// verifier and the review ask: HEAD there is the run branch, not the base line.
+func TestEffectiveVerifyBase_FastForwardSeenFromTheRunWorktree(t *testing.T) {
+	r := newTempRepo(t)
+	stale := r.tip("main")
+	r.run("branch", "swarm/phase-1", "main")
+	moved := r.commit("dependency landed")
+	wt := filepath.Join(t.TempDir(), "wt")
+	r.run("worktree", "add", "-q", wt, "swarm/phase-1")
+	r.runIn(wt, "merge", "-q", "--ff-only", "main")
+	r.commitIn(wt, "phase tests")
+
+	if got := gitService(r).effectiveVerifyBase(wt, stale, "swarm/phase-1"); got != moved {
+		t.Fatalf("base = %s, want the fast-forwarded main %s", got, moved)
+	}
+}
+
+// A base line that holds the whole branch says the work landed; it is not a
+// start point, and moving onto it would leave nothing to grade.
+func TestEffectiveVerifyBase_LandedBranchKeepsStart(t *testing.T) {
+	r := newTempRepo(t)
+	start := r.tip("main")
+	r.branch("swarm/phase-1", "main", 2)
+	r.run("merge", "-q", "--no-ff", "--no-edit", "swarm/phase-1")
+	r.commit("later work")
+
+	if got := gitService(r).effectiveVerifyBase(r.dir, start, "swarm/phase-1"); got != start {
+		t.Fatalf("base = %s, want start %s", got, start)
+	}
+}
+
+// A stacked run starts at a dependency tip the base line does not hold. The
+// base line moving on must not pull the base back off the dependency.
+func TestEffectiveVerifyBase_StackedStartStaysOnTheDependency(t *testing.T) {
+	r := newTempRepo(t)
+	dep := r.branch("swarm/phase-0", "main", 2)
+	r.branch("swarm/phase-1", "swarm/phase-0", 2)
+	r.commit("base line moves on")
+
+	if got := gitService(r).effectiveVerifyBase(r.dir, dep, "swarm/phase-1"); got != dep {
+		t.Fatalf("base = %s, want the dependency tip %s", got, dep)
 	}
 }
 

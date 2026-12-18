@@ -175,6 +175,8 @@ beforeEach(() => {
   sessions = [run(1, 'first run', '2026-12-04T10:00:00Z'), run(2, 'second run', '2026-12-04T11:00:00Z')];
   Element.prototype.scrollIntoView = vi.fn();
   localStorage.clear();
+  // The phase header opens folded; these claims read its unfolded numbers.
+  localStorage.setItem('swarmery.phaseHeaderCollapsed', '0');
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) => {

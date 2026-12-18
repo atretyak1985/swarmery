@@ -89,23 +89,23 @@ func TestBuildRevisePrompt(t *testing.T) {
 	p := BuildRevisePrompt(in)
 
 	for _, must := range []string{
-		"never call the AskUserQuestion tool",                // shared PHASE A protocol
-		"PHASE B — STAGE THE REVISION",                       // revise-specific PHASE B
-		in.PlanDir,                                           // the plan being revised
-		in.ScratchDir,                                        // where to write proposals
-		"MUST NOT be changed, renamed, or deleted",           // done-doc immutability rule
-		"- phase-1-a.md",                                     // …with the concrete list
-		"- phase-2-b.md",                                     //
+		"never call the AskUserQuestion tool",      // shared PHASE A protocol
+		"PHASE B — STAGE THE REVISION",             // revise-specific PHASE B
+		in.PlanDir,                                 // the plan being revised
+		in.ScratchDir,                              // where to write proposals
+		"MUST NOT be changed, renamed, or deleted", // done-doc immutability rule
+		"- phase-1-a.md",                           // …with the concrete list
+		"- phase-2-b.md",                           //
 		"`## Completion Report` section as the LAST section", // stub requirement
-		"revision.json",                                      // manifest contract
-		`"action":"rename","renameFrom"`,                     // rename shape
-		"create | update | rename | delete",                  // closed action set
-		"REVISION STAGED: " + in.ScratchDir,                  // completion sentinel
-		"phase 3 failed against the real API",                // operator's reason
-		"My Task Plan",                                       // plan title
-		"--- phase-3-c.md ---",                               // seed doc header
-		"## Completion Report",                               // seed doc content travels whole
-		"| 1 | `phase-1-a.md` | 3/3 | done | completed",      // evidence table
+		"revision.json",                                 // manifest contract
+		`"action":"rename","renameFrom"`,                // rename shape
+		"create | update | rename | delete",             // closed action set
+		"REVISION STAGED: " + in.ScratchDir,             // completion sentinel
+		"phase 3 failed against the real API",           // operator's reason
+		"My Task Plan",                                  // plan title
+		"--- phase-3-c.md ---",                          // seed doc header
+		"## Completion Report",                          // seed doc content travels whole
+		"| 1 | `phase-1-a.md` | 3/3 | done | completed", // evidence table
 	} {
 		if !strings.Contains(p, must) {
 			t.Errorf("revise prompt missing %q", must)

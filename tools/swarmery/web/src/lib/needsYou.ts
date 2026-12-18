@@ -61,6 +61,7 @@ const PHASE_REASONS: Partial<Record<PhaseStateCode, MessageDescriptor>> = {
 export function phaseReason(item: NeedsYouItem): string {
   if (item.kind !== 'phase') return '';
   const code = item.state?.blocker.code;
+  if (code === 'pr-open' && item.state?.next?.id === 'return-ci') return i18n._(msg`The PR's checks failed — return it to the agent`);
   const reason = code === undefined ? undefined : PHASE_REASONS[code];
   return reason === undefined ? i18n._(msg`Waits on you in the phase`) : i18n._(reason);
 }

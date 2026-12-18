@@ -19,6 +19,15 @@ package phaserun
 //     looked dead. restoreRunBranch recreates the local branch from the remote
 //     copy — a pure ref creation, nothing is overwritten.
 //
+//   - The run branch was FAST-FORWARDED onto a moved base. The run was cut from
+//     a base that lacked a dependency landed on the remote minutes earlier; the
+//     executor fetched and ran `git merge --ff-only` before its first commit. A
+//     fast-forward leaves no merge commit, so the dependency's squash commit
+//     reads as the run's own first commit: the test-first check failed a run
+//     whose real first commit held only tests, and the review diff carried the
+//     dependency's files. fastForwardedBase moves the base to where the branch
+//     leaves the base line.
+//
 //   - Neither copy survives. A host that squash-merges and deletes the PR's head
 //     branch leaves no remote copy, and the squash commit is not the run's
 //     history (the red commit the test-first check reads is not on it). So
@@ -33,20 +42,34 @@ import (
 )
 
 // effectiveVerifyBase returns the diff base a verifier should grade branch
-// against: start itself, unless the branch's first-parent history (since start)
-// contains a two-parent merge whose merged-in side
+// against: start itself, unless the run branch took in a newer commit of the
+// same base line after it was cut — by a merge (mergedInBase) or by a
+// fast-forward or rebase (fastForwardedBase). Every git failure and every
+// unparsable answer falls back to start: an unmeasurable history is no reason
+// to move the base, and start is what the verifier used before this existed.
+func (s *Service) effectiveVerifyBase(dir, start, branch string) string {
+	if s.Git == nil || dir == "" || start == "" || branch == "" {
+		return start
+	}
+	// One read decides whether there is a history to measure at all: a branch
+	// that does not resolve costs this single call and keeps start.
+	out, err := s.Git.Run(dir, "rev-parse", "--verify", "--quiet", branch+"^{commit}")
+	tip := strings.TrimSpace(out)
+	if err != nil || tip == "" {
+		return start
+	}
+	return s.fastForwardedBase(dir, s.mergedInBase(dir, start, branch), branch, tip)
+}
+
+// mergedInBase returns start, unless the branch's first-parent history (since
+// start) contains a two-parent merge whose merged-in side
 //
 //   - descends from start (it is the same base line, moved forward), and
 //   - holds none of the branch's own first-parent commits (it is the base the
 //     work was merged ONTO, not a side branch of the phase's own work).
 //
-// The newest such merged-in commit wins. Every git failure and every unparsable
-// answer falls back to start: an unmeasurable history is no reason to move the
-// base, and start is what the verifier used before this existed.
-func (s *Service) effectiveVerifyBase(dir, start, branch string) string {
-	if s.Git == nil || dir == "" || start == "" || branch == "" {
-		return start
-	}
+// The newest such merged-in commit wins.
+func (s *Service) mergedInBase(dir, start, branch string) string {
 	rng := start + ".." + branch
 	merges, err := s.Git.Run(dir, "rev-list", "--first-parent", "--merges", "--parents", rng)
 	if err != nil {
@@ -75,6 +98,61 @@ func (s *Service) effectiveVerifyBase(dir, start, branch string) string {
 		return c
 	}
 	return start
+}
+
+// fastForwardedBase moves base forward to the commit where branch leaves the
+// base line, when that commit is newer than base. It covers what mergedInBase
+// cannot see: a branch fast-forwarded (or rebased) onto a base that moved after
+// the run was cut has no merge commit, and base..branch then holds the base
+// line's commits ahead of the phase's own.
+//
+// A base-line ref moves the base only when its merge base with the branch
+//
+//   - descends from base (the same line, further on — a stacked run's start is
+//     a dependency tip the base line does not hold, and stays put), and
+//   - is not the branch tip (a base line holding the whole branch says the work
+//     landed, not where it started).
+func (s *Service) fastForwardedBase(dir, base, branch, tip string) string {
+	for _, ref := range s.baseLineRefs(dir, branch) {
+		out, err := s.Git.Run(dir, "merge-base", ref, branch)
+		fork := strings.TrimSpace(out)
+		if err != nil || fork == "" || fork == base || fork == tip {
+			continue
+		}
+		if _, err := s.Git.Run(dir, "merge-base", "--is-ancestor", base, fork); err != nil {
+			continue
+		}
+		base = fork
+	}
+	return base
+}
+
+// baseLineRefs names the line the repository's work lands on, as seen from dir
+// (the repo or any worktree of it): the branch the main checkout is on, then
+// that branch's upstream when it has one. Empty when the main checkout is
+// detached or sits on the run branch itself, and on any git failure.
+func (s *Service) baseLineRefs(dir, branch string) []string {
+	out, err := s.Git.Run(dir, "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil
+	}
+	// The first record is the main checkout; records are separated by a blank line.
+	first, _, _ := strings.Cut(strings.TrimLeft(out, "\n"), "\n\n")
+	local := ""
+	for _, line := range strings.Split(first, "\n") {
+		if name, ok := strings.CutPrefix(strings.TrimSpace(line), "branch refs/heads/"); ok {
+			local = name
+		}
+	}
+	if local == "" || local == branch || strings.HasPrefix(local, "-") {
+		return nil
+	}
+	refs := []string{"refs/heads/" + local}
+	up, err := s.Git.Run(dir, "rev-parse", "--verify", "--quiet", "--symbolic-full-name", local+"@{upstream}")
+	if up = strings.TrimSpace(up); err == nil && strings.HasPrefix(up, "refs/") {
+		refs = append(refs, up)
+	}
+	return refs
 }
 
 // ownCommitCount counts the non-merge first-parent commits in rng.

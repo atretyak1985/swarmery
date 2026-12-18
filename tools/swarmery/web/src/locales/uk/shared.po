@@ -5049,6 +5049,10 @@ msgstr "Плейбук задає етапи й режим дозволів, з 
 msgid "The PR is open — merge it"
 msgstr "PR відкрито — злийте його"
 
+#: src/lib/needsYou.ts
+msgid "The PR's checks failed — return it to the agent"
+msgstr "Перевірки PR впали — поверніть агентові"
+
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "the preset changes these values:"
 msgstr "пресет змінить ці значення:"

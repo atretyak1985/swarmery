@@ -5049,6 +5049,10 @@ msgstr "The playbook sets the stages and the permission mode the run spawns unde
 msgid "The PR is open — merge it"
 msgstr "The PR is open — merge it"
 
+#: src/lib/needsYou.ts
+msgid "The PR's checks failed — return it to the agent"
+msgstr "The PR's checks failed — return it to the agent"
+
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "the preset changes these values:"
 msgstr "the preset changes these values:"

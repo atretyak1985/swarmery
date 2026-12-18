@@ -52,6 +52,10 @@ var (
 	ErrNoDoc = errors.New("plan README is unreadable")
 	// ErrNoPath: the project has no filesystem path to run in (409).
 	ErrNoPath = errors.New("project has no known path to run in")
+	// ErrBadRunArg: StartOptions.Model or Effort is not a plain token (400).
+	ErrBadRunArg = errors.New("model and effort must be plain tokens")
+	// ErrPhaseNotFound: StartOptions.OnlyPhaseID names no phase of this plan (404).
+	ErrPhaseNotFound = errors.New("phase not found in this plan")
 	// ErrComplete: every phase is already done — nothing to run (409).
 	ErrComplete = errors.New("every phase of this plan is already done")
 	// ErrNoRepoRoot: the project has a path, but neither it nor anything the plan
@@ -340,9 +344,46 @@ func (s *Service) runRoot(info planInfo) (string, error) {
 // own goroutine owns exit stamping, worktree removal (branch kept), and slot
 // release.
 func (s *Service) Start(taskID int64, agent, mode string) (sessionUUID string, err error) {
+	return s.StartWith(taskID, agent, mode, StartOptions{})
+}
+
+// StartOptions narrows a plan run.
+type StartOptions struct {
+	// OnlyPhaseID, when set, makes the run an orchestration of that ONE phase:
+	// the controller starts it, watches it, answers its decisions when the plan's
+	// autopilot is on, lands it, and ends — it starts no other phase. The mode is
+	// forced to orchestrate. 0 runs the whole plan.
+	OnlyPhaseID int64
+	// Model and Effort are what the controller is told to start that phase with
+	// (the phase-run endpoint's own body); "" leaves each to the phase doc.
+	Model, Effort string
+}
+
+// StartWith is Start with options (see StartOptions).
+func (s *Service) StartWith(taskID int64, agent, mode string, opts StartOptions) (sessionUUID string, err error) {
 	info, err := s.loadPlan(taskID)
 	if err != nil {
 		return "", err
+	}
+	for _, v := range []string{strings.TrimSpace(opts.Model), strings.TrimSpace(opts.Effort)} {
+		if v != "" && !SafeRunArg(v) {
+			return "", ErrBadRunArg
+		}
+	}
+	var only *Phase
+	if opts.OnlyPhaseID != 0 {
+		for i := range info.Phases {
+			if info.Phases[i].ID == opts.OnlyPhaseID {
+				only = &info.Phases[i]
+			}
+		}
+		if only == nil {
+			return "", ErrPhaseNotFound
+		}
+		if only.complete() {
+			return "", ErrComplete
+		}
+		mode = string(ModeOrchestrate)
 	}
 	if info.Archived || info.Status == "paused" {
 		return "", ErrNotActive
@@ -553,6 +594,10 @@ func (s *Service) Start(taskID int64, agent, mode string) (sessionUUID string, e
 		if s.autopilotOn(taskID) {
 			log.Printf("planrun: plan=%d runs on autopilot", taskID)
 			prompt += AutopilotNote(taskID, s.swarmeryBin())
+		}
+		if only != nil {
+			log.Printf("planrun: plan=%d orchestrates phase %d (id %d) only", taskID, only.Seq, only.ID)
+			prompt += OnlyPhaseNote(taskID, *only, s.swarmeryBin(), opts.Model, opts.Effort)
 		}
 	} else {
 		prompt = BuildPromptIn(info.PlanDir, string(readme), info.Phases, runMode, info.RepoRoot, info.ProjectPath, acq.Path, budget)

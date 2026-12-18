@@ -49,6 +49,7 @@ import { useLiveUpdates } from '../lib/ws';
 import { useProjectWorkspace } from '../workspace/ProjectContext';
 import { carryReports } from './plans/carryReports';
 import { EpicDetail } from './plans/EpicDetail';
+import { PhaseRunModal } from './plans/PhaseRunModal';
 import { PHASE_RUN_EFFORT_KEY, PHASE_RUN_MODEL_KEY, type PhaseRunEffort, type PhaseRunModel, readStoredPhaseRunEffort, readStoredPhaseRunModel } from './plans/PhaseRunPickers';
 import { PlanList } from './plans/PlanList';
 import { canonicalPlansTarget, FILTER_LABEL, planFilterOf, plansTitle, revisionNotFound, staleNotice, type DetailSel, type DetailTarget, type EpicFilter } from './plans/plansTarget';
@@ -468,6 +469,25 @@ export function Plans(): JSX.Element {
     },
     [reload, failRunMsg],
   );
+  // Starting a phase asks how first (PhaseRunModal): on autopilot — an
+  // orchestration of that one phase — or plainly.
+  const [phaseAsk, setPhaseAsk] = useState<{ taskId: number; phaseId: number; name: string } | null>(null);
+  const startPhaseAutopilot = useCallback(
+    (taskId: number, phaseId: number): void => {
+      setRunBusy(phaseId);
+      setRunMsg(null);
+      runEpicPlan(taskId, {
+        mode: 'autopilot',
+        phaseId,
+        ...(phaseRunModel === 'default' ? {} : { model: phaseRunModel }),
+        ...(phaseRunEffort === 'default' ? {} : { effort: phaseRunEffort }),
+      })
+        .then(() => reload())
+        .catch(failRunMsg(taskId))
+        .finally(() => setRunBusy(null));
+    },
+    [reload, failRunMsg, phaseRunModel, phaseRunEffort],
+  );
   const cancelPlanRun = useCallback(
     (taskId: number): void => {
       setPlanRunBusy(true);
@@ -626,7 +646,16 @@ export function Plans(): JSX.Element {
               runMsg={runMsg !== null && runMsg.taskId === activeEpic.taskId ? runMsg.text : null}
               runBranches={runMsg !== null && runMsg.taskId === activeEpic.taskId ? runMsg.branches : []}
               onForceRun={forceRunFor(activeEpic.taskId)}
-              onRun={(phaseId) => startRun(activeEpic.taskId, phaseId)}
+              onRun={(phaseId) => {
+                // A plan run in flight already drives the phases: its orchestrator
+                // answers for them, so the phase starts as it always did.
+                if (activeEpic.planRun?.runState === 'running') {
+                  startRun(activeEpic.taskId, phaseId);
+                  return;
+                }
+                const name = activeEpic.phases.find((p) => p.id === phaseId)?.name ?? '';
+                setPhaseAsk({ taskId: activeEpic.taskId, phaseId, name });
+              }}
               onCancelRun={(phaseId) => cancelRun(activeEpic.taskId, phaseId)}
               reverify={reverify}
               onReverify={(phaseId) => reverify.start(activeEpic.taskId, phaseId)}
@@ -651,6 +680,18 @@ export function Plans(): JSX.Element {
       {/* The plan run refused to start because its branch still holds commits.
           Not an error strip: the user has to choose between merging that work and
           destroying it, and the modal is where both choices live. */}
+      {phaseAsk !== null && (
+        <PhaseRunModal
+          phaseName={phaseAsk.name}
+          onClose={() => setPhaseAsk(null)}
+          onRun={(how) => {
+            const { taskId, phaseId } = phaseAsk;
+            setPhaseAsk(null);
+            if (how === 'autopilot') startPhaseAutopilot(taskId, phaseId);
+            else startRun(taskId, phaseId);
+          }}
+        />
+      )}
       {planDirty !== null && (
         <PlanBranchDirtyModal
           taskId={planDirty.taskId}

@@ -1338,3 +1338,44 @@ func TestResolveBase_GoneUpstreamWithLocalWorkKeepsLocalTip(t *testing.T) {
 		t.Fatalf("err = %v, want a DepsUnmergedError measured against feat", err)
 	}
 }
+
+// A dependency merged on the forge after the last fetch is not in the
+// remote-tracking ref yet. The refresh brings it in, and base resolution then
+// starts the run on it instead of on the stale base.
+func TestRefreshUpstream_BringsInWorkLandedSinceTheLastFetch(t *testing.T) {
+	forge := newTempRepo(t)
+	clone := filepath.Join(t.TempDir(), "clone")
+	forge.run("clone", "-q", forge.dir, clone)
+	landed := forge.commit("dependency landed on the forge")
+
+	git := worktree.ExecGit{}
+	before, err := resolveBase(git, clone, nil)
+	if err != nil {
+		t.Fatalf("resolveBase before the refresh: %v", err)
+	}
+	if before.BaseTip == landed {
+		t.Fatalf("the clone already holds %s before any fetch", landed)
+	}
+
+	(&Service{Git: git}).refreshUpstream(clone)
+
+	after, err := resolveBase(git, clone, nil)
+	if err != nil {
+		t.Fatalf("resolveBase after the refresh: %v", err)
+	}
+	if after.BaseTip != landed || after.StartRef != landed {
+		t.Fatalf("base tip = %s, start ref = %s; want both the landed commit %s", after.BaseTip, after.StartRef, landed)
+	}
+}
+
+// No upstream is the common local-only repository: nothing to fetch, nothing to
+// fail, and base resolution keeps the checked-out branch's tip.
+func TestRefreshUpstream_NoUpstreamIsANoOp(t *testing.T) {
+	r := newTempRepo(t)
+	tip := r.tip("main")
+	(&Service{Git: r.git}).refreshUpstream(r.dir)
+	(&Service{}).refreshUpstream(r.dir)
+	if got := r.tip("main"); got != tip {
+		t.Fatalf("main moved %s -> %s", tip, got)
+	}
+}

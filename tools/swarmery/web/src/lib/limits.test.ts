@@ -58,6 +58,17 @@ describe('accountLimit', () => {
     expect(limit.session).toBeNull();
   });
 
+  it('keeps the last reading a failed request still carries', () => {
+    const limit = accountLimit(account('a', [win('session', 4), win('weekly', 14)], { status: 'error', error: 'HTTP 429 — showing the reading from 6m ago' }));
+    expect(limit.state).toBe('active');
+    expect(limit.session?.percentUsed).toBe(4);
+    expect(limit.stale).toBe('HTTP 429 — showing the reading from 6m ago');
+  });
+
+  it('marks a current reading as not stale', () => {
+    expect(accountLimit(account('a', [win('session', 4)])).stale).toBeNull();
+  });
+
   it('ignores an estimate card', () => {
     const estimate = { account: 'a', name: 'Estimate', source: 'estimate', status: 'ok', windows: [win('session', 5)] };
     expect(accountLimit({ account: 'a', providers: [estimate as UsageProvider] }).state).toBe('unavailable');

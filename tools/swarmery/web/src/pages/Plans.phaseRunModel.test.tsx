@@ -22,6 +22,7 @@
 // checking, so NOTHING type-checks this file — treat its types as documentation.
 
 import { cleanup, fireEvent, render, screen, waitFor } from '../test/render';
+import { confirmPlainRun } from '../test/phaseRun';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Epic, EpicPhase } from '../api/types';
@@ -219,6 +220,7 @@ describe('phase run model picker', () => {
     await mountPlans();
     fireEvent.change(picker(), { target: { value: 'sonnet' } });
     fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+    confirmPlainRun();
 
     await waitFor(() => {
       expect(runCall()).toBeDefined();
@@ -237,6 +239,7 @@ describe('phase run model picker', () => {
     await mountPlans();
     expect(picker().value).toBe('default');
     fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+    confirmPlainRun();
 
     await waitFor(() => {
       expect(runCall()).toBeDefined();
@@ -252,6 +255,7 @@ describe('phase run model picker', () => {
     await mountPlans();
     fireEvent.change(picker(), { target: { value: 'opus' } });
     fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+    confirmPlainRun();
     await waitFor(() => {
       expect(runCall()).toBeDefined();
     });
@@ -275,6 +279,7 @@ describe('phase run model picker', () => {
     expect(picker().value).toBe('default');
     fireEvent.change(picker(), { target: { value: 'fable' } });
     fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+    confirmPlainRun();
 
     await waitFor(() => {
       expect(runCall()).toBeDefined();
@@ -386,6 +391,7 @@ describe('a blocked phase nothing has changed for', () => {
     runReplies = [blocked];
     await mountPlans();
     fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+    confirmPlainRun();
 
     const anyway = await screen.findByRole('button', { name: 'Run anyway' });
     expect(screen.getByText(/has been blocked since/)).toBeTruthy();
@@ -406,6 +412,7 @@ describe('a blocked phase nothing has changed for', () => {
     const [segment] = screen.getAllByRole('link', { name: /^phase \d/ });
     fireEvent.click(segment as HTMLElement);
     fireEvent.click(await screen.findByRole('button', { name: '▶ run this phase now' }));
+    confirmPlainRun();
     await screen.findByRole('button', { name: 'Run anyway' });
     expect(screen.getByTestId('run-error').className).toContain('mb-[18px]');
   });
@@ -416,6 +423,7 @@ describe('a blocked phase nothing has changed for', () => {
     await mountPlans();
     fireEvent.change(picker(), { target: { value: 'sonnet' } });
     fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+    confirmPlainRun();
     fireEvent.click(await screen.findByRole('button', { name: 'Run anyway' }));
 
     await waitFor(() => {
@@ -435,6 +443,7 @@ describe('a blocked phase nothing has changed for', () => {
     ];
     await mountPlans();
     fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+    confirmPlainRun();
 
     await screen.findByText('phase dependencies unmet');
     expect(screen.queryByRole('button', { name: 'Run anyway' })).toBeNull();

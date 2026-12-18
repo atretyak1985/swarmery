@@ -190,6 +190,12 @@ describe('phase items', () => {
     expect(phaseAnswerableHere(item({ kind: 'approval' }))).toBe(false);
   });
 
+  it('say the PR checks failed when the action is return-ci, not "merge it"', () => {
+    const red = phaseItem('pr-open', { state: { ...state('pr-open'), blocker: { code: 'pr-open', params: { ci: 'failure' } }, next: { id: 'return-ci', enabled: true } } });
+    expect(phaseReason(red)).toBe("The PR's checks failed — return it to the agent");
+    expect(phaseReason(phaseItem('pr-open'))).toBe('The PR is open — merge it');
+  });
+
   it('keep red for a phase an open decision holds alone', () => {
     const codes: PhaseStateCode[] = ['decision-open', 'verify-failed', 'pr-open', 'manual-open'];
     expect(codes.filter((c) => phaseHeldByDecision(phaseItem(c)))).toEqual(['decision-open']);

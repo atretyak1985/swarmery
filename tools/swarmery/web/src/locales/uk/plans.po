@@ -490,6 +490,7 @@ msgstr "▶ повторити план"
 msgid "▶ run"
 msgstr "▶ запустити"
 
+#: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
 msgid "▶ Run"
 msgstr "▶ Запустити"
@@ -692,6 +693,10 @@ msgstr "дуже велика"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "an extra-small"
 msgstr "дуже мала"
+
+#: src/pages/plans/PhaseRunModal.tsx
+msgid "an orchestrator starts the phase, answers the stops it may answer, and opens the change request — it never widens a guard, waives a gate, deletes or merges"
+msgstr "оркестратор запускає фазу, сам відповідає на зупинки, на які має право, і відкриває запит на злиття — він ніколи не розширює guard, не знімає перевірку, не видаляє й не зливає"
 
 #: src/pages/plans/forecastStoryModel.ts
 msgid "an unmeasured time"
@@ -899,6 +904,7 @@ msgstr "авто"
 msgid "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 msgstr "автоматичні критерії перевіряє верифікатор · [MANUAL] позначаєте лише ви · [LAND] закривається під час злиття"
 
+#: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
 msgid "autopilot"
 msgstr "автопілот"
@@ -996,6 +1002,7 @@ msgstr "від {decidedBy}"
 #: src/pages/Board.tsx
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseReopens.tsx
+#: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
 msgid "cancel"
 msgstr "скасувати"
@@ -1152,6 +1159,10 @@ msgstr "закривається push / PR / злиттям — відмічає
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Closing…"
 msgstr "Закриваємо…"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "collapse phase header"
+msgstr "згорнути хідер фази"
 
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "collapse plan files · \\"
@@ -1647,6 +1658,10 @@ msgstr "запис виконання"
 msgid "executor"
 msgstr "виконавець"
 
+#: src/pages/plans/PhasePanel.tsx
+msgid "expand phase header"
+msgstr "розгорнути хідер фази"
+
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "expand plan files · \\"
 msgstr "розгорнути файли плану · \\"
@@ -1759,6 +1774,10 @@ msgstr "можна виправити — наступний запуск на �
 #: src/pages/plans/graderInputs.ts
 msgid "Focus hint"
 msgstr "Підказка фокусу"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "fold the header down to its name and tabs"
+msgstr "згорнути хідер до назви та вкладок"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "fold the header down to its title and phase bar"
@@ -1901,6 +1920,10 @@ msgstr "наскільки глибоко думає кожен «Запусти
 #: src/pages/PlanningMode.tsx
 msgid "how hard the planning interview thinks, on every turn of this wizard — the first spawn and each resume. Leave it on the default to let the daemon's knob and the planner's pinned default decide. Note that NO effort is not the cheap end — an unpinned claude run thinks at xhigh, the deepest setting."
 msgstr "наскільки глибоко думає інтерв’ю планування на кожному ході цього майстра — при першому запуску й кожному відновленні. Лишіть типове значення, щоб вирішували налаштування демона й закріплений типовий рівень планувальника. Зауважте: БЕЗ effort — це не найдешевший варіант: незакріплений запуск claude думає на xhigh, найглибшому рівні."
+
+#: src/pages/plans/PhaseRunModal.tsx
+msgid "How should this phase run?"
+msgstr "Як запустити цю фазу?"
 
 #: src/pages/plans/DecisionTable.tsx
 msgid "id"
@@ -2902,6 +2925,10 @@ msgstr "оберіть одне"
 msgid "Places where the agent changed the plan"
 msgstr "Місця, де агент відступив від плану"
 
+#: src/pages/plans/PhaseRunModal.tsx
+msgid "plain run"
+msgstr "звичайний запуск"
+
 #: src/pages/plans/PhasePanel.tsx
 msgid "Plain words"
 msgstr "Простими словами"
@@ -3578,6 +3605,10 @@ msgstr "запустити зараз"
 msgid "Run now"
 msgstr "Запустити зараз"
 
+#: src/pages/plans/PhaseRunModal.tsx
+msgid "run phase"
+msgstr "запуск фази"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "Run phase"
 msgstr "Запустити фазу"
@@ -3774,6 +3805,10 @@ msgstr "показати мету, легенду та деталі запуск
 #: src/pages/plans/ForecastStory.tsx
 msgid "show the score breakdown"
 msgstr "показати розбивку оцінки"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "show the state and the numbers"
+msgstr "показати стан і числа"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "show this phase's runs"
@@ -4119,6 +4154,16 @@ msgstr "текст"
 msgid "The {0} was closed without merging"
 msgstr "{0} закрито без злиття"
 
+#. placeholder {0}: t2.changeShort
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "the {0}'s checks failed"
+msgstr "перевірки {0} впали"
+
+#. placeholder {0}: terms.change
+#: src/pages/plans/phaseStateCopy.ts
+msgid "The {0}'s checks failed"
+msgstr "Перевірки {0} впали"
+
 #: src/pages/plans/StalledBadge.tsx
 msgid "The {stage} of this phase has stopped working. Notification only — nothing was restarted."
 msgstr "Етап «{stage}» цієї фази перестав працювати. Лише сповіщення — нічого не перезапущено."
@@ -4290,6 +4335,10 @@ msgstr "Фаза виконується — позначте цей крок, к
 #: src/pages/plans/LandFailure.tsx
 msgid "The phase is still running — land it once the run has finished."
 msgstr "Фаза ще виконується — здайте її, коли запуск завершиться."
+
+#: src/pages/plans/PhaseRunModal.tsx
+msgid "the phase runs on its own and waits for you at every stop"
+msgstr "фаза виконується сама й на кожній зупинці чекає на вас"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "the phase waits on your answer"

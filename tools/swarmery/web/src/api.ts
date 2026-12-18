@@ -133,6 +133,7 @@ import type {
   ToolsResponse,
   LinkBulkPromptResult,
   LinkCommandQueued,
+  LinkControlEnabled,
   LinkMessageQueued,
   SwarmClaims,
   SwarmMessage,
@@ -2292,6 +2293,18 @@ export function sendLinkPrompt(id: number, text: string, asUser: boolean): Promi
 }
 
 /**
+ * POST /api/sessions/{id}/link/enable-control — turn swarmery-link's `control`
+ * option on in the user settings of the session's account. Sessions started
+ * afterwards take messages from the dashboard; a running one keeps its options.
+ */
+export async function enableLinkControl(id: number): Promise<LinkControlEnabled> {
+  if (MOCK) return { account: 'default', settingsFile: '~/.claude/settings.json', changed: true };
+  const res = await apiFetch(`/api/sessions/${String(id)}/link/enable-control`, { method: 'POST' });
+  if (!res.ok) throw new Error(await errText(res));
+  return (await res.json()) as LinkControlEnabled;
+}
+
+/**
  * GET /api/term/sessions?cwdPrefix=<path> — every live dock PTY under a
  * project's path (its own root and its task worktrees alike): the dock's
  * "background terminals" list. requireLocalOrigin (term.go) — the daemon's
@@ -3024,7 +3037,7 @@ export async function cancelEpicPhaseRun(
  */
 export async function runEpicPlan(
   taskId: number,
-  opts: { agent?: string; mode?: PlanRunMode } = {},
+  opts: { agent?: string; mode?: PlanRunMode; phaseId?: number; model?: string; effort?: string } = {},
 ): Promise<{ status: string; sessionUuid: string; agent: string; mode: PlanRunMode }> {
   if (MOCK)
     return {
@@ -3036,7 +3049,15 @@ export async function runEpicPlan(
   const res = await apiFetch(`/api/epics/${String(taskId)}/run`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ agent: opts.agent ?? '', mode: opts.mode ?? 'auto' }),
+    // phaseId narrows the run to one phase (an orchestration of that phase
+    // alone); model and effort are what that phase is started with.
+    body: JSON.stringify({
+      agent: opts.agent ?? '',
+      mode: opts.mode ?? 'auto',
+      ...(opts.phaseId !== undefined ? { phaseId: opts.phaseId } : {}),
+      ...(opts.model !== undefined && opts.model !== '' ? { model: opts.model } : {}),
+      ...(opts.effort !== undefined && opts.effort !== '' ? { effort: opts.effort } : {}),
+    }),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as {

@@ -13,7 +13,9 @@
 //      "Stop turn" does that.
 //   6. A live terminal without a link: the box is editable but has no Send and
 //      no Stop (the header's ⋯ menu stops the process), and Enter keeps the
-//      draft and says why nothing went.
+//      draft and says why nothing went. "Enable control" sets the mod's option
+//      for the session's account and says what to do with this session; a
+//      refusal is shown and the button stays.
 //   7. Enter sends; Shift+Enter and an IME composition do not.
 //
 // Runs with the rest of the web suite: `npm test`.
@@ -28,6 +30,7 @@ vi.mock('../../api', () => ({
   sendSessionMessage: vi.fn(async () => undefined),
   cancelSessionMessage: vi.fn(async () => undefined),
   sendLinkPrompt: vi.fn(async () => ({ commandId: 1 })),
+  enableLinkControl: vi.fn(async () => ({ account: 'work', settingsFile: '/home/u/.claude-work/settings.json', changed: true })),
 }));
 
 interface Props {
@@ -153,6 +156,31 @@ describe('CommandInput', () => {
     expect(api.sendLinkPrompt).not.toHaveBeenCalled();
     expect(screen.getByText(/^not sent: .*"control" option/)).toBeTruthy();
     expect(box().value).toBe('yes, go on');
+  });
+
+  it('turns the control option on from the composer and says what to do with this session', async () => {
+    setup({ procState: 'running' });
+    await act(async () => {
+      fireEvent.click(button('Enable control'));
+    });
+    expect(api.enableLinkControl).toHaveBeenCalledWith(7);
+    expect(screen.getByText(/now on for the work account \(\/home\/u\/\.claude-work\/settings\.json\).*restart it/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Enable control' })).toBeNull();
+  });
+
+  it('shows why the control option could not be set and keeps the button', async () => {
+    vi.mocked(api.enableLinkControl).mockRejectedValueOnce(new Error('settings.json is a symlink'));
+    setup({ procState: 'running' });
+    await act(async () => {
+      fireEvent.click(button('Enable control'));
+    });
+    expect(screen.getByText('settings.json is a symlink')).toBeTruthy();
+    expect(button('Enable control').disabled).toBe(false);
+  });
+
+  it('offers no Enable control once a link can take the message', () => {
+    setup({ procState: 'running', linkControllable: true });
+    expect(screen.queryByRole('button', { name: 'Enable control' })).toBeNull();
   });
 
   it('shows the takeover banner for a detached session and sends like idle', () => {

@@ -6,7 +6,7 @@
 // pinned here as a regression test.
 
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '../../test/render';
 import type { Epic, EpicPhase, PlanDoc } from '../../api/types';
 import { PhaseDetailPanel } from './PhaseDetailPanel';
@@ -25,7 +25,15 @@ vi.mock('./PhaseStateBlock', () => ({
   PhaseStateBlock: () => <div data-testid="phase-state-block" />,
 }));
 
-afterEach(cleanup);
+beforeEach(() => {
+  // The phase header opens folded; these claims read its unfolded numbers.
+  localStorage.setItem('swarmery.phaseHeaderCollapsed', '0');
+});
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 const DOC_LAND_OPEN = [
   '# Phase 7 — ship it',
