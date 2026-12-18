@@ -148,7 +148,7 @@ function phaseEvent(e: Epic, p: EpicPhase, project: ProjectLabel): FeedEvent | n
   const base = {
     key: `phase:${String(p.id)}`,
     summary: joinParts([project(e.projectSlug), p.name]),
-    to: plansPath(e.projectSlug, { plan: e.externalId, detail: { kind: 'phase', seq: p.seq, tab: 'story' } }),
+    to: plansPath(e.projectSlug, { plan: e.externalId, detail: { kind: 'phase', seq: p.seq, tab: 'overview' } }),
   };
   if (p.runState === 'running' && p.runStartedAt !== null) {
     return { ...base, at: p.runStartedAt, state: 'working', title: t`Phase ${seq} of ${plan} started` };
