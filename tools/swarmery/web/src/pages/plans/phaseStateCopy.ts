@@ -87,7 +87,10 @@ export function blockerTitle(blocker: PhaseStateBlocker, terms: ProviderTerms): 
     case 'not-pushed':
       return paramStr(p, 'landingState') === 'pushed' ? t`Pushed — no ${terms.change} open yet` : t`Ready to push — nothing pushed yet`;
     case 'pr-open':
-      return paramStr(p, 'state') === 'closed' ? t`The ${terms.change} was closed without merging` : t`A ${terms.change} is open`;
+      if (paramStr(p, 'state') === 'closed') return t`The ${terms.change} was closed without merging`;
+      // Red checks are why the action is return-ci, not merge: say so, or the
+      // operator sees an open change request and a "back to agent" with no failure.
+      return paramStr(p, 'ci') === 'failure' ? t`The ${terms.change}'s checks failed` : t`A ${terms.change} is open`;
     case 'manual-open': {
       const n = paramNum(p, 'manualOpen') ?? 0;
       return plural(n, { one: '# manual check is left', few: '# manual checks are left', many: '# manual checks are left', other: '# manual checks are left' });

@@ -519,6 +519,7 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
               e.stopPropagation();
               setConfirm(next.id as ConfirmableActionId);
             }}
+            data-tip={next.id === 'return-ci' ? t`the ${t2.changeShort}'s checks failed` : undefined}
             className={btn}
           >
             {label(next.id)}
