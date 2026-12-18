@@ -333,6 +333,15 @@ describe('collapsing the rail', () => {
     expect(screen.getByRole('button', { name: 'Search & actions' })).toBeTruthy();
   });
 
+  it('rules off the Improve section when collapsed, in place of its label', () => {
+    renderSidebar({ slug: null });
+    expect(within(rail()).queryByRole('separator')).toBeNull();
+    collapse();
+    const rule = within(rail()).getByRole('separator');
+    expect(row('Needs you').compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rule.compareDocumentPosition(row('Health')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('keeps the live dot, and says so in the row name', () => {
     renderSidebar({ slug: null, liveSessions: true });
     collapse();

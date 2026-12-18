@@ -409,8 +409,7 @@ describe('a blocked phase nothing has changed for', () => {
   it('keeps the refusal off the column top on a phase page', async () => {
     runReplies = [blocked];
     await mountPlans();
-    const [segment] = screen.getAllByRole('link', { name: /^phase \d/ });
-    fireEvent.click(segment as HTMLElement);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(await screen.findByRole('button', { name: '▶ run this phase now' }));
     confirmPlainRun();
     await screen.findByRole('button', { name: 'Run anyway' });
