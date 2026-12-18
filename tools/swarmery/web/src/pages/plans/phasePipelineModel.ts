@@ -112,13 +112,17 @@ function reviewStep(state: PhaseState): RawStep {
 }
 
 function landStep(phase: EpicPhase, state: PhaseState): RawStep {
-  const landing = phase.landing;
-  const prMeta = landing.prNumber !== null ? `#${String(landing.prNumber)}` : '';
-  if (landing.state === 'merged') return { status: 'done', meta: prMeta };
-  if (state.blocker.code === 'branch-conflict' || landing.error !== null) {
-    return { status: 'blocked', meta: landing.error ?? '' };
+  // `?? null` / `?.`: a fixture predating the landing lifecycle (migration
+  // 0103), like a phase doc fixture elsewhere in this file, carries none.
+  const landing = phase.landing ?? null;
+  const prNumber = landing?.prNumber ?? null;
+  const prMeta = prNumber !== null ? `#${String(prNumber)}` : '';
+  if (landing?.state === 'merged') return { status: 'done', meta: prMeta };
+  const error = landing?.error ?? null;
+  if (state.blocker.code === 'branch-conflict' || error !== null) {
+    return { status: 'blocked', meta: error ?? '' };
   }
-  if (landing.state === 'pr_open') return { status: 'active', meta: prMeta };
+  if (landing?.state === 'pr_open') return { status: 'active', meta: prMeta };
   return { status: 'waiting', meta: '' };
 }
 

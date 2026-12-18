@@ -35,6 +35,8 @@ import { PhaseCard } from './PhaseCard';
 import { AcceptVerifyButton, isUnresolvedOutcome, ReverifyButton } from './phaseChips';
 import type { AcceptVerifyControl } from './useAcceptVerify';
 import { PhasePanel } from './PhasePanel';
+import { PhasePipeline } from './PhasePipeline';
+import { usePhaseState } from '../../api/phaseState';
 import {
   DocModelChip,
   type PhaseRunEffort,
@@ -229,6 +231,10 @@ export function PhaseDetailPanel({
   const running = phase.runState === 'running';
   const [doc, setDoc] = usePlanDoc(epic.taskId, phase.docRelPath, phase.docUpdatedAt);
   const checks = useMemo(() => (doc !== null ? extractChecks(doc) : null), [doc]);
+  // The pipeline strip's own read of /state — PhaseStateBlock keeps its own,
+  // because the two mount and unmount on different conditions (the strip is
+  // always on screen; the block's detail half only on the Review tab).
+  const { state: pipelineState } = usePhaseState(epic.taskId, phase.id);
   // The run's restored criteria (a `criteria_tampered` event): the list marks
   // each one, its tooltip the executor's text.
   const restored = useMemo(() => restoredCriteria(phase.runEvents ?? []), [phase.runEvents]);
@@ -456,6 +462,9 @@ export function PhaseDetailPanel({
       tabCounts={tabCounts}
       actions={actions}
     >
+      {pipelineState !== null && (
+        <PhasePipeline phase={phase} state={pipelineState} onTab={onTab} tabHref={tabHref === undefined ? undefined : (t) => tabHref(t)} />
+      )}
       <PhaseStateBlock
         taskId={epic.taskId}
         phaseId={phase.id}
