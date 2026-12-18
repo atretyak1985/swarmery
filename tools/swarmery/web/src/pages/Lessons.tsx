@@ -279,7 +279,7 @@ function matchLabel(m: LessonMatch): string {
 export function findingHref(f: LessonFinding): string | null {
   if (f.projectSlug === '') return null;
   if (f.planId !== '' && f.phaseSeq > 0) {
-    return plansPath(f.projectSlug, { plan: f.planId, detail: { kind: 'phase', seq: f.phaseSeq, tab: 'story' } });
+    return plansPath(f.projectSlug, { plan: f.planId, detail: { kind: 'phase', seq: f.phaseSeq, tab: 'overview' } });
   }
   return f.taskId > 0 ? plansTaskHref(f.projectSlug, f.taskId) : null;
 }

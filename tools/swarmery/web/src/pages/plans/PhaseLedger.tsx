@@ -222,9 +222,9 @@ function LedgerAction({
   const { runBusy, planRunning, onRun, onCancelRun, reverify, onReverify } = controls;
   const stop = (e: { stopPropagation: () => void }): void => e.stopPropagation();
   if (phaseNeedsYou(phase)) {
-    // A decision is answered in the phase's own details, on the tab that holds
-    // its form (Review for a guard stop or a review decision, Story for a plan
-    // decision's planning-turn link) — never the queue.
+    // A decision is answered in the phase's own details, in the state block
+    // that heads every tab — Overview, where `phaseAnswerTab` sends it — never
+    // the queue.
     return heldByDecision(phase) ? (
       <Link
         to={phaseHref(phase.seq, phaseAnswerTab(phase))}
@@ -261,7 +261,7 @@ function LedgerAction({
   if (status === 'done') {
     return (
       <Link
-        to={phaseHref(phase.seq, 'report')}
+        to={phaseHref(phase.seq, 'forecast')}
         onClick={stop}
         data-tip={t`what was done — the executor's Completion Report and execution record`}
         className="font-mono text-[11px] leading-[normal] whitespace-nowrap text-green underline-offset-2 hover:underline"
@@ -294,7 +294,7 @@ function LedgerAction({
   if (status === 'unreported') {
     return (
       <Link
-        to={phaseHref(phase.seq, 'report')}
+        to={phaseHref(phase.seq, 'forecast')}
         onClick={stop}
         data-tip={t`the work is confirmed; the phase doc's Completion Report is empty`}
         className={`${PILL} border-brand/60 text-brand hover:bg-brand-bg`}
@@ -307,7 +307,7 @@ function LedgerAction({
   if (executorBlocked(phase)) {
     return (
       <Link
-        to={phaseHref(phase.seq, 'report')}
+        to={phaseHref(phase.seq, 'forecast')}
         onClick={stop}
         data-tip={t`the executor stopped on purpose and wrote why in the Completion Report — a retry of the same doc stops again; fix what it names in the doc and the retry comes back`}
         className={`${PILL} border-amber/40 bg-amber/10 text-amber hover:border-amber`}
@@ -524,7 +524,7 @@ export function PhaseLedger({
                   runDisabled: controls.runBusy !== null || controls.planRunning,
                   onChanged: () => refetch(p.id),
                   onRerun: (r) => note(p.id, r === null ? null : rerunText(r)),
-                  phaseHref: (to) => phaseHref(to, 'story'),
+                  phaseHref: (to) => phaseHref(to, 'overview'),
                   planPhases: epic.phases,
                   onRunPhase: controls.onRun,
                   compact: true,
@@ -537,7 +537,7 @@ export function PhaseLedger({
               {/* The whole row opens the phase; the name is its link, for the keyboard and
                   a new tab. */}
               <div
-                onClick={() => navigate(phaseHref(p.seq, 'story'))}
+                onClick={() => navigate(phaseHref(p.seq, 'overview'))}
                 className={`${GRID} cursor-pointer items-center border-b border-line py-[10px] transition-colors hover:bg-surface2`}
               >
                 <StateGlyph state={phaseGlyph(p, status)} size={12} />
@@ -545,7 +545,7 @@ export function PhaseLedger({
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-baseline gap-2">
                     <Link
-                      to={phaseHref(p.seq, 'story')}
+                      to={phaseHref(p.seq, 'overview')}
                       onClick={(e) => e.stopPropagation()}
                       title={t`open phase`}
                       className={`min-w-0 text-[13px] leading-[1.35] font-medium text-pretty transition-colors hover:text-brand ${

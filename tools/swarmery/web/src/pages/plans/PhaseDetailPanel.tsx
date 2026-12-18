@@ -1,25 +1,24 @@
 // One phase's page, in place of the plan: its blocker, its name, its
-// actions, and the six tabs' bodies. PhasePanel is the shell around them.
+// actions, and the five tabs' bodies. PhasePanel is the shell around them;
+// each tab's own body lives in its own file (plan phase 2) —
+// PhaseOverviewTab, PhaseCriteriaTab, PhaseRunsTab, PhaseForecastTab,
+// PhaseDocTab — this file only owns what every tab shares: the header's
+// state, the doc fetch and the checkbox toggle.
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { type ReactNode, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { togglePlanCheckbox } from '../../api';
 import type { DecisionHoldRef, Epic, EpicPhase, PlanRevision, ProviderTerms, Session } from '../../api/types';
 import { BlockerBanner } from '../../components/place/DetailHeader';
 import { actionClass } from '../../components/place/PageDetail';
 import type { NumberItem } from '../../components/place/NumbersStrip';
-import { Loading } from '../../components/ui';
 import { fmtAgo, fmtElapsed } from '../../lib/format';
-import { InlineMarkdown, Markdown } from '../../lib/markdown';
 import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
 import { useProjectWorkspace } from '../../workspace/ProjectContext';
-import { CriterionLint } from './CriterionLint';
-import { ForecastStory } from './ForecastStory';
-import { ForecastSection, forecastsOf, RailSection } from './ForecastVsActual';
-import { LandCriterionAction } from './LandCriterionAction';
+import { forecastsOf } from './ForecastVsActual';
 import { isLandingInFlight } from './landingModel';
 import { runSpan, STAGE_TONE } from './PhaseLedger';
 import {
@@ -31,7 +30,6 @@ import {
   heldByDecision,
   stageLabel,
 } from './phaseLedgerModel';
-import { PhaseCard } from './PhaseCard';
 import { AcceptVerifyButton, isUnresolvedOutcome, ReverifyButton } from './phaseChips';
 import type { AcceptVerifyControl } from './useAcceptVerify';
 import { PhasePanel } from './PhasePanel';
@@ -46,113 +44,19 @@ import {
   RunModelChip,
 } from './PhaseRunPickers';
 import { PhaseStateBlock } from './PhaseStateBlock';
-import { CriterionRestoredMark, restoredCriteria } from './CriterionRestoredMark';
-import { PlainSummary } from './PlainSummary';
-import { type Check, DocEditor, extractChecks } from './planDetailShell';
-import {
-  computeResolvedSeqs,
-  extractSection,
-  fmtSpent,
-  phaseAnswerTab,
-  phaseGoal,
-  phaseNeedsYou,
-  phaseStatus,
-} from './planModel';
+import { restoredCriteria } from './CriterionRestoredMark';
+import { PhaseCriteriaTab } from './PhaseCriteriaTab';
+import { PhaseDocTab } from './PhaseDocTab';
+import { PhaseForecastTab } from './PhaseForecastTab';
+import { PhaseOverviewTab } from './PhaseOverviewTab';
+import { PhaseRunsTab } from './PhaseRunsTab';
+import { type Check, extractChecks } from './planDetailShell';
+import { computeResolvedSeqs, fmtSpent, phaseAnswerTab, phaseNeedsYou, phaseStatus } from './planModel';
 import type { PhaseDetailTab } from './plansTarget';
 import { focusPhaseAnswer } from './usePhaseDecisionAnswer';
 import { usePlanDoc } from './usePlanDoc';
 import { reverifyAction, type Reverify } from './useReverify';
-import { WorkaroundHits } from './WorkaroundHits';
-import { Chevron } from '../../components/Chevron';
 
-type CriterionKind = 'auto' | 'manual' | 'land';
-
-const KIND_CHIP: Record<CriterionKind, string> = {
-  auto: 'rounded-full border-line-strong text-ink-faint',
-  manual: 'rounded-[3px] border-brand text-brand',
-  land: 'rounded-full border-blue text-blue',
-};
-
-const KIND_MARK = {
-  manual: '[MANUAL]', // i18n-ignore — the doc's own marker
-  land: '[LAND]', // i18n-ignore — the doc's own marker
-} as const;
-
-const KIND_TAG = /\[(MANUAL|LAND)\]/i;
-
-/** The doc's `[MANUAL]`/`[LAND]` marker, and the criterion without it. */
-function criterionParts(text: string): { kind: CriterionKind; text: string } {
-  const tag = KIND_TAG.exec(text)?.[1]?.toUpperCase();
-  const kind: CriterionKind = tag === 'MANUAL' ? 'manual' : tag === 'LAND' ? 'land' : 'auto';
-  return { kind, text: text.replace(KIND_TAG, '').replace(/\s+/g, ' ').trim() };
-}
-
-/** Acceptance criteria, ticked in the doc (the box flips that exact line). `lint`
- * renders under a row (the class-marker hint) and `action` under it (the [LAND]
- * action) — beside the box, never instead of it. */
-function ChecksList({
-  checks,
-  onToggle,
-  busyLine,
-  lint,
-  action,
-}: {
-  checks: Check[];
-  onToggle: (c: Check) => void;
-  busyLine: number | null;
-  lint: (c: Check) => ReactNode;
-  action: (c: Check) => ReactNode;
-}): JSX.Element {
-  const { t } = useLingui();
-  return (
-    <ul className="m-0 list-none p-0">
-      {checks.map((c) => {
-        const { kind, text } = criterionParts(c.text);
-        return (
-          <li
-            key={c.line}
-            className="grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-3 border-b border-line py-[9px]"
-          >
-            <button
-              type="button"
-              disabled={busyLine === c.line}
-              aria-pressed={c.done}
-              aria-label={text}
-              onClick={() => onToggle(c)}
-              data-tip={c.done ? t`un-tick this criterion in the doc` : t`tick this criterion in the doc`}
-              className={`mt-px size-4 cursor-pointer rounded-[4px] border p-0 text-center font-mono text-[11px] leading-4 disabled:opacity-50 ${
-                c.done
-                  ? 'border-green bg-green-bg text-green'
-                  : `bg-transparent text-transparent ${kind === 'manual' ? 'border-brand' : 'border-line-strong'}`
-              }`}
-            >
-              <span aria-hidden="true">✓</span>
-            </button>
-            <div className="min-w-0">
-              <div className={`text-[13px] leading-normal break-words ${c.done ? 'text-ink-dim' : 'text-ink'}`}>
-                <InlineMarkdown text={text} />
-              </div>
-              {lint(c)}
-              {action(c)}
-            </div>
-            <span
-              className={`border px-[7px] py-px font-mono text-[10px] leading-[normal] font-bold whitespace-nowrap ${KIND_CHIP[kind]}`}
-            >
-              {kind === 'auto' ? t`auto` : KIND_MARK[kind]}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** One phase's page, tabbed: Story (what the phase is for and the PhaseCard's
- * holds and meta), Plain words (the doc's own section, else a generated one),
- * Criteria (interactive checks + the doc), Runs (its sessions, run state,
- * diagnosis, provenance), Review (what the agent did, Verify/Review/test-first
- * checks and the review findings — the detail half of PhaseStateBlock), Report (forecast against what happened, and what was
- * shipped), and Edit (raw markdown), reached by the `edit` action. */
 export function PhaseDetailPanel({
   epic,
   phase,
@@ -212,7 +116,7 @@ export function PhaseDetailPanel({
   revisions: PlanRevision[] | null;
   /** Jump to the plan's Revisions tab. */
   onOpenRevisions: () => void;
-  /** The project's code-host vocabulary for the Review tab (null until loaded). */
+  /** The project's code-host vocabulary for the Runs tab (null until loaded). */
   terms: ProviderTerms | null;
   /** Another phase's page by seq and tab — a dependency's link in the state block. */
   phaseHref?: ((seq: number, tab: PhaseDetailTab) => string) | undefined;
@@ -235,15 +139,14 @@ export function PhaseDetailPanel({
   const checks = useMemo(() => (doc !== null ? extractChecks(doc) : null), [doc]);
   // The pipeline strip's own read of /state — PhaseStateBlock keeps its own,
   // because the two mount and unmount on different conditions (the strip is
-  // always on screen; the block's detail half only on the Review tab).
+  // always on screen; the block's detail half only on the Runs tab).
   const { state: pipelineState } = usePhaseState(epic.taskId, phase.id);
   // The run's restored criteria (a `criteria_tampered` event): the list marks
   // each one, its tooltip the executor's text.
   const restored = useMemo(() => restoredCriteria(phase.runEvents ?? []), [phase.runEvents]);
-  // A done phase retires its Edit tab (the doc is the record of shipped work); a
-  // stale `edit` selection degrades to Report instead of a dead panel.
+  // A done phase retires editing (the doc is the record of shipped work) — the
+  // Document tab reads it instead (PhaseDocTab).
   const editable = status !== 'done';
-  const activeTab: PhaseDetailTab = tab === 'edit' && !editable ? 'report' : tab;
   const at = epic.phases.findIndex((p) => p.seq === phase.seq);
   const prev = epic.phases[at - 1];
   const next = epic.phases[at + 1];
@@ -251,11 +154,11 @@ export function PhaseDetailPanel({
   const [toggleErr, setToggleErr] = useState<string | null>(null);
   const [checksOpen, setChecksOpen] = useState(false);
   const [runsOpen, setRunsOpen] = useState(false);
-  // The header's runs count opens the list it counts: the Review tab, where the
+  // The header's runs count opens the list it counts: the Runs tab, where the
   // state block carries the run list, unfolded and scrolled into view.
   const openRuns = (): void => {
     setRunsOpen(true);
-    onTab('review');
+    onTab('runs');
     requestAnimationFrame(() => {
       document.getElementById('phase-runs')?.scrollIntoView({ block: 'nearest' });
     });
@@ -381,10 +284,9 @@ export function PhaseDetailPanel({
         });
   const prUrl = phase.landing?.prUrl ?? null;
   const change = terms?.changeShort ?? '';
-  const heldCount = (phase.decisionHold?.decisions.length ?? 0) + (phase.guardDecision != null ? 1 : 0);
   const tabCounts: Partial<Record<PhaseDetailTab, string>> = {
-    ...(heldCount > 0 ? { story: String(heldCount) } : {}),
     ...(total > 0 ? { criteria: `${String(done)}/${String(total)}` } : {}),
+    ...(runs.length > 0 ? { runs: String(runs.length) } : {}),
   };
   // The phase's run session is one click away whatever else the header offers —
   // a run that waits on an answer, or a finished one, still has a session to read.
@@ -430,20 +332,18 @@ export function PhaseDetailPanel({
         </a>
       )}
       {editable && (
-        <button type="button" onClick={() => onTab('edit')} aria-pressed={activeTab === 'edit'} className={actionClass(undefined)}>
+        <button type="button" onClick={() => onTab('doc')} aria-pressed={tab === 'doc'} className={actionClass(undefined)}>
           <Trans>edit</Trans>
         </button>
       )}
     </>
   );
-  const goal = doc === null ? null : phaseGoal(doc);
-  const plainSection = doc === null ? null : extractSection(doc, 'In plain words'); // i18n-ignore — the doc's own heading
 
   return (
     <PhasePanel
       epic={epic}
       phase={phase}
-      tab={activeTab}
+      tab={tab}
       onTab={onTab}
       onPrev={prev !== undefined ? () => onStep(prev.seq) : undefined}
       onNext={next !== undefined ? () => onStep(next.seq) : undefined}
@@ -481,11 +381,11 @@ export function PhaseDetailPanel({
         onRun={onRetry}
         runDisabled={runDisabled}
         onDocChanged={onDocChanged}
-        phaseHref={phaseHref === undefined ? null : (seq) => phaseHref(seq, 'story')}
+        phaseHref={phaseHref === undefined ? null : (seq) => phaseHref(seq, 'overview')}
         planPhases={epic.phases}
         onRunPhase={onRunPhase ?? null}
         decisionHref={decisionHref ?? null}
-        detail={activeTab === 'review'}
+        detail={tab === 'runs'}
       />
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {status !== 'done' && !running && !landingInFlight && (
@@ -507,204 +407,52 @@ export function PhaseDetailPanel({
           </Trans>
         </div>
       )}
-      {activeTab === 'edit' ? (
-        <DocEditor
+      {tab === 'doc' ? (
+        <PhaseDocTab
           taskId={epic.taskId}
-          path={phase.docRelPath}
-          version={phase.docUpdatedAt}
+          docRelPath={phase.docRelPath}
+          docUpdatedAt={phase.docUpdatedAt}
+          doc={doc}
+          editable={editable}
           onSaved={onDocChanged}
         />
-      ) : activeTab === 'review' ? null : activeTab === 'report' ? (
-        <div className="space-y-5">
-          <ForecastStory phase={phase} />
-          {phase.surprise == null && <ForecastSection phase={phase} />}
-          <PhaseSummary taskId={epic.taskId} phase={phase} doc={doc} reportsPending={epic.reportsOmitted === true} />
-        </div>
-      ) : activeTab === 'plain' ? (
-        doc === null ? (
-          <Loading label={t`doc…`} />
-        ) : plainSection !== null ? (
-          <div className="max-w-[66ch] text-[15px] leading-[1.65] text-pretty text-ink">
-            <Markdown text={plainSection} softWrap />
-          </div>
-        ) : (
-          <PlainSummary taskId={epic.taskId} kind="phase" path={phase.docRelPath} version={phase.docUpdatedAt} />
-        )
-      ) : activeTab === 'story' ? (
-        <div className="space-y-5">
-          {goal !== null && (
-            <div className="max-w-[70ch] text-[13.5px] leading-[1.65] text-pretty text-ink-2">
-              <Markdown text={goal} softWrap />
-            </div>
-          )}
-          <PhaseCard
-            embedded
-            phase={phase}
-            {...(phase.completionReport !== null ? { report: <Markdown text={phase.completionReport} softWrap /> } : {})}
-            terms={terms}
-            decisionHref={(d) => decisionTurnHref(projectSlug, d)}
-            stopHref={null}
-            onAnswer={goAnswer}
-          />
-          <WorkaroundHits
-            phaseId={phase.id}
-            // A daemon older than migration 0120 sends neither field.
-            hits={phase.workaroundHits ?? []}
-            total={phase.workaroundTotal ?? 0}
-          />
-        </div>
+      ) : tab === 'runs' ? (
+        <PhaseRunsTab />
+      ) : tab === 'forecast' ? (
+        <PhaseForecastTab taskId={epic.taskId} phase={phase} doc={doc} reportsPending={epic.reportsOmitted === true} />
+      ) : tab === 'criteria' ? (
+        <PhaseCriteriaTab
+          epic={epic}
+          phase={phase}
+          doc={doc}
+          checks={checks}
+          busyLine={busyLine}
+          toggleErr={toggleErr}
+          onToggle={toggle}
+          restored={restored}
+          terms={terms}
+          onOpenRuns={() => {
+            setChecksOpen(true);
+            onTab('runs');
+          }}
+          onDocChanged={onDocChanged}
+          onDocPatched={(content) => setDoc(content)}
+        />
       ) : (
-        <>
-          {toggleErr !== null && (
-            <div
-              role="alert"
-              className="mb-4 rounded-md border border-red/40 bg-red/10 px-2.5 py-1.5 font-mono text-[10.5px] text-red"
-            >
-              {toggleErr}
-            </div>
-          )}
-          <div>
-            {checks === null ? (
-              <Loading label={t`criteria…`} />
-            ) : checks.length === 0 ? (
-              <div className="font-mono text-[11.5px] text-ink-faint">
-                <Trans>no checkboxes in this doc</Trans>
-              </div>
-            ) : (
-              <ChecksList
-                checks={checks}
-                onToggle={toggle}
-                busyLine={busyLine}
-                lint={(c) => (
-                  <>
-                    <CriterionRestoredMark text={c.text} restored={restored} />
-                    <CriterionLint
-                      taskId={epic.taskId}
-                      path={phase.docRelPath}
-                      line={c.line}
-                      text={c.text}
-                      done={c.done}
-                      // `checks` is derived from `doc`, so it is never null here.
-                      docText={doc ?? ''}
-                      onMarked={(d) => {
-                        setDoc(d.content);
-                        onDocChanged();
-                      }}
-                    />
-                  </>
-                )}
-                action={(c) => (
-                  <LandCriterionAction
-                    epic={epic}
-                    phase={phase}
-                    text={c.text}
-                    done={c.done}
-                    terms={terms}
-                    onOpenReview={() => {
-                      setChecksOpen(true);
-                      onTab('review');
-                    }}
-                    onDocChanged={onDocChanged}
-                  />
-                )}
-              />
-            )}
-            <div className="mt-2.5 font-mono text-[10.5px] leading-[normal] text-ink-faint">
-              <Trans>auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing</Trans>
-            </div>
-          </div>
-          {doc !== null && (
-            <details className="group mt-4">
-              <summary className="cursor-pointer list-none font-mono text-[11px] text-ink-dim transition-colors hover:text-brand [&::-webkit-details-marker]:hidden">
-                <Chevron open={false} className="mr-1.5 text-ink-dim group-open:rotate-90" />
-                <Trans>doc</Trans>
-              </summary>
-              <div className="mt-2">
-                <Markdown text={doc} softWrap />
-              </div>
-            </details>
-          )}
-        </>
+        <PhaseOverviewTab
+          epic={epic}
+          phase={phase}
+          doc={doc}
+          checks={checks}
+          sessions={sessions}
+          now={now}
+          onTab={onTab}
+          terms={terms}
+          decisionHref={(d) => decisionTurnHref(projectSlug, d)}
+          onAnswer={goAnswer}
+        />
       )}
     </PhasePanel>
-  );
-}
-
-/** Summary tab of one phase: a prose account of WHAT WAS DONE — the Completion
- * Report the executor wrote plus the doc's `## Execution record` section.
- *
- * Acceptance criteria are deliberately NOT listed here: they are the phase's
- * contract, not its summary, and they already live (interactive, in full) on
- * the Phase tab. All this tab keeps of them is the one-line score, as context
- * for the narrative. A phase whose executor wrote no report says so plainly
- * instead of padding the tab with a re-run of the checklist. */
-function PhaseSummary({
-  taskId,
-  phase,
-  doc,
-  reportsPending,
-}: {
-  taskId: number;
-  phase: EpicPhase;
-  doc: string | null;
-  /** The list came without this plan's reports (they are fetched for the open
-   * plan only) — null does not yet mean "none written". */
-  reportsPending: boolean;
-}): JSX.Element {
-  const { t } = useLingui();
-  const checks = useMemo(() => (doc !== null ? extractChecks(doc) : []), [doc]);
-  const execRecord = useMemo(
-    // i18n-ignore — the doc's own `## Execution record` heading, matched in the markdown
-    () => (doc !== null ? extractSection(doc, 'Execution record') : null),
-    [doc],
-  );
-
-  if (doc === null || reportsPending) return <Loading label={t`summary…`} />;
-
-  const done = checks.filter((c) => c.done).length;
-  const total = checks.length;
-  const score = (
-    <div className="mb-3 font-mono text-[10.5px] text-ink-faint">
-      <Trans>
-        {done}/{total} acceptance criteria met · full list on the Criteria tab
-      </Trans>
-    </div>
-  );
-
-  if (phase.completionReport === null && execRecord === null) {
-    return (
-      <>
-        {checks.length > 0 && score}
-        <div className="font-mono text-[11.5px] text-ink-faint">
-          <Trans>
-            no summary of the work written — the executor left neither a{' '}
-            <span className="text-ink-dim">## Completion Report</span> nor an{' '}
-            <span className="text-ink-dim">## Execution record</span> section in this phase doc
-          </Trans>
-        </div>
-      </>
-    );
-  }
-
-  return (
-    <>
-      {phase.completionReport !== null && (
-        <RailSection label={t`in plain words`}>
-          <PlainSummary taskId={taskId} kind="phase-report" path={phase.docRelPath} version={phase.docUpdatedAt} />
-        </RailSection>
-      )}
-      {checks.length > 0 && score}
-      {phase.completionReport !== null && (
-        <RailSection label={t`what was done`}>
-          <Markdown text={phase.completionReport} softWrap />
-        </RailSection>
-      )}
-      {execRecord !== null && (
-        <RailSection label={t`execution record`}>
-          <Markdown text={execRecord} softWrap />
-        </RailSection>
-      )}
-    </>
   );
 }
 

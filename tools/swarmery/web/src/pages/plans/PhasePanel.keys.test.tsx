@@ -52,7 +52,7 @@ describe('PhasePanel keys', () => {
         <PhasePanel
           epic={EPIC}
           phase={PHASES[1] as EpicPhase}
-          tab="story"
+          tab="overview"
           onTab={vi.fn()}
           onPrev={vi.fn()}
           onNext={onNext}

@@ -150,11 +150,11 @@ function renderPanel(doc: string | null, over: Partial<EpicPhase> = {}) {
 }
 
 describe('PhaseDetailPanel', () => {
-  it('renders the state block, a Review tab and no Runs tab (plan phase 5, SC-6)', async () => {
+  it('renders the state block and a Runs tab, which holds its detail (plan phase 2, D-4)', async () => {
     renderPanel(DOC_LAND_OPEN);
     expect(await screen.findByTestId('phase-state-block')).toBeTruthy();
-    expect(screen.queryByRole('tab', { name: /Runs/ })).toBeNull();
-    expect(screen.getByRole('tab', { name: 'Review' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Runs/ })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Review' })).toBeNull();
   });
 
   it('an open [LAND] criterion shows no checkmark (SC-10)', async () => {
