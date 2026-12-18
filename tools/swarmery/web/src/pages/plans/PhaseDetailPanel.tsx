@@ -31,7 +31,6 @@ import {
   stageLabel,
 } from './phaseLedgerModel';
 import { AcceptVerifyButton, isUnresolvedOutcome, ReverifyButton } from './phaseChips';
-import { PhaseForecastTab } from './PhaseForecastTab';
 import type { AcceptVerifyControl } from './useAcceptVerify';
 import { PhasePanel } from './PhasePanel';
 import { PhasePipeline } from './PhasePipeline';
