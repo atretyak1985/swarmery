@@ -260,7 +260,7 @@ function PermissionDecision({ ctx, request }: { ctx: CardContext; request: Permi
   const tool = item.toolName;
   const tier = gateTier(item, request);
   const localOnly = tier === 'destructive';
-  const stallTo = item.stall !== undefined ? phaseHref(item, 'story') : null;
+  const stallTo = item.stall !== undefined ? phaseHref(item, 'overview') : null;
   const projectId = ctx.projectId;
   const canRule = !localOnly && request !== null && projectId !== undefined;
 
@@ -671,7 +671,7 @@ function candidatePhaseHref(item: NeedsYouItem, c: NeedsYouCleanupCandidate): st
   }
   return plansPath(item.projectSlug, {
     plan: c.planExternalId,
-    detail: { kind: 'phase', seq: c.phaseSeq, tab: 'story' },
+    detail: { kind: 'phase', seq: c.phaseSeq, tab: 'overview' },
   });
 }
 
@@ -1137,7 +1137,7 @@ function Decision({ ctx, request }: { ctx: CardContext; request: PermissionReque
           title={itemTitle(item)}
           body={item.preview}
           label={t`open phase`}
-          to={phaseHref(item, 'story')}
+          to={phaseHref(item, 'overview')}
         />
       );
     case 'phase':

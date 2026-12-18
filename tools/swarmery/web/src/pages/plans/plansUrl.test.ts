@@ -60,11 +60,11 @@ const ROWS: { name: string; target: PlansTarget; href: string }[] = [
   },
   { name: 'plan selected', target: { plan: EXT }, href: `/p/${SLUG}/plans/${EXT}` },
   {
-    name: 'phase panel (Story)',
-    target: { plan: EXT, detail: { kind: 'phase', seq: 3, tab: 'story' } },
+    name: 'phase panel (Overview)',
+    target: { plan: EXT, detail: { kind: 'phase', seq: 3, tab: 'overview' } },
     href: `/p/${SLUG}/plans/${EXT}/phase/3`,
   },
-  ...(['plain', 'criteria', 'report', 'edit'] as const).map((tab) => ({
+  ...(['criteria', 'runs', 'forecast', 'doc'] as const).map((tab) => ({
     name: `phase panel tab ${tab}`,
     target: { plan: EXT, detail: { kind: 'phase' as const, seq: 3, tab } },
     href: `/p/${SLUG}/plans/${EXT}/phase/3/${tab}`,
@@ -126,27 +126,30 @@ describe('externalId encoding', () => {
   });
 
   it('decodes back to the same externalId through the router matcher', () => {
-    const href = plansPath(SLUG, { plan: odd, detail: { kind: 'phase', seq: 2, tab: 'plain' } });
+    const href = plansPath(SLUG, { plan: odd, detail: { kind: 'phase', seq: 2, tab: 'criteria' } });
     const parsed = parseHref(href);
     expect(parsed.plan).toBe(odd);
-    expect(parsed.detail).toEqual({ kind: 'phase', seq: 2, tab: 'plain' });
+    expect(parsed.detail).toEqual({ kind: 'phase', seq: 2, tab: 'criteria' });
     expect(plansPath(SLUG, targetOf(parsed))).toBe(href);
   });
 });
 
-describe('a retired phase tab (plan phase 5: runs dropped)', () => {
-  it.each(['runs'])('%s falls back to the default tab, marked invalid', (tab) => {
-    const href = `/p/${SLUG}/plans/${EXT}/phase/3/${tab}`;
-    const parsed = parseHref(href);
-    expect(parsed.invalidTab).toBe(true);
-    expect(parsed.detail).toEqual({ kind: 'phase', seq: 3, tab: 'story' });
-  });
-
-  it('review is a tab again (the state block\'s detail half), not retired', () => {
+describe('a retired phase-tab slug (plan phase 2, D-3: six tabs became five)', () => {
+  // The exhaustive slug → tab table lives in plansTarget.test.ts, beside
+  // LEGACY_PHASE_TABS; this just pins that a retired slug still resolves
+  // through the real route parser, flagged for a silent URL replace.
+  it('review falls back to its new tab (runs), marked invalid', () => {
     const href = `/p/${SLUG}/plans/${EXT}/phase/3/review`;
     const parsed = parseHref(href);
+    expect(parsed.invalidTab).toBe(true);
+    expect(parsed.detail).toEqual({ kind: 'phase', seq: 3, tab: 'runs' });
+  });
+
+  it('runs is a tab again, not retired', () => {
+    const href = `/p/${SLUG}/plans/${EXT}/phase/3/runs`;
+    const parsed = parseHref(href);
     expect(parsed.invalidTab).toBeFalsy();
-    expect(parsed.detail).toEqual({ kind: 'phase', seq: 3, tab: 'review' });
+    expect(parsed.detail).toEqual({ kind: 'phase', seq: 3, tab: 'runs' });
   });
 });
 
@@ -199,9 +202,9 @@ describe('plansHref — merges the current search', () => {
 });
 
 describe('parsePlansRoute — invalid segments degrade to the nearest valid level', () => {
-  it('an unknown phase tab reads as Story and is flagged', () => {
+  it('an unknown phase tab reads as Overview and is flagged', () => {
     const r = parseHref(`/p/${SLUG}/plans/${EXT}/phase/3/bogus`);
-    expect(r.detail).toEqual({ kind: 'phase', seq: 3, tab: 'story' });
+    expect(r.detail).toEqual({ kind: 'phase', seq: 3, tab: 'overview' });
     expect(r.invalidTab).toBe(true);
     expect(plansPath(SLUG, targetOf(r))).toBe(`/p/${SLUG}/plans/${EXT}/phase/3`);
   });
@@ -269,7 +272,7 @@ describe('parsePlansRoute — the legacy numeric hand-off', () => {
 
   it('the resolved canonical href drops the hand-off and keeps the rest', () => {
     expect(
-      plansHref(SLUG, { plan: EXT, detail: { kind: 'phase', seq: 3, tab: 'story' } }, '?task=12&phase=3&scope=s'),
+      plansHref(SLUG, { plan: EXT, detail: { kind: 'phase', seq: 3, tab: 'overview' } }, '?task=12&phase=3&scope=s'),
     ).toBe(`/p/${SLUG}/plans/${EXT}/phase/3?scope=s`);
   });
 });

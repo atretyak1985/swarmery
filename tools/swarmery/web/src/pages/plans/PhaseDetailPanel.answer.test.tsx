@@ -6,7 +6,8 @@
 // Every "answer" on the phase page — the blocker banner, the head's action —
 // therefore acts in place: it scrolls the state block's answer controls into
 // view and focuses the first one, or, for hand checks, switches to Criteria. It
-// never links, and never to /needs-you.
+// never links, and never to /needs-you. (plan phase 2, D-3: Story is now
+// Overview; every hold still answers there, via `phaseAnswerTab`.)
 //
 // Runs with the rest of the web suite: `npm test`. On its own:
 // `npx vitest run src/pages/plans/PhaseDetailPanel.answer.test.tsx`.
@@ -258,7 +259,7 @@ describe('phase page — where an open decision is answered', () => {
     render(<PlansAt path={STORY} />);
     const banner = await screen.findByRole('button', { name: /manual checks only you can close/ });
     expect(banner.textContent).toContain('tick criteria →');
-    expect(phaseTab().textContent).toContain('Story');
+    expect(phaseTab().textContent).toContain('Overview');
     fireEvent.click(banner);
     await waitFor(() => expect(phaseTab().textContent).toContain('Criteria'));
     noNeedsYouLinks();

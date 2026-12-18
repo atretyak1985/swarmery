@@ -107,9 +107,10 @@ export function SurpriseChip({ phase, onOpen }: { phase: EpicPhase; onOpen?: () 
 
 /** The Completion Report's "Where reality diverged" paragraph, when the executor
  * wrote one: the heading/label line (with any text after the label) plus the
- * lines up to the next blank line or heading. null when absent. */
-export function extractDivergence(report: string | null): string | null {
-  if (report === null) return null;
+ * lines up to the next blank line or heading. null when absent (or when a DTO
+ * or fixture predating this field omits it entirely — same as `forecastsOf`). */
+export function extractDivergence(report: string | null | undefined): string | null {
+  if (report == null) return null;
   const lines = report.split('\n');
   const at = lines.findIndex((l) => /where reality diverged/i.test(l));
   if (at < 0) return null;
