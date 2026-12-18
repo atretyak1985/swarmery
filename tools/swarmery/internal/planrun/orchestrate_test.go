@@ -185,6 +185,18 @@ func TestStartWithOnlyPhase(t *testing.T) {
 	}
 
 	mustExec(t, db, `DELETE FROM plan_runs`)
+	// A value that could close the shell quote it is printed in never starts a run.
+	for _, bad := range []string{`opus'; rm -rf ~ #`, "two words", `a"b`} {
+		if _, err := s.StartWith(taskID, "", "", StartOptions{OnlyPhaseID: phaseID, Model: bad}); err != ErrBadRunArg {
+			t.Errorf("model %q: err = %v, want ErrBadRunArg", bad, err)
+		}
+		if strings.Contains(OnlyPhaseNote(taskID, Phase{ID: phaseID, Seq: 2}, "sw", bad, ""), "--data") {
+			t.Errorf("model %q reached the printed command", bad)
+		}
+	}
+	if !SafeRunArg("claude-opus-5-5[1m]") || !SafeRunArg("xhigh") {
+		t.Error("an ordinary model id or effort is refused")
+	}
 	if _, err := s.StartWith(taskID, "", "", StartOptions{OnlyPhaseID: 987654}); err != ErrPhaseNotFound {
 		t.Errorf("an unknown phase: err = %v, want ErrPhaseNotFound", err)
 	}

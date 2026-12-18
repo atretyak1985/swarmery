@@ -52,6 +52,8 @@ var (
 	ErrNoDoc = errors.New("plan README is unreadable")
 	// ErrNoPath: the project has no filesystem path to run in (409).
 	ErrNoPath = errors.New("project has no known path to run in")
+	// ErrBadRunArg: StartOptions.Model or Effort is not a plain token (400).
+	ErrBadRunArg = errors.New("model and effort must be plain tokens")
 	// ErrPhaseNotFound: StartOptions.OnlyPhaseID names no phase of this plan (404).
 	ErrPhaseNotFound = errors.New("phase not found in this plan")
 	// ErrComplete: every phase is already done — nothing to run (409).
@@ -362,6 +364,11 @@ func (s *Service) StartWith(taskID int64, agent, mode string, opts StartOptions)
 	info, err := s.loadPlan(taskID)
 	if err != nil {
 		return "", err
+	}
+	for _, v := range []string{strings.TrimSpace(opts.Model), strings.TrimSpace(opts.Effort)} {
+		if v != "" && !SafeRunArg(v) {
+			return "", ErrBadRunArg
+		}
 	}
 	var only *Phase
 	if opts.OnlyPhaseID != 0 {

@@ -323,17 +323,37 @@ Only when no allowed answer fits — you cannot tell which one the plan wants �
 In logs/run-ledger.md add one line per autopilot answer: phase, decision id, the option and your reason.`, taskID, bin, runcore.AutopilotMaxAnswersPerPhase)
 }
 
+// SafeRunArg reports whether v is a plain token — letters, digits and . _ : - [ ]
+// — that can be printed inside a quoted shell argument: a model id or an effort
+// level is, and a value carrying a quote or a space is not.
+func SafeRunArg(v string) bool {
+	if v == "" || len(v) > 64 {
+		return false
+	}
+	for _, r := range v {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case r == '.', r == '_', r == ':', r == '-', r == '[', r == ']':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // OnlyPhaseNote is what an orchestrate prompt gains when the run is for ONE
 // phase (StartOptions.OnlyPhaseID): the controller runs route D over that phase
 // alone. model and effort, when set, are the body it starts the phase with.
 func OnlyPhaseNote(taskID int64, p Phase, bin, model, effort string) string {
 	start := fmt.Sprintf("%s api POST /api/epics/%d/phases/%d/run", bin, taskID, p.ID)
+	// The body is printed inside single quotes of a shell command the controller
+	// runs: only a plain token goes in (SafeRunArg), anything else is left out.
 	body := map[string]string{}
-	if strings.TrimSpace(model) != "" {
-		body["model"] = strings.TrimSpace(model)
+	if m := strings.TrimSpace(model); m != "" && SafeRunArg(m) {
+		body["model"] = m
 	}
-	if strings.TrimSpace(effort) != "" {
-		body["effort"] = strings.TrimSpace(effort)
+	if e := strings.TrimSpace(effort); e != "" && SafeRunArg(e) {
+		body["effort"] = e
 	}
 	if len(body) > 0 {
 		raw, _ := json.Marshal(body)

@@ -129,6 +129,8 @@ func (h *Handler) runPlan(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, planrun.ErrPlanNotFound):
 		writeClientErr(w, http.StatusNotFound, "plan not found")
+	case errors.Is(err, planrun.ErrBadRunArg):
+		writeClientErr(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, planrun.ErrPhaseNotFound):
 		writeClientErr(w, http.StatusNotFound, "phase not found in this plan")
 	case errors.Is(err, planrun.ErrRunning):
@@ -266,6 +268,8 @@ func (h *Handler) deletePlanRunBranch(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, planrun.ErrPlanNotFound):
 		writeClientErr(w, http.StatusNotFound, "plan not found")
+	case errors.Is(err, planrun.ErrBadRunArg):
+		writeClientErr(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, planrun.ErrPhaseNotFound):
 		writeClientErr(w, http.StatusNotFound, "phase not found in this plan")
 	case errors.Is(err, planrun.ErrRunning):
