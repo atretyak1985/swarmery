@@ -33,9 +33,11 @@ import type { NeedsYouItem, NeedsYouKind, WSMessage } from '../api/types';
 import { ProjectSwitcher } from '../workspace/ProjectSwitcher';
 import { NavIcon } from './NavIcon';
 import { PanelIcon } from './PanelIcon';
+import { projectLabel } from '../lib/format';
 import { loadLastProject } from '../lib/lastProject';
 import { NAV_PLACES, PLACES, placesIn, resolvePlaceHref, type Place } from '../lib/nav';
 import { PANEL_EASE, setListBadge, togglePanel, usePanels } from '../lib/panels';
+import { findProject } from '../lib/projectSlug';
 import { useScope } from '../lib/scope';
 import { useTheme } from '../lib/theme';
 import { useGlobalKeys } from '../lib/useGlobalKeys';
@@ -191,6 +193,11 @@ export function Sidebar({
       compact={collapsed}
     />
   );
+  // The mark is the current project's initial; under All projects it is the
+  // product's own.
+  const currentProject = findProject(projects, slug);
+  const markSource = currentProject !== null ? projectLabel(currentProject.name, currentProject.slug) : (slug ?? 'S');
+  const mark = (Array.from(markSource.trim())[0] ?? 'S').toUpperCase();
   const navToggleLabel = collapsed ? t`expand sidebar · [` : t`collapse sidebar · [`;
 
   return (
@@ -216,8 +223,7 @@ export function Sidebar({
               data-tip={navToggleLabel}
               className="grid h-10 w-10 place-items-center rounded-[10px] font-mono text-[24px] leading-none font-extrabold tracking-[-0.02em] text-ink transition-colors hover:text-brand"
             >
-              {/* i18n-ignore — the product's initial */}
-              s
+              {mark}
             </button>
           ) : (
             <>
