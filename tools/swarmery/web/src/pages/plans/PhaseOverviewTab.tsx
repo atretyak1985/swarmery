@@ -22,15 +22,16 @@ import { PlainSummary } from './PlainSummary';
 import { WorkaroundHits } from './WorkaroundHits';
 
 const OVERVIEW_LANG_KEY = 'swarmery.phase.overviewLang';
-type OverviewLang = 'plain' | 'technical';
+type OverviewLang = 'simple' | 'technical';
 
 /** Technical unless the operator chose plain words last time; folded the same
- * way the phase header's collapse choice is (storage unavailable → default). */
+ * way the phase header's collapse choice is (storage unavailable → default).
+ * Anything stored other than "technical" (including a pre-rename value) reads as simple, so an existing choice survives. */
 function readStoredLang(): OverviewLang {
   try {
-    return localStorage.getItem(OVERVIEW_LANG_KEY) === 'technical' ? 'technical' : 'plain';
+    return localStorage.getItem(OVERVIEW_LANG_KEY) === 'technical' ? 'technical' : 'simple';
   } catch {
-    return 'plain';
+    return 'simple';
   }
 }
 
@@ -68,9 +69,9 @@ function GoalCard({
       <div className="flex gap-1.5">
         <button
           type="button"
-          aria-pressed={lang === 'plain'}
-          onClick={() => choose('plain')}
-          className={`${TOGGLE_BTN} ${lang === 'plain' ? TOGGLE_ON : TOGGLE_OFF}`}
+          aria-pressed={lang === 'simple'}
+          onClick={() => choose('simple')}
+          className={`${TOGGLE_BTN} ${lang === 'simple' ? TOGGLE_ON : TOGGLE_OFF}`}
         >
           {t`plain words`}
         </button>
@@ -84,7 +85,7 @@ function GoalCard({
         </button>
       </div>
       <div className="mt-3 max-w-[66ch] text-[14px] leading-[1.6] text-pretty text-ink-2">
-        {lang === 'plain' ? (
+        {lang === 'simple' ? (
           plainSection !== null ? (
             <Markdown text={plainSection} softWrap />
           ) : (
