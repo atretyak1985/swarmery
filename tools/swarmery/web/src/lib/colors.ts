@@ -72,6 +72,8 @@ export function projectColor(slug: string): string {
 export function projectColorMap(slugs: readonly string[]): Map<string, string> {
   const ordered = [...new Set(slugs)].sort((a, b) => a.localeCompare(b));
   const map = new Map<string, string>();
-  ordered.forEach((slug, i) => map.set(slug, paletteColor(i)));
+  for (const [i, slug] of ordered.entries()) {
+    map.set(slug, paletteColor(i));
+  }
   return map;
 }
