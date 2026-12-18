@@ -1171,6 +1171,21 @@ export function fetchTask(id: number | string): Promise<TaskDetail> {
   return get(`/api/tasks/${encodeURIComponent(id)}`);
 }
 
+/**
+ * The canonical externalId of the task `ref` names — its id now, or one it had
+ * before `swarmery migrate-plans` moved the plan (the daemon resolves the old
+ * id through task_aliases). null when no task answers to it.
+ */
+export async function resolvePlanAlias(ref: string): Promise<string | null> {
+  try {
+    const task: unknown = await fetchTask(ref);
+    const id = (task as { externalId?: unknown } | null)?.externalId;
+    return typeof id === 'string' && id !== '' ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 // --- fusion phase 1/3: task board + dispatcher (frozen contract in api/types) ---
 
 /**

@@ -35,7 +35,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
-import { cancelEpicPhaseRun, cancelEpicPlanRun, epicLifecycle, fetchEpics, runEpicPhase, runEpicPlan, type EpicLifecycleAction, type PhaseRunBranchError } from '../api';
+import { cancelEpicPhaseRun, cancelEpicPlanRun, epicLifecycle, fetchEpics, resolvePlanAlias, runEpicPhase, runEpicPlan, type EpicLifecycleAction, type PhaseRunBranchError } from '../api';
 import type { Epic, PlanRunMode, WSMessage } from '../api/types';
 import { PlanBranchDirtyModal, type PlanBranchDirty } from '../components/PlanBranchDirtyModal';
 import { tabParamHref } from '../components/Tabs';
@@ -261,14 +261,43 @@ export function Plans(): JSX.Element {
   // project's — see `loaded`): [] also means "project not resolved yet" on a cold
   // visit, and ScopeProvider is still rewriting ?scope= then (main.tsx
   // ProjectTabRedirect). Idempotent: `correct` no-ops when nothing changes.
+  // A plan link minted before `swarmery migrate-plans` moved the plan carries
+  // its old id (yyyy-mm-dd-slug). The daemon answers /api/tasks/<old id> with
+  // the plan's canonical externalId (task_aliases), and the correction below
+  // replaces the address with it — phase and tab kept, no stale-link notice.
+  // Asked once per unknown id; a miss falls back as any unknown plan does.
+  const unknownPlan =
+    epics !== null && epics.length > 0 && route.plan !== null && !epics.some((e) => e.externalId === route.plan)
+      ? route.plan
+      : null;
+  const [alias, setAlias] = useState<{ from: string; to: string | null } | null>(null);
+  useEffect(() => {
+    if (unknownPlan === null || alias?.from === unknownPlan) return;
+    let live = true;
+    void resolvePlanAlias(unknownPlan).then((to) => {
+      if (live) setAlias({ from: unknownPlan, to });
+    });
+    return () => {
+      live = false;
+    };
+  }, [unknownPlan, alias]);
+
   useEffect(() => {
     if (epics === null || epics.length === 0) return;
+    if (unknownPlan !== null) {
+      if (alias?.from !== unknownPlan) return; // the alias lookup is still out
+      const to = alias.to;
+      if (to !== null && to !== unknownPlan && epics.some((e) => e.externalId === to)) {
+        correct(canonicalPlansTarget({ ...route, plan: to }, epics).target);
+        return;
+      }
+    }
     // A plan / phase / legacy id the link named and this project does not have
     // rides this replace as a notice (SC-8). A canonicalised tab (malformed, or
     // unavailable on this plan / phase) is expected and stays silent.
     const { target, missing } = canonicalPlansTarget(route, epics);
     correct(target, staleNotice(missing, location.search));
-  }, [epics, route, correct, location.search]);
+  }, [epics, route, correct, location.search, unknownPlan, alias]);
 
   const activeEpic = useMemo(
     () => (selected !== null ? (filtered.find((e) => e.taskId === selected) ?? null) : null),
