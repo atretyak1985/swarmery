@@ -1153,6 +1153,10 @@ msgstr "закривається push / PR / злиттям — відмічає
 msgid "Closing…"
 msgstr "Закриваємо…"
 
+#: src/pages/plans/PhasePanel.tsx
+msgid "collapse phase header"
+msgstr "згорнути хідер фази"
+
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "collapse plan files · \\"
 msgstr "згорнути файли плану · \\"
@@ -1647,6 +1651,10 @@ msgstr "запис виконання"
 msgid "executor"
 msgstr "виконавець"
 
+#: src/pages/plans/PhasePanel.tsx
+msgid "expand phase header"
+msgstr "розгорнути хідер фази"
+
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "expand plan files · \\"
 msgstr "розгорнути файли плану · \\"
@@ -1759,6 +1767,10 @@ msgstr "можна виправити — наступний запуск на �
 #: src/pages/plans/graderInputs.ts
 msgid "Focus hint"
 msgstr "Підказка фокусу"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "fold the header down to its name and tabs"
+msgstr "згорнути хідер до назви та вкладок"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "fold the header down to its title and phase bar"
@@ -3774,6 +3786,10 @@ msgstr "показати мету, легенду та деталі запуск
 #: src/pages/plans/ForecastStory.tsx
 msgid "show the score breakdown"
 msgstr "показати розбивку оцінки"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "show the state and the numbers"
+msgstr "показати стан і числа"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "show this phase's runs"

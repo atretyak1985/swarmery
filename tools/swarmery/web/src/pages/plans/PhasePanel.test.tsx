@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '../../test/render';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Epic, EpicPhase, PhaseSurprise } from '../../api/types';
 import { ForecastStory } from './ForecastStory';
 import { PhaseCard } from './PhaseCard';
 import { PhasePanel, type PhasePanelProps, phasePanelSubtitle } from './PhasePanel';
 
-afterEach(cleanup);
+beforeEach(() => {
+  // The header opens folded; these claims are about the unfolded band.
+  localStorage.setItem('swarmery.phaseHeaderCollapsed', '0');
+});
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 const SURPRISE = {
   index: 0.72,
@@ -174,6 +182,32 @@ describe('PhasePanel', () => {
     const band = screen.getByRole('heading', { level: 3 }).parentElement?.parentElement as HTMLElement;
     expect(band.contains(lead)).toBe(true);
     expect(band.contains(screen.getByRole('tablist'))).toBe(true);
+  });
+
+  it('opens folded to the breadcrumb, name and tabs, and remembers an unfold', () => {
+    localStorage.clear();
+    const folded = {
+      stateLine: { state: 'working', lead: 'Executing', rest: 'running · 4m' },
+      stats: [{ label: 'criteria', value: '0/8' }],
+      onBack: vi.fn(),
+    };
+    renderPanel(folded);
+    expect(screen.queryByText('Executing')).toBeNull();
+    expect(screen.queryByText('0/8')).toBeNull();
+    expect(screen.getByText('← all phases')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3 })).toBeTruthy();
+    expect(screen.getByRole('tablist')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'expand phase header' }));
+    expect(screen.getByText('Executing')).toBeTruthy();
+    expect(screen.getByText('0/8')).toBeTruthy();
+    cleanup();
+
+    // A later visit opens the way it was left, and folds back.
+    renderPanel(folded);
+    expect(screen.getByText('Executing')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'collapse phase header' }));
+    expect(screen.queryByText('Executing')).toBeNull();
+    expect(screen.queryByText('0/8')).toBeNull();
   });
 
   it('stands the banner above the breadcrumb, inside the band', () => {

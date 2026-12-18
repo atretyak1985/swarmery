@@ -13,7 +13,7 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, plural, t } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Epic, EpicPhase } from '../../api/types';
 import { DetailHeader } from '../../components/place/DetailHeader';
@@ -109,6 +109,18 @@ export interface PhasePanelProps {
 const NAV_BUTTON =
   'h-5 w-[22px] cursor-pointer rounded-[5px] border border-line bg-transparent p-0 font-mono text-[11px] leading-none text-ink-dim transition-colors hover:text-ink disabled:cursor-default disabled:opacity-40';
 
+const HEADER_COLLAPSED_KEY = 'swarmery.phaseHeaderCollapsed';
+
+/** Folded unless the operator unfolded it last time; folded too when storage
+ * is unavailable (Safari private mode throws on access, not just on write). */
+function readStoredCollapsed(): boolean {
+  try {
+    return localStorage.getItem(HEADER_COLLAPSED_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
 export function PhasePanel({
   epic,
   phase,
@@ -130,6 +142,19 @@ export function PhasePanel({
   const panelRef = useRef<HTMLElement | null>(null);
   const tabRefs = useRef<Partial<Record<PhaseTab, HTMLElement | null>>>({});
   const titleId = useId();
+  // Folded, the band keeps its breadcrumb, name and tabs and gives the state
+  // sentence and the numbers back to the body. One choice for every phase, kept
+  // across visits, apart from the plan header's own.
+  const [collapsed, setCollapsed] = useState(readStoredCollapsed);
+  const toggleCollapsed = (): void => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(HEADER_COLLAPSED_KEY, next ? '1' : '0');
+    } catch {
+      // The choice then lasts for this visit only.
+    }
+  };
   // Latest handlers without re-running the listener effect (callers pass arrows).
   // Synced in the layout phase, like the listener below, so a key pressed right
   // after a commit never reaches a stale handler.
@@ -237,12 +262,22 @@ export function PhasePanel({
             >
               ↓
             </button>
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? t`expand phase header` : t`collapse phase header`}
+              data-tip={collapsed ? t`show the state and the numbers` : t`fold the header down to its name and tabs`}
+              className={`${NAV_BUTTON} ml-1`}
+            >
+              <span aria-hidden="true">{collapsed ? '▾' : '▴'}</span>
+            </button>
           </span>
         </div>
         <h3 id={titleId} className="mt-2 text-[18px] leading-[1.3] font-semibold tracking-[-0.01em] text-balance text-ink">
           {phase.name}
         </h3>
-        {stateLine !== undefined && (
+        {!collapsed && stateLine !== undefined && (
           <div className="mt-2 flex items-start gap-2 text-[13.5px] leading-normal text-ink-2">
             <span
               aria-hidden="true"
@@ -254,12 +289,12 @@ export function PhasePanel({
             </span>
           </div>
         )}
-        {stats !== undefined && stats.length > 0 && (
+        {!collapsed && stats !== undefined && stats.length > 0 && (
           <div className="mt-3">
             <NumbersStrip items={stats} />
           </div>
         )}
-        <div className="mt-[18px] flex flex-wrap items-center gap-0.5">
+        <div className={`${collapsed ? 'mt-2' : 'mt-[18px]'} flex flex-wrap items-center gap-0.5`}>
           <div
             role="tablist"
             aria-label={t`phase details tabs`}

@@ -1153,6 +1153,10 @@ msgstr "closed by push / PR / merge — ticked when the change request merges"
 msgid "Closing…"
 msgstr "Closing…"
 
+#: src/pages/plans/PhasePanel.tsx
+msgid "collapse phase header"
+msgstr "collapse phase header"
+
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "collapse plan files · \\"
 msgstr "collapse plan files · \\"
@@ -1647,6 +1651,10 @@ msgstr "execution record"
 msgid "executor"
 msgstr "executor"
 
+#: src/pages/plans/PhasePanel.tsx
+msgid "expand phase header"
+msgstr "expand phase header"
+
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "expand plan files · \\"
 msgstr "expand plan files · \\"
@@ -1759,6 +1767,10 @@ msgstr "fixable — the next run on this branch can put it right"
 #: src/pages/plans/graderInputs.ts
 msgid "Focus hint"
 msgstr "Focus hint"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "fold the header down to its name and tabs"
+msgstr "fold the header down to its name and tabs"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "fold the header down to its title and phase bar"
@@ -3774,6 +3786,10 @@ msgstr "show the goal, legend and run details"
 #: src/pages/plans/ForecastStory.tsx
 msgid "show the score breakdown"
 msgstr "show the score breakdown"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "show the state and the numbers"
+msgstr "show the state and the numbers"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "show this phase's runs"
