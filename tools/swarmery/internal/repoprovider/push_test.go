@@ -57,8 +57,8 @@ func TestGitPushGitLabFailuresClassified(t *testing.T) {
 	cases := map[string]error{
 		"remote: You are not allowed to push code to this project.\nfatal: unable to access":                                      ErrNoPushAccess,
 		"remote: HTTP Basic: Access denied\nfatal: Authentication failed for 'https://gitlab.example.com/group/sub/widgets.git/'": ErrNotAuthenticated,
-		"error: HTTP 401 from gitlab.example.com":                                                                                 ErrNotAuthenticated,
-		" ! [rejected]        b -> b (non-fast-forward)":                                                                          ErrRemoteDiverged,
+		"error: HTTP 401 from gitlab.example.com":        ErrNotAuthenticated,
+		" ! [rejected]        b -> b (non-fast-forward)": ErrRemoteDiverged,
 	}
 	for stderr, want := range cases {
 		f := &FakeExec{Errs: map[string]string{"git push": stderr}}
