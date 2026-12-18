@@ -51,3 +51,6 @@ site/video/
 # Python bytecode caches (scripts/site/build.py imports data.py)
 __pycache__/
 *.pyc
+
+# Plan doc backups the dashboard writes beside a plan when a doc is edited
+specs/**/.backups/

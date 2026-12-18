@@ -24,3 +24,16 @@ Blocker: PR 1007 (`e1ab20d8`, "slims the running state") merged into main at 08:
 - Phase 2 round 3 (D-1 rerun f5c20681) → 6/7. The daemon's TDD fix rounds b157bd7b (frozen) and c44a7297 (churn) followed. c44a7297 added a `**TDD allow:**` row, but the check ran before it was ingested, so D-2 (tdd) was raised. D-2's only autopilot-allowed option is `relaunch`, which discards every commit; `accept` and `tdd-off` are refused. NOT answered; left open.
 - Phase 2 daemon review R1 FAIL (complete): R1-1, PhaseDetailPanel.tsx:439 drops `onDocChanged()`. The verify that started 11:46Z never concluded: the host kept maintenance-sleeping on battery, with load up to 78.
 - Phase 2 returned (route D, review FAIL → return once) at 16:58Z, session 5ab87af4: fix R1-1, plus a complete comma-safe `TDD allow` row and restoring renamed tests. Two earlier return attempts were refused (409 phase-running, then no-free-run-slot).
+- Phase 2 fix run 5ab87af4 ended 17:08Z: R1-1 fixed with a regression test (first failing, then green); the `TDD allow` row now lists 5 files with comma-free reasons, ingested as `tdd_allow` = 5 paths. Review R2 **PASS**; verify **pass** (17:12Z). The TDD check ran again at settle before the new row was ingested, so it failed on the next file (`PhaseDetailPanel.runs.test.tsx:234`, already in the allow list) and D-2 was refreshed. tddVerdict is still `fail`.
+- D-2 (tdd): autopilot may only `relaunch` (discards every commit); `accept` and `tdd-off` are refused for autopilot and `other` is not allowed. Left open, so phase 2 is HELD for the operator. Not landed, so no PR was opened.
+
+### Summary at end of run #2 (17:20Z)
+
+| Phase | State | Run outcome | Gates | PR | Branch deleted |
+|---|---|---|---|---|---|
+| 1 (116480) | complete, merged | partial | TDD pass · R1 PASS · verify pass | #1011 merged | daemon says already gone |
+| 2 (116481) | HELD on D-2 (tdd), 6/7 (only [LAND] open) | noop (fix round) | TDD **fail**, stale: the allow row was ingested after the check · R1 FAIL → R2 PASS · verify pass | not landed | no |
+| 3–6 | waiting on 2 | — | — | — | — |
+| 7 | waiting on 3–6 (has a [MANUAL] box) | — | — | — | — |
+
+Autopilot answers: phase 2 D-1 → narrow-criterion (see above). D-2 not answered.

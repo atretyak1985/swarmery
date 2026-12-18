@@ -7,7 +7,7 @@ Status: In progress
 **TDD:** on
 **Effort:** high
 **Quality:** standard — URL routing change with compatibility mapping
-**TDD allow:** tools/swarmery/web/src/pages/Plans.deepLink.test.tsx — D-3 retires the `story`/`review`/`report` tab slugs this file's pre-existing tests name in their titles and assertions (e.g. "/phase/<seq> alone is Story", "...opens the Review tab"); commit f55c3512 updated those same tests' titles/assertions to the new tab names (Overview/Runs/Forecast/Document) the rename requires, with no coverage dropped — confirmed all 38 tests in the file still pass at the branch tip.
+**TDD allow:** tools/swarmery/web/src/pages/Plans.deepLink.test.tsx — D-3 retires the `story`/`review`/`report` tab slugs; this file's pre-existing tests named them in titles and assertions; commit f55c3512 renamed those same tests to the new tab names (Overview/Runs/Forecast/Document) with no coverage dropped; all 38 tests in the file still pass at the branch tip, tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx — D-4 moves the Review tab's content to Runs; the pre-existing test asserting it opens the Review tab now asserts it opens the Runs tab; same scenario same assertions, tools/swarmery/web/src/pages/plans/PhaseDetailPanel.test.tsx — D-4 renames the pre-existing Review-tab-presence test to assert a Runs tab and no Review tab; same scenario the state block still renders, tools/swarmery/web/src/pages/plans/PhasePanel.test.tsx — D-3 renames the five-tabs test and its expected tab-label list to the new Overview/Criteria/Runs/Forecast/Document set; same scenario same switching behaviour, tools/swarmery/web/src/pages/plans/plansUrl.test.ts — D-3 swaps which slug is retired; the old suite treated `runs` as retired and `review` as live while the new one treats `review` as retired and `runs` as live matching the D-3 mapping; same coverage same assertions
 
 ## In plain words
 
@@ -136,6 +136,35 @@ checked_callers:
   - tools/swarmery/web/src/pages/plans/planModel.ts:11
 source: daemon
 written_at: "2026-12-18T11:46:17Z"
+```
+
+```yaml
+kind: review
+round: 2
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves:
+  - R1-1
+ids:
+  - id: LEGACY_PHASE_TABS
+    evidence: tools/swarmery/web/src/pages/plans/plansTarget.ts:57
+  - id: Mark [LAND]
+    evidence: tools/swarmery/web/src/pages/plans/CriterionLint.tsx:127
+  - id: swarmery.phase.overviewLang
+    evidence: tools/swarmery/web/src/pages/plans/PhaseOverviewTab.tsx:24
+drift: []
+checked_callers:
+  - tools/swarmery/web/src/pages/plans/plansTarget.ts:137
+  - tools/swarmery/web/src/pages/plans/plansTarget.ts:201
+  - tools/swarmery/web/src/pages/plans/PhaseDetailPanel.tsx:436
+  - tools/swarmery/web/src/pages/plans/EpicDetail.tsx:354
+  - tools/swarmery/web/src/pages/plans/EpicDetail.tsx:383
+  - tools/swarmery/web/src/pages/plans/PlansPlace.tsx
+  - tools/swarmery/web/src/pages/plans/usePhaseDecisionAnswer.ts
+source: daemon
+written_at: "2026-12-18T17:08:27Z"
 ```
 
 ## Operator feedback (2026-12-18 18:54)
@@ -283,3 +312,24 @@ All acceptance-criteria boxes above still hold; none needed unticking.
 - none — the only change this round is the phase doc's own `**TDD allow:**` header row; no source file was touched.
 
 **Commits (round 5):** none — this round only edits the lent phase document (the `**TDD allow:**` header row and this report section); no source change was needed.
+
+**Round 6 (review round 1 FAIL — R1-1 + TDD-allow header format, operator feedback 2026-12-18 18:54/18:55/18:57):** two independent fixes, both now resolved.
+
+1. **R1-1** (`PhaseDetailPanel.tsx:439`): `onDocPatched={(content) => setDoc(content)}` dropped the `onDocChanged()` call the pre-split `onMarked` made (`setDoc(d.content); onDocChanged();` — confirmed by diffing against `b2adf9b6^`). Test-first: added `PhaseDetailPanel.test.tsx` test `'a criterion lint mark refreshes the doc and notifies onDocChanged (R1-1)'` — mocks `markPlanCriterion` resolved, renders the Criteria tab with an unmarked landing-shaped criterion, clicks "Mark [LAND]", asserts the `onDocChanged` spy was called — committed alone (`b505b9d3`) and confirmed failing (`waitFor` timeout) against the bug. Then fixed the call site to `onDocPatched={(content) => { setDoc(content); onDocChanged(); }}`, committed separately (`3ad9ce84`); the new test and all 5 pre-existing tests in the file pass (6/6).
+2. **TDD-allow header format**: the single `**TDD allow:**` row (line 10) had two problems the operator named — its one entry's reason contained commas inside an `(e.g. "...", "...")` parenthetical, which the daemon's parser splits on; and it covered only `Plans.deepLink.test.tsx`, while 4 more files had the same kind of pre-existing-test-title churn from the D-3/D-4 rename: `PhaseDetailPanel.runs.test.tsx` ("opens the Review tab" → "opens the Runs tab"), `PhaseDetailPanel.test.tsx` ("a Review tab" → "a Runs tab"), `PhasePanel.test.tsx` (the five-tabs title and its expected label array), and `plansUrl.test.ts` (the retired-slug describe block, whose own two tests swap which of `review`/`runs` is retired, matching D-3's mapping). Verified by diffing every `*.test.ts(x)` file that changed between `6020130f` (pre-phase baseline) and the tip for `it(...)` title-text churn — exactly these 5 files qualify; every other changed test file (`Plans.affordances.test.tsx`, `PhaseDetailPanel.answer.test.tsx`, `PhaseLedger.test.tsx`, `PhasePanel.keys.test.tsx`, `PhasePipeline.test.tsx`, `WorkaroundHits.test.tsx`) only updated assertion values/props inline, with no `it(...)` title renamed. Rewrote line 10 into one row with 5 comma-separated entries, each reason rewritten with semicolons instead of commas (reasons now read as `<path> — <reason>` with no literal commas anywhere in the reason text).
+
+Re-ran the full verification suite at the new tip (`3ad9ce84`):
+- `npm test` (`i18n:compile && vitest run --maxWorkers=1`): 254/254 test files, 2645/2645 tests passed (2644 + the new R1-1 regression test) — exit 0.
+- `npm run build`: `tsc --noEmit` + `vite build` clean — exit 0.
+- `npm run i18n:check`: 0 missing translations across all four catalogs — exit 0.
+- `npx biome lint src`: "Found 1 warning" (the pre-existing, unrelated `PhaseRunModal.tsx:91` suppression warning), 0 errors — exit 0.
+- `wc -l tools/swarmery/web/src/pages/plans/PhaseDetailPanel.tsx`: 473 (< 600).
+- `rg -n "'story'|'plain'|'report'" tools/swarmery/web/src/pages/plans --glob '!*.test.*' --glob '!plansTarget.ts' --glob '!plansUrl.ts' --glob '!PlanDetailPanel.tsx' --glob '!PhaseRunModal.tsx'`: no output.
+
+All acceptance-criteria boxes above still hold; none needed unticking.
+
+**Decisions not in the doc (round 6):**
+- `onDocPatched`'s callback now calls `onDocChanged()` unconditionally after `setDoc(content)`, matching the pre-split behaviour exactly rather than adding a content-diff check — `tools/swarmery/web/src/pages/plans/PhaseDetailPanel.tsx:439-442`.
+- The new regression test exercises the "Mark [LAND]" button specifically (not "Mark [MANUAL]") since either button reaches the same `onMarked`/`onDocPatched` path — `tools/swarmery/web/src/pages/plans/PhaseDetailPanel.test.tsx`.
+
+**Commits (round 6):** `b505b9d3` (test-only, R1-1 regression test, confirmed failing before the fix), `3ad9ce84` (code fix restoring the `onDocChanged()` call). The `**TDD allow:**` header rewrite is a phase-doc-only edit, no source commit.
