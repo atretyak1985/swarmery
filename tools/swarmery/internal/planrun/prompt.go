@@ -1,7 +1,6 @@
 package planrun
 
 import (
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -348,16 +347,17 @@ func OnlyPhaseNote(taskID int64, p Phase, bin, model, effort string) string {
 	start := fmt.Sprintf("%s api POST /api/epics/%d/phases/%d/run", bin, taskID, p.ID)
 	// The body is printed inside single quotes of a shell command the controller
 	// runs: only a plain token goes in (SafeRunArg), anything else is left out.
-	body := map[string]string{}
+	// Written out field by field: each value is a SafeRunArg token, so it needs
+	// no escaping inside the JSON or inside the shell's single quotes.
+	var fields []string
 	if m := strings.TrimSpace(model); m != "" && SafeRunArg(m) {
-		body["model"] = m
+		fields = append(fields, `"model":"`+m+`"`)
 	}
 	if e := strings.TrimSpace(effort); e != "" && SafeRunArg(e) {
-		body["effort"] = e
+		fields = append(fields, `"effort":"`+e+`"`)
 	}
-	if len(body) > 0 {
-		raw, _ := json.Marshal(body)
-		start += " --data '" + string(raw) + "'"
+	if len(fields) > 0 {
+		start += " --data '{" + strings.Join(fields, ",") + "}'"
 	}
 	return fmt.Sprintf(`
 
