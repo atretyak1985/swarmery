@@ -260,14 +260,13 @@ describe('Sidebar', () => {
     }
   });
 
-  it('flips the theme on t and on the rail button', () => {
+  it('flips the theme on t, and carries no theme or language button — both live in Settings', () => {
     renderSidebar({ slug: null });
     const before = document.documentElement.dataset.mode;
     fireEvent.keyDown(window, { key: 't' });
-    const after = document.documentElement.dataset.mode;
-    expect(after).not.toBe(before);
-    fireEvent.click(screen.getByRole('button', { name: 'theme' }));
-    expect(document.documentElement.dataset.mode).toBe(before);
+    expect(document.documentElement.dataset.mode).not.toBe(before);
+    expect(screen.queryByRole('button', { name: 'theme' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /switch the interface/ })).toBeNull();
   });
 
   it('leaves 1–5 and t alone while typing in a field', () => {

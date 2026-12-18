@@ -1070,7 +1070,6 @@ msgstr "awaiting reply"
 msgid "Awaiting reply"
 msgstr "Awaiting reply"
 
-#: src/components/Sidebar.tsx
 #: src/workspace/WorkspaceShell.tsx
 msgid "back to all projects"
 msgstr "back to all projects"
@@ -4843,7 +4842,6 @@ msgid "Swarm"
 msgstr "Swarm"
 
 #: src/App.tsx
-#: src/components/Sidebar.tsx
 msgid "swarmery home"
 msgstr "swarmery home"
 
@@ -5119,7 +5117,6 @@ msgstr "The worktree limit (default 4)"
 msgid "the worktree was reclaimed, so there is nothing left to grade — re-run the card instead"
 msgstr "the worktree was reclaimed, so there is nothing left to grade — re-run the card instead"
 
-#: src/components/Sidebar.tsx
 #: src/theme/ThemePicker.tsx
 msgid "theme"
 msgstr "theme"
@@ -5131,10 +5128,6 @@ msgstr "Theme"
 #: src/pages/Settings.tsx
 msgid "theme · density · motion"
 msgstr "theme · density · motion"
-
-#: src/components/Sidebar.tsx
-msgid "theme · t"
-msgstr "theme · t"
 
 #: src/theme/ThemePicker.tsx
 msgid "theme settings"
