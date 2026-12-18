@@ -14,7 +14,6 @@ import { type ProdPattern, type SecretRule, compileProd, compileSecrets, parseJs
 import { type ModeBook, matchProd, modeOf, noteMode, prodVerdict, projectProdPatterns } from './prodguard'
 import { hasToolResult, redactBlocks, statusLine } from './redaction'
 import {
-  LEGACY_WORKSPACE_ENV,
   type GuardContext,
   type ProjectConfig,
   buildContext,
@@ -53,7 +52,9 @@ export const register: Register = (on, rawOptions) => {
       const root = (await settle($.session.root())) ?? cwd
       const home = await settle($.env.get('HOME'))
       const tmpdir = await settle($.env.get('TMPDIR'))
-      const workspaceRoot = await settle($.env.get(LEGACY_WORKSPACE_ENV))
+      // The name is spelled out here, not taken from roots.ts's constant: the
+      // engine lists the variables a module reads from the literal at the call.
+      const workspaceRoot = await settle($.env.get('AGENT_WORKSPACE_ROOT'))
       const agentProject = await settle($.env.get('AGENT_PROJECT'))
       const serviceRoot = await settle($.env.get('SWARMERY_SERVICE_ROOT'))
       // A linked worktree's .git is a file naming its git dir; that dir's
