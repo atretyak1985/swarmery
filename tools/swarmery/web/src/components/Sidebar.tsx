@@ -45,7 +45,6 @@ import { useLiveUpdates } from '../lib/ws';
 import { useNeedsYou } from '../lib/useNeedsYou';
 import { CommandPalette } from './CommandPalette';
 import { HealthFooter } from './HealthFooter';
-import { LanguageToggle } from './LanguageToggle';
 
 export interface SidebarSignals {
   /** The Needs you badge: everything blocked on the operator (useNeedsYou). */
@@ -161,7 +160,7 @@ export function Sidebar({
   const { projects } = useScope();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { theme, toggle: toggleTheme } = useTheme();
+  const { toggle: toggleTheme } = useTheme();
   const { nav: collapsed } = usePanels();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const togglePalette = useCallback(() => setPaletteOpen((prev) => !prev), []);
@@ -231,10 +230,6 @@ export function Sidebar({
                   project: a click opens the project list. */}
               <ProjectSwitcher projects={projects} currentSlug={slug} subPath={slug === null ? '' : subPath} />
               <span className="flex shrink-0 items-center gap-0.5">
-                {/* The toggle is 26px tall; the row stays the design's 22px. */}
-                <span className="-my-0.5 mr-0.5">
-                  <LanguageToggle />
-                </span>
                 <button
                   type="button"
                   onClick={() => togglePanel('nav')}
@@ -243,15 +238,6 @@ export function Sidebar({
                   className="grid h-[22px] w-[22px] place-items-center rounded-[5px] text-ink-3 transition-colors hover:bg-base-sel hover:text-ink"
                 >
                   <PanelIcon side="left" />
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  aria-label={t`theme`}
-                  data-tip={t`theme · t`}
-                  className="h-[22px] w-[22px] rounded-[5px] text-[12px] leading-none text-ink-3 transition-colors hover:bg-base-sel hover:text-ink"
-                >
-                  {theme === 'dark' ? '☾' : '☀'}
                 </button>
               </span>
             </>

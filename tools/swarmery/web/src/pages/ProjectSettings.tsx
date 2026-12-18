@@ -3,7 +3,11 @@
 // its plugin toggles (ProjectPlugins), and how its sessions run (the permission
 // preset and, on a multi-account machine, the account picker), and how strictly
 // the daemon checks its phases (QualityTab). Scoped by the
-// workspace project id. Appearance is app-global and lives on /settings.
+// workspace project id.
+//
+// Under those rows sits a second group, System: every row of /settings
+// (appearance, palette, language, accounts, …), so opening a project never hides
+// a setting. The sidebar's Settings link leads here while a project is open.
 
 import { useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useState } from 'react';
@@ -17,9 +21,16 @@ import { ProjectPlugins } from '../components/ProjectPlugins';
 import { QualityTab } from '../components/quality/QualityTab';
 import { Empty, ErrorBox, Loading } from '../components/ui';
 import { useProjectWorkspace } from '../workspace/ProjectContext';
+import { SETTINGS_TABS, SettingsDetail, type SettingsTab, useSettingsRows } from './Settings';
 
 const PROJECT_TABS = ['project', 'plugins', 'sessions', 'quality'] as const;
 type ProjectTab = (typeof PROJECT_TABS)[number];
+type AnyTab = ProjectTab | SettingsTab;
+const ALL_TABS: readonly AnyTab[] = [...PROJECT_TABS, ...SETTINGS_TABS];
+
+function isProjectTab(tab: AnyTab): tab is ProjectTab {
+  return (PROJECT_TABS as readonly string[]).includes(tab);
+}
 
 function DetailBody({
   tab,
@@ -109,7 +120,11 @@ function DetailBody({
 export function ProjectSettings(): JSX.Element {
   const { t } = useLingui();
   const { projectId, loading: projLoading } = useProjectWorkspace();
-  const { tab, pick } = usePlaceParams<ProjectTab>(PROJECT_TABS, 'project');
+  const { tab, pick } = usePlaceParams<AnyTab>(ALL_TABS, 'project');
+  const systemRows = useSettingsRows();
+  // The open group follows the selected row until the operator opens the other.
+  const [opened, setOpened] = useState<'project' | 'system' | null>(null);
+  const openGroup = opened ?? (isProjectTab(tab) ? 'project' : 'system');
   const [data, setData] = useState<ProjectDetailData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -129,6 +144,8 @@ export function ProjectSettings(): JSX.Element {
   }, [load]);
 
   const detail = (): JSX.Element => {
+    // A system row needs nothing from the project: it shows while that loads.
+    if (!isProjectTab(tab)) return <SettingsDetail key={tab} tab={tab} />;
     if (projLoading && projectId === null) return <Loading label={t`workspace…`} />;
     if (projectId === null) return <Empty>{t`unknown project`}</Empty>;
     if (error !== null) return <ErrorBox message={error} onRetry={load} />;
@@ -143,8 +160,8 @@ export function ProjectSettings(): JSX.Element {
       searchHint={t`filter settings`}
       groups={[
         {
-          key: 'settings',
-          label: t`Settings`,
+          key: 'project',
+          label: t`Project`,
           items: [
             { key: 'project', glyph: '⚙', title: t`Project`, summary: t`path · archive · detach` },
             { key: 'plugins', glyph: '⚙', title: t`Plugins`, summary: t`which packs this project enables` },
@@ -152,11 +169,15 @@ export function ProjectSettings(): JSX.Element {
             { key: 'quality', glyph: '⚙', title: t`Quality`, summary: t`quality level · test suites · hand-overs` },
           ],
         },
+        { key: 'system', label: t`System`, items: systemRows },
       ]}
-      openGroup="settings"
+      openGroup={openGroup}
       selected={tab}
-      onOpenGroup={() => undefined}
-      onSelect={(key) => pick(key as ProjectTab)}
+      onOpenGroup={(group) => setOpened(group === 'system' ? 'system' : 'project')}
+      onSelect={(key, group) => {
+        setOpened(group === 'system' ? 'system' : 'project');
+        pick(key as AnyTab);
+      }}
       detail={detail()}
     />
   );

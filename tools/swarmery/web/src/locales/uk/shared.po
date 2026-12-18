@@ -1070,7 +1070,6 @@ msgstr "чекає відповіді"
 msgid "Awaiting reply"
 msgstr "Чекає відповіді"
 
-#: src/components/Sidebar.tsx
 #: src/workspace/WorkspaceShell.tsx
 msgid "back to all projects"
 msgstr "до всіх проєктів"
@@ -4843,7 +4842,6 @@ msgid "Swarm"
 msgstr "Swarm"
 
 #: src/App.tsx
-#: src/components/Sidebar.tsx
 msgid "swarmery home"
 msgstr "головна swarmery"
 
@@ -5119,7 +5117,6 @@ msgstr "Ліміт worktree (за умовчанням 4)"
 msgid "the worktree was reclaimed, so there is nothing left to grade — re-run the card instead"
 msgstr "worktree вже забрано, тож оцінювати нічого — натомість перезапустіть картку"
 
-#: src/components/Sidebar.tsx
 #: src/theme/ThemePicker.tsx
 msgid "theme"
 msgstr "тема"
@@ -5131,10 +5128,6 @@ msgstr "Тема"
 #: src/pages/Settings.tsx
 msgid "theme · density · motion"
 msgstr "тема · щільність · анімація"
-
-#: src/components/Sidebar.tsx
-msgid "theme · t"
-msgstr "тема · t"
 
 #: src/theme/ThemePicker.tsx
 msgid "theme settings"

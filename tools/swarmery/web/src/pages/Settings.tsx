@@ -19,7 +19,8 @@
 //                    its settings and their change log (ResourcePoolPanel).
 //   Keyboard      — the global keys.
 //
-// Project settings stay at /p/:slug/settings (pages/ProjectSettings.tsx).
+// Project settings stay at /p/:slug/settings (pages/ProjectSettings.tsx), which
+// lists these same rows in a second group under the project's own.
 
 import { useLingui } from '@lingui/react/macro';
 import { useState, type ReactNode } from 'react';
@@ -45,7 +46,7 @@ import { Projects } from './Projects';
 import { ResourcePoolPanel } from './settings/ResourcePoolPanel';
 import { WorktreesPanel } from './settings/WorktreesPanel';
 
-const SETTINGS_TABS = [
+export const SETTINGS_TABS = [
   'appearance',
   'palette',
   'language',
@@ -57,7 +58,7 @@ const SETTINGS_TABS = [
   'keyboard',
 ] as const;
 
-type SettingsTab = (typeof SETTINGS_TABS)[number];
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 /** A section of an existing panel under the detail's blocks. */
 function Section({ title, children }: { title?: ReactNode; children: ReactNode }): JSX.Element {
@@ -189,7 +190,9 @@ function MachineDetail(): JSX.Element {
   );
 }
 
-function SettingsDetail({ tab }: { tab: SettingsTab }): JSX.Element {
+/** The detail of one global settings row. Also mounted by a project's settings
+ * (pages/ProjectSettings.tsx), which lists the same rows under its own. */
+export function SettingsDetail({ tab }: { tab: SettingsTab }): JSX.Element {
   const { t } = useLingui();
   switch (tab) {
     case 'appearance':
@@ -274,36 +277,36 @@ function SettingsDetail({ tab }: { tab: SettingsTab }): JSX.Element {
   }
 }
 
+/** The global settings rows, in the order both settings places list them. */
+export function useSettingsRows(): { key: SettingsTab; glyph: string; title: string; summary: string }[] {
+  const { t } = useLingui();
+  const row = (
+    key: SettingsTab,
+    title: string,
+    summary: string,
+  ): { key: SettingsTab; glyph: string; title: string; summary: string } => ({ key, glyph: '⚙', title, summary });
+  return [
+    row('appearance', t`Appearance`, t`theme · density · motion`),
+    row('palette', t`Palette`, t`six palettes with a live preview`),
+    row('language', t`Language`, t`English · Українська`),
+    row('accounts', t`Accounts`, t`Claude accounts on this host`),
+    row('notifications', t`Notifications`, t`needs-you · finished · failed`),
+    row('projects', t`Projects`, t`attach · archive · plugins`),
+    row('machine', t`This machine`, t`daemon · worktrees · connectors · settings`),
+    row('resources', t`Resources`, t`pool · reservations · limits`),
+    row('keyboard', t`Keyboard`, t`j/k · e/x · 1–5 · t · ⌘K`),
+  ];
+}
+
 export function Settings(): JSX.Element {
   const { t } = useLingui();
   const { tab, pick } = usePlaceParams<SettingsTab>(SETTINGS_TABS, 'appearance');
-  const row = (key: SettingsTab, title: string, summary: string): { key: string; glyph: string; title: string; summary: string } => ({
-    key,
-    glyph: '⚙',
-    title,
-    summary,
-  });
+  const rows = useSettingsRows();
   return (
     <PagePlace
       title={t`Settings`}
       searchHint={t`filter settings`}
-      groups={[
-        {
-          key: 'settings',
-          label: t`Settings`,
-          items: [
-            row('appearance', t`Appearance`, t`theme · density · motion`),
-            row('palette', t`Palette`, t`six palettes with a live preview`),
-            row('language', t`Language`, t`English · Українська`),
-            row('accounts', t`Accounts`, t`Claude accounts on this host`),
-            row('notifications', t`Notifications`, t`needs-you · finished · failed`),
-            row('projects', t`Projects`, t`attach · archive · plugins`),
-            row('machine', t`This machine`, t`daemon · worktrees · connectors · settings`),
-            row('resources', t`Resources`, t`pool · reservations · limits`),
-            row('keyboard', t`Keyboard`, t`j/k · e/x · 1–5 · t · ⌘K`),
-          ],
-        },
-      ]}
+      groups={[{ key: 'settings', label: t`Settings`, items: rows }]}
       openGroup="settings"
       selected={tab}
       onOpenGroup={() => undefined}
