@@ -247,6 +247,9 @@ func planTask(db *sql.DB, ns namespace, zone, dir string) (Move, error) {
 	switch {
 	case migrated(dir):
 		m.Skip, m.NewID = SkipAlreadyMigrated, readMarker(dir)
+		if m.NewID != "" {
+			m.Reason = "moved to " + m.NewID
+		}
 		return m, nil
 	case ns.project == "":
 		m.Skip, m.Reason = SkipNoProject, "namespace "+ns.slug+" maps to no project checkout (overlay/project.json codePath)"

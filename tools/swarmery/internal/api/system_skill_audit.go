@@ -18,10 +18,12 @@ import (
 	"database/sql"
 	"net/http"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/sysscan"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
@@ -34,12 +36,23 @@ var workspaceRoot string
 // read workspace files (the latest skill-audit report).
 func AttachWorkspaceRoot(root string) { workspaceRoot = root }
 
-func skillAuditReportDir() string {
+// skillAuditReportDirs are where the weekly reports may live: the workspace
+// namespace (<root>/swarmery/workspace/retro), and — once `swarmery
+// migrate-plans` moved that namespace into its project — the project's service
+// tree (<project>/.swarmery/workspace/retro). A root or a project that is not
+// there is simply no candidate.
+func skillAuditReportDirs(db *sql.DB) []string {
 	root := workspaceRoot
 	if root == "" {
 		root = wsingest.Root()
 	}
-	return sysscan.SkillAuditReportDir(root)
+	dirs := []string{sysscan.SkillAuditReportDir(root)}
+	var path string
+	if db != nil && db.QueryRow(`SELECT path FROM projects WHERE slug = ? ORDER BY id LIMIT 1`,
+		sysscan.SkillAuditProject).Scan(&path) == nil && path != "" {
+		dirs = append(dirs, filepath.Join(planhome.ServiceWorkspace(path), "retro"))
+	}
+	return dirs
 }
 
 // skillAuditFindingDTO is one active skill_desc_similar or
@@ -188,18 +201,24 @@ func projectSlugsByID(db *sql.DB) (map[int64]string, error) {
 // latestSkillAuditReport is the newest report's date and path; nil when the
 // routine has not written one yet or the dir is unreadable (best effort — an
 // insights page must not fail on a workspace permission problem).
-func latestSkillAuditReport() *skillAuditReportDTO {
-	path, date, ok, err := sysscan.LatestSkillAuditReport(skillAuditReportDir())
-	if err != nil || !ok {
-		return nil
+func latestSkillAuditReport(db *sql.DB) *skillAuditReportDTO {
+	var best *skillAuditReportDTO
+	for _, dir := range skillAuditReportDirs(db) {
+		path, date, ok, err := sysscan.LatestSkillAuditReport(dir)
+		if err != nil || !ok {
+			continue
+		}
+		if best == nil || date > best.Date {
+			best = &skillAuditReportDTO{Date: date, Path: path}
+		}
 	}
-	return &skillAuditReportDTO{Date: date, Path: path}
+	return best
 }
 
 // GET /api/system/skill-audit/report — the newest weekly report, redacted.
 // 404 when there is none yet.
 func (h *Handler) systemSkillAuditReport(w http.ResponseWriter, r *http.Request) {
-	rep := latestSkillAuditReport()
+	rep := latestSkillAuditReport(h.DB)
 	if rep == nil {
 		http.Error(w, "no skill-audit report yet — seed config/routines/skill-audit.json", http.StatusNotFound)
 		return
