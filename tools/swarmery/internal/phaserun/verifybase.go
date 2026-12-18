@@ -3,7 +3,7 @@ package phaserun
 // Verification base and run-branch recovery — what "Verify again" needs when a
 // finished phase's git state has moved on since the run recorded it.
 //
-// Two real-world drifts, both seen on 2026-11-30 (bloomblum phase 36):
+// The real-world drifts behind it:
 //
 //   - The recorded run_start_point is stale. The run was cut from a local base
 //     branch that was never pulled, and the executor then merged the upstream
@@ -27,6 +27,15 @@ package phaserun
 //     whose real first commit held only tests, and the review diff carried the
 //     dependency's files. fastForwardedBase moves the base to where the branch
 //     leaves the base line.
+//
+//   - The run was cut from a branch the base line does not hold. The main
+//     checkout sat on a local branch one unpushed commit ahead of the default
+//     branch, the dependency landed on the remote a minute earlier, and the
+//     executor merged the remote base line in before its first commit. The
+//     start point is not an ancestor of what was merged in, so the base stayed
+//     put and the churn check charged the run with every test the dependency
+//     had renamed. mergedInBase moves the base to the merge commit itself
+//     (cleanBaseMerge).
 //
 //   - Neither copy survives. A host that squash-merges and deletes the PR's head
 //     branch leaves no remote copy, and the squash commit is not the run's
@@ -69,16 +78,22 @@ func (s *Service) effectiveVerifyBase(dir, start, branch string) string {
 //     work was merged ONTO, not a side branch of the phase's own work).
 //
 // The newest such merged-in commit wins.
+//
+// A run cut from a branch the base line does not hold (a local commit that was
+// never pushed, an unlanded dependency's tip) fails the first test: what it
+// merged in does not descend from start. The base then moves to the merge
+// commit itself, when cleanBaseMerge says the merge is the base line arriving
+// and nothing else.
 func (s *Service) mergedInBase(dir, start, branch string) string {
 	rng := start + ".." + branch
 	merges, err := s.Git.Run(dir, "rev-list", "--first-parent", "--merges", "--parents", rng)
 	if err != nil {
 		return start
 	}
-	var candidates []string // newest first, as rev-list prints them
+	var candidates [][]string // <merge> <first parent> <merged-in>, newest first, as rev-list prints them
 	for _, line := range strings.Split(strings.TrimSpace(merges), "\n") {
-		if f := strings.Fields(line); len(f) == 3 { // <merge> <first parent> <merged-in>; octopus skipped
-			candidates = append(candidates, f[2])
+		if f := strings.Fields(line); len(f) == 3 { // octopus skipped
+			candidates = append(candidates, f)
 		}
 	}
 	if len(candidates) == 0 {
@@ -88,16 +103,66 @@ func (s *Service) mergedInBase(dir, start, branch string) string {
 	if !ok || own == 0 {
 		return start
 	}
-	for _, c := range candidates {
-		if _, err := s.Git.Run(dir, "merge-base", "--is-ancestor", start, c); err != nil {
-			continue // not on start's line (or unreadable)
+	var baseLine []string // read once, and only when a candidate needs it
+	for _, f := range candidates {
+		merge, first, c := f[0], f[1], f[2]
+		if _, err := s.Git.Run(dir, "merge-base", "--is-ancestor", start, c); err == nil {
+			if n, ok := s.ownCommitCount(dir, c+".."+branch); !ok || n != own {
+				continue // the merged-in side already holds some of the phase's own commits
+			}
+			return c
 		}
-		if n, ok := s.ownCommitCount(dir, c+".."+branch); !ok || n != own {
-			continue // the merged-in side already holds some of the phase's own commits
+		if baseLine == nil {
+			baseLine = append(s.baseLineRefs(dir, branch), s.defaultRef(dir))
 		}
-		return c
+		if s.cleanBaseMerge(dir, merge, first, c, branch, own, baseLine) {
+			return merge
+		}
 	}
 	return start
+}
+
+// cleanBaseMerge reports whether merge — a first-parent merge of the run branch
+// whose merged-in side c does not descend from the run's start — is the base
+// line arriving and nothing else, so the phase's own work is exactly what
+// follows it:
+//
+//   - c is on the base line (an ancestor of one of baseLine) — a side branch of
+//     the phase's own making is its work, not its base;
+//   - every one of the phase's own commits comes after the merge;
+//   - the merge's tree is what git makes of its two parents unaided — a
+//     resolved conflict, or anything else edited into the merge, is the run's
+//     own change and has to stay in the diff.
+//
+// Every git failure reads as no; a git without `merge-tree --write-tree`
+// (< 2.38) therefore never moves the base this way.
+func (s *Service) cleanBaseMerge(dir, merge, first, c, branch string, own int, baseLine []string) bool {
+	onLine := false
+	for _, ref := range baseLine {
+		if ref == "" {
+			continue
+		}
+		if _, err := s.Git.Run(dir, "merge-base", "--is-ancestor", c, ref); err == nil {
+			onLine = true
+			break
+		}
+	}
+	if !onLine {
+		return false
+	}
+	if n, ok := s.ownCommitCount(dir, merge+".."+branch); !ok || n != own {
+		return false
+	}
+	unaided, err := s.Git.Run(dir, "merge-tree", "--write-tree", first, c)
+	if err != nil {
+		return false // a conflict (exit 1) or no such command
+	}
+	tree, err := s.Git.Run(dir, "rev-parse", "--verify", "--quiet", merge+"^{tree}")
+	if err != nil {
+		return false
+	}
+	tree, unaided = strings.TrimSpace(tree), strings.TrimSpace(unaided)
+	return tree != "" && tree == unaided
 }
 
 // fastForwardedBase moves base forward to the commit where branch leaves the
