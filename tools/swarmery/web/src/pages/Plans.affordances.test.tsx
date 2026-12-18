@@ -396,15 +396,18 @@ describe('SC-9 — every selection is a real anchor with its canonical href', ()
     mount(`${BASE}/${B.externalId}/phase/2?scope=swarmery`);
     const d = await screen.findByRole('region', { name: 'Beta 2' });
     const href = (name: RegExp): string | null => within(d).getByRole('tab', { name }).getAttribute('href');
-    expect(href(/^Story/)).toBe(`${BASE}/${B.externalId}/phase/2?scope=swarmery`);
+    expect(href(/^Overview/)).toBe(`${BASE}/${B.externalId}/phase/2?scope=swarmery`);
     expect(href(/^Criteria/)).toBe(`${BASE}/${B.externalId}/phase/2/criteria?scope=swarmery`);
-    expect(href(/^Plain words/)).toBe(`${BASE}/${B.externalId}/phase/2/plain?scope=swarmery`);
-    expect(href(/^Report/)).toBe(`${BASE}/${B.externalId}/phase/2/report?scope=swarmery`);
-    // Edit is an action on the tabs line; its URL stays.
-    expect(within(d).queryByRole('tab', { name: /^Edit/ })).toBeNull();
+    expect(href(/^Runs/)).toBe(`${BASE}/${B.externalId}/phase/2/runs?scope=swarmery`);
+    expect(href(/^Forecast/)).toBe(`${BASE}/${B.externalId}/phase/2/forecast?scope=swarmery`);
+    expect(href(/^Document/)).toBe(`${BASE}/${B.externalId}/phase/2/doc?scope=swarmery`);
+    // The header's "edit" button is a shortcut to the Document tab (D-3: doc is a real tab now).
     fireEvent.click(within(d).getByRole('button', { name: 'edit' }));
+    const panel = await screen.findByRole('tabpanel', { name: 'Document' });
+    // Phase 6: the Document tab opens on its outline + rendered doc, with its
+    // own `edit` button to reach the editor — not the editor outright.
     await waitFor(() => {
-      expect(screen.getByRole('textbox')).toBeTruthy();
+      expect(within(panel).getByRole('button', { name: 'edit' })).toBeTruthy();
     });
   });
 
@@ -519,7 +522,7 @@ describe('SC-8 — a stale link names what it could not find', () => {
     expect(notice()).toBeNull();
     cleanup();
     const r3 = mount(`${BASE}/${DONE.externalId}/phase/1/edit`);
-    await settled(r3, `${BASE}/${DONE.externalId}/phase/1/report`);
+    await settled(r3, `${BASE}/${DONE.externalId}/phase/1/doc`);
     expect(notice()).toBeNull();
   });
 
@@ -572,11 +575,11 @@ describe('SC-11 — document.title names the open state', () => {
     });
 
     await act(async () => {
-      // `runs` is a retired tab (plan phase 5); it falls back to the default.
-      await r.navigate(`${BASE}/${B.externalId}/phase/3/runs`);
+      // An unknown tab string falls back to the default (Overview).
+      await r.navigate(`${BASE}/${B.externalId}/phase/3/bogus`);
     });
     await waitFor(() => {
-      expect(document.title).toBe('Story · Phase 3 — Beta · swarmery project — Swarmery');
+      expect(document.title).toBe('Overview · Phase 3 — Beta · swarmery project — Swarmery');
     });
 
     await act(async () => {
@@ -595,7 +598,7 @@ describe('SC-11 — document.title names the open state', () => {
   it('restores the title when the Plans place unmounts from a plan', async () => {
     mount(`${BASE}/${B.externalId}/phase/2`);
     await waitFor(() => {
-      expect(document.title).toBe('Story · Phase 2 — Beta · swarmery project — Swarmery');
+      expect(document.title).toBe('Overview · Phase 2 — Beta · swarmery project — Swarmery');
     });
     cleanup();
     expect(document.title).toBe('Swarmery');
@@ -648,14 +651,17 @@ describe('SC-12 — an unsaved Edit cannot be lost without a prompt', () => {
   it('a dirty phase Edit names the phase doc', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const r = mount(`${BASE}/${B.externalId}/phase/2/edit`);
+    await settled(r, `${BASE}/${B.externalId}/phase/2/doc`);
+    const panel = await screen.findByRole('tabpanel', { name: 'Document' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'edit' }));
     const ta = (await screen.findByRole('textbox', { name: 'plan doc source' })) as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: 'changed' } });
     const d = screen.getByRole('region', { name: 'Beta 2' });
-    fireEvent.click(within(d).getByRole('tab', { name: /^Story/ }));
+    fireEvent.click(within(d).getByRole('tab', { name: /^Overview/ }));
     await waitFor(() => {
       expect(confirm).toHaveBeenCalledWith('Discard unsaved changes to phase-2.md?');
     });
-    expect(at(r)).toBe(`${BASE}/${B.externalId}/phase/2/edit`);
+    expect(at(r)).toBe(`${BASE}/${B.externalId}/phase/2/doc`);
   });
 
   it('clean: navigation does not prompt', async () => {

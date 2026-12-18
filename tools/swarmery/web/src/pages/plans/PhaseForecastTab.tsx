@@ -183,7 +183,15 @@ function ForecastDeviationTable({ forecast, surprise, files }: ForecastDeviation
   );
 }
 
-export function PhaseForecastTab({ taskId, phase }: { taskId: number; phase: EpicPhase }): JSX.Element {
+export function PhaseForecastTab({
+  taskId,
+  phase,
+}: {
+  taskId: number;
+  phase: EpicPhase;
+  doc: string | null;
+  reportsPending: boolean;
+}): JSX.Element {
   const forecast = forecastsOf(phase).at(-1) ?? null;
   const [files, setFiles] = useState<PhaseFiles | null>(null);
 

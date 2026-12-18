@@ -79,10 +79,10 @@ export function phaseHeldByDecision(item: NeedsYouItem): boolean {
 
 /** The phase tab for the card's «open phase →». Every action — a decision, a
  *  landing step, a branch in the way — lives in the phase's state block, which
- *  heads every tab, so it opens on Story; only a hand check opens on Criteria,
- *  where its box is ticked. */
+ *  heads every tab, so it opens on Overview; only a hand check opens on
+ *  Criteria, where its box is ticked. */
 export function phaseItemTab(item: NeedsYouItem): PhaseTab {
-  return item.state?.blocker.code === 'manual-open' ? 'criteria' : 'story';
+  return item.state?.blocker.code === 'manual-open' ? 'criteria' : 'overview';
 }
 
 /**

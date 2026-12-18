@@ -1,10 +1,9 @@
 // A phase's own page, the one true header of its own island (D-15, D-17): one band
 // with the blocker banner over it when one waits on the operator, a breadcrumb back
-// to the plan with ↑/↓, the name, the state sentence and the numbers (D-16), and six
-// tabs with the phase's actions closing the band. The shell only: the body and every
-// handler stay in PhaseDetailPanel, which owns the doc, the checkbox writes and the
-// runs. The way back is the breadcrumb and Escape. Edit is an action, not a tab: its
-// URL stays, so an old link still opens the editor.
+// to the plan with ↑/↓, the name, the state sentence and the numbers (D-16), and five
+// tabs with the phase's actions closing the band (plan phase 2, D-3). The shell only:
+// the body and every handler stay in PhaseDetailPanel, which owns the doc, the
+// checkbox writes and the runs. The way back is the breadcrumb and Escape.
 //
 // This band is `sticky top-0` of its OWN scrolling island, not chained to a plan
 // band above it (the plan, open at the same time, is the condensed PlanBar in a
@@ -36,17 +35,17 @@ const STATE_TEXT: Partial<Record<GlyphState, string>> = {
   failed: 'text-red',
 };
 
-export type PhaseTab = 'story' | 'plain' | 'criteria' | 'review' | 'report' | 'edit';
+export type PhaseTab = 'overview' | 'criteria' | 'runs' | 'forecast' | 'doc';
 
 /** The phase page's tabs; labels are message descriptors, resolved with `i18n._()`
- * where they render. `edit` is listed for the browser-tab title. */
+ * where they render. All five render — unlike the retired `edit`, `doc` is a
+ * real view (D-3), not an action in disguise. */
 export const PHASE_TABS: readonly { id: PhaseTab; label: MessageDescriptor }[] = [
-  { id: 'story', label: msg`Story` },
-  { id: 'plain', label: msg`Plain words` },
+  { id: 'overview', label: msg`Overview` },
   { id: 'criteria', label: msg`Criteria` },
-  { id: 'review', label: msg`Review` },
-  { id: 'report', label: msg`Report` },
-  { id: 'edit', label: msg`Edit` },
+  { id: 'runs', label: msg`Runs` },
+  { id: 'forecast', label: msg`Forecast` },
+  { id: 'doc', label: msg`Document` },
 ];
 
 /** "Phase 3 of 4 · 6/8 criteria · opus" — where the phase stands, in one line. */
@@ -191,7 +190,7 @@ export function PhasePanel({
     };
   }, []);
 
-  const tabs = PHASE_TABS.filter((def) => def.id !== 'edit');
+  const tabs = PHASE_TABS;
   const label = PHASE_TABS.find((def) => def.id === tab);
   const at = epic.phases.findIndex((p) => p.seq === phase.seq);
   const position = String(at + 1);

@@ -33,11 +33,11 @@ const KEYS: readonly PipelineStepKey[] = ['deps', 'tests-first', 'implement', 'v
 
 const STEP_TARGET: Record<PipelineStepKey, PhaseTab | null> = {
   deps: null,
-  'tests-first': 'review',
+  'tests-first': 'runs',
   implement: 'criteria',
-  verify: 'review',
-  review: 'review',
-  land: 'review',
+  verify: 'runs',
+  review: 'runs',
+  land: 'runs',
 };
 
 function stepLabel(key: PipelineStepKey): string {
