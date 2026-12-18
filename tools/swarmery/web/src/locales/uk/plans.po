@@ -1816,6 +1816,10 @@ msgstr "прогноз і реальність"
 msgid "From phase diagnosis"
 msgstr "З діагностики фази"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "git ignores this plan's dir: it stays on this computer"
+msgstr "git ігнорує теку цього плану: він лишається на цьому комп'ютері"
+
 #: src/pages/Routines.tsx
 msgid "global"
 msgstr "глобально"
@@ -1945,6 +1949,10 @@ msgstr "Реалізація"
 msgid "in a failure"
 msgstr "невдачею"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "in main"
+msgstr "у main"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "in plain words"
@@ -2013,6 +2021,10 @@ msgstr "Її коміти буде втрачено."
 #: src/pages/plans/graderInputs.ts
 msgid "its forecast"
 msgstr "його прогнозу"
+
+#: src/pages/planning/StageReview.tsx
+msgid "its phases start once the PR is merged"
+msgstr "його фази стартують, щойно PR змерджено"
 
 #: src/pages/PlanningMode.tsx
 msgid "keep the plan card"
@@ -2105,6 +2117,10 @@ msgstr "завантажуємо критерії…"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "loading…"
 msgstr "завантаження…"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "local"
+msgstr "локальний"
 
 #: src/pages/plans/graderInputs.ts
 msgid "Look first"
@@ -2641,6 +2657,10 @@ msgstr "закрити може лише людина — ви відмічає�
 msgid "Only answer"
 msgstr "Лише відповісти"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "only on this computer — its phases run from here until you open its PR"
+msgstr "лише на цьому комп'ютері — його фази запускаються звідси, доки ви не відкриєте його PR"
+
 #: src/pages/plans/LandingStatus.tsx
 #: src/pages/plans/ReviewFindings.tsx
 msgid "open"
@@ -2696,6 +2716,10 @@ msgstr "відкрити фазу"
 msgid "open plan details"
 msgstr "відкрити деталі плану"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "Open plan PR"
+msgstr "Відкрити PR плану"
+
 #: src/pages/PlanningMode.tsx
 msgid "open Plans →"
 msgstr "відкрити Плани →"
@@ -2722,6 +2746,14 @@ msgstr "відкрити останній запуск →"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "open the live run →"
 msgstr "відкрити запуск наживо →"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "open the plan's PR"
+msgstr "відкрити PR плану"
+
+#: src/pages/planning/StageReview.tsx
+msgid "Open the plan's PR into main"
+msgstr "Відкрити PR плану в main"
 
 #: src/pages/plans/PhaseCard.tsx
 msgid "open the question →"
@@ -2994,6 +3026,18 @@ msgstr "файли плану"
 msgid "plan is not active"
 msgstr "план не активний"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan PR failed: {error}"
+msgstr "PR плану не вдався: {error}"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan PR open"
+msgstr "PR плану відкрито"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan PR open · #{prNumber}"
+msgstr "PR плану відкрито · #{prNumber}"
+
 #: src/pages/PlanningMode.tsx
 msgid "Plan ready"
 msgstr "План готовий"
@@ -3181,6 +3225,10 @@ msgstr "Запушити + відкрити {changeShort}"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Push and open a {0}"
 msgstr "Запушити й відкрити {0}"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "push the plan to its own branch and open its PR into the default branch"
+msgstr "надіслати план у власну гілку й відкрити його PR в основну гілку"
 
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "push the run branch {runBranch} and open a {changeShort}"
@@ -3450,6 +3498,10 @@ msgstr "повторити"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Retry"
 msgstr "Повторити"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "Retry plan PR"
+msgstr "Повторити PR плану"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "Retry run"
@@ -4247,6 +4299,10 @@ msgstr "контролер реалізує фази сам, без диспет
 msgid "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
 msgstr "критерії, які агент не може закрити, стають [MANUAL] — ви закриваєте їх вручну; решта роботи зливається як завжди"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "the default branch holds this plan"
+msgstr "основна гілка вже містить цей план"
+
 #: src/pages/plans/forecastStoryModel.ts
 msgid "The diff was not measured, so we can't say which areas it touched."
 msgstr "Дифф не виміряно, тож не скажемо, яких зон він торкнувся."
@@ -4682,6 +4738,10 @@ msgstr "не покрито"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "under 30 min"
 msgstr "менш як 30 хв"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "under review on {prBranch}"
+msgstr "на рев'ю в {prBranch}"
 
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "unexpected"

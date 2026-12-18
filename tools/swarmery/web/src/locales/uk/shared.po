@@ -3359,6 +3359,10 @@ msgstr "відкрити сесію планування →"
 msgid "open usage"
 msgstr "відкрити використання"
 
+#: src/api.ts
+msgid "opening the plan PR failed ({status})"
+msgstr "не вдалося відкрити PR плану ({status})"
+
 #: src/components/DashboardLockedBanner.tsx
 msgid "opening…"
 msgstr "відкриваю…"

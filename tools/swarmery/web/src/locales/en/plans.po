@@ -1816,6 +1816,10 @@ msgstr "forecast vs actual"
 msgid "From phase diagnosis"
 msgstr "From phase diagnosis"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "git ignores this plan's dir: it stays on this computer"
+msgstr "git ignores this plan's dir: it stays on this computer"
+
 #: src/pages/Routines.tsx
 msgid "global"
 msgstr "global"
@@ -1945,6 +1949,10 @@ msgstr "Implement"
 msgid "in a failure"
 msgstr "in a failure"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "in main"
+msgstr "in main"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "in plain words"
@@ -2013,6 +2021,10 @@ msgstr "Its commits will be lost."
 #: src/pages/plans/graderInputs.ts
 msgid "its forecast"
 msgstr "its forecast"
+
+#: src/pages/planning/StageReview.tsx
+msgid "its phases start once the PR is merged"
+msgstr "its phases start once the PR is merged"
 
 #: src/pages/PlanningMode.tsx
 msgid "keep the plan card"
@@ -2105,6 +2117,10 @@ msgstr "loading criteria…"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "loading…"
 msgstr "loading…"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "local"
+msgstr "local"
 
 #: src/pages/plans/graderInputs.ts
 msgid "Look first"
@@ -2641,6 +2657,10 @@ msgstr "only a human can close it — you tick it after checking by hand"
 msgid "Only answer"
 msgstr "Only answer"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "only on this computer — its phases run from here until you open its PR"
+msgstr "only on this computer — its phases run from here until you open its PR"
+
 #: src/pages/plans/LandingStatus.tsx
 #: src/pages/plans/ReviewFindings.tsx
 msgid "open"
@@ -2696,6 +2716,10 @@ msgstr "open phase"
 msgid "open plan details"
 msgstr "open plan details"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "Open plan PR"
+msgstr "Open plan PR"
+
 #: src/pages/PlanningMode.tsx
 msgid "open Plans →"
 msgstr "open Plans →"
@@ -2722,6 +2746,14 @@ msgstr "open the last run →"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "open the live run →"
 msgstr "open the live run →"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "open the plan's PR"
+msgstr "open the plan's PR"
+
+#: src/pages/planning/StageReview.tsx
+msgid "Open the plan's PR into main"
+msgstr "Open the plan's PR into main"
 
 #: src/pages/plans/PhaseCard.tsx
 msgid "open the question →"
@@ -2994,6 +3026,18 @@ msgstr "plan files"
 msgid "plan is not active"
 msgstr "plan is not active"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan PR failed: {error}"
+msgstr "plan PR failed: {error}"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan PR open"
+msgstr "plan PR open"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan PR open · #{prNumber}"
+msgstr "plan PR open · #{prNumber}"
+
 #: src/pages/PlanningMode.tsx
 msgid "Plan ready"
 msgstr "Plan ready"
@@ -3181,6 +3225,10 @@ msgstr "Push + open {changeShort}"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Push and open a {0}"
 msgstr "Push and open a {0}"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "push the plan to its own branch and open its PR into the default branch"
+msgstr "push the plan to its own branch and open its PR into the default branch"
 
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "push the run branch {runBranch} and open a {changeShort}"
@@ -3450,6 +3498,10 @@ msgstr "retry"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Retry"
 msgstr "Retry"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "Retry plan PR"
+msgstr "Retry plan PR"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "Retry run"
@@ -4247,6 +4299,10 @@ msgstr "the controller implements the phases itself, no dispatch"
 msgid "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
 msgstr "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "the default branch holds this plan"
+msgstr "the default branch holds this plan"
+
 #: src/pages/plans/forecastStoryModel.ts
 msgid "The diff was not measured, so we can't say which areas it touched."
 msgstr "The diff was not measured, so we can't say which areas it touched."
@@ -4682,6 +4738,10 @@ msgstr "uncovered"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "under 30 min"
 msgstr "under 30 min"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "under review on {prBranch}"
+msgstr "under review on {prBranch}"
 
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "unexpected"

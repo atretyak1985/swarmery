@@ -8,6 +8,11 @@
 // Forecast has no number here on purpose: phases carry only size and duration bands,
 // no dollars, so the metadata says what the API does have (plan D-5, D-10), and what
 // a run started now would use.
+//
+// A plan kept in the project's specs/ also says where it stands (SC-17) when the
+// daemon's plan branch mode is on: only on this computer, sent for review (linking
+// its PR), or in the default branch. A local plan git does not ignore offers to
+// open its PR; a failed attempt shows why, and the same button retries.
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -15,7 +20,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import type { Epic, EpicPhase, PlanRunMode, TerminalSession } from '../../api/types';
-import type { EpicLifecycleAction } from '../../api';
+import { type EpicLifecycleAction, openPlanPR } from '../../api';
 import { BlockerBanner, DetailHeader, NoticeBand } from '../../components/place/DetailHeader';
 import { useAnchoredLayer } from '../../components/useAnchoredLayer';
 import { projectLabel } from '../../lib/format';
@@ -407,6 +412,12 @@ export function PlanHeader({
                   <span>{branch}</span>
                 </>
               )}
+              {epic.planState !== undefined && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <PlanStateLine epic={epic} />
+                </>
+              )}
               {ago !== null && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -613,6 +624,75 @@ export function PlanHeader({
         )}
       </DetailHeader>
     </header>
+  );
+}
+
+/** Where a plan kept in specs/ stands, and — for a local plan git does not
+ * ignore — the button that sends it for review. The error shown is the one the
+ * button just got, else the daemon's record of the last failed attempt. */
+function PlanStateLine({ epic }: { epic: Epic }): JSX.Element | null {
+  const { t } = useLingui();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const state = epic.planState;
+  if (state === undefined) return null;
+  const pr = epic.planPr ?? null;
+  const prNumber = pr?.number ?? null;
+  const prBranch = pr?.branch ?? '';
+  const error = failed ?? (state === 'local' ? (pr?.error ?? null) : null);
+  const canOpen = state === 'local' && epic.planIgnored !== true;
+
+  const open = (): void => {
+    setBusy(true);
+    setFailed(null);
+    openPlanPR(epic.taskId)
+      .catch((e: unknown) => setFailed(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false));
+  };
+
+  const chipTone =
+    state === 'merged' ? 'border-green/45 text-green' : state === 'pr-open' ? 'border-brand/50 text-brand' : 'border-line-strong text-ink-dim';
+  const chip =
+    state === 'merged' ? (
+      <span data-tip={t`the default branch holds this plan`}>{t`in main`}</span>
+    ) : state === 'pr-open' ? (
+      pr?.url ? (
+        <a href={pr.url} target="_blank" rel="noreferrer" className="hover:underline" data-tip={t`open the plan's PR`}>
+          {prNumber !== null ? t`plan PR open · #${prNumber}` : t`plan PR open`}
+        </a>
+      ) : (
+        <span data-tip={prBranch !== '' ? t`under review on ${prBranch}` : undefined}>{t`plan PR open`}</span>
+      )
+    ) : (
+      <span
+        data-tip={
+          epic.planIgnored === true
+            ? t`git ignores this plan's dir: it stays on this computer`
+            : t`only on this computer — its phases run from here until you open its PR`
+        }
+      >
+        {t`local`}
+      </span>
+    );
+
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span data-testid="plan-state" className={`rounded-[4px] border px-1.5 py-px ${chipTone}`}>
+        {chip}
+      </span>
+      {canOpen && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={open}
+          data-tip={t`push the plan to its own branch and open its PR into the default branch`}
+          className="rounded-[4px] border border-line-strong px-1.5 py-px text-ink-2 transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {busy ? '…' : error !== null ? t`Retry plan PR` : t`Open plan PR`}
+        </button>
+      )}
+      {error !== null && <span className="text-red">{t`plan PR failed: ${error}`}</span>}
+    </span>
   );
 }
 
