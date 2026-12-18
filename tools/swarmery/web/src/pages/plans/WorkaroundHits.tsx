@@ -56,7 +56,7 @@ export function WorkaroundHits({ phaseId, hits, total }: WorkaroundHitsProps): J
       className="rounded-md border border-amber/30 bg-amber/5 px-3 py-2.5"
     >
       <h3 className="font-mono text-[10px] tracking-[0.14em] text-amber uppercase">
-        <Trans>Changed the plan · {count}</Trans>
+        <Trans>Worth checking · {count}</Trans>
       </h3>
       <p className="mt-1 text-[11px] text-ink-dim">
         <Trans>
