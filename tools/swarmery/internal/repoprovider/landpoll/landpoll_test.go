@@ -614,3 +614,43 @@ func TestDefaultsWithoutHooks(t *testing.T) {
 		t.Fatal("nil Exec has no default")
 	}
 }
+
+// planPRSpy records what a tick asked the plan-PR side.
+type planPRSpy struct {
+	polls  int
+	merged []int64
+	err    error
+}
+
+func (s *planPRSpy) PollPlanPRs(context.Context) (int, int, error) {
+	s.polls++
+	return 2, 1, s.err
+}
+
+func (s *planPRSpy) PhaseMerged(_ context.Context, taskID int64) { s.merged = append(s.merged, taskID) }
+
+// SC-17: every tick follows the plan PRs too, and a phase merge tells the plan
+// side so the mirror of the default branch moves; a plan-PR failure does not
+// fail the tick.
+func TestRunOncePlanPRHook(t *testing.T) {
+	h := newHarness(t)
+	spy := &planPRSpy{err: errors.New("host unreachable")}
+	h.poller.PlanPRs = spy
+	id := h.phase(1, StatePROpen, "github", 14, "2026-10-09T11:00:00Z")
+	h.reply(14, reply{out: prJSON("MERGED", "2026-10-09T11:30:00Z", "APPROVED", runOK)})
+
+	checked, changed := h.runOnce()
+	if spy.polls != 1 {
+		t.Fatalf("plan PRs polled %d times in one tick, want 1", spy.polls)
+	}
+	if checked != 3 || changed != 2 {
+		t.Errorf("checked=%d changed=%d, want the phase's 1/1 plus the plan side's 2/1", checked, changed)
+	}
+	var taskID int64
+	if err := h.db.QueryRow(`SELECT workspace_task_id FROM epic_phases WHERE id = ?`, id).Scan(&taskID); err != nil {
+		t.Fatal(err)
+	}
+	if len(spy.merged) != 1 || spy.merged[0] != taskID {
+		t.Errorf("PhaseMerged calls = %v, want [%d]", spy.merged, taskID)
+	}
+}

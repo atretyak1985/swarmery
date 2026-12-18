@@ -113,6 +113,9 @@ func (h *Handler) runPlan(w http.ResponseWriter, r *http.Request) {
 	if body.PhaseID != 0 {
 		mode = planrun.ModeOrchestrate
 	}
+	if h.refusePlanUnmerged(w, r.Context(), taskID) {
+		return
+	}
 	uuid, err := planrunSvc.StartWith(taskID, agent, string(mode),
 		planrun.StartOptions{OnlyPhaseID: body.PhaseID, Model: body.Model, Effort: body.Effort})
 	var (

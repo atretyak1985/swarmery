@@ -2770,6 +2770,10 @@ export interface PlanningStatus {
    * again — this is the only signal that the answer was never delivered. Null
    * as soon as the next action starts. */
   lastError: string | null;
+  /** True when approving the third stage can send the plan for review: the
+   * daemon's plan branch mode is on and the plan sits, unignored and local, in
+   * the project's specs/. Absent (setting off, an older daemon) means no offer. */
+  planPrOffer?: boolean;
 }
 
 /** POST /api/projects/{id}/planning → 202 body. */
@@ -5427,6 +5431,28 @@ export interface Epic {
   evidence?: DecisionTable;
   /** evidence.planReview.status lifted onto the epic; absent from an older daemon. */
   planReviewStatus?: PlanReviewState['status'];
+  /** Where a plan kept in the project's specs/ stands: only on this computer,
+   * sent for review, or in the default branch. Absent with the daemon's plan
+   * branch mode off, and for a plan outside specs/. */
+  planState?: PlanState;
+  /** True when git ignores the plan's dir — such a plan stays local for good. */
+  planIgnored?: boolean;
+  /** The plan's PR, or the last failed attempt to open it; absent when none. */
+  planPr?: PlanPR | null;
+}
+
+/** Epic.planState: `local` (only on this computer), `pr-open` (its PR is
+ * open), `merged` (the default branch holds it). */
+export type PlanState = 'local' | 'pr-open' | 'merged';
+
+/** Epic.planPr and the plan-pr route's body: the plan's PR. `error` is set when
+ * the last attempt to open it failed — the plan is then still local. */
+export interface PlanPR {
+  state: PlanState;
+  branch: string;
+  number: number | null;
+  url: string | null;
+  error: string | null;
 }
 
 /** One task_sessions row joined to its session — mirrors linkedSessionDTO.

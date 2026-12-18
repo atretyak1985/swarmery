@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/taskmove"
 )
 
 // Report is what an Apply did.
@@ -219,73 +220,36 @@ func (m *Move) oldDirs() []string {
 // the dir itself, its plan/ dir, or a file under either. Every one of them is
 // rewritten when the dir moves; a column left out would point at the old copy
 // (or, for doc_path, which keys epic_phases and the review tables, make the
-// next scan mint fresh rows and drop the old ones' state).
+// next scan mint fresh rows and drop the old ones' state). The list itself is
+// taskmove.PathColumns, shared with internal/planstate's moves.
 // columns_test.go fails when a migration adds a path column that is in
 // neither this list nor notPlanPaths.
-var pathColumns = []struct{ table, column string }{
-	{"tasks", "workspace_dir"},        // a card's micro-plan dir
-	{"task_artifacts", "path"},        // the plan dir; retro / ORCHESTRATION / agents.md files
-	{"epic_phases", "doc_path"},       // each phase doc; with the task, the phase row's key
-	{"plan_revisions", "plan_dir"},    // the plan dir a staged revision applies to
-	{"planning_sessions", "plan_dir"}, // the dir the wizard saved
-	{"phase_reopens", "doc_path"},     // the reopened phase's doc
-	{"review_blocks", "doc_path"},     // review rounds, keyed by doc
-	{"review_findings", "doc_path"},   // review findings, keyed by doc
-	{"decision_evidence", "doc_path"}, // decision evidence, keyed by doc
-}
+var pathColumns = func() []struct{ table, column string } {
+	out := make([]struct{ table, column string }, 0, len(taskmove.PathColumns))
+	for _, c := range taskmove.PathColumns {
+		out = append(out, struct{ table, column string }{c.Table, c.Column})
+	}
+	return out
+}()
 
 // rewritePaths moves every stored path under old to the same place under new
 // (old itself too when exact is set).
 func rewritePaths(tx *sql.Tx, old, new string, exact bool) error {
-	sep := string(filepath.Separator)
-	oldSep, newSep := old+sep, new+sep
-	for _, c := range pathColumns {
-		q := fmt.Sprintf(`UPDATE %[1]s SET %[2]s = ? || substr(%[2]s, length(?) + 1)
-			WHERE substr(%[2]s, 1, length(?)) = ?`, c.table, c.column)
-		if _, err := tx.Exec(q, newSep, oldSep, oldSep, oldSep); err != nil {
-			return fmt.Errorf("rewrite %s.%s: %w", c.table, c.column, err)
-		}
-	}
-	if exact {
-		return rewriteExact(tx, old, new)
-	}
-	return nil
+	return taskmove.RewritePaths(tx, old, new, exact)
 }
 
 // rewriteExact moves every stored path equal to old (with or without a
 // trailing separator) to new.
 func rewriteExact(tx *sql.Tx, old, new string) error {
-	sep := string(filepath.Separator)
-	for _, c := range pathColumns {
-		q := fmt.Sprintf(`UPDATE %[1]s SET %[2]s = CASE WHEN %[2]s = ? THEN ? ELSE ? END
-			WHERE %[2]s IN (?, ?)`, c.table, c.column)
-		if _, err := tx.Exec(q, old, new, new+sep, old, old+sep); err != nil {
-			return fmt.Errorf("rewrite %s.%s: %w", c.table, c.column, err)
-		}
-	}
-	return nil
+	return taskmove.RewriteExact(tx, old, new)
 }
 
 // renameTask gives the indexed task its new id in place — its id, phases,
 // runs, decisions and revisions all stay — and records the old id as an alias.
 func renameTask(tx *sql.Tx, m *Move) error {
-	if m.taskID == 0 {
-		return nil // never indexed: the next scan files the specs/ plan fresh
-	}
-	if _, err := tx.Exec(`UPDATE tasks SET external_id = ? WHERE id = ?`, m.NewID, m.taskID); err != nil {
-		return fmt.Errorf("rename task %d to %s: %w", m.taskID, m.NewID, err)
-	}
-	if _, err := tx.Exec(`INSERT INTO task_aliases (workspace_id, alias, task_id, created_at)
-		VALUES (?, ?, ?, ?)
-		ON CONFLICT(workspace_id, alias) DO UPDATE SET task_id = excluded.task_id, created_at = excluded.created_at`,
-		m.workspaceID, m.OldID, m.taskID, time.Now().UTC().Format(time.RFC3339)); err != nil {
-		return fmt.Errorf("record alias %s: %w", m.OldID, err)
-	}
-	// A session pinned to the plan by its external id follows the rename.
-	if _, err := tx.Exec(`UPDATE session_plan SET task_id = ? WHERE task_id = ?`, m.NewID, m.OldID); err != nil {
-		return fmt.Errorf("session_plan: %w", err)
-	}
-	return nil
+	return taskmove.RenameTask(tx, taskmove.Rename{
+		TaskID: m.taskID, WorkspaceID: m.workspaceID, OldID: m.OldID, NewID: m.NewID,
+	})
 }
 
 // ─── the plan README ────────────────────────────────────────────────────────
