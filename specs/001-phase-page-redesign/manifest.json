@@ -1,0 +1,14 @@
+{
+  "task": "phase-page-redesign",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    { "id": 1, "file": "phase-1-pipeline-strip.md", "title": "Phase pipeline strip", "repos": ["swarmery"], "depends_on": [], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 2, "file": "phase-2-tabs-and-overview.md", "title": "Five tabs and the Overview tab", "repos": ["swarmery"], "depends_on": [1], "parallel_group": null, "kind": "implementation", "manual_legs": false },
+    { "id": 3, "file": "phase-3-criteria-tab.md", "title": "Criteria tab", "repos": ["swarmery"], "depends_on": [2], "parallel_group": "tabs", "kind": "implementation", "manual_legs": false },
+    { "id": 4, "file": "phase-4-runs-tab.md", "title": "Runs tab", "repos": ["swarmery"], "depends_on": [2], "parallel_group": "tabs", "kind": "implementation", "manual_legs": false },
+    { "id": 5, "file": "phase-5-forecast-tab.md", "title": "Forecast and actual tab", "repos": ["swarmery"], "depends_on": [2], "parallel_group": "tabs", "kind": "implementation", "manual_legs": false },
+    { "id": 6, "file": "phase-6-document-tab.md", "title": "Document tab", "repos": ["swarmery"], "depends_on": [2], "parallel_group": "tabs", "kind": "implementation", "manual_legs": false },
+    { "id": 7, "file": "phase-7-quality-gate.md", "title": "Quality gate", "repos": ["swarmery"], "depends_on": [3, 4, 5, 6], "parallel_group": null, "kind": "quality-gate", "manual_legs": true }
+  ]
+}
