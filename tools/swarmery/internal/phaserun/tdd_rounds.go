@@ -50,14 +50,21 @@ const (
 	TDDOptionAccept   = "accept"
 	TDDOptionOff      = "tdd-off"
 	// TDDOptionRerun re-runs the check alone on the run branch as it stands —
-	// no executor session, no commit. Offered only for an `error` verdict: the
-	// check never reached an answer, so once whatever stopped it is fixed, the
-	// same branch deserves the same check again. A `fail` already has its answer.
+	// no executor session, no commit. Offered for an `error` verdict (the check
+	// never reached an answer, so once whatever stopped it is fixed, the same
+	// branch deserves the same check again) and for a fixable `fail`, which a
+	// `**TDD allow:**` row written after the check can change. A history `fail`
+	// already has its answer.
 	TDDOptionRerun = "rerun-check"
 )
 
 // TDDOptions is a failed check's decision option list as stored on its row.
 var TDDOptions = []string{TDDOptionRelaunch, TDDOptionAccept, TDDOptionOff}
+
+// TDDFixableOptions is the option list of a fixable failure's decision: the
+// re-check first, since it is the one answer that neither discards the run's
+// commits nor waives the check.
+var TDDFixableOptions = []string{TDDOptionRerun, TDDOptionRelaunch, TDDOptionAccept, TDDOptionOff}
 
 // TDDErrorOptions is the option list of the decision an `error` verdict opens.
 var TDDErrorOptions = []string{TDDOptionRerun, TDDOptionAccept}
@@ -269,6 +276,10 @@ func tddQuestion(v tddcheck.Verdict, rounds int) string {
 	if fix := strings.TrimSpace(v.Fix); fix != "" {
 		b.WriteString("What to do: " + strings.TrimRight(fix, ".") + ". ")
 	}
+	if v.Class == tddcheck.ClassFixable {
+		b.WriteString("rerun-check runs the check again on the run branch as it stands, with the doc's " +
+			"`**TDD allow:**` row as it is now (no new executor session); ")
+	}
 	b.WriteString("Relaunch discards the run's commits and starts the phase again from a clean branch; " +
 		"accept keeps the work as it is; tdd-off turns the check off for this phase.")
 	return b.String()
@@ -288,6 +299,8 @@ func (s *Service) handOverTDD(phaseID int64, info phaseInfo, v tddcheck.Verdict,
 	switch {
 	case v.Verdict == tddcheck.VerdictError:
 		options = TDDErrorOptions
+	case v.Class == tddcheck.ClassFixable:
+		options = TDDFixableOptions
 	case v.Class == tddcheck.ClassHistory && s.offersRaiseQuality(phaseID):
 		// A history failure below strict: the operator may also raise the phase
 		// (raise_quality.go). A copy — TDDOptions is shared.

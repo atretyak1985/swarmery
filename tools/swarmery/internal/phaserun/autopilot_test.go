@@ -29,6 +29,7 @@ func TestAutopilotMayAnswer(t *testing.T) {
 	guard := store.Decision{Source: store.DecisionSourceStop, GuardJSON: `{}`}
 	tdd := store.Decision{Source: store.DecisionSourceStop, GuardJSON: `{"tdd":true}`,
 		OptionIDs: []string{TDDOptionRelaunch, TDDOptionAccept, TDDOptionOff, QualityOptionRaise}}
+	tddFixable := store.Decision{Source: store.DecisionSourceStop, GuardJSON: `{"tdd":true}`, OptionIDs: TDDFixableOptions}
 	review := store.Decision{Source: store.DecisionSourceReview, GuardJSON: `{}`,
 		OptionIDs: []string{ReviewOptionRepeat, ReviewOptionAccept}}
 	conflict := store.Decision{Source: store.DecisionSourceStop, GuardJSON: `{"docConflict":true}`,
@@ -58,6 +59,8 @@ func TestAutopilotMayAnswer(t *testing.T) {
 		{"test-first off waives the gate", tdd, TDDOptionOff, false},
 		{"raise-quality is the operator's", tdd, QualityOptionRaise, false},
 		{"a re-check the decision does not offer", tdd, TDDOptionRerun, false},
+		{"a re-check of a fixable failure", tddFixable, TDDOptionRerun, true},
+		{"a fixable failure is still not waived", tddFixable, TDDOptionAccept, false},
 		{"repeat the review", review, ReviewOptionRepeat, true},
 		{"accept the review as is", review, ReviewOptionAccept, false},
 		{"a doc conflict, either way", conflict, DocConflictOptionTakeRun, false},

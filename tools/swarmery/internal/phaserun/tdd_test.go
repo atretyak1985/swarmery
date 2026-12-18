@@ -142,6 +142,39 @@ func TestTDDStageStampsTheVerdict(t *testing.T) {
 	}
 }
 
+// The allow list the check honours is the doc's as it stands when the check
+// runs — a row the run itself added and returned counts — not the copy read
+// when the run was admitted.
+func TestTDDCheckReadsTheAllowListFromTheReturnedDoc(t *testing.T) {
+	db, _, p1, _ := fixture(t)
+	mustExec(t, db, `UPDATE epic_phases SET tdd_mode = 'on' WHERE id = ?`, p1)
+	stub := &stubTDD{verdict: tddcheck.Verdict{Verdict: tddcheck.VerdictPass, Pass: true}}
+	s := newTestService(db, &stubRunner{}, &stubWt{})
+	s.TDD = stub
+
+	repo := withTDDSuites(t, t.TempDir())
+	doc := filepath.Join(t.TempDir(), "phase-1-x.md")
+	if err := os.WriteFile(doc, []byte("# Phase 1\n\n**TDD:** on\n**TDD allow:** web/src/a.test.tsx — renamed with the tabs\n\n## Goal\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	info := phaseInfo{RepoRoot: repo, ProjectPath: repo, DocPath: doc, TDDMode: TDDOn, TDDAllow: []string{"internal/stale_test.go"}}
+	s.tddCheck(p1, info, "base1", "swarm/phase-1")
+
+	if len(stub.reqs) != 1 {
+		t.Fatalf("the checker was called %d times, want once", len(stub.reqs))
+	}
+	if got := stub.reqs[0].Allow; len(got) != 1 || got[0] != "web/src/a.test.tsx" {
+		t.Fatalf("request Allow = %v, want the returned doc's row", got)
+	}
+
+	// A doc that cannot be read leaves the admission copy in force.
+	info.DocPath = filepath.Join(t.TempDir(), "gone.md")
+	s.tddCheck(p1, info, "base1", "swarm/phase-1")
+	if got := stub.reqs[1].Allow; len(got) != 1 || got[0] != "internal/stale_test.go" {
+		t.Fatalf("request Allow = %v, want the admission copy when the doc is unreadable", got)
+	}
+}
+
 // A phase that did not opt in is never checked and never stamped: SC-7, and the
 // reason every plan that predates this keeps behaving exactly as it did.
 func TestTDDStageSkipsAPhaseThatDidNotOptIn(t *testing.T) {

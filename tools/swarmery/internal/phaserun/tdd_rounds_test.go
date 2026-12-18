@@ -136,8 +136,13 @@ func TestTDDFixableStartsBoundedFixRounds(t *testing.T) {
 	}
 	ds := tddDecisions(t, db, taskID)
 	if len(ds) != 1 || ds[0].Status != store.DecisionUndecided ||
-		strings.Join(ds[0].OptionIDs, ",") != "relaunch,accept,tdd-off" {
-		t.Fatalf("decisions = %+v, want one open test-first decision with relaunch, accept, tdd-off", ds)
+		strings.Join(ds[0].OptionIDs, ",") != "rerun-check,relaunch,accept,tdd-off" {
+		t.Fatalf("decisions = %+v, want one open test-first decision with rerun-check, relaunch, accept, tdd-off", ds)
+	}
+	// A fixable failure is one a `**TDD allow:**` row or a later commit can
+	// change, so the question says what a re-check is for.
+	if !strings.Contains(ds[0].Question, "rerun-check") {
+		t.Errorf("question = %q, want it to explain rerun-check", ds[0].Question)
 	}
 	if !strings.Contains(ds[0].Question, "green") || !strings.Contains(ds[0].Question, "automatic") {
 		t.Errorf("question = %q, want it to name the check and the spent automatic rounds", ds[0].Question)

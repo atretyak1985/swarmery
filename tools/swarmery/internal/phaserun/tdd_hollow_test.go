@@ -144,9 +144,9 @@ func TestTDDErrorOpensRerunCheckDecision(t *testing.T) {
 	}
 }
 
-// rerun-check is an answer only an error decision offers: a failed check has
-// an answer already, and re-running it would only repeat it.
-func TestTDDRerunCheckRefusedOnAFailDecision(t *testing.T) {
+// rerun-check is not offered on a history failure: no commit and no doc row
+// can change that verdict, so re-running the check would only repeat it.
+func TestTDDRerunCheckRefusedOnAHistoryFailDecision(t *testing.T) {
 	s, db, taskID, p1, _, _, _ := tddFixture(t, historyTestsOnly())
 	if _, err := s.Start(p1, "", ""); err != nil {
 		t.Fatalf("Start: %v", err)
