@@ -149,6 +149,26 @@ func BuildPromptStacked(docPath, docRelPath, docContent, repoRoot, projectPath, 
 // prompt's first paragraph, so it is read before the contract it amends.
 const ReturnedNote = `THIS PHASE WAS RETURNED BY THE OPERATOR. Read the most recent "## Operator feedback" section of the document first and address it before anything else.`
 
+// CatchUpNote is what a run's prompt gains when its base lacks the remote's
+// default branch while a dependency's work is only there (baseResolution.CatchUp,
+// ref is the short name, `origin/main`). "" for "" — every other run's prompt
+// is unchanged.
+//
+// The merge is the executor's, before its first commit and by itself in one
+// commit: that is the shape the verification base recognises (cleanBaseMerge),
+// so what the merge brings is not counted as this phase's change.
+func CatchUpNote(ref string) string {
+	remote, branch, ok := strings.Cut(ref, "/")
+	if !ok || remote == "" || branch == "" {
+		return ""
+	}
+	return fmt.Sprintf("THIS WORKTREE IS BEHIND `%[1]s`. A phase this one depends on has landed there, and the branch this worktree was cut from does not hold it. "+
+		"Before anything else, and before your first commit, run `git fetch %[2]s %[3]s`; then, unless `git merge-base --is-ancestor %[1]s HEAD` already succeeds, run `git merge --no-edit %[1]s` — "+
+		"a merge, never a rebase or a reset, and with no edit of your own in the merge commit. "+
+		"If the merge conflicts, run `git merge --abort` and stop with PHASE BLOCKED and git's output: how the two lines combine is the operator's call.",
+		ref, remote, branch)
+}
+
 // BuildPromptRun is BuildPromptStacked for a run that may have been RETURNED by
 // the operator: returned=true adds ReturnedNote after the first paragraph;
 // returned=false renders BuildPromptStacked's prompt byte for byte.
