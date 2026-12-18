@@ -172,7 +172,7 @@ describe('Sidebar', () => {
     expect(within(rail()).queryByText('swarmery')).toBeNull();
     const title = within(rail()).getAllByRole('button')[0];
     expect(title.getAttribute('aria-label')).toBe('switch project');
-    expect(title.textContent).toBe('shop');
+    expect(title.textContent).toBe('Shop');
     expect(within(rail()).getAllByRole('button', { name: 'switch project' })).toHaveLength(1);
     fireEvent.click(title);
     expect(screen.getByRole('textbox', { name: 'search projects' })).toBeTruthy();
@@ -200,7 +200,10 @@ describe('Sidebar', () => {
     expect(screen.getByRole('button', { name: 'switch project' }).textContent).toContain('All projects');
     cleanup();
     renderSidebar({ slug: 'shop' }, '/p/shop');
-    expect(screen.getByRole('button', { name: 'switch project' }).textContent).toContain('shop');
+    // The title starts with a capital and is set larger than the rows under it.
+    const title = screen.getByRole('button', { name: 'switch project' });
+    expect(title.textContent).toBe('Shop');
+    expect(title.querySelector('span:last-child')?.className).toContain('text-[16px]');
   });
 
   it('renders project-only places like any other row, explaining the hop only under All projects', () => {
