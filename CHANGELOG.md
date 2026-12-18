@@ -20,6 +20,19 @@ Two things ship from this repository on separate clocks:
 
 ### Added
 
+- **Plan autopilot (control plane; core 3.47.0).** A fifth way to start a
+  whole-plan run: `autopilot` is an orchestrated run that answers the decisions
+  its phase runs raise, so a plan runs from its first phase to its last without
+  the operator. The orchestrator answers through one gated endpoint
+  (`POST /api/epics/{taskId}/phases/{phaseId}/decisions/{decisionId}/autopilot`)
+  and the daemon, not the prompt, decides what it may answer: never a
+  `protected-path` or `access-error` stop, never an answer that widens a guard
+  or waives a gate, never an agent's option that deletes, skips or disables
+  something, and at most three answers per phase. Every answer is written to the
+  phase doc as `autopilot: <reason>` and to `autopilot_answers` (migration
+  0153). The switch is per plan and can be turned off from the running-plan line
+  while the run is in flight. Merging stays a human's. The `run-plan` skill's
+  route D gains an Autopilot section.
 - **Design judgement in design-pack (0.6.0).** A new `design-studio` skill and
   three thin commands cover the half of design work the pack did not: deciding
   what the design should be. `/design-review` scores an existing page on eight

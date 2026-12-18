@@ -5,6 +5,7 @@
 // Not imported by register.ts, so it never loads in a session.
 
 import type { On } from 'claude-code'
+import { LEGACY_WORKSPACE_ENV } from './roots'
 
 export const ROOT = '/work/apps/main-app'
 export const HOME = '/home/dev'
@@ -76,7 +77,7 @@ export const world = (on: On, w: World = {}) => {
   const env: Readonly<Record<string, string>> = w.env ?? {
     HOME,
     TMPDIR: TMP,
-    AGENT_WORKSPACE_ROOT: WORKSPACE,
+    [LEGACY_WORKSPACE_ENV]: WORKSPACE,
   }
   const files: Readonly<Record<string, string>> = w.files ?? { [`${ROOT}/.claude/project.json`]: PROJECT_JSON }
 

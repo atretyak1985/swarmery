@@ -55,6 +55,10 @@ msgid "— tracked as <0>{planId}</0>"
 msgstr "— відстежується як <0>{planId}</0>"
 
 #: src/pages/plans/PlanRunControls.tsx
+msgid "· autopilot"
+msgstr "· автопілот"
+
+#: src/pages/plans/PlanRunControls.tsx
 msgid "· on phase {working}"
 msgstr "· на фазі {working}"
 
@@ -895,6 +899,10 @@ msgstr "авто"
 msgid "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 msgstr "автоматичні критерії перевіряє верифікатор · [MANUAL] позначаєте лише ви · [LAND] закривається під час злиття"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "autopilot"
+msgstr "автопілот"
+
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "Back"
 msgstr "Назад"
@@ -1351,8 +1359,8 @@ msgid "Delete this routine"
 msgstr "Видалити цю рутину"
 
 #: src/pages/plans/phaseStateCopy.ts
-msgid "Deletes the run branch and settles the phase as merged."
-msgstr "Видаляє гілку запуску та позначає фазу як злиту."
+msgid "Deletes the run branch — on the remote too, if it is still there — and settles the phase as merged, which ticks its landing criteria."
+msgstr "Видаляє гілку запуску — і на віддаленому репозиторії, якщо вона там ще є — та позначає фазу як злиту; критерії злиття відмічаються автоматично."
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Deletes the run branch once the phase is settled as merged."
@@ -2548,6 +2556,11 @@ msgstr "нічого нового не запуститься, доки ви н�
 msgid "nothing to explain yet — the doc has no text for this"
 msgstr "поки нічого пояснювати — у документі ще немає тексту для цього"
 
+#. placeholder {0}: terms.change
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Nothing to land — this phase changed no files, so no {0} is needed. Close the phase to finish it"
+msgstr "Зливати нічого — фаза не змінила жодного файлу, тож {0} не потрібен. Закрийте фазу, щоб завершити її"
+
 #: src/pages/plans/LandingStatus.tsx
 msgid "Nothing to refresh: this phase has no open change request."
 msgstr "Нічого оновлювати: у цієї фази немає відкритого пул-реквеста."
@@ -2706,6 +2719,10 @@ msgstr "opus 5.5 — типово"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "orchestrate"
 msgstr "оркестрація"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "orchestrate, and answer the phases' stops itself so the plan runs start to finish without you — it never widens a guard, waives a gate, deletes or merges; those still wait for you"
+msgstr "оркестрація, яка сама відповідає на зупинки фаз, тож план іде від початку до кінця без вас — вона ніколи не розширює guard, не знімає перевірку, не видаляє й не зливає; це й далі чекає на вас"
 
 #: src/pages/plans/PlanSessions.tsx
 msgid "other sessions"
@@ -4366,6 +4383,10 @@ msgstr "запуск невдалий — клікніть, щоб дізнат�
 msgid "the run finished but ticked no acceptance criteria — click for why"
 msgstr "запуск завершився, але не відмітив жодного критерію приймання — клікніть, щоб дізнатись чому"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "the run keeps going, but the next stop waits for you"
+msgstr "запуск триває, але наступна зупинка чекатиме на вас"
+
 #: src/pages/plans/phaseChips.tsx
 msgid "the run ticked every acceptance criterion"
 msgstr "запуск відмітив усі критерії приймання"
@@ -4470,6 +4491,10 @@ msgstr "ця фаза"
 msgid "this phase asked for the test-first check, but the project declares no test suites (`tdd.suites` in .claude/project.json) — nothing was checked, and nothing is held"
 msgstr "ця фаза просила перевірку «спершу тести», але проєкт не оголошує наборів тестів (`tdd.suites` у .claude/project.json) — нічого не перевірено й нічого не утримано"
 
+#: src/pages/plans/LandCriterionAction.tsx
+msgid "This phase changed no files, so there is nothing to open a {changeShort} for. Use Close phase above to finish it — that ticks this criterion."
+msgstr "Фаза не змінила жодного файлу, тож відкривати {changeShort} немає для чого. Натисніть «Закрити фазу» вгорі, щоб завершити її — цей критерій відмітиться сам."
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "this phase declares no ## Forecast, so its run has nothing to be scored against"
 msgstr "ця фаза не має розділу ## Forecast, тож її запуск ні з чим порівнювати"
@@ -4503,9 +4528,17 @@ msgstr "у цьому плані ще немає файлів"
 msgid "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."
 msgstr "У цьому проєкті задано vcs.forkRemote, а здача через форк ще не підтримується — приберіть його, щоб здавати в origin, або запушіть і відкрийте {change} вручну."
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "this run answers its phases' stops itself; every answer is written to the phase doc as \"autopilot: …\""
+msgstr "цей запуск сам відповідає на зупинки фаз; кожну відповідь записано в документ фази як «autopilot: …»"
+
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "this run changed model mid-flight: {trail}"
 msgstr "цей запуск змінив модель на ходу: {trail}"
+
+#: src/pages/plans/LandCriterionAction.tsx
+msgid "This work is already on the default branch, so no {changeShort} is needed. Use Close phase above to finish it — that ticks this criterion."
+msgstr "Ця робота вже в основній гілці, тож {changeShort} не потрібен. Натисніть «Закрити фазу» вгорі, щоб завершити її — цей критерій відмітиться сам."
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "those criteria move into a new phase at the end of the plan; this phase goes on without them"
@@ -4545,6 +4578,10 @@ msgstr "тригер"
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "turn {0}"
 msgstr "хід {0}"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "turn off"
+msgstr "вимкнути"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Turn the test-first check off for this phase"

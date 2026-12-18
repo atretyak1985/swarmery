@@ -25,14 +25,14 @@ Work the checklist top to bottom. Each step is a small, verifiable action — do
 work, don't narrate it. Finish with the landing report in step 7.
 
 **Paths used throughout:** the task CLI is the plugin's
-`${CLAUDE_PLUGIN_ROOT}/bin/agent-work.sh`. It resolves the workspace from
-`AGENT_PROJECT` (+ optional `AGENT_WORKSPACE_ROOT`); without `AGENT_PROJECT` it falls
-back to a legacy project-local `.claude-workspace/`.
+`${CLAUDE_PLUGIN_ROOT}/bin/agent-work.sh`. It and this command take the workspace
+from `${CLAUDE_PLUGIN_ROOT}/bin/service-root.sh`: the project's `.swarmery/workspace`
+(the primary checkout's, inside a linked git worktree), or a not-yet-moved legacy
+workspace while it still exists.
 
 ```bash
 AW="${CLAUDE_PLUGIN_ROOT}/bin/agent-work.sh"
-WS="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT:-}/workspace"
-[ -d "$WS" ] || WS="${CLAUDE_PROJECT_DIR:-.}/.claude-workspace"   # legacy layout
+WS="$(bash "${CLAUDE_PLUGIN_ROOT}/bin/service-root.sh")"
 ```
 
 ---
@@ -226,8 +226,7 @@ Type it with no arguments. The command finds the tasks this session touched by c
 ## Inputs
 
 - No arguments — required inputs are discovered, not typed.
-- `AGENT_PROJECT` — environment variable naming your workspace project — optional; without it the command falls back to a project-local workspace directory.
-- `AGENT_WORKSPACE_ROOT` — environment variable overriding the workspace root — optional.
+- `SWARMERY_SERVICE_ROOT` — environment variable overriding where the workspace lives — optional; by default it is the project's `.swarmery/workspace`.
 - Explicit confirmation — needed only if you want tickets filed in your tracker.
 
 ## What you get back

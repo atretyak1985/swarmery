@@ -1,4 +1,4 @@
-.PHONY: build build-web build-go copy-docs copy-probe dev test clean install install-unlocked
+.PHONY: build build-web build-go copy-docs copy-probe dev test clean install install-unlocked notch-stale-check
 
 # Repo docs snapshotted into the go:embed content dir for /api/docs.
 DOCS_SRC := ../../docs
@@ -210,7 +210,21 @@ else
 	else \
 		echo "→ installed $(INSTALL_BIN); service not loaded — run '$(INSTALL_BIN) install' to set up launchd auto-start"; \
 	fi
+	@$(MAKE) --no-print-directory notch-stale-check
 endif
+
+# notch-stale-check: the notch companion is installed by its own Makefile, so a
+# daemon upgrade can leave an older notch build running against it. A notch that
+# predates a change to how clients authenticate shows "Daemon offline" with a
+# healthy daemon. This only warns: installing the notch stays its own target.
+NOTCH_SRC := ../notch
+NOTCH_BIN := $(HOME)/Applications/Swarmery Notch.app/Contents/MacOS/SwarmeryNotch
+
+notch-stale-check:
+	@if [ -x "$(NOTCH_BIN)" ] && [ -d "$(NOTCH_SRC)/Sources" ] && \
+		[ -n "$$(find "$(NOTCH_SRC)/Sources" "$(NOTCH_SRC)/Package.swift" -newer "$(NOTCH_BIN)" -print -quit 2>/dev/null)" ]; then \
+		echo "⚠ the installed notch is older than $(NOTCH_SRC) — run 'make -C $(NOTCH_SRC) install' or it may show the daemon as offline"; \
+	fi
 
 # copy-docs: snapshot the repo docs into internal/docsfs/content for go:embed.
 # The copies are gitignored (.gitkeep keeps the embed pattern valid without

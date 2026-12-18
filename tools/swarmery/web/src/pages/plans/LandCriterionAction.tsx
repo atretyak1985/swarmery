@@ -9,8 +9,9 @@
 // by hand stays available in every state.
 
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { landPhase } from '../../api';
+import { usePhaseState } from '../../api/phaseState';
 import type { Epic, EpicPhase, ProviderTerms } from '../../api/types';
 import { safeHref } from '../../lib/safeHref';
 import { criterionClassOf } from './CriterionLint';
@@ -32,6 +33,44 @@ export interface LandCriterionActionProps {
   onOpenReview: () => void;
   /** A land succeeded — the page refetches so the phase (and this row) follow. */
   onDocChanged: () => void;
+}
+
+/**
+ * The land button, unless the phase's state says there is nothing to land: a
+ * run branch that holds nothing the default branch lacks cannot get a change
+ * request, so the row points at Close phase instead of offering a push that
+ * can only fail. Until the state is read (or when it cannot be) the button
+ * shows as before. Mounted only for a landable `[LAND]` row, so the state is
+ * not fetched once per criterion.
+ */
+function LandOrClose({
+  taskId,
+  phaseId,
+  changeShort,
+  children,
+}: {
+  taskId: number;
+  phaseId: number;
+  changeShort: string;
+  children: ReactNode;
+}): JSX.Element {
+  const { state } = usePhaseState(taskId, phaseId);
+  if (state?.blocker.code !== 'already-landed') return <>{children}</>;
+  return (
+    <span data-testid="land-criterion-nothing-to-land">
+      {state.blocker.params?.noChanges === true ? (
+        <Trans>
+          This phase changed no files, so there is nothing to open a {changeShort} for. Use Close phase above to finish
+          it — that ticks this criterion.
+        </Trans>
+      ) : (
+        <Trans>
+          This work is already on the default branch, so no {changeShort} is needed. Use Close phase above to finish it
+          — that ticks this criterion.
+        </Trans>
+      )}
+    </span>
+  );
 }
 
 /** Renders nothing unless the criterion is an open `[LAND]` one. */
@@ -94,16 +133,18 @@ export function LandCriterionAction({
           </button>
         )}
         {action.kind === 'land' && (
-          <button
-            type="button"
-            disabled={busy}
-            aria-busy={busy}
-            onClick={land}
-            data-tip={t`push the run branch ${runBranch} and open a ${changeShort}`}
-            className={`${BTN} border-brand/40 text-brand hover:bg-brand/10`}
-          >
-            {busy ? t`Opening…` : t`Push + open ${changeShort}`}
-          </button>
+          <LandOrClose taskId={epic.taskId} phaseId={phase.id} changeShort={changeShort}>
+            <button
+              type="button"
+              disabled={busy}
+              aria-busy={busy}
+              onClick={land}
+              data-tip={t`push the run branch ${runBranch} and open a ${changeShort}`}
+              className={`${BTN} border-brand/40 text-brand hover:bg-brand/10`}
+            >
+              {busy ? t`Opening…` : t`Push + open ${changeShort}`}
+            </button>
+          </LandOrClose>
         )}
         {action.kind === 'pr-link' && (
           <a href={safeHref(action.href) ?? undefined} target="_blank" rel="noreferrer" className="text-brand hover:underline">

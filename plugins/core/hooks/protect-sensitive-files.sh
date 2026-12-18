@@ -302,11 +302,9 @@ if [[ ("$file_path" == *"agents/docs/generated/"* || "$file_path" == *".claude/d
   echo "⚠️  WARN (enforce from 2026-07-13): hand-editing a generated wiki page: $file_path" >&2
   echo "This tree is regeneration-only (see agents/docs/generated/README.md)." >&2
   echo "Fix the source code or the generator prompt, then re-run the wiki generator." >&2
-  if [ -n "${AGENT_PROJECT:-}" ]; then
-    metrics_dir="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT}/workspace/metrics"
-  else
-    metrics_dir="${CLAUDE_PROJECT_DIR:-.}/.claude-workspace/metrics"
-  fi
+  # shellcheck source=../bin/service-root.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh"
+  metrics_dir="$(swarmery_service_root)/metrics"
   mkdir -p "$metrics_dir" 2>/dev/null || true
   # jq encodes the file name, so a quote or backslash in it cannot break the
   # line or add fields to the audit record.

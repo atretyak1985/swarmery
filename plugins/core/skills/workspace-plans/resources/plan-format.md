@@ -5,10 +5,24 @@ planner's habit disagree, this file wins.
 
 ## Location and identity
 
-- Plan root: `${AGENT_WORKSPACE_ROOT}/${AGENT_PROJECT}/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/`
-- Task-id `yyyy-mm-dd-slug` is DERIVED from the path: date = the `YYYY/MM/DD`
-  prefix (task start date), slug = the leaf folder name. Never date-prefix the
-  leaf folder.
+- Plan root: `<plans repo>/specs/NNN-<slug>/` — a flat dir directly under
+  the `specs/` dir of the project's plans repository: the project root when it
+  is a git repository, otherwise the repository named by `plansRepo` in the
+  project's `.claude/project.json` (a path relative to the project root). No
+  `plan/` subdir: the files the sections below call `plan/README.md`,
+  `plan/spec.md`, … sit at the top of the plan dir.
+- `NNN` is zero-padded to at least three digits and one past the largest
+  number already taken — under `specs/` on disk, on the default branch, or on
+  any unmerged `plan/*` branch. The planning wizard issues it; never change or
+  reuse a number. `<slug>` is a lowercase kebab slug; never date-prefix it.
+- The plan id IS the dir name. `README.md` carries, directly under its H1, the
+  row `**Started:** YYYY-MM-DD · **Status:** active` — the start date and the
+  archive flag. Archiving rewrites the row to `archived`; the folder never moves.
+- Frozen: the private workspace tree
+  (`<service-root>/working/{YYYY}/{MM}/{DD}/{slug}/plan/`, where `<service-root>` is
+  what `${CLAUDE_PLUGIN_ROOT}/bin/service-root.sh` prints,
+  task-id `yyyy-mm-dd-slug` derived from that path) holds plans written before
+  plans moved into `specs/`. It is still read; never add a new plan to it.
 - Flat layout — no phase subdirectories. `step-NN-*.md` files are legacy
   read-compat only; new plans write `phase-N-<slug>.md`.
 

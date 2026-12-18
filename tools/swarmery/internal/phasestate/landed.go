@@ -31,41 +31,79 @@ import (
 // failure would be indistinguishable. Any output — stray stderr included —
 // reads as "differs", the safe direction.
 func AlreadyLanded(git worktree.Git, repo, branch, defaultRef string) (bool, error) {
+	res, err := Landed(git, repo, branch, defaultRef)
+	return res.Landed, err
+}
+
+// LandedResult is AlreadyLanded's answer with the reason it holds. NoChanges
+// marks a branch that changed no file since it forked (step 1 found none): a
+// phase that only checked things, which has nothing a change request could
+// carry — distinct from work that landed by another road, so a surface can say
+// "nothing to land" instead of "already landed".
+type LandedResult struct {
+	Landed    bool
+	NoChanges bool
+}
+
+// Landed is AlreadyLanded with its reason; see there for the rule.
+func Landed(git worktree.Git, repo, branch, defaultRef string) (LandedResult, error) {
+	isLanded, noChanges, err := landedDetail(git, repo, branch, defaultRef)
+	return LandedResult{Landed: isLanded, NoChanges: noChanges}, err
+}
+
+// RunBranchRef names the ref a run branch can be read through: the local
+// branch when it exists, else its remote-tracking ref origin/<branch> — a run
+// whose worktree was reclaimed after the push leaves only that one — else the
+// bare name, so the caller's own git call reports the missing ref.
+func RunBranchRef(git worktree.Git, repo, branch string) string {
+	if git == nil || repo == "" || branch == "" {
+		return branch
+	}
+	if _, err := git.Run(repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}"); err == nil {
+		return branch
+	}
+	if _, err := git.Run(repo, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+branch+"^{commit}"); err == nil {
+		return "origin/" + branch
+	}
+	return branch
+}
+
+func landedDetail(git worktree.Git, repo, branch, defaultRef string) (isLanded, noChanges bool, err error) {
 	if git == nil {
-		return false, errors.New("phasestate: no git seam")
+		return false, false, errors.New("phasestate: no git seam")
 	}
 	if repo == "" || branch == "" || defaultRef == "" {
-		return false, errors.New("phasestate: repo, branch and default ref are required")
+		return false, false, errors.New("phasestate: repo, branch and default ref are required")
 	}
 	// A ref is never an option: refuse a leading dash rather than let it reach argv.
 	if strings.HasPrefix(branch, "-") || strings.HasPrefix(defaultRef, "-") {
-		return false, fmt.Errorf("phasestate: refusing ref %q / %q", branch, defaultRef)
+		return false, false, fmt.Errorf("phasestate: refusing ref %q / %q", branch, defaultRef)
 	}
 	out, err := git.Run(repo, "merge-base", branch, defaultRef)
 	if err != nil {
-		return false, fmt.Errorf("phasestate: merge-base %s %s: %w", branch, defaultRef, err)
+		return false, false, fmt.Errorf("phasestate: merge-base %s %s: %w", branch, defaultRef, err)
 	}
 	base := strings.TrimSpace(out)
 	if base == "" {
-		return false, fmt.Errorf("phasestate: %s and %s share no merge base", branch, defaultRef)
+		return false, false, fmt.Errorf("phasestate: %s and %s share no merge base", branch, defaultRef)
 	}
 	// -z: names verbatim, NUL-separated — the default output C-quotes unusual
 	// names, and a quoted name would match nothing in step 2 and read as landed.
 	out, err = git.Run(repo, "diff", "--name-only", "-z", "--no-renames", base, branch, "--")
 	if err != nil {
-		return false, fmt.Errorf("phasestate: files changed on %s: %w", branch, err)
+		return false, false, fmt.Errorf("phasestate: files changed on %s: %w", branch, err)
 	}
 	files := nulFields(out)
 	if len(files) == 0 {
-		return true, nil
+		return true, true, nil
 	}
 	// --literal-pathspecs: a name like `a[1].txt` is that file, not a glob.
 	args := append([]string{"--literal-pathspecs", "diff", "--name-only", "-z", "--no-renames", branch, defaultRef, "--"}, files...)
 	out, err = git.Run(repo, args...)
 	if err != nil {
-		return false, fmt.Errorf("phasestate: compare %s with %s: %w", branch, defaultRef, err)
+		return false, false, fmt.Errorf("phasestate: compare %s with %s: %w", branch, defaultRef, err)
 	}
-	return strings.TrimSpace(out) == "", nil
+	return strings.TrimSpace(out) == "", false, nil
 }
 
 // nulFields splits `-z` output into its names. Not trimmed: a name may begin or

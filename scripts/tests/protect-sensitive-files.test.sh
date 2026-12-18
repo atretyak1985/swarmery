@@ -151,9 +151,9 @@ wiki_proj="$scratch/wiki-proj"
 mkdir -p "$wiki_proj"
 wiki_path='/repo/agents/docs/generated/a"b\c.md'
 wiki_payload=$(jq -nc --arg p "$wiki_path" '{tool_input:{file_path:$p}}')
-printf '%s' "$wiki_payload" | ( unset AGENT_PROJECT; CLAUDE_PROJECT_DIR="$wiki_proj" "$HOOK" ) >/dev/null 2>&1
+printf '%s' "$wiki_payload" | ( unset AGENT_PROJECT AGENT_WORKSPACE_ROOT SWARMERY_SERVICE_ROOT; CLAUDE_PROJECT_DIR="$wiki_proj" "$HOOK" ) >/dev/null 2>&1
 record 0 "$?" "generated-wiki warn exits 0"
-wiki_log="$wiki_proj/.claude-workspace/metrics/gate-bypasses.jsonl"
+wiki_log="$wiki_proj/.swarmery/workspace/metrics/gate-bypasses.jsonl"
 logged=$(tail -1 "$wiki_log" 2>/dev/null | jq -r '.file // empty' 2>/dev/null)
 if [ "$logged" = "$wiki_path" ]; then record 0 0 "audit line is valid JSON carrying the exact file name"
 else record 0 1 "audit line is valid JSON carrying the exact file name (got: $(tail -1 "$wiki_log" 2>/dev/null))"; fi

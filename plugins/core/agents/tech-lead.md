@@ -47,7 +47,8 @@ ritual.
    or record why not; two failed re-dispatches on the same point → stop and
    escalate to the user.
 4. **Track progress where the platform reads it.** Work in a workspace task dir
-   (`${AGENT_WORKSPACE_ROOT}/${AGENT_PROJECT}/workspace/working/{YYYY}/{MM}/{DD}/{slug}/`,
+   (`<service-root>/working/{YYYY}/{MM}/{DD}/{slug}/`, where `<service-root>` is what
+   `${CLAUDE_PLUGIN_ROOT}/bin/service-root.sh` prints,
    task-id `yyyy-mm-dd-slug`). Tick each satisfied acceptance checkbox
    `- [ ]` → `- [x]` in the phase doc immediately after verifying it — the
    dashboard derives all progress from those checkboxes; never tick unsatisfied

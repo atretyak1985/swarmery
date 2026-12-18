@@ -50,7 +50,12 @@ func AttachPlanRun(s *planrun.Service) {
 // planrun.ModeAuto (the run-plan skill's own route triage).
 type planRunBody struct {
 	Agent string `json:"agent"`
-	Mode  string `json:"mode"` // auto | subagents | inline
+	Mode  string `json:"mode"` // auto | subagents | inline | orchestrate
+	// Autopilot starts the run as an orchestration that answers its phases'
+	// decisions itself (autopilot.go); it implies mode orchestrate. Every start
+	// writes the plan's switch, so a run started without it is not on autopilot
+	// because an earlier one was.
+	Autopilot bool `json:"autopilot"`
 }
 
 // parsePlanRunTask parses {taskId}. Writes the error response itself.
@@ -86,6 +91,17 @@ func (h *Handler) runPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	agent := strings.TrimSpace(body.Agent)
 	mode := planrun.ValidMode(body.Mode)
+	// "autopilot" is the dashboard's fifth choice beside the four modes: the same
+	// request as {mode: orchestrate, autopilot: true}.
+	if strings.TrimSpace(body.Mode) == "autopilot" {
+		body.Autopilot = true
+	}
+	if body.Autopilot {
+		mode = planrun.ModeOrchestrate
+	}
+	if !h.setAutopilotForRun(w, taskID, body.Autopilot) {
+		return
+	}
 
 	uuid, err := planrunSvc.Start(taskID, agent, string(mode))
 	var (

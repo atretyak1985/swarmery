@@ -53,28 +53,13 @@ _mtime_date() {
 }
 
 # ── Workspace resolution ──────────────────────────────────────────
-# swarmery model (preferred): a sibling swarmery-workspace/ namespaced by project.
-#   AGENT_WORKSPACE_ROOT — path to the workspace repo (default: $HOME/swarmery-workspace)
-#   AGENT_PROJECT        — project slug (set per-project in .claude/settings.json env)
-# → WORKSPACE_DIR = $AGENT_WORKSPACE_ROOT/$AGENT_PROJECT/workspace
-# Legacy fallback: walk up for a project-local .claude-workspace (pre-swarmery layout).
-if [ -n "${AGENT_PROJECT:-}" ]; then
-    _ws_root="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}"
-    PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$(pwd)}"
-    WORKSPACE_DIR="${_ws_root}/${AGENT_PROJECT}/workspace"
-else
-    _root="$SCRIPT_DIR"
-    while [ "$_root" != "/" ]; do
-        if [ -d "${_root}/.claude-workspace" ] && [ -e "${_root}/.claude" ]; then break; fi
-        _root="$(dirname "$_root")"
-    done
-    if [ "$_root" != "/" ]; then
-        PROJECT_ROOT="$_root"
-    else
-        PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-    fi
-    WORKSPACE_DIR="${PROJECT_ROOT}/.claude-workspace"
-fi
+# The service root comes from service-root.sh (next to this script): the
+# project's .swarmery/workspace — the primary checkout's when run inside a
+# linked git worktree — or a not-yet-moved legacy workspace while it exists.
+PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+# shellcheck source=service-root.sh
+. "${SCRIPT_DIR}/service-root.sh"
+WORKSPACE_DIR="$(swarmery_service_root)"
 WORKING_DIR="${WORKSPACE_DIR}/working"
 ARCHIVE_DIR="${WORKSPACE_DIR}/archive"
 LOGS_DIR="${WORKSPACE_DIR}/logs"
@@ -512,7 +497,7 @@ cmd_help() {
     echo "  resume <id|--latest>        README status paused→active"
     echo "  complete <id|--latest>      README→done + SUMMARY skeleton + move to archive/YYYY/MM/DD/ (alias: archive)"
     echo "  restore <id|--latest>       Move archived task back to working/ + status→active"
-    echo "  index                       Regenerate .claude-workspace/INDEX.md"
+    echo "  index                       Regenerate the workspace INDEX.md"
     echo "  list [active|paused|done]   List working tasks"
     echo "  search <query>              Grep across working/ + archive/"
     echo "  view <id|--latest>          Show task card + file tree"

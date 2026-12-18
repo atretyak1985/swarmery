@@ -22,7 +22,8 @@ rules in `notation-and-review-checklist.md`; Mermaid syntax + gotchas in
 
 - `rg` / `Glob` / `Read` to inventory the affected repos before drawing (repo
   list from `.claude/project.json` → `repos`).
-- A task dir under `${AGENT_WORKSPACE_ROOT}/${AGENT_PROJECT}/workspace/working/YYYY/MM/DD/{slug}/`
+- A task dir under `<service-root>/working/YYYY/MM/DD/{slug}/` (`<service-root>` = the output of
+  core's `bin/service-root.sh`)
   (create via `agent-work.sh init` or `mkdir -p`).
 - A Mermaid renderer to view `.mmd` for review — the project's viewer skill if
   it ships one, otherwise the `mmdc` CLI (`@mermaid-js/mermaid-cli`).

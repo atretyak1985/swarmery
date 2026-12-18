@@ -13,7 +13,7 @@
 // Closing the last tab stores `{open: [], active: null}`: that is a choice, and
 // the README is not re-opened over it.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { closeTab, openTab } from '../../code/FileTabs';
 import type { PlanFileEntry, PlanFilesSource } from './planFilesSource';
 
@@ -119,11 +119,13 @@ export function usePlanFiles(
     [key],
   );
 
-  // The URL's file joins the tabs and becomes the stored active one.
+  // The URL's file joins the tabs and becomes the stored active one. A layout
+  // effect: the store must hold the file before a click can reach its tab, or
+  // a close in that gap is overwritten by this write and the file reopens.
   const openKey = open.join('\n');
   const tabsActive = tabs?.active ?? null;
   const inStore = activePath !== null && tabsActive === activePath && storedOpen.includes(activePath);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (activePath === null || inStore) return;
     save({ open: openKey.split('\n'), active: activePath });
   }, [activePath, openKey, inStore, save]);

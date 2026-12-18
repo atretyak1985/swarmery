@@ -30,6 +30,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/workaround"
@@ -123,6 +124,10 @@ type Scanner struct {
 
 	mu        sync.Mutex
 	watchList []string // task dirs + their plan/ subdirs from the last Scan pass
+	// conflicts holds the "<workspace slug>|<external id>" pairs already logged
+	// as present in both a service tree and a legacy namespace, so a conflict
+	// is written to the log once per daemon run, not on every pass.
+	conflicts map[string]bool
 }
 
 // New builds a scanner.
@@ -324,9 +329,73 @@ func workspaceCodeNorms(workspaces []*workspace) []string {
 }
 
 type projectRow struct {
-	id   int64
-	path string
-	norm string
+	id       int64
+	path     string
+	norm     string
+	slug     string
+	name     string
+	archived bool
+}
+
+// migrated reports whether dir carries the marker the migration leaves on a
+// legacy namespace or task dir it has moved into a project's service tree.
+func migrated(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, planhome.MigratedMarker))
+	return err == nil
+}
+
+// scanUnit is one workspaces row and the trees a pass reads for it: the
+// project's service tree first, then its legacy namespace — same zone layout,
+// same external-id rule, same row.
+type scanUnit struct {
+	ws    *workspace
+	wsIdx int
+	trees []string // dirs holding working/ and archive/, service tree first
+}
+
+// serviceSlug names the workspaces row of a project whose service tree has no
+// legacy namespace to join: the project's registry slug, unless that slug
+// already names another tree (a legacy namespace this pass, or a row with a
+// different root) — then "<slug>-<project id>".
+func (s *Scanner) serviceSlug(pr projectRow, units []*scanUnit) string {
+	base := pr.slug
+	if base == "" {
+		base = filepath.Base(pr.path)
+	}
+	root := planhome.ServiceRoot(pr.path)
+	taken := false
+	for _, u := range units {
+		if u.ws.slug == base && u.ws.rootPath != root {
+			taken = true
+			break
+		}
+	}
+	if !taken {
+		var existing string
+		err := s.db.QueryRow(`SELECT root_path FROM workspaces WHERE slug = ?`, base).Scan(&existing)
+		taken = err == nil && existing != root
+	}
+	if taken {
+		return fmt.Sprintf("%s-%d", base, pr.id)
+	}
+	return base
+}
+
+// warnConflictOnce logs, once per daemon run, that a card exists in both trees
+// of one workspace row and that the service tree's copy is the one indexed.
+func (s *Scanner) warnConflictOnce(wsSlug, externalID, winner, loser string, warn func(string, ...any)) {
+	key := wsSlug + "|" + externalID
+	s.mu.Lock()
+	if s.conflicts == nil {
+		s.conflicts = map[string]bool{}
+	}
+	seen := s.conflicts[key]
+	s.conflicts[key] = true
+	s.mu.Unlock()
+	if !seen {
+		warn("workspace %s: card %s exists in both the service tree (%s) and the legacy workspace (%s) — indexing the service tree's copy",
+			wsSlug, externalID, winner, loser)
+	}
 }
 
 // resolveCodePath maps a workspace slug to its consumer project checkout:
@@ -404,6 +473,23 @@ type card struct {
 	status     string     // tasks.status value: running | done
 	startedAt  time.Time  // card start date (external_id date), UTC midnight
 	archivedAt *time.Time // archive zone only
+	specs      bool       // a specs/NNN-slug/ plan: dir is the plan dir itself
+}
+
+// taskCard is one indexed card of a scan pass and the workspace it belongs to.
+type taskCard struct {
+	taskID int64
+	card   card
+	wsIdx  int
+}
+
+// planPrefix is the path prefix of the card's plan files: <dir>/plan/ for a
+// workspace card, <dir>/ for a specs/ plan.
+func (c card) planPrefix() string {
+	if c.specs {
+		return c.dir + string(filepath.Separator)
+	}
+	return planPrefix(c.dir)
 }
 
 // parseCard reads one task dir tolerantly; it never fails — missing/broken
@@ -519,8 +605,11 @@ func (s *Scanner) Scan() (Stats, error) {
 	}
 
 	root := s.cfg.WorkspaceRoot
+	// A legacy workspace root that does not exist is an empty one, not an
+	// error: projects' own service trees (<project>/.swarmery/workspace) are
+	// scanned either way.
 	entries, err := os.ReadDir(root)
-	if err != nil {
+	if err != nil && !os.IsNotExist(err) {
 		return stats, fmt.Errorf("workspace root: %w", err)
 	}
 
@@ -535,12 +624,13 @@ func (s *Scanner) Scan() (Stats, error) {
 
 	now := time.Now().UTC()
 	var workspaces []*workspace
-	type taskCard struct {
-		taskID int64
-		card   card
-		wsIdx  int
-	}
 	var cards []taskCard
+	// specs/ dirs already walked this pass: two namespaces mapped to one
+	// checkout must not index its plans twice under two workspace rows.
+	specsSeen := map[string]bool{}
+	var specsDirs []string
+
+	var units []*scanUnit
 
 	for _, e := range entries {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), "_") || strings.HasPrefix(e.Name(), ".") {
@@ -550,6 +640,9 @@ func (s *Scanner) Scan() (Stats, error) {
 		wsDir := filepath.Join(root, slug)
 		if fi, err := os.Stat(filepath.Join(wsDir, "workspace")); err != nil || !fi.IsDir() {
 			continue // not a workspace namespace (stray dir)
+		}
+		if migrated(wsDir) {
+			continue // moved into its project's service tree; that copy is the live one
 		}
 
 		code, display := resolveCodePath(wsDir, slug, projects, warn)
@@ -567,50 +660,137 @@ func (s *Scanner) Scan() (Stats, error) {
 			warn("workspace %s: upsert failed: %v", slug, err)
 			continue
 		}
-		wsIdx := len(workspaces)
+		units = append(units, &scanUnit{ws: ws, wsIdx: len(workspaces), trees: []string{filepath.Join(wsDir, "workspace")}})
 		workspaces = append(workspaces, ws)
+	}
 
-		for _, zone := range []string{"working", "archive"} {
-			base := filepath.Join(wsDir, "workspace", zone)
-			dirs, _ := filepath.Glob(filepath.Join(base, "[0-9][0-9][0-9][0-9]", "[0-9][0-9]", "[0-9][0-9]", "*"))
-			sort.Strings(dirs)
-			for _, dir := range dirs {
-				if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-					continue
-				}
-				rel, err := filepath.Rel(base, filepath.Dir(dir))
-				if err != nil || !datePartRe.MatchString(filepath.ToSlash(rel)) {
-					continue
-				}
-				externalID := strings.ReplaceAll(filepath.ToSlash(rel), "/", "-") + "-" + filepath.Base(dir)
-				c := parseCard(dir, zone, externalID, warn)
-				taskID, err := s.upsertTask(ws, c, now)
-				if err != nil {
-					warn("card %s: upsert failed: %v", externalID, err)
-					continue
-				}
-				cards = append(cards, taskCard{taskID: taskID, card: c, wsIdx: wsIdx})
-				// phase 2: retro artifacts (09-retrospective / ORCHESTRATION /
-				// agents.md ledger) — hash-gated, tolerant, never fails the scan.
-				s.scanArtifacts(taskID, dir, warn)
-				// fusion phase 10: a plan/ dir makes this task an epic — parse its
-				// README phase table + phase docs into epic_phases (same hash-gated,
-				// tolerant contract).
-				s.scanEpics(taskID, dir, warn)
+	// Service trees: a registered project with <path>/.swarmery/workspace joins
+	// the workspace row its legacy namespace maps to, or gets a row of its own.
+	seenTrees := map[string]bool{}
+	for _, pr := range projects {
+		tree := planhome.ServiceWorkspace(pr.path)
+		if fi, err := os.Stat(tree); err != nil || !fi.IsDir() {
+			continue
+		}
+		if n := normPath(tree); seenTrees[n] {
+			continue // two registry rows for one checkout: the lowest id owns it
+		} else {
+			seenTrees[n] = true
+		}
+		var joined bool
+		for _, u := range units {
+			if u.ws.projectID.Valid && u.ws.projectID.Int64 == pr.id {
+				u.trees = append([]string{tree}, u.trees...)
+				joined = true
+				break
 			}
+		}
+		if joined {
+			continue
+		}
+		ws := &workspace{
+			slug:      s.serviceSlug(pr, units),
+			rootPath:  planhome.ServiceRoot(pr.path),
+			codePath:  pr.path,
+			projectID: sql.NullInt64{Int64: pr.id, Valid: true},
+		}
+		if err := s.upsertWorkspace(ws, now); err != nil {
+			warn("service tree %s: upsert failed: %v", tree, err)
+			continue
+		}
+		units = append(units, &scanUnit{ws: ws, wsIdx: len(workspaces), trees: []string{tree}})
+		workspaces = append(workspaces, ws)
+	}
+
+	for _, u := range units {
+		ws := u.ws
+		// External ids an earlier (higher-priority) tree already indexed for this
+		// row. Within one tree the old behaviour stands untouched.
+		won := map[string]string{}
+		for _, tree := range u.trees {
+			cur := map[string]string{}
+			for _, zone := range []string{"working", "archive"} {
+				base := filepath.Join(tree, zone)
+				dirs, _ := filepath.Glob(filepath.Join(base, "[0-9][0-9][0-9][0-9]", "[0-9][0-9]", "[0-9][0-9]", "*"))
+				sort.Strings(dirs)
+				for _, dir := range dirs {
+					if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+						continue
+					}
+					if migrated(dir) {
+						continue
+					}
+					rel, err := filepath.Rel(base, filepath.Dir(dir))
+					if err != nil || !datePartRe.MatchString(filepath.ToSlash(rel)) {
+						continue
+					}
+					externalID := strings.ReplaceAll(filepath.ToSlash(rel), "/", "-") + "-" + filepath.Base(dir)
+					if winner, dup := won[externalID]; dup {
+						s.warnConflictOnce(ws.slug, externalID, winner, dir, warn)
+						continue
+					}
+					cur[externalID] = dir
+					c := parseCard(dir, zone, externalID, warn)
+					taskID, err := s.upsertTask(ws, c, now)
+					if err != nil {
+						warn("card %s: upsert failed: %v", externalID, err)
+						continue
+					}
+					cards = append(cards, taskCard{taskID: taskID, card: c, wsIdx: u.wsIdx})
+					// phase 2: retro artifacts (09-retrospective / ORCHESTRATION /
+					// agents.md ledger) — hash-gated, tolerant, never fails the scan.
+					s.scanArtifacts(taskID, dir, warn)
+					// fusion phase 10: a plan/ dir makes this task an epic — parse its
+					// README phase table + phase docs into epic_phases (same hash-gated,
+					// tolerant contract).
+					s.scanEpics(taskID, dir, warn)
+				}
+			}
+			for id, dir := range cur {
+				won[id] = dir
+			}
+		}
+
+		// The second layout: plans kept in the project's own specs/ tree.
+		specCards, specsDir := s.scanSpecs(ws, u.wsIdx, specsSeen, now, warn)
+		cards = append(cards, specCards...)
+		if specsDir != "" {
+			specsDirs = append(specsDirs, specsDir)
+		}
+	}
+	// Every other known project: one whose checkout keeps plans in specs/ but
+	// that no namespace above mapped. The namespaces run first, so a checkout
+	// they covered is in specsSeen and is not walked twice.
+	for _, pr := range projects {
+		if pr.archived {
+			continue
+		}
+		ws, specCards, specsDir := s.scanProjectSpecs(pr, root, len(workspaces), specsSeen, now, warn)
+		if ws != nil {
+			workspaces = append(workspaces, ws)
+			cards = append(cards, specCards...)
+		}
+		if specsDir != "" {
+			specsDirs = append(specsDirs, specsDir)
 		}
 	}
 	stats.Workspaces = len(workspaces)
 
 	// Record the indexed task dirs (+ their plan/ subdirs) for the fsnotify
 	// watcher in Run — .backups trees are filtered at event time, not here.
-	watch := make([]string, 0, 2*len(cards))
+	// A specs/ dir is watched itself too, so a new NNN-slug/ plan dir is seen
+	// within a second rather than on the next periodic tick.
+	watch := make([]string, 0, 2*len(cards)+len(specsDirs))
 	for _, tc := range cards {
 		watch = append(watch, tc.card.dir)
+		if tc.card.specs {
+			continue // the plan dir IS the card dir
+		}
 		if fi, err := os.Stat(filepath.Join(tc.card.dir, "plan")); err == nil && fi.IsDir() {
 			watch = append(watch, filepath.Join(tc.card.dir, "plan"))
 		}
 	}
+	watch = append(watch, specsDirs...)
 	s.setWatchList(watch)
 
 	// Explicit links: logs/sessions.md uuid refs → task_sessions('explicit').
@@ -688,7 +868,7 @@ func (s *Scanner) Scan() (Stats, error) {
 	// plan; that is evidence, not registration (decision D3: read-only inference, no
 	// slot accounting, no changes to how those sessions run).
 	for _, tc := range cards {
-		s.linkPlanDirEditors(tc.taskID, tc.card.dir, warn)
+		s.linkPlanDirEditors(tc.taskID, tc.card.planPrefix(), warn)
 	}
 
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM tasks WHERE source = 'workspace'`).Scan(&stats.Tasks); err != nil {
@@ -732,7 +912,7 @@ func maxTime(a, b time.Time) time.Time {
 // ─── DB plumbing (all writes are converging upserts) ────────────────────────
 
 func (s *Scanner) loadProjects() ([]projectRow, error) {
-	rows, err := s.db.Query(`SELECT id, path FROM projects`)
+	rows, err := s.db.Query(`SELECT id, path, COALESCE(slug, ''), COALESCE(name, ''), archived FROM projects ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -740,7 +920,7 @@ func (s *Scanner) loadProjects() ([]projectRow, error) {
 	var out []projectRow
 	for rows.Next() {
 		var pr projectRow
-		if err := rows.Scan(&pr.id, &pr.path); err != nil {
+		if err := rows.Scan(&pr.id, &pr.path, &pr.slug, &pr.name, &pr.archived); err != nil {
 			return nil, err
 		}
 		pr.norm = normPath(pr.path)
@@ -973,14 +1153,14 @@ func prefixRange(prefix string) (lo, hi string) {
 	return prefix, string(hiBytes)
 }
 
-// linkPlanDirEditors links sessions that edited files under <taskDir>/plan/ to that
-// task. Both zones are covered because the caller iterates every card, working and
+// linkPlanDirEditors links sessions that edited files under the task's plan dir
+// (prefix: the dir plus a trailing separator, see card.planPrefix) to that task. Both zones are covered because the caller iterates every card, working and
 // archive alike — a session may well keep editing a plan after it was archived.
-func (s *Scanner) linkPlanDirEditors(taskID int64, taskDir string, warn func(string, ...any)) {
-	if taskDir == "" {
+func (s *Scanner) linkPlanDirEditors(taskID int64, prefix string, warn func(string, ...any)) {
+	if prefix == "" {
 		return
 	}
-	lo, hi := prefixRange(planPrefix(taskDir))
+	lo, hi := prefixRange(prefix)
 	// Collect before writing — single connection, see linkRunSessions.
 	var sessionIDs []int64
 	var rows *sql.Rows

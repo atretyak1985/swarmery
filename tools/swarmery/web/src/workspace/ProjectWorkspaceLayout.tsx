@@ -11,11 +11,12 @@
 // drawer never diverge. Wrapped fleet pages scope to the project via the global
 // ScopeContext, which ProjectContext drives from the :slug — no page is forked.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { MobileNav, Sidebar, useSidebarSignals } from '../components/Sidebar';
 import { VcsAuthBanner } from '../components/VcsAuthBanner';
 import { useFillRoute } from '../lib/fillRoute';
+import { useProjectColor } from '../lib/projectColors';
 import {
   TerminalDock,
   dockCoversPage,
@@ -93,6 +94,7 @@ function activeSubPath(pathname: string, slug: string): string {
 
 function WorkspaceInner(): JSX.Element {
   const { slug, projectId, project } = useProjectWorkspace();
+  const colorFor = useProjectColor();
   const { pathname } = useLocation();
   const board = useBoard(projectId);
   // Does the active route own its vertical scroll? Declared on the route itself
@@ -148,7 +150,10 @@ function WorkspaceInner(): JSX.Element {
     <WorkspaceTerminalInputContext.Provider value={projectPath === '' ? null : openWithInput}>
       {/* The sidebar runs the full height (Swarmery v4); the dock and the status
           bar sit under the page, beside it. */}
-      <div className="app-shell flex min-h-0 flex-1 desk:gap-2 desk:p-2 desk:pb-0">
+      <div
+        className="app-shell flex min-h-0 flex-1 desk:gap-2 desk:p-2 desk:pb-0"
+        style={{ '--shell-tint': colorFor(project?.slug ?? slug) } as CSSProperties}
+      >
         <Sidebar
           slug={slug}
           subPath={subPath}

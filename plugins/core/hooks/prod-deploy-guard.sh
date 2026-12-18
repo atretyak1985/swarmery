@@ -185,16 +185,13 @@ decision_for_mode() {
 
 # guard_log_file — same resolution as bash-shape-guard.sh: explicit override →
 # the project's workspace metrics dir → $CLAUDE_PROJECT_DIR → a temp dir.
+# shellcheck source=../bin/service-root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh"
 guard_log_file() {
   if [ -n "${PROD_DEPLOY_GUARD_LOG:-}" ]; then
     printf '%s' "$PROD_DEPLOY_GUARD_LOG"
-  elif [ -n "${AGENT_PROJECT:-}" ]; then
-    printf '%s/%s/workspace/metrics/%s' \
-      "${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}" "$AGENT_PROJECT" "$LOG_BASENAME"
-  elif [ -n "${CLAUDE_PROJECT_DIR:-}" ]; then
-    printf '%s/.claude-workspace/metrics/%s' "${CLAUDE_PROJECT_DIR%/}" "$LOG_BASENAME"
   else
-    printf '%s/swarmery-guard/%s' "${TMPDIR:-/tmp}" "$LOG_BASENAME"
+    printf '%s/metrics/%s' "$(swarmery_service_root)" "$LOG_BASENAME"
   fi
 }
 

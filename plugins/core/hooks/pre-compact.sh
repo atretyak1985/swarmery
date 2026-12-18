@@ -14,12 +14,10 @@ SESSION_FILE=$(swarmery_session_file) || SESSION_FILE=/dev/null
 echo "{\"ts\":\"$(date -u +"%Y-%m-%dT%H:%M:%SZ")\",\"tool\":\"_compact_start\",\"file\":\"\",\"cmd\":\"\"}" >> "$SESSION_FILE"
 
 # ── Snapshot newest task checkpoint so post-compaction context can recover it ─
-# swarmery model first (AGENT_PROJECT → sibling swarmery-workspace); legacy fallback.
-if [ -n "${AGENT_PROJECT:-}" ]; then
-  WORKING_DIR="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT}/workspace/working"
-else
-  WORKING_DIR="${CLAUDE_PROJECT_DIR:-$(pwd)}/.claude-workspace/working"
-fi
+# The workspace comes from service-root.sh.
+# shellcheck source=../bin/service-root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh"
+WORKING_DIR="$(swarmery_service_root)/working"
 # shellcheck disable=SC2012  # ls -t for mtime ordering; paths are glob-safe here
 # Tasks live under working/YYYY/MM/DD/<slug>/; the extra globs cover the legacy
 # working/YYYY/MM/<yyyy-mm-dd-slug>/ and any legacy-flat dirs.

@@ -199,6 +199,11 @@ func (h *Handler) startPlanning(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, planning.ErrNoPath):
 		writeClientErr(w, http.StatusConflict, "project has no known path to plan in")
 		return
+	case errors.Is(err, planning.ErrNoPlansHome):
+		// A new plan goes into the project's specs/: nowhere to put it is a
+		// refusal the operator fixes with plansRepo, named in the message.
+		writeConflict(w, codePlansHomeMissing, err.Error())
+		return
 	case errors.Is(err, planning.ErrActive):
 		writeJSONStatus(w, http.StatusConflict, map[string]any{
 			"error":       "a planning run is already active for this project",

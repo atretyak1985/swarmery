@@ -238,6 +238,7 @@ func (c *Client) CompleteLogin(ctx context.Context, flow *LoginFlow, pasted stri
 	// The connection supersedes whatever bearer this client was replaying; the
 	// next poll must start from the credential just written.
 	c.cacheToken("")
+	c.forgetReading()
 	return nil
 }
 
@@ -279,6 +280,7 @@ func (c *Client) Disconnect() error {
 		return err
 	}
 	c.cacheToken("")
+	c.forgetReading()
 	return nil
 }
 

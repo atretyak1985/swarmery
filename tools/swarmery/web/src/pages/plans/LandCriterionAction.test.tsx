@@ -7,10 +7,20 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from '../../test/render';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EpicPhase, PhaseLanding, ProviderTerms } from '../../api/types';
+import type { EpicPhase, PhaseLanding, PhaseState, ProviderTerms } from '../../api/types';
 import { LandCriterionAction, type LandCriterionActionProps } from './LandCriterionAction';
 
 const api = vi.hoisted(() => ({ landPhase: vi.fn() }));
+// The phase's state as the row reads it; null is "not read yet".
+const phaseState = vi.hoisted(() => ({ current: null as PhaseState | null }));
+
+vi.mock('../../api/phaseState', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../api/phaseState')>();
+  return {
+    ...real,
+    usePhaseState: () => ({ state: phaseState.current, loading: false, error: null, refetch: () => undefined }),
+  };
+});
 
 vi.mock('../../api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api')>();
@@ -23,6 +33,7 @@ afterEach(cleanup);
 // A block body: a function returned from beforeEach is run as its teardown.
 beforeEach(() => {
   api.landPhase.mockReset();
+  phaseState.current = null;
 });
 
 const PR_TERMS: ProviderTerms = { provider: 'Host A', change: 'Pull Request', changeShort: 'PR' };
@@ -152,5 +163,41 @@ describe('LandCriterionAction', () => {
     expect(toggle.disabled).toBe(false);
     fireEvent.click(toggle);
     expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a run branch with nothing to land', () => {
+  const landed = (params: Record<string, unknown>): PhaseState =>
+    ({
+      blocker: { code: 'already-landed', params: { branch: 'swarm/phase-207', ...params } },
+      next: { id: 'close-phase', enabled: true },
+      others: [],
+      story: {},
+      checks: {},
+    }) as unknown as PhaseState;
+
+  it('a phase that changed no files points at Close phase instead of offering a push', () => {
+    phaseState.current = landed({ noChanges: true });
+    renderAction();
+    expect(screen.queryByRole('button', { name: 'Push + open PR' })).toBeNull();
+    expect(screen.getByTestId('land-criterion-nothing-to-land').textContent).toContain(
+      'This phase changed no files, so there is nothing to open a PR for',
+    );
+    expect(api.landPhase).not.toHaveBeenCalled();
+  });
+
+  it('work already on the default branch says so', () => {
+    phaseState.current = landed({});
+    renderAction();
+    expect(screen.queryByRole('button', { name: 'Push + open PR' })).toBeNull();
+    expect(screen.getByTestId('land-criterion-nothing-to-land').textContent).toContain(
+      'This work is already on the default branch',
+    );
+  });
+
+  it('any other state keeps the push', () => {
+    phaseState.current = { ...landed({}), blocker: { code: 'not-pushed' } } as PhaseState;
+    renderAction();
+    expect(screen.getByRole('button', { name: 'Push + open PR' })).toBeTruthy();
   });
 });

@@ -103,13 +103,10 @@ jq -c -n \
 #   | agent | phase | verdict | loops | quality | mistakes | artifact |
 # It tolerates a short row, but 7 cells is what carries loops/quality.
 emit_ledger_row() {
-  local ws_root working_dir task_dir task_id y m d slug log transcript
-  if [ -n "${AGENT_PROJECT:-}" ]; then
-    ws_root="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}"
-    working_dir="${ws_root}/${AGENT_PROJECT}/workspace/working"
-  else
-    working_dir="${CLAUDE_PROJECT_DIR:-$(pwd)}/.claude-workspace/working"
-  fi
+  local working_dir task_dir task_id y m d slug log transcript
+  # shellcheck source=../bin/service-root.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh" 2>/dev/null || return 0
+  working_dir="$(swarmery_service_root)/working"
   [ -d "$working_dir" ] || return 0
 
   # Which task dir? AGENT_TASK_ID when the caller exports it, but nothing in

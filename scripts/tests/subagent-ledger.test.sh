@@ -25,7 +25,7 @@ mkdir -p "$TASK_DIR"
 LOG="$TASK_DIR/logs/agents.md"
 
 run_hook() { # run_hook <json>
-  printf '%s' "$1" | AGENT_WORKSPACE_ROOT="$TMP/ws" AGENT_PROJECT=proj \
+  printf '%s' "$1" | SWARMERY_SERVICE_ROOT="$TMP/ws/proj/workspace" \
     AGENT_TASK_ID="$TASK_ID" AGENT_PHASE="${AGENT_PHASE:-}" \
     "$HOOK" >/dev/null 2>&1 || true
 }
@@ -71,7 +71,7 @@ cat > "$TRANSCRIPT" <<EOF
 {"type":"assistant","text":"wrote $TASK_DIR/reports/phase-9-report.md"}
 EOF
 printf '%s' "{\"agent_type\":\"test-writer\",\"session_id\":\"s4b\",\"transcript_path\":\"$TRANSCRIPT\",\"last_assistant_message\":\"reports/phase-9-report.md\\nVERDICT: PASS\"}" \
-  | AGENT_WORKSPACE_ROOT="$TMP/ws" AGENT_PROJECT=proj "$HOOK" >/dev/null 2>&1 || true
+  | SWARMERY_SERVICE_ROOT="$TMP/ws/proj/workspace" "$HOOK" >/dev/null 2>&1 || true
 if grep -q '| @test-writer | phase-9 | PASS | 1 |' "$LOG"; then
   ok "task dir resolved from transcript_path without AGENT_TASK_ID"
 else
@@ -82,7 +82,7 @@ fi
 CLEAN="$TMP/clean"; mkdir -p "$CLEAN"
 out_rc=0
 printf '%s' '{"agent_type":"debugger","session_id":"s5","last_assistant_message":"VERDICT: PASS"}' \
-  | AGENT_WORKSPACE_ROOT="$TMP/ws" AGENT_PROJECT=proj CLAUDE_PROJECT_DIR="$CLEAN" \
+  | SWARMERY_SERVICE_ROOT="$TMP/ws/proj/workspace" CLAUDE_PROJECT_DIR="$CLEAN" \
     "$HOOK" >/dev/null 2>&1 || out_rc=$?
 if [ "$out_rc" -eq 0 ] && [ -z "$(find "$CLEAN" -name agents.md 2>/dev/null)" ]; then
   ok "no AGENT_TASK_ID: writes nothing, exits 0"

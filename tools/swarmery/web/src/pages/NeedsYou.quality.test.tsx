@@ -111,7 +111,8 @@ async function renderPage(): Promise<HTMLElement> {
       <NeedsYou />
     </MemoryRouter>,
   );
-  await screen.findByText(/blocked on you/);
+  // The count: the loading line also reads "blocked on you".
+  await screen.findByText(/\d+ blocked on you/);
   const card = screen.getByTestId('needs-you-detail');
   await waitFor(() => expect(card.dataset.kind).toBe('phase'));
   return card;

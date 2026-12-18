@@ -1,6 +1,6 @@
 ---
 name: workspace-plans
-version: "1.2.0"
+version: "1.3.0"
 owner: "swarmery-core"
 description: "Use this skill when writing, revising, or executing a workspace plan — the plan/README.md + phase-N-<slug>.md format the dashboard ingests. Don't use it for ad-hoc todo lists or in-repo design docs."
 color: cyan
@@ -17,9 +17,13 @@ deviates from the format ships work the operator cannot see.
 
 # The contract (never violate)
 
-- Plans live at `<workspace>/<project>/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/`;
-  task-id `yyyy-mm-dd-slug` is derived from the path — never encode the date
-  in the folder name.
+- New plans live at `<plans repo>/specs/NNN-<slug>/` — flat, no `plan/`
+  subdir, `NNN` the next free number (the planning wizard issues it; never
+  change it), the slug without a date — and `README.md` opens with the
+  `**Started:** YYYY-MM-DD · **Status:** active` row under its H1. The old
+  `<workspace>/<project>/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/` tree
+  is frozen: still read, never added to. See `resources/plan-format.md`
+  ("Location and identity").
 - `plan/README.md` — an `## In plain words` section under the H1, objective,
   architecture decisions with real file paths, the sequencing table with
   exactly these header cells: `| # | Phase | Doc | Depends on |`, risks,

@@ -777,6 +777,13 @@ func (h *Handler) refuseGoneRunBranch(w http.ResponseWriter, r *http.Request, t 
 // tracks something else under there is left alone (see the phase doc's Risks
 // section).
 func lentFilesInDiff(repoDir, base, branch string) ([]string, error) {
+	// A run branch that survives only as origin/<branch> (its worktree was
+	// reclaimed after the push) is read through that ref.
+	if _, _, err := gitReview(repoDir, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}"); err != nil {
+		if _, _, rerr := gitReview(repoDir, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+branch+"^{commit}"); rerr == nil {
+			branch = "origin/" + branch
+		}
+	}
 	out, stderr, err := gitReview(repoDir, "diff", "--name-only", base+"..."+branch, "--")
 	if err != nil {
 		return nil, fmt.Errorf("git diff --name-only %s..%s: %w: %s", base, branch, err, gitReason(stderr, err))

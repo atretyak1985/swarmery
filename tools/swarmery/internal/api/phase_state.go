@@ -11,8 +11,11 @@ package api
 // phase-run service or a git seam: the database half still answers, and the
 // in-flight flags fall back to run_state.
 //
-// POST close is the `close-phase` action. It deletes the run branch and settles
-// the phase as merged, which ticks its [LAND] criteria (landpoll.SettleOne):
+// POST close is the `close-phase` action. It deletes the run branch — locally
+// and, when origin still has it, on origin (deleteRemoteRunBranch) — and
+// settles the phase as merged, which ticks its [LAND] criteria
+// (landpoll.SettleOne). It is how a phase that changed nothing in the
+// repository finishes: no change request can be opened for it.
 //
 //	409 already-running         the run slot is held (executor or teardown)
 //	409 not-landed              the run branch's changes are not all on the
@@ -21,9 +24,12 @@ package api
 //	409 not-closable            landed, but the state's next action is not
 //	                            close-phase (`blocker` names why) — settle would
 //	                            refuse the phase, so nothing is deleted
-//	409 remote-branch-exists    origin/<branch> is still there; settle counts
-//	                            only a branch gone from both places, so the
-//	                            local delete alone would leave the phase open
+//	409 remote-branch-exists    origin/<branch> is still there and could not
+//	                            be deleted (it holds changes the default
+//	                            branch lacks, or the delete failed — `hint`
+//	                            carries the command); settle counts only a
+//	                            branch gone from both places, so the local
+//	                            delete alone would leave the phase open
 //	409 close-not-settled       the branch was deleted but the phase did not
 //	                            settle (it changed under the request)
 //	503                         no phase-run service or git seam attached
@@ -39,6 +45,9 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasestate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/credstore"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 )
 
 const (
@@ -50,10 +59,41 @@ const (
 
 // landedCheck is how the run branch was compared with the default branch.
 // err is why it could not be (no branch, no repo, no default ref, git failed).
+// branchRef is the ref the branch was read through (phasestate.RunBranchRef);
+// noChanges and remote are the already-landed blocker's two params.
 type landedCheck struct {
 	repo, ref string
+	branchRef string
 	landed    bool
+	noChanges bool
+	remote    bool
 	err       error
+}
+
+// deleteRemoteRunBranch removes branch from origin with the project's code-host
+// credentials (the provider landing pushes with). A package var so the close
+// tests need no remote.
+var deleteRemoteRunBranch = func(ctx context.Context, repoDir, projectPath, branch string) error {
+	cfg := repoprovider.LoadConfig(projectPath)
+	if cfg.ForkRemote != "" {
+		return errors.New("this project sets vcs.forkRemote, and the fork workflow is not supported yet")
+	}
+	provider, det, err := landProvider(ctx, repoDir, cfg)
+	if err != nil {
+		return err
+	}
+	del, ok := provider.(repoprovider.RemoteBranchDeleter)
+	if provider == nil || !ok {
+		return errors.New("the host of this repo's origin is not a recognised code host")
+	}
+	return del.DeleteRemoteBranch(ctx,
+		repoprovider.Target{RepoDir: repoDir, RemoteName: repoprovider.DefaultRemote, Remote: det.Remote}, branch)
+}
+
+// remoteBranchExists reports whether origin/<branch> is still tracked in repo.
+func remoteBranchExists(git worktree.Git, repo, branch string) bool {
+	_, err := git.Run(repo, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+branch+"^{commit}")
+	return err == nil
 }
 
 // phaseFacts gathers everything phasestate.Derive ranks: the database half
@@ -82,7 +122,9 @@ func (h *Handler) phaseFacts(phaseID int64) (phasestate.Facts, landedCheck, erro
 	lc := h.checkLanded(phaseID, f.RunBranch)
 	// git may add dependencies the database half did not see (dep-unmerged);
 	// expand those too — the ones LoadFacts expanded are not read again.
-	f, err = phasestate.ExpandDeps(h.DB, phasestate.WithGit(f, d, lc.landed))
+	f = phasestate.WithGit(f, d, lc.landed)
+	f.BranchNoChanges, f.RemoteBranch = lc.landed && lc.noChanges, lc.landed && lc.remote
+	f, err = phasestate.ExpandDeps(h.DB, f)
 	if err != nil {
 		return phasestate.Facts{}, landedCheck{}, err
 	}
@@ -112,8 +154,50 @@ func (h *Handler) checkLanded(phaseID int64, branch string) landedCheck {
 		lc.err = errors.New("the repository has no default branch to compare with")
 		return lc
 	}
-	lc.landed, lc.err = phasestate.AlreadyLanded(git, repo, branch, lc.ref)
+	// A run whose worktree was reclaimed after its push leaves only
+	// origin/<branch>: read through that, or the comparison fails on a missing
+	// ref and the phase is offered a change request it can never open.
+	lc.branchRef = phasestate.RunBranchRef(git, repo, branch)
+	lc.remote = remoteBranchExists(git, repo, branch)
+	res, err := phasestate.Landed(git, repo, lc.branchRef, lc.ref)
+	lc.landed, lc.noChanges, lc.err = res.Landed, res.NoChanges, err
 	return lc
+}
+
+// closeRemoteRunBranch deletes origin/<run branch> for a close. It reports
+// false after writing a 409 remote-branch-exists: origin's copy holds changes
+// the default branch lacks (it may be ahead of the local branch the landed
+// check read), or the delete failed — `hint` then carries the command that
+// does it by hand.
+func (h *Handler) closeRemoteRunBranch(w http.ResponseWriter, r *http.Request, f phasestate.Facts, lc landedCheck) bool {
+	remoteRef := "origin/" + f.RunBranch
+	hint := "git -C " + shellQuote(lc.repo) + " push origin --delete " + shellQuote(f.RunBranch)
+	if lc.branchRef != remoteRef {
+		landed, err := phasestate.AlreadyLanded(phasediagGit, lc.repo, remoteRef, lc.ref)
+		if err != nil || !landed {
+			extra := map[string]any{"branch": f.RunBranch, "base": lc.ref}
+			if err != nil {
+				extra["detail"] = err.Error()
+			}
+			writeConflictFields(w, codeRemoteBranchExists,
+				remoteRef+" holds changes "+lc.ref+" does not, so it was left alone — land it, or delete it on the host, then close again",
+				extra)
+			return false
+		}
+	}
+	var projectPath string
+	if err := h.DB.QueryRow(`SELECT COALESCE(p.path, '') FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ?`,
+		f.TaskID).Scan(&projectPath); err != nil {
+		writeErr(w, err)
+		return false
+	}
+	if err := deleteRemoteRunBranch(context.WithoutCancel(r.Context()), lc.repo, projectPath, f.RunBranch); err != nil {
+		writeConflictFields(w, codeRemoteBranchExists,
+			remoteRef+" could not be deleted, so the phase was left open. Delete it by hand, then close again",
+			map[string]any{"branch": f.RunBranch, "hint": hint, "detail": credstore.Redact(err.Error())})
+		return false
+	}
+	return true
 }
 
 // getPhaseState — GET /api/epics/{taskId}/phases/{phaseId}/state. 200
@@ -175,13 +259,9 @@ func (h *Handler) closePhase(w http.ResponseWriter, r *http.Request) {
 			map[string]any{"blocker": st.Blocker.Code, "state": st})
 		return
 	}
-	// Settle counts only a branch gone from BOTH refs/heads and origin; decide
-	// that before deleting anything, so a refusal leaves the branch in place.
-	if _, err := phasediagGit.Run(lc.repo, "rev-parse", "--verify", "--quiet",
-		"refs/remotes/origin/"+f.RunBranch+"^{commit}"); err == nil {
-		writeConflictFields(w, codeRemoteBranchExists,
-			"origin/"+f.RunBranch+" still exists — delete it on the host (and fetch --prune), then close again",
-			map[string]any{"branch": f.RunBranch})
+	// Settle counts only a branch gone from BOTH refs/heads and origin, so
+	// origin's copy goes first: a refusal there leaves the local branch in place.
+	if lc.remote && !h.closeRemoteRunBranch(w, r, f, lc) {
 		return
 	}
 

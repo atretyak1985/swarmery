@@ -51,3 +51,37 @@ func GitPush(ctx context.Context, ex Exec, env []string, t Target, branch string
 	_, stderr, err := ex.Run(ctx, t.RepoDir, env, "git", "push", "-u", remote, branch)
 	return Classify(stderr, err)
 }
+
+// RemoteBranchDeleter is the optional part of a Provider that removes a branch
+// from the remote. Optional rather than a Provider method so the one caller
+// (closing a phase whose run branch holds nothing the default branch lacks)
+// does not widen every provider fake.
+type RemoteBranchDeleter interface {
+	DeleteRemoteBranch(ctx context.Context, t Target, branch string) error
+}
+
+// GitDeleteRemoteBranch is the remote delete every provider shares: `git push
+// <remote> --delete <branch>` in t.RepoDir, with env as GitPush takes it. git
+// drops the remote-tracking ref itself on success. A branch the host no longer
+// has is a success too — only the stale tracking ref is left, and it is removed
+// here so the caller's "is it still on origin" read agrees.
+//
+// The same name rules as GitPush: an option, a forced or a src:dst refspec is
+// refused with ErrInvalidRef before git runs. The caller decides whether the
+// branch may go; this deletes whatever it is given.
+func GitDeleteRemoteBranch(ctx context.Context, ex Exec, env []string, t Target, branch string) error {
+	remote := t.RemoteName
+	if remote == "" {
+		remote = DefaultRemote
+	}
+	if !ValidRef(branch) || !ValidRef(remote) {
+		return fmt.Errorf("%w: %q %q", ErrInvalidRef, remote, branch)
+	}
+	ctx, cancel := NetCtx(ctx)
+	defer cancel()
+	_, stderr, err := ex.Run(ctx, t.RepoDir, env, "git", "push", remote, "--delete", branch)
+	if err != nil && strings.Contains(stderr, "remote ref does not exist") {
+		_, stderr, err = ex.Run(ctx, t.RepoDir, nil, "git", "update-ref", "-d", "refs/remotes/"+remote+"/"+branch)
+	}
+	return Classify(stderr, err)
+}

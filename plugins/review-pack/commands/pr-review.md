@@ -30,7 +30,7 @@ Read `${CLAUDE_PROJECT_DIR}/.claude/project.json` → `prReview`:
 
 - `owner` — the GitHub org or user that owns the repos.
 - `worktreeRoot` — where throwaway worktrees go (default: a `pr-review/` dir under
-  `$AGENT_WORKSPACE_ROOT`, else `$TMPDIR`).
+  the project's service root — what core's `bin/service-root.sh` prints — else `$TMPDIR`).
 - `repos.<name>` — per repo: `path` (the local main checkout), `setup` (commands to run
   in a fresh worktree), `gates` (commands that must pass before anything is pushed),
   `reviewSkills` (skills to load before a review), `notes` (free-text quirks).

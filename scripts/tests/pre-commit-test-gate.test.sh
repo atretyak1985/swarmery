@@ -13,6 +13,8 @@ HOOK="$ROOT/plugins/core/hooks/pre-commit-test-gate.sh"
 
 TESTDIR=$(mktemp -d)
 trap 'rm -rf "$TESTDIR"' EXIT
+# Hermetic: a bypass record lands in the sandbox, never in a real service dir.
+export SWARMERY_SERVICE_ROOT="$TESTDIR/service-root"
 
 pass=0
 fail=0

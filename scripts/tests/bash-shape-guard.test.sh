@@ -415,8 +415,8 @@ fi
 
 # The reader and the hook must agree on where the log lives; if they drift, the
 # operator reads an empty table for a rule that is firing.
-if diff <(sed -n '/^guard_log_file()/,/^}/p' "$HOOK" | grep -E 'BASH_SHAPE_GUARD_LOG|AGENT_PROJECT|CLAUDE_PROJECT_DIR|TMPDIR' | sed 's/^ *//') \
-        <(sed -n '/^resolve_log()/,/^}/p' "$ROOT/scripts/guard-hits.sh" | grep -E 'BASH_SHAPE_GUARD_LOG|AGENT_PROJECT|CLAUDE_PROJECT_DIR|TMPDIR' | sed 's/^ *//') >/dev/null; then
+if diff <(sed -n '/^guard_log_file()/,/^}/p' "$HOOK" | grep -E 'BASH_SHAPE_GUARD_LOG|swarmery_service_root|AGENT_PROJECT|CLAUDE_PROJECT_DIR|TMPDIR' | sed 's/^ *//') \
+        <(sed -n '/^resolve_log()/,/^}/p' "$ROOT/scripts/guard-hits.sh" | grep -E 'BASH_SHAPE_GUARD_LOG|swarmery_service_root|AGENT_PROJECT|CLAUDE_PROJECT_DIR|TMPDIR' | sed 's/^ *//') >/dev/null; then
   pass=$((pass + 1))
 else
   fail=$((fail + 1))

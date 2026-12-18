@@ -86,16 +86,13 @@ hook_cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)
 # else, so: explicit override (tests, operators) → the project's workspace
 # metrics dir (house style, same resolution as pre-commit-test-gate.sh) →
 # $CLAUDE_PROJECT_DIR → a temp dir. The write always has somewhere to land.
+# shellcheck source=../bin/service-root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh"
 guard_log_file() {
   if [ -n "${BASH_SHAPE_GUARD_LOG:-}" ]; then
     printf '%s' "$BASH_SHAPE_GUARD_LOG"
-  elif [ -n "${AGENT_PROJECT:-}" ]; then
-    printf '%s/%s/workspace/metrics/%s' \
-      "${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}" "$AGENT_PROJECT" "$LOG_BASENAME"
-  elif [ -n "${CLAUDE_PROJECT_DIR:-}" ]; then
-    printf '%s/.claude-workspace/metrics/%s' "${CLAUDE_PROJECT_DIR%/}" "$LOG_BASENAME"
   else
-    printf '%s/swarmery-guard/%s' "${TMPDIR:-/tmp}" "$LOG_BASENAME"
+    printf '%s/metrics/%s' "$(swarmery_service_root)" "$LOG_BASENAME"
   fi
 }
 

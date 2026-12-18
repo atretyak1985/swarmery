@@ -55,6 +55,10 @@ msgid "— tracked as <0>{planId}</0>"
 msgstr "— tracked as <0>{planId}</0>"
 
 #: src/pages/plans/PlanRunControls.tsx
+msgid "· autopilot"
+msgstr "· autopilot"
+
+#: src/pages/plans/PlanRunControls.tsx
 msgid "· on phase {working}"
 msgstr "· on phase {working}"
 
@@ -895,6 +899,10 @@ msgstr "auto"
 msgid "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 msgstr "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "autopilot"
+msgstr "autopilot"
+
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "Back"
 msgstr "Back"
@@ -1351,8 +1359,8 @@ msgid "Delete this routine"
 msgstr "Delete this routine"
 
 #: src/pages/plans/phaseStateCopy.ts
-msgid "Deletes the run branch and settles the phase as merged."
-msgstr "Deletes the run branch and settles the phase as merged."
+msgid "Deletes the run branch — on the remote too, if it is still there — and settles the phase as merged, which ticks its landing criteria."
+msgstr "Deletes the run branch — on the remote too, if it is still there — and settles the phase as merged, which ticks its landing criteria."
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Deletes the run branch once the phase is settled as merged."
@@ -2548,6 +2556,11 @@ msgstr "nothing new starts until you resume"
 msgid "nothing to explain yet — the doc has no text for this"
 msgstr "nothing to explain yet — the doc has no text for this"
 
+#. placeholder {0}: terms.change
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Nothing to land — this phase changed no files, so no {0} is needed. Close the phase to finish it"
+msgstr "Nothing to land — this phase changed no files, so no {0} is needed. Close the phase to finish it"
+
 #: src/pages/plans/LandingStatus.tsx
 msgid "Nothing to refresh: this phase has no open change request."
 msgstr "Nothing to refresh: this phase has no open change request."
@@ -2706,6 +2719,10 @@ msgstr "opus 5.5 — default"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "orchestrate"
 msgstr "orchestrate"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "orchestrate, and answer the phases' stops itself so the plan runs start to finish without you — it never widens a guard, waives a gate, deletes or merges; those still wait for you"
+msgstr "orchestrate, and answer the phases' stops itself so the plan runs start to finish without you — it never widens a guard, waives a gate, deletes or merges; those still wait for you"
 
 #: src/pages/plans/PlanSessions.tsx
 msgid "other sessions"
@@ -4366,6 +4383,10 @@ msgstr "the run failed — click for why"
 msgid "the run finished but ticked no acceptance criteria — click for why"
 msgstr "the run finished but ticked no acceptance criteria — click for why"
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "the run keeps going, but the next stop waits for you"
+msgstr "the run keeps going, but the next stop waits for you"
+
 #: src/pages/plans/phaseChips.tsx
 msgid "the run ticked every acceptance criterion"
 msgstr "the run ticked every acceptance criterion"
@@ -4470,6 +4491,10 @@ msgstr "this phase"
 msgid "this phase asked for the test-first check, but the project declares no test suites (`tdd.suites` in .claude/project.json) — nothing was checked, and nothing is held"
 msgstr "this phase asked for the test-first check, but the project declares no test suites (`tdd.suites` in .claude/project.json) — nothing was checked, and nothing is held"
 
+#: src/pages/plans/LandCriterionAction.tsx
+msgid "This phase changed no files, so there is nothing to open a {changeShort} for. Use Close phase above to finish it — that ticks this criterion."
+msgstr "This phase changed no files, so there is nothing to open a {changeShort} for. Use Close phase above to finish it — that ticks this criterion."
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "this phase declares no ## Forecast, so its run has nothing to be scored against"
 msgstr "this phase declares no ## Forecast, so its run has nothing to be scored against"
@@ -4503,9 +4528,17 @@ msgstr "this plan has no files yet"
 msgid "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."
 msgstr "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."
 
+#: src/pages/plans/PlanRunControls.tsx
+msgid "this run answers its phases' stops itself; every answer is written to the phase doc as \"autopilot: …\""
+msgstr "this run answers its phases' stops itself; every answer is written to the phase doc as \"autopilot: …\""
+
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "this run changed model mid-flight: {trail}"
 msgstr "this run changed model mid-flight: {trail}"
+
+#: src/pages/plans/LandCriterionAction.tsx
+msgid "This work is already on the default branch, so no {changeShort} is needed. Use Close phase above to finish it — that ticks this criterion."
+msgstr "This work is already on the default branch, so no {changeShort} is needed. Use Close phase above to finish it — that ticks this criterion."
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "those criteria move into a new phase at the end of the plan; this phase goes on without them"
@@ -4545,6 +4578,10 @@ msgstr "trigger"
 #: src/pages/plans/WorkaroundHits.tsx
 msgid "turn {0}"
 msgstr "turn {0}"
+
+#: src/pages/plans/PlanRunControls.tsx
+msgid "turn off"
+msgstr "turn off"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Turn the test-first check off for this phase"

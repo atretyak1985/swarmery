@@ -118,7 +118,7 @@ export function StatusBar({
             aria-pressed={terminalOpen}
             className={`flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] transition-colors ${
               terminalOpen
-                ? 'border-line-strong bg-surface2 text-ink'
+                ? 'border-line-strong bg-base-sel text-ink'
                 : 'border-line text-ink-dim hover:border-line-strong hover:text-ink desk:text-ink-3'
             }`}
           >

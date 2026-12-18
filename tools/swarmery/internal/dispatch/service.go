@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/playbooks"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procwatch"
@@ -449,8 +450,9 @@ type candidate struct {
 	// phaserun/planrun's ProjectPath vs RepoRoot split).
 	ProjectPath string
 	// WorkspaceRoot is the workspace namespace dir (workspaces.root_path), home of
-	// overlay/project.json — one of runRoot's repo-hint sources — and the dir the
-	// card's micro-plan is minted into. Picked by workspaceOnePerProject. "" when
+	// overlay/project.json — one of runRoot's repo-hint sources — and one of the
+	// legacy namespaces a card's EXISTING micro-plan is looked up in (new ones go
+	// to the project's service tree). Picked by workspaceOnePerProject. "" when
 	// unmapped.
 	WorkspaceRoot string
 	Prompt        string
@@ -1081,53 +1083,93 @@ func workspaceDirUnder(dir, root string) bool {
 // the dir on its next pass and stays the only writer of those rows, so there is one
 // path from a dir to a row and no way for the two to disagree.
 //
-// That invariant is why the namespace dir is taken from c.WorkspaceRoot
-// (workspaces.root_path, picked by workspaceOnePerProject — the same row runRoot
-// resolved the repo from) whenever the project HAS one, instead of rebuilding it
-// as <WorkspaceRoot>/<ProjectSlug>. ProjectSlug is the registry slug — derived
-// from the project path with '/'→'-' — while onboarding carves the namespace
-// under the operator's kebab slug, and upstream documents the two as never
-// matching (internal/onboard/onboard.go). Rebuilding therefore minted the plan
-// into a SECOND tree beside the real one; wsingest then indexed that tree as its
-// own workspace and project, and the card and its micro-plan ended up attributed
-// to different projects — exactly the disagreement this function promises cannot
-// happen. The <root>/<slug> spelling survives only as the fallback for a project
-// with no workspace row, where no carved dir exists to prefer.
+// A NEW micro-plan lands in the project's own service tree,
+// <projects.path>/.swarmery/workspace/working/… (planhome.ServiceRoot), which
+// git is told to ignore before the first write. The root is always derived from
+// the project path recorded in the DB, never from a process cwd: an agent's
+// worktree carries no service tree and must not grow one.
 //
-// workspaces.root_path is read straight from the DB, so it is fenced before any
-// write: a mapped dir that no longer exists, or that is not inside the
-// configured s.WorkspaceRoot, is logged and ignored in favour of the fallback —
-// the daemon never mints outside its own workspace tree.
+// A card whose micro-plan ALREADY exists in the legacy workspace tree keeps
+// using it (legacyMicroPlan): moving existing plans is the migration's job, so
+// that the move has one path and one dry run.
 func (s *Service) mintMicroPlan(c candidate, repoRoot string) string {
 	if s.WorkspaceRoot == "" || !microPlansEnabled() {
 		return ""
 	}
-	fallback := filepath.Join(s.WorkspaceRoot, c.ProjectSlug)
-	wsDir := c.WorkspaceRoot
-	if wsDir != "" && !workspaceDirUnder(wsDir, s.WorkspaceRoot) {
-		log.Printf("warning: dispatch: task=%d mapped workspace %q is missing or outside the workspace root %q — minting under %q instead",
-			c.ID, wsDir, s.WorkspaceRoot, fallback)
-		wsDir = ""
-	}
-	if wsDir == "" {
-		wsDir = fallback
-	}
-	dir, err := taskdir.MintMicroPlanIn(wsDir, taskdir.Card{
-		ExternalID: c.ExternalID,
-		Title:      c.Title,
-		Prompt:     c.Prompt,
-		RepoPath:   repoRoot,
-	}, s.clock())
-	if err != nil {
-		// Logged, not surfaced on the card: the run is about to happen either way, and
-		// a dispatch_error here would read as "your task failed" over a task that ran.
-		log.Printf("warning: dispatch: task=%d micro-plan mint failed: %v", c.ID, err)
-		return ""
+	now := s.clock()
+	dir := s.legacyMicroPlan(c, now)
+	if dir == "" {
+		var err error
+		dir, err = s.mintInServiceTree(c, repoRoot, now)
+		if err != nil {
+			// Logged, not surfaced on the card: the run is about to happen either way, and
+			// a dispatch_error here would read as "your task failed" over a task that ran.
+			log.Printf("warning: dispatch: task=%d micro-plan mint failed: %v", c.ID, err)
+			return ""
+		}
 	}
 	if _, err := s.DB.Exec(`UPDATE tasks SET workspace_dir=? WHERE id=?`, dir, c.ID); err != nil {
 		log.Printf("error: dispatch: record workspace_dir (task %d): %v", c.ID, err)
 	}
 	return taskdir.PhaseDocPath(dir)
+}
+
+// mintInServiceTree mints the card's micro-plan under the project's service
+// namespace. The project path must be an existing directory — a DB row whose
+// path is gone is not recreated by a write. A .gitignore that cannot be
+// updated stops the mint: an unignored service tree would sit in the project's
+// git status, one `git add -A` away from its history.
+func (s *Service) mintInServiceTree(c candidate, repoRoot string, now time.Time) (string, error) {
+	if strings.TrimSpace(c.ProjectPath) == "" {
+		return "", fmt.Errorf("project has no path")
+	}
+	if fi, err := os.Stat(c.ProjectPath); err != nil || !fi.IsDir() {
+		return "", fmt.Errorf("project path %q is not a directory", c.ProjectPath)
+	}
+	if err := planhome.EnsureIgnored(c.ProjectPath); err != nil {
+		return "", fmt.Errorf("keep %s out of git: %w", planhome.ServiceDir, err)
+	}
+	return taskdir.MintMicroPlanIn(planhome.ServiceRoot(c.ProjectPath), taskdir.Card{
+		ExternalID: c.ExternalID,
+		Title:      c.Title,
+		Prompt:     c.Prompt,
+		RepoPath:   repoRoot,
+	}, now)
+}
+
+// legacyMicroPlan returns the card's micro-plan in the legacy workspace tree
+// when one already exists there, else "". It only ever FINDS a dir, never
+// creates one, and every candidate is fenced inside s.WorkspaceRoot:
+//
+//   - the dir this card recorded on an earlier dispatch (tasks.workspace_dir),
+//     when its leaf is still this card's slug — a re-dispatch on a later day
+//     keeps the plan that already carries its ticks and report;
+//   - today's dir in the namespace carved for the project (workspaces.root_path,
+//     picked by workspaceOnePerProject), which is also how a verify fix task
+//     sharing the root card's external id finds the root card's plan;
+//   - today's dir under <WorkspaceRoot>/<registry slug>, where projects with no
+//     workspace row used to get their micro-plans.
+func (s *Service) legacyMicroPlan(c candidate, now time.Time) string {
+	var recorded sql.NullString
+	if err := s.DB.QueryRow(`SELECT workspace_dir FROM tasks WHERE id=?`, c.ID).Scan(&recorded); err == nil &&
+		recorded.Valid && filepath.Base(recorded.String) == taskdir.Slug(c.ExternalID) &&
+		workspaceDirUnder(recorded.String, s.WorkspaceRoot) {
+		return recorded.String
+	}
+	var namespaces []string
+	if c.WorkspaceRoot != "" {
+		namespaces = append(namespaces, c.WorkspaceRoot)
+	}
+	if c.ProjectSlug != "" {
+		namespaces = append(namespaces, filepath.Join(s.WorkspaceRoot, c.ProjectSlug))
+	}
+	for _, ns := range namespaces {
+		dir := taskdir.DirIn(ns, c.ExternalID, now)
+		if workspaceDirUnder(dir, s.WorkspaceRoot) {
+			return dir
+		}
+	}
+	return ""
 }
 
 // resolvedStage is one stage's rendered prompt plus its name (for a stage-fail

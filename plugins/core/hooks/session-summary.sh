@@ -202,13 +202,10 @@ echo -e "${CYAN}${BOLD}╚══════════════════
 echo ""
 
 # ── Archive session log to workspace metrics ──────────────────────
-# Workspace resolution: swarmery model (AGENT_PROJECT → sibling swarmery-workspace) with
-# legacy project-local .claude-workspace fallback.
-if [ -n "${AGENT_PROJECT:-}" ]; then
-  _WS="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT}/workspace"
-else
-  _WS="${CLAUDE_PROJECT_DIR:-.}/.claude-workspace"
-fi
+# The workspace comes from service-root.sh.
+# shellcheck source=../bin/service-root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh"
+_WS="$(swarmery_service_root)"
 METRICS_DIR="${_WS}/metrics"
 if [ -d "$METRICS_DIR" ] || mkdir -p "$METRICS_DIR" 2>/dev/null; then
   cp "$SESSION_FILE" "${METRICS_DIR}/session-${today}-$$.jsonl" 2>/dev/null || true
@@ -306,18 +303,10 @@ JSON
 fi
 
 # ── Workspace standard (2026-06-10): session mirror + task linking + INDEX ──
-# swarmery model first (AGENT_PROJECT → sibling swarmery-workspace); legacy walk-up fallback.
+# The workspace is the service root resolved above (_WS); the steps below run
+# only when it exists.
 WS_ROOT=""
-if [ -n "${AGENT_PROJECT:-}" ] && [ -d "${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT}/workspace" ]; then
-  WS_ROOT="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT}/workspace"
-else
-  _p="${CLAUDE_PROJECT_DIR:-$PWD}"
-  while [ "$_p" != "/" ]; do
-    # true root carries BOTH dirs — guards against stray .claude-workspace in sub-repos
-    if [ -d "${_p}/.claude-workspace" ] && [ -e "${_p}/.claude" ]; then WS_ROOT="${_p}/.claude-workspace"; break; fi
-    _p="$(dirname "$_p")"
-  done
-fi
+[ -d "$_WS" ] && WS_ROOT="$_WS"
 
 # 0) Rotate the per-day statusline substrate in the run dir. This sweep is
 #    OUTSIDE the workspace block on purpose: WS_ROOT is empty whenever

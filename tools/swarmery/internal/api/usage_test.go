@@ -971,11 +971,15 @@ func TestUsageTwoWindowsOrderAndLabelFallback(t *testing.T) {
 		t.Errorf("anthropic calls after a cached call = %d, want still 1", n)
 	}
 
-	// ?fresh=1 bypasses the cache and does cost a call.
+	// A second ?fresh=1 right after the first bypasses the daemon cache but not
+	// the client's floor between operator-requested reads: no upstream call.
 	var fresh usageResp
 	getJSON(t, srv.URL+"/api/usage?fresh=1", &fresh)
-	if n := stub.count(); n != 2 {
-		t.Errorf("anthropic calls after a second ?fresh=1 = %d, want 2", n)
+	if n := stub.count(); n != 1 {
+		t.Errorf("anthropic calls after a second ?fresh=1 inside the floor = %d, want still 1", n)
+	}
+	if got := providerNamed(t, fresh, "Claude"); got.Status != "ok" {
+		t.Errorf("claude card on the second ?fresh=1 = %q (%s), want ok from the kept reading", got.Status, got.Error)
 	}
 }
 

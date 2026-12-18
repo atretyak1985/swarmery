@@ -29,8 +29,8 @@
 # response — every one of them means "print nothing" and NEVER a non-zero exit:
 # a context nicety must not be able to fail a session start.
 #
-# Vendor-neutral: the workspace root and project namespace come from the
-# environment (AGENT_WORKSPACE_ROOT / AGENT_PROJECT), never hard-coded.
+# Vendor-neutral: the workspace comes from service-root.sh (the project's own
+# service dir, or a not-yet-moved legacy workspace), never hard-coded.
 set -u
 
 [ "${SWARMERY_CONTEXT_BRIDGE:-1}" = "0" ] && exit 0
@@ -44,11 +44,9 @@ MAX_HANDOFF=1024  # the handoff brief
 NEXT_LINES=40
 
 # ── Workspace location (same resolution as session-start.sh) ──────
-if [ -n "${AGENT_PROJECT:-}" ]; then
-  working_dir="${AGENT_WORKSPACE_ROOT:-$HOME/swarmery-workspace}/${AGENT_PROJECT}/workspace/working"
-else
-  working_dir="${PROJECT_DIR}/.claude-workspace/working"
-fi
+# shellcheck source=../bin/service-root.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh"
+working_dir="$(swarmery_service_root 2>/dev/null)/working"
 
 # ── Which SessionStart is this? ───────────────────────────────────
 # The harness pipes one line of JSON and closes the pipe. A hand-run hook, or
