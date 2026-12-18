@@ -511,10 +511,6 @@ msgid "✓ summary"
 msgstr "✓ summary"
 
 #: src/pages/plans/PlanHeader.tsx
-msgid "❐ README"
-msgstr "❐ README"
-
-#: src/pages/plans/PlanHeader.tsx
 msgid "❚❚ pause"
 msgstr "❚❚ pause"
 
@@ -1161,6 +1157,10 @@ msgstr "Closing…"
 msgid "collapse plan files · \\"
 msgstr "collapse plan files · \\"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "collapse plan header"
+msgstr "collapse plan header"
+
 #: src/pages/plans/TddVerdict.tsx
 msgid "commit"
 msgstr "commit"
@@ -1651,6 +1651,10 @@ msgstr "executor"
 msgid "expand plan files · \\"
 msgstr "expand plan files · \\"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "expand plan header"
+msgstr "expand plan header"
+
 #: src/pages/plans/ForecastStory.tsx
 msgid "expected"
 msgstr "expected"
@@ -1755,6 +1759,10 @@ msgstr "fixable — the next run on this branch can put it right"
 #: src/pages/plans/graderInputs.ts
 msgid "Focus hint"
 msgstr "Focus hint"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "fold the header down to its title and phase bar"
+msgstr "fold the header down to its title and phase bar"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "follow-up"
@@ -3759,6 +3767,10 @@ msgstr "show less"
 msgid "show more"
 msgstr "show more"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "show the goal, legend and run details"
+msgstr "show the goal, legend and run details"
+
 #: src/pages/plans/ForecastStory.tsx
 msgid "show the score breakdown"
 msgstr "show the score breakdown"
@@ -4310,10 +4322,6 @@ msgstr "The plan takes shape here as you answer — each reply rebuilds it."
 #: src/pages/plans/PlanHeader.tsx
 msgid "the plan's phases and their runs"
 msgstr "the plan's phases and their runs"
-
-#: src/pages/plans/PlanHeader.tsx
-msgid "the plan's README: goal, phases, decisions"
-msgstr "the plan's README: goal, phases, decisions"
 
 #: src/pages/planning/QuestionCard.tsx
 msgid "the planner is asking"

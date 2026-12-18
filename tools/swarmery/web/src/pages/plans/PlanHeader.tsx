@@ -16,7 +16,6 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import type { Epic, EpicPhase, PlanRunMode, TerminalSession } from '../../api/types';
 import type { EpicLifecycleAction } from '../../api';
-import { CopyIdBadge } from '../../components/CopyIdBadge';
 import { BlockerBanner, DetailHeader, NoticeBand } from '../../components/place/DetailHeader';
 import { useAnchoredLayer } from '../../components/useAnchoredLayer';
 import { projectLabel } from '../../lib/format';
@@ -51,6 +50,18 @@ const BTN_PLAIN = `${BTN} border-line-strong bg-transparent text-ink-2 hover:bor
 /** The main action: filled when it starts something, an outline when it would stop it. */
 const BTN_MAIN = `${BTN} border-brand bg-brand-bg font-bold text-brand`;
 const BTN_STOPS = `${BTN} border-brand bg-transparent font-medium text-brand hover:bg-brand-bg`;
+
+const HEADER_COLLAPSED_KEY = 'swarmery.planHeaderCollapsed';
+
+/** Folded unless the operator unfolded it last time; folded too when storage
+ * is unavailable (Safari private mode throws on access, not just on write). */
+function readStoredCollapsed(): boolean {
+  try {
+    return localStorage.getItem(HEADER_COLLAPSED_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
 
 interface MenuItem {
   label: string;
@@ -219,6 +230,18 @@ export function PlanHeader({
   const { search } = useLocation();
   const colorFor = useProjectColor();
   const [dialogOpen, setDialogOpen] = useState(false);
+  // Folded, the band keeps its title, actions and phase bar and gives the rest
+  // of its height back to the phases. One choice for every plan, kept across visits.
+  const [collapsed, setCollapsed] = useState(readStoredCollapsed);
+  const toggleCollapsed = (): void => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      localStorage.setItem(HEADER_COLLAPSED_KEY, next ? '1' : '0');
+    } catch {
+      // The choice then lasts for this visit only.
+    }
+  };
   const updated = planUpdatedAt(epic);
   const ago = updated === null ? null : compactSpan(now - new Date(updated).getTime());
   const card = epic.cardExternalId;
@@ -410,7 +433,6 @@ export function PlanHeader({
               {/* The chip is taller than this line and must not push the title down. */}
               <span className="-my-[2px] ml-auto flex items-center gap-2">
                 <TerminalBadge sessions={terminal} scope="plan" />
-                <CopyIdBadge id={epic.externalId} label={t`plan`} />
               </span>
             </div>
 
@@ -425,7 +447,7 @@ export function PlanHeader({
                 {epic.title}
               </button>
             </h2>
-            {goal !== null && <p className="mt-1.5 max-w-[72ch] text-[13px] leading-[1.55] text-ink-dim">{goal}</p>}
+            {!collapsed && goal !== null && <p className="mt-1.5 max-w-[72ch] text-[13px] leading-[1.55] text-ink-dim">{goal}</p>}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -476,15 +498,17 @@ export function PlanHeader({
                 <Trans>✓ summary</Trans>
               </button>
             )}
+            <PlanMenu items={menu} />
             <button
               type="button"
-              onClick={() => onOpenPlan('plan')}
-              data-tip={t`the plan's README: goal, phases, decisions`}
-              className={BTN_PLAIN}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? t`expand plan header` : t`collapse plan header`}
+              data-tip={collapsed ? t`show the goal, legend and run details` : t`fold the header down to its title and phase bar`}
+              onClick={toggleCollapsed}
+              className={`${BTN_PLAIN} !px-[10px]`}
             >
-              <Trans>❐ README</Trans>
+              <span aria-hidden="true">{collapsed ? '▾' : '▴'}</span>
             </button>
-            <PlanMenu items={menu} />
           </div>
         </div>
 
@@ -501,7 +525,7 @@ export function PlanHeader({
         )}
 
         {segments.length > 0 && (
-          <div className="mt-4">
+          <div className={collapsed ? 'mt-3 pb-3' : 'mt-4'}>
             <div className="flex h-2.5 gap-[3px]">
               {segments.map(({ phase, state }) => {
                 const seq = String(phase.seq);
@@ -519,66 +543,73 @@ export function PlanHeader({
                 );
               })}
             </div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10.5px] leading-[normal] text-ink-dim">
-              {legend.map((entry) => (
-                <span key={entry.state}>
-                  <span aria-hidden="true" className={SEGMENT_TONE[entry.state].text}>
-                    ■
-                  </span>{' '}
-                  {segmentLabel(entry.state, entry.count)}
+            {!collapsed && (
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10.5px] leading-[normal] text-ink-dim">
+                {legend.map((entry) => (
+                  <span key={entry.state}>
+                    <span aria-hidden="true" className={SEGMENT_TONE[entry.state].text}>
+                      ■
+                    </span>{' '}
+                    {segmentLabel(entry.state, entry.count)}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {collapsed && segments.length === 0 && <div className="pb-3" />}
+
+        {!collapsed && (
+          <>
+            <div className="mt-3.5 flex flex-wrap gap-x-6 gap-y-1 border-t border-line py-2.5 font-mono text-[11px] leading-[normal] text-ink-dim">
+              {/* An unknown spend is not $0. No forecast: no dollar figure exists for one. */}
+              {spent !== null && (
+                <span className="whitespace-nowrap">
+                  <Trans>
+                    <span className="text-brand">{fmtSpent(spent)}</span> spent
+                  </Trans>
                 </span>
-              ))}
+              )}
+              <span>{t`${epic.rollup.done}/${epic.rollup.total} criteria`}</span>
+              <span data-tip={t`what a phase run started now uses`}>
+                {phaseRunModelLine(phaseRunModel)} · {phaseRunEffortLine(phaseRunEffort)} · {t`worktree per phase`}
+              </span>
+              {epic.hasSpec && epic.spec !== null && (
+                <button
+                  type="button"
+                  onClick={() => onOpenPlan('spec')}
+                  data-tip={t`spec coverage — criteria covered by at least one phase`}
+                  className={`p-0 hover:underline ${specCovered < specTotal ? 'text-amber' : 'text-green'}`}
+                >
+                  <Trans>
+                    spec {specCovered}/{specTotal}
+                  </Trans>
+                </button>
+              )}
             </div>
-          </div>
-        )}
 
-        <div className="mt-3.5 flex flex-wrap gap-x-6 gap-y-1 border-t border-line py-2.5 font-mono text-[11px] leading-[normal] text-ink-dim">
-          {/* An unknown spend is not $0. No forecast: no dollar figure exists for one. */}
-          {spent !== null && (
-            <span className="whitespace-nowrap">
-              <Trans>
-                <span className="text-brand">{fmtSpent(spent)}</span> spent
-              </Trans>
-            </span>
-          )}
-          <span>{t`${epic.rollup.done}/${epic.rollup.total} criteria`}</span>
-          <span data-tip={t`what a phase run started now uses`}>
-            {phaseRunModelLine(phaseRunModel)} · {phaseRunEffortLine(phaseRunEffort)} · {t`worktree per phase`}
-          </span>
-          {epic.hasSpec && epic.spec !== null && (
-            <button
-              type="button"
-              onClick={() => onOpenPlan('spec')}
-              data-tip={t`spec coverage — criteria covered by at least one phase`}
-              className={`p-0 hover:underline ${specCovered < specTotal ? 'text-amber' : 'text-green'}`}
-            >
-              <Trans>
-                spec {specCovered}/{specTotal}
-              </Trans>
-            </button>
-          )}
-        </div>
-
-        {/* How the last whole-plan run ended short is history once every phase
-            is done (the plan landed by per-phase runs): only a live run shows then. */}
-        {run != null && (!complete || run.runState === 'running') && (
-          <div className="pb-3">
-            <PlanRunLive run={run} taskId={epic.taskId} phases={epic.phases} now={now} busy={planRunBusy} onCancel={onCancelPlanRun} />
-          </div>
-        )}
-        {stagedCount > 0 && (
-          <button
-            type="button"
-            onClick={() => onOpenPlan('revisions')}
-            className="mb-3 block font-mono text-[11px] leading-[normal] text-ink-dim transition-colors hover:text-brand"
-          >
-            {plural(stagedCount, {
-              one: '# revision staged · review →',
-              few: '# revisions staged · review →',
-              many: '# revisions staged · review →',
-              other: '# revisions staged · review →',
-            })}
-          </button>
+            {/* How the last whole-plan run ended short is history once every phase
+                is done (the plan landed by per-phase runs): only a live run shows then. */}
+            {run != null && (!complete || run.runState === 'running') && (
+              <div className="pb-3">
+                <PlanRunLive run={run} taskId={epic.taskId} phases={epic.phases} now={now} busy={planRunBusy} onCancel={onCancelPlanRun} />
+              </div>
+            )}
+            {stagedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onOpenPlan('revisions')}
+                className="mb-3 block font-mono text-[11px] leading-[normal] text-ink-dim transition-colors hover:text-brand"
+              >
+                {plural(stagedCount, {
+                  one: '# revision staged · review →',
+                  few: '# revisions staged · review →',
+                  many: '# revisions staged · review →',
+                  other: '# revisions staged · review →',
+                })}
+              </button>
+            )}
+          </>
         )}
       </DetailHeader>
     </header>
