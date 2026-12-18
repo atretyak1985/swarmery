@@ -19,6 +19,7 @@ package phaserun
 import (
 	"errors"
 	"fmt"
+	"log"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -847,7 +848,46 @@ func (s *Service) resolveRunBase(info phaseInfo) (baseResolution, error) {
 	if err != nil {
 		return baseResolution{}, err
 	}
+	if len(branches) > 0 {
+		s.refreshUpstream(info.RepoRoot)
+	}
 	return resolveBaseWith(s.Git, &s.gitCaps, info.RepoRoot, branches)
+}
+
+// refreshUpstream fetches the upstream of the repo's checked-out branch, which
+// updates the remote-tracking ref base resolution reads (upstreamAhead).
+//
+// It runs for a phase that has dependencies, because their work is what a stale
+// ref loses: a dependency usually merges on the forge minutes before the phase
+// that needs it starts, its run branch is deleted on landing and so counts as
+// merged, and nothing else fetches in between. The run was then cut from a base
+// without the dependency's work, and the executor's own catch-up put the
+// dependency's commits between the recorded start point and the phase's.
+//
+// Best-effort: no upstream, an offline remote or a failed fetch keeps the last
+// known ref, which is what base resolution read before this existed.
+func (s *Service) refreshUpstream(repoRoot string) {
+	if s.Git == nil || repoRoot == "" {
+		return
+	}
+	_, branch, err := currentTip(s.Git, repoRoot)
+	if err != nil || branch == "" {
+		return
+	}
+	remote, err := s.Git.Run(repoRoot, "config", "--get", "branch."+branch+".remote")
+	remote = strings.TrimSpace(remote)
+	if err != nil || remote == "" || remote == "." || strings.HasPrefix(remote, "-") {
+		return
+	}
+	merge, err := s.Git.Run(repoRoot, "config", "--get", "branch."+branch+".merge")
+	name, ok := strings.CutPrefix(strings.TrimSpace(merge), "refs/heads/")
+	if err != nil || !ok || name == "" {
+		return
+	}
+	if _, err := s.Git.Run(repoRoot, "fetch", "--quiet", remote, name); err != nil {
+		log.Printf("warning: phaserun: run base: fetch %s %s in %s: %v (starting from the last known %s/%s)",
+			remote, name, repoRoot, err, remote, name)
+	}
 }
 
 // StackingWorktrees is the part of *worktree.Manager only phase runs use: pinning

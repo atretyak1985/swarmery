@@ -18,6 +18,8 @@ export interface AccountLimit {
   windows: UsageWindow[];
   /** The short window every run spends first, null without numbers. */
   session: UsageWindow | null;
+  /** Why the windows are an older reading, null when they are current. */
+  stale: string | null;
 }
 
 /** The design's ladder for a bar and its number. */
@@ -32,11 +34,14 @@ function sessionWindow(windows: readonly UsageWindow[]): UsageWindow | null {
 
 export function accountLimit(account: UsageAccount): AccountLimit {
   const provider = account.providers.find((p) => p.source === 'oauth') ?? null;
-  const windows = provider?.status === 'ok' ? provider.windows : [];
+  // A failed request that still carries windows is the daemon's last good reading:
+  // older numbers, which say more than none.
+  const windows = provider?.status === 'ok' || provider?.status === 'error' ? provider.windows : [];
+  const stale = provider?.status === 'error' && windows.length > 0 ? (provider.error ?? null) : null;
   const session = sessionWindow(windows);
   const state: LimitState =
     session === null ? 'unavailable' : windows.some((w) => w.percentUsed >= 100) ? 'limit' : 'active';
-  return { name: account.account, state, provider, windows, session };
+  return { name: account.account, state, provider, windows, session, stale };
 }
 
 /** A window's two-line name: the daemon's "Session (5h)", "Weekly" and "Weekly (Fable)"

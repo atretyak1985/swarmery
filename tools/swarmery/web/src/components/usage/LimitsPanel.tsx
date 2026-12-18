@@ -362,6 +362,9 @@ export function LimitsPanel({
                     </span>
                   )}
                 </div>
+                {shown.stale !== null && (
+                  <p className="m-0 mt-1.5 font-mono text-[10.5px] leading-[1.5] break-words text-ink-faint">{shown.stale}</p>
+                )}
                 <ul className="m-0 mt-1 list-none p-0">
                   {shown.windows.map((w) => (
                     <Window key={w.key} window={w} now={now} />

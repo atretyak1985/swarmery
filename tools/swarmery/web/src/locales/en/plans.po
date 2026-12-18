@@ -4135,6 +4135,16 @@ msgstr "text"
 msgid "The {0} was closed without merging"
 msgstr "The {0} was closed without merging"
 
+#. placeholder {0}: t2.changeShort
+#: src/pages/plans/PhaseNextAction.tsx
+msgid "the {0}'s checks failed"
+msgstr "the {0}'s checks failed"
+
+#. placeholder {0}: terms.change
+#: src/pages/plans/phaseStateCopy.ts
+msgid "The {0}'s checks failed"
+msgstr "The {0}'s checks failed"
+
 #: src/pages/plans/StalledBadge.tsx
 msgid "The {stage} of this phase has stopped working. Notification only — nothing was restarted."
 msgstr "The {stage} of this phase has stopped working. Notification only — nothing was restarted."
