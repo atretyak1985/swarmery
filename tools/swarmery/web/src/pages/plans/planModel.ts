@@ -90,11 +90,12 @@ export function phaseNeedsYou(p: EpicPhase): boolean {
 }
 
 /** The phase tab where what holds the phase is answered. Decisions and landing
- *  steps live in the state block that heads every tab, so they open on Story; a
- *  phase only hand checks keep open opens on Criteria, where they are ticked. */
+ *  steps live in the state block that heads every tab, so they open on
+ *  Overview; a phase only hand checks keep open opens on Criteria, where they
+ *  are ticked. */
 export function phaseAnswerTab(p: EpicPhase): PhaseTab {
-  if (p.guardDecision != null || p.reviewDecision != null || p.decisionHold != null) return 'story';
-  return phaseNeedsYou(p) ? 'criteria' : 'story';
+  if (p.guardDecision != null || p.reviewDecision != null || p.decisionHold != null) return 'overview';
+  return phaseNeedsYou(p) ? 'criteria' : 'overview';
 }
 
 export function needYouCount(epic: Epic): number {

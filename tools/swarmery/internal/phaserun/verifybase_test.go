@@ -131,6 +131,76 @@ func TestEffectiveVerifyBase_StackedStartStaysOnTheDependency(t *testing.T) {
 	}
 }
 
+// divergedStart builds the run cut from a local branch the base line does not
+// hold: `feature` is one commit ahead of main, the run branch starts there, and
+// main then moves on at the remote. It returns the run's start point and leaves
+// the repo on the run branch.
+func divergedStart(t *testing.T) (r *tempRepo, start string) {
+	t.Helper()
+	r = newTempRepo(t)
+	r.run("checkout", "-q", "-b", "feature", "main")
+	start = r.commit("local work the base line lacks")
+	r.run("checkout", "-q", "main")
+	r.commit("upstream pr")
+	r.run("update-ref", "refs/remotes/origin/main", "main")
+	r.run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	r.run("reset", "-q", "--hard", "HEAD~1") // local main stays behind the remote
+	r.run("checkout", "-q", "feature")
+	r.run("checkout", "-q", "-b", "swarm/phase-1")
+	return r, start
+}
+
+// The run was cut from a local branch ahead of the base line, and the executor
+// merged the moved base line in before its first commit. The start point is not
+// an ancestor of what was merged in, so the base moves to the merge itself:
+// from there the diff is the phase's own commits and nothing the merge brought.
+func TestEffectiveVerifyBase_MovesToACleanBaseMergeOnADivergedStart(t *testing.T) {
+	r, start := divergedStart(t)
+	r.run("merge", "-q", "--no-edit", "origin/main")
+	merge := r.tip("HEAD")
+	r.commit("phase tests")
+	r.commit("phase code")
+	r.run("checkout", "-q", "feature")
+
+	got := gitService(r).effectiveVerifyBase(r.dir, start, "swarm/phase-1")
+	if got != merge {
+		t.Fatalf("base = %s, want the merge of the base line %s (start %s)", got, merge, start)
+	}
+	if files := strings.Fields(r.run("diff", "--name-only", got, "swarm/phase-1")); len(files) != 2 {
+		t.Errorf("diff from the moved base = %v, want only the phase's 2 files", files)
+	}
+}
+
+// A merge the executor edited by hand is not the base line moving: the edit is
+// the run's own change and has to stay in the diff.
+func TestEffectiveVerifyBase_AnEditedBaseMergeKeepsStart(t *testing.T) {
+	r, start := divergedStart(t)
+	r.run("merge", "-q", "--no-commit", "--no-ff", "origin/main")
+	r.run("rm", "-q", "f1.txt")
+	r.run("commit", "-q", "-m", "merge the base line, dropping a file")
+	r.commit("phase tests")
+	r.run("checkout", "-q", "feature")
+
+	if got := gitService(r).effectiveVerifyBase(r.dir, start, "swarm/phase-1"); got != start {
+		t.Fatalf("base = %s, want start %s", got, start)
+	}
+}
+
+// A side branch merged in before the phase's first commit is not the base line.
+func TestEffectiveVerifyBase_AMergedSideOffTheBaseLineKeepsStart(t *testing.T) {
+	r, start := divergedStart(t)
+	r.run("checkout", "-q", "-b", "side", "main")
+	r.commit("side work")
+	r.run("checkout", "-q", "swarm/phase-1")
+	r.run("merge", "-q", "--no-edit", "side")
+	r.commit("phase tests")
+	r.run("checkout", "-q", "feature")
+
+	if got := gitService(r).effectiveVerifyBase(r.dir, start, "swarm/phase-1"); got != start {
+		t.Fatalf("base = %s, want start %s", got, start)
+	}
+}
+
 func TestEffectiveVerifyBase_DegradesToStart(t *testing.T) {
 	s := &Service{Git: &stubGit{head: "tip0ffee"}}
 	if got := s.effectiveVerifyBase("/x", "start0ffee", "swarm/phase-1"); got != "start0ffee" {

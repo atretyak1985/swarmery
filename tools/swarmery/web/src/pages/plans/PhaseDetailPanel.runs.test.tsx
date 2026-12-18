@@ -3,7 +3,8 @@
 // How the phase page reaches the phase's sessions. The header's "open run" opens
 // the run session whenever the phase has one — also while the phase waits on an
 // answer, when the head's primary is "answer it". The header's runs count opens
-// the run list: the Review tab, its "N runs" disclosure unfolded.
+// the run list: the Runs tab (D-4, plan phase 2), its "N runs" disclosure
+// unfolded.
 //
 // Runs with the rest of the web suite: `npm test`. On its own:
 // `npx vitest run src/pages/plans/PhaseDetailPanel.runs.test.tsx`.
@@ -231,20 +232,17 @@ describe('phase page — reaching the phase sessions', () => {
     expect(screen.queryByRole('link', { name: 'open run' })).toBeNull();
   });
 
-  it('the runs count opens the Review tab with the run list unfolded', async () => {
+  it('the runs count opens the Runs tab with its run table', async () => {
     epics = [epic([phase({ guardDecision: STOP })])];
     render(<PlansAt path={STORY} />);
     const count = await screen.findByRole('button', { name: "show this phase's runs" });
     expect(count.textContent).toContain('2');
     fireEvent.click(count);
-    await waitFor(() => expect(phaseTab().textContent).toContain('Review'));
-    const list = await waitFor(() => {
-      const el = document.getElementById('phase-runs');
-      if (!(el instanceof HTMLDetailsElement)) throw new Error('no run list');
-      return el;
-    });
-    await waitFor(() => expect(list.open).toBe(true));
-    const links = within(list).getAllByRole('link');
+    await waitFor(() => expect(phaseTab().textContent).toContain('Runs'));
+    const table = await waitFor(() => screen.getByRole('table'));
+    const rows = within(table).getAllByTestId('run-row');
+    expect(rows).toHaveLength(2);
+    const links = within(table).getAllByRole('link');
     expect(links.map((a) => a.getAttribute('href') ?? '').join(' ')).toMatch(/u-1.*u-2/);
   });
 

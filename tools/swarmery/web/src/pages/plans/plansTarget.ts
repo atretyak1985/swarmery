@@ -6,7 +6,7 @@ import { i18n, type MessageDescriptor } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
 import type { Epic, EpicPhase } from '../../api/types';
 import { PHASE_TABS, type PhaseTab } from './PhasePanel';
-import { computeResolvedSeqs, phaseStatus, planComplete } from './planModel';
+import { computeResolvedSeqs, planComplete } from './planModel';
 import type { ParsedPlansRoute, PlanDetailTab, PlansDetail, PlansStatus, PlansTarget } from './plansUrl';
 
 /** The `?status=` of the URL, and the list group a plan belongs to. */
@@ -42,9 +42,25 @@ export function revisionNotFound(revId: number): string {
 // PlanDetailTab (plain/summary/revisions) lives in plans/plansUrl.ts: it is part
 // of the URL scheme now. The plan's documents open in Files mode.
 
-/** Phase panel tabs (story/criteria/runs/report/edit). Report always exists —
- * an empty note beats hiding it ("where do I read the summary?" was a dead end). */
+/** Phase panel tabs (overview/criteria/runs/forecast/doc). */
 export type PhaseDetailTab = PhaseTab;
+
+/** The phase page's retired tab slugs (plan phase 2, D-3): `story` and `plain`
+ * merged into `overview`, `review` moved to `runs` (D-4), `report` to
+ * `forecast`, and `edit` — once an action, not a tab — is now the `doc` tab
+ * itself. `plansUrl.ts`'s `parsePlansRoute` imports this table so an old
+ * bookmark or a run-event link built before this phase still parses to a real
+ * tab; it is a value import, not a cycle — `plansTarget.ts`'s own import of
+ * `plansUrl.ts`'s types is `import type`, erased before anything runs. */
+export type LegacyPhaseTab = 'story' | 'plain' | 'review' | 'report' | 'edit';
+
+export const LEGACY_PHASE_TABS: Readonly<Record<LegacyPhaseTab, PhaseTab>> = {
+  story: 'overview',
+  plain: 'overview',
+  review: 'runs',
+  report: 'forecast',
+  edit: 'doc',
+};
 
 /** What the inline detail panel shows: one phase's details, or the plan's (both
  * tabbed). `null` means "no details — show the phase list".
@@ -166,7 +182,7 @@ export function canonicalPlansTarget(
     }
     if (phaseSeq === null) return { target: { plan: epic.externalId }, missing: null };
     return epic.phases.some((p) => p.seq === phaseSeq)
-      ? { target: { plan: epic.externalId, detail: { kind: 'phase', seq: phaseSeq, tab: 'story' } }, missing: null }
+      ? { target: { plan: epic.externalId, detail: { kind: 'phase', seq: phaseSeq, tab: 'overview' } }, missing: null }
       : { target: { plan: epic.externalId }, missing: { kind: 'phase', seq: phaseSeq, planTitle: epic.title } };
   }
 
@@ -180,9 +196,9 @@ export function canonicalPlansTarget(
     if (p === undefined) {
       return { target: { plan: epic.externalId }, missing: { kind: 'phase', seq: d.seq, planTitle: epic.title } };
     }
-    // Edit on a done phase → Report (the tab the page falls back to).
-    const tab: PhaseDetailTab = d.tab === 'edit' && phaseStatus(p, resolvedSeqs) === 'done' ? 'report' : d.tab;
-    return { target: { plan: epic.externalId, detail: { kind: 'phase', seq: d.seq, tab } }, missing: null };
+    // `d.tab` already names a canonical tab: `parsePlansRoute` maps a retired
+    // slug (LEGACY_PHASE_TABS) before this function ever sees it.
+    return { target: { plan: epic.externalId, detail: { kind: 'phase', seq: d.seq, tab: d.tab } }, missing: null };
   }
   if (d.kind === 'files') return { target: { plan: epic.externalId, detail: d }, missing: null };
   const complete = planComplete(epic, resolvedSeqs);

@@ -85,7 +85,7 @@ function renderPanel(over: Partial<PhasePanelProps> = {}) {
   const props: PhasePanelProps = {
     epic,
     phase: scored,
-    tab: 'story',
+    tab: 'overview',
     onTab: vi.fn(),
     onPrev: vi.fn(),
     onNext: vi.fn(),
@@ -146,11 +146,11 @@ describe('PhasePanel', () => {
     expect(p.onNext).not.toHaveBeenCalled();
   });
 
-  it('shows the five tabs with their counts and switches them (Review holds the state block\'s detail)', () => {
-    const p = renderPanel({ tabCounts: { criteria: '0/8' } });
+  it('shows the five tabs with their counts and switches them (Runs holds the state block\'s detail, D-4)', () => {
+    const p = renderPanel({ tab: 'overview', tabCounts: { criteria: '0/8', runs: '2' } });
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(tabs).toEqual(['Story', 'Plain words', 'Criteria0/8', 'Review', 'Report']);
-    expect(screen.getByRole('tab', { name: 'Story' }).getAttribute('aria-selected')).toBe('true');
+    expect(tabs).toEqual(['Overview', 'Criteria0/8', 'Runs2', 'Forecast', 'Document']);
+    expect(screen.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(screen.getByRole('tab', { name: /Criteria/ }));
     expect(p.onTab).toHaveBeenCalledWith('criteria');
   });
@@ -224,7 +224,7 @@ describe('PhasePanel', () => {
     expect(screen.getByRole('button', { name: 'edit' })).toBeTruthy();
   });
 
-  it('Story renders the phase card and the forecast story, breakdown folded', () => {
+  it('Overview renders the phase card and the forecast story, breakdown folded', () => {
     renderPanel();
     expect(screen.getByTestId('phase-card')).toBeTruthy();
     const story = screen.getByTestId('forecast-story');
