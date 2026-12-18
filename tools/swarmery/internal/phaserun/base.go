@@ -149,6 +149,11 @@ type baseResolution struct {
 	// ("" on a detached HEAD). Both "" when git could not be asked.
 	BaseTip    string
 	BaseBranch string
+	// CatchUp names the remote's default branch (`origin/main`) when the run
+	// starts on a base that lacks it while a dependency's work can only be
+	// there (behindDefault); "" otherwise. The prompt tells the executor to merge
+	// it before its first commit (CatchUpNote).
+	CatchUp string
 	// DepTips are the tips of the dependency run branches that still exist, merged
 	// or not, sorted. The blocked fingerprint hashes them: a dependency branch
 	// that gained a commit is a changed situation even when it changes nothing
@@ -296,6 +301,9 @@ func resolveBaseWith(git worktree.Git, caps *gitCapability, repoRoot string, dep
 		// Pin to the upstream tip when the base moved there; "" keeps the old
 		// behaviour (the repo's current branch tip).
 		res.StartRef = upstreamTip
+		if upstreamTip == "" && len(absent) > 0 {
+			res.CatchUp = behindDefault(git, caps, repoRoot, baseTip)
+		}
 		return res, nil
 	}
 
@@ -521,6 +529,49 @@ func goneUpstreamDefault(git worktree.Git, caps *gitCapability, repoRoot, branch
 		return "", ""
 	}
 	return tip, strings.TrimPrefix(ref, "refs/remotes/")
+}
+
+// defaultRemote is the remote whose default branch is "where the work lands"
+// for a checkout that is not on that branch itself.
+const defaultRemote = "origin"
+
+// remoteDefaultRef is the remote's default branch as the repository knows it —
+// the full ref refs/remotes/origin/HEAD points at — or "" when it is not set.
+func remoteDefaultRef(git worktree.Git, repoRoot string) string {
+	out, err := git.Run(repoRoot, "symbolic-ref", "--quiet", "refs/remotes/"+defaultRemote+"/HEAD")
+	ref := strings.TrimSpace(out)
+	if err != nil || !strings.HasPrefix(ref, "refs/remotes/"+defaultRemote+"/") {
+		return ""
+	}
+	return ref
+}
+
+// behindDefault covers the run cut from a checkout that is neither the default
+// branch nor behind its own upstream: a local branch with commits of its own,
+// while a dependency landed on the remote's default branch and its run branch
+// was deleted. The dependency's work can then be nowhere but there, and baseTip
+// does not hold it. There is no commit to start from that holds both — the
+// daemon merges nothing, and starting on the default branch would drop the
+// local commits — so the run starts where it always did and the short name of
+// the default branch (`origin/main`) is returned for the executor to merge.
+//
+// "" when the default branch is unknown, when baseTip provably holds it, and on
+// any git failure: a note that asks for a merge is only worth giving when the
+// merge is known to bring something.
+func behindDefault(git worktree.Git, caps *gitCapability, repoRoot, baseTip string) string {
+	ref := remoteDefaultRef(git, repoRoot)
+	if ref == "" {
+		return ""
+	}
+	out, err := git.Run(repoRoot, "rev-parse", "--quiet", "--verify", ref+"^{commit}")
+	tip := strings.TrimSpace(out)
+	if err != nil || tip == "" {
+		return ""
+	}
+	if holds, err := holdsCommit(git, caps, repoRoot, baseTip, tip); err != nil || holds {
+		return ""
+	}
+	return strings.TrimPrefix(ref, "refs/remotes/")
 }
 
 // exitStatus is the exit status git itself reported, when the failure WAS git
@@ -850,6 +901,7 @@ func (s *Service) resolveRunBase(info phaseInfo) (baseResolution, error) {
 	}
 	if len(branches) > 0 {
 		s.refreshUpstream(info.RepoRoot)
+		s.refreshDefault(info.RepoRoot)
 	}
 	return resolveBaseWith(s.Git, &s.gitCaps, info.RepoRoot, branches)
 }
@@ -887,6 +939,24 @@ func (s *Service) refreshUpstream(repoRoot string) {
 	if _, err := s.Git.Run(repoRoot, "fetch", "--quiet", remote, name); err != nil {
 		log.Printf("warning: phaserun: run base: fetch %s %s in %s: %v (starting from the last known %s/%s)",
 			remote, name, repoRoot, err, remote, name)
+	}
+}
+
+// refreshDefault fetches the remote's default branch, which updates the ref
+// behindDefault reads. refreshUpstream does not cover it: a checkout on a local
+// branch with no upstream, or with an upstream of its own, never fetches the
+// branch the dependencies land on. Best-effort, like refreshUpstream.
+func (s *Service) refreshDefault(repoRoot string) {
+	if s.Git == nil || repoRoot == "" {
+		return
+	}
+	name := strings.TrimPrefix(remoteDefaultRef(s.Git, repoRoot), "refs/remotes/"+defaultRemote+"/")
+	if name == "" || strings.HasPrefix(name, "-") {
+		return
+	}
+	if _, err := s.Git.Run(repoRoot, "fetch", "--quiet", defaultRemote, name); err != nil {
+		log.Printf("warning: phaserun: run base: fetch %s %s in %s: %v (reading the last known %s/%s)",
+			defaultRemote, name, repoRoot, err, defaultRemote, name)
 	}
 }
 

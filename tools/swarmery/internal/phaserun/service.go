@@ -1333,10 +1333,19 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		log.Printf("phaserun: phase=%d stacked on %s at %s (its dependency is not merged into %q)",
 			phaseID, base.StackedOn, acq.StartPoint, base.BaseBranch)
 	}
+	runNote := s.runNoteFor(phaseID, info, opts)
+	if catchUp := CatchUpNote(base.CatchUp); catchUp != "" {
+		log.Printf("phaserun: phase=%d base %s lacks %s, where a dependency landed: the executor is told to merge it first",
+			phaseID, shortSHA(acq.StartPoint), base.CatchUp)
+		if runNote != "" {
+			catchUp += "\n\n"
+		}
+		runNote = catchUp + runNote
+	}
 	// The decisions this run builds on (stopdecision.go): the cheap ones its doc
 	// depends on that nobody answered, and the operator's answers to this phase's
 	// earlier stops. "" for most phases, which keeps their prompt unchanged.
-	prompt := buildPromptLeveled(info.QualityLevel, docRel, filepath.Base(info.DocPath), string(doc), info.RepoRoot, info.ProjectPath, acq.Path, base.StackedOn, s.runNoteFor(phaseID, info, opts),
+	prompt := buildPromptLeveled(info.QualityLevel, docRel, filepath.Base(info.DocPath), string(doc), info.RepoRoot, info.ProjectPath, acq.Path, base.StackedOn, runNote,
 		s.decisionsNoteFor(phaseID, info.WorkspaceTaskID), budget)
 	// After run_session_uuid is stamped (so every lesson_uses row names a run the
 	// pending-session registry already answers for) and before the spawn.
