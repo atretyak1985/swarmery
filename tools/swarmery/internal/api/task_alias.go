@@ -14,8 +14,10 @@ import (
 // /p/<slug>/plans/<old id> (which asks /api/tasks/<id> for the canonical id).
 //
 // resolveTaskRef is the one place a task reference from a URL becomes a
-// tasks.id; resolveTaskRefs applies it to every {taskId}/{id} route at the
-// router, so no handler parses an alias of its own.
+// tasks.id: resolveTaskRefs applies it to every /api/epics/{taskId} route at
+// the router, so no handler parses an alias of its own; getTask, which takes
+// an external id natively, falls back to lookupTaskAlias when no task carries
+// the id any more.
 
 // resolveTaskRef turns a task reference into a tasks.id: a numeric id as is,
 // else the task carrying that external id, else the task an alias names.
@@ -41,16 +43,15 @@ func lookupTaskAlias(db *sql.DB, alias string) (int64, error) {
 	return id, err
 }
 
-// resolveTaskRefs rewrites the task segment of /api/epics/{taskId}/… and
-// /api/tasks/{id}[/…] to the numeric tasks.id when it names the task another
-// way. /api/epics/ routes take numeric ids only, so an external id or an old
-// alias there resolves; /api/tasks/{id} takes the current external id itself,
-// so only an id no task carries any more is looked up as an alias. A reference
-// that resolves to nothing passes through untouched — the handler answers it
-// as it always did.
+// resolveTaskRefs rewrites the task segment of /api/epics/{taskId}/… to the
+// numeric tasks.id when it names the task another way — its external id, or an
+// id it had before a plan migration. Those routes take numeric ids only and the
+// SPA always sends one, so the common request costs no lookup; a reference
+// that resolves to nothing passes through untouched and is answered as it
+// always was (400 invalid task id).
 func (h *Handler) resolveTaskRefs(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if p, ok := h.canonicalTaskPath(r.URL.Path); ok {
+		if p, ok := h.canonicalEpicPath(r.URL.Path); ok {
 			r2 := r.Clone(r.Context())
 			r2.URL.Path = p
 			r2.URL.RawPath = ""
@@ -60,38 +61,27 @@ func (h *Handler) resolveTaskRefs(next http.Handler) http.Handler {
 	})
 }
 
-func (h *Handler) canonicalTaskPath(path string) (string, bool) {
-	for _, prefix := range []string{"/api/epics/", "/api/tasks/"} {
-		rest, ok := strings.CutPrefix(path, prefix)
-		if !ok {
-			continue
-		}
-		seg, tail, hasTail := strings.Cut(rest, "/")
-		if seg == "" {
-			return "", false
-		}
-		if _, err := strconv.ParseInt(seg, 10, 64); err == nil {
-			return "", false // the common case: no lookup
-		}
-		var id int64
-		var err error
-		if prefix == "/api/tasks/" {
-			var n int
-			if err := h.DB.QueryRow(`SELECT COUNT(*) FROM tasks WHERE external_id = ?`, seg).Scan(&n); err != nil || n > 0 {
-				return "", false
-			}
-			id, err = lookupTaskAlias(h.DB, seg)
-		} else {
-			id, err = resolveTaskRef(h.DB, seg)
-		}
-		if err != nil {
-			return "", false
-		}
-		out := prefix + strconv.FormatInt(id, 10)
-		if hasTail {
-			out += "/" + tail
-		}
-		return out, true
+const epicsPrefix = "/api/epics/"
+
+func (h *Handler) canonicalEpicPath(path string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, epicsPrefix)
+	if !ok {
+		return "", false
 	}
-	return "", false
+	seg, tail, hasTail := strings.Cut(rest, "/")
+	if seg == "" {
+		return "", false
+	}
+	if _, err := strconv.ParseInt(seg, 10, 64); err == nil {
+		return "", false // the common case: no lookup
+	}
+	id, err := resolveTaskRef(h.DB, seg)
+	if err != nil {
+		return "", false
+	}
+	out := epicsPrefix + strconv.FormatInt(id, 10)
+	if hasTail {
+		out += "/" + tail
+	}
+	return out, true
 }

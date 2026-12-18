@@ -140,6 +140,13 @@ func (h *Handler) getTask(w http.ResponseWriter, r *http.Request) {
 
 	var d taskDetailDTO
 	err := scanTaskSummary(h.DB.QueryRow(taskSummarySelect+where, idArg).Scan, &d.taskSummaryDTO)
+	if errors.Is(err, sql.ErrNoRows) && where != ` AND t.id = ?` {
+		// An id no task carries any more: a plan moved by migrate-plans answers
+		// to its old one (task_alias.go) with its canonical row.
+		if id, aerr := lookupTaskAlias(h.DB, idArg); aerr == nil {
+			err = scanTaskSummary(h.DB.QueryRow(taskSummarySelect+` AND t.id = ?`, id).Scan, &d.taskSummaryDTO)
+		}
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		http.Error(w, `{"error":"task not found"}`, http.StatusNotFound)
 		return
