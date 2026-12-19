@@ -52,11 +52,14 @@ func (t tracked) Adopt(c runcore.Candidate, pid int) (runcore.AdoptHooks, bool) 
 		},
 		Adopted: func() { t.s.notify(info.WorkspaceTaskID) },
 		Ended: func(cancelled bool) {
-			state, note := t.s.settleAdopted(c.ID, c.UUID, info)
+			// A branch-mode run ticked the document in its worktree, not a lent
+			// copy: grade and stamp that file (doc_mode.go).
+			ended := t.s.adoptedDocOf(c.ID, info)
+			state, note := t.s.settleAdopted(c.ID, c.UUID, ended)
 			if cancelled {
 				state, note = "failed", "cancelled"
 			}
-			t.s.stamp(c.ID, info.DocPath, state, note)
+			t.s.stamp(c.ID, ended.DocPath, state, note)
 			// A survivor's actuals are measured like any run's, after the stamp.
 			// loadPhase does not resolve the repo (Start does), so resolve it here;
 			// a failure only costs the git half of the row.
@@ -205,6 +208,12 @@ func (s *Service) returnAdoptedDoc(phaseID int64, info phaseInfo) bool {
 		log.Printf("warning: phaserun: adopted phase=%d: cannot locate the run's worktree, so its copy of %s is unreachable: %v",
 			phaseID, info.DocPath, err)
 		return false
+	}
+	// The branch mode lent nothing: the document is the worktree's own tracked
+	// file, and what the executor left uncommitted is committed to the run branch.
+	if info.DocMode == DocBranch {
+		s.commitBranchDocTail(phaseID, info, wtPath)
+		return true
 	}
 	// Untransformed on purpose: the frozen-criteria copy-back (criteria_freeze.go)
 	// needs the doc as it was LENT, and that snapshot (phaseInfo.LentDoc) died

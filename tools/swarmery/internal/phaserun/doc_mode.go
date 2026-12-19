@@ -34,6 +34,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 )
 
@@ -324,10 +325,10 @@ func excludeServiceDir(h planhome.Home) {
 		return
 	}
 	rel = filepath.ToSlash(rel) + "/"
-	if exec.Command("git", "-C", h.RepoRoot, "check-ignore", "-q", "--", rel).Run() == nil {
+	if exec.Command("git", "--no-optional-locks", "-C", h.RepoRoot, "check-ignore", "-q", "--", rel).Run() == nil {
 		return
 	}
-	out, err := exec.Command("git", "-C", h.RepoRoot, "rev-parse", "--git-path", "info/exclude").Output()
+	out, err := exec.Command("git", "--no-optional-locks", "-C", h.RepoRoot, "rev-parse", "--git-path", "info/exclude").Output()
 	if err != nil {
 		return
 	}
@@ -374,6 +375,19 @@ func (s *Service) branchDocOf(info phaseInfo, wt string) phaseInfo {
 		return info
 	}
 	return s.inBranch(info, place.rel, wt)
+}
+
+// adoptedDocOf is branchDocOf for a run adopted after a daemon restart, whose
+// worktree is re-derived from its deterministic path.
+func (s *Service) adoptedDocOf(phaseID int64, info phaseInfo) phaseInfo {
+	if s.Wt == nil || !planstate.BranchMode() {
+		return info
+	}
+	wt, err := s.Wt.Path(info.ProjectSlug, runcore.PhaseTaskName(phaseID))
+	if err != nil {
+		return info
+	}
+	return s.branchDocOf(info, wt)
 }
 
 // docDenials are lentDocDenials plus branchDocDenials.
