@@ -1,0 +1,86 @@
+# Phase 11 — Criteria tab as one card with legend, counted filters and evidence rows
+Status: Pending
+**Covers:** SC-12
+**Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 9 · **Estimate:** M
+**Verify:** normal
+**Review:** on
+**TDD:** on
+**Effort:** medium
+**Quality:** standard — presentation over existing data, pixel-level match to the mockup
+
+## In plain words
+
+Вкладка «Критерії» вже групує критерії, але виглядає не так, як у макеті: немає рамки й заголовка зі станом, немає легенди кольорів, фільтри без лічильників, а в групах немає підказки, хто перевіряє. Ця фаза доводить вкладку до макета без зміни того, як ставиться галочка.
+
+## Goal
+
+Make `PhaseCriteriaTab.tsx` look exactly like `mockup/tab-crit.png`.
+
+## Out of scope
+
+- Ticking, lint, restore and land actions keep their behaviour.
+
+## Files to Create / Files to Modify
+
+- Modify `tools/swarmery/web/src/pages/plans/PhaseCriteriaTab.tsx` — everything inside one `PhaseSection` «Критерії приймання» with right note «D з N · <verifier status>» («верифікатор ще не запускався» / «перевірено HH:MM»); segmented bar 8px, one segment per criterion, gap 4px; legend row (■ blue «тест написано, ще червоний», ■ grey «не почато», ■ green «перевірено»); filter chips with counts on every chip («усі 9», «автоматичні 7», «ручні 1», «злиття 1»), selected = `bg-line-strong border-ink-dim`; each group: header row (mono uppercase name, count `d/t`, hint ink-dim right), then rows: checkbox 18px (blue border when red test), text 14px ink, command on its own line mono 12px in a `bg-surface2` chip, evidence 12px ink-dim, tag at the right (`авто` grey, `ручний` brand, `злиття` blue).
+- Modify `PhaseCriteriaTab.test.tsx`, locales.
+
+## Implementation Details
+
+Reuse `criteriaModel.ts` from phase 3 for split/evidence; only the layout changes.
+
+Design source: `specs/001-phase-page-redesign/mockup/` (see its README). The mockup's inline styles are the spec for sizes, gaps and colours; the colour map is in the agent prompt below.
+
+## Copy-paste Agent Prompt
+
+```
+Repo: the swarmery checkout you were started in, branch swarm/phase-<id>. First `git fetch origin main && git merge origin/main` (a merge, never a rebase) so every earlier phase of this plan is in.
+Read first: CLAUDE.md, this plan's README.md and spec.md (SC-12), this doc, and specs/001-phase-page-redesign/mockup/README.md.
+DESIGN SOURCE: specs/001-phase-page-redesign/mockup/ — open phase-page.html?tab=crit (file://, no network) and read tab-crit.png. Match block order, headings, card shape, typography and colours exactly; take numbers from the real phase. Colour map: #0e0f12 bg · #131519 surface · #1a1c22 surface2 · #23262e line · #30343d line-strong · #ece7df ink · #c9cdd4 ink-2 · #8b8f99 ink-dim · #5c616b ink-faint · #e8a13a brand · #58c08a green · #e5675f red · #6fa8dc blue. Card = PhaseSection (phase 8). Before you finish, run `node tools/swarmery/web/scripts/phase-page-shots.mjs --tab crit` and put the app screenshot next to mockup/tab-crit.png; list every visible difference you did not fix in the Completion Report.
+Tasks: do the Files / Implementation sections of this doc. Tests first, committed alone and failing.
+Verify:
+  cd tools/swarmery/web && npm test
+  cd tools/swarmery/web && npm run build
+  cd tools/swarmery/web && npm run i18n:check
+  cd tools/swarmery/web && npx biome lint src
+TICK CONTRACT: at start flip Status to In progress. The first commit holds only the new/changed test files and they fail (TDD on). Tick each box in THIS doc the moment its check passes, one edit per box. Never tick [LAND] or [MANUAL]. When the last executable box is ticked, fill ## Completion Report: what shipped, commits, verification output, deviations, Blocked calls, Delegation cost, What would have made this cheaper, Decisions not in the doc (- <what> — <file>:<line>).
+Report back: the verify output, the screenshot paths and the Completion Report.
+```
+
+## Dependencies
+
+Phase 9.
+
+## Acceptance Criteria
+
+- [ ] First commit holds only test files, and `npm test -- src/pages/plans/PhaseCriteriaTab.test.tsx` fails on it
+- [ ] `npm test -- src/pages/plans/PhaseCriteriaTab.test.tsx` passes: heading «Критерії приймання» with the status note, the legend, every filter chip carries its count, each group header carries count and hint
+- [ ] Existing tick cases in `PhaseDetailPanel.test.tsx` pass unchanged
+- [ ] `node scripts/phase-page-shots.mjs --tab criteria` matches `mockup/tab-crit.png`; remaining differences listed in the Completion Report
+- [ ] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
+- [ ] [LAND] phase PR merged into main
+
+## Risks
+
+- Blast radius: `PhaseCriteriaTab.tsx` only.
+
+## Notes
+
+Mockup: `mockup/phase-page.html?tab=crit` and `mockup/tab-crit.png`. Added 2026-12-19 after the operator found the shipped page did not match the mockup (blocks, grouping, tabs).
+
+## Guard
+
+```yaml
+kind: guard
+protected_paths:
+  - ".github/workflows/*.yml"
+  - "plugins/*/hooks/hooks.json"
+  - "tools/swarmery/internal/store/migrations/*.sql"
+stop_if:
+  - out-of-scope change
+  - protected path
+  - access or login error
+  - criterion impossible
+```
+
+## Completion Report
