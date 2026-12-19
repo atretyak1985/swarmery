@@ -1,0 +1,90 @@
+{
+  "task": "needs-you-redesign",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-mockup-harness.md",
+      "title": "Mockup in the repo and comparable mock items",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-grouped-list.md",
+      "title": "The list: blocking first, the rest folded, repeats merged",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": "list-and-facts",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-decision-facts.md",
+      "title": "Phase decisions carry a short headline, evidence and a recommended option",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": "list-and-facts",
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 4,
+      "file": "phase-4-decision-card.md",
+      "title": "The decision card: headline, evidence, pipeline, options with consequences",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        2,
+        3
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 5,
+      "file": "phase-5-merge-and-question.md",
+      "title": "Merge-only and question cards in the same style",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        4
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 6,
+      "file": "phase-6-design-gate.md",
+      "title": "Design gate: side-by-side with the mockup",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        5
+      ],
+      "parallel_group": null,
+      "kind": "quality-gate",
+      "manual_legs": true
+    }
+  ]
+}

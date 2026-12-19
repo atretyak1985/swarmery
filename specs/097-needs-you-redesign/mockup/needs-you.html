@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Потребує вас — макет</title>
+<script src="./runtime.js"></script></head>
+<body><div id="root"></div>
+<template id="dc"><x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0e0f12}
+a{color:#e8a13a;text-decoration:none}a:hover{color:#f3bd6a;text-decoration:underline}
+code{font-family:'JetBrains Mono',monospace;font-size:0.86em;background:#1a1c22;color:#e8a13a;border-radius:4px;padding:1px 5px}
+@keyframes pulse{0%{opacity:1}50%{opacity:.35}100%{opacity:1}}
+.live{animation:pulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.live{animation:none}}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;font-size:13.5px;color:#c9cdd4}
+.t th,.t td{text-align:left;padding:11px 16px;border-bottom:1px solid #23262e;font-weight:400}
+.t thead th{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8b8f99}
+.t tbody th{color:#ece7df;font-family:'JetBrains Mono',monospace;font-size:12.5px}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 1440px; height: 940px; box-sizing: border-box; background: #0e0f12; color: #ece7df; font-family: 'IBM Plex Sans', system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+<div style="flex: 1; min-height: 0; display: flex">
+
+<!-- App sidebar -->
+<nav aria-label="Навігація" style="width: 212px; flex: none; box-sizing: border-box; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; background: linear-gradient(180deg, #2a2618 0%, #15171c 38%, #13151b 100%)">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 14px">
+<span style="font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 16px"><span style="color: #e8a13a">●</span> swarmery</span>
+</div>
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="4">
+<a href="#" style="display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 0 10px; border-radius: 7px; font-size: 13.5px; color: {{n.color}}; background: {{n.bg}}">{{n.name}}<span style="color: #58c08a; font-size: 10px">{{n.dot}}</span></a>
+</sc-for>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .14em; color: #8b8f99; padding: 18px 10px 6px">ПОКРАЩИТИ</span>
+<a href="#" style="min-height: 32px; display: flex; align-items: center; padding: 0 10px; font-size: 13.5px; color: #c9cdd4">Здоров’я</a>
+<a href="#" style="min-height: 32px; display: flex; align-items: center; padding: 0 10px; font-size: 13.5px; color: #c9cdd4">Навчання</a>
+<a href="#" style="min-height: 32px; display: flex; align-items: center; padding: 0 10px; font-size: 13.5px; color: #c9cdd4">Знання</a>
+<div style="flex: 1"></div>
+<a href="#" style="min-height: 32px; display: flex; align-items: center; padding: 0 10px; font-size: 13.5px; color: #c9cdd4">Документація</a>
+<a href="#" style="min-height: 32px; display: flex; align-items: center; padding: 0 10px; font-size: 13.5px; color: #c9cdd4">Система</a>
+<a href="#" style="min-height: 32px; display: flex; align-items: center; padding: 0 10px; font-size: 13.5px; color: #c9cdd4">Налаштування</a>
+<a href="#" style="min-height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 13.5px; color: #c9cdd4">Пошук і дії<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8b8f99">⌘K</span></a>
+<div style="border-top: 1px solid #23262e; margin-top: 8px; padding: 10px 8px 0; display: flex; flex-direction: column; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #c9cdd4">
+<span>$41.20 сьогодні</span>
+<div style="display: flex; align-items: center; gap: 8px"><span style="color: #8b8f99">default</span><span style="flex: 1; height: 4px; border-radius: 2px; background: #23262e"><span style="display: block; width: 46%; height: 4px; border-radius: 2px; background: #58c08a"></span></span><span style="color: #58c08a">46%</span></div>
+</div>
+</nav>
+
+
+<!-- Needs-you list -->
+<section aria-label="Потребує вас" style="width: 340px; flex: none; margin: 8px 0; box-sizing: border-box; background: #131519; border: 1px solid #23262e; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #23262e">
+<div><div style="font-size: 15px; font-weight: 600">Потребує вас</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8b8f99">3 блокують роботу · 6 можуть зачекати</div></div>
+<span style="border: 1px solid #30343d; border-radius: 6px; padding: 6px 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8b8f99">фільтр</span>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto">
+<div style="padding: 12px 14px 6px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .12em; color: #e8a13a">БЛОКУЮТЬ РОБОТУ · 3</div>
+<sc-for list="{{items}}" as="it" hint-placeholder-count="3">
+<div style="border-left: 2px solid {{it.edge}}; background: {{it.bg}}; border-bottom: 1px solid #23262e">
+<button onClick="{{it.pick}}" style="width: 100%; display: flex; flex-direction: column; gap: 5px; padding: 11px 14px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font-family: inherit">
+<span style="display: flex; justify-content: space-between; gap: 8px; align-items: center">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: {{it.kindColor}}; border: 1px solid {{it.kindColor}}; border-radius: 4px; padding: 0 5px">{{it.kind}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8b8f99">{{it.age}}</span>
+</span>
+<span style="font-size: 13.5px; line-height: 1.4; color: #ece7df; font-weight: 500">{{it.title}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8b8f99">{{it.where}}</span>
+<span style="font-size: 12px; color: {{it.impactColor}}">{{it.impact}}</span>
+</button>
+<sc-if value="{{it.quick}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 6px; padding: 0 14px 11px">
+<button style="min-height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #e8a13a; background: transparent; color: #e8a13a; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; cursor: pointer">надіслати гілку й відкрити PR</button>
+</div>
+</sc-if>
+</div>
+</sc-for>
+
+<button onClick="{{toggleWait}}" aria-expanded="{{waitOpen}}" style="width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 14px 14px 8px; border: 0; background: transparent; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .12em; color: #8b8f99"><span>{{waitArrow}} МОЖУТЬ ЗАЧЕКАТИ · 6</span><span style="letter-spacing: 0">нічого не блокують</span></button>
+<sc-if value="{{waitOpen}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 4px 14px 10px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 13px; color: #ece7df">Повторювані помилки інструментів</div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8b8f99">6 типів · 214 разів за 7 днів · радник помітив</div>
+<sc-for list="{{errors}}" as="e" hint-placeholder-count="6">
+<div style="display: flex; justify-content: space-between; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; padding: 4px 0; border-top: 1px solid #23262e">
+<span style="color: #c9cdd4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{e.name}}</span><span style="color: #8b8f99; flex: none">×{{e.n}}</span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<div style="display: flex; justify-content: space-between; padding: 14px 14px 16px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: .12em; color: #8b8f99"><span>▸ ЗАКРИТО АГЕНТОМ · 200</span><span style="letter-spacing: 0">можна скасувати</span></div>
+</div>
+<div style="padding: 9px 14px; border-top: 1px solid #23262e; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8b8f99">j/k вибір · 1–3 варіант · ⏎ відповісти</div>
+</section>
+
+<!-- Detail -->
+<main style="flex: 1; min-width: 0; margin: 8px; box-sizing: border-box; background: #111317; border: 1px solid #23262e; border-radius: 10px; overflow-y: auto; padding: 22px 28px 32px">
+<sc-if value="{{showDecision}}" hint-placeholder-val="{{ true }}">
+<div style="max-width: 880px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8b8f99">
+<span style="color: #e5675f; border: 1px solid #6b2f2b; border-radius: 4px; padding: 1px 6px">рішення · D-7</span>
+<a href="#" style="color: #c9cdd4">Phase page redesign</a><span>›</span><a href="#" style="color: #c9cdd4">фаза 4 · Runs tab</a><span>·</span><span>зупинено 24 хв тому</span>
+</div>
+<h1 style="margin: 0; font-size: 24px; line-height: 1.3; font-weight: 600">Тест перейменувала фаза 2, а не ця. Зняти позначку?</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #c9cdd4; max-width: 72ch">Перевірка «спершу тести» помітила, що в цій фазі змінився наявний тест. Агент каже, що його перейменувала вже злита фаза 2 разом із вкладкою Story → Overview, а коміти цієї фази файл не чіпали. На гілці тест проходить.</p>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a href="#" style="border: 1px solid #30343d; border-radius: 6px; padding: 5px 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #c9cdd4">PR #1013 ↗</a>
+<a href="#" style="border: 1px solid #30343d; border-radius: 6px; padding: 5px 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #c9cdd4">коміт 8e10c54a</a>
+<a href="#" style="border: 1px solid #30343d; border-radius: 6px; padding: 5px 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #c9cdd4">злиття 088ee6ab</a>
+<a href="#" style="border: 1px solid #30343d; border-radius: 6px; padding: 5px 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #c9cdd4">Plans.deepLink.test.tsx</a>
+<span style="border: 1px solid #2c5a41; border-radius: 6px; padding: 5px 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #58c08a">✓ тест проходить на гілці</span>
+</div>
+
+<section style="background: #131519; border: 1px solid #23262e; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<div style="height: 5px; border-radius: 3px; background: {{s.bar}}"></div>
+<span style="font-size: 12.5px; font-weight: 600; color: {{s.title}}"><span style="font-family: 'JetBrains Mono', monospace; color: {{s.color}}">{{s.mark}}</span> {{s.name}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8b8f99">{{s.meta}}</span>
+</div>
+</sc-for>
+</div>
+<div style="font-size: 13px; color: #c9cdd4; border-top: 1px solid #23262e; padding-top: 10px">Відповідь розблокує <span style="color: #ece7df; font-weight: 600">фазу 4</span>, після її злиття можуть стартувати <span style="color: #ece7df; font-weight: 600">фази 5, 6 і 7</span>.</div>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{options}}" as="o" hint-placeholder-count="3">
+<button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 16px; border-radius: 10px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: inherit; text-align: left; cursor: pointer; font-family: inherit">
+<span style="width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 2px solid {{o.ring}}; box-sizing: border-box; background: {{o.dot}}"></span>
+<span style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="font-size: 14.5px; font-weight: 600; color: #ece7df">{{o.label}}</span>
+<sc-if value="{{o.rec}}" hint-placeholder-val="{{ false }}"><span style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #58c08a; border: 1px solid #2c5a41; border-radius: 4px; padding: 0 6px">рекомендовано</span></sc-if></span>
+<span style="font-size: 13px; line-height: 1.5; color: #c9cdd4">{{o.what}}</span>
+</span>
+</button>
+</sc-for>
+<sc-if value="{{own}}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #8b8f99">Ваша відповідь агенту
+<textarea rows="3" placeholder="наприклад: зніми позначку, але додай у Completion Report посилання на PR #1013" style="resize: vertical; border-radius: 8px; border: 1px solid #30343d; background: #0e0f12; color: #ece7df; padding: 10px 12px; font-family: 'IBM Plex Sans', sans-serif; font-size: 13.5px"></textarea>
+</label>
+</sc-if>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<button style="min-height: 44px; padding: 0 20px; border-radius: 8px; border: 0; background: {{answerBg}}; color: {{answerFg}}; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; cursor: pointer">Відповісти ⏎</button>
+<button style="min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #30343d; background: transparent; color: #c9cdd4; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; cursor: pointer">відкласти на 1 год</button>
+<span style="flex: 1"></span>
+<a href="#" style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px">відкрити фазу →</a>
+</div>
+
+<div style="border: 1px solid #23262e; border-radius: 10px">
+<button onClick="{{toggleAgent}}" aria-expanded="{{agentOpen}}" style="width: 100%; display: flex; justify-content: space-between; padding: 12px 16px; border: 0; background: transparent; color: #c9cdd4; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 12px"><span>{{agentArrow}} пояснення агента повністю (англ.)</span><span style="color: #8b8f99">criterion-impossible · хід 85</span></button>
+<sc-if value="{{agentOpen}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 0 16px 14px; font-size: 13px; line-height: 1.6; color: #8b8f99">The flagged test '/phase/&lt;seq&gt; alone is Story' was removed in the already-landed phase-2 commit 8e10c54a (PR #1013, merged into this branch via 088ee6ab before this phase's own commits ran), as a rename to '/phase/&lt;seq&gt; alone is Overview' matching the Story→Overview tab rename (D-3); neither of this phase's commits touched Plans.deepLink.test.tsx, and the renamed test already passes at the tip, so this is pre-existing churn, not a regression from this phase's work.</p>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showMerge}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 880px; display: flex; flex-direction: column; gap: 16px">
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8b8f99"><span style="color: #e8a13a; border: 1px solid #5a4421; border-radius: 4px; padding: 1px 6px">злиття</span> · sdd-repo-specs › фаза 12</div>
+<h1 style="margin: 0; font-size: 24px; font-weight: 600">Робота готова, лишилося тільки злиття</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #c9cdd4">Усі 8 автоматичних критеріїв пройдені, рев’ю без зауважень. Гілку ще не надіслано, тому PR немає.</p>
+<div style="display: flex; gap: 10px"><button style="min-height: 44px; padding: 0 20px; border-radius: 8px; border: 0; background: #e8a13a; color: #0e0f12; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700">Надіслати гілку й відкрити PR</button><a href="#" style="align-self: center; font-family: 'JetBrains Mono', monospace; font-size: 12.5px">відкрити фазу →</a></div>
+</div>
+</sc-if>
+
+<sc-if value="{{showQuestion}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 880px; display: flex; flex-direction: column; gap: 16px">
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #8b8f99"><span style="color: #6fa8dc; border: 1px solid #2d4a63; border-radius: 4px; padding: 1px 6px">питання</span> · сесія «Автопілот: автозакриття питань рев’ю»</div>
+<h1 style="margin: 0; font-size: 24px; font-weight: 600">Агент закомітив свої два файли й чекає, що робити далі</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #c9cdd4">Коміт 37aec7b3 містить лише його зміни. Сесія не блокує жодної фази, але простоює 3 хв.</p>
+<a href="#" style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px">відкрити сесію й відповісти →</a>
+</div>
+</sc-if>
+</main>
+
+
+</div>
+
+<!-- Status bar -->
+<footer style="height: 32px; flex: none; display: flex; align-items: center; gap: 18px; padding: 0 16px 0 228px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #c9cdd4">
+<span><span style="color: #8b8f99">●</span> Очікують 0</span><span><span style="color: #58c08a">●</span> Виконується 1</span><span><span style="color: #8b8f99">●</span> Заблоковано 0</span>
+<span style="flex: 1"></span>
+<span style="border: 1px solid #30343d; border-radius: 6px; padding: 3px 9px">›_ Термінал 1</span>
+<span><span style="color: #58c08a">●</span> диспетчер активний</span>
+<span style="border: 1px solid #30343d; border-radius: 6px; padding: 3px 9px">пауза</span>
+<span style="color: #8b8f99">v0.2.2</span>
+</footer>
+</div>
+</x-dc></template>
+<script type="text/x-dc">
+
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 0, opt: 0, waitOpen: false, agentOpen: false }; }
+  renderVals() {
+    var self = this, s = this.state;
+    var G = '#58c08a', R = '#e0605a', A = '#e8a13a', B = '#6fa8dc';
+    var R0 = {};
+    R0.nav = [
+      { name: 'Код', color: '#c9cdd4', bg: 'transparent', dot: '' },
+      { name: 'Плани', color: '#c9cdd4', bg: 'transparent', dot: '' },
+      { name: 'Сесії', color: '#c9cdd4', bg: 'transparent', dot: '●' },
+      { name: 'Потребує вас', color: '#ece7df', bg: 'rgba(255,255,255,0.08)', dot: '3' }
+    ];
+    var raw = [
+      ['рішення', R, '24 хв', 'Тест перейменувала фаза 2 — зняти позначку?', 'Phase page redesign › фаза 4', 'фазу зупинено · блокує 3 фази', R, false],
+      ['злиття', B, '5 хв', 'Лишилося тільки злиття', 'sdd-repo-specs › фаза 12', 'усе зелене · чекає лише на вас', '#8b8f99', true],
+      ['питання', A, '3 хв', 'Автопілот: автозакриття питань рев’ю', 'налаштування · радник', 'вирішіть один раз, далі саме', '#8b8f99', false]
+    ];
+    R0.items = raw.map(function (r, i) {
+      var on = s.sel === i;
+      return { kind: r[0], kindColor: r[1], age: r[2], title: r[3], where: r[4], impact: r[5], impactColor: r[6], quick: r[7],
+        bg: on ? '#1a1c22' : 'transparent', edge: on ? A : 'transparent',
+        pick: function () { self.setState({ sel: i }); } };
+    });
+    R0.waitOpen = s.waitOpen;
+    R0.waitArrow = s.waitOpen ? '▾' : '▸';
+    R0.toggleWait = function () { self.setState({ waitOpen: !s.waitOpen }); };
+    R0.errors = [['Read: file not found', 71], ['Bash: exit 1 (go test)', 52], ['Edit: old_string not unique', 38], ['WebFetch: 403', 24], ['Grep: path missing', 17], ['Bash: timeout 120s', 12]].map(function (e) { return { name: e[0], n: e[1] }; });
+    var st = function (name, k, meta) {
+      var m = { done: ['✓', G, G, '#ece7df'], bad: ['✗', R, R, '#ece7df'], wait: ['○', '#8b8f99', '#23262e', '#8b8f99'] }[k];
+      return { name: name, meta: meta, mark: m[0], color: m[1], bar: m[2], title: m[3] };
+    };
+    R0.steps = [st('Залежності', 'done', 'фази 1–3'), st('Тести спершу', 'bad', 'зупинено · churn'), st('Реалізація', 'done', '2 коміти'), st('Перевірка', 'wait', 'після рішення'), st('Рев’ю', 'wait', ''), st('Злиття', 'wait', '')];
+    var opts = [
+      ['Це хибна тривога — зняти позначку', true, 'Фаза продовжиться з перевірки. Нових комітів не буде, тест лишається як є.'],
+      ['Дозволити зміну цього тесту в документі фази', false, 'Додам рядок TDD allow: у документ фази 4. Наступні такі зміни не зупинятимуть фазу.'],
+      ['Моя власна відповідь', false, 'Напишіть, що робити. Агент прочитає і продовжить.']
+    ];
+    R0.options = opts.map(function (o, i) {
+      var on = s.opt === i;
+      return { label: o[0], rec: o[1], what: o[2], on: on,
+        border: on ? A : '#30343d', bg: on ? 'rgba(232,161,58,0.07)' : 'transparent',
+        ring: on ? A : '#5c616b', dot: on ? A : 'transparent',
+        pick: function () { self.setState({ opt: i }); } };
+    });
+    R0.own = s.opt === 2;
+    R0.answerBg = s.opt >= 0 ? A : '#23262e';
+    R0.answerFg = s.opt >= 0 ? '#16130c' : '#8b8f99';
+    R0.agentOpen = s.agentOpen;
+    R0.agentArrow = s.agentOpen ? '▾' : '▸';
+    R0.toggleAgent = function () { self.setState({ agentOpen: !s.agentOpen }); };
+    R0.showDecision = s.sel === 0;
+    R0.showMerge = s.sel === 1;
+    R0.showQuestion = s.sel === 2;
+    return R0;
+  }
+}
+</script>
+</body></html>
