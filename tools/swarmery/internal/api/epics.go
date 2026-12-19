@@ -1813,6 +1813,10 @@ func isPlanPathRefusal(err error) bool {
 type planDocResponse struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`
+	// Origin names where a specs/ plan's document was read from with plan
+	// branch mode on (planstate.PhaseDoc): worktree | branch | overlay | main.
+	// Absent otherwise.
+	Origin string `json:"origin,omitempty"`
 	// Backup is the on-disk backup path a PUT/PATCH wrote (absent on GET).
 	Backup string `json:"backup,omitempty"`
 }
@@ -1831,6 +1835,17 @@ func (h *Handler) getPlanDoc(w http.ResponseWriter, r *http.Request) {
 	path, err := h.resolvePlanDoc(taskID, rel)
 	if err != nil {
 		writePlanDocErr(w, err)
+		return
+	}
+	if content, origin, ok, err := h.planDocSource(r.Context(), taskID, path); ok {
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			writeClientErr(w, http.StatusNotFound, "doc not found")
+		case err != nil:
+			writeErr(w, err)
+		default:
+			writeJSON(w, planDocResponse{Path: rel, Content: string(content), Origin: origin}, nil)
+		}
 		return
 	}
 	writePlanDocBody(w, path, rel)

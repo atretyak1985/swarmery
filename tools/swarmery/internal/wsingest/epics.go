@@ -938,6 +938,16 @@ func listPhaseDocs(planDir string) []string {
 // Pure w.r.t. the DB (touches only the filesystem); the workhorse behind
 // applyEpics and the table-driven tests.
 func parsePlan(planDir string, warn func(string, ...any)) []epicPhase {
+	return parsePlanWith(planDir, nil, warn)
+}
+
+// parsePlanWith is parsePlan reading each phase doc through read: a merged
+// plan's phase that ran on a branch is read from that run, not from the mirror
+// (branchDocs). A nil read is os.ReadFile.
+func parsePlanWith(planDir string, read func(abs string) ([]byte, error), warn func(string, ...any)) []epicPhase {
+	if read == nil {
+		read = os.ReadFile
+	}
 	readme, _ := os.ReadFile(filepath.Join(planDir, "README.md")) // "" when absent
 	phases := parsePlanTable(string(readme))
 
@@ -955,7 +965,7 @@ func parsePlan(planDir string, warn func(string, ...any)) []epicPhase {
 		}
 		abs := filepath.Join(planDir, doc)
 		phases[i].docPath = abs
-		body, err := os.ReadFile(abs)
+		body, err := read(abs)
 		if err != nil {
 			// Unresolved: keep the table metadata AND the path (the row's identity),
 			// just no counts. Loud, because a plan naming a doc that isn't there is a
@@ -1153,6 +1163,15 @@ const parserVersion = "v16"
 // re-parses when the README OR any phase doc changes (a checkbox flip lives in a
 // phase doc, not the README). Returns ("", false) when the dir is unreadable.
 func planHash(planDir string) (string, bool) {
+	return planHashWith(planDir, nil)
+}
+
+// planHashWith is planHash reading each file through read, so a tick that
+// lives only on a phase's run branch changes the hash and the gate re-parses.
+func planHashWith(planDir string, read func(abs string) ([]byte, error)) (string, bool) {
+	if read == nil {
+		read = os.ReadFile
+	}
 	entries, err := os.ReadDir(planDir)
 	if err != nil {
 		return "", false
@@ -1174,7 +1193,7 @@ func planHash(planDir string) (string, bool) {
 	h.Write([]byte(parserVersion))
 	h.Write([]byte{0})
 	for _, n := range names {
-		b, err := os.ReadFile(filepath.Join(planDir, n))
+		b, err := read(filepath.Join(planDir, n))
 		if err != nil {
 			continue
 		}
@@ -1197,11 +1216,18 @@ func (s *Scanner) scanEpics(taskID int64, dir string, warn func(string, ...any))
 // scanPlanDir is scanEpics on an explicit plan dir: the workspace layout keeps
 // the plan in <taskDir>/plan/, a specs/NNN-slug/ plan IS its own dir.
 func (s *Scanner) scanPlanDir(taskID int64, planDir string, warn func(string, ...any)) {
+	s.scanPlanDirFrom(taskID, planDir, nil, warn)
+}
+
+// scanPlanDirFrom is scanPlanDir with the merged plan's source (nil for every
+// other plan): its phase docs are read through branchDocs.
+func (s *Scanner) scanPlanDirFrom(taskID int64, planDir string, src *mergedPlan, warn func(string, ...any)) {
 	fi, err := os.Stat(planDir)
 	if err != nil || !fi.IsDir() {
 		return // no plan/ — the common case, not a warning
 	}
-	hash, ok := planHash(planDir)
+	read := s.branchDocs(taskID, src)
+	hash, ok := planHashWith(planDir, read)
 	if !ok {
 		return
 	}
@@ -1221,7 +1247,7 @@ func (s *Scanner) scanPlanDir(taskID int64, planDir string, warn func(string, ..
 		return
 	}
 
-	phases := parsePlan(planDir, warn)
+	phases := parsePlanWith(planDir, read, warn)
 	crits := parseSpec(planDir, warn)
 	logDocLints(planDir, phases)
 

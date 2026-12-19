@@ -362,6 +362,10 @@ func writePhaseStartRefusal(w http.ResponseWriter, err error) {
 		writeStackRefusal(w, codeStartRefUnresolved,
 			"the dependency commit this run was to start from no longer resolves in the repository "+
 				"(its branch was deleted or rewritten a moment ago) — run the phase again")
+	// A branch-mode run (plan branch mode, a merged plan) whose worktree holds no
+	// copy of the phase doc: the commit it starts from predates the plan.
+	case errors.Is(err, phaserun.ErrPlanUnmerged):
+		writeConflictFields(w, codePlanUnmerged, err.Error(), map[string]any{"planState": "merged"})
 	case errors.Is(err, phaserun.ErrNoDoc):
 		writeConflict(w, codeDocUnreadable, "phase doc is unreadable")
 	case errors.Is(err, phaserun.ErrNoPath):

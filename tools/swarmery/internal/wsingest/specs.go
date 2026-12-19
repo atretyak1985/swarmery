@@ -37,8 +37,8 @@ func (s *Scanner) scanSpecs(ws *workspace, wsIdx int, seen map[string]bool,
 	if specsDir == "" {
 		return nil, ""
 	}
-	dirs = s.planSources(ws.codePath, dirs, warn)
-	return s.indexSpecs(ws, wsIdx, dirs, now, warn), specsDir
+	dirs, merged := s.planSources(ws.codePath, dirs, warn)
+	return s.indexSpecs(ws, wsIdx, dirs, merged, now, warn), specsDir
 }
 
 // scanProjectSpecs is the specs walk for a known project (a projects row) that
@@ -49,8 +49,9 @@ func (s *Scanner) scanSpecs(ws *workspace, wsIdx int, seen map[string]bool,
 func (s *Scanner) scanProjectSpecs(pr projectRow, wsRoot string, wsIdx int, seen map[string]bool,
 	now time.Time, warn func(string, ...any)) (*workspace, []taskCard, string) {
 	specsDir, dirs := specsPlanDirs(pr.path, "project "+pr.slug, seen, warn)
+	var merged map[string]*mergedPlan
 	if specsDir != "" {
-		dirs = s.planSources(pr.path, dirs, warn)
+		dirs, merged = s.planSources(pr.path, dirs, warn)
 	}
 	if specsDir == "" || len(dirs) == 0 {
 		return nil, nil, specsDir
@@ -71,7 +72,7 @@ func (s *Scanner) scanProjectSpecs(pr projectRow, wsRoot string, wsIdx int, seen
 		warn("project %s: workspace upsert failed: %v", pr.slug, err)
 		return nil, nil, specsDir
 	}
-	return ws, s.indexSpecs(ws, wsIdx, dirs, now, warn), specsDir
+	return ws, s.indexSpecs(ws, wsIdx, dirs, merged, now, warn), specsDir
 }
 
 // projectWorkspaceSlug picks the workspace slug a namespace-less project's
@@ -162,8 +163,9 @@ func specsPlanDirs(codePath, label string, seen map[string]bool,
 }
 
 // indexSpecs files each plan dir as a task under ws, then its artifacts and
-// phases (the plan dir IS the task dir — no plan/ subdir).
-func (s *Scanner) indexSpecs(ws *workspace, wsIdx int, dirs []string,
+// phases (the plan dir IS the task dir — no plan/ subdir). merged names the
+// dirs of merged plans, whose phase docs are read from their runs.
+func (s *Scanner) indexSpecs(ws *workspace, wsIdx int, dirs []string, merged map[string]*mergedPlan,
 	now time.Time, warn func(string, ...any)) []taskCard {
 	var out []taskCard
 	for _, dir := range dirs {
@@ -179,7 +181,7 @@ func (s *Scanner) indexSpecs(ws *workspace, wsIdx int, dirs []string,
 		out = append(out, taskCard{taskID: taskID, card: c, wsIdx: wsIdx})
 		s.followPlanMove(taskID, dir, warn)
 		s.scanArtifacts(taskID, dir, warn)
-		s.scanPlanDir(taskID, dir, warn)
+		s.scanPlanDirFrom(taskID, dir, merged[dir], warn)
 	}
 	return out
 }
@@ -238,14 +240,15 @@ const planSourceTimeout = 30 * time.Second
 // plan branch's working copy; a local one from the checkout — and the plans
 // the checkout does not hold (merged by someone else and not pulled, or moved
 // to their plan branch) are added. A repository without an origin, or a git
-// read that fails, keeps dirs as they are.
-func (s *Scanner) planSources(codePath string, dirs []string, warn func(string, ...any)) []string {
+// read that fails, keeps dirs as they are. The second answer maps each merged
+// plan's dir to its source, so its phase docs are read from their runs.
+func (s *Scanner) planSources(codePath string, dirs []string, warn func(string, ...any)) ([]string, map[string]*mergedPlan) {
 	if !planstate.BranchMode() {
-		return dirs
+		return dirs, nil
 	}
 	home, err := planhome.Resolve(codePath)
 	if err != nil || !planstate.HasOrigin(context.Background(), home) {
-		return dirs // no host to ask: every plan is local
+		return dirs, nil // no host to ask: every plan is local
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), planSourceTimeout)
 	defer cancel()
@@ -275,17 +278,21 @@ func (s *Scanner) planSources(codePath string, dirs []string, warn func(string, 
 	infos, err := planstate.ResolveMany(ctx, home, list, deps)
 	if err != nil {
 		warn("plans home %s: plan states: %v", home.RepoRoot, err)
-		return dirs
+		return dirs, nil
 	}
 	out := make([]string, 0, len(list))
+	merged := map[string]*mergedPlan{}
 	for _, id := range list {
 		dir := infos[id].Dir
 		if _, err := os.Stat(filepath.Join(dir, "README.md")); err != nil {
 			continue // not held here (a teammate's plan branch), or not a plan yet
 		}
 		out = append(out, dir)
+		if infos[id].State == planstate.Merged {
+			merged[dir] = &mergedPlan{info: infos[id], home: home}
+		}
 	}
-	return out
+	return out, merged
 }
 
 // planDirNames lists the NNN-slug plan dirs (with a README.md) under specs.
