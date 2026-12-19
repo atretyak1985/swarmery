@@ -232,20 +232,17 @@ describe('phase page — reaching the phase sessions', () => {
     expect(screen.queryByRole('link', { name: 'open run' })).toBeNull();
   });
 
-  it('the runs count opens the Runs tab with the run list unfolded', async () => {
+  it('the runs count opens the Runs tab with its run table', async () => {
     epics = [epic([phase({ guardDecision: STOP })])];
     render(<PlansAt path={STORY} />);
     const count = await screen.findByRole('button', { name: "show this phase's runs" });
     expect(count.textContent).toContain('2');
     fireEvent.click(count);
     await waitFor(() => expect(phaseTab().textContent).toContain('Runs'));
-    const list = await waitFor(() => {
-      const el = document.getElementById('phase-runs');
-      if (!(el instanceof HTMLDetailsElement)) throw new Error('no run list');
-      return el;
-    });
-    await waitFor(() => expect(list.open).toBe(true));
-    const links = within(list).getAllByRole('link');
+    const table = await waitFor(() => screen.getByRole('table'));
+    const rows = within(table).getAllByTestId('run-row');
+    expect(rows).toHaveLength(2);
+    const links = within(table).getAllByRole('link');
     expect(links.map((a) => a.getAttribute('href') ?? '').join(' ')).toMatch(/u-1.*u-2/);
   });
 

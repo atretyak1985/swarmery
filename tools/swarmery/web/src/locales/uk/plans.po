@@ -143,11 +143,6 @@ msgstr "{0, plural, one {# відкрита знахідка} few {# відкр�
 msgid "{0, plural, one {# protected file changed} few {# protected files changed} many {# protected files changed} other {# protected files changed}}"
 msgstr "{0, plural, one {змінено # захищений файл} few {змінено # захищені файли} many {змінено # захищених файлів} other {змінено # захищеного файлу}}"
 
-#. placeholder {0}: runs.length
-#: src/pages/plans/PhaseStateBlock.tsx
-msgid "{0, plural, one {# run ▸} few {# runs ▸} many {# runs ▸} other {# runs ▸}}"
-msgstr "{0, plural, one {# запуск ▸} few {# запуски ▸} many {# запусків ▸} other {# запуску ▸}}"
-
 #. placeholder {0}: p.checkboxesTotal
 #: src/pages/plans/forecastStoryModel.ts
 msgid "{0, plural, one {none of the # criterion ticked} few {none of the # criteria ticked} many {none of the # criteria ticked} other {none of the # criteria ticked}}"
@@ -177,6 +172,21 @@ msgstr "{0, plural, one {торкнувся # захищеного файлу} f
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "{0} — written by this stage"
 msgstr "{0} — записано цією стадією"
+
+#. placeholder {0}: changedFiles.length
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{0} changed"
+msgstr "змінено {0}"
+
+#. placeholder {0}: changedFiles.length
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{0} changed · {unplanned} unplanned"
+msgstr "змінено {0} · поза планом {unplanned}"
+
+#. placeholder {0}: forecast.files.length
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{0} planned"
+msgstr "заплановано {0}"
 
 #. placeholder {0}: counts.auto.done
 #. placeholder {1}: counts.auto.total
@@ -320,7 +330,7 @@ msgstr "{done} з {total} критеріїв відмічено · [MANUAL] че
 
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "{done}/{total} acceptance criteria met · full list on the Criteria tab"
-msgstr "{done}/{total} критеріїв приймання виконано · повний список на вкладці «Критерії»"
+msgstr "{done}/{total} критеріїв виконано · повний список на вкладці Критерії"
 
 #: src/pages/Board.tsx
 msgid "{doneCount} done"
@@ -656,6 +666,11 @@ msgstr "активно"
 msgid "active · {ago} ago"
 msgstr "активний · {ago} тому"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgctxt "forecast vs actual table column header"
+msgid "actual"
+msgstr "факт"
+
 #: src/pages/Routines.tsx
 msgid "Add at least one step."
 msgstr "Додайте хоча б один крок."
@@ -668,6 +683,10 @@ msgstr "додати крок"
 msgid "advisory, never a gate"
 msgstr "лише порада, не гейт"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "after completion"
+msgstr "після завершення"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "agent"
 msgstr "агент"
@@ -679,6 +698,11 @@ msgstr "повний звіт агента"
 #: src/pages/plans/PlanSessions.tsx
 msgid "all ({totalCount})"
 msgstr "усі ({totalCount})"
+
+#. placeholder {0}: counts.all
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "all {0}"
+msgstr "усі {0}"
 
 #: src/pages/plans/PhaseOverviewTab.tsx
 msgid "all {total} criteria →"
@@ -885,6 +909,7 @@ msgid "archiving…"
 msgstr "архівація…"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "areas"
 msgstr "зони"
 
@@ -929,6 +954,10 @@ msgstr "авто"
 #: src/pages/plans/PhaseCriteriaTab.tsx
 msgid "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 msgstr "автоматичні критерії перевіряє верифікатор · [MANUAL] позначаєте лише ви · [LAND] закривається під час злиття"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "automatic"
+msgstr "автоматичні"
 
 #: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
@@ -1073,6 +1102,14 @@ msgstr "пул-реквест"
 msgid "change request opened"
 msgstr "пул-реквест відкрито"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "changed as planned"
+msgstr "змінено за планом"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "changed outside plan"
+msgstr "змінено поза планом"
+
 #: src/pages/plans/LandingStatus.tsx
 msgid "changes requested"
 msgstr "запитано зміни"
@@ -1178,6 +1215,10 @@ msgstr "закрито"
 msgid "closed by push / PR / merge — ticked when the change request merges"
 msgstr "закривається push / PR / злиттям — відмічається, коли пул-реквест злито"
 
+#: src/pages/plans/criteriaModel.ts
+msgid "closes when it lands"
+msgstr "закриється під час злиття"
+
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Closing…"
 msgstr "Закриваємо…"
@@ -1199,6 +1240,7 @@ msgid "commit"
 msgstr "коміт"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "confidence"
 msgstr "упевненість"
 
@@ -1239,6 +1281,7 @@ msgid "Copy: {command}"
 msgstr "Копіювати: {command}"
 
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "cost"
 msgstr "вартість"
 
@@ -1277,6 +1320,7 @@ msgstr "створюємо…"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "criteria"
 msgstr "критерії"
@@ -1449,9 +1493,9 @@ msgstr "опишіть власний варіант…"
 msgid "details"
 msgstr "подробиці"
 
-#: src/pages/plans/PhaseStateBlock.tsx
-msgid "details →"
-msgstr "деталі →"
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "deviation"
+msgstr "відхилення"
 
 #: src/pages/plans/graderInputs.ts
 msgid "diff from {base}"
@@ -1519,6 +1563,10 @@ msgstr "документ…"
 msgid "Document"
 msgstr "Документ"
 
+#: src/pages/plans/PhaseDocTab.tsx
+msgid "document outline"
+msgstr "зміст документа"
+
 #: src/pages/plans/forecastStoryModel.ts
 msgid "doing nothing"
 msgstr "без результату"
@@ -1560,6 +1608,8 @@ msgstr "Дублювання…"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "duration"
 msgstr "тривалість"
 
@@ -1572,6 +1622,7 @@ msgid "earlier reviews"
 msgstr "попередніх рев'ю"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseDocTab.tsx
 msgid "edit"
 msgstr "редагувати"
 
@@ -1744,6 +1795,7 @@ msgstr "файл…"
 
 #: src/pages/plans/files/PlanFileTree.tsx
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "files"
 msgstr "файли"
 
@@ -1826,6 +1878,7 @@ msgstr "Наприклад: бібліотека з фази 3 не пройшл
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseDetailPanel.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PhaseOverviewTab.tsx
 msgid "forecast"
 msgstr "прогноз"
@@ -1841,6 +1894,10 @@ msgstr "прогноз і реальність"
 #: src/pages/planning/RevisionReview.tsx
 msgid "From phase diagnosis"
 msgstr "З діагностики фази"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "git ignores this plan's dir: it stays on this computer"
+msgstr "git ігнорує теку цього плану: він лишається на цьому комп'ютері"
 
 #: src/pages/Routines.tsx
 msgid "global"
@@ -1905,16 +1962,13 @@ msgid "happened"
 msgstr "сталося"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "held"
 msgstr "справдилась"
 
 #: src/pages/plans/DecisionTable.tsx
 msgid "hide {id}"
 msgstr "сховати {id}"
-
-#: src/pages/plans/PhaseStateBlock.tsx
-msgid "hide ↑"
-msgstr "згорнути ↑"
 
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "high — implementation"
@@ -1970,6 +2024,10 @@ msgstr "Реалізація"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "in a failure"
 msgstr "невдачею"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "in main"
+msgstr "у main"
 
 #: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
@@ -2040,6 +2098,10 @@ msgstr "Її коміти буде втрачено."
 msgid "its forecast"
 msgstr "його прогнозу"
 
+#: src/pages/planning/StageReview.tsx
+msgid "its phases start once the PR is merged"
+msgstr "його фази стартують, щойно PR змерджено"
+
 #: src/pages/PlanningMode.tsx
 msgid "keep the plan card"
 msgstr "лишити картку плану"
@@ -2051,6 +2113,16 @@ msgstr "залишає гілку запуску"
 #: src/pages/Board.tsx
 msgid "label: any"
 msgstr "мітка: будь-яка"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgctxt "criteria filter chip: the [LAND] class"
+msgid "land"
+msgstr "злиття"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgctxt "criteria group heading: the [LAND] class"
+msgid "land"
+msgstr "злиття"
 
 #: src/pages/plans/OrphanBranches.tsx
 #: src/pages/plans/phasePipelineModel.ts
@@ -2118,6 +2190,7 @@ msgstr "пов’язана сесія"
 msgid "linked to this plan by the daemon"
 msgstr "прив’язано до цього плану демоном"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/TerminalBadge.tsx
 msgid "live"
 msgstr "наживо"
@@ -2131,6 +2204,10 @@ msgstr "завантажуємо критерії…"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "loading…"
 msgstr "завантаження…"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "local"
+msgstr "локальний"
 
 #: src/pages/plans/graderInputs.ts
 msgid "Look first"
@@ -2150,6 +2227,7 @@ msgid "low — mechanical work"
 msgstr "low — механічна робота"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "major miss"
 msgstr "великий промах"
 
@@ -2157,6 +2235,7 @@ msgstr "великий промах"
 msgid "Make each check yourself, then tick it here."
 msgstr "Виконайте кожну перевірку самі, потім позначте її тут."
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "manual"
 msgstr "вручну"
@@ -2210,9 +2289,18 @@ msgstr "Позначити виконаним"
 msgid "mark expensive"
 msgstr "позначити дорогим"
 
+#: src/pages/plans/criteriaModel.ts
+msgid "marked"
+msgstr "позначено"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Marked done by you"
 msgstr "Ви позначили виконаним"
+
+#. placeholder {0}: state.tickedInRun
+#: src/pages/plans/criteriaModel.ts
+msgid "marked in run #{0}"
+msgstr "позначено у запуску #{0}"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Marked merged by you"
@@ -2222,6 +2310,11 @@ msgstr "Ви позначили змердженим"
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "max — no ceiling"
 msgstr "max — без стелі"
+
+#. placeholder {0}: fmtAgo(files.measuredAt)
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "measured {0}"
+msgstr "виміряно {0}"
 
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
@@ -2282,6 +2375,10 @@ msgstr "бракує"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "mode"
 msgstr "режим"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "model"
+msgstr "модель"
 
 #: src/pages/Playbooks.tsx
 msgid "model {model}"
@@ -2489,7 +2586,7 @@ msgstr "цей план не виконувала жодна сесія"
 
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "no summary of the work written — the executor left neither a <0>## Completion Report</0> nor an <1>## Execution record</1> section in this phase doc"
-msgstr "підсумок роботи не написано — виконавець не лишив у документі фази ні розділу <0>## Completion Report</0>, ні <1>## Execution record</1>"
+msgstr "підсумок роботи не написано — виконавець не лишив ані <0>## Completion Report</0>, ані <1>## Execution record</1> у цьому документі фази"
 
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "no summary written for this phase"
@@ -2523,6 +2620,10 @@ msgstr "ходів ще немає"
 msgid "nobody (it shipped)"
 msgstr "ніхто (воно вийшло)"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "none"
+msgstr "немає"
+
 #: src/pages/plans/phasePipelineModel.ts
 msgid "not applicable"
 msgstr "не застосовується"
@@ -2554,6 +2655,10 @@ msgstr "не здано"
 #: src/pages/plans/TerminalBadge.tsx
 msgid "not live"
 msgstr "не наживо"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "not measured"
+msgstr "не виміряно"
 
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "not opened yet"
@@ -2593,6 +2698,10 @@ msgstr "Не розпочато"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Not started yet"
 msgstr "Ще не почато"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "not touched yet"
+msgstr "ще не чіпали"
 
 #: src/pages/plans/DecisionTable.tsx
 msgid "not verified"
@@ -2640,6 +2749,7 @@ msgid "off"
 msgstr "вимк."
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "off plan"
 msgstr "поза планом"
 
@@ -2656,6 +2766,7 @@ msgid "on"
 msgstr "увімк."
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "on plan"
 msgstr "за планом"
 
@@ -2666,6 +2777,10 @@ msgstr "закрити може лише людина — ви відмічає�
 #: src/pages/plans/PhaseNextAction.tsx
 msgid "Only answer"
 msgstr "Лише відповісти"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "only on this computer — its phases run from here until you open its PR"
+msgstr "лише на цьому комп'ютері — його фази запускаються звідси, доки ви не відкриєте його PR"
 
 #: src/pages/plans/LandingStatus.tsx
 #: src/pages/plans/ReviewFindings.tsx
@@ -2722,6 +2837,10 @@ msgstr "відкрити фазу"
 msgid "open plan details"
 msgstr "відкрити деталі плану"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "Open plan PR"
+msgstr "Відкрити PR плану"
+
 #: src/pages/PlanningMode.tsx
 msgid "open Plans →"
 msgstr "відкрити Плани →"
@@ -2748,6 +2867,14 @@ msgstr "відкрити останній запуск →"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "open the live run →"
 msgstr "відкрити запуск наживо →"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "open the plan's PR"
+msgstr "відкрити PR плану"
+
+#: src/pages/planning/StageReview.tsx
+msgid "Open the plan's PR into main"
+msgstr "Відкрити PR плану в main"
 
 #: src/pages/plans/PhaseCard.tsx
 msgid "open the question →"
@@ -2800,6 +2927,8 @@ msgid "other sessions"
 msgstr "інші сесії"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "outcome"
 msgstr "результат"
 
@@ -3024,6 +3153,18 @@ msgstr "файли плану"
 msgid "plan is not active"
 msgstr "план не активний"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan PR failed: {error}"
+msgstr "PR плану не вдався: {error}"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan PR open"
+msgstr "PR плану відкрито"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan PR open · #{prNumber}"
+msgstr "PR плану відкрито · #{prNumber}"
+
 #: src/pages/PlanningMode.tsx
 msgid "Plan ready"
 msgstr "План готовий"
@@ -3211,6 +3352,10 @@ msgstr "Запушити + відкрити {changeShort}"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Push and open a {0}"
 msgstr "Запушити й відкрити {0}"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "push the plan to its own branch and open its PR into the default branch"
+msgstr "надіслати план у власну гілку й відкрити його PR в основну гілку"
 
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "push the run branch {runBranch} and open a {changeShort}"
@@ -3477,6 +3622,10 @@ msgstr "повторити"
 msgid "Retry"
 msgstr "Повторити"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "Retry plan PR"
+msgstr "Повторити PR плану"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "Retry run"
 msgstr "Повторити запуск"
@@ -3628,6 +3777,10 @@ msgstr "Рутини"
 #: src/pages/Routines.tsx
 msgid "routines…"
 msgstr "рутини…"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "run"
+msgstr "запуск"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Run"
@@ -3893,6 +4046,7 @@ msgid "since {0}"
 msgstr "з {0}"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "size"
 msgstr "розмір"
 
@@ -4092,6 +4246,10 @@ msgstr "назва кроку"
 msgid "Steps"
 msgstr "Кроки"
 
+#: src/pages/plans/PhaseDocTab.tsx
+msgid "still empty…"
+msgstr "ще порожньо…"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "stop"
 msgstr "зупинити"
@@ -4280,6 +4438,10 @@ msgstr "контролер реалізує фази сам, без диспет
 #: src/pages/plans/phaseStateCopy.ts
 msgid "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
 msgstr "критерії, які агент не може закрити, стають [MANUAL] — ви закриваєте їх вручну; решта роботи зливається як завжди"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "the default branch holds this plan"
+msgstr "основна гілка вже містить цей план"
 
 #: src/pages/plans/forecastStoryModel.ts
 msgid "The diff was not measured, so we can't say which areas it touched."
@@ -4565,6 +4727,10 @@ msgstr "перевіряльник не дійшов висновку (сере�
 msgid "the verifier could not conclude; accepted without a verdict on {date} — {reason}"
 msgstr "перевірка не дала висновку; прийнято без висновку {date} — {reason}"
 
+#: src/pages/plans/criteriaModel.ts
+msgid "the verifier has not run yet"
+msgstr "верифікатор ще не запускався"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "the whole plan is running{agentPart} (mode: {mode})"
 msgstr "виконується весь план{agentPart} (режим: {mode})"
@@ -4629,6 +4795,10 @@ msgstr "У цієї фази ще немає гілки запуску — сп�
 msgid "this phase has no sessions of its own — showing the whole plan; click to narrow anyway"
 msgstr "у цієї фази немає власних сесій — показано весь план; клікніть, щоб усе ж звузити"
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "this phase has not run yet"
+msgstr "ця фаза ще не запускалася"
+
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "This phase was not run by the daemon — there is no branch to land. Tick the criterion by hand after the merge."
 msgstr "Фаза не запускалась демоном — гілки для посадки немає. Познач критерій вручну після злиття."
@@ -4688,6 +4858,10 @@ msgstr "відмітити цей критерій у документі"
 msgid "Timeout (s)"
 msgstr "Тайм-аут (с)"
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "tokens"
+msgstr "токени"
+
 #: src/pages/PlanningMode.tsx
 msgid "Transform your idea into a plan"
 msgstr "Перетворіть ідею на план"
@@ -4724,6 +4898,10 @@ msgstr "не покрито"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "under 30 min"
 msgstr "менш як 30 хв"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "under review on {prBranch}"
+msgstr "на рев'ю в {prBranch}"
 
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "unexpected"
@@ -5048,6 +5226,10 @@ msgstr "Так, архівувати {amnestyMatched}"
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "Yes, write the plan"
 msgstr "Так, записати план"
+
+#: src/pages/plans/criteriaModel.ts
+msgid "you mark it"
+msgstr "позначаєте ви"
 
 #: src/pages/plans/usePhaseDecisionAnswer.ts
 msgid "your answer, in your own words (required)"

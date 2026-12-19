@@ -22,12 +22,16 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
@@ -148,7 +152,50 @@ func (h *Handler) getPlanning(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, err := planningSvc.WizardSnapshot(id)
-	writeJSON(w, st, err)
+	if err != nil {
+		writeJSON(w, st, err)
+		return
+	}
+	writeJSON(w, wizardStatusDTO{WizardStatus: st, PlanPROffer: h.planPROffer(r.Context(), st)}, nil)
+}
+
+// wizardStatusDTO is the wizard's snapshot plus the plan PR offer of its third
+// stop (plan_pr.go): true when SWARMERY_PLAN_BRANCH_MODE is on and the plan
+// under review is a specs/ plan git does not ignore, still local, in a
+// repository with an origin. Absent otherwise, so the stop shows no checkbox.
+type wizardStatusDTO struct {
+	planning.WizardStatus
+	PlanPROffer bool `json:"planPrOffer,omitempty"`
+}
+
+// planPROffer reports whether the wizard's stop may offer to open the plan's
+// PR: only at the third stage's review, for a specs/ plan that can be sent.
+func (h *Handler) planPROffer(ctx context.Context, st planning.WizardStatus) bool {
+	if !planstate.BranchMode() || st.Status != planning.StatusAwaitingReview ||
+		st.Stage != string(planning.StagePhases) || st.PlanDir == nil {
+		return false
+	}
+	home, id, ok := specsPlanOfDir(*st.PlanDir)
+	if !ok || !planstate.HasOrigin(ctx, home) {
+		return false
+	}
+	info, err := planstate.Resolve(ctx, home, id, planstate.Deps{DB: h.DB})
+	return err == nil && !info.Ignored && info.State == planstate.Local
+}
+
+// specsPlanOfDir resolves a plan dir <repo>/specs/<id> to its plans home and
+// id; ok=false for any other dir.
+func specsPlanOfDir(dir string) (planhome.Home, string, bool) {
+	dir = filepath.Clean(dir)
+	id := filepath.Base(dir)
+	if _, _, ok := planhome.ParseDirName(id); !ok || filepath.Base(filepath.Dir(dir)) != "specs" {
+		return planhome.Home{}, "", false
+	}
+	home, err := planhome.Resolve(filepath.Dir(filepath.Dir(dir)))
+	if err != nil || filepath.Clean(home.SpecsDir) != filepath.Dir(dir) {
+		return planhome.Home{}, "", false
+	}
+	return home, id, true
 }
 
 // POST /api/projects/{id}/planning {idea, model?} → 202 {sessionUuid}.
@@ -463,20 +510,53 @@ func (h *Handler) proceedPlanning(w http.ResponseWriter, r *http.Request) {
 // {status:"done"} when the approved stage was the last one (no planner turn).
 // requireLocalOrigin. 404 no wizard; 409 not awaiting_review, or the resume
 // cannot start (same matrix as proceed).
+//
+// An optional body {"openPr": bool}: with SWARMERY_PLAN_BRANCH_MODE on and the
+// last stage approved, true sends the approved specs/ plan for review
+// (planPROpener) once the wizard is done. The answer then carries planPr — its
+// state, branch and PR, or the error. A failed PR does not undo the approval:
+// the wizard stays done, the plan local, and POST /api/epics/{taskId}/plan-pr
+// retries. With the setting off the flag is ignored.
 func (h *Handler) approvePlanningStage(w http.ResponseWriter, r *http.Request) {
 	id, svc, ok := wizardProject(w, r)
 	if !ok {
 		return
 	}
-	text, uuid, err := svc.ApproveStage(id)
+	var body struct {
+		OpenPR bool `json:"openPr"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		writeClientErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	a, err := svc.ApproveStageWith(id)
 	if writeWizardErr(w, err) {
 		return
 	}
-	if text == "" {
-		writeJSON(w, map[string]string{"status": planning.StatusDone}, nil)
+	if a.Done {
+		out := map[string]any{"status": planning.StatusDone}
+		if body.OpenPR && planstate.BranchMode() {
+			if home, planID, ok := specsPlanOfDir(a.PlanDir); ok {
+				info, err := h.openPlanPR(r.Context(), home, planID, h.taskOfPlanDir(a.PlanDir))
+				if err != nil {
+					log.Printf("planning: wizard uuid=%s: the plan PR of %s failed: %v", a.SessionUUID, planID, err)
+				}
+				out["planPr"] = planPRFromInfo(info, err)
+			}
+		}
+		writeJSON(w, out, nil)
 		return
 	}
-	h.spawnWizardResume(w, svc, uuid, text, planning.StatusProceeding)
+	h.spawnWizardResume(w, svc, a.SessionUUID, a.Text, planning.StatusProceeding)
+}
+
+// taskOfPlanDir is the indexed task whose plan dir is dir (0 when the scanner
+// has not filed it yet).
+func (h *Handler) taskOfPlanDir(dir string) int64 {
+	var id int64
+	_ = h.DB.QueryRow(`SELECT task_id FROM task_artifacts WHERE kind = 'plan' AND path = ? ORDER BY task_id DESC LIMIT 1`,
+		filepath.Clean(dir)).Scan(&id)
+	return id
 }
 
 // POST /api/projects/{id}/planning/stage/return {remark} → 202

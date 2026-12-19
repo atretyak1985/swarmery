@@ -54,13 +54,15 @@ The landing columns (`landing_state`, `pr_url`, `pr_number`, `pr_provider`,
 `pr_status`, `pr_checked_at`, `landed_at`, `landing_error`) are owned by the
 daemon (migration 0103). They survive plan re-scans and phase-doc renames.
 
-## The Review tab and its three buttons
+## The Runs tab and the Criteria tab's landing buttons
 
-Open a plan, select a phase that has run, and choose the **Review** tab. It
+Open a plan, select a phase that has run, and choose the **Runs** tab. It
 shows the run branch's commits, files and diff against the commit the run
-started from, the verification verdict, the landing status (CI, review and
-state chips, plus **Refresh**), and three buttons. Every label comes from the
-API's `terms`: "Pull Request"/"PR" on GitHub, "Merge Request"/"MR" on GitLab.
+started from, the verification verdict, and the landing status (CI, review
+and state chips, plus **Refresh**). The three landing buttons sit next to the
+open `[LAND]` criterion on the **Criteria** tab instead. Every label comes
+from the API's `terms`: "Pull Request"/"PR" on GitHub, "Merge Request"/"MR" on
+GitLab.
 
 | Button | Request | Enabled when | Does |
 |---|---|---|---|
@@ -227,7 +229,7 @@ the remedies are the Run button's. The note stays in the doc either way.
 | Status | `code` | When | Remedy |
 |---|---|---|---|
 | 404 | — | unknown phase | Reload the plan. |
-| 409 | `no-change-request` | the phase has no open or merged PR/MR | Open one from the Review tab first. |
+| 409 | `no-change-request` | the phase has no open or merged PR/MR | Open one from the Criteria tab's `[LAND]` criterion first. |
 | 422 | `not-authenticated` | the host rejected the credentials (the project is marked expired) | Log in as the hint says, then Refresh. |
 | 422 | `binary-missing` | `gh`/`glab`/`git` is missing | Install it and restart the daemon. |
 | 422 | `no-remote` | the phase's repo has no `origin` | Add one. |

@@ -131,6 +131,15 @@ const (
 	// route refuses by construction (it derives the name, it cannot be told one).
 	codeBranchLivePhase = "branch-live-phase"
 
+	// codePlanUnmerged (SWARMERY_PLAN_BRANCH_MODE on): the phase's plan is under
+	// review on its plan/<id> branch and not in the default branch yet
+	// (planstate.PROpen), so a run would build on a plan the default branch
+	// does not have. Both run surfaces answer it, before the service is asked;
+	// the body names the `branch` and, once known, the `prUrl` / `prNumber`.
+	// The fix is merging the plan's PR. A local plan runs by borrowing, as
+	// before.
+	codePlanUnmerged = "plan-unmerged"
+
 	// codePlanRunning is codePhaseRunning's mirror, on the PHASE surface: a
 	// whole-plan run is already driving these docs. The pair is what makes the
 	// plan↔phase exclusion independent of which button the operator presses first.

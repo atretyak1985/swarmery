@@ -160,8 +160,8 @@ describe('PhasePanel', () => {
     const band = screen.getByRole('heading', { level: 3 }).parentElement?.parentElement as HTMLElement;
     expect(band.className).toContain('border-b');
     // The phase's own band (D-15): page colour, and sticky to the top of its OWN
-    // scrolling island — the plan above it (the condensed PlanBar) is a separate,
-    // non-scrolling island, so this band needs no parent band height to chain to.
+    // scrolling island — the plan's header is hidden on a phase page, so this
+    // band needs no parent band height to chain to.
     expect(band.className).toContain('bg-bg');
     expect(band.className).toContain('desk:sticky');
     expect(band.className).toContain('desk:top-0');

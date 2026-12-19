@@ -152,12 +152,9 @@ export function PhaseDetailPanel({
   const next = epic.phases[at + 1];
   const [busyLine, setBusyLine] = useState<number | null>(null);
   const [toggleErr, setToggleErr] = useState<string | null>(null);
-  const [checksOpen, setChecksOpen] = useState(false);
-  const [runsOpen, setRunsOpen] = useState(false);
-  // The header's runs count opens the list it counts: the Runs tab, where the
-  // state block carries the run list, unfolded and scrolled into view.
+  // The header's runs count opens the list it counts: the Runs tab, scrolled
+  // to its run table.
   const openRuns = (): void => {
-    setRunsOpen(true);
     onTab('runs');
     requestAnimationFrame(() => {
       document.getElementById('phase-runs')?.scrollIntoView({ block: 'nearest' });
@@ -374,10 +371,6 @@ export function PhaseDetailPanel({
         sessions={sessions}
         now={now}
         terms={terms}
-        checksOpen={checksOpen}
-        onChecksOpenChange={setChecksOpen}
-        runsOpen={runsOpen}
-        onRunsOpenChange={setRunsOpen}
         onRun={onRetry}
         runDisabled={runDisabled}
         onDocChanged={onDocChanged}
@@ -415,9 +408,10 @@ export function PhaseDetailPanel({
           doc={doc}
           editable={editable}
           onSaved={onDocChanged}
+          onTab={onTab}
         />
       ) : tab === 'runs' ? (
-        <PhaseRunsTab />
+        <PhaseRunsTab taskId={epic.taskId} phase={phase} sessions={sessions} now={now} terms={terms} onDocChanged={onDocChanged} />
       ) : tab === 'forecast' ? (
         <PhaseForecastTab taskId={epic.taskId} phase={phase} doc={doc} reportsPending={epic.reportsOmitted === true} />
       ) : tab === 'criteria' ? (
@@ -431,10 +425,7 @@ export function PhaseDetailPanel({
           onToggle={toggle}
           restored={restored}
           terms={terms}
-          onOpenRuns={() => {
-            setChecksOpen(true);
-            onTab('runs');
-          }}
+          onOpenRuns={() => onTab('runs')}
           onDocChanged={onDocChanged}
           onDocPatched={(content) => {
             setDoc(content);

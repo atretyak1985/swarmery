@@ -8,6 +8,10 @@
 // A fragment selected in the open file can be quoted into the remark, so the
 // operator points at the text instead of retelling it. A file can also be
 // fixed by hand (the pane's Edit view) — the server allows that only here.
+//
+// With the daemon's plan branch mode on, the last stop of a plan kept in the
+// project's specs/ also offers to open the plan's PR into the default branch
+// (on by default); the approve call carries the choice as {openPr}.
 
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -30,11 +34,15 @@ import {
 export function StageReview({
   projectId,
   stage,
+  offerPr = false,
   onDecided,
   onError,
 }: {
   projectId: number;
   stage: WizardStage;
+  /** The wizard's status offers the plan PR (PlanningStatus.planPrOffer); shown
+   * on the last stage only. */
+  offerPr?: boolean;
   /** A decision went through; `status` is the wizard's next status. */
   onDecided: (status: string) => void;
   /** A decision failed (a 409 when the wizard moved): show it and refetch. */
@@ -45,6 +53,7 @@ export function StageReview({
   const [remark, setRemark] = useState('');
   const [caretAt, setCaretAt] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [openPr, setOpenPr] = useState(true);
 
   // The listing is read once here, before the view mounts (so the previous
   // stage's open tab never flashes up), and handed to the view's first list()
@@ -110,6 +119,7 @@ export function StageReview({
 
   const n = stageNumber(stage);
   const last = n === WIZARD_STAGES.length;
+  const prOffered = last && offerPr;
   const canReturn = !busy && remark.trim() !== '';
 
   return (
@@ -152,11 +162,26 @@ export function StageReview({
 
       <div className="rounded-xl border border-line bg-surface px-4 py-3">
         <StageRemark value={remark} onChange={setRemark} disabled={busy} caretAt={caretAt} />
+        {prOffered && (
+          <label className="mt-2 flex items-center gap-2 text-[12.5px] text-ink-2">
+            <input
+              type="checkbox"
+              checked={openPr}
+              disabled={busy}
+              onChange={(e) => setOpenPr(e.target.checked)}
+              className="accent-green"
+            />
+            <Trans>Open the plan's PR into main</Trans>
+            <span className="font-mono text-[10.5px] text-ink-faint">
+              <Trans>its phases start once the PR is merged</Trans>
+            </span>
+          </label>
+        )}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={busy}
-            onClick={() => decide(() => approvePlanningStage(projectId))}
+            onClick={() => decide(() => approvePlanningStage(projectId, prOffered ? { openPr } : undefined))}
             className="rounded-lg border border-green/45 bg-green/12 px-3.5 py-1.5 text-[12.5px] font-semibold text-green transition-colors hover:bg-green/20 disabled:opacity-50"
           >
             <Trans>Approve stage</Trans>
