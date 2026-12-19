@@ -20,11 +20,14 @@ import type {
   PhaseBlocker,
   PhaseDiagnosis,
   PhaseForecast,
+  PhaseFiles,
   PhaseLanding,
   PhaseLandRequest,
   PhaseLandResponse,
   OrphanLandResponse,
   PhaseReview,
+  PhaseState,
+  PhaseStateBlocker,
   PhaseSurprise,
   PlanDoc,
   Playbook,
@@ -425,6 +428,72 @@ export const mockSessions: Session[] = [
       costUsd: null,
       controllable: true,
     },
+  },
+  // Mockup harness (plan 001 phase 8): the "Plans in specs" fixture's three
+  // runs — tests-first, then implement (continued), then the live run the
+  // Overview tab's pipeline strip points at.
+  {
+    modelLast: null,
+    modelChanged: false,
+    modelFellBack: false,
+    id: 9200,
+    projectId: 3,
+    projectSlug: 'swarmery',
+    projectName: 'Swarmery',
+    sessionUuid: 'mock-run-specs-a',
+    model: 'claude-sonnet-5',
+    gitBranch: 'swarm/phase-13',
+    cwd: '/Users/user/work/swarmery',
+    status: 'completed',
+    startedAt: iso(90 * MIN),
+    endedAt: iso(84 * MIN),
+    title: 'Tests first: renumber + mirror tests',
+    source: 'jsonl',
+    tokens: 58_000,
+    costUsd: 0.4,
+    planGroup: { taskId: 7012, title: 'Plans in specs', role: 'phase', phaseId: 13, phaseSeq: 13, phaseName: 'Перенесення планів у specs/' },
+  },
+  {
+    modelLast: null,
+    modelChanged: false,
+    modelFellBack: false,
+    id: 9201,
+    projectId: 3,
+    projectSlug: 'swarmery',
+    projectName: 'Swarmery',
+    sessionUuid: 'mock-run-specs-b',
+    model: 'claude-opus-5',
+    gitBranch: 'swarm/phase-13',
+    cwd: '/Users/user/work/swarmery',
+    status: 'completed',
+    startedAt: iso(83 * MIN),
+    endedAt: iso(74 * MIN),
+    title: 'Implement: renumber + mirror (continued)',
+    source: 'jsonl',
+    tokens: 121_000,
+    costUsd: 0.9,
+    planGroup: { taskId: 7012, title: 'Plans in specs', role: 'phase', phaseId: 13, phaseSeq: 13, phaseName: 'Перенесення планів у specs/' },
+  },
+  {
+    modelLast: null,
+    modelChanged: false,
+    modelFellBack: false,
+    id: 9202,
+    projectId: 3,
+    projectSlug: 'swarmery',
+    projectName: 'Swarmery',
+    sessionUuid: 'mock-run-specs-c',
+    model: 'claude-opus-5',
+    gitBranch: 'swarm/phase-13',
+    cwd: '/Users/user/work/swarmery',
+    status: 'active',
+    startedAt: iso(25 * MIN),
+    endedAt: null,
+    title: 'Implement: renumber + mirror (live)',
+    source: 'jsonl',
+    tokens: 94_000,
+    costUsd: 0.62,
+    planGroup: { taskId: 7012, title: 'Plans in specs', role: 'phase', phaseId: 13, phaseSeq: 13, phaseName: 'Перенесення планів у specs/' },
   },
 ];
 
@@ -1682,6 +1751,69 @@ const mockLanding = (over: Partial<PhaseLanding> = {}): PhaseLanding => ({
   ...over,
 });
 
+/** The mock's own read of a phase's blocker (mockup harness, plan 001 phase
+ *  8) — close enough to the daemon's internal/phasestate precedence for the
+ *  pipeline strip and state block to read true offline, but not a second
+ *  implementation of it: unresolved dependency, then a decision in the open,
+ *  then running, then the phase's own completion/landing state. */
+function mockPhaseBlocker(siblings: EpicPhase[], phase: EpicPhase): PhaseStateBlocker {
+  const unresolvedDep = phase.dependsOn.find((depId) => {
+    const dep = siblings.find((p) => p.id === depId);
+    return dep === undefined || dep.completionState !== 'complete';
+  });
+  if (unresolvedDep !== undefined) {
+    const deps = phase.dependsOn.map((depId) => {
+      const dep = siblings.find((p) => p.id === depId);
+      return dep === undefined
+        ? { seq: depId, name: '' }
+        : { seq: dep.seq, name: dep.name, phaseId: dep.id };
+    });
+    return { code: 'deps', params: { deps } };
+  }
+  if (phase.guardDecision != null) {
+    return {
+      code: 'decision-open',
+      params: {
+        decisionId: phase.guardDecision.decisionId,
+        source: phase.guardDecision.source,
+        trigger: phase.guardDecision.trigger,
+        question: phase.guardDecision.question,
+      },
+    };
+  }
+  if (phase.runState === 'running') return { code: 'running' };
+  if (phase.completionState === 'complete') {
+    if (phase.landing.state === 'merged') return { code: 'already-landed' };
+    if (phase.landing.state === 'pr_open') return { code: 'pr-open', params: { prUrl: phase.landing.prUrl } };
+    return { code: 'not-pushed' };
+  }
+  if (phase.manualOpen > 0 && phase.checkboxesDone + phase.manualOpen + phase.landOpen >= phase.checkboxesTotal) {
+    return { code: 'manual-open' };
+  }
+  return { code: 'not-started' };
+}
+
+/** `…/phases/{id}/files` rows keyed `taskId:phaseId` (mockup harness): only
+ *  the fixture phase this plan calls out (phase 13 — 7 files, its prior
+ *  forecast's own number) carries real rows; every other phase stays
+ *  "never measured" the same as before this harness touched the mock. */
+const mockPhaseFiles: Record<string, PhaseFiles> = {
+  '7012:13': {
+    files: [
+      { path: 'internal/wsingest/specs.go', added: 42, removed: 6 },
+      { path: 'internal/planstate/renumber.go', added: 118, removed: 0 },
+      { path: 'internal/planstate/mirror.go', added: 64, removed: 3 },
+      { path: 'internal/api/epics.go', added: 21, removed: 2 },
+      { path: 'web/src/pages/plans/PhaseDocTab.tsx', added: 18, removed: 4 },
+      { path: 'web/src/mock/data.ts', added: 140, removed: 2 },
+      { path: 'specs/044-spec-driven-planning/README.md', added: 9, removed: 1 },
+    ],
+    measuredAt: iso(20 * MIN),
+    live: false,
+    reason: '',
+  },
+};
+
 // fusion phase 10: one demo epic for project 3 (swarmery) with a diamond
 // dependency shape (1 → 2,3 → 4) so the phase timeline + rollup render offline.
 const mockEpicPhase = (
@@ -2098,6 +2230,114 @@ const mockEpics: Epic[] = [
         endedAt: iso(9 * 24 * 60 * MIN - 55),
       },
     ],
+  },
+  // Mockup harness (plan 001 phase 8): a plan comparable to specs/001's own
+  // mockup/tab-*.png — phase 13 carries the mockup's numbers verbatim (runs,
+  // criteria split, forecast, one workaround hit) so a screenshot of its
+  // Overview tab is a fair side-by-side against the mockup's. Phases 11/12
+  // are its two landed dependencies; 14 is what phase 13 unblocks.
+  {
+    taskId: 7012,
+    externalId: '2026-12-10-plans-in-specs',
+    projectId: 3,
+    projectSlug: 'swarmery',
+    title: 'Plans in specs',
+    status: 'active',
+    startedAt: iso(2 * 60 * MIN),
+    planDir: '/ws/plan-specs',
+    hasSummary: false,
+    hasSpec: false,
+    spec: null,
+    planRun: null,
+    phases: [
+      mockEpicPhase(11, 11, 'Інвентаризація застарілих планів', [], 3, 3, {
+        runState: 'done',
+        runSessionUuid: 'mock-run-specs-inv',
+        runStartedAt: iso(24 * 60 * MIN),
+        runEndedAt: iso(24 * 60 * MIN - 18 * MIN),
+        runOutcome: 'completed',
+        runCheckboxesBefore: 0,
+        landing: mockLanding({ state: 'merged', landedAt: iso(23 * 60 * MIN) }),
+      }),
+      mockEpicPhase(12, 12, 'Міграція найсвіжішого плану', [11], 5, 5, {
+        runState: 'done',
+        runSessionUuid: 'mock-run-specs-mig',
+        runStartedAt: iso(20 * 60 * MIN),
+        runEndedAt: iso(20 * 60 * MIN - 30 * MIN),
+        runOutcome: 'completed',
+        runCheckboxesBefore: 0,
+        landing: mockLanding({ state: 'merged', landedAt: iso(19 * 60 * MIN) }),
+      }),
+      {
+        ...mockEpicPhase(13, 13, 'Перенесення планів у specs/', [11, 12], 5, 9, {
+          runState: 'running',
+          runSessionUuid: 'mock-run-specs-c',
+          runStartedAt: iso(25 * MIN),
+          runOutcome: 'partial',
+          runCheckboxesBefore: 0,
+        }),
+        forecasts: [
+          {
+            kind: 'prior',
+            writtenAt: iso(95 * MIN),
+            areas: [
+              'internal/wsingest',
+              'internal/planstate',
+              'internal/api',
+              'web/pages/plans',
+              'web/mock',
+              'docs',
+            ],
+            files: [
+              'internal/wsingest/specs.go',
+              'internal/planstate/renumber.go',
+              'internal/planstate/mirror.go',
+              'internal/api/epics.go',
+              'web/src/pages/plans/PhaseDocTab.tsx',
+              'web/src/mock/data.ts',
+              'specs/044-spec-driven-planning/README.md',
+            ],
+            sizeBand: 'XL',
+            durationBand: '>4h',
+            outcome: 'partial',
+            risks: [
+              'the renumber step collides with a plan number already taken on an unmerged branch',
+              'the old workspace/plans/{YYYY}/… tree has readers this plan does not know about',
+              'phase docs with a `## Completion Report` already filled must not be rewritten',
+            ],
+            confidence: 0.5,
+            postHoc: false,
+            postHocReason: '',
+            docHash: 'e5f6a7b8',
+          },
+        ],
+        forecastLints: [],
+        surprise: null,
+        workaroundHits: [
+          {
+            id: 9001,
+            sessionUuid: 'mock-run-specs-c',
+            turnSeq: 37,
+            turnAt: iso(10 * MIN),
+            agentName: '',
+            word: 'skip',
+            sentence:
+              'I will skip the pixel-diff against the mockup for now, since specs/001-phase-page-redesign/mockup/ is not in this checkout.',
+            before: 'The design source the doc names is specs/001-phase-page-redesign/mockup/.',
+            after: 'The rest of the harness — the card primitive, the fixture, the screenshot script — still works without it.',
+          },
+        ],
+        workaroundTotal: 1,
+        manualOpen: 1,
+        landOpen: 1,
+      } as EpicPhase,
+      mockEpicPhase(14, 14, 'Повернути планувальник до нумерації specs/', [13], 0, 4, {
+        runState: 'idle',
+      }),
+    ],
+    rollup: { done: 13, total: 21, pct: 62, incompletePhases: 2 },
+    cardExternalId: null,
+    linkedSessions: [],
   },
 ];
 
@@ -3084,6 +3324,57 @@ export const mockApi = {
       .map((e) => ({ ...e, phases: e.phases.map((p) => ({ ...p })) }));
   },
 
+  /** GET …/phases/{phaseId}/state (mockup harness, plan 001 phase 8): the
+   *  mock used to answer 502 (no route at all), so the Overview tab's
+   *  pipeline strip never rendered offline. Derived from the same EpicPhase
+   *  fields the real daemon's phasestate package reads, close enough for the
+   *  pipeline strip and the state block to read true — not a reimplementation
+   *  of its blocker precedence, which stays server-side. */
+  async phaseState(taskId: number, phaseId: number): Promise<PhaseState> {
+    await delay(80);
+    const epic = mockEpics.find((e) => e.taskId === taskId);
+    const phase = epic?.phases.find((p) => p.id === phaseId);
+    if (epic === undefined || phase === undefined) {
+      throw new Error(`mock: phase ${String(phaseId)} of task ${String(taskId)} not found`);
+    }
+    const latestReview = (phase.reviews ?? [])[0];
+    return {
+      blocker: mockPhaseBlocker(epic.phases, phase),
+      next: null,
+      others: [],
+      story: {
+        runOutcome: phase.runOutcome,
+        criteriaBefore: phase.runCheckboxesBefore,
+        criteriaAfter: phase.checkboxesDone,
+        criteriaTotal: phase.checkboxesTotal,
+        agentMessage: null,
+        guardBlocks: 0,
+        runs: phase.runState === 'idle' ? 0 : 1,
+      },
+      checks: {
+        verifyVerdict: phase.verifyVerdict ?? '',
+        verifyDetail: phase.verifyDetail ?? '',
+        reviewVerdict: latestReview?.verdict ?? '',
+        reviewFindings: 0,
+      },
+    };
+  },
+
+  /** GET …/phases/{phaseId}/files — the fixture's one phase with real numbers
+   *  (phase 13: 7 files, matching its prior forecast); every other mock phase
+   *  answers "never measured", same as before this harness. */
+  async phaseFiles(taskId: number, phaseId: number): Promise<PhaseFiles> {
+    await delay(70);
+    return (
+      mockPhaseFiles[`${String(taskId)}:${String(phaseId)}`] ?? {
+        files: null,
+        measuredAt: '',
+        live: false,
+        reason: '',
+      }
+    );
+  },
+
   // --- landing Phase 5: project code host, phase review, land ---
   /** GET /api/projects/{id}/vcs. The swarmery project (3) is signed in; every
    *  other project demos the sign-in banner's SSH + missing-token variant. */
@@ -3296,6 +3587,25 @@ export const mockApi = {
 
   async planDoc(taskId: number, path: string): Promise<PlanDoc> {
     await delay(60);
+    // Mockup harness (7012): phase 13's own 9 criteria — 7 auto (2 of them
+    // red, their tests not written yet), 1 `[MANUAL]`, 1 `[LAND]` — the exact
+    // split the doc asks the fixture to carry.
+    if (taskId === 7012 && path === 'phase-13.md') {
+      return {
+        path,
+        content:
+          '# Phase 13 — Перенесення планів у specs/\n\n## Acceptance criteria\n\n' +
+          '- [x] застарілі плани проінвентаризовано і пронумеровано\n' +
+          '- [x] найсвіжіший план перенесено в `specs/NNN-<slug>/`\n' +
+          '- [x] `README.md` несе рядок `**Started:** … · **Status:** active`\n' +
+          '- [x] послідовність фаз зберігається в таблиці README\n' +
+          '- [x] `swarmery plan-check` не бачить конфліктів номерів\n' +
+          '- [ ] `go test ./internal/planstate/...` green — `TestRenumber_SkipsTakenNumbers` red\n' +
+          '- [ ] `npm run build` green — `docOutline.test.ts` red on the moved path\n' +
+          '- [ ] [MANUAL] оператор звіряє перенесений план з оригіналом на диску\n' +
+          '- [ ] [LAND] phase PR merged into main\n',
+      };
+    }
     // Complete plan (7011): docs exercise the plan rail's Summary tab
     // derivation — all boxes ticked + a `## Execution record` section.
     if (taskId === 7011) {

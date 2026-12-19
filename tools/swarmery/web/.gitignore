@@ -1,3 +1,7 @@
 # Compiled Lingui catalogs — `npm run i18n:compile` regenerates them from the
 # committed .po files (build, test and dev run it first).
 src/locales/**/*.mjs
+
+# scripts/phase-page-shots.mjs output — local comparison against the mockup,
+# never committed.
+.shots/

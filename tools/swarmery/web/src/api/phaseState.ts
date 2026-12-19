@@ -14,8 +14,10 @@
 
 import { t } from '@lingui/core/macro';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MOCK } from '../api';
 import { apiFetch } from '../lib/dashboardSession';
 import { useLiveUpdates } from '../lib/ws';
+import { mockApi } from '../mock/data';
 import type { PhaseSkipDependents, PhaseSkipRef, PhaseState, PhaseStateDep } from './types';
 
 /** Thrown on a non-2xx close: the server's `error` + `code`, and whatever
@@ -49,6 +51,7 @@ function isPhaseState(v: unknown): v is PhaseState {
 /** GET /api/epics/{taskId}/phases/{phaseId}/state. Throws Error on a non-2xx
  *  (404 unknown phase) or an OK body that is not a PhaseState. */
 export async function fetchPhaseState(taskId: number, phaseId: number): Promise<PhaseState> {
+  if (MOCK) return mockApi.phaseState(taskId, phaseId);
   const path = `/api/epics/${String(taskId)}/phases/${String(phaseId)}/state`;
   const res = await apiFetch(path);
   if (!res.ok) {
