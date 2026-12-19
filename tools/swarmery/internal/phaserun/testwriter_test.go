@@ -475,3 +475,117 @@ func TestTestWriterBrief_SectionsOnly(t *testing.T) {
 		}
 	}
 }
+
+// hollowSkip is the check's answer for a commit whose tests carry a skip marker.
+func hollowSkip() tddcheck.Verdict {
+	return tddcheck.Fail(tddcheck.ClassHistory, tddcheck.CheckHollow,
+		"hollow/skip: pkg/widget_test.go:4 skips or focuses a test in the run's first commit, so that test never failed for the right reason")
+}
+
+func (h *twHarness) commitsAboveBase(t *testing.T) int {
+	t.Helper()
+	return len(strings.Fields(runGit(t, h.worktree, "rev-list", h.base+"..HEAD")))
+}
+
+// A commit the check rejects is not the operator's question yet: the daemon
+// discards it, tells the test-writer why, and the second attempt's commit is the
+// run's first — the executor starts and nothing is handed over.
+func TestTestWriter_RejectedCommit_RetriesWithTheReason(t *testing.T) {
+	h := newTWHarness(t, "strict", TDDOn, commitTests)
+	h.tdd.verdicts = []tddcheck.Verdict{hollowSkip(), redAtCommit(), tddcheck.Passed()}
+	h.start(t)
+
+	calls := h.writer.calls()
+	if len(calls) != 2 {
+		t.Fatalf("the test-writer ran %d times, want 2 (one rejected, one accepted)", len(calls))
+	}
+	if strings.Contains(calls[0].Prompt, testWriterRetryLead) {
+		t.Errorf("the first attempt's prompt already carries a rejection:\n%s", calls[0].Prompt)
+	}
+	if !strings.Contains(calls[1].Prompt, testWriterRetryLead) || !strings.Contains(calls[1].Prompt, "hollow/skip: pkg/widget_test.go:4") {
+		t.Errorf("the second attempt's prompt does not say why the first was rejected:\n%s", calls[1].Prompt)
+	}
+	if n := h.commitsAboveBase(t); n != 1 {
+		t.Errorf("the branch holds %d commits above its base, want 1: the rejected commit must be gone", n)
+	}
+	state, commit, reason := h.testWriterRow(t)
+	if state != TestWriterDone || commit == "" || reason != "" {
+		t.Errorf("test-writer row = (%q, %q, %q), want done with a commit and no reason", state, commit, reason)
+	}
+	if h.exec.specCount() == 0 {
+		t.Error("the executor did not run after the accepted attempt")
+	}
+	if got := h.handoverCauses(t); len(got) != 0 {
+		t.Errorf("handover causes = %v, want none", got)
+	}
+}
+
+// Attempts are bounded: a commit rejected every time goes to the operator once,
+// with the last reason and the number of attempts.
+func TestTestWriter_RejectedEveryTime_HandsOverAfterTheLastAttempt(t *testing.T) {
+	h := newTWHarness(t, "strict", TDDOn, commitTests)
+	h.tdd.verdicts = []tddcheck.Verdict{hollowSkip()}
+	h.start(t)
+
+	if n := len(h.writer.calls()); n != testWriterMaxAttempts {
+		t.Fatalf("the test-writer ran %d times, want %d", n, testWriterMaxAttempts)
+	}
+	if n := h.exec.specCount(); n != 0 {
+		t.Fatalf("the executor ran %d times, want never", n)
+	}
+	state, _, reason := h.testWriterRow(t)
+	if state != TestWriterFailed || !strings.Contains(reason, "hollow/skip") || !strings.Contains(reason, "3 attempts") {
+		t.Errorf("test-writer row = (%q, %q), want failed with the reason and the attempt count", state, reason)
+	}
+	if got := h.handoverCauses(t); len(got) != 1 || got[0] != HandoverTestWriter {
+		t.Errorf("handover causes = %v, want [%s]", got, HandoverTestWriter)
+	}
+}
+
+// A test-writer that says it could not write meaningful tests is not asked again:
+// that is a statement about the criteria, which only the operator can change.
+func TestTestWriter_TestsNotWritten_IsNotRetried(t *testing.T) {
+	h := newTWHarness(t, "strict", TDDOn, nil)
+	h.writer.outputs = []string{"I looked.\nTESTS NOT WRITTEN: the criteria name no observable behaviour"}
+	h.start(t)
+
+	if n := len(h.writer.calls()); n != 1 {
+		t.Fatalf("the test-writer ran %d times, want 1", n)
+	}
+	if state, _, reason := h.testWriterRow(t); state != TestWriterFailed || !strings.Contains(reason, "TESTS NOT WRITTEN") {
+		t.Errorf("test-writer row = (%q, %q), want failed quoting what it said", state, reason)
+	}
+}
+
+// Files a rejected attempt left behind do not reach the next one: its untracked
+// test files go with its commit.
+func TestTestWriter_Retry_StartsFromACleanWorktree(t *testing.T) {
+	attempt := 0
+	h := newTWHarness(t, "strict", TDDOn, func(t *testing.T, wt string) {
+		attempt++
+		if attempt == 1 {
+			writeFile(t, wt, "pkg/stray_test.go", "package pkg\n")
+			return
+		}
+		if _, err := os.Stat(filepath.Join(wt, "pkg/stray_test.go")); err == nil {
+			t.Errorf("the second attempt still sees the first attempt's uncommitted pkg/stray_test.go")
+		}
+		commitTests(t, wt)
+	})
+	h.start(t)
+	if state, _, reason := h.testWriterRow(t); state != TestWriterDone {
+		t.Fatalf("test-writer row = (%q, %q), want done on the second attempt", state, reason)
+	}
+}
+
+// The prompt of a later attempt, and of a relaunched run's first one, names the
+// rejection; a first attempt with nothing before it carries none.
+func TestTestWriterPrompt_Rejection(t *testing.T) {
+	if p := testWriterPrompt("Phase 1", "BRIEF", 7777, ""); strings.Contains(p, testWriterRetryLead) {
+		t.Errorf("a prompt with no rejection carries the lead:\n%s", p)
+	}
+	p := testWriterPrompt("Phase 1", "BRIEF", 7777, "the suites pass at the commit")
+	if !strings.Contains(p, testWriterRetryLead) || !strings.Contains(p, "the suites pass at the commit") {
+		t.Errorf("the prompt does not carry the rejection:\n%s", p)
+	}
+}
