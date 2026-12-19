@@ -2798,6 +2798,10 @@ export type PhaseRunBranchError = Error & {
   /** `deps-unmerged` only: the diverged, unmerged run branches the phase
    *  depends on — the UI offers to open a change request for each. */
   branches?: string[] | undefined;
+  /** `plan-uncommitted` only: the plan directory and its files git does not
+   *  track, both relative to the repository root. */
+  planDir?: string | undefined;
+  files?: string[] | undefined;
   /** `manual-only` / `not-yet-earliest`: what the operator does next — already
    *  appended to `message`, kept apart for a caller that lays it out itself. */
   hint?: string | undefined;
@@ -2848,6 +2852,8 @@ function runConflictError(
     commitsAhead?: number;
     base?: string;
     branches?: string[];
+    planDir?: string;
+    files?: string[];
     /** `manual-only` / `not-yet-earliest`: the next step, in the operator's words. */
     hint?: string;
   },
@@ -2865,6 +2871,10 @@ function runConflictError(
     err.branch = body.branch;
     err.commitsAhead = body.commitsAhead;
     err.base = body.base;
+  }
+  if (body.code === 'plan-uncommitted') {
+    err.planDir = body.planDir;
+    err.files = Array.isArray(body.files) ? body.files : [];
   }
   if (body.code === 'deps-unmerged') {
     err.branches = Array.isArray(body.branches) ? body.branches : [];
@@ -3067,6 +3077,8 @@ export async function runEpicPlan(
       branch?: string;
       commitsAhead?: number;
       base?: string;
+      planDir?: string;
+      files?: string[];
     };
     throw runConflictError(body, t`plan run failed (${{ status: res.status }})`);
   }

@@ -475,6 +475,12 @@ func (s *Service) StartWith(taskID int64, agent, mode string, opts StartOptions)
 			return "", err
 		}
 	}
+	// A plan in the repository that git does not fully track cannot be read by
+	// the runs it starts (uncommitted.go). Refused in every mode: an orchestrated
+	// run starts phase runs, and they are the ones that go without the files.
+	if planRel, files := untrackedPlanFiles(s.Git, info.ProjectPath, info.PlanDir); len(files) > 0 {
+		return "", &PlanUncommittedError{PlanDir: planRel, Files: files}
+	}
 	// Account quota: the last admission verdict before the slot. A fresh reading
 	// below the floor is refused as itself (*runcore.LowQuotaError — the API
 	// renders 429 with the reset time); unknown headroom admits. Nothing is

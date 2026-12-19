@@ -113,6 +113,11 @@ msgstr "{0, plural, one {# dirty} few {# dirty} many {# dirty} other {# dirty}}"
 msgid "{0, plural, one {# evidence citation} few {# evidence citations} many {# evidence citations} other {# evidence citations}}"
 msgstr "{0, plural, one {# evidence citation} few {# evidence citations} many {# evidence citations} other {# evidence citations}}"
 
+#. placeholder {0}: files.length
+#: src/components/PlanUncommittedModal.tsx
+msgid "{0, plural, one {# file} few {# files} many {# files} other {# files}}"
+msgstr "{0, plural, one {# file} few {# files} many {# files} other {# files}}"
+
 #. placeholder {0}: tree.procs
 #: src/components/ProcTreeChip.tsx
 msgid "{0, plural, one {# proc} few {# procs} many {# procs} other {# procs}}"
@@ -456,6 +461,10 @@ msgstr "<0>{branch}</0> has <1>{commitsText}</1> that <2>{base}</2> does not hav
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "<0>{branch}</0> has <1>{commitsText}</1> that could not be measured against a base branch. Starting a new run would reuse that branch name, so the daemon refused rather than destroy them."
 msgstr "<0>{branch}</0> has <1>{commitsText}</1> that could not be measured against a base branch. Starting a new run would reuse that branch name, so the daemon refused rather than destroy them."
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "<0>{planDir}</0> holds <1>{filesText}</1> git does not track. A phase run works in a worktree of committed files, so it would not see them and would stop to ask you. Commit the plan, then start it again."
+msgstr "<0>{planDir}</0> holds <1>{filesText}</1> git does not track. A phase run works in a worktree of committed files, so it would not see them and would stop to ask you. Commit the plan, then start it again."
 
 #: src/components/AccountReadyBanner.tsx
 msgid "<0>{project}</0> runs as <1>{account}</1> — connected and CLI-ready."
@@ -859,6 +868,10 @@ msgstr "analysing…"
 #: src/components/CommandPalette.tsx
 msgid "Analytics"
 msgstr "Analytics"
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "and {hidden} more"
+msgstr "and {hidden} more"
 
 #: src/lib/swarm.tsx
 msgid "Another session holds a claim on the same file: {list}"
@@ -1342,6 +1355,7 @@ msgid "close"
 msgstr "close"
 
 #: src/components/PlanBranchDirtyModal.tsx
+#: src/components/PlanUncommittedModal.tsx
 #: src/components/VcsSignInDialog.tsx
 #: src/terminal/BackgroundTerminals.tsx
 #: src/terminal/TerminalDock.tsx
@@ -1429,6 +1443,14 @@ msgstr "color mode"
 #: src/workspace/NewTaskModal.tsx
 msgid "column"
 msgstr "column"
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "commit the plan"
+msgstr "commit the plan"
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "Committed — start again"
+msgstr "Committed — start again"
 
 #: src/pages/Settings.tsx
 msgid "Compact rows"
@@ -2480,6 +2502,10 @@ msgstr "How strictly the daemon checks each phase. off — no extra checks; stan
 #: src/pages/Settings.tsx
 msgid "How the run pool shares this machine: what is promised, what is really in use, who holds it, and the settings that size it."
 msgstr "How the run pool shares this machine: what is promised, what is really in use, who holds it, and the settings that size it."
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "I cannot start a plan that is not committed"
+msgstr "I cannot start a plan that is not committed"
 
 #: src/components/PermissionPresets.tsx
 msgid "I understand — apply"
@@ -4292,6 +4318,7 @@ msgid "run log"
 msgstr "run log"
 
 #: src/components/PlanBranchDirtyModal.tsx
+#: src/components/PlanUncommittedModal.tsx
 msgid "run not started"
 msgstr "run not started"
 
@@ -5044,6 +5071,10 @@ msgstr "the janitor is disabled by SWARMERY_WTJANITOR — the history below is h
 #: src/lib/docFigures.tsx
 msgid "The nine dispatcher admission gates in order"
 msgstr "The nine dispatcher admission gates in order"
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "The plan is not committed"
+msgstr "The plan is not committed"
 
 #: src/workspace/task/RunConfig.tsx
 msgid "The playbook sets the stages and the permission mode the run spawns under. <0>model</0> overrides the model the playbook would use. <1>agent</1> is orthogonal to both: it prefixes every stage's prompt with that persona, it does not replace the stages."

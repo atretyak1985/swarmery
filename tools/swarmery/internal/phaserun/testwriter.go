@@ -24,7 +24,9 @@ package phaserun
 // check then runs unchanged, with this commit as its red commit. Failure — no
 // commit, a write outside the globs, suites that pass at the commit, a check that
 // could not run — hands the phase to the operator with cause `test-writer` and
-// the executor never starts.
+// the executor never starts. A commit the daemon rejected is first the
+// test-writer's to rewrite: the attempt is discarded and a new session is told
+// why, up to testWriterMaxAttempts sessions a run.
 
 import (
 	"context"
@@ -38,6 +40,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/settings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
@@ -176,10 +179,27 @@ func buildTestWriterBrief(doc string, spec []wsingest.SpecCriterion, suites []td
 	return b.String()
 }
 
+// testWriterMaxAttempts bounds the stage's sessions in one run: the first, and a
+// rewrite after each commit the daemon rejected. A stage still rejected after
+// that many is not converging, and each attempt is a whole session.
+const testWriterMaxAttempts = 3
+
+// testWriterRetryLead opens the part of the prompt that names a rejection.
+const testWriterRetryLead = "YOUR PREVIOUS ATTEMPT WAS REJECTED."
+
 // testWriterPrompt is the stage's whole prompt: the role, the daemon-API rule,
-// the phase's title and the brief.
-func testWriterPrompt(title, brief string, daemonPort int) string {
-	return testWriterRole + "\n\n" + verify.DaemonAPINotice(daemonPort) + "\n\nPHASE: " + title + "\n\n" + brief
+// the phase's title and the brief — and, after a rejected attempt (rejection is
+// the daemon's reason), what was wrong with it. The rejection names files, lines
+// and rules, never the implementation plan the brief withholds.
+func testWriterPrompt(title, brief string, daemonPort int, rejection string) string {
+	p := testWriterRole + "\n\n" + verify.DaemonAPINotice(daemonPort) + "\n\nPHASE: " + title + "\n\n" + brief
+	if rejection = strings.TrimSpace(rejection); rejection != "" {
+		p += "\n" + testWriterRetryLead + " The daemon checked the commit of the previous test-writer session for this phase and refused it: " +
+			clipRunes(flatten(rejection), 600) + "\n" +
+			"That commit is gone and the worktree is back at its start: nothing of the previous attempt is on disk. " +
+			"Write the tests again so that this exact rejection cannot repeat, keep every rule above, and commit once.\n"
+	}
+	return p
 }
 
 // testWriterGitRules are the git commands the stage needs: read its own state,
@@ -273,17 +293,93 @@ func (s *Service) testWriterStage(ctx context.Context, phaseID int64, info phase
 		}
 		s.notify(info.WorkspaceTaskID)
 	}()
-	out.SessionUUID = s.UUID()
-	s.parkTestWriter(phaseID, out.SessionUUID)
-	return s.runTestWriter(ctx, phaseID, info, acq, model, effort, out.SessionUUID)
+	// A commit the daemon rejects is the test-writer's to rewrite, not the
+	// operator's to answer: the attempt is discarded and the next session is told
+	// why, up to testWriterMaxAttempts. What a rewrite cannot change — a session
+	// that never ran or timed out, a check that could not run, a test-writer that
+	// says the criteria cannot be tested — goes to the operator at once.
+	rejection := info.TestWriterPrior
+	for attempt := 1; ; attempt++ {
+		out.SessionUUID = s.UUID()
+		s.parkTestWriter(phaseID, out.SessionUUID)
+		var retry bool
+		out, retry = s.runTestWriter(ctx, phaseID, info, acq, model, effort, out.SessionUUID, rejection)
+		if out.OK || !retry {
+			return out
+		}
+		if attempt >= testWriterMaxAttempts {
+			out.Reason = fmt.Sprintf("%s — still rejected after %d attempts", out.Reason, attempt)
+			return out
+		}
+		if ctx.Err() != nil {
+			return out
+		}
+		if err := s.discardTestWriterAttempt(acq, info.TestWriterSuites); err != nil {
+			log.Printf("warning: phaserun: phase=%d the rejected test-writer attempt could not be discarded, so it is not retried: %v", phaseID, err)
+			return out
+		}
+		log.Printf("phaserun: phase=%d test-writer attempt %d of %d rejected: %s — discarded, asking again", phaseID, attempt, testWriterMaxAttempts, out.Reason)
+		// The rejected session stays linked to the plan: its transcript is why the
+		// next one was told what it was told.
+		runcore.LinkSession(s.DB, Engine, info.WorkspaceTaskID, out.SessionUUID)
+		rejection = out.Reason
+		out = testWriterOutcome{}
+	}
 }
 
-// runTestWriter is the stage's body: spawn, audit the worktree, check the commit.
-func (s *Service) runTestWriter(parent context.Context, phaseID int64, info phaseInfo, acq worktree.Acquired, model, effort, uuid string) testWriterOutcome {
-	out := testWriterOutcome{SessionUUID: uuid}
-	fail := func(format string, args ...any) testWriterOutcome {
+// discardTestWriterAttempt puts the worktree back at the run's start point after
+// a rejected attempt: its commits go, and so do the untracked test files it left.
+// Only files the suites' globs match are removed — what the stage may write.
+// Anything else still dirty afterwards is an error, and the stage is not retried
+// over it.
+func (s *Service) discardTestWriterAttempt(acq worktree.Acquired, suites []tddcheck.Suite) error {
+	g := s.reviewGit()
+	base := strings.TrimSpace(acq.StartPoint)
+	if base == "" || acq.Path == "" {
+		return fmt.Errorf("the run recorded no start point")
+	}
+	if _, err := g.Run(acq.Path, "reset", "--hard", base); err != nil {
+		return fmt.Errorf("git reset to %s: %w", shortSHA(base), err)
+	}
+	status, err := g.Run(acq.Path, "-c", "core.quotepath=off", "status", "--porcelain=v1", "--untracked-files=all")
+	if err != nil {
+		return fmt.Errorf("git status: %w", err)
+	}
+	root, err := filepath.Abs(acq.Path)
+	if err != nil {
+		return err
+	}
+	for _, p := range ownPaths(porcelainPaths(withoutPlaced(status, worktree.ManagerPlacedPaths(acq.Path)))) {
+		abs := filepath.Join(root, filepath.FromSlash(p))
+		if len(outsideSuites(suites, []string{p})) > 0 || !strings.HasPrefix(abs, root+string(filepath.Separator)) {
+			return fmt.Errorf("%s is still changed after the reset and is not a test file", p)
+		}
+		if err := os.Remove(abs); err != nil {
+			return fmt.Errorf("remove %s: %w", p, err)
+		}
+	}
+	return nil
+}
+
+// testWriterGaveUp reports whether the session's last line is the role's
+// `TESTS NOT WRITTEN:` — its own statement that the criteria cannot be tested.
+func testWriterGaveUp(output string) bool {
+	return strings.HasPrefix(strings.ToUpper(lastLine(output)), "TESTS NOT WRITTEN")
+}
+
+// runTestWriter is one attempt of the stage: spawn, audit the worktree, check the
+// commit. rejection is why the previous attempt was refused ("" on the first).
+// retry reports that the failure is a commit a new session could write better.
+func (s *Service) runTestWriter(parent context.Context, phaseID int64, info phaseInfo, acq worktree.Acquired, model, effort, uuid, rejection string) (out testWriterOutcome, retry bool) {
+	out = testWriterOutcome{SessionUUID: uuid}
+	fail := func(format string, args ...any) (testWriterOutcome, bool) {
 		out.OK, out.Reason = false, fmt.Sprintf(format, args...)
-		return out
+		return out, false
+	}
+	// reject is a failure of what the session committed or left behind.
+	reject := func(format string, args ...any) (testWriterOutcome, bool) {
+		out.OK, out.Reason = false, fmt.Sprintf(format, args...)
+		return out, true
 	}
 	suites := info.TestWriterSuites
 	if s.TestWriter == nil {
@@ -305,7 +401,7 @@ func (s *Service) runTestWriter(parent context.Context, phaseID int64, info phas
 			spec = wsingest.ParseSpecCriteria(string(b))
 		}
 	}
-	prompt := testWriterPrompt(info.Name, buildTestWriterBrief(doc, spec, suites), s.DaemonPort)
+	prompt := testWriterPrompt(info.Name, buildTestWriterBrief(doc, spec, suites), s.DaemonPort, rejection)
 	resolution := claudeacct.Resolve(info.ProjectPath)
 	timeout := testWriterTimeout()
 	log.Printf("phaserun: phase=%d test-writer starting session=%s worktree=%q timeout=%s", phaseID, uuid, acq.Path, timeout)
@@ -356,9 +452,12 @@ func (s *Service) runTestWriter(parent context.Context, phaseID int64, info phas
 		if last := lastLine(run.Output); last != "" {
 			why += " (it said: " + clipRunes(flatten(last), 200) + ")"
 		}
-		return fail("%s", why)
+		if testWriterGaveUp(run.Output) {
+			return fail("%s", why)
+		}
+		return reject("%s", why)
 	case len(commits) > 1:
-		return fail("the test-writer made %d commits; the stage commits exactly once", len(commits))
+		return reject("the test-writer made %d commits; the stage commits exactly once", len(commits))
 	}
 	out.Commit = commits[0]
 
@@ -373,34 +472,38 @@ func (s *Service) runTestWriter(parent context.Context, phaseID int64, info phas
 	files := ownPaths(strings.Split(committed, "\n"))
 	dirty := ownPaths(porcelainPaths(withoutPlaced(status, worktree.ManagerPlacedPaths(acq.Path))))
 	if outside := outsideSuites(suites, append(append([]string{}, files...), dirty...)); len(outside) > 0 {
-		return fail("the test-writer wrote outside the suites' test globs: %s", strings.Join(outside, ", "))
+		return reject("the test-writer wrote outside the suites' test globs: %s", strings.Join(outside, ", "))
 	}
 	if docTouched {
-		return fail("the test-writer edited the phase document")
+		return reject("the test-writer edited the phase document")
 	}
 	if len(dirty) > 0 {
-		return fail("the test-writer left test files uncommitted: %s", strings.Join(dirty, ", "))
+		return reject("the test-writer left test files uncommitted: %s", strings.Join(dirty, ", "))
 	}
 	if len(files) == 0 {
-		return fail("the test-writer's commit %s holds no test files", shortSHA(out.Commit))
+		return reject("the test-writer's commit %s holds no test files", shortSHA(out.Commit))
 	}
 
-	if v, ok := s.testWriterRed(phaseID, info, base, out.Commit, suites); !ok {
+	if v, ok, rewritable := s.testWriterRed(phaseID, info, base, out.Commit, suites); !ok {
+		if rewritable {
+			return reject("%s", v)
+		}
 		return fail("%s", v)
 	}
 	out.OK = true
-	return out
+	return out, false
 }
 
 // testWriterRed checks the stage's commit with the deterministic test-first
 // runner, alone: base..commit. A healthy commit passes tests-only, red and the
 // hollow git half, and then FAILS green — the code is not written yet, so its
 // suites are red at the tip, which is the commit. Every other answer is the
-// reason the stage failed.
-func (s *Service) testWriterRed(phaseID int64, info phaseInfo, base, commit string, suites []tddcheck.Suite) (reason string, ok bool) {
+// reason the stage failed; rewritable says the commit itself was judged and found
+// wanting, as opposed to a check that could not run.
+func (s *Service) testWriterRed(phaseID int64, info phaseInfo, base, commit string, suites []tddcheck.Suite) (reason string, ok, rewritable bool) {
 	check := s.tddChecker()
 	if check == nil {
-		return "this daemon has no git boundary wired, so the test-writer's commit could not be checked", false
+		return "this daemon has no git boundary wired, so the test-writer's commit could not be checked", false, false
 	}
 	select {
 	case tddGate <- struct{}{}:
@@ -422,13 +525,13 @@ func (s *Service) testWriterRed(phaseID int64, info phaseInfo, base, commit stri
 	log.Printf("phaserun: phase=%d test-writer commit %s checked: %s %s/%s", phaseID, shortSHA(commit), v.Verdict, v.Class, v.Check)
 	switch {
 	case v.Verdict == tddcheck.VerdictFail && v.Check == tddcheck.CheckGreen:
-		return "", true
+		return "", true, false
 	case v.Verdict == tddcheck.VerdictFail && v.Check == tddcheck.CheckRed:
-		return "the suites pass at the test-writer's commit " + shortSHA(commit) + suiteSuffix(v.Suite) + ": its tests prove nothing", false
+		return "the suites pass at the test-writer's commit " + shortSHA(commit) + suiteSuffix(v.Suite) + ": its tests prove nothing", false, true
 	case v.Pass:
-		return "the suites pass at the test-writer's commit " + shortSHA(commit) + ": its tests prove nothing", false
+		return "the suites pass at the test-writer's commit " + shortSHA(commit) + ": its tests prove nothing", false, true
 	case v.Verdict == tddcheck.VerdictError:
-		return "the red check of the test-writer's commit could not run: " + strings.TrimSpace(v.Reason), false
+		return "the red check of the test-writer's commit could not run: " + strings.TrimSpace(v.Reason), false, false
 	}
 	why := fmt.Sprintf("the test-writer's commit %s failed the %s check", shortSHA(commit), v.Check)
 	if r := strings.TrimSpace(v.Reason); r != "" {
@@ -437,7 +540,7 @@ func (s *Service) testWriterRed(phaseID int64, info phaseInfo, base, commit stri
 	if len(v.Files) > 0 {
 		why += " (" + strings.Join(v.Files, ", ") + ")"
 	}
-	return why, false
+	return why, false, true
 }
 
 func suiteSuffix(suite string) string {
@@ -556,6 +659,17 @@ func (s *Service) finishTestWriter(phaseID int64, out testWriterOutcome) {
 		 WHERE id = ?`, state, out.Commit, out.Reason, s.ts(), phaseID); err != nil {
 		log.Printf("error: phaserun: phase=%d could not stamp the test-writer stage: %v", phaseID, err)
 	}
+}
+
+// failedTestWriterReason is the reason the phase's last stage failed, "" when it
+// did not fail or never ran.
+func (s *Service) failedTestWriterReason(phaseID int64) string {
+	var reason string
+	if err := s.DB.QueryRow(`SELECT testwriter_reason FROM epic_phases WHERE id = ? AND testwriter_state = ?`,
+		phaseID, TestWriterFailed).Scan(&reason); err != nil {
+		return ""
+	}
+	return reason
 }
 
 // clearTestWriter forgets the previous run's stage when a run starts a fresh

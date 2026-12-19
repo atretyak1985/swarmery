@@ -552,6 +552,10 @@ type phaseInfo struct {
 	// writes for and checks against. false for a run Start did not open.
 	TestWriter       bool
 	TestWriterSuites []tddcheck.Suite
+	// TestWriterPrior is why the previous run's stage failed ("" when it did not):
+	// a relaunched run's first test-writer session is told, so an operator's
+	// relaunch is not a blind reroll.
+	TestWriterPrior string
 	// DocModel is the RAW model the phase DOC declares (`**Model:** opus`,
 	// wsingest.ParseModel; epic_phases.doc_model, migration 0069) — rung 2 of the
 	// model ladder. "" when the doc declares nothing. Unvalidated on the way in:
@@ -1335,6 +1339,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// branch. A continued branch keeps its record — its first commit is still the
 	// stage's.
 	if ownTip == "" {
+		info.TestWriterPrior = s.failedTestWriterReason(phaseID)
 		s.clearTestWriter(phaseID)
 	}
 	if info.TDDMode == TDDOn || qres.Level == quality.Strict {

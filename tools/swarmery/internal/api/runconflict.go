@@ -156,6 +156,11 @@ const (
 	// **Covers:** line in a phase doc (or trimming the spec). Underscore, not
 	// hyphen — the spec (SC-5) froze this wire value before the code existed.
 	codeSpecUncovered = "spec_uncovered"
+	// codePlanUncommitted: the plan directory is in the repository and holds files
+	// git does not track, so the phase runs of the plan could not read them. The
+	// body names the directory (`planDir`) and the files (`files`), both relative
+	// to the repository root; the fix is committing the plan.
+	codePlanUncommitted = "plan-uncommitted"
 
 	// codeNoRunSlot: the daemon-wide run pool cannot admit this run — the session
 	// cap is reached, or the shared test-worker or memory pool has less free than

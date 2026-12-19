@@ -4226,6 +4226,8 @@ export type RunConflictCode =
   | 'doc-unreadable'
   | 'no-project-path'
   /** the project path is not a checkout and nothing the doc declares resolved to one */
+  /** the plan directory is in the repository and holds files git does not track */
+  | 'plan-uncommitted'
   | 'no-repo-root'
   /** the doc declares a real checkout outside the project that is not a registered project */
   | 'repo-outside-project'

@@ -36,7 +36,7 @@ Rules:
 - Write ONLY test files: every path you create or edit must match one of the suites' test globs listed below. Writing anything else — production code, fixtures outside the globs, the phase document — fails this stage, and the phase goes to the operator.
 - One behaviour per test, and every test names the spec criterion it proves: put its id (e.g. SC-3) in the test's name or in a comment directly above it. A test that proves no listed criterion does not belong here.
 - The tests must FAIL now, and for the right reason: the behaviour is missing, not a typo, a wrong import path or a test that cannot run. Referencing a function or type the criteria imply but the code does not have yet is the right reason; a syntax error is not.
-- No implementation: do not add the functions, types or files the code needs, not even stubs. Do not skip, focus or disable any test, and do not weaken an existing one.
+- No implementation: do not add the functions, types or files the code needs, not even stubs. Do not skip, focus or disable any test, and do not weaken an existing one. That includes a conditional skip: a test that guards a missing prerequisite (a toolchain, a binary, an env var) fails with a message, it never skips — any skip marker in your commit, whatever its condition, fails this stage.
 - Run the suites' commands (listed below) and SEE your tests fail before you commit.
 - Commit exactly once, with ` + "`git add <your test files>`" + ` and ` + "`git commit -m \"test: failing tests for <phase title>\"`" + `. Do not push, amend, rebase or reset.
 

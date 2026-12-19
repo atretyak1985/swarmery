@@ -37,7 +37,7 @@ export type PlanBranchDirty = {
   message: string;
 };
 
-function CommandRow({ cmd }: { cmd: string }): JSX.Element {
+export function CommandRow({ cmd }: { cmd: string }): JSX.Element {
   const { t } = useLingui();
   const [copied, setCopied] = useState(false);
   return (

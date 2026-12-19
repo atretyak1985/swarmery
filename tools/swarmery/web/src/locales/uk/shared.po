@@ -113,6 +113,11 @@ msgstr "{0, plural, one {# незакомічений} few {# незакоміч
 msgid "{0, plural, one {# evidence citation} few {# evidence citations} many {# evidence citations} other {# evidence citations}}"
 msgstr "{0, plural, one {# посилання на докази} few {# посилання на докази} many {# посилань на докази} other {# посилання на докази}}"
 
+#. placeholder {0}: files.length
+#: src/components/PlanUncommittedModal.tsx
+msgid "{0, plural, one {# file} few {# files} many {# files} other {# files}}"
+msgstr "{0, plural, one {# файл} few {# файли} many {# файлів} other {# файлу}}"
+
 #. placeholder {0}: tree.procs
 #: src/components/ProcTreeChip.tsx
 msgid "{0, plural, one {# proc} few {# procs} many {# procs} other {# procs}}"
@@ -456,6 +461,10 @@ msgstr "У <0>{branch}</0> є <1>{commitsText}</1>, яких немає в <2>{b
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "<0>{branch}</0> has <1>{commitsText}</1> that could not be measured against a base branch. Starting a new run would reuse that branch name, so the daemon refused rather than destroy them."
 msgstr "У <0>{branch}</0> є <1>{commitsText}</1>, які не вдалося порівняти з базовою гілкою. Новий запуск узяв би ту саму назву гілки, тому демон відмовився, щоб їх не знищити."
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "<0>{planDir}</0> holds <1>{filesText}</1> git does not track. A phase run works in a worktree of committed files, so it would not see them and would stop to ask you. Commit the plan, then start it again."
+msgstr "У <0>{planDir}</0> є <1>{filesText}</1>, яких git не відстежує. Запуск фази працює у worktree із закомічених файлів, тож не побачить їх і зупиниться з питанням до вас. Закомітьте план і запустіть його знову."
 
 #: src/components/AccountReadyBanner.tsx
 msgid "<0>{project}</0> runs as <1>{account}</1> — connected and CLI-ready."
@@ -859,6 +868,10 @@ msgstr "аналізуємо…"
 #: src/components/CommandPalette.tsx
 msgid "Analytics"
 msgstr "Аналітика"
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "and {hidden} more"
+msgstr "і ще {hidden}"
 
 #: src/lib/swarm.tsx
 msgid "Another session holds a claim on the same file: {list}"
@@ -1342,6 +1355,7 @@ msgid "close"
 msgstr "закрити"
 
 #: src/components/PlanBranchDirtyModal.tsx
+#: src/components/PlanUncommittedModal.tsx
 #: src/components/VcsSignInDialog.tsx
 #: src/terminal/BackgroundTerminals.tsx
 #: src/terminal/TerminalDock.tsx
@@ -1429,6 +1443,14 @@ msgstr "режим кольору"
 #: src/workspace/NewTaskModal.tsx
 msgid "column"
 msgstr "колонка"
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "commit the plan"
+msgstr "закомітьте план"
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "Committed — start again"
+msgstr "Закомічено — запустити знову"
 
 #: src/pages/Settings.tsx
 msgid "Compact rows"
@@ -2480,6 +2502,10 @@ msgstr "Наскільки суворо демон перевіряє кожну
 #: src/pages/Settings.tsx
 msgid "How the run pool shares this machine: what is promised, what is really in use, who holds it, and the settings that size it."
 msgstr "Як пул запусків ділить цю машину: що обіцяно, що справді використовується, хто це тримає, і налаштування, що задають його розмір."
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "I cannot start a plan that is not committed"
+msgstr "Не можу розпочати незакомічений план"
 
 #: src/components/PermissionPresets.tsx
 msgid "I understand — apply"
@@ -4292,6 +4318,7 @@ msgid "run log"
 msgstr "журнал запуску"
 
 #: src/components/PlanBranchDirtyModal.tsx
+#: src/components/PlanUncommittedModal.tsx
 msgid "run not started"
 msgstr "запуск не почато"
 
@@ -5044,6 +5071,10 @@ msgstr "прибиральник вимкнено через SWARMERY_WTJANITOR 
 #: src/lib/docFigures.tsx
 msgid "The nine dispatcher admission gates in order"
 msgstr "Дев’ять вхідних гейтів диспетчера по порядку"
+
+#: src/components/PlanUncommittedModal.tsx
+msgid "The plan is not committed"
+msgstr "План не закомічено"
 
 #: src/workspace/task/RunConfig.tsx
 msgid "The playbook sets the stages and the permission mode the run spawns under. <0>model</0> overrides the model the playbook would use. <1>agent</1> is orthogonal to both: it prefixes every stage's prompt with that persona, it does not replace the stages."

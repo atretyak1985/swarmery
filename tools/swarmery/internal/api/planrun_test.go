@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -663,5 +664,73 @@ func TestRunPhase_RepoOutsideProject_409(t *testing.T) {
 	}
 	if !strings.Contains(body.Error, "outside") {
 		t.Errorf("error = %q, want it to explain the refusal", body.Error)
+	}
+}
+
+// A plan inside the project's repository that git does not track is refused
+// before anything is stamped: 409 `plan-uncommitted` naming the directory and
+// the files; once the plan is committed the same request starts the run.
+func TestRunPlan_PlanUncommitted_409(t *testing.T) {
+	srv, db, taskID := planFixtureWithReadme(t)
+	var planDir string
+	if err := db.QueryRow(`SELECT path FROM task_artifacts WHERE task_id=? AND kind='plan'`,
+		taskID).Scan(&planDir); err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Dir(planDir)
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com",
+			"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	if _, err := db.Exec(`UPDATE projects SET path=? WHERE id=1`, repo); err != nil {
+		t.Fatal(err)
+	}
+	svc := attachPlanRunWt(t, db, &planrunStubRunner{}, true, &phaseWtStub{})
+	svc.Git = worktree.ExecGit{}
+
+	resp := postPlanRun(t, planRunURL(srv, taskID), `{"mode":"autopilot"}`)
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", resp.StatusCode)
+	}
+	var body struct {
+		Error   string   `json:"error"`
+		Code    string   `json:"code"`
+		PlanDir string   `json:"planDir"`
+		Files   []string `json:"files"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "plan-uncommitted" {
+		t.Errorf("code = %q, want plan-uncommitted", body.Code)
+	}
+	if body.PlanDir != filepath.Base(planDir) || len(body.Files) == 0 {
+		t.Errorf("planDir = %q files = %v, want %q and the plan's files", body.PlanDir, body.Files, filepath.Base(planDir))
+	}
+	for _, f := range body.Files {
+		if !strings.HasPrefix(f, filepath.Base(planDir)+"/") {
+			t.Errorf("file %q is not under the plan directory", f)
+		}
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM plan_runs`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Errorf("plan_runs rows = %d, want 0 after the refusal", n)
+	}
+
+	git("add", "-A")
+	git("commit", "-q", "-m", "plan")
+	resp = postPlanRun(t, planRunURL(srv, taskID), `{"mode":"autopilot"}`)
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("committed plan: status = %d, want 202", resp.StatusCode)
 	}
 }
