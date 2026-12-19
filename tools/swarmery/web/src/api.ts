@@ -68,6 +68,7 @@ import type {
   PermissionRequest,
   PermissionRequestStatus,
   PlanDoc,
+  PlanPR,
   PlanFileEntry,
   PlanFilesList,
   PlanRevision,
@@ -1769,9 +1770,9 @@ async function postPlanningStage(projectId: number, verb: 'approve' | 'return', 
  * review: 202 {status:"proceeding"} when the next stage starts, 200
  * {status:"done"} after the last one.
  */
-export function approvePlanningStage(projectId: number): Promise<{ status: string }> {
+export function approvePlanningStage(projectId: number, opts?: { openPr?: boolean }): Promise<{ status: string }> {
   if (MOCK) return Promise.resolve({ status: 'proceeding' });
-  return postPlanningStage(projectId, 'approve');
+  return postPlanningStage(projectId, 'approve', opts?.openPr === undefined ? undefined : { openPr: opts.openPr });
 }
 
 /** POST /api/projects/{id}/planning/stage/return {remark} — run the same stage
@@ -3133,6 +3134,20 @@ export async function cancelEpicPlanRun(taskId: number): Promise<{ status: strin
 export function fetchPlanDoc(taskId: number, path: string): Promise<PlanDoc> {
   if (MOCK) return mockApi.planDoc(taskId, path);
   return get(`/api/epics/${String(taskId)}/docs?path=${encodeURIComponent(path)}`);
+}
+
+/** POST /api/epics/{taskId}/plan-pr — send a local plan kept in specs/ for
+ * review: its branch is pushed and its PR opened (or the failed attempt
+ * retried). Resolves to the PR; a refusal or a failure throws with the
+ * daemon's message, the plan staying local. */
+export async function openPlanPR(taskId: number): Promise<PlanPR> {
+  if (MOCK) return { state: 'pr-open', branch: 'plan/mock', number: null, url: null, error: null };
+  const res = await apiFetch(`/api/epics/${String(taskId)}/plan-pr`, { method: 'POST' });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? t`opening the plan PR failed (${{ status: res.status }})`);
+  }
+  return ((await res.json()) as { planPr: PlanPR }).planPr;
 }
 
 /** GET /api/epics/{taskId}/files — the plan dir's files, for Files mode. */

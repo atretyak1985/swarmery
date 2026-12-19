@@ -1,6 +1,7 @@
 package wsingest
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -10,6 +11,8 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/taskmove"
 )
 
 // scanSpecs indexes the plans a project keeps in its own tree:
@@ -34,6 +37,7 @@ func (s *Scanner) scanSpecs(ws *workspace, wsIdx int, seen map[string]bool,
 	if specsDir == "" {
 		return nil, ""
 	}
+	dirs = s.planSources(ws.codePath, dirs, warn)
 	return s.indexSpecs(ws, wsIdx, dirs, now, warn), specsDir
 }
 
@@ -45,6 +49,9 @@ func (s *Scanner) scanSpecs(ws *workspace, wsIdx int, seen map[string]bool,
 func (s *Scanner) scanProjectSpecs(pr projectRow, wsRoot string, wsIdx int, seen map[string]bool,
 	now time.Time, warn func(string, ...any)) (*workspace, []taskCard, string) {
 	specsDir, dirs := specsPlanDirs(pr.path, "project "+pr.slug, seen, warn)
+	if specsDir != "" {
+		dirs = s.planSources(pr.path, dirs, warn)
+	}
 	if specsDir == "" || len(dirs) == 0 {
 		return nil, nil, specsDir
 	}
@@ -170,6 +177,7 @@ func (s *Scanner) indexSpecs(ws *workspace, wsIdx int, dirs []string,
 			continue
 		}
 		out = append(out, taskCard{taskID: taskID, card: c, wsIdx: wsIdx})
+		s.followPlanMove(taskID, dir, warn)
 		s.scanArtifacts(taskID, dir, warn)
 		s.scanPlanDir(taskID, dir, warn)
 	}
@@ -217,4 +225,140 @@ func parseSpecsCard(dir string) (card, bool) {
 		c.status = "paused"
 	}
 	return c, true
+}
+
+// planSourceTimeout bounds the git reads one project's plan sources cost.
+const planSourceTimeout = 30 * time.Second
+
+// planSources is where each plan of the checkout at codePath is read from.
+// With SWARMERY_PLAN_BRANCH_MODE off it is dirs as they are: the checkout's
+// specs/. With it on, each plan is read from the place its state names
+// (planstate.Info.Dir) — a merged plan from the mirror of the default branch,
+// whichever branch the checkout has checked out; a plan under review from its
+// plan branch's working copy; a local one from the checkout — and the plans
+// the checkout does not hold (merged by someone else and not pulled, or moved
+// to their plan branch) are added. A repository without an origin, or a git
+// read that fails, keeps dirs as they are.
+func (s *Scanner) planSources(codePath string, dirs []string, warn func(string, ...any)) []string {
+	if !planstate.BranchMode() {
+		return dirs
+	}
+	home, err := planhome.Resolve(codePath)
+	if err != nil || !planstate.HasOrigin(context.Background(), home) {
+		return dirs // no host to ask: every plan is local
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), planSourceTimeout)
+	defer cancel()
+	deps := planstate.Deps{DB: s.db}
+
+	ids := map[string]bool{}
+	for _, d := range dirs {
+		ids[filepath.Base(d)] = true
+	}
+	if mirror, err := planstate.EnsureMirror(ctx, home, deps); err != nil {
+		if !errors.Is(err, planstate.ErrNoDefaultBranch) {
+			warn("plans home %s: mirror: %v", home.RepoRoot, err)
+		}
+	} else {
+		for _, id := range planDirNames(filepath.Join(mirror, "specs")) {
+			ids[id] = true
+		}
+	}
+	for _, id := range s.openPlanPRIDs(home.RepoRoot) {
+		ids[id] = true
+	}
+	list := make([]string, 0, len(ids))
+	for id := range ids {
+		list = append(list, id)
+	}
+	sort.Strings(list)
+	infos, err := planstate.ResolveMany(ctx, home, list, deps)
+	if err != nil {
+		warn("plans home %s: plan states: %v", home.RepoRoot, err)
+		return dirs
+	}
+	out := make([]string, 0, len(list))
+	for _, id := range list {
+		dir := infos[id].Dir
+		if _, err := os.Stat(filepath.Join(dir, "README.md")); err != nil {
+			continue // not held here (a teammate's plan branch), or not a plan yet
+		}
+		out = append(out, dir)
+	}
+	return out
+}
+
+// planDirNames lists the NNN-slug plan dirs (with a README.md) under specs.
+func planDirNames(specs string) []string {
+	entries, err := os.ReadDir(specs)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		if _, _, ok := planhome.ParseDirName(e.Name()); !ok || !e.IsDir() {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(specs, e.Name(), "README.md")); err == nil {
+			out = append(out, e.Name())
+		}
+	}
+	return out
+}
+
+// openPlanPRIDs lists the plans of repo whose newest plan_prs row is open —
+// read from their plan branch's working copy, which the checkout no longer
+// holds.
+func (s *Scanner) openPlanPRIDs(repo string) []string {
+	rows, err := s.db.Query(`SELECT p.plan_id FROM plan_prs p
+		WHERE p.repo_root = ? AND p.state = 'open'
+		  AND p.id = (SELECT MAX(q.id) FROM plan_prs q WHERE q.repo_root = p.repo_root AND q.plan_id = p.plan_id)`, repo)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// followPlanMove moves what is stored about a specs plan to dir when the plan
+// is now read from somewhere else than its last scan read it from — the
+// checkout, its plan branch's working copy or the mirror (planSources). The
+// phase rows are keyed by their doc's path: without the move the scan would
+// file the plan's phases afresh and drop the old rows' runs, landings and
+// reviews. Only moves between specs/ dirs are followed, and only with
+// SWARMERY_PLAN_BRANCH_MODE on or out of a mirror (the setting was turned
+// off): with the setting off from the start nothing here runs.
+func (s *Scanner) followPlanMove(taskID int64, dir string, warn func(string, ...any)) {
+	var old string
+	if err := s.db.QueryRow(`SELECT path FROM task_artifacts WHERE task_id = ? AND kind = 'plan'`,
+		taskID).Scan(&old); err != nil || old == "" || old == dir {
+		return
+	}
+	if !planstate.BranchMode() && !planstate.UnderMirrors(old) {
+		return
+	}
+	if filepath.Base(filepath.Dir(old)) != "specs" || filepath.Base(filepath.Dir(dir)) != "specs" ||
+		filepath.Base(old) != filepath.Base(dir) {
+		return
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		warn("specs plan task#%d: move: %v", taskID, err)
+		return
+	}
+	if err := taskmove.RewritePaths(tx, old, dir, true); err != nil {
+		tx.Rollback() //nolint:errcheck // the warning below names the failure
+		warn("specs plan task#%d: move %s → %s: %v", taskID, old, dir, err)
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		warn("specs plan task#%d: move: %v", taskID, err)
+	}
 }

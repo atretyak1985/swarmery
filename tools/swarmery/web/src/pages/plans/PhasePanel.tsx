@@ -5,9 +5,9 @@
 // the body and every handler stay in PhaseDetailPanel, which owns the doc, the
 // checkbox writes and the runs. The way back is the breadcrumb and Escape.
 //
-// This band is `sticky top-0` of its OWN scrolling island, not chained to a plan
-// band above it (the plan, open at the same time, is the condensed PlanBar in a
-// separate, non-scrolling island) — so it needs no `--detail-parent-band-h`.
+// This band is `sticky top-0` of its OWN scrolling island, the only one on a
+// phase page (the plan's header is hidden there) — so it needs no
+// `--detail-parent-band-h`.
 
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, plural, t } from '@lingui/core/macro';

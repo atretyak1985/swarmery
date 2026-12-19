@@ -165,10 +165,25 @@ type Poller struct {
 	// AccessNeeds lists and resolves the external needs of access-error stops
 	// (access_needs.go). nil ⇒ the needs pass does not run.
 	AccessNeeds AccessNeeds
+	// PlanPRs follows the plan PRs (production: *planstate.Poller) at the end
+	// of every RunOnce, and is told when a phase's change request merged, so
+	// the mirror of the default branch moves with it. nil ⇒ neither.
+	PlanPRs PlanPRHook
 
 	// needLogged rate-limits a failing need's log line (needErr).
 	needLogMu  sync.Mutex
 	needLogged map[string]time.Time
+}
+
+// PlanPRHook is the plan-PR side of a tick (internal/planstate): its own
+// change requests, and the mirror a phase merge moves. An interface so this
+// package does not import planstate.
+type PlanPRHook interface {
+	// PollPlanPRs reads every open plan PR once (merged, closed, renumbered).
+	PollPlanPRs(ctx context.Context) (checked, changed int, err error)
+	// PhaseMerged is told the workspace task of a phase whose change request
+	// merged.
+	PhaseMerged(ctx context.Context, taskID int64)
 }
 
 // phaseRow is what one poll needs to know about a phase.
@@ -287,6 +302,16 @@ func (p *Poller) RunOnce(ctx context.Context) (checked, changed int, err error) 
 	changed += needsChanged
 	if err != nil {
 		return checked, changed, err
+	}
+	if p.PlanPRs != nil {
+		// A plan PR the host cannot answer is the plan's problem, not the
+		// tick's: logged, and the phase passes above already stand.
+		planChecked, planChanged, err := p.PlanPRs.PollPlanPRs(ctx)
+		checked += planChecked
+		changed += planChanged
+		if err != nil {
+			p.logf("landpoll: plan PRs: %v", err)
+		}
 	}
 	return checked, changed, nil
 }
@@ -586,6 +611,10 @@ func (p *Poller) store(r phaseRow, st repoprovider.ChangeStatus, now time.Time) 
 		res.state = StateMerged
 		p.tickLand(r)
 		p.cleanupMerged(r, false)
+		if p.PlanPRs != nil {
+			// The fetch inside carries its own network budget.
+			p.PlanPRs.PhaseMerged(context.Background(), r.taskID)
+		}
 	}
 	res.changed = merging || r.landingError.Valid || statusChanged(r.status, st)
 	if res.changed {

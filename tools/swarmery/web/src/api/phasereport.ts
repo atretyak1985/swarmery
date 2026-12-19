@@ -4,7 +4,7 @@
 
 import { t } from '@lingui/core/macro';
 import { MOCK } from '../api';
-import type { PhaseFindings, PhaseReopen, ReopenCaughtBy } from './types';
+import type { PhaseFiles, PhaseFindings, PhaseReopen, ReopenCaughtBy } from './types';
 import { apiFetch } from '../lib/dashboardSession';
 
 export interface PhaseRunsRow {
@@ -180,6 +180,16 @@ async function errorText(res: Response, fallback: string): Promise<string> {
     // not JSON — fall through
   }
   return `${fallback}: ${String(res.status)}`;
+}
+
+/** GET …/files — the files the phase's run actually changed (plan phase 5,
+ *  D-5), for the Forecast and actual tab's files row. */
+export async function fetchPhaseFiles(taskId: number, phaseId: number): Promise<PhaseFiles> {
+  if (MOCK) return { files: null, measuredAt: '', live: false, reason: '' };
+  const path = phasePath(taskId, phaseId, 'files');
+  const res = await apiFetch(path);
+  if (!res.ok) throw new Error(await errorText(res, `GET ${path}`));
+  return (await res.json()) as PhaseFiles;
 }
 
 /** GET /api/epics/{taskId}/phases/{phaseId}/findings — the doc's review rounds

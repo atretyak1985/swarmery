@@ -16,6 +16,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/api"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/credstore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider/landpoll"
@@ -66,7 +67,8 @@ func landpollBootLine(every time.Duration, on bool) string {
 // newLandPoller is the production poller: providers over the real process
 // boundary and the daemon's credential env, the phase's repo from runRoot (the
 // live phase-run service's RunRoot), the plan review a closing [LAND] tick
-// starts (the same service), and the api-side hooks.
+// starts (the same service), the api-side hooks, and the plan PR poller
+// (planstate; a no-op while SWARMERY_PLAN_BRANCH_MODE is off).
 func newLandPoller(db *sql.DB, runRoot func(phaseID int64) (string, error), review landpoll.PlanReviewHook, branches landpoll.RunBranches) *landpoll.Poller {
 	return &landpoll.Poller{
 		Branches: branches,
@@ -80,6 +82,18 @@ func newLandPoller(db *sql.DB, runRoot func(phaseID int64) (string, error), revi
 		Logf:          log.Printf,
 		PlanReview:    review,
 		AccessNeeds:   phaseAccessNeeds{db: db},
+		PlanPRs:       newPlanPRPoller(db),
+	}
+}
+
+// newPlanPRPoller is the production plan PR poller: the land flow's provider
+// detection, the api's plan_updated publisher, the daemon's data dir.
+func newPlanPRPoller(db *sql.DB) *planstate.Poller {
+	return &planstate.Poller{
+		DB:       db,
+		Provider: api.PlanPRProvider,
+		Publish:  api.PublishPlanUpdated,
+		Logf:     log.Printf,
 	}
 }
 

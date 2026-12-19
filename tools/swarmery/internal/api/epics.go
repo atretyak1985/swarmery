@@ -610,6 +610,14 @@ type epicDTO struct {
 	// two pages, and the chip is what makes that navigable instead of a coincidence
 	// of names.
 	CardExternalID *string `json:"cardExternalId"`
+	// PlanState is where a plan kept in specs/ stands with the code host —
+	// local | pr-open | merged (internal/planstate) — PlanIgnored whether git
+	// ignores it (it then stays local and is never offered a PR), and PlanPR its
+	// trip to review: branch, PR, the last failure. All three are absent with
+	// SWARMERY_PLAN_BRANCH_MODE off and on every plan not kept in specs/.
+	PlanState   *string    `json:"planState,omitempty"`
+	PlanIgnored *bool      `json:"planIgnored,omitempty"`
+	PlanPR      *planPRDTO `json:"planPr,omitempty"`
 	// ReportsOmitted is true when the request's reportsFor named other plans:
 	// every phase's completionReport is null here because it was left out, not
 	// because the phase has none. Clients must not read null as "no report".
@@ -905,6 +913,7 @@ func (h *epicsReq) listEpics(w http.ResponseWriter, r *http.Request) {
 		out[i].Status = planStatus(archived[i], out[i].Status, rollup.Done, rollup.Total,
 			rollup.IncompletePhases == 0)
 	}
+	h.attachPlanStates(r.Context(), out)
 	writeJSON(w, out, nil)
 }
 

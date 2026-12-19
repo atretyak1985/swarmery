@@ -201,6 +201,54 @@ func TestEffectiveVerifyBase_AMergedSideOffTheBaseLineKeepsStart(t *testing.T) {
 	}
 }
 
+// A phase whose dependency landed and lost its run branch, started from a
+// checkout that lacks what the remote's default branch holds: the daemon cuts
+// the run where it always did and names the ref the executor has to merge.
+func TestResolveBase_NamesTheDefaultBranchABaseLacks(t *testing.T) {
+	r, start := divergedStart(t)
+	r.run("checkout", "-q", "feature")
+
+	res, err := resolveBase(r.git, r.dir, []string{"swarm/phase-landed-and-deleted"})
+	if err != nil {
+		t.Fatalf("resolveBase: %v", err)
+	}
+	if res.CatchUp != "origin/main" {
+		t.Errorf("CatchUp = %q, want origin/main", res.CatchUp)
+	}
+	if res.StartRef != "" || res.BaseTip != start {
+		t.Errorf("StartRef = %q, BaseTip = %s; want the checkout's own tip %s — local commits are never dropped", res.StartRef, res.BaseTip, start)
+	}
+
+	// Once the checkout holds the default branch there is nothing to catch up with.
+	r.run("merge", "-q", "--no-edit", "origin/main")
+	if res, err = resolveBase(r.git, r.dir, []string{"swarm/phase-landed-and-deleted"}); err != nil || res.CatchUp != "" {
+		t.Errorf("after the merge: CatchUp = %q, err = %v; want none", res.CatchUp, err)
+	}
+}
+
+// No dependency, or one whose branch is still there to measure, asks for no
+// catch-up: the base is only suspect when a dependency's work can be nowhere
+// but on the remote.
+func TestResolveBase_NoCatchUpWithoutALandedDependency(t *testing.T) {
+	r, _ := divergedStart(t)
+	r.run("checkout", "-q", "feature")
+	if res, err := resolveBase(r.git, r.dir, nil); err != nil || res.CatchUp != "" {
+		t.Errorf("no dependencies: CatchUp = %q, err = %v; want none", res.CatchUp, err)
+	}
+}
+
+func TestCatchUpNote(t *testing.T) {
+	if got := CatchUpNote(""); got != "" {
+		t.Errorf("CatchUpNote(\"\") = %q, want nothing", got)
+	}
+	got := CatchUpNote("origin/main")
+	for _, want := range []string{"git fetch origin main", "git merge --no-edit origin/main", "PHASE BLOCKED"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("CatchUpNote lacks %q:\n%s", want, got)
+		}
+	}
+}
+
 func TestEffectiveVerifyBase_DegradesToStart(t *testing.T) {
 	s := &Service{Git: &stubGit{head: "tip0ffee"}}
 	if got := s.effectiveVerifyBase("/x", "start0ffee", "swarm/phase-1"); got != "start0ffee" {
