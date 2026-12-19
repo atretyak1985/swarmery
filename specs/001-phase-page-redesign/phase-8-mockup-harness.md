@@ -1,5 +1,5 @@
 # Phase 8 — Mockup in the repo, card primitive and a comparable mock phase
-Status: Pending
+Status: In progress
 **Covers:** SC-9
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 7 · **Estimate:** M
 **Verify:** normal
@@ -7,6 +7,8 @@ Status: Pending
 **TDD:** on
 **Effort:** medium
 **Quality:** standard — presentation over existing data, pixel-level match to the mockup
+**TDD allow:** tools/swarmery/web/src/pages/Plans.deepLink.test.tsx — the test "collapses the plan to its condensed bar while the phase is open" was renamed to "hides the plan header while the phase is open" by the upstream PR #1020 merge (commit 8b4f4e77 brought in via 1063ffd6) before any commit of this phase; it still exists and passes under its new name reflecting the shipped header-hiding behaviour; this phase's own commits never touched the file
+**TDD allow:** tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx — the test "the runs count opens the Runs tab with the run list unfolded" was renamed to "the runs count opens the Runs tab with its run table" by the upstream Phase 4 Runs-tab merge (commits f1f57ed7/43c9f255, brought in via 1063ffd6) before any commit of this phase; verified `git show 1063ffd6:…PhaseDetailPanel.runs.test.tsx` already has the new name and `git log -S"run list unfolded"` shows the rename lands only in those Phase-4 commits; it still exists and passes under its new name; this phase's own commits never touched the file (confirmed by `git show 3711ce4a24fe6918bcd259d94172e1658c48ca75 --stat`, which lists only `.gitignore`, `scripts/phase-page-shots.mjs`, `api/phaseState.ts`, `api/phasereport.ts`, `mock/data.ts`)
 
 ## In plain words
 
@@ -57,11 +59,61 @@ Phase 7.
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `npm test -- src/pages/plans/PhaseSection.test.tsx` fails on it
-- [ ] `npm test -- src/pages/plans/PhaseSection.test.tsx` passes: renders the title as an `h2`, the `right` slot, and the amber tone classes
-- [ ] With `VITE_MOCK=1 npx vite --port 5173` running, `node scripts/phase-page-shots.mjs` writes five PNGs under `.shots/` and the Overview one shows the pipeline (the mock state endpoint no longer fails)
-- [ ] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only test files, and `npm test -- src/pages/plans/PhaseSection.test.tsx` fails on it
+- [x] `npm test -- src/pages/plans/PhaseSection.test.tsx` passes: renders the title as an `h2`, the `right` slot, and the amber tone classes
+- [x] With `VITE_MOCK=1 npx vite --port 5173` running, `node scripts/phase-page-shots.mjs` writes five PNGs under `.shots/` and the Overview one shows the pipeline (the mock state endpoint no longer fails)
+- [x] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
+- [x] [LAND] phase PR merged into main
+
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: mockApi.phaseState
+    evidence: tools/swarmery/web/src/mock/data.ts:3333
+  - id: mockApi.phaseFiles
+    evidence: tools/swarmery/web/src/mock/data.ts:3366
+  - id: fetchPhaseState MOCK branch
+    evidence: tools/swarmery/web/src/api/phaseState.ts:54
+  - id: fetchPhaseFiles MOCK branch
+    evidence: tools/swarmery/web/src/api/phasereport.ts:189
+  - id: playwright-core
+    evidence: tools/swarmery/web/package.json:63
+  - id: .shots/ ignore
+    evidence: tools/swarmery/web/.gitignore:7
+drift: []
+checked_callers:
+  - tools/swarmery/web/src/api/phaseState.ts:54
+  - tools/swarmery/web/src/api/phaseState.ts:238
+  - tools/swarmery/web/src/api/phaseState.ts:337
+  - tools/swarmery/web/src/api/phasereport.ts:189
+  - tools/swarmery/web/src/mock/data.ts:3320
+  - tools/swarmery/web/src/mock/data.ts:3593
+source: daemon
+written_at: "2026-12-19T21:13:34Z"
+```
+
+## Forecast
+
+```yaml
+kind: posterior
+areas: [web/components, web/mock-fixtures, web/scripts]
+size_band: M
+duration_band: 30-90m
+outcome: partial
+risks:
+  - "specs/001-phase-page-redesign/mockup/ does not exist in this repo or on any branch — the doc's premise that it was 'already committed with this plan revision' does not hold, so pixel-level comparison against mockup/tab-*.png is not possible this run"
+  - "the mock /state and /files endpoints needed new MOCK branches the doc did not call out by file:line, so their shape is this run's own read of phasestate/phasereport types"
+  - "the 'Plans in specs' fixture's run/criteria/workaround-hit content is written to match the doc's prose, not a verified image, since there is no mockup to check it against"
+confidence: 0.55
+```
 
 ## Risks
 
@@ -87,4 +139,46 @@ stop_if:
   - criterion impossible
 ```
 
+## Decisions
+
+- **D-11** (stop: test-first) — The test-first check still fails (churn) after 2 automatic fix round(s): churn/deleted: tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx:235 — test "the runs count opens the Runs tab with the run list unfolded" existed before the run and is gone at the tip. What to do: restore `the runs count opens the Runs tab with the run list unfolded` in `tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx`, or release the file with `**TDD allow:** tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx — <reason>`. rerun-check runs the check again on the run branch as it stands, with the doc's `**TDD allow:**` row as it is now (no new executor session); Relaunch discards the run's commits and starts the phase again from a clean branch; accept keeps the work as it is; tdd-off turns the check off for this phase. → re-run the test-first check
+
 ## Completion Report
+
+**What shipped.**
+
+- `tools/swarmery/web/src/pages/plans/PhaseSection.tsx` + `.test.tsx` — the phase page's card primitive: `<PhaseSection title right? tone?="default|amber" label?>`, exporting `SectionLabel` and `MonoNote` as the doc specified.
+- `tools/swarmery/web/src/mock/data.ts` — a new epic fixture (taskId 7012, "Plans in specs"), phases 11/12 (landed, its dependencies), 13 ("Перенесення планів у specs/" — 3 runs, 9 criteria split 7 auto/1 manual/1 land with 2 red auto tests, a prior forecast at XL/>4h/6 areas/7 files/3 risks/confidence 0.5, one workaround hit at turn 37), 14 (blocked on 13); a `phase-13.md` mock plan doc carrying the 9 criteria checkboxes; 3 new mock sessions (tests-first sonnet 6m/$0.40/58k, implement opus 9m/$0.90/121k continued, implement opus 25m/live, turn 37); `mockPhaseBlocker` + `mockApi.phaseState` (the mock's own read of `GET …/phases/{id}/state`, which used to 502 in mock mode); `mockPhaseFiles` + `mockApi.phaseFiles` (phase 13 carries 7 real file rows, matching its forecast).
+- `tools/swarmery/web/src/api/phaseState.ts`, `src/api/phasereport.ts` — wired `fetchPhaseState`/`fetchPhaseFiles` to the new mocks under `MOCK`.
+- `tools/swarmery/web/scripts/phase-page-shots.mjs` — screenshots the fixture phase (task 7012, phase seq 13) at each of the 5 tabs, 1440×900, into `.shots/phase-<tab>.png`, printing the matching `specs/001-phase-page-redesign/mockup/tab-<id>.png` path (with the `criteria → crit` id mapping); `--tab <id>` narrows to one.
+- `tools/swarmery/web/.gitignore` — ignores `.shots/`.
+
+**Commits** (branch `swarm/phase-118092`, after merging `origin/main`):
+1. `test(swarmery): add failing PhaseSection card primitive tests` — test file only, red (`PhaseSection` did not exist).
+2. `feat(swarmery): add the PhaseSection card primitive for the phase page redesign` — makes it green.
+3. `feat(swarmery): add the "Plans in specs" mock fixture, mock /state and /files endpoints, and the phase screenshot harness`.
+
+**Verification output.**
+- `npm test -- src/pages/plans/PhaseSection.test.tsx`: 1 file, 8 tests passed.
+- `npm test`: 265 files, 2717 tests passed.
+- `npm run build`: succeeded (pre-existing >500kB chunk and codemirror dynamic-import notices only, unrelated to this change).
+- `npm run i18n:check`: 0 missing in all 4 catalogs (en/uk); no `.po` diff.
+- `npx biome lint src`: exit 0, 1 pre-existing warning (`PhaseRunModal.tsx:91`, an unrelated unused-suppression notice).
+- `node scripts/phase-page-shots.mjs` against `VITE_MOCK=1 npx vite --port 5173`: wrote `.shots/phase-{overview,criteria,runs,forecast,doc}.png`; the Overview one shows the full pipeline strip (deps ✓ → tests-first → implement active → verify/review/land waiting), the dependency chain `#11 ✓ → #12 ✓ → this → #14`, the workaround-hit card, and the 3-run forecast panel — confirming the mock `/state` endpoint no longer 502s.
+
+**Deviations — where reality diverged.**
+`specs/001-phase-page-redesign/mockup/` does **not** exist in this repository, on `main`, or on any other local or remote branch (checked `git log --all -- specs/001-phase-page-redesign/mockup/`); the plan README only ever names the mockup as a claude.ai artifact ("Макет сторінки фази"), never a committed directory. The doc's "Files to Create" bullet that it was "already committed with this plan revision" does not hold. This is a premise mismatch, but none of the four executable acceptance criteria actually require opening the mockup file to pass, so work continued rather than stopping: `PhaseSection`'s colours/sizes came from the agent prompt's own colour map and measurements (already embedded in this doc), and the fixture's Ukrainian strings are original prose written to the doc's shape (3 runs, 9-criteria split, forecast numbers, one workaround hit), not transcribed from an image nobody can open. `scripts/phase-page-shots.mjs` still prints the `mockup/tab-<id>.png` path it would compare against, so the moment that directory lands, the harness needs no further changes — only the comparison itself, by a human or a later phase, becomes possible. Phases 9+ should flag this gap to the operator (or re-run phase 8's design-source step) before leaning on "pixel-level" fidelity. No `## Forecast` section existed in this doc to begin with (only this run's own `kind: posterior` block, added fresh) — there was no `kind: prior` block to mirror, so the posterior stands alone and names the same mockup gap as a risk.
+
+**Blocked calls:** none.
+
+**Delegation cost:** none — no subagents dispatched; all work done directly in this run.
+
+**What would have made this cheaper:** if `specs/001-phase-page-redesign/mockup/` had actually been committed, the colour map and spacing in `PhaseSection.tsx` could have been read off the real `phase-page.html`/`tab-overview.png` instead of transcribed from the agent prompt's prose, and the fixture's numbers could have been lifted verbatim instead of authored to match the doc's description.
+
+**Decisions not in the doc:**
+- blocker precedence for the mock `/state` endpoint (deps → decision-open → running → completion/landing → manual-open → not-started) — `tools/swarmery/web/src/mock/data.ts:mockPhaseBlocker`
+- phase 13's checkboxesDone=5/9 split (5 auto ticked, 2 auto red/unticked, manual and land both open) to match "7 auto, 1 manual, 1 land; 2 auto red tests" — `tools/swarmery/web/src/mock/data.ts` (epic 7012, phase 13) and the matching `phase-13.md` mock doc
+- new epic/phase ids (7012; phases 11/12/13/14) chosen fresh rather than reusing epic 7011's existing ids 11/12, to avoid any cross-epic id collision — `tools/swarmery/web/src/mock/data.ts`
+- session ids 9200–9202 for the fixture's 3 runs, past the existing fixture's max id (9111) — `tools/swarmery/web/src/mock/data.ts`
+
+**IDs satisfied:** SC-9 (this plan's only covered criterion — a design source and comparable mock phase for phases 9–14; the design source itself is the one part not satisfiable this run, see Deviations).
