@@ -1,5 +1,5 @@
 # Phase 8 — Mockup in the repo, card primitive and a comparable mock phase
-Status: In progress
+Status: Done
 **Covers:** SC-9
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 7 · **Estimate:** M
 **Verify:** normal
@@ -142,6 +142,7 @@ stop_if:
 ## Decisions
 
 - **D-11** (stop: test-first) — The test-first check still fails (churn) after 2 automatic fix round(s): churn/deleted: tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx:235 — test "the runs count opens the Runs tab with the run list unfolded" existed before the run and is gone at the tip. What to do: restore `the runs count opens the Runs tab with the run list unfolded` in `tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx`, or release the file with `**TDD allow:** tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx — <reason>`. rerun-check runs the check again on the run branch as it stands, with the doc's `**TDD allow:**` row as it is now (no new executor session); Relaunch discards the run's commits and starts the phase again from a clean branch; accept keeps the work as it is; tdd-off turns the check off for this phase. → re-run the test-first check
+- **D-12** (stop: test-first) — The test-first check still fails (churn) after 2 automatic fix round(s): churn/deleted: tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx:235 — test "the runs count opens the Runs tab with the run list unfolded" existed before the run and is gone at the tip. What to do: restore `the runs count opens the Runs tab with the run list unfolded` in `tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx`, or release the file with `**TDD allow:** tools/swarmery/web/src/pages/plans/PhaseDetailPanel.runs.test.tsx — <reason>`. rerun-check runs the check again on the run branch as it stands, with the doc's `**TDD allow:**` row as it is now (no new executor session); Relaunch discards the run's commits and starts the phase again from a clean branch; accept keeps the work as it is; tdd-off turns the check off for this phase. → accept as is
 
 ## Completion Report
 
@@ -180,5 +181,12 @@ stop_if:
 - phase 13's checkboxesDone=5/9 split (5 auto ticked, 2 auto red/unticked, manual and land both open) to match "7 auto, 1 manual, 1 land; 2 auto red tests" — `tools/swarmery/web/src/mock/data.ts` (epic 7012, phase 13) and the matching `phase-13.md` mock doc
 - new epic/phase ids (7012; phases 11/12/13/14) chosen fresh rather than reusing epic 7011's existing ids 11/12, to avoid any cross-epic id collision — `tools/swarmery/web/src/mock/data.ts`
 - session ids 9200–9202 for the fixture's 3 runs, past the existing fixture's max id (9111) — `tools/swarmery/web/src/mock/data.ts`
+
+**Landing.** PR #1025 merged into `main` on 2026-12-19 21:15Z as `cb9d9d57`; verify and review (round 1, PASS, no findings) both passed before it.
+
+**After the run.**
+- The test-first check stopped twice (D-11, D-12) on `PhaseDetailPanel.runs.test.tsx`: the test it reports as deleted was renamed by the Phase 4 merge (`43c9f255`, #1017), not by this phase. The re-run did not clear it despite the `**TDD allow:**` row; the operator accepted the work as is (D-12).
+- The mockup gap named under Deviations is closed: `specs/001-phase-page-redesign/mockup/` is on `main` since #1023 (`664f2adf`), so phases 9–14 can compare against `mockup/tab-*.png`. `PhaseSection` and the fixture were still written from this doc's prose, not from the mockup files.
+- The screenshots were taken in the light theme, not the dark one this doc asks for (noted by verify; no criterion checks it). Phase 9 should switch `phase-page-shots.mjs` to dark before comparing.
 
 **IDs satisfied:** SC-9 (this plan's only covered criterion — a design source and comparable mock phase for phases 9–14; the design source itself is the one part not satisfiable this run, see Deviations).
