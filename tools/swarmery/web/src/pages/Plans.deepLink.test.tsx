@@ -360,16 +360,21 @@ describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
     expect(within(d).getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
   });
 
-  it('collapses the plan to its condensed bar while the phase is open, which stays on the page', async () => {
+  it('hides the plan header while the phase is open, which takes the whole column', async () => {
     mount(`${BASE}/${B.externalId}/phase/3`);
     const d = await screen.findByRole('region', { name: 'Beta 3' });
     expect(within(d).getByRole('heading', { level: 3, name: 'Beta 3' })).toBeTruthy();
-    // The full header's own <h2> title is gone (D-14/D-15) — the plan's identity
-    // survives as the condensed bar's title button, ahead of the phase region.
+    // Neither the full header's <h2> nor a condensed plan bar stands above the phase.
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
-    const planTitle = screen.getByRole('button', { name: B.title });
-    expect(d.contains(planTitle)).toBe(false);
-    expect(planTitle.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('button', { name: B.title })).toBeNull();
+  });
+
+  it('the open plan\'s row leads from a phase page back to all its phases', async () => {
+    const r = mount(`${BASE}/${B.externalId}/phase/3`);
+    await screen.findByRole('region', { name: 'Beta 3' });
+    fireEvent.click(screen.getByRole('link', { name: new RegExp(B.title) }));
+    await settled(r, `${BASE}/${B.externalId}`);
+    expect(screen.queryByRole('region', { name: 'Beta 3' })).toBeNull();
   });
 
   it('an invalid tab string is canonicalised to Overview by replace', async () => {

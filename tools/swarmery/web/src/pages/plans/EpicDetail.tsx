@@ -2,9 +2,10 @@
 // phase is a page of its own and takes the whole column. In Files mode the
 // header stays and the plan's files (PlanFilesView) take the phases' island.
 //
-// Two islands from `desk` up (D-17): a fixed band on top — the full header, or
-// (a phase open) the amber blocker plus the condensed PlanBar — and a scrolling
-// one under it holding everything else, 8px apart. `Plans.tsx` strips the single
+// Two islands from `desk` up (D-17): a fixed band on top — the full header — and
+// a scrolling one under it holding everything else, 8px apart. A phase page has
+// no band: the plan's header is hidden and the phase's island is the only one,
+// its breadcrumb (and Escape) the way back. `Plans.tsx` strips the single
 // island PlaceLayout would otherwise draw around this whole component
 // (`bareDetail`), so these two can be their own. Below `desk` there is still one
 // column: both divs drop their border, background and independent scroll and the
@@ -284,8 +285,9 @@ export function EpicDetail({
 
   return (
     <div className="desk:flex desk:min-h-0 desk:flex-1 desk:flex-col desk:gap-2">
-      {/* The fixed island (D-17): the full header, or — a phase open — the amber
-          blocker over the condensed PlanBar. Never scrolls. */}
+      {/* The fixed island (D-17): the plan's header. Never scrolls. A phase page
+          hides it and keeps the whole column for the phase. */}
+      {!onPhasePage && (
       <div className="shrink-0 desk:overflow-hidden desk:rounded-xl desk:border desk:border-line desk:bg-bg">
         <PlanHeader
           epic={epic}
@@ -311,10 +313,9 @@ export function EpicDetail({
           }}
           phaseRunModel={phaseRunModel}
           phaseRunEffort={phaseRunEffort}
-          nested={onPhasePage}
-          onBack={onCloseDetail}
         />
       </div>
+      )}
 
       {/* Files mode: the phases' island gives way to the plan's files — the
           open file and its tabs on the left, the tree on the right, each its
