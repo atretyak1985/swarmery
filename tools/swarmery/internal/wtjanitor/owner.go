@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
 )
 
 // harnessAgentDir is the basename the Claude Code harness gives an isolated
@@ -23,6 +25,15 @@ var harnessAgentDir = regexp.MustCompile(`^agent-[0-9a-f]+$`)
 // the path it stored (often /private/var/… on macOS) while the projects table
 // may hold the symlinked spelling (/var/…).
 func agentOwned(repoRoot, daemonRoot, path string) bool {
+	// The mirror of a default branch and the working copy of an open plan PR
+	// (internal/planstate, <data>/mirrors/…) are the daemon's own and in use
+	// for as long as they exist: never an agent worktree to sweep, whatever
+	// daemonRoot is set to.
+	for _, p := range spellings(path) {
+		if planstate.UnderMirrors(p) {
+			return false
+		}
+	}
 	for _, p := range spellings(path) {
 		if harnessAgentDir.MatchString(filepath.Base(p)) {
 			for _, r := range spellings(repoRoot) {

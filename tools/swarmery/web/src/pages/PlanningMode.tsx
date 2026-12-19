@@ -1081,6 +1081,7 @@ export function PlanningMode(): JSX.Element {
               key={stage}
               projectId={projectId}
               stage={stage}
+              offerPr={status?.planPrOffer === true}
               onDecided={stageDecided}
               onError={fail}
             />
