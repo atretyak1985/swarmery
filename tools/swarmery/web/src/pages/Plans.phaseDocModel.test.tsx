@@ -159,6 +159,12 @@ function docChip(): HTMLElement | null {
   return screen.queryByText(/^doc:/);
 }
 
+/** Plan phase 9 moved the picker and the `doc:` chip off the page and into the
+ *  run dialog — open it before reading or changing either. */
+function openRunDialog(): void {
+  fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+}
+
 beforeEach(() => {
   localStorage.clear();
   stubFetch();
@@ -176,12 +182,14 @@ describe('phase doc model chip', () => {
   it('renders nothing when the doc declares no model', async () => {
     epics = [epic([phase()])];
     await mountPlans();
+    openRunDialog();
     expect(docChip()).toBeNull();
   });
 
   it('shows the declaration, shortened, when the doc carries one', async () => {
     epics = [epic([phase({ docModel: 'sonnet' })])];
     await mountPlans();
+    openRunDialog();
     expect(docChip()?.textContent).toBe('doc: sonnet');
   });
 
@@ -190,6 +198,7 @@ describe('phase doc model chip', () => {
   it('shortens a full model ID', async () => {
     epics = [epic([phase({ docModel: 'claude-fable-5-2' })])];
     await mountPlans();
+    openRunDialog();
     expect(docChip()?.textContent).toBe('doc: fable');
   });
 
@@ -199,7 +208,7 @@ describe('phase doc model chip', () => {
   it('sends no body when the picker is on default, leaving the doc in charge', async () => {
     epics = [epic([phase({ docModel: 'sonnet' })])];
     await mountPlans();
-    fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+    openRunDialog();
     confirmPlainRun();
     await waitFor(() => {
       expect(runCall()).toBeDefined();
@@ -214,13 +223,12 @@ describe('phase doc model chip', () => {
   it('marks the declaration overridden when the operator picks a model', async () => {
     epics = [epic([phase({ docModel: 'sonnet' })])];
     await mountPlans();
+    openRunDialog();
     fireEvent.change(picker(), { target: { value: 'opus' } });
     await waitFor(() => {
       expect(docChip()?.className).toContain('line-through');
     });
     expect(docChip()?.getAttribute('data-tip')).toContain('overrides it');
-
-    fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
 
     confirmPlainRun();
     await waitFor(() => {
@@ -236,6 +244,7 @@ describe('phase doc model chip', () => {
     localStorage.setItem('swarmery.phaserun.model', 'fable');
     epics = [epic([phase({ docModel: 'sonnet' })])];
     await mountPlans();
+    openRunDialog();
     expect(picker().value).toBe('fable');
     expect(docChip()?.className).toContain('line-through');
   });
@@ -246,6 +255,7 @@ describe('phase doc model chip', () => {
   it('flags a declaration the daemon does not know', async () => {
     epics = [epic([phase({ docModel: 'gpt-9' })])];
     await mountPlans();
+    openRunDialog();
     expect(docChip()?.textContent).toBe('doc: gpt-9');
     expect(docChip()?.className).toContain('text-red');
     expect(docChip()?.getAttribute('data-tip')).toContain('not a model this daemon knows');

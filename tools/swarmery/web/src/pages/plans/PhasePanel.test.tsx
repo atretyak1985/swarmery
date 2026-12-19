@@ -155,9 +155,10 @@ describe('PhasePanel', () => {
     expect(p.onTab).toHaveBeenCalledWith('criteria');
   });
 
-  it('keeps the breadcrumb, name and tabs in one band, with the body under it', () => {
-    renderPanel();
-    const band = screen.getByRole('heading', { level: 3 }).parentElement?.parentElement as HTMLElement;
+  it('keeps the breadcrumb, name and actions in one sticky band; the tabs and the body sit under it (mockup header, SC-10)', () => {
+    renderPanel({ actions: <button type="button">edit</button> });
+    const band = screen.getByRole('heading', { level: 1 }).closest('[class*="desk:sticky"]') as HTMLElement;
+    expect(band).toBeTruthy();
     expect(band.className).toContain('border-b');
     // The phase's own band (D-15): page colour, and sticky to the top of its OWN
     // scrolling island — the plan's header is hidden on a phase page, so this
@@ -166,40 +167,73 @@ describe('PhasePanel', () => {
     expect(band.className).toContain('desk:sticky');
     expect(band.className).toContain('desk:top-0');
     expect(band.style.top).toBe('');
-    expect(band.contains(screen.getByRole('tablist'))).toBe(true);
-    expect(screen.getByRole('tablist').parentElement?.className).not.toContain('border-b');
+    expect(band.contains(screen.getByRole('button', { name: 'edit' }))).toBe(true);
+    expect(band.contains(screen.getByRole('tablist'))).toBe(false);
     expect(band.contains(screen.getByRole('tabpanel'))).toBe(false);
   });
 
-  it('shows the state sentence and the numbers line between the name and the tabs (D-16)', () => {
+  it('shows the state sentence directly under the big name, in the sticky band (D-16)', () => {
     renderPanel({
       stateLine: { state: 'working', lead: 'Executing', rest: 'running · 4m' },
-      stats: [{ label: 'criteria', value: '0/8' }],
     });
     const lead = screen.getByText('Executing');
     expect(lead.parentElement?.textContent).toBe('Executing · running · 4m');
-    expect(screen.getByText('0/8')).toBeTruthy();
-    const band = screen.getByRole('heading', { level: 3 }).parentElement?.parentElement as HTMLElement;
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.nextElementSibling?.contains(lead)).toBe(true);
+    const band = heading.closest('[class*="desk:sticky"]') as HTMLElement;
     expect(band.contains(lead)).toBe(true);
-    expect(band.contains(screen.getByRole('tablist'))).toBe(true);
+    expect(band.contains(screen.getByRole('tablist'))).toBe(false);
   });
 
-  it('opens folded to the breadcrumb, name and tabs, and remembers an unfold', () => {
+  it('the title is an h1, the actions sit before the tablist in DOM order, and the header carries no NumbersStrip (SC-10)', () => {
+    renderPanel({
+      actions: <button type="button">edit</button>,
+      stateLine: { state: 'working', lead: 'Executing', rest: 'running · 4m' },
+    });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('API: bidding mode, journal');
+    const action = screen.getByRole('button', { name: 'edit' });
+    const tablist = screen.getByRole('tablist');
+    expect(action.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // NumbersStrip's own distinctive row (mono 17px value over a 9.5px label);
+    // dropping the `stats` prop drops this shape from the header entirely.
+    expect(document.querySelector('[class*="gap-[26px]"]')).toBeNull();
+  });
+
+  it('shows the pipeline card between the header band and the tabs, folding away with the header', () => {
+    localStorage.clear();
+    renderPanel({
+      stateLine: { state: 'working', lead: 'Executing', rest: 'running · 4m' },
+      pipeline: <div data-testid="pipeline-slot">pipeline</div>,
+    });
+    expect(screen.queryByTestId('pipeline-slot')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'expand phase header' }));
+    const slot = screen.getByTestId('pipeline-slot');
+    const tablist = screen.getByRole('tablist');
+    expect(slot.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows the live-run link at the end of the state sentence when a run session exists', () => {
+    renderPanel({
+      stateLine: { state: 'working', lead: 'Executing', rest: 'running · 4m' },
+      liveHref: '/s/abc',
+    });
+    const link = screen.getByRole('link', { name: /open the run live/ });
+    expect(link.getAttribute('href')).toBe('/s/abc');
+  });
+
+  it('opens folded to the breadcrumb and the name, and remembers an unfold', () => {
     localStorage.clear();
     const folded = {
       stateLine: { state: 'working', lead: 'Executing', rest: 'running · 4m' },
-      stats: [{ label: 'criteria', value: '0/8' }],
       onBack: vi.fn(),
     };
     renderPanel(folded);
     expect(screen.queryByText('Executing')).toBeNull();
-    expect(screen.queryByText('0/8')).toBeNull();
     expect(screen.getByText('← all phases')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3 })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
     expect(screen.getByRole('tablist')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'expand phase header' }));
     expect(screen.getByText('Executing')).toBeTruthy();
-    expect(screen.getByText('0/8')).toBeTruthy();
     cleanup();
 
     // A later visit opens the way it was left, and folds back.
@@ -207,7 +241,6 @@ describe('PhasePanel', () => {
     expect(screen.getByText('Executing')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'collapse phase header' }));
     expect(screen.queryByText('Executing')).toBeNull();
-    expect(screen.queryByText('0/8')).toBeNull();
   });
 
   it('stands the banner above the breadcrumb, inside the band', () => {
@@ -215,13 +248,15 @@ describe('PhasePanel', () => {
     const banner = screen.getByText('blocked');
     const crumb = screen.getByText('phase 2 of 3');
     expect(banner.compareDocumentPosition(crumb) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 3 }).parentElement?.parentElement?.contains(banner)).toBe(true);
+    expect(screen.getByRole('heading', { level: 1 }).closest('[class*="desk:sticky"]')?.contains(banner)).toBe(true);
   });
 
-  it('puts the actions on the tabs line; Edit is one of them, not a tab', () => {
+  it('puts the actions beside the name, not on the tabs row; Edit is one of them, not a tab', () => {
     renderPanel({ actions: <button type="button">edit</button> });
     expect(screen.queryByRole('tab', { name: 'Edit' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'edit' })).toBeTruthy();
+    const action = screen.getByRole('button', { name: 'edit' });
+    expect(screen.getByRole('tablist').contains(action)).toBe(false);
+    expect(screen.getByRole('heading', { level: 1 }).closest('[class*="desk:sticky"]')?.contains(action)).toBe(true);
   });
 
   it('Overview renders the phase card and the forecast story, breakdown folded', () => {
