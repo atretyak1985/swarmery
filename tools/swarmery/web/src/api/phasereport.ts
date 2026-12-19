@@ -4,8 +4,9 @@
 
 import { t } from '@lingui/core/macro';
 import { MOCK } from '../api';
-import type { PhaseFiles, PhaseFindings, PhaseReopen, ReopenCaughtBy } from './types';
 import { apiFetch } from '../lib/dashboardSession';
+import { mockApi } from '../mock/data';
+import type { PhaseFiles, PhaseFindings, PhaseReopen, ReopenCaughtBy } from './types';
 
 export interface PhaseRunsRow {
   /** Stable key — runs, runs_noop, noop_push_pr, reopens_operator, verifier_class:<c>, review_first_*,
@@ -185,7 +186,7 @@ async function errorText(res: Response, fallback: string): Promise<string> {
 /** GET …/files — the files the phase's run actually changed (plan phase 5,
  *  D-5), for the Forecast and actual tab's files row. */
 export async function fetchPhaseFiles(taskId: number, phaseId: number): Promise<PhaseFiles> {
-  if (MOCK) return { files: null, measuredAt: '', live: false, reason: '' };
+  if (MOCK) return mockApi.phaseFiles(taskId, phaseId);
   const path = phasePath(taskId, phaseId, 'files');
   const res = await apiFetch(path);
   if (!res.ok) throw new Error(await errorText(res, `GET ${path}`));
