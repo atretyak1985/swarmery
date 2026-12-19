@@ -2,6 +2,7 @@ package wtjanitor
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -69,5 +70,79 @@ func TestAgentOwned_ResolvesSymlinks(t *testing.T) {
 	}
 	if !agentOwned(real, "", filepath.Join(link, ".claude", "worktrees", "agent-ab12")) {
 		t.Error("the symlinked spelling of an agent worktree was not owned")
+	}
+}
+
+// SC-17: the mirror of a default branch and an open plan PR's working copy
+// (internal/planstate, <data>/mirrors/…) are never the janitor's — not even
+// when the daemon root is configured as the whole data dir, which would put
+// them strictly below it.
+func TestAgentOwned_NeverOwnsPlanMirrors(t *testing.T) {
+	for _, daemon := range []string{"/home/u/.swarmery", "/home/u/.swarmery/worktrees.noindex"} {
+		for _, p := range []string{
+			"/home/u/.swarmery/mirrors/0123456789ab",
+			"/home/u/.swarmery/mirrors/0123456789ab-plan-003-bulk-export",
+		} {
+			if agentOwned("/repo", daemon, p) {
+				t.Errorf("agentOwned(daemon %s, %s) = true, want a mirror never owned", daemon, p)
+			}
+		}
+	}
+	// The rule is about the mirrors dir, not the data dir: a daemon checkout
+	// beside it is still the janitor's.
+	if !agentOwned("/repo", "/home/u/.swarmery", "/home/u/.swarmery/worktrees/acme/plan-7") {
+		t.Error("a daemon checkout beside the mirrors stopped being owned")
+	}
+}
+
+// SC-17: the janitor's listing marks a real mirror worktree Foreign — never
+// observed, classified or offered for removal.
+func TestInspect_MirrorIsForeign(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_AUTHOR_NAME", "Janitor Test")
+	t.Setenv("GIT_AUTHOR_EMAIL", "janitor@example.test")
+	t.Setenv("GIT_COMMITTER_NAME", "Janitor Test")
+	t.Setenv("GIT_COMMITTER_EMAIL", "janitor@example.test")
+	repo := filepath.Join(base, "repo")
+	mirrorGit(t, base, "init", "-q", "-b", "main", repo)
+	if err := os.WriteFile(filepath.Join(repo, "README.md"), []byte("# r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mirrorGit(t, repo, "add", "-A")
+	mirrorGit(t, repo, "commit", "-q", "-m", "seed")
+	dataDir := filepath.Join(base, "home", ".swarmery")
+	mirror := filepath.Join(dataDir, "mirrors", "0123456789ab")
+	if err := os.MkdirAll(filepath.Dir(mirror), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mirrorGit(t, repo, "worktree", "add", "-q", "--detach", mirror, "HEAD")
+
+	s := &Service{DaemonRoot: dataDir}
+	wts, err := RepoGit{}.Inspect(repo, nil, func(p string) bool { return s.isAgentOwned(repo, p) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, wt := range wts {
+		if wt.IsMain {
+			continue
+		}
+		found = true
+		if !wt.Foreign {
+			t.Errorf("the mirror %s is listed as the janitor's: %+v", wt.Path, wt)
+		}
+	}
+	if !found {
+		t.Fatal("git listed no mirror worktree")
+	}
+}
+
+func mirrorGit(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v (in %s): %v\n%s", args, dir, err, out)
 	}
 }

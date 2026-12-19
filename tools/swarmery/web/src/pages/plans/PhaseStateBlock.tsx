@@ -13,8 +13,9 @@
 // delete action), "Find PR" while the work is pushed or in review (POST
 // …/landing/refresh, SC-20), and "Skip phase" (POST …/skip) in every state
 // but running, done and skipped. An answer's rerun that did not start says why
-// in one line under the controls. Run branches stranded under a phase id no
-// row has any more are listed under it (OrphanBranches).
+// in one line under the controls. The run list, the review ledger
+// (ReviewFindings/ImplicitDecisions) and stranded run branches (OrphanBranches)
+// live on the Runs tab itself (plan phase 4), not in this block.
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -27,13 +28,10 @@ import { Loading } from '../../components/ui';
 import { fmtAgo } from '../../lib/format';
 import { useSessionHref } from '../../lib/sessionHref';
 import { NEUTRAL_TERMS } from './landingModel';
-import { OrphanBranches } from './OrphanBranches';
 import { phaseRuns } from './phaseLedgerModel';
-import { RunRow, runSpan } from './PhaseLedger';
+import { runSpan } from './PhaseLedger';
 import { FindPrButton, PhaseNextAction } from './PhaseNextAction';
 import { blockerShortLabel, blockerTitle, isRunNote, paramNum, paramStr, rerunText } from './phaseStateCopy';
-import { ImplicitDecisions } from './ImplicitDecisions';
-import { ReviewFindings } from './ReviewFindings';
 import { SkipPhaseButton } from './SkipPhaseButton';
 import { PHASE_ANSWER_ID } from './usePhaseDecisionAnswer';
 import { DOT, Row, type RowTone } from './ReviewStateLedger';
@@ -240,12 +238,6 @@ export interface PhaseStateBlockProps {
   sessions: readonly Session[] | null;
   now: number;
   terms: ProviderTerms | null;
-  checksOpen: boolean;
-  onChecksOpenChange: (open: boolean) => void;
-  /** The "N runs" list under What the agent did: open or folded. Left out, the
-   *  list folds and unfolds on its own. */
-  runsOpen?: boolean;
-  onRunsOpenChange?: (open: boolean) => void;
   /** Fires the phase's existing run/retry flow (the header's run button). */
   onRun: () => void;
   /** The header's run gate (a whole-plan run, an inactive plan): Run waits too. */
@@ -277,10 +269,6 @@ export function PhaseStateBlock({
   sessions,
   now,
   terms,
-  checksOpen,
-  onChecksOpenChange,
-  runsOpen,
-  onRunsOpenChange,
   onRun,
   runDisabled = false,
   onDocChanged,
@@ -322,8 +310,6 @@ export function PhaseStateBlock({
   const tone = BLOCKER_TONE[blocker.code] ?? 'neutral';
   const runs = phaseRuns(sessions, phase.id);
   const lastRun = runs.at(-1);
-  const hasReviewDetail =
-    (phase.reviewBlocks?.length ?? 0) > 0 || phase.legacyReview === true || (phase.reviewHold ?? '') !== '' || phase.reviewDecision != null;
 
   const nextControl = (
     <PhaseNextAction
@@ -510,29 +496,6 @@ export function PhaseStateBlock({
             ) : (
               <div className="rounded-md border border-red/40 bg-red/10 px-2 py-1.5 font-mono text-[11px] break-words text-red">{phase.runError}</div>
             ))}
-          {runs.length > 0 && (
-            <details
-              id="phase-runs"
-              className="group"
-              open={runsOpen}
-              onToggle={
-                onRunsOpenChange === undefined
-                  ? undefined
-                  : (e) => {
-                    onRunsOpenChange(e.currentTarget.open);
-                  }
-              }
-            >
-              <summary className="cursor-pointer list-none font-mono text-[11px] text-ink-faint hover:text-brand [&::-webkit-details-marker]:hidden">
-                {plural(runs.length, { one: '# run ▸', few: '# runs ▸', many: '# runs ▸', other: '# runs ▸' })}
-              </summary>
-              <ul className="m-0 mt-1 list-none space-y-1 p-0">
-                {runs.map((r) => (
-                  <RunRow key={r.sessionUuid} run={r} now={now} />
-                ))}
-              </ul>
-            </details>
-          )}
         </div>
       </div>
 
@@ -580,7 +543,6 @@ export function PhaseStateBlock({
             tone={VERDICT_TONE[checks.reviewVerdict]}
             status={verdictStatus(checks.reviewVerdict, '')}
             detail={checks.reviewFindings > 0 ? plural(checks.reviewFindings, { one: '# open finding', few: '# open findings', many: '# open findings', other: '# open findings' }) : ''}
-            link={hasReviewDetail ? { onClick: () => onChecksOpenChange(!checksOpen), text: checksOpen ? t`hide ↑` : t`details →` } : null}
             testId="state-review"
           />
         </div>
@@ -599,28 +561,7 @@ export function PhaseStateBlock({
             />
           </div>
         )}
-        {checksOpen && hasReviewDetail && (
-          <div className="mt-2">
-            <ReviewFindings
-              blocks={phase.reviewBlocks ?? []}
-              legacy={phase.legacyReview === true}
-              hold={phase.reviewHold ?? ''}
-              decision={phase.reviewDecision ?? null}
-              onAnswered={changed}
-            />
-          </div>
-        )}
-        {/* What the doc left open and the change settled: the executor's
-            declared list beside the reviewer's undeclared finds (quality ≥
-            standard). Advice only — it never holds the phase. */}
-        {((phase.declaredDecisions?.length ?? 0) > 0 || (phase.undeclaredDecisions?.length ?? 0) > 0) && (
-          <div className="mt-2">
-            <ImplicitDecisions declared={phase.declaredDecisions ?? []} undeclared={phase.undeclaredDecisions ?? []} />
-          </div>
-        )}
       </div>
-
-      <OrphanBranches taskId={taskId} phaseId={phaseId} />
       </>
       )}
     </section>

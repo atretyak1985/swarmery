@@ -245,9 +245,12 @@ export function Sidebar({
         </div>
         <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className={`flex flex-col ${collapsed ? 'gap-1' : 'gap-px'}`}>{placesIn('main').map(row)}</div>
-          <div className={`mt-[18px] flex flex-col ${collapsed ? 'gap-1' : 'gap-px'}`}>
-            {/* Section eyebrow — the mono micro-label idiom, rail-sized. */}
-            {!collapsed && (
+          <div className={`flex flex-col ${collapsed ? 'mt-2 gap-1' : 'mt-[18px] gap-px'}`}>
+            {/* Section eyebrow — the mono micro-label idiom, rail-sized. Collapsed,
+                the label has no room and a rule marks the section instead. */}
+            {collapsed ? (
+              <div role="separator" className="mb-1 h-px bg-line" />
+            ) : (
               <div className="px-2 pb-1.5 font-mono text-[9.5px] leading-[normal] tracking-[0.12em] text-ink-3 uppercase">
                 <Trans>Improve</Trans>
               </div>

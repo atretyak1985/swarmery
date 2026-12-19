@@ -10,6 +10,7 @@ import { msg, t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 import type { EpicPhase, PhaseForecast } from '../../api/types';
+import { fmtAgo } from '../../lib/format';
 import { Markdown } from '../../lib/markdown';
 import { offPlanBand, type OffPlanBand } from '../../lib/offPlan';
 
@@ -284,11 +285,13 @@ export function ForecastVsActual({ phase }: { phase: EpicPhase }): JSX.Element {
  * `forecastLints` below the columns is what says a value is wrong. */
 export function ForecastColumn({ f }: { f: PhaseForecast }): JSX.Element {
   const { t } = useLingui();
-  const row = (label: string, value: string): JSX.Element | null =>
+  const row = (label: string, value: string, title?: string): JSX.Element | null =>
     value === '' ? null : (
       <div className="flex gap-1.5">
         <span className="w-[68px] shrink-0 text-ink-faint">{label}</span>
-        <span className="break-words text-ink-dim">{value}</span>
+        <span className="break-words text-ink-dim" title={title}>
+          {value}
+        </span>
       </div>
     );
   return (
@@ -309,7 +312,7 @@ export function ForecastColumn({ f }: { f: PhaseForecast }): JSX.Element {
         )}
       </div>
       <div className="space-y-0.5">
-        {row(t`written`, f.writtenAt)}
+        {row(t`written`, f.writtenAt === '' ? '' : fmtAgo(f.writtenAt), f.writtenAt)}
         {row(t`size`, f.sizeBand)}
         {row(t`duration`, f.durationBand)}
         {row(t`outcome`, f.outcome)}

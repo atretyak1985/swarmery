@@ -147,6 +147,9 @@ func (h *Handler) runPhase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.refusePhasePlanUnmerged(w, r.Context(), phaseID) {
+		return
+	}
 	startPhaseRun(w, phaseID, phaserun.StartOptions{
 		Model:  body.Model,
 		Effort: body.Effort,

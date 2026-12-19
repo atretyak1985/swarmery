@@ -514,6 +514,11 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// phase-run mechanism. Route is intentionally absent (→ 404).
 	mux.HandleFunc("GET /api/epics", h.listEpics)
 	mux.HandleFunc("POST /api/epics/{taskId}/lifecycle", requireLocalOrigin(h.epicLifecycle))
+	// Plan state (SWARMERY_PLAN_BRANCH_MODE; plan_pr.go): open the plan's PR
+	// (the retry of the wizard's third-stage approve), refresh the mirror of the
+	// default branch. Both 404 with the setting off.
+	mux.HandleFunc("POST /api/epics/{taskId}/plan-pr", requireLocalOrigin(h.postPlanPR))
+	mux.HandleFunc("POST /api/epics/{taskId}/plan-mirror/refresh", requireLocalOrigin(h.refreshPlanMirror))
 	mux.HandleFunc("GET /api/epics/{taskId}/decisions", h.getEpicDecisions)
 	mux.HandleFunc("GET /api/epics/{taskId}/evidence", h.getEpicEvidence)
 	// verify-not-trust phase 4: answer a guard decision (answered on the phase).
@@ -571,6 +576,10 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/reviews", h.listPhaseReviews)
 	// Review findings as data (migration 0123): the doc's kind: review rounds.
 	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/findings", h.listPhaseFindings)
+	// The files the phase's run actually changed (epics_phase_files.go,
+	// learning loop phase 12's actuals or a live diff): the Forecast and
+	// actual tab's files row and file list.
+	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/files", h.getPhaseFiles)
 	mux.HandleFunc("GET /api/reviews", h.listReviews)
 	// Review handovers by cause — spec | executor | incomplete — overall, per
 	// project and per plan (reviews_handovers.go, migration 0145).

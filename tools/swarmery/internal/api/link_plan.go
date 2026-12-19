@@ -876,6 +876,9 @@ func (h *Handler) linkPlanRun(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if h.refusePhasePlanUnmerged(w, r.Context(), p.ID) {
+		return
+	}
 	startPhaseRun(w, p.ID, phaserun.StartOptions{})
 }
 

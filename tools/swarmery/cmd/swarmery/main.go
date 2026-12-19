@@ -3162,6 +3162,10 @@ func cmdServe(args []string) error {
 	// The diagnosis endpoint reads git directly (branch ancestry) through the same
 	// boundary the worktree manager uses.
 	api.AttachPhaseDiag(wtMgr.Git, wtMgr)
+	// The files endpoint's live-measurement path (epics_phase_files.go) resolves
+	// a phase's repo the same way phaserun.Service.Start does, so it looks for the
+	// run's branch where it actually committed.
+	api.AttachPhaseFiles(wtMgr.Git, phaserunSvc.RunRoot)
 
 	// Plan runs: hand a WHOLE plan to one agent — one headless session in one
 	// worktree, driving core's run-plan skill (state on plan_runs). Same
@@ -3298,6 +3302,11 @@ func cmdServe(args []string) error {
 			runLandpoll(ctx, landPoller.RunOnce, landpollFirstPass, landpollEvery, log.Printf)
 		})
 	}
+
+	// The mirrors of the default branch merged specs plans are read from
+	// (planstate): one fetch-and-move per project at start, off the boot path.
+	// A no-op while SWARMERY_PLAN_BRANCH_MODE is off.
+	go proflabel.Run(ctx, "planmirrors", newPlanPRPoller(db).RefreshAll)
 
 	// Planner statistics (store.Optimize): without sqlite_stat1 SQLite guesses
 	// between indexes and has picked ones that held the single connection for
