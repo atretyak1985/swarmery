@@ -298,8 +298,10 @@ func (s *Service) runTestWriter(parent context.Context, phaseID int64, info phas
 		doc = string(b)
 	}
 	var spec []wsingest.SpecCriterion
-	if info.DocPath != "" {
-		if b, err := os.ReadFile(filepath.Join(filepath.Dir(info.DocPath), "spec.md")); err == nil {
+	// The plan's own dir: an overlay copy (a lend of a merged plan's phase in
+	// another repo) has no spec.md beside it.
+	if plan := info.planDocPath(); plan != "" {
+		if b, err := os.ReadFile(filepath.Join(filepath.Dir(plan), "spec.md")); err == nil {
 			spec = wsingest.ParseSpecCriteria(string(b))
 		}
 	}
