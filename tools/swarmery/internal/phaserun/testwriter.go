@@ -319,7 +319,7 @@ func (s *Service) runTestWriter(parent context.Context, phaseID int64, info phas
 		Resolution:      resolution,
 		SettingsFile:    runsettings.Compose("testwriter", resolution, runsettings.Inputs{}),
 		AllowedTools:    testWriterAllowList(suites),
-		DisallowedTools: s.testWriterDenials(info.DocPath),
+		DisallowedTools: append(s.testWriterDenials(info.DocPath), planDirDenials(info)...),
 		PermissionEnv:   testWriterPermKnob(),
 		Writable:        true,
 		// Inside the phase's own reservation, still held (stageGrant).

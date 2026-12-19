@@ -94,7 +94,7 @@ func (s *Service) guardStage(phaseID int64, info phaseInfo, base string, worktre
 		base = s.runBaseFallback(info.RepoRoot, worktreePath)
 	}
 	res = GuardCheck(s.reviewGit(), GuardInput{DocPath: info.DocPath, LentDoc: info.LentDoc, Worktree: worktreePath, Base: base,
-		Default: s.defaultRef(info.RepoRoot)})
+		DocRel: info.DocRel, OwnPaths: info.ownSpecPaths(), Default: s.defaultRef(info.RepoRoot)})
 	if res.HasFindings() {
 		log.Printf("warning: phaserun: phase=%d guard check: changed=%v blocks=%d docCopyMismatch=%v parseError=%v",
 			phaseID, res.ProtectedChanged, res.GuardBlocksTotal, res.DocCopyMismatch, res.ParseError)

@@ -804,7 +804,7 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 		// exactly as the verifier resolves them.
 		Resolution:      resolution,
 		SettingsFile:    runsettings.Compose("review", resolution, runsettings.Inputs{}),
-		DisallowedTools: s.reviewDenials(info.DocPath),
+		DisallowedTools: append(s.reviewDenials(info.DocPath), branchDocDenials(info)...),
 		// Least privilege: dontAsk with the read tools only (the reviewer never
 		// runs a command), on the reviewers' own knob.
 		AllowedTools:  verify.ReadOnlyTools(),

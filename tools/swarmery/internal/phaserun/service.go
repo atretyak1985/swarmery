@@ -507,7 +507,22 @@ type phaseInfo struct {
 	Name string
 	// LentDoc is the doc's text as Start lent it into the worktree — the guard
 	// check's canonical copy (guardcheck.go). "" for a run Start did not lend.
+	// In the branch mode it is the worktree's own copy as the run started.
 	LentDoc string
+	// DocMode is how this run holds its document (doc_mode.go); "" for a phase
+	// Start has not opened a run for (read as the lend mode).
+	DocMode DocMode
+	// DocRel is the document's path in the worktree in the branch mode
+	// (specs/<id>/<doc>); "" in the lend mode.
+	DocRel string
+	// PlanDocPath is epic_phases.doc_path when Start moved DocPath to the run's
+	// own copy of the document — the worktree file in the branch mode, the
+	// overlay copy for a merged plan's lend-mode phase; "" otherwise.
+	PlanDocPath string
+	// FinalPhase: the phase has its plan's highest seq, so a branch-mode run may
+	// write the plan's SUMMARY.md beside its document. Set by Start in the branch
+	// mode only.
+	FinalPhase bool
 	// QualityLevel is the run's effective quality level, resolved and stamped by
 	// Start (quality.go). The copy-back freezes the criteria at standard and above
 	// (criteria_freeze.go). "" (off) for a run Start did not open.
@@ -1030,6 +1045,11 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	if err != nil {
 		return "", err
 	}
+	// How the run holds its document (doc_mode.go): lent, or edited in the
+	// branch for a merged plan whose phase runs in the plans home's repository.
+	// Read-only, like every admission read here; with the setting off it reads
+	// nothing at all.
+	place := s.resolveDocPlace(info)
 	// Where the run starts. The dependency gate above accepts TICKED criteria, and
 	// a dependency can be fully ticked on a run branch nobody merged — so the tree
 	// this run would get from the repo's branch tip may not contain the work it
@@ -1208,6 +1228,18 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 			"(`git worktree remove`, after saving anything in it worth keeping), then run the phase again",
 			ErrCannotStack, acq.Path, acq.Branch, base.StackedOn, acq.StartPoint, startRef)
 	}
+	// A branch-mode run edits the document the worktree holds: a worktree cut
+	// from a commit that predates the plan has none, and the run is refused as
+	// plan-unmerged before anything is stamped. A worktree this call cut fresh is
+	// removed again (its branch, with nothing on it, is reclaimed by the next
+	// start); a continued one is left as it is.
+	if place.mode == DocBranch && !docInWorktree(acq.Path, place.rel) {
+		release()
+		if ownTip == "" {
+			s.removeWorktree(info.RepoRoot, acq)
+		}
+		return "", fmt.Errorf("%w: %s is not in the worktree cut from %s", ErrPlanUnmerged, place.rel, shortSHA(acq.StartPoint))
+	}
 	// The continued run's own start point is the one the phase's work started
 	// after — the previous run's recorded start, not the tip it continues from —
 	// so the verifier, the review diff and the landing body keep measuring the
@@ -1323,11 +1355,41 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// and is refused by the sandbox. A lend failure is not fatal — the run still
 	// has the doc's CONTENT inlined in the prompt below, so it degrades to the
 	// old "read-only view of the doc" rather than to no run at all.
-	docRel, lendErr := worktree.LendPlanDoc(acq.Path, info.DocPath)
-	if lendErr != nil {
-		log.Printf("warning: phaserun: phase=%d could not lend the plan doc into %s: %v", phaseID, acq.Path, lendErr)
-	} else if lent, err := os.ReadFile(filepath.Join(acq.Path, docRel)); err == nil {
-		info.LentDoc = string(lent)
+	//
+	// The branch mode lends nothing (doc_mode.go): the document is a tracked file
+	// of the worktree, and the run reads, ticks and commits it there — DocPath
+	// moves to that file for the run, so every reader of "the doc as it stands"
+	// (the completion loop, the stamp, the review, the verifier) reads the run's
+	// own copy. A lend-mode phase of a merged plan returns into the overlay.
+	var docRel string
+	if place.mode == DocBranch {
+		docRel = place.rel
+		// The report and guard-log paths are still lent into every worktree, so
+		// git must still be told to ignore them (a docless lend lends nothing).
+		_, _ = worktree.LendPlanDoc(acq.Path, "")
+		info = s.inBranch(info, docRel, acq.Path)
+		if own, err := worktree.ReadDoc(acq.Path, docRel); err == nil {
+			info.LentDoc, doc = string(own), own
+		}
+		log.Printf("phaserun: phase=%d plan %s is merged: the doc is edited in the branch at %s", phaseID, place.planID, docRel)
+	} else {
+		info.DocMode = DocLend
+		lendSrc := info.DocPath
+		if overlay := seedOverlay(place, doc); overlay != "" {
+			// The overlay copy is the document from now on: lent from, returned to.
+			lendSrc, info.PlanDocPath = overlay, info.DocPath
+			info.DocPath = overlay
+			if b, err := os.ReadFile(overlay); err == nil {
+				doc = b
+			}
+		}
+		var lendErr error
+		docRel, lendErr = worktree.LendPlanDoc(acq.Path, lendSrc)
+		if lendErr != nil {
+			log.Printf("warning: phaserun: phase=%d could not lend the plan doc into %s: %v", phaseID, acq.Path, lendErr)
+		} else if lent, err := os.ReadFile(filepath.Join(acq.Path, docRel)); err == nil {
+			info.LentDoc = string(lent)
+		}
 	}
 	if base.StackedOn != "" {
 		log.Printf("phaserun: phase=%d stacked on %s at %s (its dependency is not merged into %q)",
@@ -1347,6 +1409,9 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// earlier stops. "" for most phases, which keeps their prompt unchanged.
 	prompt := buildPromptLeveled(info.QualityLevel, docRel, filepath.Base(info.DocPath), string(doc), info.RepoRoot, info.ProjectPath, acq.Path, base.StackedOn, runNote,
 		s.decisionsNoteFor(phaseID, info.WorkspaceTaskID), budget)
+	if info.DocMode == DocBranch {
+		prompt = branchDocPrompt(prompt, info)
+	}
 	// After run_session_uuid is stamped (so every lesson_uses row names a run the
 	// pending-session registry already answers for) and before the spawn.
 	if s.InjectLessons != nil {
@@ -1443,6 +1508,12 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 	dr := &docReturn{base: info.LentDoc}
 	returnDocNow := func() (conflict bool) {
 		docReturned = true
+		// The branch mode copies nothing back: the document is committed where
+		// it is, and its frozen criteria are restored by a commit (doc_mode.go).
+		if info.DocMode == DocBranch {
+			s.syncBranchDoc(phaseID, info, spec.SessionUUID, acq.Path, freeze)
+			return false
+		}
 		conflict = s.copyBack(phaseID, info, spec.SessionUUID, acq.Path, docRel, freeze, dr)
 		// The final phase may also write the plan's SUMMARY.md beside its lent
 		// doc (phase-guard.sh lends exactly that path); carry it into the plan
@@ -1558,6 +1629,9 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// re-Start re-acquires the SAME deterministic worktree path (worktree
 		// invariant-4 reuse) and this defer then rips the new run's worktree out
 		// from under it.
+		// The daemon's own writes into a branch-mode doc after the executor was
+		// done (the review block) ride the branch too.
+		s.commitBranchDocTail(phaseID, info, acq.Path)
 		s.removeWorktree(info.RepoRoot, acq)
 		releaseSlot()
 		// The reconcile arm: by now the transcript exists, so this is where the link
@@ -1578,7 +1652,7 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		case reviewFix:
 			s.startReviewFix(phaseID)
 		case planReviewDue:
-			s.maybePlanReview(phaseID, info.DocPath)
+			s.maybePlanReview(phaseID, info.planDocPath())
 		}
 	}()
 
@@ -1702,7 +1776,7 @@ func (s *Service) verifyRun(phaseID int64, info phaseInfo, acq worktree.Acquired
 		Prompt:           verifierContract(string(doc)),
 		CompletionReport: wsingest.ParseCompletionReport(string(doc)),
 		ProjectPath:      info.ProjectPath,
-		ExtraDenied:      lentDocDenials(info.DocPath),
+		ExtraDenied:      docDenials(info),
 		Inputs:           verifierInputs(string(doc), ""),
 		// Inside the phase's own reservation, still held here (see stageGrant).
 		Grant: s.stageGrant(phaseID, ""),
@@ -1750,7 +1824,7 @@ func (s *Service) surpriseVerifyRun(phaseID int64, sessionUUID string, info phas
 		CompletionReport: wsingest.ParseCompletionReport(string(doc)),
 		ProjectPath:      info.ProjectPath,
 		FocusHint:        hint,
-		ExtraDenied:      lentDocDenials(info.DocPath),
+		ExtraDenied:      docDenials(info),
 		Inputs:           verifierInputs(string(doc), hint),
 		Grant:            s.stageGrant(phaseID, ""),
 	}); err != nil {

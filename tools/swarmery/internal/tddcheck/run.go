@@ -28,6 +28,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -91,6 +92,12 @@ type Request struct {
 	// standard or strict adds the hollow check; "" or off leaves the verdict
 	// exactly what it was before that check existed.
 	Quality string
+	// Exempt are repo-relative paths the check does not see in the run's
+	// history: a branch-mode phase's own document, which the run edits and may
+	// commit beside its tests. Such a path is neither a non-test file of the
+	// first commit nor one of its frozen tests, and a commit that holds nothing
+	// else is not the run's first commit. nil leaves the check exactly as it was.
+	Exempt []string
 }
 
 // Runner performs a check.
@@ -183,9 +190,17 @@ func (r *Runner) check(ctx context.Context, req Request) Verdict {
 	}
 
 	files, err := r.commitFiles(req.RepoRoot, red)
+	if err == nil && len(req.Exempt) > 0 {
+		red, files, err = r.skipExempt(req, red, files)
+	}
 	if err != nil {
 		return Errored("the first commit's files could not be read: " + err.Error()).
 			WithFix(fixReRun("check that git can read commit " + shortSHA(red) + " (`git diff-tree -r " + shortSHA(red) + "`)"))
+	}
+	if red == "" {
+		return Fail(ClassHistory, CheckTestsOnly,
+			"the run made no commits but of its own phase document, so there is no first commit holding only tests").
+			WithFix("commit the phase's tests first, on their own, so they fail; then the code in later commits until they pass")
 	}
 	r.red, r.redFiles = red, SortedPaths(files)
 	if ok, others := TestsOnly(req.Suites, files); !ok {
@@ -523,6 +538,60 @@ func (r *Runner) redCommit(req Request) (string, error) {
 		return "", err
 	}
 	return RedCommit(out), nil
+}
+
+// skipExempt drops req.Exempt from the first commit's files and, when nothing
+// is left, moves on to the next commit of the run — a commit of the phase's own
+// document alone is not where its work starts. red "" when no commit of the run
+// holds anything but exempt paths.
+func (r *Runner) skipExempt(req Request, red string, files []string) (string, []string, error) {
+	if kept := dropExempt(files, req.Exempt); len(kept) > 0 {
+		return red, kept, nil
+	}
+	rng := req.Head
+	if base := strings.TrimSpace(req.Base); base != "" {
+		rng = base + ".." + req.Head
+	}
+	out, err := r.git(req.RepoRoot, "rev-list", "--reverse", "--first-parent", "--no-merges", rng)
+	if err != nil {
+		return red, nil, err
+	}
+	past := false
+	for _, line := range strings.Split(out, "\n") {
+		sha := strings.TrimSpace(line)
+		if sha == "" {
+			continue
+		}
+		if !past {
+			past = sha == red
+			continue
+		}
+		next, err := r.commitFiles(req.RepoRoot, sha)
+		if err != nil {
+			return sha, nil, err
+		}
+		if kept := dropExempt(next, req.Exempt); len(kept) > 0 {
+			return sha, kept, nil
+		}
+	}
+	return "", nil, nil
+}
+
+// dropExempt is files without the exempt paths (compared cleaned, slash-separated).
+func dropExempt(files, exempt []string) []string {
+	ex := map[string]bool{}
+	for _, e := range exempt {
+		if e = strings.TrimSpace(e); e != "" {
+			ex[path.Clean(filepath.ToSlash(e))] = true
+		}
+	}
+	var out []string
+	for _, f := range files {
+		if !ex[path.Clean(filepath.ToSlash(f))] {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // commitFiles lists the repo-relative paths one commit touched.

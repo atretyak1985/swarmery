@@ -204,7 +204,7 @@ func (s *Service) AdmitRepeatReviewAbortable(phaseID int64) (start, abort func()
 		// diff needs the run's recorded one (as reverifyBody's does).
 		acq.StartPoint = info.RunStartPoint
 		fixRound, runUUID := s.reviewState(phaseID)
-		s.reviewCycle(phaseID, info, acq, fixRound, runUUID, true, GuardResult{})
+		s.reviewCycle(phaseID, s.branchDocOf(info, acq.Path), acq, fixRound, runUUID, true, GuardResult{})
 		s.notify(info.WorkspaceTaskID)
 	})
 }

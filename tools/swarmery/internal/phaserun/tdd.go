@@ -196,6 +196,7 @@ func (s *Service) tddCheck(phaseID int64, info phaseInfo, startPoint, branch str
 		Allow:    tddAllowNow(info),
 		Env:      tddSuiteEnv(grant),
 		Quality:  s.qualityLevelOf(phaseID),
+		Exempt:   s.tddExempt(info),
 	})
 	s.stampTDD(phaseID, v, s.branchTip(info.RepoRoot, head))
 	// After the stamp, from the same answer: the SC ↔ test trace reads its tags
