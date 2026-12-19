@@ -15,6 +15,8 @@ import type {
   FileChange,
   ForecastLint,
   HealthResponse,
+  NeedsYouItem,
+  NeedsYouResponse,
   PermissionRequest,
   GuardSummary,
   PhaseBlocker,
@@ -2748,6 +2750,152 @@ export interface MockFilters {
   planTask?: number;
 }
 
+// ── Needs you (plan 097 phase 1) ── the mockup's three queue items
+// (specs/097-needs-you-redesign/mockup/needs-you.html): a blocking phase
+// decision, a phase whose only step is landing, and an autopilot question.
+// Fixture strings are the mockup's own Ukrainian text, so a screenshot of this
+// data reads the same as the mockup's.
+const needsYouNow = Date.now();
+const needsYouMinutesAgo = (min: number): string => new Date(needsYouNow - min * 60_000).toISOString();
+
+const mockNeedsYouItems: NeedsYouItem[] = [
+  // The decision card (D-7): a "test-first" guard stop over churn on an
+  // already-landed test file — the mockup's "рішення" row.
+  {
+    kind: 'phase',
+    sessionId: 0,
+    sessionUuid: '',
+    sessionName: 'Phase page redesign · Phase 4: Runs tab',
+    projectSlug: 'swarmery',
+    requestId: null,
+    toolName: '',
+    preview: 'Тест перейменувала фаза 2, а не ця. Зняти позначку?',
+    question: '',
+    asksQuestion: false,
+    blockingSince: needsYouMinutesAgo(24),
+    blockingSeconds: 24 * 60,
+    termFocusUrl: null,
+    suggestion: null,
+    phase: {
+      taskId: 1013,
+      planExternalId: '2026-11-20-phase-page-redesign',
+      planTitle: 'Phase page redesign',
+      phaseId: 1004,
+      seq: 4,
+      name: 'Runs tab',
+    },
+    state: {
+      blocker: {
+        code: 'decision-open',
+        params: {
+          decisionId: 'D-7',
+          source: 'stop',
+          trigger: 'criterion-impossible',
+          question: 'Тест перейменувала фаза 2, а не ця. Зняти позначку?',
+        },
+        since: needsYouMinutesAgo(24),
+      },
+      next: {
+        id: 'answer-decision',
+        enabled: true,
+        options: [
+          {
+            id: 'false-alarm',
+            label: 'Це хибна тривога — зняти позначку',
+            consequence: 'Фаза продовжиться з перевірки. Нових комітів не буде, тест лишається як є.',
+          },
+          {
+            id: 'allow-tdd-note',
+            label: 'Дозволити зміну цього тесту в документі фази',
+            consequence: 'Додам рядок TDD allow: у документ фази 4. Наступні такі зміни не зупинятимуть фазу.',
+          },
+        ],
+      },
+      others: [],
+      story: {
+        runOutcome: 'partial',
+        criteriaBefore: 2,
+        criteriaAfter: 2,
+        criteriaTotal: 6,
+        agentMessage: null,
+        guardBlocks: 1,
+        runs: 1,
+      },
+      checks: { verifyVerdict: '', verifyDetail: '', reviewVerdict: '', reviewFindings: 0 },
+    },
+  },
+  // The merge-only card: every automatic criterion passed, only the landing
+  // is left — the mockup's "злиття" row.
+  {
+    kind: 'phase',
+    sessionId: 0,
+    sessionUuid: '',
+    sessionName: 'sdd-repo-specs · Phase 12: Review follow-ups',
+    projectSlug: 'swarmery',
+    requestId: null,
+    toolName: '',
+    preview: 'Усі 8 автоматичних критеріїв пройдені, рев’ю без зауважень. Гілку ще не надіслано, тому PR немає.',
+    question: '',
+    asksQuestion: false,
+    blockingSince: needsYouMinutesAgo(5),
+    blockingSeconds: 5 * 60,
+    termFocusUrl: null,
+    suggestion: null,
+    phase: {
+      taskId: 1012,
+      planExternalId: '2026-11-05-sdd-repo-specs',
+      planTitle: 'sdd-repo-specs',
+      phaseId: 1012,
+      seq: 12,
+      name: 'Review follow-ups',
+    },
+    state: {
+      blocker: { code: 'not-pushed' },
+      next: { id: 'push-pr', enabled: true },
+      others: [],
+      story: {
+        runOutcome: 'completed',
+        criteriaBefore: 0,
+        criteriaAfter: 8,
+        criteriaTotal: 8,
+        agentMessage: null,
+        guardBlocks: 0,
+        runs: 1,
+      },
+      checks: { verifyVerdict: 'pass', verifyDetail: '', reviewVerdict: 'pass', reviewFindings: 0 },
+    },
+  },
+  // The autopilot question: a session idle after committing its own files —
+  // the mockup's "питання" row.
+  {
+    kind: 'question',
+    sessionId: 6,
+    sessionUuid: 'needs-you-autopilot',
+    sessionName: 'Автопілот: автозакриття питань рев’ю',
+    projectSlug: 'swarmery',
+    requestId: null,
+    toolName: '',
+    preview: 'Агент закомітив свої два файли й чекає, що робити далі',
+    question: 'Коміт 37aec7b3 містить лише його зміни. Сесія не блокує жодної фази, але простоює 3 хв.',
+    asksQuestion: true,
+    blockingSince: needsYouMinutesAgo(3),
+    blockingSeconds: 3 * 60,
+    termFocusUrl: null,
+    suggestion: null,
+  },
+];
+
+/** Six "recurring tool error" advisor findings (rule T1 — a fixable error
+ *  group filed by a triage run), counted as the mockup's "можуть зачекати" rail. */
+const mockRecurringToolErrors: { name: string; count: number }[] = [
+  { name: 'Read: file not found', count: 71 },
+  { name: 'Bash: exit 1 (go test)', count: 52 },
+  { name: 'Edit: old_string not unique', count: 38 },
+  { name: 'WebFetch: 403', count: 24 },
+  { name: 'Grep: path missing', count: 17 },
+  { name: 'Bash: timeout 120s', count: 12 },
+];
+
 export const mockApi = {
   async projects(): Promise<Project[]> {
     await delay(120);
@@ -3128,10 +3276,31 @@ export const mockApi = {
     };
   },
 
-  // retro phase 3 — advisor recommendations (empty shell, like the retro mocks)
+  // retro phase 3 — advisor recommendations: the six recurring-tool-error
+  // findings the needs-you mockup's "можуть зачекати" rail lists (plan 097 phase 1).
   async retroRecommendations(): Promise<RecommendationsResp> {
     await delay(120);
-    return { recommendations: [] };
+    return {
+      recommendations: mockRecurringToolErrors.map((e, i) => ({
+        id: 200 + i,
+        rule: 'T1',
+        target_kind: 'error_group',
+        target: e.name,
+        title: e.name,
+        detail: `${e.name} сталося ${String(e.count)} разів за 7 днів.`,
+        evidence: { count: e.count },
+        baseline: null,
+        status: 'proposed',
+        created_at: needsYouMinutesAgo(60 * 24 * (i + 1)),
+        updated_at: needsYouMinutesAgo(60 * 24 * (i + 1)),
+      })),
+    };
+  },
+
+  // needs-you (plan 097 phase 1): the mockup's three queue items.
+  async needsYou(): Promise<NeedsYouResponse> {
+    await delay(120);
+    return { items: mockNeedsYouItems.map((i) => ({ ...i })), generatedAt: new Date(needsYouNow).toISOString() };
   },
 
   async patchRecommendation(
