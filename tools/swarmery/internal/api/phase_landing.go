@@ -636,7 +636,7 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 			map[string]any{"branch": branch, "base": base.Name})
 		return
 	}
-	if lent, err := lentFilesInDiff(repoDir, base.Name, branch); err != nil {
+	if lent, err := lentFilesInDiff(repoDir, base.Name, branch, h.branchDocOwnPaths(ctx, t, repoDir)); err != nil {
 		writeErr(w, err)
 		return
 	} else if len(lent) > 0 {
@@ -776,7 +776,12 @@ func (h *Handler) refuseGoneRunBranch(w http.ResponseWriter, r *http.Request, t 
 // Narrower than the whole .swarmery/ directory on purpose: a project that
 // tracks something else under there is left alone (see the phase doc's Risks
 // section).
-func lentFilesInDiff(repoDir, base, branch string) ([]string, error) {
+//
+// ownSpecs is the branch mode's boundary (phase 13): a branch-mode phase may
+// carry its own phase document — and, as the plan's final phase, its
+// SUMMARY.md — under specs/, and every other file under specs/ is refused the
+// same way (branchDocOwnPaths). nil is the lend mode, whose rule is unchanged.
+func lentFilesInDiff(repoDir, base, branch string, ownSpecs []string) ([]string, error) {
 	// A run branch that survives only as origin/<branch> (its worktree was
 	// reclaimed after the push) is read through that ref.
 	if _, _, err := gitReview(repoDir, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch+"^{commit}"); err != nil {
@@ -788,11 +793,17 @@ func lentFilesInDiff(repoDir, base, branch string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("git diff --name-only %s..%s: %w: %s", base, branch, err, gitReason(stderr, err))
 	}
-	var lent []string
+	var lent, names []string
 	for _, name := range strings.Split(strings.TrimSpace(out), "\n") {
 		if name != "" && worktree.IsLentPath(name) {
 			lent = append(lent, name)
 		}
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	if ownSpecs != nil {
+		lent = append(lent, foreignSpecFiles(names, ownSpecs)...)
 	}
 	return lent, nil
 }
@@ -828,7 +839,7 @@ func (h *Handler) stripPhaseLentFiles(w http.ResponseWriter, t landingTarget, re
 		return
 	}
 	base := resolveLandingBase(context.Background(), landExec, repoDir, repoprovider.LoadConfig(t.ProjectPath), t.RunStartPoint)
-	lent, err := lentFilesInDiff(repoDir, base.Name, t.RunBranch)
+	lent, err := lentFilesInDiff(repoDir, base.Name, t.RunBranch, h.branchDocOwnPaths(context.Background(), t, repoDir))
 	if err != nil {
 		writeErr(w, err)
 		return

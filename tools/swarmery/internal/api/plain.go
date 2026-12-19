@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -155,7 +156,7 @@ func (h *Handler) planReportSource(taskID int64) (string, error) {
 	}
 	sort.SliceStable(docs, func(i, j int) bool { return phaseDocSeq(docs[i]) < phaseDocSeq(docs[j]) })
 	for _, p := range docs {
-		body, err := os.ReadFile(p)
+		body, err := h.planFile(taskID, p)
 		if err != nil {
 			continue // a doc that vanished mid-read just drops out
 		}
@@ -189,9 +190,19 @@ func (h *Handler) readPlanDoc(taskID int64, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	body, err := os.ReadFile(path)
+	body, err := h.planFile(taskID, path)
 	if err != nil {
 		return "", err
 	}
 	return string(body), nil
+}
+
+// planFile reads one resolved file of task taskID's plan from the source the
+// doc endpoint reads it from (planDocSource): with plan branch mode on, a
+// merged plan's phase document comes from its run's worktree or branch first.
+func (h *Handler) planFile(taskID int64, path string) ([]byte, error) {
+	if content, _, ok, err := h.planDocSource(context.Background(), taskID, path); ok {
+		return content, err
+	}
+	return os.ReadFile(path)
 }

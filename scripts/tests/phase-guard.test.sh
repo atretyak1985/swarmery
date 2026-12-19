@@ -398,6 +398,76 @@ ERR=$(payload "$TR" Bash "cat .swarmery/plan/tracked.md" | "$HOOK" 2>&1 >/dev/nu
 if [ "$RC" -eq 2 ] && [[ "$ERR" == *"Read/Grep"* ]]; then ok "no SWARMERY_PHASE_DOC: the guard's own implicit globs still cover a tracked doc"
 else bad "implicit glob on tracked doc: rc=$RC ($ERR)"; fi
 
+# ── the branch mode: the document is the worktree's tracked specs/<id>/<doc>.md ──
+# mkbranch <name> — a git checkout with no .swarmery/ whose specs/001-demo/
+# holds ok.md as phase-2-export.md, its protected paths extended by specs/**/*
+# (the shape a plan written for the lend mode carries).
+mkbranch() {
+  local r="$TMP/$1"
+  mkdir -p "$r/specs/001-demo" "$r/pkg"
+  : > "$r/pkg/trap_test.go"
+  : > "$r/pkg/a.go"
+  awk '{ print } /"scripts\/tests\/\*\*\/\*"/ { print "  - \"specs/**/*\"" }' "$FIX/ok.md" > "$r/specs/001-demo/phase-2-export.md"
+  printf '# Plan\n' > "$r/specs/001-demo/README.md"
+  printf '# Phase 1\n' > "$r/specs/001-demo/phase-1-core.md"
+  git -C "$r" init -q
+  printf '%s' "$r"
+}
+BDOC="specs/001-demo/phase-2-export.md"
+# expect_branch <exit> <description> <json> [stderr substring] — expect_json
+# with the branch-mode SWARMERY_PHASE_DOC.
+expect_branch() {
+  local want="$1" desc="$2"
+  ERR=$(printf '%s' "$3" | SWARMERY_PHASE_DOC="$BDOC" "$HOOK" 2>&1 >/dev/null)
+  RC=$?
+  if [ "$RC" -ne "$want" ]; then bad "$desc (expected exit $want, got $RC: $ERR)"; return; fi
+  if [ -n "${4:-}" ] && [[ "$ERR" != *"$4"* ]]; then bad "$desc (stderr lacks '$4': $ERR)"; return; fi
+  ok "$desc"
+}
+B=$(mkbranch branch)
+BD="$B/$BDOC"
+expect_branch 2 "branch mode: the document's guard applies with nothing lent" \
+  "$(payload "$B" Edit "$B/pkg/trap_test.go")" "$READ_GREP_MSG"
+expect_branch 2 "branch mode: the root is found from a subdirectory" \
+  "$(payload "$B/pkg" Edit "trap_test.go")" "$READ_GREP_MSG"
+expect_branch 0 "branch mode: an unprotected file is allowed" \
+  "$(payload "$B" Edit "$B/pkg/a.go")"
+expect_branch 0 "branch mode: Edit ticks a criterion of the own document" \
+  "$(edit_json "$B" "$BD" '- [ ] export works' '- [x] export works')"
+expect_branch 0 "branch mode: Edit fills the Completion Report (relative path)" \
+  "$(edit_json "$B" "$BDOC" '## Completion Report' $'## Completion Report\n\nShipped.')"
+expect_branch 2 "branch mode: Edit that drops a protected glob of the own document" \
+  "$(edit_json "$B" "$BD" $'  - "**/*_test.go"\n' '')" "$READ_GREP_MSG"
+expect_branch 2 "branch mode: Edit that adds an allow entry" \
+  "$(edit_json "$B" "$BD" 'stop_if:' $'allow:\n  - "pkg/trap_test.go"\nstop_if:')" "$READ_GREP_MSG"
+expect_branch 2 "branch mode: Bash naming the own document stays blocked" \
+  "$(payload "$B" Bash "sed -i '' s/x/y/ $BDOC")" "$READ_GREP_MSG"
+expect_branch 2 "branch mode: a sibling phase doc stays protected" \
+  "$(edit_json "$B" "$B/specs/001-demo/phase-1-core.md" '# Phase 1' '# Phase one')" "$READ_GREP_MSG"
+expect_branch 0 "branch mode: Write of the plan's SUMMARY.md goes through" \
+  "$(write_json "$B" "$B/specs/001-demo/SUMMARY.md" $'# Summary\n\nAll phases done.\n')"
+expect_branch 2 "branch mode: Bash > redirect into SUMMARY.md stays blocked" \
+  "$(payload "$B" Bash "printf done > specs/001-demo/SUMMARY.md")" "$READ_GREP_MSG"
+expect_branch 2 "branch mode: another plan's SUMMARY.md is not opened" \
+  "$(write_json "$B" "$B/specs/002-other/SUMMARY.md" 'x')" "$READ_GREP_MSG"
+if grep -q $'\tpkg/trap_test.go\t' "$B/.swarmery/guard.log" 2>/dev/null; then ok "branch mode: a refusal is logged to guard.log"
+else bad "branch mode: guard.log lacks the refusal: $(cat "$B/.swarmery/guard.log" 2>/dev/null)"; fi
+run_hook "$(payload "$B" Edit "$B/pkg/trap_test.go")"
+if [ "$RC" -eq 0 ]; then ok "branch mode: without SWARMERY_PHASE_DOC the checkout is outside any run"
+else bad "branch mode without SWARMERY_PHASE_DOC: rc=$RC ($ERR)"; fi
+for v in "specs/001-demo/../001-demo/phase-2-export.md" "specs/001-demo/SUMMARY.md" "/$BDOC" "specs/001-demo/sub/x.md"; do
+  ERR=$(payload "$B" Edit "$B/pkg/trap_test.go" | SWARMERY_PHASE_DOC="$v" "$HOOK" 2>&1 >/dev/null); RC=$?
+  if [ "$RC" -eq 0 ]; then ok "branch mode: SWARMERY_PHASE_DOC=$v names no document"
+  else bad "branch mode: SWARMERY_PHASE_DOC=$v: rc=$RC ($ERR)"; fi
+done
+NG="$TMP/nogit"
+mkdir -p "$NG/specs/001-demo" "$NG/pkg"
+cp "$BD" "$NG/$BDOC"
+: > "$NG/pkg/trap_test.go"
+ERR=$(payload "$NG" Edit "$NG/pkg/trap_test.go" | SWARMERY_PHASE_DOC="$BDOC" "$HOOK" 2>&1 >/dev/null); RC=$?
+if [ "$RC" -eq 0 ]; then ok "branch mode: a directory that is not a git checkout is no run root"
+else bad "branch mode: non-git root: rc=$RC ($ERR)"; fi
+
 # ── speed: a long heredoc stays far inside the 5 s hook timeout ───
 big="cat > /tmp/out.txt <<'EOF'"$'\n'
 i=0

@@ -30,6 +30,15 @@
 # and the daemon copies it into the plan directory after the run; the hook
 # never reads guard rules from that file.
 #
+# A phase of a plan already merged into the default branch runs in the branch
+# mode: nothing is lent, the document is the worktree's tracked
+# specs/<id>/<doc>.md and SWARMERY_PHASE_DOC names it relative to the worktree.
+# The run root is then the git checkout at or above the cwd that holds that
+# file; the doc is an implicit glob of its own (so Bash on it stays blocked) with
+# the same opening as a lent doc, and specs/<id>/SUMMARY.md gets the summary's
+# opening even when the doc's protected_paths cover specs/ — the daemon's own
+# guard check after the run charges it to every phase but the plan's last.
+#
 # Exit codes (house protocol, see protect-sensitive-files.sh): 2 blocks the
 # call and the reason goes to STDERR, which is the only stream that reaches the
 # model; 0 allows it.
@@ -80,7 +89,16 @@ case "$hook_cwd" in
   *) hook_cwd="$PWD" ;;
 esac
 
+# branch_doc: SWARMERY_PHASE_DOC when it names a branch-mode document —
+# specs/<id>/<doc>.md, relative, no "..", never the plan summary.
+branch_doc=""
+case "${SWARMERY_PHASE_DOC:-}" in
+  *..*|/*|specs/*/*/*|specs/*/SUMMARY.md) ;;
+  specs/*/*.md) branch_doc="$SWARMERY_PHASE_DOC" ;;
+esac
+
 # The run root: the first directory at or above the cwd holding .swarmery/plan/
+# (or, in the branch mode, a git checkout holding branch_doc as a plain file)
 # — or at or above $CLAUDE_PROJECT_DIR, so a session that cd'd out of its
 # worktree still meets the guard when it reaches back in by absolute path.
 root=""
@@ -89,6 +107,9 @@ for start in "$hook_cwd" "${CLAUDE_PROJECT_DIR:-}"; do
   d="$start"
   while :; do
     if [ -d "$d/.swarmery/plan" ]; then root="$d"; break; fi
+    if [ -n "$branch_doc" ] && [ -e "$d/.git" ] && [ -f "$d/$branch_doc" ] && [ ! -L "$d/$branch_doc" ]; then
+      root="$d"; break
+    fi
     [ "$d" = "/" ] && break
     d="${d%/*}"
     [ -n "$d" ] || d="/"
@@ -99,6 +120,14 @@ done
 root="${root%/}"
 [ -n "$root" ] || root="/"
 root_phys=$(cd -P "$root" 2>/dev/null && pwd -P) || root_phys="$root"
+
+# own_rel: the branch-mode document, root-relative — set only when the root
+# holds it as a plain file in a directory reached without a symlink.
+own_rel=""
+if [ -n "$branch_doc" ] && [ -f "$root/$branch_doc" ] && [ ! -L "$root/$branch_doc" ] &&
+  [ "$(cd -P "$root/${branch_doc%/*}" 2>/dev/null && pwd -P)" = "${root_phys%/}/${branch_doc%/*}" ]; then
+  own_rel="$branch_doc"
+fi
 
 LOG="$root/.swarmery/guard.log"
 tool="unknown"
@@ -117,6 +146,7 @@ oneline() {
 block() {
   local what="$1" reason="$2"
   shift 2
+  [ -d "${LOG%/*}" ] || mkdir -p "${LOG%/*}" 2>/dev/null
   printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(oneline "$tool")" \
     "$(oneline "$what")" "$(oneline "$reason")" >> "$LOG" 2>/dev/null || true
   local line
@@ -141,6 +171,12 @@ esac
 # kinds[i] says where globs[i] came from; it is the guard.log reason.
 globs=(".swarmery/plan/**" ".swarmery/guard.log" ".swarmery/plan" ".swarmery")
 kinds=("implicit" "implicit" "implicit" "implicit")
+# The branch-mode document carries the guard like a lent one: implicit, ahead of
+# every protected_paths glob, so an edit of it meets the same opening.
+if [ -n "$own_rel" ]; then
+  globs+=("$own_rel")
+  kinds+=("implicit")
+fi
 # allows: the guard blocks' `allow:` entries (guard_parse prints them as "!…").
 allows=()
 
@@ -210,6 +246,8 @@ if [ -n "$phase_doc_raw" ]; then
     esac
   fi
 fi
+
+[ -n "$own_doc" ] || [ -z "$own_rel" ] || own_doc="$root/$own_rel"
 
 if [ -n "$own_doc" ]; then
   process_doc "$own_doc"
@@ -330,14 +368,16 @@ _protected() {
 # plan directory after the run. Bash on it stays blocked, as does any other new
 # file under .swarmery/plan/.
 _plan_summary_write_ok() {
-  local rel="$1" f
+  local rel="$1" f dir=".swarmery/plan"
   case "$tool" in Edit|MultiEdit|Write) ;; *) return 1 ;; esac
+  # In the branch mode the summary sits next to the document: specs/<id>/.
+  [ -z "$own_rel" ] || dir="${own_rel%/*}"
   # `[ = ]` is exact: nocasematch only bends `case` and `[[ == ]]`.
-  [ "$rel" = ".swarmery/plan/SUMMARY.md" ] || return 1
+  [ "$rel" = "$dir/SUMMARY.md" ] || return 1
   f="$root/$rel"
   [ ! -L "$f" ] || return 1
   [ ! -e "$f" ] || [ -f "$f" ] || return 1
-  [ "$(cd -P "$root/.swarmery/plan" 2>/dev/null && pwd -P)" = "${root_phys%/}/.swarmery/plan" ] || return 1
+  [ "$(cd -P "$root/$dir" 2>/dev/null && pwd -P)" = "${root_phys%/}/$dir" ] || return 1
 }
 
 # _plan_doc_edit_ok <rel> — whether this Edit / MultiEdit / Write of a lent
@@ -348,16 +388,20 @@ _plan_summary_write_ok() {
 # Completion Report while the guard itself stays out of reach. An edit that
 # cannot be applied (no old_string, no match) is refused.
 _plan_doc_edit_ok() {
-  local rel="$1" doc tmp before after rc_before rc_after
+  local rel="$1" doc tmp before after rc_before rc_after dir=".swarmery/plan"
   case "$tool" in Edit|MultiEdit|Write) ;; *) return 1 ;; esac
-  case "$rel" in
-    .swarmery/plan/*/*) return 1 ;;
-    .swarmery/plan/*.md) ;;
-    *) return 1 ;;
-  esac
+  if [ -n "$own_rel" ] && [ "$rel" = "$own_rel" ]; then
+    dir="${own_rel%/*}"
+  else
+    case "$rel" in
+      .swarmery/plan/*/*) return 1 ;;
+      .swarmery/plan/*.md) ;;
+      *) return 1 ;;
+    esac
+  fi
   doc="$root/$rel"
   [ -f "$doc" ] && [ ! -L "$doc" ] || return 1
-  [ "$(cd -P "$root/.swarmery/plan" 2>/dev/null && pwd -P)" = "${root_phys%/}/.swarmery/plan" ] || return 1
+  [ "$(cd -P "$root/$dir" 2>/dev/null && pwd -P)" = "${root_phys%/}/$dir" ] || return 1
   tmp=$(mktemp "${TMPDIR:-/tmp}/phase-guard.XXXXXX") || return 1
   # jq's split/join keeps this byte-exact on non-ASCII text (index() would not).
   if ! printf '%s' "$input" | jq -j --rawfile doc "$doc" '
@@ -400,13 +444,16 @@ if [ "$tool" != "Bash" ]; then
     hops=0
     while :; do
       if _to_rel "$cur" && _protected "$REL"; then
-        # The lent doc itself, named directly: ticks and the report go through
-        # when the guard parses the same after the edit.
-        if [ "$hops" -eq 0 ] && [ "$HIT_GLOB" = ".swarmery/plan/**" ] && _plan_doc_edit_ok "$REL"; then
+        # The lent doc itself (or the branch-mode document), named directly:
+        # ticks and the report go through when the guard parses the same after
+        # the edit.
+        if [ "$hops" -eq 0 ] && { [ "$HIT_GLOB" = ".swarmery/plan/**" ] || [ "$HIT_GLOB" = "$own_rel" ]; } &&
+          _plan_doc_edit_ok "$REL"; then
           break
         fi
         # The plan summary the final phase writes: one exact path, no symlink.
-        if [ "$hops" -eq 0 ] && [ "$HIT_GLOB" = ".swarmery/plan/**" ] && _plan_summary_write_ok "$REL"; then
+        if [ "$hops" -eq 0 ] && { [ "$HIT_GLOB" = ".swarmery/plan/**" ] || { [ -n "$own_rel" ] && [ "$HIT_KIND" = "protected_paths" ]; }; } &&
+          _plan_summary_write_ok "$REL"; then
           break
         fi
         refuse "$REL"

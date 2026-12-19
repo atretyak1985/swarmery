@@ -528,6 +528,7 @@ func (s *Service) reverifyBody(phaseID int64, info phaseInfo, acq worktree.Acqui
 // reverifyBodyFrom is reverifyBody for a startup re-queue: requeuedFrom (0 = an
 // operator's "Verify again") lands in the run's inputs_json.
 func (s *Service) reverifyBodyFrom(phaseID int64, info phaseInfo, acq worktree.Acquired, requeuedFrom int64) {
+	info = s.branchDocOf(info, acq.Path)
 	doc, err := os.ReadFile(info.DocPath)
 	if err != nil {
 		log.Printf("warning: phaserun: phase=%d reverify skipped, doc %q unreadable: %v", phaseID, info.DocPath, err)
@@ -552,7 +553,7 @@ func (s *Service) reverifyBodyFrom(phaseID int64, info phaseInfo, acq worktree.A
 		Prompt:           verifierContract(string(doc)),
 		CompletionReport: wsingest.ParseCompletionReport(string(doc)),
 		ProjectPath:      info.ProjectPath,
-		ExtraDenied:      lentDocDenials(info.DocPath),
+		ExtraDenied:      docDenials(info),
 		Inputs:           requeuedInputs(verifierInputs(string(doc), ""), requeuedFrom),
 		// Inside the "verify" reservation this re-verification was admitted with.
 		Grant: s.stageGrant(phaseID, ""),

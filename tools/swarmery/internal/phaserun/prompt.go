@@ -214,6 +214,9 @@ func (s *Service) runNoteFor(phaseID int64, info phaseInfo, opts StartOptions) s
 		return note
 	}
 	rule := testFirstNote(tddcheck.Suites(projectJSONPaths(info)...))
+	if rule != "" {
+		rule += branchTestFirstNote(info)
+	}
 	switch {
 	case rule == "":
 		return note

@@ -96,6 +96,22 @@ func (f *criteriaFreeze) opts(docPath string) worktree.ReturnOpts {
 	}}
 }
 
+// apply is the branch mode's freeze (doc_mode.go): the document is not copied
+// anywhere, so the criteria of text are compared with the baseline, ticks aside,
+// and the text with the baseline's labels restored is returned — equal to text
+// when nothing was reworded, added or deleted. The edits join the run's set like
+// a copy-back's do.
+func (f *criteriaFreeze) apply(text string) string {
+	out, edits := wsingest.FreezeCriteria(f.base, text)
+	f.written = out
+	for _, e := range edits {
+		if !containsEdit(f.edits, e) {
+			f.edits = append(f.edits, e)
+		}
+	}
+	return out
+}
+
 func containsEdit(es []wsingest.CriterionEdit, e wsingest.CriterionEdit) bool {
 	for _, x := range es {
 		if x == e {

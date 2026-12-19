@@ -788,7 +788,7 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 			checkFirst += preexistingTestsSection(s.stampedChurn(phaseID))
 		}
 		prompt = reviewPromptAt(level, summary, info.Name, string(doc), s.reviewDiff(acq.Path, acq.StartPoint),
-			planDecisionsBrief(info.DocPath), s.DaemonPort, reviewRound, lookFirst, checkFirst)
+			planDecisionsBrief(info.planDocPath()), s.DaemonPort, reviewRound, lookFirst, checkFirst)
 	}
 	in.Hints, in.PromptSHA256 = hints.list(), runcore.SHA256Hex(prompt)
 	// Recorded from here on: the prompt exists, so whatever the reviewer does
@@ -804,7 +804,7 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 		// exactly as the verifier resolves them.
 		Resolution:      resolution,
 		SettingsFile:    runsettings.Compose("review", resolution, runsettings.Inputs{}),
-		DisallowedTools: s.reviewDenials(info.DocPath),
+		DisallowedTools: append(s.reviewDenials(info.DocPath), branchDocDenials(info)...),
 		// Least privilege: dontAsk with the read tools only (the reviewer never
 		// runs a command), on the reviewers' own knob.
 		AllowedTools:  verify.ReadOnlyTools(),

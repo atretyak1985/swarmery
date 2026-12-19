@@ -299,6 +299,14 @@ type GuardInput struct {
 	// Worktree is the run's worktree; Base the commit the run started from.
 	Worktree string
 	Base     string
+	// DocRel is the run's own copy of the doc in the worktree, relative to it:
+	// "" is the lent copy (worktree.LentPlanDocRel); a branch-mode run edits the
+	// tracked file itself (specs/<id>/<doc>).
+	DocRel string
+	// OwnPaths are the files a branch-mode run may change whatever the guard
+	// protects: its own document (and the final phase's plan summary). nil in
+	// the lend mode.
+	OwnPaths []string
 	// Default is the repository's default-branch ref (`origin/main`, …), "" when
 	// unknown. When `git merge-base HEAD <Default>` resolves in the worktree and
 	// Base is empty or its ancestor, the diff runs from that merge-base instead of
@@ -335,12 +343,12 @@ func GuardCheck(g worktree.Git, in GuardInput) GuardResult {
 	}
 
 	if in.DocPath != "" && canonical != "" {
-		res.DocCopyMismatch, res.DocCopyMissing = docCopyMismatch(in.Worktree, in.DocPath, canonical, res.HasGuard || res.ParseError != nil)
+		res.DocCopyMismatch, res.DocCopyMissing = docCopyMismatchAt(in.Worktree, in.DocPath, in.DocRel, canonical, res.HasGuard || res.ParseError != nil)
 	}
 	res.GuardBlocks, res.GuardBlocksTotal, res.MalformedLogLines = readGuardLog(filepath.Join(in.Worktree, GuardLogRel))
 	if len(res.ProtectedPaths) > 0 {
 		res.Base = guardDiffBase(g, in)
-		res.ProtectedChanged, res.DiffError = protectedChanges(g, in.Worktree, res.Base, res.ProtectedPaths, res.Allow)
+		res.ProtectedChanged, res.DiffError = protectedChanges(g, in.Worktree, res.Base, res.ProtectedPaths, append(append([]string{}, res.Allow...), in.OwnPaths...))
 	}
 	// Vetted now, while the worktree is still there to tell a file from a
 	// directory; an allow answer later releases only these.
@@ -400,6 +408,22 @@ func docCopyMismatch(wt, docPath, canonical string, guarded bool) (mismatch, mis
 	b, err := os.ReadFile(filepath.Join(wt, worktree.LentPlanDocRel(docPath)))
 	if err != nil {
 		return guarded, guarded
+	}
+	return executorInvariant(string(b)) != executorInvariant(canonical), false
+}
+
+// docCopyMismatchAt is docCopyMismatch for the copy at rel in the worktree; ""
+// is the lent copy, exactly docCopyMismatch.
+func docCopyMismatchAt(wt, docPath, rel, canonical string, guarded bool) (mismatch, missing bool) {
+	if rel == "" {
+		return docCopyMismatch(wt, docPath, canonical, guarded)
+	}
+	b, err := worktree.ReadDoc(wt, rel)
+	if err != nil {
+		return guarded, guarded
+	}
+	if sha256Hex(string(b)) == sha256Hex(canonical) {
+		return false, false
 	}
 	return executorInvariant(string(b)) != executorInvariant(canonical), false
 }
