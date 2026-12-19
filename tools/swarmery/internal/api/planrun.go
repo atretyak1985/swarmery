@@ -122,6 +122,7 @@ func (h *Handler) runPlan(w http.ResponseWriter, r *http.Request) {
 		dirtyErr *planrun.BranchDirtyError
 		spansErr *planrun.PlanSpansReposError
 		specErr  *planrun.SpecUncoveredError
+		uncommit *planrun.PlanUncommittedError
 		noSlot   *runcore.NoSlotError
 	)
 	// Start wraps the reclaim failure (fmt.Errorf("reclaim run branch: %w", …)), so
@@ -188,6 +189,13 @@ func (h *Handler) runPlan(w http.ResponseWriter, r *http.Request) {
 			"spec.md declares criteria no phase covers: "+strings.Join(specErr.Uncovered, ", ")+
 				". Add **Covers:** lines to the phase docs or trim the spec.",
 			map[string]any{"uncovered": specErr.Uncovered})
+	// The plan is in the repository but not committed: name the directory and the
+	// files, so the dashboard can say exactly what to commit before the run.
+	case errors.As(err, &uncommit):
+		writeConflictFields(w, codePlanUncommitted, uncommit.Error(), map[string]any{
+			"planDir": uncommit.PlanDir,
+			"files":   uncommit.Files,
+		})
 	// The previous run's branch still holds commits, so reclaiming its name would
 	// destroy them. Same body shape runPhase emits (error/code/branch/commitsAhead/
 	// base) — the two run surfaces answer retry identically, and the UI parses one

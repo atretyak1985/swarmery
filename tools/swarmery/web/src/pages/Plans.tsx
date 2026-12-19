@@ -38,6 +38,7 @@ import { useLocation, useNavigate, useNavigationType, useParams } from 'react-ro
 import { cancelEpicPhaseRun, cancelEpicPlanRun, epicLifecycle, fetchEpics, resolvePlanAlias, runEpicPhase, runEpicPlan, type EpicLifecycleAction, type PhaseRunBranchError } from '../api';
 import type { Epic, PlanRunMode, WSMessage } from '../api/types';
 import { PlanBranchDirtyModal, type PlanBranchDirty } from '../components/PlanBranchDirtyModal';
+import { PlanUncommittedModal, type PlanUncommitted } from '../components/PlanUncommittedModal';
 import { tabParamHref } from '../components/Tabs';
 import { PlaceLayout } from '../components/place/PlaceLayout';
 import { QualityGatesBanner } from '../components/quality/QualityGatesBanner';
@@ -440,6 +441,22 @@ export function Plans(): JSX.Element {
     mode: PlanRunMode;
   } | null>(null);
 
+  // The plan-is-not-committed 409: the plan's files are not in git, so no phase
+  // run could read them. A modal for the same reason as the dirty branch — it
+  // names what to commit — and `retry` replays the refused start.
+  const [planUncommitted, setPlanUncommitted] = useState<{
+    uncommitted: PlanUncommitted;
+    retry: () => void;
+  } | null>(null);
+  const showUncommitted = useCallback((e: unknown, retry: () => void): void => {
+    const err = e as PhaseRunBranchError;
+    if (e instanceof Error && err.code === 'plan-uncommitted')
+      setPlanUncommitted({
+        uncommitted: { planDir: err.planDir ?? '', files: err.files ?? [], message: e.message },
+        retry,
+      });
+  }, []);
+
   const startPlanRun = useCallback(
     (taskId: number, agent: string, mode: PlanRunMode): void => {
       setPlanRunBusy(true);
@@ -448,6 +465,7 @@ export function Plans(): JSX.Element {
         .then(() => reload())
         .catch((e: unknown) => {
           failRunMsg(taskId)(e);
+          showUncommitted(e, () => startPlanRun(taskId, agent, mode));
           // Keyed off the 409's `code`, never off which fields arrived: a
           // presence sniff silently re-classifies every future case that
           // happens to carry `branch`. The fields stay display data.
@@ -467,7 +485,7 @@ export function Plans(): JSX.Element {
         })
         .finally(() => setPlanRunBusy(false));
     },
-    [reload, failRunMsg],
+    [reload, failRunMsg, showUncommitted],
   );
   // Starting a phase asks how first (PhaseRunModal): on autopilot — an
   // orchestration of that one phase — or plainly.
@@ -483,10 +501,13 @@ export function Plans(): JSX.Element {
         ...(phaseRunEffort === 'default' ? {} : { effort: phaseRunEffort }),
       })
         .then(() => reload())
-        .catch(failRunMsg(taskId))
+        .catch((e: unknown) => {
+          failRunMsg(taskId)(e);
+          showUncommitted(e, () => startPhaseAutopilot(taskId, phaseId));
+        })
         .finally(() => setRunBusy(null));
     },
-    [reload, failRunMsg, phaseRunModel, phaseRunEffort],
+    [reload, failRunMsg, showUncommitted, phaseRunModel, phaseRunEffort],
   );
   const cancelPlanRun = useCallback(
     (taskId: number): void => {
@@ -694,6 +715,17 @@ export function Plans(): JSX.Element {
             setPhaseAsk(null);
             if (how === 'autopilot') startPhaseAutopilot(taskId, phaseId);
             else startRun(taskId, phaseId);
+          }}
+        />
+      )}
+      {planUncommitted !== null && (
+        <PlanUncommittedModal
+          uncommitted={planUncommitted.uncommitted}
+          onClose={() => setPlanUncommitted(null)}
+          onRetry={() => {
+            const { retry } = planUncommitted;
+            setPlanUncommitted(null);
+            retry();
           }}
         />
       )}
