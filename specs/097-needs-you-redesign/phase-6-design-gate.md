@@ -1,5 +1,5 @@
 # Phase 6 — Design gate: side-by-side with the mockup
-Status: Pending
+Status: Done
 **Covers:** SC-6
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 5 · **Estimate:** S
 **Verify:** normal
@@ -51,10 +51,10 @@ Phase 5.
 ## Acceptance Criteria
 
 - [ ] `cd tools/swarmery && make build && make test` exit 0
-- [ ] `cd tools/swarmery/web && npm test && npm run i18n:check` exit 0
-- [ ] `bash scripts/scan-flavor.sh` reports `✓ clean`
-- [ ] `ls specs/097-needs-you-redesign/mockup/compare/*.png | wc -l` prints 5
-- [ ] `mockup/compare/README.md` names every state with "matches" or its remaining differences
+- [x] `cd tools/swarmery/web && npm test && npm run i18n:check` exit 0
+- [x] `bash scripts/scan-flavor.sh` reports `✓ clean`
+- [x] `ls specs/097-needs-you-redesign/mockup/compare/*.png | wc -l` prints 5
+- [x] `mockup/compare/README.md` names every state with "matches" or its remaining differences
 - [ ] [MANUAL] the operator opens «Потребує вас» with a real phase decision, a merge-only phase and a question and confirms it matches the mockup
 - [ ] [LAND] phase PR merged into main
 
@@ -82,3 +82,26 @@ stop_if:
 ```
 
 ## Completion Report
+
+**What shipped:** the five side-by-side images (`mockup/compare/{decision,decision-own-answer,merge,question,can-wait-open}.png`, app left, mockup right, from `node tools/swarmery/web/scripts/needs-you-shots.mjs` in mock mode and `uk` locale), `mockup/compare/README.md` with every state's verdict and remaining differences, and the plan's `SUMMARY.md`. No code change was needed by a gate.
+
+**Outcome:** done except two boxes: `make test` is not green in the cloud container (below) and the `[MANUAL]` check is the operator's. Lands in the same PR as phase 5.
+
+**Verification output:**
+- `cd tools/swarmery && make build` → exit 0.
+- `cd tools/swarmery && make test` → exit 2: 138 packages `ok`; 24 tests fail in `internal/phaserun` (19: TestSettle_*, TestSettleD1_*, TestAdopt_*, TestStart_*, TestStamp_*, TestRouteOffGolden, TestBlockedFingerprintFailsOpen), `cmd/swarmery` TestAccountPruneMidRunFailurePrintsPartial, `internal/accountprune` TestMidRunFailureReportsChanged and `internal/ingest` TestCorruptFileDoesNotStopScanner. This plan's last two phases change no Go file; these are the container's known root/`/wt` failures, green in CI. The box stays unticked until the PR's `swarmery-ci` run is green.
+- `cd tools/swarmery/web && npm test` → `Test Files 271 passed (271)`, `Tests 2795 passed (2795)`; `npm run i18n:check` → uk Missing 0 in all four catalogs.
+- `bash scripts/scan-flavor.sh` → `✓ clean — no project/domain tokens remain`.
+- `ls specs/097-needs-you-redesign/mockup/compare/*.png | wc -l` → 5.
+
+**Deviations:** the side-by-side images were joined by a throwaway Playwright script (an HTML page with the two PNGs, screenshotted at 2920×1000), not committed.
+
+**Blocked calls:** none.
+
+**Delegation cost:** none.
+
+**What would have made this cheaper:** a known-failures list for the cloud container next to `make test`, so a gate run there could tell environment failures from real ones without a memory note.
+
+**Decisions not in the doc:**
+- `can-wait-open` is shot with the decision still selected, as the mockup draws it (the script used to select the first Can-wait row) — `tools/swarmery/web/scripts/needs-you-shots.mjs`.
+
