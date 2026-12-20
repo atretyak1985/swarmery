@@ -180,8 +180,12 @@ func (s *Service) daemonAnswer(d store.Decision, option string, now time.Time) d
 	decided, err := record(s.DB, taskID, phaseID, d.DecisionID, GuardAnswer{Option: option, Note: AutopilotNotePrefix + note}, now)
 	if err != nil {
 		abort()
-		if errors.Is(err, ErrDecisionNotOpen) || errors.Is(err, ErrDecisionNotFound) {
+		switch {
+		case errors.Is(err, ErrDecisionNotOpen):
 			log.Printf("phaserun: autopilot: phase=%d %s was answered meanwhile — the daemon's %s is dropped", phaseID, d.DecisionID, option)
+			return daemonLeft
+		case errors.Is(err, ErrDecisionNotFound):
+			log.Printf("phaserun: autopilot: phase=%d %s is no longer this phase's — the daemon's %s is dropped", phaseID, d.DecisionID, option)
 			return daemonLeft
 		}
 		log.Printf("error: phaserun: autopilot: phase=%d %s could not be answered %s: %v", phaseID, d.DecisionID, option, err)
