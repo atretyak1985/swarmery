@@ -3,6 +3,7 @@
 // formatter uses (through lib/format.ts). No navigator.language detection: the
 // default is English until the operator picks otherwise in Settings.
 
+import { desktopSetLocale } from '../lib/desktopBridge';
 import { isLocale, type Locale, SOURCE_LOCALE } from './catalogs';
 import { activate, i18n } from './index';
 
@@ -35,6 +36,8 @@ export async function setLocale(locale: Locale): Promise<void> {
   } catch {
     // Private mode / blocked storage: the choice lasts for this page only.
   }
+  // Inside the desktop app its tray menu and own screens follow (FR-19).
+  desktopSetLocale(locale);
 }
 
 /** The active UI locale as a BCP-47 tag for Intl ('uk-UA' | 'en-US'). */

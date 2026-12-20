@@ -17,6 +17,8 @@
 // The one read that carries the session header is the GET /api/session probe
 // (verifyStoredSession), which asks whether a stored session is still alive.
 
+import { desktopDashboardLocked, isDesktop } from './desktopBridge';
+
 export const SESSION_HEADER = 'X-Swarmery-Session';
 export const SESSION_STORAGE_KEY = 'swarmery.session';
 export const UNLOCK_FRAGMENT_KEY = 'swarmery-unlock';
@@ -81,6 +83,12 @@ function notifyLocked(): void {
 }
 
 function emitLocked(): void {
+  // Inside the desktop app there is no banner: the shell unlocks the page
+  // itself with a fresh fragment (plan 097-desktop-app, D-8, AD-5).
+  if (isDesktop()) {
+    desktopDashboardLocked();
+    return;
+  }
   lockedNotice = true;
   notifyLocked();
 }
