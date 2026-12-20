@@ -1,5 +1,5 @@
 # Phase 2 — A stopped run says why and keeps its uncommitted work
-Status: Pending
+Status: In progress
 **Covers:** SC-2, SC-3
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** — · **Estimate:** M
 **Verify:** normal
@@ -65,12 +65,12 @@ None. Phase 3 waits for this phase (both edit `service.go`).
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only `runend_test.go` and `wipref_test.go`, and `cd tools/swarmery && go test ./internal/phaserun -run 'TestRunEndError|TestKeepUncommitted'` fails on it
-- [ ] `go test ./internal/phaserun -run TestRunEndError` passes with cases: exit 143 with the two `Plugin "…" isn't installed` stderr lines → `stopped by signal SIGTERM (exit 143)`; daemon stop `daemon shutdown` → `stopped by the daemon: daemon shutdown`; exit 1 with those two warning lines plus `Error: boom` → a string containing `Error: boom` and not containing `isn't installed`; exit 2 with empty stderr → `exit 2`
-- [ ] `go test ./internal/phaserun -run TestKeepUncommitted` passes: a checkout with 1 modified tracked file and 1 untracked file yields ref `refs/swarmery/wip/phase-<id>/<uuid>` whose tree holds both changes; the run branch tip and `git status --porcelain` of the checkout are byte-for-byte unchanged by the call; a clean checkout yields `""` and creates no ref; a manager-placed path is not in the ref's tree
-- [ ] `go test ./internal/phaserun -run TestRunTeardownKeepsWork` passes: a run whose fake executor leaves an uncommitted edit and exits 143 ends with the wip ref present after the worktree is gone, and the stored `run_error` starts with `stopped by signal SIGTERM` and contains `refs/swarmery/wip/`
-- [ ] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./internal/worktree/... ./internal/runcore/...` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only `runend_test.go` and `wipref_test.go`, and `cd tools/swarmery && go test ./internal/phaserun -run 'TestRunEndError|TestKeepUncommitted'` fails on it
+- [x] `go test ./internal/phaserun -run TestRunEndError` passes with cases: exit 143 with the two `Plugin "…" isn't installed` stderr lines → `stopped by signal SIGTERM (exit 143)`; daemon stop `daemon shutdown` → `stopped by the daemon: daemon shutdown`; exit 1 with those two warning lines plus `Error: boom` → a string containing `Error: boom` and not containing `isn't installed`; exit 2 with empty stderr → `exit 2`
+- [x] `go test ./internal/phaserun -run TestKeepUncommitted` passes: a checkout with 1 modified tracked file and 1 untracked file yields ref `refs/swarmery/wip/phase-<id>/<uuid>` whose tree holds both changes; the run branch tip and `git status --porcelain` of the checkout are byte-for-byte unchanged by the call; a clean checkout yields `""` and creates no ref; a manager-placed path is not in the ref's tree
+- [x] `go test ./internal/phaserun -run TestRunTeardownKeepsWork` passes: a run whose fake executor leaves an uncommitted edit and exits 143 ends with the wip ref present after the worktree is gone, and the stored `run_error` starts with `stopped by signal SIGTERM` and contains `refs/swarmery/wip/`
+- [x] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./internal/worktree/... ./internal/runcore/...` exit 0
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -98,6 +98,39 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: worktree.ExecGit.RunEnv
+    evidence: tools/swarmery/internal/worktree/git.go:66
+  - id: splitStatus
+    evidence: tools/swarmery/internal/phaserun/merged_checkout.go:118
+  - id: worktree.ManagerPlacedPaths
+    evidence: tools/swarmery/internal/worktree/deplend.go:127
+  - id: phaserunSvc.Git = wtMgr.Git (ExecGit)
+    evidence: tools/swarmery/cmd/swarmery/main.go:2549
+  - id: golang.org/x/sys
+    evidence: tools/swarmery/go.mod:12
+drift: []
+checked_callers:
+  - tools/swarmery/internal/phaserun/service.go:1251
+  - tools/swarmery/internal/phaserun/service.go:1331
+  - tools/swarmery/internal/phaserun/service.go:1653
+  - tools/swarmery/internal/phaserun/service.go:1705-1734
+  - tools/swarmery/cmd/swarmery/main.go:2986
+  - tools/swarmery/cmd/swarmery/main.go:3541
+source: daemon
+written_at: "2026-12-20T17:49:38Z"
+```
+
 ## Forecast
 
 ```yaml
@@ -112,4 +145,49 @@ risks: ["the git seam may not pass GIT_INDEX_FILE without a small extension", "t
 confidence: 0.6
 ```
 
+```yaml
+kind: posterior
+written_at: 2026-12-20T17:40:00Z
+areas: [tools/swarmery/internal/phaserun, tools/swarmery/internal/runcore, tools/swarmery/internal/worktree, tools/swarmery/cmd/swarmery]
+files: [tools/swarmery/internal/phaserun/runend.go, tools/swarmery/internal/phaserun/wipref.go, tools/swarmery/internal/phaserun/service.go, tools/swarmery/internal/phaserun/runner.go, tools/swarmery/internal/runcore/spec.go, tools/swarmery/internal/runcore/spawner.go, tools/swarmery/internal/worktree/git.go, tools/swarmery/cmd/swarmery/main.go]
+size_band: M
+duration_band: 90m-4h
+outcome: done
+risks: ["Go's ExitError.ExitCode() is -1 for a signalled child, so the signal needs a new Signal field on runcore.Result and phaserun.Run", "worktree.ExecGit cannot pass GIT_INDEX_FILE; a RunEnv method behind an optional interface is needed", "commit-tree honours commit.gpgSign and could hang on a pinentry; pass --no-gpg-sign", "run_error is stamped before teardown, so the wip ref must be appended by a second UPDATE"]
+confidence: 0.7
+```
+
 ## Completion Report
+
+**Shipped (SC-2, SC-3).** A non-zero run end now stores its real cause: `runEndError` (`internal/phaserun/runend.go`) checks in this order: a daemon stop (`stopped by the daemon: daemon shutdown`, set by the new `Service.BeginShutdown`, called from `cmd/swarmery/main.go`'s shutdown arm), then a signal (the new `runcore.Result.Signal` / `phaserun.Run.Signal`, read from `WaitStatus.Signaled()`, or an exit status of 128+n → `stopped by signal SIGTERM (exit 143)`), then the stderr tail (512 bytes) with the CLI's `Plugin "…" is enabled in … but isn't installed` lines removed, and `exit <n>` when nothing is left. The log line keeps the full stderr. Before a run checkout is removed, `keepThenRemove` → `keepUncommitted` (`internal/phaserun/wipref.go`) snapshots tracked edits and untracked files through a temporary `GIT_INDEX_FILE` into `refs/swarmery/wip/phase-<id>/<uuid>`. The commit's parent is HEAD. Manager-placed paths and untracked files over 50 MB are left out, and the run branch and the real index are untouched. The stored `run_error` gets ` — uncommitted work kept as <ref>` appended. This is wired at all three phaserun `removeWorktree` callers (`service.go:1251`, `:1331`, `:1653`). `reverify.go` is unchanged, as the Risks section says. `worktree.ExecGit` gained `RunEnv`, reached through the optional `envGit` interface.
+
+**Commits:** `0840dbb5` test (red: build failed on the missing `runEndError`/`keepUncommitted`/`wipMaxFileBytes`), `2cd8b075` feat, `3fd8c7d1` test (fix round 1: the test-first check's hollow/skip rule flagged a `t.Skip("no sh on PATH")` guard in `internal/runcore/signal_test.go:13`. The guard is removed, `TestExitSignal` now always runs and passes, and no other skip or focus marker remains in the run's test files).
+
+**Verification:** `go vet ./...` exit 0; `go test -count=1 ./internal/phaserun/... ./internal/worktree/... ./internal/runcore/...` → `ok phaserun 255.3s`, `ok worktree 121.3s`, `ok runcore 26.2s`, `ok runcore/cpucap 0.8s`. Re-run after fix round 1 at `3fd8c7d1`: vet exit 0; `ok phaserun 150.9s`, `ok worktree 112.3s`, `ok runcore 16.7s`, `ok runcore/cpucap 0.7s`.
+
+**Deviations:** added `internal/runcore/signal.go` (+ `signal_test.go`). The doc's `syscall.Signal(n).String()` upper-cased gives `TERMINATED`, not `SIGTERM`, so names come from `golang.org/x/sys/unix.SignalName` (already a direct dependency). The doc's "a field set by `Cancel`" is not added: `Cancel` cancels the context, and the existing `context.Canceled` arm stamps `cancelled` before any exit is read, so a Cancel never reaches `runEndError`.
+
+**Where reality diverged:** a gitignored placed path (`.claude/settings.local.json`) named in an `:(exclude)` pathspec makes `git add` exit 1. `notIgnored` drops already-ignored paths from the exclude list first, because `add -A` skips them anyway.
+
+**Decisions not in the doc**
+- A signalled child (ExitCode -1) is reported as `stopped by signal <SIG> (exit 128+n)`, with n from `unix.SignalNum` — internal/phaserun/runend.go:29
+- An exit status counts as a signal only in the range 128..192, so an exit of 255 keeps its stderr — internal/phaserun/runend.go:35
+- The wip note is appended only to a non-empty `run_error` (a run that settled without a detail keeps it empty; the ref is in the log) — internal/phaserun/wipref.go:219
+- `commit-tree` runs with `--no-gpg-sign` so a signing config cannot hang the teardown on a pinentry — internal/phaserun/wipref.go:130
+- The identity retry happens on any `commit-tree` failure, not only an identity error — internal/phaserun/wipref.go:130
+- When every difference was excluded (placed or oversize paths), no commit or ref is written — internal/phaserun/wipref.go:112
+- Already-gitignored paths are removed from the exclude pathspecs — internal/phaserun/wipref.go:162
+- No checkout on disk, or no Git seam, means keep nothing and report no error — internal/phaserun/wipref.go:45
+- Shutdown is a process-wide atomic flag, not per phase; the run's log line now also prints the signal — internal/phaserun/service.go:2382
+- The early teardowns (plan-unmerged refusal, failed run-open UPDATE) also keep work, under the new run's uuid — internal/phaserun/service.go:1251
+
+not implemented: none of the doc's D-n (the doc has no `## Decisions` section).
+
+**Blocked calls**
+- One Bash call that named `.swarmery/plan` was refused by phase-guard. I re-ran it without that path and edited the doc with Edit only.
+
+**Delegation cost**
+none
+
+**What would have made this cheaper**
+If the doc had said that `syscall.Signal.String()` returns `terminated`, not a `SIG…` name, I would not have spent a detour working out the signal naming.
