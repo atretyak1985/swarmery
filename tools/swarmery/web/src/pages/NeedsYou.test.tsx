@@ -2,8 +2,8 @@
 //
 // The "Needs you" page (handoff §7). The claims:
 //
-//   1. Rows list Decide here first, then Open & tick by hand, oldest blocker first
-//      inside each, whatever order the API answered in.
+//   1. Rows list under one "Blocking work" heading, oldest blocker first inside
+//      the groups the server answered in.
 //   2. A prod_deploy_local card offers no allow / approve (and no deny) button —
 //      only "Confirm locally", the terminal instruction and Focus terminal.
 //   3. An approval card allows and denies, and hides allow for a riskClass
@@ -937,7 +937,7 @@ describe('NeedsYou page — a phase answered here', () => {
     serve([NOT_PUSHED]);
     await renderPage();
     const card = screen.getByTestId('needs-you-detail');
-    expect(screen.getByText('Decide here')).toBeTruthy();
+    expect(screen.getByText('Blocking work')).toBeTruthy();
     expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Ready to push — nothing pushed yet');
     expect(within(card).getByText('swarm/phase-81407')).toBeTruthy();
     expect(within(card).getByText(/Pushes the run's branch and opens a/)).toBeTruthy();
