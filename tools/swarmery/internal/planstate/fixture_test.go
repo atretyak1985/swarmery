@@ -359,6 +359,11 @@ func (*fakeHost) FindChangeRequest(context.Context, repoprovider.Target, string)
 	return repoprovider.ChangeRef{}, false, nil
 }
 
+// Merge is never reached by planstate; it exists to satisfy the interface.
+func (*fakeHost) Merge(context.Context, repoprovider.Target, repoprovider.ChangeRef, repoprovider.MergeRequest) error {
+	return errors.New("fakeHost: Merge is not scripted")
+}
+
 func (f *fakeHost) requests() []repoprovider.ChangeRequest {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -15,8 +15,9 @@
 // glab picks its host from GITLAB_HOST or from -R HOST/OWNER/REPO, depending
 // on the version and the subcommand; every repo-scoped call passes both.
 //
-// Merge policy stays with the operator on the MR page: this package never
-// passes --remove-source-branch or --squash.
+// Merge policy stays with the project: OpenChangeRequest never passes
+// --remove-source-branch or --squash, and Merge passes --squash only when the
+// caller asks for that method, never --remove-source-branch.
 package gitlab
 
 import (
@@ -314,6 +315,70 @@ func (p *Provider) Status(ctx context.Context, t repoprovider.Target, ref repopr
 		}
 	}
 	return st, nil
+}
+
+// mergeRules classifies a failed `glab mr merge`: glab's own pre-checks
+// ("this merge request is still a draft", "there are merge conflicts", …) and
+// the GitLab merge API's answers it relays (405 not mergeable, 406 branch
+// cannot be merged, 409 SHA mismatch). Order matters: the head check comes
+// before the conflict check, and the catch-all 405 reads as blocked.
+var mergeRules = []repoprovider.MergeRule{
+	{Sentinel: repoprovider.ErrMergeDraft, Needles: []string{
+		"still a draft", "is a draft", "work in progress",
+	}},
+	{Sentinel: repoprovider.ErrMergeClosed, Needles: []string{
+		"has been closed", "is closed", "already merged", "already been merged",
+	}},
+	{Sentinel: repoprovider.ErrMergeHeadMoved, Needles: []string{
+		"sha does not match", "does not match head",
+	}},
+	{Sentinel: repoprovider.ErrMergeConflict, Needles: []string{
+		"merge conflict", "has conflicts", "branch cannot be merged", ": 406 ",
+	}},
+	{Sentinel: repoprovider.ErrMergeBlocked, Needles: []string{
+		"405 method not allowed", ": 405 ", "not enough privileges to merge",
+		"pipeline must succeed", "pipeline for this merge request has failed",
+		"approvals", "not approved", "is blocked", "not mergeable", "cannot be merged",
+	}},
+}
+
+// Merge implements repoprovider.Provider: `glab mr merge <iid> [--squash |
+// --rebase] --sha <sha> --auto-merge=false --yes [-R host/owner/repo]` with
+// GITLAB_HOST=<host>. GitLab refuses the merge when the source branch's head is
+// no longer sha. glab's --auto-merge defaults to true (a running pipeline would
+// queue a merge-when-pipeline-succeeds), so it is switched off explicitly: the
+// merge happens now or fails. No --remove-source-branch: branch deletion stays
+// with the project's own setting.
+func (p *Provider) Merge(ctx context.Context, t repoprovider.Target, ref repoprovider.ChangeRef, req repoprovider.MergeRequest) error {
+	method, err := repoprovider.CheckMergeRequest(req)
+	if err != nil {
+		return err
+	}
+	iid := ref.Number
+	if iid <= 0 {
+		iid = mrIID(ref.URL)
+	}
+	if iid <= 0 {
+		return errors.New("gitlab: change reference has neither an iid nor a URL")
+	}
+	if err := p.exec.Look(glabBinary); err != nil {
+		return repoprovider.Classify("", err)
+	}
+	args := []string{"mr", "merge", strconv.Itoa(iid)}
+	switch method {
+	case repoprovider.MergeSquash:
+		args = append(args, "--squash")
+	case repoprovider.MergeRebase:
+		args = append(args, "--rebase")
+	}
+	args = append(args, "--sha", req.HeadSHA, "--auto-merge=false", "--yes")
+	if r := repoArg(t.Remote); r != "" {
+		args = append(args, "-R", r)
+	}
+	ctx, cancel := repoprovider.NetCtx(ctx)
+	defer cancel()
+	_, stderr, err := p.exec.Run(ctx, t.RepoDir, p.glabEnv(t.Remote.Host), glabBinary, args...)
+	return repoprovider.ClassifyMerge(stderr, err, mergeRules)
 }
 
 // mrListItem is one `glab mr list --output json` entry (the GitLab MR API
