@@ -55,11 +55,12 @@
 // nothing that blocks; the retired Inbox's URLs redirect onto them.
 
 import { AllowPathsField } from './plans/AllowPathsField';
-import { plural } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -91,7 +92,9 @@ import type {
   NeedsYouPhase,
   PermissionRequest,
   PhaseStateBlocker,
+  PhaseStateEvidence,
   PhaseStateOption,
+  ProviderTerms,
   WorktreeCleanupPathOutcome,
 } from '../api/types';
 import { ApprovalContext } from '../components/ApprovalContext';
@@ -127,7 +130,16 @@ import {
   replyPrefix,
   replyWithOption,
 } from '../lib/needsYou';
-import { impactLine, isQuickLandable, mergeRepeats, isMergedRepeat, rowTone } from './needsYouListModel';
+import {
+  impactLine,
+  isQuickLandable,
+  mergedRules,
+  mergeRepeats,
+  isMergedRepeat,
+  rowTone,
+  unblockedPhases,
+  type MergedRepeat,
+} from './needsYouListModel';
 import { findProject } from '../lib/projectSlug';
 import { safeHref } from '../lib/safeHref';
 import { useScope } from '../lib/scope';
@@ -165,8 +177,10 @@ import {
 } from './plans/phaseStateCopy';
 import { ReviseModal } from './planning/ReviseModal';
 import { plansPath } from './plans/plansUrl';
-import { DECISION_NOTE_MAX, isStopDecision, usePhaseDecisionAnswer } from './plans/usePhaseDecisionAnswer';
+import { DECISION_NOTE_MAX, isStopDecision, OWN_ANSWER, usePhaseDecisionAnswer } from './plans/usePhaseDecisionAnswer';
 import { Chevron } from '../components/Chevron';
+import { PhasePipeline } from './plans/PhasePipeline';
+import { snoozeItem, snoozedKeys } from './needsYouSnooze';
 
 const COPIED_MS = 2_000;
 /** The deep-link schemes a terminal's focus URL may use (Warp's WARP_FOCUS_URL). */
@@ -216,6 +230,12 @@ interface CardContext {
   /** The card's main button, for `e`. */
   primaryRef: RefObject<HTMLButtonElement | null>;
   nowMs: number;
+  /** Fleet-wide, for the decision card's pipeline box and unblock sentence
+   *  (D-3, D-5) — the same fetch `impactLine` already uses for the row. */
+  epics: readonly Epic[];
+  /** «відкласти на 1 год»: hides this item in this browser for an hour
+   *  (needsYouSnooze), same mechanism as `dismiss` but on its own clock. */
+  snooze: () => void;
 }
 
 /** A card's published `x`, renewed every render so it closes over its state. */
@@ -836,8 +856,48 @@ function openPhaseLink(ctx: CardContext, label: string): Pick<DecisionCardProps,
   return to === null ? {} : { link: { label, onClick: () => ctx.go(to) } };
 }
 
+/** The 6-10 Latin+Cyrillic chars of an evidence chip's colour: a passing check
+ *  is green, everything else the quiet mono default (mockup `decision.png`). */
+function evidenceChipClass(kind: string): string {
+  return kind === 'check'
+    ? 'rounded-[6px] border border-green px-2 py-0.5 text-green'
+    : 'rounded-[6px] border border-line-strong px-2 py-0.5 text-ink-2';
+}
+
+function EvidenceChips({ evidence }: { evidence: readonly PhaseStateEvidence[] }): JSX.Element | null {
+  if (evidence.length === 0) return null;
+  return (
+    <div data-testid="decision-evidence" className="mt-3 flex flex-wrap gap-2 font-mono text-[12.5px] leading-[normal]">
+      {evidence.map((e, i) => {
+        const cls = evidenceChipClass(e.kind);
+        const label = e.kind === 'check' ? `✓ ${e.label}` : e.label;
+        return e.href === undefined ? (
+          <span key={i} className={cls}>
+            {label}
+          </span>
+        ) : (
+          <a key={i} href={e.href} target="_blank" rel="noopener noreferrer" className={`${cls} hover:border-brand hover:text-brand`}>
+            {label} ↗
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+/** "the answer unblocks phase N[, and once it merges phase X and Y can start]."
+ *  (D-3: the epic DTO's own `dependsOn`, no new endpoint.) */
+function unblockSentence(seq: number, unblocked: readonly { seq: number }[]): string {
+  if (unblocked.length === 0) return t`The answer unblocks phase ${String(seq)}.`;
+  const names = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(unblocked.map((p) => String(p.seq)));
+  return t`The answer unblocks phase ${String(seq)}; once it merges, phase ${names} can start.`;
+}
+
 /** An open decision with options: pick one (or, for a stop, write your own), add a
- *  note, answer. The form is the phase page's own (usePhaseDecisionAnswer). */
+ *  note, answer. The form is the phase page's own (usePhaseDecisionAnswer). The
+ *  layout matches `mockup/decision.png` / `decision-own-answer.png` (plan 097
+ *  phase 4): headline, evidence, the phase's pipeline and what it unblocks, the
+ *  options as cards with a "recommended" badge, the full agent text folded. */
 function PhaseAnswer({
   ctx,
   phase,
@@ -862,6 +922,8 @@ function PhaseAnswer({
   const [revising, setRevising] = useState(false);
   const [reviseBusy, setReviseBusy] = useState(false);
   const [reviseErr, setReviseErr] = useState<string | null>(null);
+  const [explainOpen, setExplainOpen] = useState(false);
+  const group = useId();
   const submit = (): void => {
     const payload = form.payload;
     if (payload === null) return;
@@ -886,57 +948,169 @@ function PhaseAnswer({
       .catch((e: unknown) => setReviseErr(e instanceof Error ? e.message : String(e)))
       .finally(() => setReviseBusy(false));
   };
-  const factsText = trigger === null ? decisionId : `${decisionId} · ${trigger}`;
-  const facts =
-    cause === null ? (
-      factsText
-    ) : (
-      <>
-        {factsText}{' '}
-        <span
-          data-testid="handover-cause"
-          data-tip={t`who the hand-over blames`}
-          className="ml-1 rounded border border-line-strong px-1.5 py-px text-ink-2"
-        >
-          {handoverBlameLabel(cause)}
-        </span>
-      </>
-    );
   const pickedLabel = form.choices.find((c) => c.id === form.picked)?.label ?? '';
   const answerLabel = form.picked === null ? t`Answer` : t`Answer: ${pickedLabel}`;
+
+  const epic = ctx.epics.find((e) => e.externalId === phase.planExternalId);
+  const epicPhase = epic?.phases.find((p) => p.id === phase.phaseId);
+  const unblocked = epic === undefined ? [] : unblockedPhases(epic, phase.phaseId);
+  const headline = blocker.headline ?? blockerTitle(blocker, NEUTRAL_TERMS);
+  const evidence = blocker.evidence ?? [];
+  const explanation = paramStr(blocker.params, 'question') ?? blockerTitle(blocker, NEUTRAL_TERMS);
+  const breadcrumb = [phase.planTitle, t`phase ${String(phase.seq)}`, ctx.meta.split(' · ').pop()].join(' › ');
+
   return (
     <>
-      <DecisionCard
-        kind={kindLabel(item.kind)}
-        kindTone="red"
-        meta={ctx.meta}
-        title={blockerTitle(blocker, NEUTRAL_TERMS)}
-        body={
-          docProblem ? (
+      <div data-testid="needs-you-decision" className="flex min-h-full flex-col">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] leading-[normal]">
+          <span className="shrink-0 rounded-[3px] border border-red px-[7px] py-px font-bold whitespace-nowrap text-red">
+            {t`decision`} · {decisionId}
+          </span>
+          <span className="min-w-0 truncate text-ink-faint">{breadcrumb}</span>
+          {cause !== null && (
+            <span
+              data-testid="handover-cause"
+              data-tip={t`who the hand-over blames`}
+              className="shrink-0 rounded border border-line-strong px-1.5 py-px text-ink-2"
+            >
+              {handoverBlameLabel(cause)}
+            </span>
+          )}
+        </div>
+        <h1 className="mt-[10px] text-[24px] leading-[1.3] font-semibold text-balance text-ink">{headline}</h1>
+        <div className="mt-2 max-w-[70ch] text-[15px] leading-[1.65] text-ink-2">
+          {docProblem ? (
             <Trans>
               The review says the phase doc itself is wrong — a rerun of the same doc cannot fix it. Revise the plan, or
               answer the decision as it stands.
             </Trans>
           ) : (
             <Trans>The phase is stopped until you answer. Your answer is recorded on the phase, and its next run goes on from it.</Trans>
-          )
-        }
-        facts={facts}
-        options={form.choices}
-        picked={form.picked}
-        onPick={form.pick}
-        note={{ value: form.note, onChange: form.setNote, placeholder: form.notePlaceholder, maxLength: DECISION_NOTE_MAX }}
-        primaryRef={ctx.primaryRef}
-        {...(docProblem
-          ? {
-              primary: { label: t`Revise the plan`, onClick: () => setRevising(true), disabled: busy || reviseBusy },
-              primaryShowsPick: false,
-              secondary: { label: answerLabel, onClick: submit, disabled: busy || form.payload === null },
-            }
-          : { primary: { label: t`Answer`, onClick: submit, disabled: busy || form.payload === null } })}
-        {...openPhaseLink(ctx, t`open phase →`)}
-      />
-      <AllowPathsField form={form} />
+          )}
+        </div>
+        <EvidenceChips evidence={evidence} />
+        {epicPhase !== undefined && item.state !== undefined && (
+          <div className="mt-4 rounded-[10px] border border-line p-3">
+            <PhasePipeline
+              phase={epicPhase}
+              state={item.state}
+              onTab={(tab) => {
+                const to = phaseHref(item, tab);
+                if (to !== null) ctx.go(to);
+              }}
+            />
+            <div className="text-[12.5px] leading-[1.5] text-ink-2">{unblockSentence(phase.seq, unblocked)}</div>
+          </div>
+        )}
+        <div role="radiogroup" aria-label={headline} className="mt-4 flex flex-col gap-2">
+          {form.choices.map((o) => {
+            const on = o.id === form.picked;
+            return (
+              <label
+                key={o.id}
+                className={`flex cursor-pointer items-start gap-[10px] rounded-[10px] border px-3 py-[10px] has-[:focus]:outline has-[:focus]:outline-2 has-[:focus]:outline-brand ${
+                  on ? 'border-brand bg-brand-bg' : 'border-line bg-transparent'
+                }`}
+              >
+                <input type="radio" name={group} checked={on} onChange={() => form.pick(o.id)} className="sr-only" />
+                <span
+                  aria-hidden="true"
+                  className={`mt-[3px] inline-block h-4 w-4 shrink-0 rounded-full ${
+                    on ? 'border-[5px] border-brand' : 'border-[1.5px] border-line-strong'
+                  }`}
+                />
+                <span className="block min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-[14.5px] font-semibold text-ink">{o.label}</span>
+                    {o.recommended === true && (
+                      <span className="rounded-full border border-green px-2 py-px text-[10.5px] text-green">
+                        {t`recommended`}
+                      </span>
+                    )}
+                  </span>
+                  {o.consequence !== undefined && (
+                    <span className="mt-0.5 block text-[13px] leading-[1.45] text-ink-2">{o.consequence}</span>
+                  )}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        {form.picked === OWN_ANSWER && (
+          <div className="mt-3">
+            <label htmlFor={`${group}-own`} className="mb-1 block text-[12px] text-ink-dim">
+              {t`Your answer to the agent`}
+            </label>
+            <textarea
+              id={`${group}-own`}
+              value={form.note}
+              onChange={(e) => form.setNote(e.target.value)}
+              maxLength={DECISION_NOTE_MAX}
+              placeholder={form.notePlaceholder}
+              rows={3}
+              className="w-full rounded-[7px] border border-line bg-bg px-[10px] py-2 text-[12.5px] leading-[1.5] text-ink outline-none focus:border-brand"
+            />
+          </div>
+        )}
+        <AllowPathsField form={form} />
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-[18px]">
+          {docProblem && (
+            <button
+              type="button"
+              onClick={() => setRevising(true)}
+              disabled={busy || reviseBusy}
+              className="rounded-[7px] border border-line-strong bg-transparent px-[13px] py-[7px] font-mono text-[11.5px] text-ink-2 disabled:opacity-50"
+            >
+              {t`Revise the plan`}
+            </button>
+          )}
+          <button
+            ref={ctx.primaryRef}
+            type="button"
+            onClick={submit}
+            disabled={busy || form.payload === null}
+            className="max-w-[460px] truncate rounded-[7px] border border-brand bg-brand-bg px-[13px] py-[7px] font-mono text-[11.5px] leading-[normal] font-bold text-brand disabled:opacity-50"
+          >
+            {answerLabel}
+            <span className="font-normal opacity-55"> ⏎</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => ctx.snooze()}
+            className="rounded-[7px] border border-line-strong bg-transparent px-[13px] py-[7px] font-mono text-[11.5px] text-ink-2"
+          >
+            {t`snooze for 1h`}
+          </button>
+          {phaseItemHref(item) !== null && (
+            <button
+              type="button"
+              onClick={() => ctx.go(phaseItemHref(item) as string)}
+              className="ml-auto font-mono text-[10.5px] leading-[normal] text-ink-faint transition-colors hover:text-brand"
+            >
+              {t`open phase →`}
+            </button>
+          )}
+        </div>
+        <div className="mt-4 border-t border-line pt-3">
+          <button
+            type="button"
+            onClick={() => setExplainOpen((v) => !v)}
+            aria-expanded={explainOpen}
+            className={INLINE}
+          >
+            <Chevron open={explainOpen} /> <Trans>the agent's full explanation (English)</Trans>
+          </button>
+          {trigger !== null && <span className="ml-2 font-mono text-[10.5px] text-ink-faint">{trigger}</span>}
+          {explainOpen && (
+            <code
+              data-testid="decision-explanation"
+              className="mt-2 block rounded-[6px] border border-line bg-surface px-[10px] py-2 font-mono text-[12px] leading-[normal] whitespace-pre-wrap [overflow-wrap:anywhere] text-ink-2"
+            >
+              {explanation}
+            </code>
+          )}
+        </div>
+      </div>
       {docProblem && (
         <ReviseModal
           open={revising}
@@ -955,6 +1129,16 @@ function PhaseAnswer({
 
 /** The next steps that land a phase: its card carries the undeclared-decisions line. */
 const LAND_STEPS: ReadonlySet<string> = new Set(['push-pr', 'open-pr', 'close-phase', 'merge-pr']);
+
+/** push-pr / open-pr: pushes AND opens the change request in one land (SC-11), a
+ *  refusal mapped to the phase page's own wording (PhaseActionModal). Shared by
+ *  the card (PhaseNextStep) and the list row's own quick-land button (R1-1),
+ *  so the two can never disagree about what the answer says. */
+function landPrWork(taskId: number, phaseId: number, terms: ProviderTerms): Promise<unknown> {
+  return landPhase(taskId, phaseId, { action: 'pr' }).catch((e: unknown) => {
+    throw e instanceof LandError ? new Error(conflictSentence(e, terms) ?? e.message) : e;
+  });
+}
 
 /** Every other phase item: the next step, run here when the card can (push, open
  *  the PR, close the phase), else a way to where it is done. */
@@ -990,15 +1174,9 @@ function PhaseNextStep({ ctx }: { ctx: CardContext }): JSX.Element {
       body = [actionExplanation(id, terms), actionBranchNote(id) ?? ''].join(' ').trim();
       const work = (): Promise<unknown> => {
         if (phase === undefined) return Promise.resolve();
-        const req: Promise<unknown> =
-          id === 'close-phase'
-            ? closePhase(phase.taskId, phase.phaseId)
-            : // push-pr pushes AND opens the change request in one land (SC-11).
-              landPhase(phase.taskId, phase.phaseId, { action: 'pr' });
-        // A land refusal in the words the phase page gives it (PhaseActionModal).
-        return req.catch((e: unknown) => {
-          throw e instanceof LandError ? new Error(conflictSentence(e, terms) ?? e.message) : e;
-        });
+        return id === 'close-phase'
+          ? closePhase(phase.taskId, phase.phaseId)
+          : landPrWork(phase.taskId, phase.phaseId, terms);
       };
       primary = {
         label: actionLabel(id, terms),
@@ -1191,6 +1369,11 @@ export function NeedsYou(): JSX.Element {
   }, []);
   const [laterOpen, setLaterOpen] = useState(false);
   const [handledOpen, setHandledOpen] = useState(false);
+  // «відкласти на 1 год»: a tick bumped on every snooze so the snoozed set is
+  // re-read right away; `nowMs` alone would only re-read it on the next tick,
+  // which prunes an expired one but would not hide one just snoozed.
+  const [snoozeTick, setSnoozeTick] = useState(0);
+  const snoozed = useMemo(() => snoozedKeys(nowMs), [nowMs, snoozeTick]);
 
   // The pending rows behind approval / question items, for their tool input and
   // questions. Refetched whenever that id set changes.
@@ -1244,7 +1427,10 @@ export function NeedsYou(): JSX.Element {
       .finally(() => setBusy(false));
   };
 
-  const visible = useMemo(() => filterItems(items, query), [items, query]);
+  const visible = useMemo(
+    () => filterItems(items, query).filter((it) => !snoozed.has(itemKey(it))),
+    [items, query, snoozed],
+  );
   const groups = useMemo(() => groupItems(visible), [visible]);
   // The rows the pane can open, in the list's order.
   const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
@@ -1257,13 +1443,33 @@ export function NeedsYou(): JSX.Element {
   );
   // Repeating advisor findings (the same rule, several times) fold into one row.
   const mergedLater = useMemo(() => mergeRepeats(later), [later]);
+  // The rules folded into one row: an original finding's own key is never
+  // rendered on its own any more, so it selects the merged row instead (R1-2).
+  const mergedRuleSet = useMemo(() => mergedRules(later), [later]);
+  const laterSelectableKey = useCallback(
+    (it: InboxItem): string =>
+      it.kind === 'advisor' && mergedRuleSet.has(it.raw.rule) ? `${LATER}advisor-merged:${it.raw.rule}` : laterKey(it),
+    [mergedRuleSet],
+  );
   const handled = useMemo(() => {
     const q = query.trim().toLowerCase();
     return canWait.triage.handled
       .filter((v) => q === '' || v.title.toLowerCase().includes(q))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [canWait.triage.handled, query]);
-  const laterKeys = later.map(laterKey);
+  // One entry per rendered row: several folded findings share the merged row's
+  // key, so j/k steps over it once (R1-2), at the position of the first of them.
+  const laterKeys = useMemo(() => {
+    const seen = new Set<string>();
+    const keys: string[] = [];
+    for (const it of later) {
+      const k = laterSelectableKey(it);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      keys.push(k);
+    }
+    return keys;
+  }, [later, laterSelectableKey]);
   const handledKeys = handled.map(handledKey);
   const waitingKeys = [...blockingKeys, ...laterKeys];
   // j/k: the blocking rows, then what can wait, then what the agent closed (D-8).
@@ -1290,8 +1496,8 @@ export function NeedsYou(): JSX.Element {
   const kindRow = kindTab?.kind === undefined ? undefined : later.find((i) => i.kind === kindTab.kind);
   const section = kindTab?.id === 'handled' ? 'handled' : params.get('section');
   const wantedLower =
-    (itemRow === undefined ? undefined : laterKey(itemRow)) ??
-    (kindRow === undefined ? undefined : laterKey(kindRow)) ??
+    (itemRow === undefined ? undefined : laterSelectableKey(itemRow)) ??
+    (kindRow === undefined ? undefined : laterSelectableKey(kindRow)) ??
     (section === 'handled' ? handledKeys[0] : section === 'later' ? laterKeys[0] : undefined);
   // The picked row is gone: the row that moved into its place, inside the same
   // section. A blocker answered opens the next blocker while one is left, the
@@ -1312,8 +1518,14 @@ export function NeedsYou(): JSX.Element {
     null;
   const selected = ordered.find((i) => itemKey(i) === currentKey);
   const laterSelected = later.find((i) => laterKey(i) === currentKey);
+  // A merged repeating-findings row (R1-2): selectable on its own key, never on
+  // one of the per-finding keys it folds (those resolve to it, above, but do
+  // not equal it).
+  const mergedSelected = mergedLater.find(
+    (row): row is MergedRepeat => isMergedRepeat(row) && `${LATER}${row.key}` === currentKey,
+  );
   const handledSelected = handled.find((v) => handledKey(v) === currentKey);
-  const lowerSelected = laterSelected !== undefined || handledSelected !== undefined;
+  const lowerSelected = laterSelected !== undefined || mergedSelected !== undefined || handledSelected !== undefined;
 
   const select = (key: string | undefined): void => {
     if (key === undefined) return;
@@ -1419,6 +1631,11 @@ export function NeedsYou(): JSX.Element {
       keys,
       primaryRef,
       nowMs,
+      epics,
+      snooze: () => {
+        snoozeItem(itemKey(item), nowMs);
+        setSnoozeTick((v) => v + 1);
+      },
     };
   };
 
@@ -1471,6 +1688,7 @@ export function NeedsYou(): JSX.Element {
                   const where = phase === undefined ? undefined : t`${phase.planTitle} › phase ${String(phase.seq)}`;
                   const quickLandable = isQuickLandable(item);
                   const nextId = item.state?.next?.id;
+                  const nextEnabled = item.state?.next?.enabled ?? false;
                   return (
                     <div key={key} data-testid="needs-you-row" data-kind={item.kind} data-name={item.sessionName}>
                       <ListRow
@@ -1507,8 +1725,8 @@ export function NeedsYou(): JSX.Element {
                         <div className="flex gap-1.5 px-3 pb-2.5">
                           <button
                             type="button"
-                            disabled={busy}
-                            onClick={() => run(() => landPhase(phase.taskId, phase.phaseId, { action: 'pr' }))}
+                            disabled={busy || !nextEnabled}
+                            onClick={() => run(() => landPrWork(phase.taskId, phase.phaseId, NEUTRAL_TERMS))}
                             className="min-h-[28px] cursor-pointer rounded-[6px] border border-brand bg-transparent px-2.5 font-mono text-[11px] text-brand disabled:opacity-50"
                           >
                             {actionLabel(nextId, NEUTRAL_TERMS)}
@@ -1542,23 +1760,28 @@ export function NeedsYou(): JSX.Element {
               >
                 {mergedLater.map((row) => {
                   if (isMergedRepeat(row)) {
+                    const key = `${LATER}${row.key}`;
                     return (
                       <div key={row.key} data-testid="needs-you-later-row" data-kind="advisor-merged">
-                        <div className="px-3 py-2">
-                          <div className="text-[13px] text-ink">{row.title}</div>
-                          <div className="mt-0.5 font-mono text-[11px] text-ink-faint">{row.summary}</div>
-                          <div className="mt-1.5 flex flex-col gap-0.5">
-                            {row.entries.map((e) => (
-                              <div
-                                key={e.name}
-                                className="flex justify-between gap-2 border-t border-line pt-1 font-mono text-[11.5px]"
-                              >
-                                <span className="truncate text-ink-2">{e.name}</span>
-                                <span className="shrink-0 text-ink-faint">×{e.n}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
+                        <ListRow
+                          title={row.title}
+                          summary={row.summary}
+                          selected={key === currentKey}
+                          onSelect={() => select(key)}
+                          footer={
+                            <div className="mt-1.5 flex flex-col gap-0.5">
+                              {row.entries.map((e) => (
+                                <div
+                                  key={e.name}
+                                  className="flex justify-between gap-2 border-t border-line pt-1 font-mono text-[11.5px]"
+                                >
+                                  <span className="truncate text-ink-2">{e.name}</span>
+                                  <span className="shrink-0 text-ink-faint">×{e.n}</span>
+                                </div>
+                              ))}
+                            </div>
+                          }
+                        />
                       </div>
                     );
                   }
@@ -1613,7 +1836,10 @@ export function NeedsYou(): JSX.Element {
           ref={detailRef}
           tabIndex={-1}
           data-testid="needs-you-detail"
-          data-kind={laterSelected?.kind ?? (handledSelected === undefined ? selected?.kind : 'handled')}
+          data-kind={
+            laterSelected?.kind ??
+            (mergedSelected !== undefined ? 'advisor-merged' : handledSelected === undefined ? selected?.kind : 'handled')
+          }
           className={
             lowerSelected
               ? LOWER_DETAIL
@@ -1645,6 +1871,19 @@ export function NeedsYou(): JSX.Element {
               onAct={runLower}
               now={nowMs}
             />
+          ) : mergedSelected !== undefined ? (
+            <div data-testid="needs-you-merged-detail" className="px-4 pt-[22px] desk:px-7">
+              <h2 className="text-[16px] font-semibold text-ink">{mergedSelected.title}</h2>
+              <div className="mt-1 font-mono text-[11px] text-ink-faint">{mergedSelected.summary}</div>
+              <div className="mt-3 flex flex-col gap-0.5">
+                {mergedSelected.entries.map((e) => (
+                  <div key={e.name} className="flex justify-between gap-2 border-t border-line pt-1.5 font-mono text-[12px]">
+                    <span className="truncate text-ink-2">{e.name}</span>
+                    <span className="shrink-0 text-ink-faint">×{e.n}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : handledSelected !== undefined ? (
             <HandledDetail
               key={currentKey}

@@ -59,6 +59,12 @@ export interface DecisionOption {
   label: string;
   /** What picking this one leads to, under the name. */
   consequence?: string;
+  /** The daemon's rule table judges this the one safe answer without reading
+   *  the agent's own explanation (phasestate.headline.go) — the phase
+   *  decision card's own option-card renderer shows a "recommended" badge and
+   *  preselects it; this card's own radio list does not render it (D-5,
+   *  plan 097 phase 4): every other caller looks as it did before. */
+  recommended?: boolean;
 }
 
 export interface DecisionAction {

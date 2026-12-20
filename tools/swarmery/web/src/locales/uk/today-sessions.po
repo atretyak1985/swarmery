@@ -919,6 +919,10 @@ msgstr "телеметрія демона"
 msgid "dashboard"
 msgstr "дашборд"
 
+#: src/pages/NeedsYou.tsx
+msgid "decision"
+msgstr "рішення"
+
 #: src/pages/Approvals.tsx
 msgid "delete"
 msgstr "видалити"
@@ -1902,6 +1906,11 @@ msgstr "Дозвіл"
 msgid "Permissions, questions, guard stops and manual checks land here the moment a session or phase stops for you."
 msgstr "Дозволи, запитання, зупинки guard і ручні перевірки з'являються тут, щойно сесія чи фаза зупиняється на вас."
 
+#. placeholder {0}: String(phase.seq)
+#: src/pages/NeedsYou.tsx
+msgid "phase {0}"
+msgstr "фаза {0}"
+
 #: src/pages/NeedsYou.tsx
 msgid "phase {seq}"
 msgstr "фаза {seq}"
@@ -2142,6 +2151,10 @@ msgstr "останні сесії"
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "Recipient"
 msgstr "Отримувач"
+
+#: src/pages/NeedsYou.tsx
+msgid "recommended"
+msgstr "рекомендовано"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "recovered"
@@ -2472,6 +2485,10 @@ msgstr "Скіл"
 msgid "skills"
 msgstr "скіли"
 
+#: src/pages/NeedsYou.tsx
+msgid "snooze for 1h"
+msgstr "відкласти на 1 год"
+
 #: src/pages/detail/Chat.tsx
 msgid "some assistant prose is not ingested yet — run <0>swarmery backfill --rebuild-text</0>"
 msgstr "частина тексту асистента ще не проіндексована — запустіть <0>swarmery backfill --rebuild-text</0>"
@@ -2655,8 +2672,22 @@ msgid "The agent lacks access it cannot get itself. The steps only you can do ar
 msgstr "Агентові бракує доступу, якого він не може отримати сам. Кроки, які можете зробити лише ви, перелічено у фазі; кожен позначається окремо."
 
 #: src/pages/NeedsYou.tsx
+msgid "the agent's full explanation (English)"
+msgstr "пояснення агента повністю (англ.)"
+
+#: src/pages/NeedsYou.tsx
 msgid "The answer did not go through:"
 msgstr "Відповідь не пройшла:"
+
+#. placeholder {0}: String(seq)
+#: src/pages/NeedsYou.tsx
+msgid "The answer unblocks phase {0}; once it merges, phase {names} can start."
+msgstr "Відповідь розблокує фазу {0}; після її злиття можуть стартувати фази {names}."
+
+#. placeholder {0}: String(seq)
+#: src/pages/NeedsYou.tsx
+msgid "The answer unblocks phase {0}."
+msgstr "Відповідь розблокує фазу {0}."
 
 #: src/pages/detail/HandoffCard.tsx
 msgid "The daemon wrote a brief for a fresh session."
@@ -3022,6 +3053,10 @@ msgstr "Учора"
 #: src/pages/detail/Chat.tsx
 msgid "you"
 msgstr "ви"
+
+#: src/pages/NeedsYou.tsx
+msgid "Your answer to the agent"
+msgstr "Ваша відповідь агенту"
 
 #: src/pages/detail/SessionGate.tsx
 msgid "your pick is pasted as the reply"

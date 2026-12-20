@@ -3,7 +3,7 @@
 // section folds repeating advisor findings into one entry.
 
 import { plural, t } from '@lingui/core/macro';
-import type { Epic, NeedsYouItem, Recommendation } from '../api/types';
+import type { Epic, EpicPhase, NeedsYouItem, Recommendation } from '../api/types';
 import type { InboxItem } from './canwait/laterModel';
 
 /** The phase actions a blocking row runs itself, no round trip through the
@@ -63,10 +63,23 @@ export function impactLine(item: NeedsYouItem, epics: readonly Epic[]): ImpactLi
 }
 
 /** A merge-only phase row: the card's own push-and-PR action belongs on the
- *  row too, run from there without opening the card. */
+ *  row too, run from there without opening the card. Whether that button is
+ *  enabled is the card's own rule (R1-1, needsYouListModel.isQuickLandable's
+ *  caller reads `item.state?.next?.enabled` for that, same as the card). */
 export function isQuickLandable(item: NeedsYouItem): boolean {
   const id = item.kind === 'phase' ? item.state?.next?.id : undefined;
   return id === 'push-pr' || id === 'open-pr';
+}
+
+/**
+ * `unblockedPhases(epic, phaseId)`: the phases, in this epic, whose own
+ * `dependsOn` directly names `phaseId` — what the decision card's unblock
+ * sentence names as starting once the answer lands and the phase merges
+ * (D-3: the epic DTO's `dependsOn`, no new endpoint). Sorted by `seq`, the
+ * order the sentence reads them in.
+ */
+export function unblockedPhases(epic: Epic, phaseId: number): EpicPhase[] {
+  return epic.phases.filter((p) => p.dependsOn.includes(phaseId)).sort((a, b) => a.seq - b.seq);
 }
 
 /** The row's kind pill: a phase an open decision holds and a failed session are
@@ -114,6 +127,27 @@ function occurrences(r: Recommendation): number {
   return typeof n === 'number' && Number.isFinite(n) ? n : 1;
 }
 
+function groupByRule(later: readonly InboxItem[]): Map<string, InboxItem[]> {
+  const byRule = new Map<string, InboxItem[]>();
+  for (const it of later) {
+    if (it.kind !== 'advisor') continue;
+    const list = byRule.get(it.raw.rule);
+    if (list === undefined) byRule.set(it.raw.rule, [it]);
+    else list.push(it);
+  }
+  return byRule;
+}
+
+/**
+ * The rule names `mergeRepeats` folds into one row (2 or more occurrences) —
+ * lets the page resolve an old per-finding key (`?item=`, j/k) to its merged
+ * row instead of a finding that is no longer rendered on its own (R1-2).
+ */
+export function mergedRules(later: readonly InboxItem[]): ReadonlySet<string> {
+  const byRule = groupByRule(later);
+  return new Set([...byRule].filter(([, items]) => items.length >= 2).map(([rule]) => rule));
+}
+
 /**
  * `mergeRepeats(laterItems)`: advisor findings that share a rule (the same kind
  * of recurring error, e.g. T1) fold into one entry — a heading with the type
@@ -123,13 +157,7 @@ function occurrences(r: Recommendation): number {
  * through untouched.
  */
 export function mergeRepeats(later: readonly InboxItem[]): readonly LaterRow[] {
-  const byRule = new Map<string, InboxItem[]>();
-  for (const it of later) {
-    if (it.kind !== 'advisor') continue;
-    const list = byRule.get(it.raw.rule);
-    if (list === undefined) byRule.set(it.raw.rule, [it]);
-    else list.push(it);
-  }
+  const byRule = groupByRule(later);
 
   const merged = new Map<string, MergedRepeat>();
   for (const [rule, items] of byRule) {

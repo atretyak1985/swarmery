@@ -10,7 +10,7 @@
 // Every other decision takes its note as optional free text.
 
 import { t } from '@lingui/core/macro';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PhaseStateBlocker, PhaseStateOption } from '../../api/types';
 import type { DecisionOption } from '../../components/place/DecisionCard';
 import { DAEMON_STOP_OPTIONS, daemonOptionNote, optionConsequence, optionLabel, paramStr } from './phaseStateCopy';
@@ -89,9 +89,8 @@ export function usePhaseDecisionAnswer(
   ];
   const choices: DecisionOption[] = daemonFirst.map((o) => {
     const consequence = daemonOptionNote(o.id) ?? optionConsequence(o);
-    return consequence === null
-      ? { id: o.id, label: optionLabel(o) }
-      : { id: o.id, label: optionLabel(o), consequence };
+    const base = { id: o.id, label: optionLabel(o), ...(consequence === null ? {} : { consequence }) };
+    return o.recommended === true ? { ...base, recommended: true } : base;
   });
   if (allowOwn) {
     choices.push({
@@ -100,6 +99,17 @@ export function usePhaseDecisionAnswer(
       consequence: t`write it in the field below; the agent gets your words`,
     });
   }
+
+  // The recommended option preselects (plan 097 phase 4); with none, nothing is
+  // picked and the answer stays disabled until the operator picks one. Keyed on
+  // the option ids so a new decision (different options under a mounted form)
+  // re-preselects instead of keeping a stale pick.
+  const optionsKey = options.map((o) => o.id).join(',');
+  useEffect(() => {
+    setPicked(options.find((o) => o.recommended === true)?.id ?? null);
+    setNoteRaw('');
+    setPaths('');
+  }, [optionsKey]);
 
   // A pick that is no longer one of the choices (the options changed under a
   // mounted form) counts as no pick, so it can never be sent.

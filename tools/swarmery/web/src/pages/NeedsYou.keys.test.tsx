@@ -11,7 +11,7 @@
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../api';
-import type { NeedsYouItem, PermissionRequest } from '../api/types';
+import type { NeedsYouItem, PermissionRequest, Recommendation } from '../api/types';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '../test/render';
 import { NeedsYou } from './NeedsYou';
 
@@ -90,13 +90,30 @@ function serve(items: NeedsYouItem[]): void {
   vi.mocked(api.getNeedsYou).mockResolvedValue({ items, generatedAt: new Date(NOW).toISOString() });
 }
 
-async function renderPage(): Promise<void> {
+async function renderPage(url = '/needs-you'): Promise<void> {
   render(
-    <MemoryRouter initialEntries={['/needs-you']}>
+    <MemoryRouter initialEntries={[url]}>
       <NeedsYou />
     </MemoryRouter>,
   );
   await screen.findAllByRole('button', { name: /^(allow once|deny)/ });
+}
+
+function recommendation(patch: Partial<Recommendation>): Recommendation {
+  return {
+    id: 1,
+    rule: 'T1',
+    target_kind: 'tool',
+    target: 'Bash',
+    title: 'Bash: exit 1',
+    detail: '',
+    evidence: { count: 1 },
+    baseline: null,
+    status: 'proposed',
+    created_at: at,
+    updated_at: at,
+    ...patch,
+  } as Recommendation;
 }
 
 async function press(...keys: string[]): Promise<void> {
@@ -202,5 +219,46 @@ describe('NeedsYou keys', () => {
     await press('j');
     expect(laterToggle.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByTestId('needs-you-detail').dataset.kind).toBe('advisor');
+  });
+
+  it('j selects the merged row once for two folded recurring-error findings, never a row that is not rendered (R1-2)', async () => {
+    vi.mocked(api.fetchRecommendations).mockResolvedValue({
+      recommendations: [
+        recommendation({ id: 1, rule: 'T1', title: 'Error A', evidence: { count: 5 } }),
+        recommendation({ id: 2, rule: 'T1', title: 'Error B', evidence: { count: 3 } }),
+      ],
+    });
+    serve([ITEM]);
+    await renderPage();
+    await screen.findByRole('button', { name: /Can wait/ });
+    await press('j');
+    const laterRows = screen.getAllByTestId('needs-you-later-row');
+    expect(laterRows).toHaveLength(1); // the two findings folded into one row
+    const merged = laterRows[0] as HTMLElement;
+    expect(merged.dataset.kind).toBe('advisor-merged');
+    const button = merged.querySelector('[aria-current]');
+    expect(button?.getAttribute('aria-current')).toBe('true');
+    // A second j does not try to step onto a folded finding's own (unrendered) row.
+    await press('j');
+    expect(merged.querySelector('[aria-current]')?.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('?item= of a folded finding opens the merged row it was folded into (R1-2)', async () => {
+    vi.mocked(api.fetchRecommendations).mockResolvedValue({
+      recommendations: [
+        recommendation({ id: 1, rule: 'T1', title: 'Error A', evidence: { count: 5 } }),
+        recommendation({ id: 2, rule: 'T1', title: 'Error B', evidence: { count: 3 } }),
+      ],
+    });
+    serve([ITEM]);
+    render(
+      <MemoryRouter initialEntries={['/needs-you?item=advisor:1']}>
+        <NeedsYou />
+      </MemoryRouter>,
+    );
+    const merged = await screen.findByTestId('needs-you-later-row');
+    expect(merged.dataset.kind).toBe('advisor-merged');
+    expect(merged.querySelector('[aria-current]')?.getAttribute('aria-current')).toBe('true');
+    expect(screen.getByTestId('needs-you-detail').dataset.kind).toBe('advisor-merged');
   });
 });
