@@ -1134,6 +1134,10 @@ msgstr "Перевірити «спершу тести»"
 msgid "checked {checkedAgo}"
 msgstr "перевірено {checkedAgo}"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "checked after the run"
+msgstr "перевіряється після запуску"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Checked automatically"
 msgstr "Перевірено автоматично"
@@ -4368,6 +4372,10 @@ msgstr "Тести спершу"
 msgid "tests from phase {phase} are tagged but not proven test-first: {list}"
 msgstr "тести фази {phase} позначено, але «спершу тести» не доведено: {list}"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "tests written · rechecked after the run"
+msgstr "тести написано · перевірка після запуску"
+
 #: src/pages/plans/DecisionTable.tsx
 msgid "text"
 msgstr "текст"
@@ -5197,6 +5205,10 @@ msgstr "Перш ніж зберегти, напишіть, що ви побач
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "writing stage {0} of {1} — {2}"
 msgstr "пише стадію {0} з {1} — {2}"
+
+#: src/pages/plans/phasePipelineModel.ts
+msgid "writing the failing tests"
+msgstr "пишуться тести, що падають"
 
 #: src/pages/PlanningMode.tsx
 msgid "Writing the plan"

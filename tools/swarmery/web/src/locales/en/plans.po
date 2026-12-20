@@ -1134,6 +1134,10 @@ msgstr "Check test-first"
 msgid "checked {checkedAgo}"
 msgstr "checked {checkedAgo}"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "checked after the run"
+msgstr "checked after the run"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Checked automatically"
 msgstr "Checked automatically"
@@ -4368,6 +4372,10 @@ msgstr "Tests first"
 msgid "tests from phase {phase} are tagged but not proven test-first: {list}"
 msgstr "tests from phase {phase} are tagged but not proven test-first: {list}"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "tests written · rechecked after the run"
+msgstr "tests written · rechecked after the run"
+
 #: src/pages/plans/DecisionTable.tsx
 msgid "text"
 msgstr "text"
@@ -5197,6 +5205,10 @@ msgstr "Write what you saw before saving."
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "writing stage {0} of {1} — {2}"
 msgstr "writing stage {0} of {1} — {2}"
+
+#: src/pages/plans/phasePipelineModel.ts
+msgid "writing the failing tests"
+msgstr "writing the failing tests"
 
 #: src/pages/PlanningMode.tsx
 msgid "Writing the plan"
