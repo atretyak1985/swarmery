@@ -1227,10 +1227,8 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// released and nothing is stamped, exactly as for every refusal above.
 	if startRef != "" && acq.StartPoint != startRef {
 		release()
-		return "", fmt.Errorf("worktree acquire: %w: a leftover worktree of this phase at %s (branch %s) forks from %s at %s "+
-			"and does not contain that branch's current tip %s — finish or remove the leftover worktree "+
-			"(`git worktree remove`, after saving anything in it worth keeping), then run the phase again",
-			ErrCannotStack, acq.Path, acq.Branch, base.StackedOn, acq.StartPoint, startRef)
+		return "", fmt.Errorf("worktree acquire: %w",
+			s.staleWorktreeError(info.RepoRoot, acq.Path, acq.Branch, base.StackedOn, acq.StartPoint, startRef))
 	}
 	// A branch-mode run edits the document the worktree holds: a worktree cut
 	// from a commit that predates the plan has none, and the run is refused as

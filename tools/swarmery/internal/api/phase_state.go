@@ -112,7 +112,7 @@ func (h *Handler) phaseFacts(phaseID int64) (phasestate.Facts, landedCheck, erro
 		f.InFlight = svc.InFlight(phaseID)
 		f.ExecutorInFlight = f.InFlight && f.RunState == "running"
 	}
-	d, err := phasediag.Diagnose(h.DB, phasediagGit, phasediagOwn, phaseID)
+	d, err := phasediag.DiagnoseWith(h.DB, phasediagGit, phasediagOwn, phasediagStale(), phaseID)
 	if errors.Is(err, phasediag.ErrPhaseNotFound) {
 		return phasestate.Facts{}, landedCheck{}, phasestate.ErrPhaseNotFound
 	}

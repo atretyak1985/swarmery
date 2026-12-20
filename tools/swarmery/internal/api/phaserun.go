@@ -54,6 +54,32 @@ var phasediagGit worktree.Git
 // is the safe direction. Same package-var idiom as phasediagGit.
 var phasediagOwn phasediag.OwnCheckout
 
+// phasediagStale is the seam that splits worktree-stale off own-worktree: the
+// attached phase-run service's read-only StaleWorktree, so the diagnosis and the
+// 409 describe a leftover worktree from the same code. nil when no service is
+// attached — the diagnosis then keeps own-worktree.
+func phasediagStale() phasediag.StaleCheck {
+	if phaserunSvc == nil {
+		return nil
+	}
+	return staleSeam{phaserunSvc}
+}
+
+// staleSeam adapts *phaserun.Service to phasediag.StaleCheck. A lookup that fails
+// is "cannot tell", which keeps own-worktree: a diagnosis never fails on it.
+type staleSeam struct{ svc *phaserun.Service }
+
+func (s staleSeam) StaleWorktreeOf(phaseID int64) *phasediag.StaleWorktree {
+	e, err := s.svc.StaleWorktree(phaseID)
+	if err != nil || e == nil {
+		return nil
+	}
+	return &phasediag.StaleWorktree{
+		Path: e.Path, Branch: e.Branch, StackedOn: e.StackedOn, ForkPoint: e.ForkPoint,
+		MissingTip: e.MissingTip, CommitsAhead: e.CommitsAhead, DirtyFiles: e.DirtyFiles,
+	}
+}
+
 // AttachPhaseDiag wires the boundaries used by the diagnosis endpoint: the git
 // seam every branch-derived blocker reads through, and the ownership probe that
 // splits own-worktree from branch-dirty. Both may be nil; the endpoint degrades
@@ -229,6 +255,7 @@ func writePhaseStartRefusal(w http.ResponseWriter, err error) {
 	var blockedErr *phaserun.BlockedUnchangedError
 	var dirtyErr *phaserun.BranchDirtyError
 	var noSlot *runcore.NoSlotError
+	var staleErr *phaserun.StaleWorktreeError
 	var docModelErr *phaserun.DocModelError
 	var docEffortErr *phaserun.DocEffortError
 	var docResourcesErr *phaserun.DocResourcesError
@@ -354,6 +381,12 @@ func writePhaseStartRefusal(w http.ResponseWriter, err error) {
 	// predates the dependency's tip (or the manager cannot stack at all). Start
 	// wraps the acquire failure, so errors.Is matches through the wrap; the message
 	// names the worktree to finish or remove. Must stay above `case err != nil`.
+	// A leftover worktree of the phase lacks the commit the run was to start on:
+	// the same refusal, with the leftover's facts as data for the client to act on.
+	// The other ErrCannotStack source (a manager that cannot stack) keeps the plain
+	// body.
+	case errors.As(err, &staleErr):
+		writeStackRefusalFields(w, codeCannotStack, err.Error(), map[string]any{"worktree": staleErr})
 	case errors.Is(err, phaserun.ErrCannotStack):
 		writeStackRefusal(w, codeCannotStack, err.Error())
 	// The commit the run was resolved to start on stopped resolving before the
@@ -432,7 +465,7 @@ func (h *Handler) phaseDiagnosis(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	d, err := phasediag.Diagnose(h.DB, phasediagGit, phasediagOwn, phaseID)
+	d, err := phasediag.DiagnoseWith(h.DB, phasediagGit, phasediagOwn, phasediagStale(), phaseID)
 	switch {
 	case errors.Is(err, phasediag.ErrPhaseNotFound):
 		writeClientErr(w, http.StatusNotFound, "phase not found")

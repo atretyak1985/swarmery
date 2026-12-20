@@ -4273,6 +4273,36 @@ export type RunConflictCode =
    *  undecided and expensive to change; the body adds `decisions`, `detail`, `hint`. */
   | 'decision-undecided';
 
+/** A leftover worktree of a phase that lacks the commit its next run would start
+ *  on — mirrors phaserun.StaleWorktreeError / phasediag.StaleWorktree. The same
+ *  object rides on the `cannot-stack` 409 and on a `worktree-stale` blocker. SHAs
+ *  are full; the client shortens them. */
+export interface StaleWorktree {
+  path: string;
+  branch: string;
+  /** the dependency branch the run stacks on */
+  stackedOn: string;
+  /** where the leftover's branch forks from `stackedOn` */
+  forkPoint: string;
+  /** the commit the next run starts on, which the leftover lacks */
+  missingTip: string;
+  /** the leftover branch's commits `missingTip` does not reach */
+  commitsAhead: number;
+  /** lines of `git status --porcelain` in the leftover */
+  dirtyFiles: number;
+}
+
+/** The body of a phase-run 409 (POST …/phases/{id}/run): the stable `code`, the
+ *  sentence in `message` (or `error`), and the case's structured data. */
+export interface PhaseRunConflictBody {
+  error?: string;
+  code?: RunConflictCode;
+  message?: string;
+  /** `cannot-stack` from a leftover worktree only; absent when the refusal came
+   *  from a worktree manager that cannot stack, or from an older daemon. */
+  worktree?: StaleWorktree;
+}
+
 /** The phase doc's verification opt-in (epic_phases.verify_mode). */
 export type PhaseVerifyMode = 'off' | 'normal' | 'strict';
 
@@ -4402,6 +4432,10 @@ export interface PhaseBlocker {
      *  it — a retry continues that work, and a delete 409s, so this kind offers NO
      *  delete action (phasediag.KindOwnWorktree). */
     | 'own-worktree'
+    /** that leftover worktree LACKS the commit the next run starts on, so the run is
+     *  refused (409 cannot-stack) rather than continued — `worktree` carries the
+     *  facts (phasediag.KindWorktreeStale). Replaces own-worktree in that state. */
+    | 'worktree-stale'
     /** the phase opted into post-run verification (`**Verify:** strict`) and the
      *  read-only verifier returned FAIL. An INPUT to the diagnosis, not a status:
      *  `runOutcome` stays checkbox-derived, and this blocker carries the verifier's
@@ -4440,6 +4474,8 @@ export interface PhaseBlocker {
    *  branch; non-empty ⇒ only the guard's `allow-add-to-scope` keeps the work
    *  (phasediag.AnswerContinuesBranch). Absent from an older daemon. */
   protectedChanged?: string[];
+  /** worktree-stale only: the leftover worktree's facts. */
+  worktree?: StaleWorktree;
 }
 
 /** The executor's own last word — mirrors phasediag.AgentMessage. */

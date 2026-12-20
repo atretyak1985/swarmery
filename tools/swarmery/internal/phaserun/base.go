@@ -45,6 +45,35 @@ var ErrDepsUnmerged = errors.New("phase dependencies are on run branches the ope
 // without the dependency's work.
 var ErrCannotStack = errors.New("the run cannot be started on its dependency branch")
 
+// StaleWorktreeError is the second way to ErrCannotStack, as data: a leftover
+// worktree of this phase was about to be warm-reused, and its branch forks from
+// StackedOn at ForkPoint, before MissingTip — the commit the run was resolved to
+// start on. The JSON tags are the wire shape of the 409's `worktree` object and of
+// the diagnosis's worktree-stale blocker; SHAs are full, the client shortens them.
+//
+// CommitsAhead counts the leftover branch's commits that MissingTip does not
+// reach; DirtyFiles the lines of `git status --porcelain` in the worktree. Both
+// are best-effort: a count git cannot give is 0, never a reason to drop the
+// refusal.
+type StaleWorktreeError struct {
+	Path         string `json:"path"`
+	Branch       string `json:"branch"`
+	StackedOn    string `json:"stackedOn"`
+	ForkPoint    string `json:"forkPoint"`
+	MissingTip   string `json:"missingTip"`
+	CommitsAhead int    `json:"commitsAhead"`
+	DirtyFiles   int    `json:"dirtyFiles"`
+}
+
+func (e *StaleWorktreeError) Error() string {
+	return fmt.Sprintf("%v: a leftover worktree of this phase at %s (branch %s) forks from %s at %s "+
+		"and does not contain that branch's current tip %s — finish or remove the leftover worktree "+
+		"(`git worktree remove`, after saving anything in it worth keeping), then run the phase again",
+		ErrCannotStack, e.Path, e.Branch, e.StackedOn, e.ForkPoint, e.MissingTip)
+}
+
+func (e *StaleWorktreeError) Unwrap() error { return ErrCannotStack }
+
 // The three ways dependencies can be complete and still leave nothing to start on.
 const (
 	// DepsDiverged: two or more unmerged dependency branches, none containing the
