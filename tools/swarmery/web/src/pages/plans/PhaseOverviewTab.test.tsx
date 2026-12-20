@@ -160,18 +160,25 @@ describe('PhaseOverviewTab — block order and headings', () => {
   });
 });
 
-describe('PhaseOverviewTab — the criteria card', () => {
+describe('PhaseOverviewTab — the segmented bar', () => {
   it('draws one segment per criterion', () => {
     renderTab({ checks: CHECKS_9 } as never);
     expect(screen.getAllByTestId('overview-criteria-segment')).toHaveLength(9);
   });
+});
 
-  it('shows three group tiles with their done/total counts', () => {
+// Restored from the pre-rebuild compact criteria card (plan phase 2, SC-3):
+// the same class counts and the same tab switch, now read off the mockup's
+// three group tiles instead of three inline badges.
+describe('PhaseOverviewTab — the compact criteria card', () => {
+  it('shows the auto, manual and land counts', () => {
     renderTab();
     const tiles = screen.getAllByTestId('overview-criteria-group-tile');
     expect(tiles).toHaveLength(3);
-    expect(screen.getByText('2/2')).toBeTruthy();
-    expect(screen.getAllByText('0/1')).toHaveLength(2);
+    const byLabel = Object.fromEntries(tiles.map((tile) => [tile.textContent?.match(/^[a-z]+/)?.[0].toUpperCase(), tile.textContent]));
+    expect(byLabel.AUTOMATIC).toContain('2/2');
+    expect(byLabel.MANUAL).toContain('0/1');
+    expect(byLabel.LAND).toContain('0/1');
   });
 
   it('"all N criteria →" switches to the Criteria tab', () => {
