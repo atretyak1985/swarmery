@@ -68,10 +68,37 @@ later reads the pre-revision doc. A worktree without a copy is left alone —
 nothing is planted. Apply already refuses a running phase, so the re-lend never
 races an executor; the next run lends the doc afresh anyway.
 
+## Where an applied revision lands
+
+Plans live in the project's `specs/NNN-<slug>/`, and where an apply writes
+follows the plan's state (`planstate.WriteTarget`, `WriterRevision`; with
+`SWARMERY_PLAN_BRANCH_MODE` off every plan behaves as `local`):
+
+| Plan state | Apply writes to |
+|---|---|
+| `local` — only in the operator's checkout, or ignored by git | the plan dir in the working tree, as above |
+| `pr-open` — under review on `plan/NNN-<slug>` | the working copy of that plan branch; each file is committed (`docs(specs): apply revision <id> to plan <id>`) and pushed, so the plan's open PR shows it |
+| `merged` — in the default branch | the plan's overlay under the project's `.swarmery/workspace/plan-record/<id>/`, never the default branch itself |
+
+A merged plan's revision may create and update files but not delete or rename
+them — such an apply is refused. Its files land in the overlay (the dashboard
+reads them from there at once), and the apply stamps the record's last write.
+`SWARMERY_PLAN_RECORD_FLUSH_SECONDS` (default 300) after the last write, or at
+once from the plan header's button (`POST /api/epics/{taskId}/plan-record/flush`),
+the daemon commits the overlay onto the plan's record branch
+`plan/NNN-<slug>-record`, cut from the default branch, and opens one PR for it;
+later flushes add commits to the same branch and PR. A record branch whose PR
+was closed unmerged is not reused — the next flush takes
+`plan/NNN-<slug>-record-2`. Until that PR merges, a phase whose document has a
+pending edit does not start (`409 plan-record-unmerged`), so no run works from
+a document the default branch has not caught up with.
+
 ## Endpoints
 
 | Method/path | Purpose |
 |---|---|
+| `GET /api/epics/{taskId}/plan-record` | a merged plan's record: pending files, branch, PR |
+| `POST /api/epics/{taskId}/plan-record/flush` | send the overlay to the record branch now |
 | `POST /api/epics/{taskId}/revisions` | start a revise wizard (`{reason, phaseId?}`) |
 | `GET /api/epics/{taskId}/revisions` | history, newest first (actions, no content) |
 | `GET /api/revisions/{revisionId}` | detail: live per-file diffs + stale flags |

@@ -73,7 +73,7 @@ chmod +x .claude/statusline/*.sh
 - `user-settings.snippet.json` — опції мод-плагінів (`pluginConfigs`) для ваших *користувацьких* налаштувань
   `~/.claude/settings.json`: проєктну копію Claude Code ігнорує (див. `docs/MODS.md`).
 
-Тримайте *справжні* заповнені конфіги у своєму проєкті (або в приватному репозиторії робочого простору) — не в цьому публічному репозиторії.
+Тримайте *справжні* заповнені конфіги у своєму проєкті — не в цьому публічному репозиторії.
 
 ## 2. Прив’яжіть `.claude/` проєкту
 Домерджте сніпет у `.claude/settings.json` проєкту:
@@ -81,7 +81,7 @@ chmod +x .claude/statusline/*.sh
 {
   "extraKnownMarketplaces": { "swarmery": { "source": { "source": "github", "repo": "atretyak1985/swarmery" } } },
   "enabledPlugins": { "core@swarmery": true, "<pack>@swarmery": true },
-  "env": { "AGENT_PROJECT": "<project>", "AGENT_WORKSPACE_ROOT": "/path/to/swarmery-workspace" }
+  "env": { "AGENT_PROJECT": "<project>" }
 }
 ```
 Розгорніть конфіг флейвору в `<project>/.claude/project.json`.
@@ -93,8 +93,18 @@ chmod +x .claude/statusline/*.sh
 > вмикає плагіни, — інакше кожен хук спрацьовуватиме двічі. Робіть перемикання у новій сесії.
 
 ## 3. Робочий простір
-`agent-work.sh` читає `AGENT_PROJECT` + `AGENT_WORKSPACE_ROOT` і пише в
-`<workspace-root>/<project>/workspace/…` автоматично. Якщо проєкт новий, додайте його теку в репозиторій робочого простору.
+Плани живуть у власному репозиторії проєкту, у `specs/NNN-<slug>/` — коли корінь проєкту не є
+git-репозиторієм, задайте в `.claude/project.json` налаштування `plansRepo`: репозиторій (відносно
+кореня проєкту), чия тека `specs/` їх зберігає. Майстер планування дашборду пише план туди у три
+стадії з переглядом (`spec` → `plan` → `phases`); план лишається `local`, доки ви не надішлете його
+на рев'ю в гілці `plan/NNN-<slug>` (`pr-open`, його фази чекають), і стає `merged`, щойно потрапляє
+в гілку за замовчуванням.
+
+Службові дані — теки задач, сесії, журнали, метрики — ідуть у `.swarmery/workspace/` проєкту:
+`agent-work.sh` і всі хуки core знаходять його через `plugins/core/bin/service-root.sh`, тож
+налаштовувати нічого не треба. Тримайте `.swarmery/` в ігнорі git. Проєкт, що користувався старим
+приватним робочим простором (`AGENT_WORKSPACE_ROOT`), працює з нього далі, доки
+`swarmery migrate-plans --dry-run` / `--apply` не перенесе його плани й дані в проєкт.
 
 ## Контрольний тест (доведіть, що портування мертве)
 1. Підніміть `version` у `plugins/core/.claude-plugin/plugin.json`; запуште.

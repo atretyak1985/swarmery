@@ -120,7 +120,7 @@ Run it with no arguments to sweep every repo in the project. Add a scope hint to
 
 ## What you get back
 
-A dated markdown report written to your private workspace working directory. It opens with counts of repos scanned, stale reads, orphan declarations, and schema drift, then lists each finding with a file path and line number. It closes with an action plan ordered by urgency: schema drift first as a deploy blocker, then stale reads, then orphan declarations. Nothing in your repos is modified.
+A dated markdown report written to the `working/` dir of the project's service root (what `service-root.sh` prints — normally the gitignored service workspace of the project). It opens with counts of repos scanned, stale reads, orphan declarations, and schema drift, then lists each finding with a file path and line number. It closes with an action plan ordered by urgency: schema drift first as a deploy blocker, then stale reads, then orphan declarations. Nothing in your repos is modified.
 
 ## Worked example
 

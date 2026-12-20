@@ -23,6 +23,14 @@ planner's habit disagree, this file wins.
   what `${CLAUDE_PLUGIN_ROOT}/bin/service-root.sh` prints,
   task-id `yyyy-mm-dd-slug` derived from that path) holds plans written before
   plans moved into `specs/`. It is still read; never add a new plan to it.
+  `swarmery migrate-plans --dry-run` lists, and `--apply` performs, the move
+  of those plans into `specs/`.
+- Service data is not a plan: task dirs, sessions, logs, metrics and the
+  record overlays live under `<service-root>` — the project's gitignored
+  `.swarmery/workspace/` — never under `specs/`.
+- A plan in `specs/NNN-<slug>/` is `local`, `pr-open` or `merged`; that state
+  decides where its phase docs are edited and where every other edit goes (see
+  "Plan states, document modes and the record branch").
 - Flat layout — no phase subdirectories. `step-NN-*.md` files are legacy
   read-compat only; new plans write `phase-N-<slug>.md`.
 
@@ -130,7 +138,14 @@ criterion that names its check is one a test can pin.
 The copy-paste agent prompt is one fenced block, self-contained: repo path +
 branch, a "read first for conventions" file list, numbered tasks,
 verification commands, a TICK CONTRACT paragraph, and report-back
-instructions — executable without opening anything else.
+instructions — executable without opening anything else. It names the plan
+by its place in the repository, never by an absolute path on one machine:
+
+```
+Repo: <repo>, work on your run branch.
+Spec (read first): specs/NNN-<slug>/spec.md — SC-1, SC-2; specs/NNN-<slug>/README.md (Decisions).
+Read first for conventions: <file>, <file>.
+```
 
 **Verification commands are file-backed.** Every command in a Verify block is
 either a project script/test invoked by **absolute path**, or a single tool
@@ -167,9 +182,12 @@ installed; this rule covers the sessions it does not reach.
 instructions): the platform renders this doc's status and checkboxes live. At
 phase start flip the `Status:` header to `In progress`. The moment a task's
 verification passes, edit THIS phase doc — name it by the path the execution
-contract gave you (a lent copy inside your root when you are isolated, the
-workspace path otherwise); never hard-code an absolute path that points outside
-your root. Flip every Acceptance Criteria checkbox that task satisfies
+contract gave you: in the `branch` mode the document's own path in your
+working copy (`specs/NNN-<slug>/phase-N-<slug>.md`), committed with your work so
+the ticks and the report travel in the phase's PR; in the `lend` mode the lent
+copy inside your root, which the daemon copies back (see "Plan states,
+document modes and the record branch"); never hard-code an absolute path that
+points outside your root. Flip every Acceptance Criteria checkbox that task satisfies
 `- [ ]` → `- [x]` — one edit per completed task, immediately, never batched.
 Criteria prefixed `[LAND]` or `[MANUAL]` (see "Criterion classes") are not the
 executor's: it neither ticks them nor tries to perform them.
@@ -183,8 +201,10 @@ shows exactly that section as the phase summary. When the plan's final phase
 lands, also write `plan/SUMMARY.md` (objective, what shipped per phase,
 verification results, follow-ups) — the plan-level summary.
 
-**Workspace edits made during a run.** An isolated executor edits a lent copy,
-and the daemon copies it back after the run and after each continuation. If
+**Edits made to a lent doc during a run** (`lend` mode only). An isolated
+executor edits a lent copy, and the daemon copies it back after the run and
+after each continuation. Below, "the workspace doc" is the plan's own copy the
+daemon reads (the plan dir, or for a merged plan the record overlay). If
 the workspace doc changed in the meantime (an operator's hand edit, or the
 daemon writing a `D-n` line for a decision answered mid-run), the copy-back
 merges by `## ` section instead of overwriting. A section changed on one side
@@ -579,6 +599,62 @@ met by changing an earlier stage's file changes nothing — the planner says so
 and closes the stage with the same line. With the setting off the wizard
 writes the whole plan in one turn, as before; a planner asked for the whole
 plan at once writes the three stages' files in this order.
+
+At each stop the operator has three moves: approve the stage, fix a file in
+place in the wizard's file view and then approve, or return the stage with a
+remark that may quote lines of its files — the planner then rewrites that
+stage's files around the remark.
+
+## Plan states, document modes and the record branch
+
+With `SWARMERY_PLAN_BRANCH_MODE` on (the default) the daemon tells three plan
+states apart, from the host's refs as it last fetched them — never from the
+branch the operator's checkout has checked out:
+
+| State | Meaning | Read from | Phases |
+|---|---|---|---|
+| `local` | Only on this machine: the wizard's draft in the checkout, or a dir git ignores (always local). A repository without an origin keeps every plan local. | the checkout's `specs/NNN-<slug>/` | run, `lend` mode |
+| `pr-open` | Sent for review: branch `plan/NNN-<slug>` holds one commit with the plan on top of the default branch, and its PR is open. | that branch's working copy | refused (`plan-unmerged`) |
+| `merged` | `specs/NNN-<slug>/README.md` is in the default branch. | the daemon's mirror of the default branch | run, `branch` or `lend` mode |
+
+Approving the wizard's last stage can send a local plan for review; when the
+default branch took its number meanwhile, the plan moves to the next free
+number and keeps its old id as an alias. A closed PR returns the plan to
+`local`.
+
+**Document modes.** A phase run holds its document in one of two modes, chosen
+when it starts:
+
+- `branch` — the plan is `merged` and the phase runs in the repository that
+  holds it. The document is a tracked file of the run's worktree,
+  `specs/NNN-<slug>/phase-N-<slug>.md`; the executor edits it in place, the
+  daemon commits whatever the executor left uncommitted, and the dashboard
+  reads the run's worktree, then the run's branch, until the phase's PR lands.
+  Ticks and the Completion Report are part of the phase's PR.
+- `lend` — every other phase: a `local` plan's phase, or a `merged` plan's
+  phase that runs in another repository. The document is copied into the
+  worktree and copied back after the run (see "Edits made to a lent doc during
+  a run"); a merged plan's copy comes back into its record overlay, because
+  the mirror is read-only.
+
+**Edits outside a run.** Nobody writes a `merged` plan straight into the
+default branch. An edit on the dashboard, an applied revision, a `[LAND]` tick
+when the phase's PR merges, and the operator's answer to a phase decision go:
+
+- onto the phase's run branch, as one commit touching the document alone,
+  when the edit is a decision answer for a phase whose run branch is in the
+  plans repository;
+- otherwise into the plan's overlay under `<service-root>/plan-record/<id>/`,
+  which the daemon carries into the record branch `plan/NNN-<slug>-record` —
+  cut from the default branch, one PR for all of the plan's pending edits —
+  a few minutes after the last edit (`SWARMERY_PLAN_RECORD_FLUSH_SECONDS`) or
+  at once from the plan header's button. A record branch whose PR closed
+  unmerged is not reused (`…-record-2`).
+
+A phase whose document has an edit the default branch does not have yet does
+not start (`plan-record-unmerged`): merge the record PR first. A `pr-open`
+plan's edits are committed onto its own `plan/NNN-<slug>` branch instead; a
+`local` plan's are written in place.
 
 ## `## Decisions` (README, whenever the plan rests on answered or open questions)
 

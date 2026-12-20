@@ -73,7 +73,7 @@ Copy `overlays/example/` as a model:
 - `user-settings.snippet.json` — mod plugin options (`pluginConfigs`) for your *user* settings,
   `~/.claude/settings.json`: Claude Code ignores a project copy (see `docs/MODS.md`).
 
-Keep the *real* filled-in configs in your project (or a private workspace repo) — not in this public repo.
+Keep the *real* filled-in configs in your project — not in this public repo.
 
 ## 2. Wire the project's `.claude/`
 Merge the snippet into the project's `.claude/settings.json`:
@@ -81,7 +81,7 @@ Merge the snippet into the project's `.claude/settings.json`:
 {
   "extraKnownMarketplaces": { "swarmery": { "source": { "source": "github", "repo": "atretyak1985/swarmery" } } },
   "enabledPlugins": { "core@swarmery": true, "<pack>@swarmery": true },
-  "env": { "AGENT_PROJECT": "<project>", "AGENT_WORKSPACE_ROOT": "/path/to/swarmery-workspace" }
+  "env": { "AGENT_PROJECT": "<project>" }
 }
 ```
 Deploy the flavor config to `<project>/.claude/project.json`.
@@ -93,8 +93,18 @@ Project agents in `.claude/agents/` override plugin agents by name (native base 
 > enables the plugins — otherwise every hook fires twice. Do the switch in a fresh session.
 
 ## 3. Workspace
-`agent-work.sh` reads `AGENT_PROJECT` + `AGENT_WORKSPACE_ROOT` and writes to
-`<workspace-root>/<project>/workspace/…` automatically. Add the project dir under the workspace repo if new.
+Plans live in the project's own repository at `specs/NNN-<slug>/` — when the project root is not
+a git repository, set `plansRepo` in `.claude/project.json` to the repository (relative to the
+project root) whose `specs/` keeps them. The dashboard's planning wizard writes a plan there in
+three reviewed stages (`spec` → `plan` → `phases`); the plan stays `local` until you send it for
+review on `plan/NNN-<slug>` (`pr-open`, its phases wait) and becomes `merged` once it is in the
+default branch.
+
+Service data — task dirs, sessions, logs, metrics — goes to the project's `.swarmery/workspace/`:
+`agent-work.sh` and every core hook resolve it through `plugins/core/bin/service-root.sh`, so
+nothing needs configuring. Keep `.swarmery/` git-ignored. A project that used the older private
+workspace (`AGENT_WORKSPACE_ROOT`) keeps working from it until
+`swarmery migrate-plans --dry-run` / `--apply` moves its plans and data into the project.
 
 ## The payoff test (prove porting is dead)
 1. Bump the `version` in `plugins/core/.claude-plugin/plugin.json`; push.

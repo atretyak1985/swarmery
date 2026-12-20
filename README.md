@@ -134,15 +134,21 @@ Then open a fresh Claude Code session, accept the `swarmery` marketplace trust p
 and the project is live in the dashboard.
 (`scripts/init.sh` is the pure-bash twin of this command.)
 
-Work artifacts — plans, task dirs, retrospectives — land under `$HOME/swarmery-workspace`
-by default; point it anywhere with `SWARMERY_WORKSPACE_ROOT` (daemon) / `AGENT_WORKSPACE_ROOT`
-(plugins).
+Plans live in the project's own repository, at `specs/NNN-<slug>/` (a project whose root is
+not a git repository names the repository that keeps them as `plansRepo` in
+`.claude/project.json`). The dashboard's wizard writes a plan in three reviewed stages
+(`spec` → `plan` → `phases`); a plan is `local` until it is sent for review on
+`plan/NNN-<slug>` (`pr-open` — its phases wait) and `merged` once it is in the default branch.
+Service data — task dirs, sessions, logs, metrics — lives in the project's gitignored
+`.swarmery/workspace/`. Plans and data of the older private workspace
+(`$HOME/swarmery-workspace`) are still read; `swarmery migrate-plans --dry-run` / `--apply`
+moves them into each project.
 
 > [!TIP]
 > **Ignore `.serena/` and `.swarmery/` machine-wide, not per project.** `.serena/` (Serena
-> MCP language-server state, `lsp-pack`) and `.swarmery/` (this repo's own plan-doc lending
-> into a phase-run worktree — `internal/worktree/plandoc.go` — torn down with the worktree,
-> never meant to survive) can both land inside *any* onboarded project's tree, not just the
+> MCP language-server state, `lsp-pack`) and `.swarmery/` (a lent phase doc inside a
+> phase-run worktree — `internal/worktree/plandoc.go` — and the project's service data in
+> `.swarmery/workspace/`, never meant to be committed) can both land inside *any* onboarded project's tree, not just the
 > one you first notice it in. Neither is gitignored by default, so a broad `git add -A` — or
 > a headless run's own commit — can sweep one in for real; it has happened. Add both to your
 > **global** git ignore instead of each project's own tracked `.gitignore`:
@@ -287,10 +293,10 @@ in your user settings, not the project's. How to enable them, the token file, ev
 
 - **Cross-project isolation.** Enabling swarmery is additive: a project's own `.claude/agents/`
   still wins by name — that's the intended override mechanism, not a fork. Work artifacts live in
-  a per-project namespace (`AGENT_WORKSPACE_ROOT` + `AGENT_PROJECT`), so clients never share
-  context.
-- **Framework ≠ workspace.** Plans, sessions, and task dirs live in a separate private workspace
-  repo, never here.
+  each project's own tree (plans in its `specs/`, service data in its gitignored
+  `.swarmery/workspace/`), so clients never share context.
+- **Framework ≠ project.** A consumer's plans, sessions, and task dirs live in that project,
+  never in this marketplace repo; this repo's own plans are its `specs/`.
 - **Graduation rule** ([docs/EXTENDING.md](docs/EXTENDING.md)): components are born
   project-local, promoted to a domain pack when a second project needs them, then to `core` when
   every project does. **Flow goes up only.**
@@ -326,7 +332,7 @@ in your user settings, not the project's. How to enable them, the token file, ev
 | `SWARMERY_PORT` | `7777` | Listen port. |
 | `SWARMERY_PROJECTS_ROOTS` | `~/.claude/projects` | Comma-separated transcript roots — one per Claude Code config dir, for machines running several subscriptions via `CLAUDE_CONFIG_DIR`. `auto` = every `~/.claude*/projects` that exists. A root that is missing on this machine is logged and skipped. Each session is stamped with the account its root names (`~/.claude-work` → `work`, plain `~/.claude` → the default), so the sessions list can filter by subscription and `GET /api/stats/breakdown?by=account` splits cost per plan. |
 | `SWARMERY_PROJECTS_ROOT` | *(unset)* | Legacy singular form of the above; honored as a one-element list. |
-| `SWARMERY_WORKSPACE_ROOT` | `~/swarmery-workspace` | Private workspace repo root (plans, tasks). |
+| `SWARMERY_WORKSPACE_ROOT` | `~/swarmery-workspace` | Root of the legacy private workspace (plans and tasks written before plans moved into each project's `specs/`), still read until `swarmery migrate-plans --apply` moves them. |
 | `SWARMERY_EXCLUDE` | `/tmp/*,/private/tmp/*` | Comma-separated project paths to ignore. |
 | `SWARMERY_ONBOARD_ROOTS` | *(empty — disabled)* | Allow-list of parents the dashboard may onboard under. |
 | `SWARMERY_SETTINGS_OVERLAYS` | `~/.swarmery/overlays.json` | Path to a descriptor of settings files that also apply to given project roots — for projects whose plugin set is injected at CLI precedence (`claude --settings <file>`) instead of being committed to the repo. See [Settings overlays](#settings-overlays) below. A missing or malformed file silently degrades to repo-only detection. Superseded by the estate binding (`swarmery.estate` in `.claude/settings.local.json`); retained for pre-estate setups. |
