@@ -278,6 +278,18 @@ async function press(...keys: string[]): Promise<void> {
   }
 }
 
+// Can wait / Closed by the agent collapse behind a toggle, closed by default
+// (plan 097 phase 2): a test that inspects their rows opens the section first.
+async function openLater(): Promise<void> {
+  const toggle = await screen.findByRole('button', { name: /Can wait/ });
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+}
+
+async function openHandled(): Promise<void> {
+  const toggle = await screen.findByRole('button', { name: /Closed by the agent/ });
+  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
@@ -300,6 +312,7 @@ describe('NeedsYou: can wait', () => {
     serve([APPROVAL]);
     recommendations([REC]);
     renderPage();
+    await openLater();
     const [later] = await screen.findAllByTestId('needs-you-later-row');
     const blocking = await screen.findByTestId('needs-you-row');
     const head = screen.getByText('Can wait · nothing here blocks a session');
@@ -464,7 +477,7 @@ describe('NeedsYou: keys and selection across the sections', () => {
     serve([APPROVAL]);
     recommendations([REC]);
     renderPage();
-    await screen.findAllByTestId('needs-you-later-row');
+    await screen.findByRole('button', { name: /Can wait/ }); // the later source has loaded
     await screen.findByRole('button', { name: /^allow once/ });
     expect(detail().dataset.kind).toBe('approval');
     expect(screen.getByText('x deny')).toBeTruthy();
@@ -491,7 +504,7 @@ describe('NeedsYou: keys and selection across the sections', () => {
     serve([APPROVAL]);
     recommendations([REC]);
     renderPage();
-    await screen.findAllByTestId('needs-you-later-row');
+    await screen.findByRole('button', { name: /Can wait/ }); // the later source has loaded
     const row = await screen.findByTestId('needs-you-row');
     fireEvent.click(within(row).getByRole('button'));
     serve([]);
@@ -505,7 +518,7 @@ describe('NeedsYou: keys and selection across the sections', () => {
     serve([APPROVAL, SECOND]);
     recommendations([REC]);
     renderPage();
-    await screen.findAllByTestId('needs-you-later-row');
+    await screen.findByRole('button', { name: /Can wait/ }); // the later source has loaded
     await waitFor(() => expect(screen.getAllByTestId('needs-you-row')).toHaveLength(2));
     const last = screen.getAllByTestId('needs-you-row')[1] as HTMLElement;
     fireEvent.click(within(last).getByRole('button'));
@@ -531,7 +544,6 @@ describe('NeedsYou: keys and selection across the sections', () => {
     cleanup();
 
     renderPage(`/needs-you?section=later&item=${encodeURIComponent(itemKey(APPROVAL))}`);
-    await screen.findAllByTestId('needs-you-later-row');
     await screen.findByRole('button', { name: /^allow once/ });
     expect(detail().dataset.kind).toBe('approval');
   });
@@ -545,6 +557,7 @@ describe('NeedsYou: closed by the agent', () => {
     serve([APPROVAL]);
     verdicts({ applied: [OLDER] });
     renderPage();
+    await openHandled();
     const [row] = await screen.findAllByTestId('needs-you-handled-row');
     const head = screen.getByText('Closed by the agent · 7 d · undo any');
     const blocking = await screen.findByTestId('needs-you-row');
@@ -576,7 +589,7 @@ describe('NeedsYou: closed by the agent', () => {
   it('with nothing waiting, says so and keeps what the agent closed in reach [SC-5]', async () => {
     verdicts({ applied: [OLDER] });
     renderPage();
-    await screen.findAllByTestId('needs-you-handled-row');
+    await screen.findByRole('button', { name: /Closed by the agent/ }); // the verdict has loaded
     expect(screen.getByText(/^Nothing is blocked on you\./)).toBeTruthy();
     // A closed row never opens on its own: it is history, not a decision.
     expect(await screen.findByText('Nothing blocked on you.')).toBeTruthy();

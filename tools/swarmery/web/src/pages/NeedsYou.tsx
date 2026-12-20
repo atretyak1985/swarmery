@@ -73,6 +73,7 @@ import {
   applyWorktreeCleanup,
   createApprovalRule,
   fetchApprovals,
+  fetchEpics,
   LandError,
   landPhase,
   resolveApproval,
@@ -84,6 +85,7 @@ import { closePhase } from '../api/phaseState';
 import { TriageConflictError, undoTriageVerdict, type TriageVerdict } from '../api/triage';
 import type {
   CleanupProofKind,
+  Epic,
   NeedsYouCleanupCandidate,
   NeedsYouItem,
   NeedsYouPhase,
@@ -116,7 +118,6 @@ import { projectLabel } from '../lib/format';
 import {
   filterItems,
   groupItems,
-  phaseHeldByDecision,
   itemKey,
   itemKicker,
   itemPreview,
@@ -126,6 +127,7 @@ import {
   replyPrefix,
   replyWithOption,
 } from '../lib/needsYou';
+import { impactLine, isQuickLandable, mergeRepeats, isMergedRepeat, rowTone } from './needsYouListModel';
 import { findProject } from '../lib/projectSlug';
 import { safeHref } from '../lib/safeHref';
 import { useScope } from '../lib/scope';
@@ -1179,6 +1181,16 @@ export function NeedsYou(): JSX.Element {
   const primaryRef = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
+  // impactLine's dependency count: the fleet's epics, fetched once (no project
+  // filter, no completion reports) and cached for the page's lifetime.
+  const [epics, setEpics] = useState<readonly Epic[]>([]);
+  useEffect(() => {
+    fetchEpics(undefined, { reportsFor: [] })
+      .then(setEpics)
+      .catch(() => undefined); // impactLine falls back to "stopped", no count
+  }, []);
+  const [laterOpen, setLaterOpen] = useState(false);
+  const [handledOpen, setHandledOpen] = useState(false);
 
   // The pending rows behind approval / question items, for their tool input and
   // questions. Refetched whenever that id set changes.
@@ -1243,6 +1255,8 @@ export function NeedsYou(): JSX.Element {
     () => groupByKind(filterLaterItems(canWait.items, query)).flatMap((g) => g.items),
     [canWait.items, query],
   );
+  // Repeating advisor findings (the same rule, several times) fold into one row.
+  const mergedLater = useMemo(() => mergeRepeats(later), [later]);
   const handled = useMemo(() => {
     const q = query.trim().toLowerCase();
     return canWait.triage.handled
@@ -1443,36 +1457,69 @@ export function NeedsYou(): JSX.Element {
         >
           {loading && error === null && <Loading label={t`needs you…`} />}
           <div ref={listRef}>
-            {groups.map((g) => (
-              <ListGroup
-                key={g.id}
-                label={g.id === 'decide' ? t`Decide here` : t`Open & tick by hand`}
-                count={g.items.length}
-                tone={g.id === 'decide' ? 'amber' : 'default'}
-              >
-                {g.items.map((item) => {
+            {ordered.length > 0 && (
+              <ListGroup label={t`Blocking work`} count={ordered.length} tone="amber">
+                {ordered.map((item) => {
                   const key = itemKey(item);
                   const project = findProject(projects, item.projectSlug);
                   // A phase row is the reason (its kicker), the plan and phase, and
                   // the age — no summary of its own.
                   const preview = item.kind === 'phase' ? '' : itemPreview(item);
+                  const tone = rowTone(item);
+                  const impact = impactLine(item, epics);
+                  const phase = item.phase;
+                  const where = phase === undefined ? undefined : t`${phase.planTitle} › phase ${String(phase.seq)}`;
+                  const quickLandable = isQuickLandable(item);
+                  const nextId = item.state?.next?.id;
                   return (
                     <div key={key} data-testid="needs-you-row" data-kind={item.kind} data-name={item.sessionName}>
                       <ListRow
                         kicker={itemKicker(item)}
-                        kickerTone={phaseHeldByDecision(item) ? 'alarm' : 'default'}
+                        kickerTone={tone === 'red' ? 'alarm' : tone === 'blue' ? 'merge' : 'default'}
                         title={itemTitle(item)}
                         {...(scope === null ? { tag: projectLabel(project?.name ?? null, item.projectSlug) } : {})}
                         {...(preview === '' ? {} : { summary: preview })}
+                        {...(where === undefined && impact.text === ''
+                          ? {}
+                          : {
+                              footer: (
+                                <>
+                                  {where !== undefined && (
+                                    <span className="mt-0.5 block truncate font-mono text-[11px] text-ink-faint">
+                                      {where}
+                                    </span>
+                                  )}
+                                  {impact.text !== '' && (
+                                    <span
+                                      className={`mt-0.5 block text-[12px] ${impact.alarm ? 'text-red' : 'text-ink-dim'}`}
+                                    >
+                                      {impact.text}
+                                    </span>
+                                  )}
+                                </>
+                              ),
+                            })}
                         age={compactSpan(nowMs - Date.parse(item.blockingSince))}
                         selected={key === currentKey}
                         onSelect={() => select(key)}
                       />
+                      {quickLandable && phase !== undefined && nextId !== undefined && (
+                        <div className="flex gap-1.5 px-3 pb-2.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => run(() => landPhase(phase.taskId, phase.phaseId, { action: 'pr' }))}
+                            className="min-h-[28px] cursor-pointer rounded-[6px] border border-brand bg-transparent px-2.5 font-mono text-[11px] text-brand disabled:opacity-50"
+                          >
+                            {actionLabel(nextId, NEUTRAL_TERMS)}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
               </ListGroup>
-            ))}
+            )}
             {nothingWaits && emptyNote}
             {lowerErrors.length > 0 && (
               <div className="flex flex-wrap gap-x-3 gap-y-1 px-[14px] pt-2 font-mono text-[10.5px] leading-[normal] text-red">
@@ -1487,8 +1534,35 @@ export function NeedsYou(): JSX.Element {
               </div>
             )}
             {later.length > 0 && (
-              <ListGroup label={t`Can wait · nothing here blocks a session`} count={later.length}>
-                {later.map((item) => {
+              <ListGroup
+                label={t`Can wait · nothing here blocks a session`}
+                count={later.length}
+                open={laterOpen || (currentKey?.startsWith(LATER) ?? false)}
+                onToggle={() => setLaterOpen((v) => !v)}
+              >
+                {mergedLater.map((row) => {
+                  if (isMergedRepeat(row)) {
+                    return (
+                      <div key={row.key} data-testid="needs-you-later-row" data-kind="advisor-merged">
+                        <div className="px-3 py-2">
+                          <div className="text-[13px] text-ink">{row.title}</div>
+                          <div className="mt-0.5 font-mono text-[11px] text-ink-faint">{row.summary}</div>
+                          <div className="mt-1.5 flex flex-col gap-0.5">
+                            {row.entries.map((e) => (
+                              <div
+                                key={e.name}
+                                className="flex justify-between gap-2 border-t border-line pt-1 font-mono text-[11.5px]"
+                              >
+                                <span className="truncate text-ink-2">{e.name}</span>
+                                <span className="shrink-0 text-ink-faint">×{e.n}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+                  const item = row;
                   const key = laterKey(item);
                   return (
                     <div key={key} data-testid="needs-you-later-row" data-kind={item.kind}>
@@ -1507,7 +1581,12 @@ export function NeedsYou(): JSX.Element {
               </ListGroup>
             )}
             {handled.length > 0 && (
-              <ListGroup label={t`Closed by the agent · 7 d · undo any`} count={handled.length}>
+              <ListGroup
+                label={t`Closed by the agent · 7 d · undo any`}
+                count={handled.length}
+                open={handledOpen || (currentKey?.startsWith(HANDLED) ?? false)}
+                onToggle={() => setHandledOpen((v) => !v)}
+              >
                 {handled.map((v) => {
                   const key = handledKey(v);
                   const wording = verdictWording(v);

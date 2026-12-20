@@ -15,6 +15,7 @@ const INCLUDE: Record<CatalogName, string[]> = {
     `${P}/detail`,
     `${P}/sessions`,
     `${P}/NeedsYou.tsx`,
+    `${P}/needsYouListModel.ts`,
     `${P}/Approvals.tsx`,
     `${P}/Projects.tsx`,
     `${P}/ProjectDetail.tsx`,

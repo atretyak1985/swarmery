@@ -85,10 +85,21 @@ msgstr "{0, plural, one {# сесія} few {# сесії} many {# сесій} ot
 msgid "{0, plural, one {# thing waits on you · {liveCount} running} few {# things wait on you · {liveCount} running} many {# things wait on you · {liveCount} running} other {# things wait on you · {liveCount} running}}"
 msgstr "{0, plural, one {# справа чекає на вас · працює: {liveCount}} few {# справи чекають на вас · працює: {liveCount}} many {# справ чекають на вас · працює: {liveCount}} other {# справи чекають на вас · працює: {liveCount}}}"
 
+#. placeholder {0}: entries.length
+#: src/pages/needsYouListModel.ts
+msgid "{0, plural, one {# type} other {# types}}"
+msgstr "{0, plural, one {# тип} few {# типи} many {# типів} other {# типу}}"
+
 #. placeholder {0}: data.uninspected
 #: src/pages/detail/ContextHogsCard.tsx
 msgid "{0, plural, one {# unattributed result} few {# unattributed results} many {# unattributed results} other {# unattributed results}}"
 msgstr "{0, plural, one {# результат без атрибуції} few {# результати без атрибуції} many {# результатів без атрибуції} other {# результату без атрибуції}}"
+
+#. placeholder {0}: phase.planTitle
+#. placeholder {1}: String(phase.seq)
+#: src/pages/NeedsYou.tsx
+msgid "{0} › phase {1}"
+msgstr "{0} › фаза {1}"
 
 #: src/pages/today/loopModel.ts
 msgid "{advisorFindings, plural, one {{count} Advisor finding} few {{count} Advisor findings} many {{count} Advisor findings} other {{count} Advisor findings}}"
@@ -346,6 +357,10 @@ msgstr "{tools, plural, one {використано {count} інструмент
 msgid "{topCount, plural, one {# tool caused {topShare}% of it.} few {# tools caused {topShare}% of it.} many {# tools caused {topShare}% of it.} other {# tools caused {topShare}% of it.}}"
 msgstr "{topCount, plural, one {# інструмент спричинив {topShare}% цього часу.} few {# інструменти спричинили {topShare}% цього часу.} many {# інструментів спричинили {topShare}% цього часу.} other {# інструмента спричинили {topShare}% цього часу.}}"
 
+#: src/pages/needsYouListModel.ts
+msgid "{total, plural, one {# time} other {# times}}"
+msgstr "{total, plural, one {# раз} few {# рази} many {# разів} other {# разу}}"
+
 #: src/pages/NeedsYou.tsx
 msgid "{undeclared, plural, one {# decision the doc did not make was not declared by the agent — see the Review tab before landing.} few {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} many {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} other {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.}}"
 msgstr "{undeclared, plural, one {# рішення, якого не ухвалив документ, агент не задекларував — перегляньте вкладку Рев’ю перед злиттям.} few {# рішення, яких не ухвалив документ, агент не задекларував — перегляньте вкладку Рев’ю перед злиттям.} many {# рішень, яких не ухвалив документ, агент не задекларував — перегляньте вкладку Рев’ю перед злиттям.} other {# рішення, яких не ухвалив документ, агент не задекларував — перегляньте вкладку Рев’ю перед злиттям.}}"
@@ -487,6 +502,10 @@ msgstr "усі"
 #: src/pages/Overview.tsx
 msgid "all approvals →"
 msgstr "усі погодження →"
+
+#: src/pages/needsYouListModel.ts
+msgid "all green — waits only on you"
+msgstr "усе зелене · чекає лише на вас"
 
 #: src/pages/today/loopModel.ts
 msgid "All landed close to the plan."
@@ -678,6 +697,10 @@ msgstr "заблоковано {age}"
 #: src/pages/Overview.tsx
 msgid "Blocked on you · {count}"
 msgstr "Чекають на вас · {count}"
+
+#: src/pages/NeedsYou.tsx
+msgid "Blocking work"
+msgstr "Блокують роботу"
 
 #: src/pages/NeedsYou.tsx
 msgid "Branch"
@@ -895,10 +918,6 @@ msgstr "телеметрія демона"
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "dashboard"
 msgstr "дашборд"
-
-#: src/pages/NeedsYou.tsx
-msgid "Decide here"
-msgstr "Вирішіть тут"
 
 #: src/pages/Approvals.tsx
 msgid "delete"
@@ -1786,10 +1805,6 @@ msgstr "відкрити {name} у Системі"
 msgid "open {type} in System"
 msgstr "відкрити {type} у Системі"
 
-#: src/pages/NeedsYou.tsx
-msgid "Open & tick by hand"
-msgstr "Відкрийте й позначте вручну"
-
 #: src/pages/ProjectOverview.tsx
 msgid "open board →"
 msgstr "відкрити дошку →"
@@ -2163,6 +2178,10 @@ msgstr "перейменувати сесію"
 #: src/pages/code/SourceTree.tsx
 msgid "renamed"
 msgstr "перейменовано"
+
+#: src/pages/needsYouListModel.ts
+msgid "Repeating tool errors"
+msgstr "Повторювані помилки інструментів"
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
@@ -2658,6 +2677,14 @@ msgstr "Цикл цього тижня"
 #: src/pages/detail/LiveActivity.tsx
 msgid "the OS process is alive (procwatch, 30s resolution); nothing written to the transcript during this stretch — typical for long builds/tests"
 msgstr "процес ОС живий (procwatch, крок 30 с); за цей час у транскрипт нічого не записано — типово для довгих збірок і тестів"
+
+#: src/pages/needsYouListModel.ts
+msgid "the phase is stopped"
+msgstr "фазу зупинено"
+
+#: src/pages/needsYouListModel.ts
+msgid "the phase is stopped · blocks {n, plural, one {# phase} other {# phases}}"
+msgstr "фазу зупинено · блокує {n, plural, one {# фазу} few {# фази} many {# фаз} other {# фази}}"
 
 #: src/pages/NeedsYou.tsx
 msgid "The phase is stopped until you answer. Your answer is recorded on the phase, and its next run goes on from it."

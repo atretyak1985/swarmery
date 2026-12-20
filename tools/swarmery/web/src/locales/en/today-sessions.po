@@ -85,10 +85,21 @@ msgstr "{0, plural, one {# session} few {# sessions} many {# sessions} other {# 
 msgid "{0, plural, one {# thing waits on you · {liveCount} running} few {# things wait on you · {liveCount} running} many {# things wait on you · {liveCount} running} other {# things wait on you · {liveCount} running}}"
 msgstr "{0, plural, one {# thing waits on you · {liveCount} running} few {# things wait on you · {liveCount} running} many {# things wait on you · {liveCount} running} other {# things wait on you · {liveCount} running}}"
 
+#. placeholder {0}: entries.length
+#: src/pages/needsYouListModel.ts
+msgid "{0, plural, one {# type} other {# types}}"
+msgstr "{0, plural, one {# type} other {# types}}"
+
 #. placeholder {0}: data.uninspected
 #: src/pages/detail/ContextHogsCard.tsx
 msgid "{0, plural, one {# unattributed result} few {# unattributed results} many {# unattributed results} other {# unattributed results}}"
 msgstr "{0, plural, one {# unattributed result} few {# unattributed results} many {# unattributed results} other {# unattributed results}}"
+
+#. placeholder {0}: phase.planTitle
+#. placeholder {1}: String(phase.seq)
+#: src/pages/NeedsYou.tsx
+msgid "{0} › phase {1}"
+msgstr "{0} › phase {1}"
 
 #: src/pages/today/loopModel.ts
 msgid "{advisorFindings, plural, one {{count} Advisor finding} few {{count} Advisor findings} many {{count} Advisor findings} other {{count} Advisor findings}}"
@@ -346,6 +357,10 @@ msgstr "{tools, plural, one {used {count} tool} few {used {count} tools} many {u
 msgid "{topCount, plural, one {# tool caused {topShare}% of it.} few {# tools caused {topShare}% of it.} many {# tools caused {topShare}% of it.} other {# tools caused {topShare}% of it.}}"
 msgstr "{topCount, plural, one {# tool caused {topShare}% of it.} few {# tools caused {topShare}% of it.} many {# tools caused {topShare}% of it.} other {# tools caused {topShare}% of it.}}"
 
+#: src/pages/needsYouListModel.ts
+msgid "{total, plural, one {# time} other {# times}}"
+msgstr "{total, plural, one {# time} other {# times}}"
+
 #: src/pages/NeedsYou.tsx
 msgid "{undeclared, plural, one {# decision the doc did not make was not declared by the agent — see the Review tab before landing.} few {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} many {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} other {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.}}"
 msgstr "{undeclared, plural, one {# decision the doc did not make was not declared by the agent — see the Review tab before landing.} few {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} many {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} other {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.}}"
@@ -487,6 +502,10 @@ msgstr "all"
 #: src/pages/Overview.tsx
 msgid "all approvals →"
 msgstr "all approvals →"
+
+#: src/pages/needsYouListModel.ts
+msgid "all green — waits only on you"
+msgstr "all green — waits only on you"
 
 #: src/pages/today/loopModel.ts
 msgid "All landed close to the plan."
@@ -678,6 +697,10 @@ msgstr "blocked {age}"
 #: src/pages/Overview.tsx
 msgid "Blocked on you · {count}"
 msgstr "Blocked on you · {count}"
+
+#: src/pages/NeedsYou.tsx
+msgid "Blocking work"
+msgstr "Blocking work"
 
 #: src/pages/NeedsYou.tsx
 msgid "Branch"
@@ -895,10 +918,6 @@ msgstr "daemon telemetry"
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "dashboard"
 msgstr "dashboard"
-
-#: src/pages/NeedsYou.tsx
-msgid "Decide here"
-msgstr "Decide here"
 
 #: src/pages/Approvals.tsx
 msgid "delete"
@@ -1786,10 +1805,6 @@ msgstr "open {name} in System"
 msgid "open {type} in System"
 msgstr "open {type} in System"
 
-#: src/pages/NeedsYou.tsx
-msgid "Open & tick by hand"
-msgstr "Open & tick by hand"
-
 #: src/pages/ProjectOverview.tsx
 msgid "open board →"
 msgstr "open board →"
@@ -2163,6 +2178,10 @@ msgstr "rename session"
 #: src/pages/code/SourceTree.tsx
 msgid "renamed"
 msgstr "renamed"
+
+#: src/pages/needsYouListModel.ts
+msgid "Repeating tool errors"
+msgstr "Repeating tool errors"
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
@@ -2658,6 +2677,14 @@ msgstr "The loop, this week"
 #: src/pages/detail/LiveActivity.tsx
 msgid "the OS process is alive (procwatch, 30s resolution); nothing written to the transcript during this stretch — typical for long builds/tests"
 msgstr "the OS process is alive (procwatch, 30s resolution); nothing written to the transcript during this stretch — typical for long builds/tests"
+
+#: src/pages/needsYouListModel.ts
+msgid "the phase is stopped"
+msgstr "the phase is stopped"
+
+#: src/pages/needsYouListModel.ts
+msgid "the phase is stopped · blocks {n, plural, one {# phase} other {# phases}}"
+msgstr "the phase is stopped · blocks {n, plural, one {# phase} other {# phases}}"
 
 #: src/pages/NeedsYou.tsx
 msgid "The phase is stopped until you answer. Your answer is recorded on the phase, and its next run goes on from it."

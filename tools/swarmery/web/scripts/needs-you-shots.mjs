@@ -66,9 +66,13 @@ await shoot(page, 'merge', 'merge.png');
 await selectRow(page, QUESTION_ROW);
 await shoot(page, 'question', 'question.png');
 
-// "Can wait" (the recurring-tool-error advisor findings) is always open on
-// the real page (no disclosure yet — that is a later phase): select its
-// first row for a screenshot comparable to the mockup's expanded rail.
+// "Can wait" is closed by default (plan 097 phase 2): open its toggle, then
+// select its first row for a screenshot comparable to the mockup's expanded rail.
+const waitToggle = page.getByRole('button', { name: /Can wait/ });
+if (await waitToggle.count() > 0) {
+  await waitToggle.first().click();
+  await page.waitForTimeout(150);
+}
 const laterRow = page.locator('[data-testid="needs-you-later-row"]').first();
 if (await laterRow.count() > 0) {
   await laterRow.locator('button, [role="button"]').first().click();
