@@ -243,13 +243,23 @@ func (s *Service) rewriteReadmeDecision(taskID int64, d store.Decision) error {
 		Scan(&planDir); err != nil {
 		return err
 	}
+	edit := func(b []byte) ([]byte, error) { return []byte(readmeWithDecision(string(b), d)), nil }
+	if handled, err := s.rewriteRoutedReadme(taskID, planDir, edit,
+		"docs(specs): record decision "+d.DecisionID+" for plan "+filepath.Base(planDir)); handled {
+		return err
+	}
 	path := filepath.Join(planDir, "README.md")
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
+	return os.WriteFile(path, []byte(readmeWithDecision(string(b), d)), 0o644)
+}
+
+// readmeWithDecision is text with its D-n line replaced by d's current state,
+// or appended to the `## Decisions` section (made when missing).
+func readmeWithDecision(text string, d store.Decision) string {
 	line := wsingest.FormatDecisionLine(lineOf(d))
-	text := string(b)
 	re := regexp.MustCompile(`(?m)^[ \t]*[-*][ \t]+\*\*` + regexp.QuoteMeta(d.DecisionID) + `\*\*.*$`)
 	switch {
 	case re.MatchString(text):
@@ -269,5 +279,5 @@ func (s *Service) rewriteReadmeDecision(taskID int64, d store.Decision) error {
 			text = strings.TrimRight(text, "\n") + "\n\n## Decisions\n\n" + line + "\n"
 		}
 	}
-	return os.WriteFile(path, []byte(text), 0o644)
+	return text
 }
