@@ -10,7 +10,7 @@
 // Every other decision takes its note as optional free text.
 
 import { t } from '@lingui/core/macro';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { PhaseStateBlocker, PhaseStateOption } from '../../api/types';
 import type { DecisionOption } from '../../components/place/DecisionCard';
 import { DAEMON_STOP_OPTIONS, daemonOptionNote, optionConsequence, optionLabel, paramStr } from './phaseStateCopy';
@@ -76,9 +76,24 @@ export function usePhaseDecisionAnswer(
   options: readonly PhaseStateOption[],
   allowOwn: boolean,
 ): PhaseDecisionAnswer {
-  const [picked, setPicked] = useState<string | null>(null);
+  // The recommended option preselects (plan 097 phase 4); with none, nothing is
+  // picked and the answer stays disabled until the operator picks one. Keyed on
+  // the option ids so a new decision (different options under a mounted form)
+  // re-preselects instead of keeping a stale pick. Done while rendering, never
+  // in an effect: an effect lands after the first paint, so the form would show
+  // one frame with nothing picked and could overwrite a pick made in that gap.
+  const optionsKey = options.map((o) => o.id).join(',');
+  const recommended = options.find((o) => o.recommended === true)?.id ?? null;
+  const [picked, setPicked] = useState<string | null>(recommended);
   const [note, setNoteRaw] = useState('');
   const [paths, setPaths] = useState('');
+  const [pickedFor, setPickedFor] = useState(optionsKey);
+  if (pickedFor !== optionsKey) {
+    setPickedFor(optionsKey);
+    setPicked(recommended);
+    setNoteRaw('');
+    setPaths('');
+  }
 
   // The daemon's own answers to a criterion-impossible stop (hand over, split
   // off) lead the list, each saying what it does: they are the ways on that
@@ -99,17 +114,6 @@ export function usePhaseDecisionAnswer(
       consequence: t`write it in the field below; the agent gets your words`,
     });
   }
-
-  // The recommended option preselects (plan 097 phase 4); with none, nothing is
-  // picked and the answer stays disabled until the operator picks one. Keyed on
-  // the option ids so a new decision (different options under a mounted form)
-  // re-preselects instead of keeping a stale pick.
-  const optionsKey = options.map((o) => o.id).join(',');
-  useEffect(() => {
-    setPicked(options.find((o) => o.recommended === true)?.id ?? null);
-    setNoteRaw('');
-    setPaths('');
-  }, [optionsKey]);
 
   // A pick that is no longer one of the choices (the options changed under a
   // mounted form) counts as no pick, so it can never be sent.
