@@ -56,6 +56,7 @@
 
 import { AllowPathsField } from './plans/AllowPathsField';
 import { plural, t } from '@lingui/core/macro';
+import { i18n } from '../i18n';
 import { Trans, useLingui } from '@lingui/react/macro';
 import {
   useCallback,
@@ -87,6 +88,7 @@ import { TriageConflictError, undoTriageVerdict, type TriageVerdict } from '../a
 import type {
   CleanupProofKind,
   Epic,
+  PhaseState,
   NeedsYouCleanupCandidate,
   NeedsYouItem,
   NeedsYouPhase,
@@ -99,7 +101,16 @@ import type {
 } from '../api/types';
 import { ApprovalContext } from '../components/ApprovalContext';
 import { ChannelBadge } from '../components/ChannelBadge';
-import { type DecisionAction, DecisionCard, type DecisionCardProps } from '../components/place/DecisionCard';
+import {
+  type DecisionAction,
+  DecisionCard,
+  type DecisionCardProps,
+  LEAD_LINK,
+  LEAD_PRIMARY,
+  LEAD_QUIET,
+  LeadOptions,
+  LeadPill,
+} from '../components/place/DecisionCard';
 import { ListGroup } from '../components/place/ListGroup';
 import { ListPane } from '../components/place/ListPane';
 import { ListEmpty } from '../components/place/ListTabs';
@@ -136,7 +147,7 @@ import {
   mergedRules,
   mergeRepeats,
   isMergedRepeat,
-  rowTone,
+  kindPill,
   unblockedPhases,
   type MergedRepeat,
 } from './needsYouListModel';
@@ -146,7 +157,7 @@ import { useScope } from '../lib/scope';
 import { useSessionHref } from '../lib/sessionHref';
 import { useNowMs } from '../lib/sessionState';
 import { compactSpan } from '../lib/sessionsView';
-import { stepKey } from '../lib/useGlobalKeys';
+import { isTypingTarget, stepKey } from '../lib/useGlobalKeys';
 import { useNeedsYou } from '../lib/useNeedsYou';
 import { gateTier } from './detail/SessionGate';
 import { HandledDetail, verdictWording } from './canwait/HandledDetail';
@@ -251,6 +262,39 @@ function useCardKeys(ctx: CardContext, secondary?: () => void): void {
       keys.current = { secondary: undefined };
     };
   });
+}
+
+/** The list footer's promise (mockup: `1–3 варіант · ⏎ відповісти`): on a card
+ *  with options, digit N picks option N and Enter answers. It listens in the
+ *  capture phase, so it runs before the shell's own 1–5 place keys and wins
+ *  them while such a card is open; off a card with options the digits switch
+ *  places as before. Typing in a field and an open modal keep every key. */
+function useOptionKeys(ids: readonly string[], pick: (id: string) => void, submit: () => void): void {
+  const latest = useRef({ ids, pick, submit });
+  latest.current = { ids, pick, submit };
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isTypingTarget(e.target)) return;
+      if (document.querySelector('[aria-modal="true"]') !== null) return;
+      const { ids: now, pick: onPick, submit: onSubmit } = latest.current;
+      if (/^[1-9]$/.test(e.key)) {
+        const id = now[Number(e.key) - 1];
+        if (id === undefined) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onPick(id);
+        return;
+      }
+      // Enter on a focused button or link is that control's own click.
+      if (e.key === 'Enter' && !(e.target instanceof Element && e.target.closest('button, a, [role="button"]'))) {
+        e.preventDefault();
+        onSubmit();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
 }
 
 /** A phase tab of the item's plan. */
@@ -468,6 +512,16 @@ function QuestionDecision({
     run(() => resolveApproval(requestId, 'deny', trimmed === '' ? undefined : trimmed, undefined));
   };
   useCardKeys(ctx, deny);
+  useOptionKeys(
+    single === null ? [] : single.options.map((_, i) => String(i)),
+    (id) => {
+      setPick(Number(id));
+      setOwn('');
+    },
+    () => {
+      if (!busy && answers !== null) primary();
+    },
+  );
 
   const count = questions.length;
   const note = denying
@@ -478,9 +532,9 @@ function QuestionDecision({
 
   return (
     <DecisionCard
-      kind={kindLabel(ctx.item.kind)}
-      kindTone="default"
-      meta={ctx.meta}
+      variant="lead"
+      pill={{ label: t`question`, tone: 'blue' }}
+      meta={sessionCrumb(ctx.item)}
       title={single?.question ?? t`Claude is asking you ${plural(count, { one: '# question', few: '# questions', many: '# questions', other: '# questions' })}`}
       body={
         single !== null ? (
@@ -650,6 +704,7 @@ function OpenDecision({
   label,
   to,
   link,
+  lead,
 }: {
   ctx: CardContext;
   title: string;
@@ -659,11 +714,29 @@ function OpenDecision({
   label: string;
   to: string | null;
   link?: DecisionCardProps['link'];
+  /** The lead look (plan 097, mockup question.png): the pill, the title as
+   *  `h1`, and the way on as one brand link instead of a button. */
+  lead?: { pill: NonNullable<DecisionCardProps['pill']>; meta: string };
 }): JSX.Element {
   const primary = (): void => {
     if (to !== null) ctx.go(to);
   };
   useCardKeys(ctx);
+  if (lead !== undefined) {
+    return (
+      <DecisionCard
+        variant="lead"
+        pill={lead.pill}
+        meta={lead.meta}
+        title={title}
+        {...(body === undefined ? {} : { body })}
+        {...(facts === undefined ? {} : { facts })}
+        primaryRef={ctx.primaryRef}
+        primaryAsLink
+        primary={{ label, onClick: primary, disabled: to === null }}
+      />
+    );
+  }
   return (
     <DecisionCard
       kind={kindLabel(ctx.item.kind)}
@@ -889,7 +962,10 @@ function EvidenceChips({ evidence }: { evidence: readonly PhaseStateEvidence[] }
  *  (D-3: the epic DTO's own `dependsOn`, no new endpoint.) */
 function unblockSentence(seq: number, unblocked: readonly { seq: number }[]): string {
   if (unblocked.length === 0) return t`The answer unblocks phase ${String(seq)}.`;
-  const names = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(unblocked.map((p) => String(p.seq)));
+  // The list joins in the active locale («5, 6 і 7»), not always in English.
+  const names = new Intl.ListFormat(i18n.locale, { style: 'long', type: 'conjunction' }).format(
+    unblocked.map((p) => String(p.seq)),
+  );
   return t`The answer unblocks phase ${String(seq)}; once it merges, phase ${names} can start.`;
 }
 
@@ -937,6 +1013,13 @@ function PhaseAnswer({
   };
   // A doc hand-over: the answer is the secondary (x), the revise the primary.
   useCardKeys(ctx, docProblem && form.payload !== null ? submit : undefined);
+  useOptionKeys(
+    form.choices.map((c) => c.id),
+    form.pick,
+    () => {
+      if (!busy) submit();
+    },
+  );
   const submitRevise = (reason: string): void => {
     setReviseBusy(true);
     setReviseErr(null);
@@ -961,11 +1044,9 @@ function PhaseAnswer({
 
   return (
     <>
-      <div data-testid="needs-you-decision" className="flex min-h-full flex-col">
+      <div data-testid="needs-you-decision" className="flex min-h-full flex-col pt-[22px]">
         <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] leading-[normal]">
-          <span className="shrink-0 rounded-[3px] border border-red px-[7px] py-px font-bold whitespace-nowrap text-red">
-            {t`decision`} · {decisionId}
-          </span>
+          <LeadPill label={`${t`decision`} · ${decisionId}`} tone="red" />
           <span className="min-w-0 truncate text-ink-faint">{breadcrumb}</span>
           {cause !== null && (
             <span
@@ -977,8 +1058,8 @@ function PhaseAnswer({
             </span>
           )}
         </div>
-        <h1 className="mt-[10px] text-[24px] leading-[1.3] font-semibold text-balance text-ink">{headline}</h1>
-        <div className="mt-2 max-w-[70ch] text-[15px] leading-[1.65] text-ink-2">
+        <h1 className="mt-[14px] text-[24px] leading-[1.3] font-semibold text-balance text-ink">{headline}</h1>
+        <div className="mt-[14px] max-w-[70ch] text-[15px] leading-[1.65] text-ink-2">
           {docProblem ? (
             <Trans>
               The review says the phase doc itself is wrong — a rerun of the same doc cannot fix it. Revise the plan, or
@@ -990,8 +1071,9 @@ function PhaseAnswer({
         </div>
         <EvidenceChips evidence={evidence} />
         {epicPhase !== undefined && item.state !== undefined && (
-          <div className="mt-4 rounded-[10px] border border-line p-3">
+          <div className="mt-4 flex flex-col gap-3 rounded-[10px] border border-line px-4 py-3">
             <PhasePipeline
+              bare
               phase={epicPhase}
               state={item.state}
               onTab={(tab) => {
@@ -999,43 +1081,18 @@ function PhaseAnswer({
                 if (to !== null) ctx.go(to);
               }}
             />
-            <div className="text-[12.5px] leading-[1.5] text-ink-2">{unblockSentence(phase.seq, unblocked)}</div>
+            <div className="border-t border-line pt-3 text-[12.5px] leading-[1.5] text-ink-2">
+              {unblockSentence(phase.seq, unblocked)}
+            </div>
           </div>
         )}
-        <div role="radiogroup" aria-label={headline} className="mt-4 flex flex-col gap-2">
-          {form.choices.map((o) => {
-            const on = o.id === form.picked;
-            return (
-              <label
-                key={o.id}
-                className={`flex cursor-pointer items-start gap-[10px] rounded-[10px] border px-3 py-[10px] has-[:focus]:outline has-[:focus]:outline-2 has-[:focus]:outline-brand ${
-                  on ? 'border-brand bg-brand-bg' : 'border-line bg-transparent'
-                }`}
-              >
-                <input type="radio" name={group} checked={on} onChange={() => form.pick(o.id)} className="sr-only" />
-                <span
-                  aria-hidden="true"
-                  className={`mt-[3px] inline-block h-4 w-4 shrink-0 rounded-full ${
-                    on ? 'border-[5px] border-brand' : 'border-[1.5px] border-line-strong'
-                  }`}
-                />
-                <span className="block min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-[14.5px] font-semibold text-ink">{o.label}</span>
-                    {o.recommended === true && (
-                      <span className="rounded-full border border-green px-2 py-px text-[10.5px] text-green">
-                        {t`recommended`}
-                      </span>
-                    )}
-                  </span>
-                  {o.consequence !== undefined && (
-                    <span className="mt-0.5 block text-[13px] leading-[1.45] text-ink-2">{o.consequence}</span>
-                  )}
-                </span>
-              </label>
-            );
-          })}
-        </div>
+        <LeadOptions
+          label={headline}
+          options={form.choices}
+          picked={form.picked}
+          onPick={form.pick}
+          recommendedLabel={t`recommended`}
+        />
         {form.picked === OWN_ANSWER && (
           <div className="mt-3">
             <label htmlFor={`${group}-own`} className="mb-1 block text-[12px] text-ink-dim">
@@ -1053,13 +1110,13 @@ function PhaseAnswer({
           </div>
         )}
         <AllowPathsField form={form} />
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-[18px]">
+        <div className="mt-[18px] flex flex-wrap items-center gap-2.5">
           {docProblem && (
             <button
               type="button"
               onClick={() => setRevising(true)}
               disabled={busy || reviseBusy}
-              className="rounded-[7px] border border-line-strong bg-transparent px-[13px] py-[7px] font-mono text-[11.5px] text-ink-2 disabled:opacity-50"
+              className={LEAD_QUIET}
             >
               {t`Revise the plan`}
             </button>
@@ -1069,7 +1126,7 @@ function PhaseAnswer({
             type="button"
             onClick={submit}
             disabled={busy || form.payload === null}
-            className="max-w-[460px] truncate rounded-[7px] border border-brand bg-brand-bg px-[13px] py-[7px] font-mono text-[11.5px] leading-[normal] font-bold text-brand disabled:opacity-50"
+            className={LEAD_PRIMARY}
           >
             {answerLabel}
             <span className="font-normal opacity-55"> ⏎</span>
@@ -1077,7 +1134,7 @@ function PhaseAnswer({
           <button
             type="button"
             onClick={() => ctx.snooze()}
-            className="rounded-[7px] border border-line-strong bg-transparent px-[13px] py-[7px] font-mono text-[11.5px] text-ink-2"
+            className={LEAD_QUIET}
           >
             {t`snooze for 1h`}
           </button>
@@ -1085,13 +1142,13 @@ function PhaseAnswer({
             <button
               type="button"
               onClick={() => ctx.go(phaseItemHref(item) as string)}
-              className="ml-auto font-mono text-[10.5px] leading-[normal] text-ink-faint transition-colors hover:text-brand"
+              className={`ml-auto ${LEAD_LINK}`}
             >
               {t`open phase →`}
             </button>
           )}
         </div>
-        <div className="mt-4 border-t border-line pt-3">
+        <div className="mt-[18px] rounded-[10px] border border-line px-4 py-3">
           <button
             type="button"
             onClick={() => setExplainOpen((v) => !v)}
@@ -1226,10 +1283,8 @@ function PhaseNextStep({ ctx }: { ctx: CardContext }): JSX.Element {
   // executor never declared: one line on the land card, read before landing.
   // Advice only — the card's action stays exactly what it was.
   const undeclared = phase?.undeclaredDecisions ?? 0;
-  if (undeclared > 0 && LAND_STEPS.has(next?.id ?? '')) {
-    body = (
-      <>
-        {body}
+  const undeclaredLine =
+    undeclared > 0 && LAND_STEPS.has(next?.id ?? '') ? (
         <span data-testid="undeclared-decisions" className="mt-1.5 block text-amber">
           {plural(undeclared, {
             one: '# decision the doc did not make was not declared by the agent — see the Review tab before landing.',
@@ -1238,18 +1293,38 @@ function PhaseNextStep({ ctx }: { ctx: CardContext }): JSX.Element {
             other: '# decisions the doc did not make were not declared by the agent — see the Review tab before landing.',
           })}
         </span>
+    ) : null;
+  // Merge-only (mockup merge.png): the work is done, one sentence of facts says
+  // so, and the one button lands it. The branch is the button's business.
+  const mergeOnly = next?.id === 'push-pr' || next?.id === 'open-pr';
+  if (mergeOnly && item.state !== undefined) {
+    const epicPhase = ctx.epics
+      .find((e) => e.externalId === phase?.planExternalId)
+      ?.phases.find((p) => p.id === phase?.phaseId);
+    body = mergeOnlyFacts(item.state, epicPhase?.landOpen ?? 0);
+  }
+  if (undeclaredLine !== null) {
+    body = (
+      <>
+        {body}
+        {undeclaredLine}
       </>
     );
   }
-  const branch = blocker === undefined ? null : paramStr(blocker.params, 'branch');
+  const branch = blocker === undefined || mergeOnly ? null : paramStr(blocker.params, 'branch');
   const facts = [branch, waiting].filter((f): f is string => f !== null).join(' · ');
+  const title = mergeOnly
+    ? t`The work is ready — only the merge is left`
+    : blocker === undefined
+      ? itemTitle(item)
+      : blockerTitle(blocker, terms);
 
   return (
     <DecisionCard
-      kind={kindLabel(item.kind)}
-      kindTone="default"
-      meta={ctx.meta}
-      title={blocker === undefined ? itemTitle(item) : blockerTitle(blocker, terms)}
+      variant="lead"
+      pill={kindPill(item)}
+      meta={phaseCrumb(item)}
+      title={title}
       body={body}
       {...(facts === '' ? {} : { facts })}
       primaryRef={ctx.primaryRef}
@@ -1257,6 +1332,63 @@ function PhaseNextStep({ ctx }: { ctx: CardContext }): JSX.Element {
       {...openPhaseLink(ctx, t`open phase →`)}
     />
   );
+}
+
+/** A blocking row's title (mockup list column): a held phase's short question,
+ *  «only the merge is left» for a merge-only phase, a phase's reason for any
+ *  other step; every other kind keeps its session name. */
+function rowTitle(item: NeedsYouItem): string {
+  if (item.kind !== 'phase') return itemTitle(item);
+  const blocker = item.state?.blocker;
+  if (blocker?.code === 'decision-open' && blocker.headline !== undefined && blocker.headline !== '') {
+    return blocker.headline;
+  }
+  const next = item.state?.next?.id;
+  if (next === 'push-pr' || next === 'open-pr') return t`Only the merge is left`;
+  return itemKicker(item);
+}
+
+/** `session «<name>»` — the lead card's grey eyebrow for a session's question. */
+function sessionCrumb(item: NeedsYouItem): string {
+  const name = item.sessionName;
+  return t`session «${name}»`;
+}
+
+/** `<plan> › phase N` — the lead card's grey eyebrow for a phase item. */
+function phaseCrumb(item: NeedsYouItem): string {
+  const phase = item.phase;
+  if (phase === undefined) return item.sessionName;
+  const seq = String(phase.seq);
+  return [phase.planTitle, t`phase ${seq}`].filter((p) => p !== '').join(' › ');
+}
+
+/** The merge-only card's one sentence (mockup merge.png): how many automatic
+ *  criteria passed, what the review said, and why there is no PR yet. `landOpen`
+ *  is the unticked [LAND] boxes, which only the merge closes. */
+export function mergeOnlyFacts(state: PhaseState, landOpen: number): string {
+  const { story, checks, next } = state;
+  const auto = Math.max(story.criteriaTotal - landOpen, 0);
+  const passed = Math.min(story.criteriaAfter, auto);
+  const criteria =
+    auto === 0
+      ? null
+      : passed >= auto
+        ? plural(auto, { one: 'The # automatic criterion passed', other: 'All # automatic criteria passed' })
+        : t`${String(passed)} of ${String(auto)} automatic criteria passed`;
+  const review =
+    checks.reviewVerdict === ''
+      ? t`no review yet`
+      : checks.reviewFindings > 0
+        ? plural(checks.reviewFindings, { one: 'the review left # finding open', other: 'the review left # findings open' })
+        : checks.reviewVerdict === 'pass'
+          ? t`the review found nothing`
+          : t`review: ${checks.reviewVerdict}`;
+  const head = criteria === null ? t`The work is done, ${review}.` : t`${criteria}, ${review}.`;
+  const tail =
+    next?.id === 'open-pr'
+      ? t`The branch is pushed, but its PR is not open yet.`
+      : t`The branch is not pushed yet, so there is no PR.`;
+  return `${head} ${tail}`;
 }
 
 /** A `phase` item: its decision answered here when it has options, else its next step. */
@@ -1288,9 +1420,11 @@ function Decision({ ctx, request }: { ctx: CardContext; request: PermissionReque
         return (
           <OpenDecision
             ctx={ctx}
-            title={item.preview}
-            label={t`open session`}
+            title={item.preview === '' ? item.sessionName : item.preview}
+            {...(item.question === '' ? {} : { body: item.question })}
+            label={t`open the session and answer →`}
             to={ctx.sessionTo}
+            lead={{ pill: { label: t`question`, tone: 'blue' }, meta: sessionCrumb(item) }}
           />
         );
       }
@@ -1648,8 +1782,8 @@ export function NeedsYou(): JSX.Element {
             loading
               ? t`sessions blocked on you, oldest first`
               : later.length > 0
-                ? t`${blockedCount} blocked on you · ${laterCount} can wait · oldest first`
-                : t`${blockedCount} blocked on you · oldest first`
+                ? t`${blockedCount} blocking work · ${laterCount} can wait`
+                : t`${blockedCount} blocking work`
           }
           query={query}
           onQueryChange={setQuery}
@@ -1668,6 +1802,7 @@ export function NeedsYou(): JSX.Element {
           primaryHint={t`focus action`}
           {...(secondaryHint === undefined ? {} : { secondaryHint })}
           extraHints={[t`o → open`, t`← list`]}
+          hints={[t`j/k select · 1–3 option · ⏎ answer`]}
           // With closed rows or a failed source still to show, the note goes in
           // the list instead of replacing it.
           {...(nothingWaits && handled.length === 0 && lowerErrors.length === 0 ? { empty: emptyNote } : {})}
@@ -1679,37 +1814,46 @@ export function NeedsYou(): JSX.Element {
                 {ordered.map((item) => {
                   const key = itemKey(item);
                   const project = findProject(projects, item.projectSlug);
-                  // A phase row is the reason (its kicker), the plan and phase, and
-                  // the age — no summary of its own.
-                  const preview = item.kind === 'phase' ? '' : itemPreview(item);
-                  const tone = rowTone(item);
+                  // The mockup's row: the kind pill, the title, a mono «where»
+                  // line (plan › phase, else the project), then the impact line
+                  // (a phase) or the queue's preview (anything else).
+                  const pill = kindPill(item);
                   const impact = impactLine(item, epics);
                   const phase = item.phase;
-                  const where = phase === undefined ? undefined : t`${phase.planTitle} › phase ${String(phase.seq)}`;
+                  const projectName = projectLabel(project?.name ?? null, item.projectSlug);
+                  const where =
+                    phase === undefined
+                      ? scope === null
+                        ? projectName
+                        : undefined
+                      : t`${phase.planTitle} › phase ${String(phase.seq)}`;
+                  const preview = item.kind === 'phase' ? '' : itemPreview(item);
                   const quickLandable = isQuickLandable(item);
                   const nextId = item.state?.next?.id;
                   const nextEnabled = item.state?.next?.enabled ?? false;
                   return (
                     <div key={key} data-testid="needs-you-row" data-kind={item.kind} data-name={item.sessionName}>
                       <ListRow
-                        kicker={itemKicker(item)}
-                        kickerTone={tone === 'red' ? 'alarm' : tone === 'blue' ? 'merge' : 'default'}
-                        title={itemTitle(item)}
-                        {...(scope === null ? { tag: projectLabel(project?.name ?? null, item.projectSlug) } : {})}
-                        {...(preview === '' ? {} : { summary: preview })}
-                        {...(where === undefined && impact.text === ''
+                        kicker={pill.label}
+                        kickerTone={pill.tone === 'red' ? 'alarm' : pill.tone === 'blue' ? 'merge' : 'default'}
+                        kickerPill
+                        title={rowTitle(item)}
+                        {...(where === undefined && impact.text === '' && preview === ''
                           ? {}
                           : {
                               footer: (
                                 <>
                                   {where !== undefined && (
-                                    <span className="mt-0.5 block truncate font-mono text-[11px] text-ink-faint">
+                                    <span className="mt-[3px] block truncate font-mono text-[11px] text-ink-dim">
                                       {where}
                                     </span>
                                   )}
+                                  {preview !== '' && (
+                                    <span className="mt-[3px] block truncate text-[12px] text-ink-dim">{preview}</span>
+                                  )}
                                   {impact.text !== '' && (
                                     <span
-                                      className={`mt-0.5 block text-[12px] ${impact.alarm ? 'text-red' : 'text-ink-dim'}`}
+                                      className={`mt-[3px] block text-[12px] ${impact.alarm ? 'text-red' : 'text-ink-dim'}`}
                                     >
                                       {impact.text}
                                     </span>
@@ -1722,7 +1866,11 @@ export function NeedsYou(): JSX.Element {
                         onSelect={() => select(key)}
                       />
                       {quickLandable && phase !== undefined && nextId !== undefined && (
-                        <div className="flex gap-1.5 px-3 pb-2.5">
+                        <div
+                          className={`flex gap-1.5 border-l-2 pr-3 pb-2.5 pl-3 ${
+                            key === currentKey ? 'border-brand bg-sel' : 'border-transparent'
+                          }`}
+                        >
                           <button
                             type="button"
                             disabled={busy || !nextEnabled}
@@ -1753,7 +1901,8 @@ export function NeedsYou(): JSX.Element {
             )}
             {later.length > 0 && (
               <ListGroup
-                label={t`Can wait · nothing here blocks a session`}
+                label={t`Can wait`}
+                note={t`nothing here blocks work`}
                 count={later.length}
                 open={laterOpen || (currentKey?.startsWith(LATER) ?? false)}
                 onToggle={() => setLaterOpen((v) => !v)}
@@ -1805,7 +1954,8 @@ export function NeedsYou(): JSX.Element {
             )}
             {handled.length > 0 && (
               <ListGroup
-                label={t`Closed by the agent · 7 d · undo any`}
+                label={t`Closed by the agent`}
+                note={t`can be undone`}
                 count={handled.length}
                 open={handledOpen || (currentKey?.startsWith(HANDLED) ?? false)}
                 onToggle={() => setHandledOpen((v) => !v)}

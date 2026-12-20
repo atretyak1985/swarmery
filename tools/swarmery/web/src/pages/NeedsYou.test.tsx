@@ -29,6 +29,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../api';
 import * as triage from '../api/triage';
 import type { Epic, NeedsYouItem, PermissionRequest, PhaseStateCode, Recommendation, WSMessage } from '../api/types';
+import { activate } from '../i18n';
 import { itemKey } from '../lib/needsYou';
 import { NeedsYou } from './NeedsYou';
 
@@ -186,8 +187,8 @@ async function renderPage(url = '/needs-you'): Promise<void> {
       <NeedsYou />
     </MemoryRouter>,
   );
-  // The count: the loading line also reads "blocked on you".
-  await screen.findByText(/\d+ blocked on you/);
+  // The count: it appears once the queue has loaded (plan 097: «N блокують роботу»).
+  await screen.findByText(/\d+ blocking work/);
 }
 
 function rows(): HTMLElement[] {
@@ -260,9 +261,12 @@ describe('NeedsYou page', () => {
     for (const it of all) {
       const card = rowOf(it.sessionName);
       expect(card.dataset.kind, it.kind).toBe(it.kind);
-      expect(within(card).getByRole('heading', { level: 2 }), it.kind).toBeTruthy();
+      // A question whose form has not loaded takes the lead look (plan 097
+      // phase 5): an h1 and one brand link, no key-hinted button.
+      const lead = it.kind === 'question';
+      expect(within(card).getByRole('heading', { level: lead ? 1 : 2 }), it.kind).toBeTruthy();
       const buttons = within(card).getAllByRole('button');
-      expect(buttons.some((b) => /\be$/.test(b.textContent ?? '')), it.kind).toBe(true);
+      expect(buttons.some((b) => /\be$/.test(b.textContent ?? '')), it.kind).toBe(!lead);
     }
   });
 
@@ -512,20 +516,22 @@ describe('NeedsYou page', () => {
     const row = rows().find((r) => r.dataset.name === 'Line items · Phase 3: Rollout') as HTMLElement;
     expect(within(row).queryAllByRole('link')).toHaveLength(0);
     const button = within(row).getByRole('button');
+    expect(within(button).getByText('merge')).toBeTruthy();
     expect(within(button).getByText('The PR is open — merge it')).toBeTruthy();
-    expect(within(button).getByText('Line items · phase 3 — Rollout')).toBeTruthy();
+    expect(within(button).getByText('Line items › phase 3')).toBeTruthy();
     expect(within(button).getByText('1h')).toBeTruthy();
     // The open card is the phase's: a merge is done on the code host, the phase is
     // a quiet link for context.
     const card = rowOf('Line items · Phase 3: Rollout');
     expect(card.dataset.kind).toBe('phase');
-    expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('A Change request is open');
+    expect(within(card).getByRole('heading', { level: 1 }).textContent).toBe('A Change request is open');
     expect(within(card).getByRole('button', { name: /^Merge the Change request ↗/ })).toBeTruthy();
     fireEvent.click(within(card).getByRole('button', { name: 'open phase →' }));
     expect(nav.to).toHaveBeenCalledWith('/p/shop/plans/2026-10-01-line-items/phase/3');
     const other = rows().find((r) => r.dataset.name === 'other') as HTMLElement;
+    expect(within(other).getByText('decision')).toBeTruthy();
     expect(within(other).getByText('A decision waits for your answer')).toBeTruthy();
-    expect(within(other).getByText('Line items · phase 4 — Sync')).toBeTruthy();
+    expect(within(other).getByText('Line items › phase 4')).toBeTruthy();
   });
 
   it('sends a hand check to the phase Criteria tab when only phase rows are left', async () => {
@@ -734,6 +740,135 @@ describe('NeedsYou page', () => {
       ...patch,
     } as Recommendation;
   }
+
+  it('the question card leads with the question and uses the option cards (plan 097 phase 5)', async () => {
+    const ask = {
+      tool_name: 'AskUserQuestion',
+      tool_input: {
+        questions: [
+          {
+            question: 'Which layout?',
+            header: 'Layout',
+            options: [
+              { label: 'split', description: 'two panes' },
+              { label: 'stack', description: 'one column' },
+            ],
+            multiSelect: false,
+          },
+        ],
+      },
+    };
+    vi.mocked(api.fetchApprovals).mockResolvedValue([
+      pending(12, { toolName: 'AskUserQuestion', requestJson: JSON.stringify(ask) }),
+    ]);
+    serve([item({ kind: 'question', sessionName: 'layout', requestId: 12, toolName: 'AskUserQuestion' })]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    const group = await within(card).findByRole('radiogroup');
+    expect(within(card).getByTestId('lead-pill').textContent).toBe('question');
+    expect(within(card).getByRole('heading', { level: 1 }).textContent).toBe('Which layout?');
+    // The option cards of the phase decision: 10px radius, label over consequence.
+    const cards = group.querySelectorAll('label');
+    expect(cards).toHaveLength(2);
+    for (const c of cards) expect(c.className).toContain('rounded-[10px]');
+    expect(within(group).getByText('one column')).toBeTruthy();
+    await act(async () => {
+      fireEvent.keyDown(window, { key: '2' });
+    });
+    fireEvent.click(within(card).getByRole('button', { name: /^reply: stack/ }));
+    await waitFor(() =>
+      expect(api.resolveApproval).toHaveBeenCalledWith(12, 'answer', undefined, { 'Which layout?': 'stack' }),
+    );
+  });
+
+  it('a question whose form is not loaded leads with it and offers one link into the session', async () => {
+    serve([
+      item({
+        kind: 'question',
+        sessionName: 'autopilot',
+        requestId: null,
+        preview: 'The agent committed its two files and waits',
+        question: 'Commit 37aec7b3 holds only its changes.',
+      }),
+    ]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    expect(within(card).getByTestId('lead-pill').textContent).toBe('question');
+    expect(within(card).getByText('session «autopilot»', { exact: false })).toBeTruthy();
+    expect(within(card).getByRole('heading', { level: 1 }).textContent).toBe('The agent committed its two files and waits');
+    expect(within(card).getByText('Commit 37aec7b3 holds only its changes.')).toBeTruthy();
+    const buttons = within(card).getAllByRole('button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.textContent).toBe('open the session and answer →');
+    fireEvent.click(buttons[0] as HTMLElement);
+    expect(nav.to).toHaveBeenCalled();
+  });
+
+  it('the list column in Ukrainian: kind pills, the counts line, the key footer and the fold rows (plan 097 phase 5)', async () => {
+    vi.mocked(api.fetchRecommendations).mockResolvedValue({
+      recommendations: [recommendation({ id: 1, title: 'Error 0', evidence: { count: 3 } })],
+    });
+    vi.mocked(triage.fetchTriageVerdicts).mockImplementation(async (states) =>
+      states.includes('applied')
+        ? [
+            {
+              id: 90,
+              runId: 1,
+              kind: 'advisor',
+              class: '',
+              ref: '1',
+              itemKey: '',
+              title: 'Closed one',
+              value: 'dismiss',
+              reason: '',
+              payload: null,
+              prior: null,
+              state: 'applied',
+              createdAt: iso(-60),
+              decidedAt: null,
+              projectId: null,
+            },
+          ]
+        : [],
+    );
+    const held = phaseRow('decision-open', { sessionName: 'held' });
+    const ready = phaseRow('not-pushed', {
+      sessionName: 'ready',
+      state: { ...(held.state as NonNullable<NeedsYouItem['state']>), blocker: { code: 'not-pushed' }, next: { id: 'push-pr', enabled: true } },
+    });
+    const ask = item({ kind: 'question', sessionName: 'ask', sessionId: 5, preview: 'Which?' });
+    const failed = item({ kind: 'failed', sessionName: 'broke', sessionId: 6 });
+    serve([held, ready, ask, failed]);
+    await act(() => activate('uk'));
+    try {
+      render(
+        <MemoryRouter initialEntries={['/needs-you']}>
+          <NeedsYou />
+        </MemoryRouter>,
+      );
+      await screen.findByText('4 блокують роботу · 1 можуть зачекати');
+      const pill = (name: string): HTMLElement =>
+        within(rows().find((r) => r.dataset.name === name) as HTMLElement).getByTestId('row-kicker');
+      expect(pill('held').textContent).toBe('рішення');
+      expect(pill('held').className).toContain('border-red');
+      expect(pill('ready').textContent).toBe('злиття');
+      expect(pill('ready').className).toContain('border-blue');
+      expect(pill('ask').textContent).toBe('питання');
+      expect(pill('ask').className).toContain('border-brand');
+      expect(pill('broke').textContent).toBe('збій');
+      expect(pill('broke').className).toContain('border-red');
+      expect(screen.getByText('j/k вибір · 1–3 варіант · ⏎ відповісти')).toBeTruthy();
+      const later = screen.getByRole('button', { name: /Можуть зачекати/ });
+      expect(within(later).getByText('Можуть зачекати')).toBeTruthy();
+      expect(within(later).getByText('1')).toBeTruthy();
+      expect(within(later).getByText('нічого не блокують')).toBeTruthy();
+      const handled = await screen.findByRole('button', { name: /Закрито агентом/ });
+      expect(within(handled).getByText('Закрито агентом')).toBeTruthy();
+      expect(within(handled).getByText('можна скасувати')).toBeTruthy();
+    } finally {
+      await act(() => activate('en'));
+    }
+  });
 
   it('keeps Can wait and Closed by the agent collapsed until opened, merging repeating findings', async () => {
     const counts = [71, 52, 38, 24, 17, 12];
@@ -1063,9 +1198,7 @@ describe('NeedsYou page — a phase answered here', () => {
     await renderPage();
     const card = screen.getByTestId('needs-you-detail');
     expect(screen.getByText('Blocking work')).toBeTruthy();
-    expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Ready to push — nothing pushed yet');
-    expect(within(card).getByText('swarm/phase-81407')).toBeTruthy();
-    expect(within(card).getByText(/Pushes the run's branch and opens a/)).toBeTruthy();
+    expect(within(card).getByRole('heading', { level: 1 }).textContent).toBe('The work is ready — only the merge is left');
     fireEvent.click(within(card).getByRole('button', { name: /^Push/ }));
     // SC-11: one click pushes AND opens the change request.
     await waitFor(() => expect(api.landPhase).toHaveBeenCalledWith(7, 42, { action: 'pr' }));
@@ -1096,6 +1229,77 @@ describe('NeedsYou page — a phase answered here', () => {
     serve([NOT_PUSHED]);
     await renderPage();
     expect(within(screen.getByTestId('needs-you-detail')).queryByTestId('undeclared-decisions')).toBeNull();
+  });
+
+  it('the merge-only card: the merge pill, one sentence of facts and one filled main action (plan 097 phase 5)', async () => {
+    const base = NOT_PUSHED.state as NonNullable<NeedsYouItem['state']>;
+    serve([
+      {
+        ...NOT_PUSHED,
+        state: {
+          ...base,
+          story: { ...base.story, criteriaAfter: 8, criteriaTotal: 8 },
+          checks: { ...base.checks, verifyVerdict: 'pass', reviewVerdict: 'pass', reviewFindings: 0 },
+        },
+      },
+    ]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    expect(within(card).getByTestId('lead-pill').textContent).toBe('merge');
+    expect(within(card).getByText('Line items › phase 3', { exact: false })).toBeTruthy();
+    expect(within(card).getByRole('heading', { level: 1 }).textContent).toBe('The work is ready — only the merge is left');
+    expect(
+      within(card).getByText(
+        'All 8 automatic criteria passed, the review found nothing. The branch is not pushed yet, so there is no PR.',
+      ),
+    ).toBeTruthy();
+    // One primary action, filled; the phase is a brand link beside it.
+    const filled = within(card)
+      .getAllByRole('button')
+      .filter((b) => b.className.includes('bg-brand '));
+    expect(filled).toHaveLength(1);
+    expect(filled[0]?.textContent).toMatch(/^Push/);
+    expect(within(card).getByRole('button', { name: 'open phase →' }).className).toContain('text-brand');
+  });
+
+  it('the merge-only facts count the open [LAND] box out and name review findings', async () => {
+    const base = NOT_PUSHED.state as NonNullable<NeedsYouItem['state']>;
+    serve([
+      {
+        ...NOT_PUSHED,
+        state: {
+          ...base,
+          next: { id: 'open-pr', enabled: true },
+          story: { ...base.story, criteriaAfter: 3, criteriaTotal: 5 },
+          checks: { ...base.checks, reviewVerdict: 'fail', reviewFindings: 2 },
+        },
+      },
+    ]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    expect(
+      within(card).getByText(
+        '3 of 5 automatic criteria passed, the review left 2 findings open. The branch is pushed, but its PR is not open yet.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('keys 1–3 pick the option and Enter answers it, as the list footer says', async () => {
+    guard.answerPhaseDecision.mockResolvedValue(undefined);
+    serve([D57]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    await within(card).findByRole('radiogroup');
+    await act(async () => {
+      fireEvent.keyDown(window, { key: '2' });
+    });
+    expect((within(card).getByRole('radio', { name: /^Land this branch now/ }) as HTMLInputElement).checked).toBe(true);
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'Enter' });
+    });
+    await waitFor(() =>
+      expect(guard.answerPhaseDecision).toHaveBeenCalledWith(7, 42, 'D-57', 'land-runbook-only', ''),
+    );
   });
 
   it('a step that waits is a disabled button saying on what', async () => {

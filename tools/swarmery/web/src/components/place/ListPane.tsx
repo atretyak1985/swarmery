@@ -32,6 +32,7 @@ export function ListPane({
   primaryHint,
   secondaryHint,
   extraHints = [],
+  hints,
   children,
 }: {
   title: string;
@@ -55,6 +56,9 @@ export function ListPane({
   secondaryHint?: string;
   /** Hints for the keys only this place binds (`o open`), after `x`. */
   extraHints?: readonly string[];
+  /** The whole footer, when a place says its keys its own way (Needs you:
+   *  `j/k вибір · 1–3 варіант · ⏎ відповісти`); replaces every default hint. */
+  hints?: readonly string[];
   children?: ReactNode;
 }): JSX.Element {
   const { t } = useLingui();
@@ -130,15 +134,21 @@ export function ListPane({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">{empty ?? children}</div>
         <div className="hidden flex-wrap gap-x-3 gap-y-1 border-t border-line px-[14px] py-2 font-mono text-[10px] leading-[normal] text-ink-faint desk:flex">
-          <span>{t`j/k select`}</span>
-          {/* A msgid of its own: bare "open" is taken by the status, "відкрито". */}
-          <span>{primaryHint === undefined ? t`e open` : `e ${primaryHint}`}</span>
-          {secondaryHint !== undefined && <span>{`x ${secondaryHint}`}</span>}
-          {extraHints.map((hint) => (
-            <span key={hint}>{hint}</span>
-          ))}
-          <span>{t`1–5 places`}</span>
-          <span>{t`[ ] \\ panels`}</span>
+          {hints !== undefined ? (
+            hints.map((hint) => <span key={hint}>{hint}</span>)
+          ) : (
+            <>
+            <span>{t`j/k select`}</span>
+            {/* A msgid of its own: bare "open" is taken by the status, "відкрито". */}
+            <span>{primaryHint === undefined ? t`e open` : `e ${primaryHint}`}</span>
+            {secondaryHint !== undefined && <span>{`x ${secondaryHint}`}</span>}
+            {extraHints.map((hint) => (
+              <span key={hint}>{hint}</span>
+            ))}
+            <span>{t`1–5 places`}</span>
+            <span>{t`[ ] \\ panels`}</span>
+            </>
+          )}
         </div>
       </div>
     </section>

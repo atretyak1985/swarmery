@@ -40,3 +40,11 @@ Route D orchestrate run, autopilot on, started 2026-12-19T21:02:31Z.
 | 4 (118193) | HELD — stop D-3 open (operator only) | blocked / noop, TDD churn fail | — | no (holds the work) |
 | 5 (118194) | waiting on 4 (doc now carries phase 2's list-column carry-over) | idle | — | n/a |
 | 6 (118195) | waiting on 5 | idle | — | n/a |
+
+## Finish 2026-12-20 (cloud thread, operator asked to finish without asking)
+
+- Phase 5 (118194): done in the cloud on branch `claude/project-thread-e1xhhr` — test commit `b8a8cc9` (red: 56 failing), implementation `729b8f3`; web `npm test` 2795/2795, build, i18n, biome green. Includes phase 2's list-column carry-over.
+- Phase 6 (118195): side-by-side images and `mockup/compare/README.md`, `SUMMARY.md`. `make test` red only on the container's known root/`/wt` failures (no Go change); `[MANUAL]` left to the operator.
+- Both phases land in one PR (a cloud thread pushes one branch). The daemon's phase rows 118194/118195 never ran: close them from the dashboard once the PR merges.
+- Phase docs 1 and 3 had stale `Status:` lines (In progress / Pending) though merged; set to Done.
+

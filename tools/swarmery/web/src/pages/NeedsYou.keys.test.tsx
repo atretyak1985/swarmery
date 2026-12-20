@@ -185,13 +185,13 @@ describe('NeedsYou keys', () => {
     expect(document.activeElement).toBe(row);
   });
 
-  it('names e as focusing, and hides x on a production deploy request', async () => {
+  it('the footer says the mockup\u2019s three keys, whatever the card (plan 097 phase 5)', async () => {
     vi.mocked(api.fetchApprovals).mockResolvedValue([{ ...REQUEST, riskClass: 'prod-deploy' }]);
     serve([ITEM]);
     await renderPage();
-    await waitFor(() => expect(screen.getByText('e focus action')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('j/k select · 1–3 option · ⏎ answer')).toBeTruthy());
     expect(screen.queryByText('x deny')).toBeNull();
-    expect(screen.getByText('o → open')).toBeTruthy();
+    expect(screen.queryByText('1–5 places')).toBeNull();
   });
 
   it('j moves on from the last blocking row into Can wait, opening the section it lands in', async () => {

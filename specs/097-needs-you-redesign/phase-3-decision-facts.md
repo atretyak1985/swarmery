@@ -1,5 +1,5 @@
 # Phase 3 — Phase decisions carry a short headline, evidence and a recommended option
-Status: Pending
+Status: Done
 **Covers:** SC-3
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 1 · **Estimate:** M
 **Verify:** normal
