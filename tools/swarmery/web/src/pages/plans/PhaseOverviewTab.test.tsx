@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 //
-// The Overview tab (plan phase 2, SC-3): the goal card's plain-words /
-// technical toggle, the compact criteria card's three class counts and its
-// "all N criteria →" switch to the Criteria tab. The side column (forecast,
-// runs, dependencies) is covered by its own render — not asserted line by
-// line here, this file's job is the two behaviours the doc calls out.
+// The Overview tab (plan phase 10 — overview-blocks): the goal card's
+// plain-words / technical toggle, the block order and headings of the main
+// and side columns, the criteria card's segmented bar and group tiles, and
+// that the embedded PhaseCard is gone (its meta and decisions moved to
+// PhaseStateBlock, phase 9). Each side card's own content (the forecast bar,
+// the run rows, the dependency chips) is covered by overviewModel's own
+// tests — this file's job is the tab's shape.
 
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,6 +35,12 @@ const CHECKS: Check[] = [
   { line: 5, done: false, text: '[LAND] PR merged into main.' },
 ];
 
+const CHECKS_9: Check[] = Array.from({ length: 9 }, (_, i) => ({
+  line: i + 2,
+  done: i < 3,
+  text: `Criterion ${i + 1}.`,
+}));
+
 const phase = (over: Partial<EpicPhase> = {}): EpicPhase =>
   ({
     id: 5,
@@ -47,6 +55,7 @@ const phase = (over: Partial<EpicPhase> = {}): EpicPhase =>
     forecastLints: [],
     surprise: null,
     runEvents: [],
+    completionReport: null,
     ...over,
   }) as unknown as EpicPhase;
 
@@ -56,6 +65,7 @@ const epic = (p: EpicPhase): Epic =>
     externalId: 'ext-1',
     title: 'Demo plan',
     phases: [p],
+    spec: null,
   }) as unknown as Epic;
 
 beforeEach(() => {
@@ -105,12 +115,63 @@ describe('PhaseOverviewTab — the goal toggle', () => {
   });
 });
 
-describe('PhaseOverviewTab — the compact criteria card', () => {
-  it('shows the auto, manual and land counts', () => {
+describe('PhaseOverviewTab — block order and headings', () => {
+  it('shows the main-column headings in order', () => {
+    const p = phase({
+      workaroundHits: [
+        {
+          id: 1,
+          sessionUuid: 'sess-1',
+          turnSeq: 37,
+          turnAt: '2026-12-01T00:00:00Z',
+          agentName: '',
+          word: 'skip',
+          sentence: 'We skip the active-run check for now.',
+          before: '',
+          after: '',
+        },
+      ],
+      workaroundTotal: 1,
+    });
+    render(
+      <MemoryRouter>
+        <PhaseOverviewTab epic={epic(p)} phase={p} doc={DOC} checks={CHECKS} sessions={[]} now={Date.now()} onTab={vi.fn()} />
+      </MemoryRouter>,
+    );
+    const headings = screen.getAllByRole('heading').map((h) => h.textContent);
+    const mainOrder = ['What this phase does', 'Worth checking · 1', 'Acceptance criteria'];
+    const positions = mainOrder.map((h) => headings.indexOf(h));
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(positions.every((p2) => p2 >= 0)).toBe(true);
+  });
+
+  it('shows the aside headings in order', () => {
     renderTab();
-    expect(screen.getByText('2/2 auto')).toBeTruthy();
-    expect(screen.getByText('0/1 manual')).toBeTruthy();
-    expect(screen.getByText('0/1 land')).toBeTruthy();
+    const headings = screen.getAllByRole('heading').map((h) => h.textContent);
+    const asideOrder = ['Forecast vs actual', 'Runs', 'Dependencies'];
+    const positions = asideOrder.map((h) => headings.indexOf(h));
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(positions.every((p) => p >= 0)).toBe(true);
+  });
+
+  it('renders no embedded PhaseCard', () => {
+    renderTab();
+    expect(screen.queryByTestId('phase-card')).toBeNull();
+  });
+});
+
+describe('PhaseOverviewTab — the criteria card', () => {
+  it('draws one segment per criterion', () => {
+    renderTab({ checks: CHECKS_9 } as never);
+    expect(screen.getAllByTestId('overview-criteria-segment')).toHaveLength(9);
+  });
+
+  it('shows three group tiles with their done/total counts', () => {
+    renderTab();
+    const tiles = screen.getAllByTestId('overview-criteria-group-tile');
+    expect(tiles).toHaveLength(3);
+    expect(screen.getByText('2/2')).toBeTruthy();
+    expect(screen.getAllByText('0/1')).toHaveLength(2);
   });
 
   it('"all N criteria →" switches to the Criteria tab', () => {
