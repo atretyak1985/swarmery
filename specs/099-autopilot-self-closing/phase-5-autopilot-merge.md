@@ -101,6 +101,38 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: landpoll.selectColumns tasks alias t
+    evidence: tools/swarmery/internal/repoprovider/landpoll/landpoll.go:239
+  - id: plan_autopilot.enabled / workspace_task_id
+    evidence: tools/swarmery/internal/store/autopilot.go:24
+  - id: worktree.Manager.BranchTip
+    evidence: tools/swarmery/internal/worktree/worktree.go:701
+  - id: phasegate.TDDDecisionSQL/ReviewHoldSQL/ReviewDecisionSQL alias e
+    evidence: tools/swarmery/internal/phasegate/phasegate.go:248
+  - id: Provider.Merge never forced/admin/auto-merge
+    evidence: tools/swarmery/internal/repoprovider/provider.go:278
+  - id: pollResult.state
+    evidence: tools/swarmery/internal/repoprovider/landpoll/landpoll.go:541
+drift: []
+checked_callers:
+  - tools/swarmery/cmd/swarmery/landpoll.go:79
+  - tools/swarmery/cmd/swarmery/main.go:3230
+  - tools/swarmery/internal/api/phase_landing_refresh.go:64
+source: daemon
+written_at: "2026-12-20T20:54:46Z"
+```
+
 ## Forecast
 
 ```yaml
