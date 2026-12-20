@@ -140,6 +140,27 @@ function mockVerdict(v: Partial<TriageVerdict> & Pick<TriageVerdict, 'id' | 'kin
   };
 }
 
+// The needs-you mockup's "закрито агентом · 200" row (plan 097 phase 1): 200
+// `applied` verdicts spread across the last 7 days (useTriage's HANDLED_WINDOW_MS),
+// so the fixture matches the server's own cap (useTriage.ts HANDLED_LIMIT).
+const HANDLED_MOCK_COUNT = 200;
+const HANDLED_WINDOW_MS = 7 * 24 * 3600 * 1000;
+const handledMockVerdicts: TriageVerdict[] = Array.from({ length: HANDLED_MOCK_COUNT }, (_, i) => {
+  const at = new Date(Date.now() - (i * HANDLED_WINDOW_MS) / HANDLED_MOCK_COUNT).toISOString();
+  const kind: TriageVerdictKind = (['classifier', 'advisor', 'lesson', 'friction'] as const)[i % 4] ?? 'classifier';
+  return mockVerdict({
+    id: 1000 + i,
+    kind,
+    ref: String(i),
+    state: 'applied',
+    title: `Закрито агентом · запис ${String(i + 1)}`,
+    value: 'dismiss',
+    reason: 'Вирішено автоматично під час триажу.',
+    createdAt: at,
+    decidedAt: at,
+  });
+});
+
 const MOCK_VERDICTS: TriageVerdict[] = [
   mockVerdict({
     id: 101,
@@ -187,7 +208,10 @@ const MOCK_VERDICTS: TriageVerdict[] = [
     reason: 'The rule fires on a pattern that is fine here.',
     decidedAt: '2026-10-05T09:03:00Z',
   }),
+  ...handledMockVerdicts,
 ];
+
+export { MOCK_VERDICTS };
 
 async function errorBody(res: Response): Promise<Record<string, unknown>> {
   try {
@@ -266,7 +290,10 @@ export async function fetchTriageVerdicts(
   project: string | null,
   limit?: number,
 ): Promise<TriageVerdict[]> {
-  if (MOCK) return MOCK_VERDICTS.filter((v) => states.includes(v.state));
+  if (MOCK) {
+    const matched = MOCK_VERDICTS.filter((v) => states.includes(v.state));
+    return limit === undefined ? matched : matched.slice(0, limit);
+  }
   const qs = new URLSearchParams({ state: states.join(',') });
   if (project !== null) qs.set('project', project);
   if (limit !== undefined) qs.set('limit', String(limit));
