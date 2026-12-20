@@ -2341,6 +2341,40 @@ const mockEpics: Epic[] = [
     cardExternalId: null,
     linkedSessions: [],
   },
+  // The Needs-you decision card's own plan (plan 097 phase 4, D-7 above): its
+  // pipeline box and "unblocks phase …" sentence read this epic's phases, the
+  // same way the Plans page's own pipeline strip does (D-5 — no new endpoint).
+  {
+    taskId: 1013,
+    externalId: '2026-11-20-phase-page-redesign',
+    projectId: 3,
+    projectSlug: 'swarmery',
+    title: 'Phase page redesign',
+    status: 'active',
+    startedAt: iso(2 * 24 * 60 * MIN),
+    planDir: '/ws/plan',
+    hasSummary: false,
+    hasSpec: false,
+    spec: null,
+    planRun: null,
+    phases: [
+      mockEpicPhase(1001, 1, 'Mockup harness', [], 4, 4, { runState: 'done' }),
+      mockEpicPhase(1002, 2, 'Grouped list', [1001], 5, 5, { runState: 'done' }),
+      mockEpicPhase(1003, 3, 'Decision facts', [1001], 3, 3, { runState: 'done' }),
+      mockEpicPhase(1004, 4, 'Runs tab', [1001, 1002, 1003], 2, 6, {
+        runState: 'blocked',
+        tddMode: 'on',
+        tddVerdict: 'fail',
+        tddDetail: { class: 'blocked', check: 'churn', files: [], commit: '', output: '', suite: '', reason: 'churn' },
+      }),
+      mockEpicPhase(1005, 5, 'Merge and question', [1004], 0, 4, { runState: 'idle' }),
+      mockEpicPhase(1006, 6, 'Design gate', [1004], 0, 3, { runState: 'idle' }),
+      mockEpicPhase(1007, 7, 'Rollout', [1004], 0, 2, { runState: 'idle' }),
+    ],
+    rollup: { done: 14, total: 27, pct: 52, incompletePhases: 4 },
+    cardExternalId: null,
+    linkedSessions: [],
+  },
 ];
 
 // plan-revision phase 4: revision fixtures for the first epic — one STAGED
@@ -2791,9 +2825,18 @@ const mockNeedsYouItems: NeedsYouItem[] = [
           decisionId: 'D-7',
           source: 'stop',
           trigger: 'criterion-impossible',
-          question: 'Тест перейменувала фаза 2, а не ця. Зняти позначку?',
+          question:
+            "The flagged test '/phase/<seq>/ alone is Story' was removed in the already-landed phase-2 commit 8e10c54a (PR #1013), merged into this branch via 088ee6ab before this phase's own commits ran), as a rename to '/phase/<seq>/ alone is Overview' matching the Story→Overview rename (D-2), with no file left behind; this branch's test suite passes at the tip.",
         },
         since: needsYouMinutesAgo(24),
+        headline: 'Тест перейменувала фаза 2, а не ця. Зняти позначку?',
+        evidence: [
+          { kind: 'pr', label: 'PR #1013', href: 'https://github.com/example/swarmery/pull/1013' },
+          { kind: 'commit', label: 'коміт 8e10c54a' },
+          { kind: 'merge', label: 'злиття 088ee6ab' },
+          { kind: 'file', label: 'Plans.deepLink.test.tsx' },
+          { kind: 'check', label: 'тест проходить на гілці' },
+        ],
       },
       next: {
         id: 'answer-decision',
@@ -2803,6 +2846,7 @@ const mockNeedsYouItems: NeedsYouItem[] = [
             id: 'false-alarm',
             label: 'Це хибна тривога — зняти позначку',
             consequence: 'Фаза продовжиться з перевірки. Нових комітів не буде, тест лишається як є.',
+            recommended: true,
           },
           {
             id: 'allow-tdd-note',

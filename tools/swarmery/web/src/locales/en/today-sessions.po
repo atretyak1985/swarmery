@@ -919,6 +919,10 @@ msgstr "daemon telemetry"
 msgid "dashboard"
 msgstr "dashboard"
 
+#: src/pages/NeedsYou.tsx
+msgid "decision"
+msgstr "decision"
+
 #: src/pages/Approvals.tsx
 msgid "delete"
 msgstr "delete"
@@ -1902,6 +1906,11 @@ msgstr "Permission"
 msgid "Permissions, questions, guard stops and manual checks land here the moment a session or phase stops for you."
 msgstr "Permissions, questions, guard stops and manual checks land here the moment a session or phase stops for you."
 
+#. placeholder {0}: String(phase.seq)
+#: src/pages/NeedsYou.tsx
+msgid "phase {0}"
+msgstr "phase {0}"
+
 #: src/pages/NeedsYou.tsx
 msgid "phase {seq}"
 msgstr "phase {seq}"
@@ -2142,6 +2151,10 @@ msgstr "recent sessions"
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "Recipient"
 msgstr "Recipient"
+
+#: src/pages/NeedsYou.tsx
+msgid "recommended"
+msgstr "recommended"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "recovered"
@@ -2472,6 +2485,10 @@ msgstr "Skill"
 msgid "skills"
 msgstr "skills"
 
+#: src/pages/NeedsYou.tsx
+msgid "snooze for 1h"
+msgstr "snooze for 1h"
+
 #: src/pages/detail/Chat.tsx
 msgid "some assistant prose is not ingested yet — run <0>swarmery backfill --rebuild-text</0>"
 msgstr "some assistant prose is not ingested yet — run <0>swarmery backfill --rebuild-text</0>"
@@ -2655,8 +2672,22 @@ msgid "The agent lacks access it cannot get itself. The steps only you can do ar
 msgstr "The agent lacks access it cannot get itself. The steps only you can do are listed on the phase, each marked on its own."
 
 #: src/pages/NeedsYou.tsx
+msgid "the agent's full explanation (English)"
+msgstr "the agent's full explanation (English)"
+
+#: src/pages/NeedsYou.tsx
 msgid "The answer did not go through:"
 msgstr "The answer did not go through:"
+
+#. placeholder {0}: String(seq)
+#: src/pages/NeedsYou.tsx
+msgid "The answer unblocks phase {0}; once it merges, phase {names} can start."
+msgstr "The answer unblocks phase {0}; once it merges, phase {names} can start."
+
+#. placeholder {0}: String(seq)
+#: src/pages/NeedsYou.tsx
+msgid "The answer unblocks phase {0}."
+msgstr "The answer unblocks phase {0}."
 
 #: src/pages/detail/HandoffCard.tsx
 msgid "The daemon wrote a brief for a fresh session."
@@ -3022,6 +3053,10 @@ msgstr "Yesterday"
 #: src/pages/detail/Chat.tsx
 msgid "you"
 msgstr "you"
+
+#: src/pages/NeedsYou.tsx
+msgid "Your answer to the agent"
+msgstr "Your answer to the agent"
 
 #: src/pages/detail/SessionGate.tsx
 msgid "your pick is pasted as the reply"
