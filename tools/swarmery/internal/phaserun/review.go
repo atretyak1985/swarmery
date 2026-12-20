@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -687,10 +688,30 @@ func (s *Service) reviewCycle(phaseID int64, info phaseInfo, acq worktree.Acquir
 			s.handOverReview(phaseID, info, reviewRound, HandoverSpecReason, HandoverSpec)
 			return out.verdict, false
 		}
+		// Read now, not from the info loaded at run start: the change request may
+		// have merged while the run or its review was working, and a fix round on a
+		// merged phase lands nowhere (StartWith would refuse it anyway). The verdict
+		// stays recorded above; open findings are a follow-up phase's business.
+		if s.phaseMergedNow(phaseID) {
+			log.Printf("phaserun: phase=%d review FAIL on a phase whose change request is already merged — no fix re-run, the findings stay in the doc", phaseID)
+			return out.verdict, false
+		}
 		s.setReviewFixRound(phaseID, 1)
 		return out.verdict, true
 	}
 	return out.verdict, false
+}
+
+// phaseMergedNow reports whether the phase's landing_state is merged at this
+// moment. A read failure is logged and reads false: StartWith's own guard still
+// refuses the fix start on a merged phase.
+func (s *Service) phaseMergedNow(phaseID int64) bool {
+	var state string
+	if err := s.DB.QueryRow(`SELECT COALESCE(landing_state, '') FROM epic_phases WHERE id = ?`, phaseID).Scan(&state); err != nil {
+		log.Printf("warning: phaserun: phase=%d read landing_state: %v", phaseID, err)
+		return false
+	}
+	return state == landingMerged
 }
 
 // guardedReviewRun is reviewRun as runAndHandle's defer calls it: a panic anywhere
@@ -987,6 +1008,12 @@ func (s *Service) recordReview(phaseID int64, info phaseInfo, runUUID string, ro
 // so the next start of the phase still sees them.
 func (s *Service) startReviewFix(phaseID int64) {
 	uuid, err := s.StartWith(phaseID, StartOptions{Returned: true, ReviewFix: true})
+	if errors.Is(err, ErrPhaseMerged) {
+		// The merge landed between the review's decision and this start: expected,
+		// not a fault.
+		log.Printf("phaserun: phase=%d review fix re-run not started: %v — the findings stay in the doc", phaseID, err)
+		return
+	}
 	if err != nil {
 		log.Printf("warning: phaserun: phase=%d review fix re-run refused: %v — the findings stay in the doc", phaseID, err)
 		return
