@@ -58,7 +58,7 @@ Phase 9.
 - [ ] Existing tick cases in `PhaseDetailPanel.test.tsx` pass unchanged
 - [ ] `node scripts/phase-page-shots.mjs --tab criteria` matches `mockup/tab-crit.png`; remaining differences listed in the Completion Report
 - [ ] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
