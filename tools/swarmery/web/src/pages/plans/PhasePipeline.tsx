@@ -1,16 +1,22 @@
-// The phase header's pipeline strip (plan phase 1, D-1): six steps — deps,
-// tests first, implement, verify, review, land — each a thin bar, a mark, its
-// name and a one-line meta, so where the phase stands reads at a glance without
-// opening the "Why it is stuck" block or the Review tab's checks. A step whose
-// detail lives on one of this phase's own tabs is one click away; `deps` has no
-// tab of its own (its detail is the dependency link in the state block above)
-// and stays plain text.
+// The phase page's pipeline card (plan phase 1, D-1; plan phase 9, mockup
+// header): six steps — deps, tests first, implement, verify, review, land —
+// each a thin bar, a mark, its name and a one-line meta, so where the phase
+// stands reads at a glance without opening the "Why it is stuck" block or the
+// Review tab's checks. A step whose detail lives on one of this phase's own
+// tabs is one click away; `deps` has no tab of its own (its detail is the
+// dependency link in the state block above) and stays plain text.
+//
+// The card itself is a `PhaseSection` titled «Конвеєр фази», with the numbers
+// the header strip used to carry — spent, runs, forecast band — as its right-
+// hand `MonoNote` (D-16). While `/state` has not loaded yet, six grey skeleton
+// steps hold the card's shape instead of rendering nothing.
 
 import { useLingui } from '@lingui/react/macro';
 import { Link } from 'react-router-dom';
 import type { EpicPhase, PhaseState } from '../../api/types';
 import { phasePipeline, type PipelineStepStatus } from './phasePipelineModel';
 import type { PhaseTab } from './PhasePanel';
+import { MonoNote, PhaseSection, SectionLabel } from './PhaseSection';
 
 const BAR_TONE: Record<PipelineStepStatus, string> = {
   done: 'bg-green',
@@ -39,25 +45,59 @@ const MARK_TONE: Record<PipelineStepStatus, string> = {
   off: 'text-ink-faint',
 };
 
+const NAME_TONE: Record<PipelineStepStatus, string> = {
+  done: 'text-ink',
+  active: 'text-ink',
+  blocked: 'text-ink',
+  waiting: 'text-ink-dim',
+  skipped: 'text-ink-dim',
+  off: 'text-ink-dim',
+};
+
 const STEP_CLASS =
-  'flex min-w-0 flex-col items-stretch gap-1 rounded-sm bg-transparent p-0 text-left';
+  'flex min-w-0 flex-col items-stretch gap-2 rounded-sm bg-transparent p-0 text-left';
+
+const SKELETON_STEPS = Array.from({ length: 6 }, (_, i) => i);
 
 export function PhasePipeline({
   phase,
   state,
   onTab,
   tabHref,
+  note,
 }: {
   phase: EpicPhase;
-  state: PhaseState;
+  /** null while `/state` has not loaded yet — a skeleton stands in for the steps. */
+  state: PhaseState | null;
   onTab: (tab: PhaseTab) => void;
   /** Each tab's URL — when given, a step with a target is a real link. */
   tabHref?: ((tab: PhaseTab) => string) | undefined;
+  /** The card's right-hand note — spent, runs, forecast band (D-16). */
+  note?: string | undefined;
 }): JSX.Element {
   const { t } = useLingui();
+  if (state === null) {
+    return (
+      <PhaseSection title={<SectionLabel>{t`Phase pipeline`}</SectionLabel>}>
+        <div aria-label={t`phase pipeline`} className="grid grid-cols-6 gap-1.5">
+          {SKELETON_STEPS.map((i) => (
+            <div key={i} className={STEP_CLASS} data-status="off">
+              <span aria-hidden="true" className="block h-[6px] w-full animate-pulse rounded-full bg-line" />
+              <span className="block h-[14px] w-3/4 animate-pulse rounded-sm bg-line" aria-hidden="true" />
+              <span className="block h-[11px] w-1/2 animate-pulse rounded-sm bg-line" aria-hidden="true" />
+            </div>
+          ))}
+        </div>
+      </PhaseSection>
+    );
+  }
   const steps = phasePipeline(phase, state);
   return (
-    <div aria-label={t`phase pipeline`} className="mb-5 grid grid-cols-6 gap-2.5">
+    <PhaseSection
+      title={<SectionLabel>{t`Phase pipeline`}</SectionLabel>}
+      right={note !== undefined && note !== '' ? <MonoNote>{note}</MonoNote> : undefined}
+    >
+      <div aria-label={t`phase pipeline`} className="grid grid-cols-6 gap-1.5">
       {steps.map((step) => {
         const body = (
           <>
@@ -68,13 +108,15 @@ export function PhasePipeline({
                 }`}
               />
             </span>
-            <span className="flex items-center gap-1 font-mono text-[11px] leading-[normal] text-ink">
-              <span aria-hidden="true" className={`font-bold ${MARK_TONE[step.status]}`}>
+            <span className="flex items-center gap-[7px]">
+              <span aria-hidden="true" className={`font-mono text-[13px] font-bold ${MARK_TONE[step.status]}`}>
                 {MARK[step.status]}
               </span>
-              <span className="truncate">{step.label}</span>
+              <span className={`truncate text-[14px] font-semibold ${NAME_TONE[step.status]}`}>{step.label}</span>
             </span>
-            {step.meta !== '' && <span className="truncate font-mono text-[9.5px] text-ink-faint">{step.meta}</span>}
+            {step.meta !== '' && (
+              <span className="font-mono text-[11.5px] leading-[1.45] text-ink-dim">{step.meta}</span>
+            )}
           </>
         );
         if (step.target === null) {
@@ -101,6 +143,7 @@ export function PhasePipeline({
           </button>
         );
       })}
-    </div>
+      </div>
+    </PhaseSection>
   );
 }

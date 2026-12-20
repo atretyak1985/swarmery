@@ -167,6 +167,12 @@ function picker(): HTMLSelectElement {
   return screen.getByLabelText('phase run model') as HTMLSelectElement;
 }
 
+/** Plan phase 9 moved the picker off the page and into the run dialog — open
+ *  it before reading or changing the picker. */
+function openRunDialog(): void {
+  fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
+}
+
 beforeEach(() => {
   epics = [epic([phase()])];
   runReplies = [];
@@ -185,6 +191,7 @@ describe('phase run model picker', () => {
   // drifts from planning.Models, the UI starts offering a 400.
   it('offers the daemon default first, then exactly the closed set', async () => {
     await mountPlans();
+    openRunDialog();
     const values = Array.from(picker().options).map((o) => o.value);
     expect(values).toEqual(['default', 'opus', 'sonnet', 'fable']);
   });
@@ -193,12 +200,14 @@ describe('phase run model picker', () => {
   // real model here would silently re-point every phase run on the machine.
   it('defaults to "daemon default" when storage is empty', async () => {
     await mountPlans();
+    openRunDialog();
     expect(picker().value).toBe('default');
   });
 
   it('defaults to the stored choice when storage has one', async () => {
     localStorage.setItem('swarmery.phaserun.model', 'fable');
     await mountPlans();
+    openRunDialog();
     expect(picker().value).toBe('fable');
   });
 
@@ -206,6 +215,7 @@ describe('phase run model picker', () => {
   it('ignores the planner\'s key', async () => {
     localStorage.setItem('swarmery.planning.model', 'sonnet');
     await mountPlans();
+    openRunDialog();
     expect(picker().value).toBe('default');
   });
 
@@ -213,13 +223,14 @@ describe('phase run model picker', () => {
   it('falls back to the default when the stored value is not in the set', async () => {
     localStorage.setItem('swarmery.phaserun.model', 'claude-opus-5[1m]');
     await mountPlans();
+    openRunDialog();
     expect(picker().value).toBe('default');
   });
 
   it('sends the chosen model as a JSON body', async () => {
     await mountPlans();
+    openRunDialog();
     fireEvent.change(picker(), { target: { value: 'sonnet' } });
-    fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
     confirmPlainRun();
 
     await waitFor(() => {
@@ -237,8 +248,8 @@ describe('phase run model picker', () => {
   // anything else is a choice the operator did not make, written into the wire.
   it('sends NO body at all for "daemon default"', async () => {
     await mountPlans();
+    openRunDialog();
     expect(picker().value).toBe('default');
-    fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
     confirmPlainRun();
 
     await waitFor(() => {
@@ -253,8 +264,8 @@ describe('phase run model picker', () => {
   // "Survives a remount" is the observable form of "it was written to storage".
   it('remembers the choice across a remount', async () => {
     await mountPlans();
+    openRunDialog();
     fireEvent.change(picker(), { target: { value: 'opus' } });
-    fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
     confirmPlainRun();
     await waitFor(() => {
       expect(runCall()).toBeDefined();
@@ -263,6 +274,7 @@ describe('phase run model picker', () => {
     cleanup();
     stubFetch();
     await mountPlans();
+    openRunDialog();
     expect(picker().value).toBe('opus');
   });
 
@@ -276,9 +288,9 @@ describe('phase run model picker', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(boom);
 
     await mountPlans();
+    openRunDialog();
     expect(picker().value).toBe('default');
     fireEvent.change(picker(), { target: { value: 'fable' } });
-    fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
     confirmPlainRun();
 
     await waitFor(() => {
@@ -290,9 +302,13 @@ describe('phase run model picker', () => {
 });
 
 describe('which model a finished run used (SC-6)', () => {
-  // Read from the phase DTO's runModel, which the daemon fills from the linked
-  // session — never from what the picker was set to when the button was pressed.
-  it('labels a finished run with the session\'s model, shortened', async () => {
+  // Plan phase 9 moved RunModelChip off the page body and into the run dialog
+  // (mockup header has no room for it, and it is redundant with the Runs tab's
+  // own model column): a phase that can still retry shows it the moment its
+  // dialog opens; a fully `done` phase, which has no retry button to reopen
+  // that dialog with, now says nothing here — the Runs tab table is where that
+  // phase's model lives instead.
+  it('a done phase has no RunModelChip on its own page (no dialog left to show it in)', async () => {
     epics = [
       epic([
         phase({
@@ -312,14 +328,13 @@ describe('which model a finished run used (SC-6)', () => {
       <PlansAtRoute />,
     );
     await openPhaseRuns();
-    const chip = await screen.findByText('fable');
-    // The full pinned ID stays reachable — the label shortens, it does not erase.
-    expect(chip.getAttribute('data-tip')).toContain('claude-fable-5-1');
+    expect(screen.queryByText('fable')).toBeNull();
   });
 
   // The operator's env knob carries a context-window suffix that is not in the
-  // closed set. It must shorten for the label and survive verbatim in the tip.
-  it('shortens a context-window-suffixed id without rewriting it', async () => {
+  // closed set. It must shorten for the label and survive verbatim in the tip —
+  // read from the run dialog a "Retry run" reopens (the phase has not resolved).
+  it('shortens a context-window-suffixed id without rewriting it, once the retry dialog opens', async () => {
     epics = [
       epic([
         phase({
@@ -335,6 +350,7 @@ describe('which model a finished run used (SC-6)', () => {
       <PlansAtRoute />,
     );
     await openPhaseRuns();
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry run' }));
     const chip = await screen.findByText('opus');
     expect(chip.getAttribute('data-tip')).toContain('claude-opus-5[1m]');
   });
@@ -420,8 +436,8 @@ describe('a blocked phase nothing has changed for', () => {
   it('keeps the chosen model on the forced run', async () => {
     runReplies = [blocked];
     await mountPlans();
+    openRunDialog();
     fireEvent.change(picker(), { target: { value: 'sonnet' } });
-    fireEvent.click(screen.getByRole('button', { name: RUN_PHASE }));
     confirmPlainRun();
     fireEvent.click(await screen.findByRole('button', { name: 'Run anyway' }));
 

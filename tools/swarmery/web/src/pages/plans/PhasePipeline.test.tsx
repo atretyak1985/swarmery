@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 //
-// The phase header's pipeline strip (plan phase 1, D-1): six steps, each its
-// own name and state, every step with a target one click from its own tab.
+// The phase page's pipeline card (plan phase 1, D-1; plan phase 9, mockup
+// header): six steps, each its own name and state, every step with a target
+// one click from its own tab; a skeleton of six grey steps while `/state`
+// has not loaded, and the card's own «Phase pipeline» heading with its right-
+// hand spent/runs/forecast note.
 
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -72,5 +75,28 @@ describe('PhasePipeline', () => {
     renderPipeline(phase(), state());
     expect(screen.queryByRole('button', { name: /Dependencies/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Dependencies/ })).toBeNull();
+  });
+
+  it('is a card titled «Phase pipeline» with the spent/runs/forecast note at its right (D-16, SC-10)', () => {
+    render(
+      <MemoryRouter>
+        <PhasePipeline phase={phase()} state={state()} onTab={() => undefined} note="spent $3.10 · 3 runs · forecast >4h" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { name: 'Phase pipeline' })).toBeTruthy();
+    expect(screen.getByText('spent $3.10 · 3 runs · forecast >4h')).toBeTruthy();
+  });
+
+  it('renders six grey skeleton steps while /state has not loaded yet (SC-10)', () => {
+    render(
+      <MemoryRouter>
+        <PhasePipeline phase={phase()} state={null} onTab={() => undefined} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { name: 'Phase pipeline' })).toBeTruthy();
+    expect(document.querySelectorAll('[data-status="off"]')).toHaveLength(6);
+    for (const label of ['Dependencies', 'Tests first', 'Implement', 'Verify', 'Review', 'Land']) {
+      expect(screen.queryByText(label)).toBeNull();
+    }
   });
 });

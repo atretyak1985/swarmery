@@ -143,6 +143,11 @@ msgstr "{0, plural, one {# відкрита знахідка} few {# відкр�
 msgid "{0, plural, one {# protected file changed} few {# protected files changed} many {# protected files changed} other {# protected files changed}}"
 msgstr "{0, plural, one {змінено # захищений файл} few {змінено # захищені файли} many {змінено # захищених файлів} other {змінено # захищеного файлу}}"
 
+#. placeholder {0}: runs.length
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "{0, plural, one {# run} few {# runs} many {# runs} other {# runs}}"
+msgstr "{0, plural, one {# запуск} few {# запуски} many {# запусків} other {# запуску}}"
+
 #. placeholder {0}: p.checkboxesTotal
 #: src/pages/plans/forecastStoryModel.ts
 msgid "{0, plural, one {none of the # criterion ticked} few {none of the # criteria ticked} many {none of the # criteria ticked} other {none of the # criteria ticked}}"
@@ -1322,7 +1327,6 @@ msgstr "створено {created}"
 msgid "creating…"
 msgstr "створюємо…"
 
-#: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
 #: src/pages/plans/PhaseRunsTab.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
@@ -1611,7 +1615,6 @@ msgid "Duplicating…"
 msgstr "Дублювання…"
 
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PhaseRunsTab.tsx
 msgid "duration"
@@ -1861,8 +1864,8 @@ msgid "Focus hint"
 msgstr "Підказка фокусу"
 
 #: src/pages/plans/PhasePanel.tsx
-msgid "fold the header down to its name and tabs"
-msgstr "згорнути хідер до назви та вкладок"
+msgid "fold the header down to its name"
+msgstr "згорнути шапку до самої назви"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "fold the header down to its title and phase bar"
@@ -1881,7 +1884,6 @@ msgid "For example: phase 3's library choice failed the a11y gate — replace it
 msgstr "Наприклад: бібліотека з фази 3 не пройшла гейт a11y — замінити її й додати фазу аудиту."
 
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PhaseOverviewTab.tsx
 msgid "forecast"
@@ -1890,6 +1892,10 @@ msgstr "прогноз"
 #: src/pages/plans/PhasePanel.tsx
 msgid "Forecast"
 msgstr "Прогноз"
+
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "forecast {forecastBand}"
+msgstr "прогноз {forecastBand}"
 
 #: src/pages/plans/PhaseCard.tsx
 msgid "forecast vs actual"
@@ -2849,10 +2855,6 @@ msgstr "Відкрити PR плану"
 msgid "open Plans →"
 msgstr "відкрити Плани →"
 
-#: src/pages/plans/PhaseDetailPanel.tsx
-msgid "open run"
-msgstr "відкрити запуск"
-
 #: src/pages/planning/RevisionReview.tsx
 #: src/pages/PlanningMode.tsx
 msgid "open session →"
@@ -2883,6 +2885,10 @@ msgstr "Відкрити PR плану в main"
 #: src/pages/plans/PhaseCard.tsx
 msgid "open the question →"
 msgstr "відкрити питання →"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "open the run live →"
+msgstr "відкрити запуск наживо →"
 
 #. placeholder {0}: done.join(', ')
 #: src/pages/plans/CreateFollowUpPanel.tsx
@@ -3056,6 +3062,10 @@ msgstr "вкладки деталей фази"
 msgid "phase pipeline"
 msgstr "конвеєр фази"
 
+#: src/pages/plans/PhasePipeline.tsx
+msgid "Phase pipeline"
+msgstr "Конвеєр фази"
+
 #: src/pages/plans/PlanBarPhases.tsx
 msgid "phase progress"
 msgstr "прогрес фази"
@@ -3071,6 +3081,10 @@ msgstr "модель запуску фази"
 #: src/pages/plans/planModel.ts
 msgid "phase running"
 msgstr "фаза виконується"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "phase sections"
+msgstr "розділи фази"
 
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "phase state"
@@ -3871,7 +3885,6 @@ msgstr "поточний план"
 msgid "Running plan"
 msgstr "План виконується"
 
-#: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseOverviewTab.tsx
 msgid "runs"
 msgstr "запуски"
@@ -4025,12 +4038,8 @@ msgid "show the score breakdown"
 msgstr "показати розбивку оцінки"
 
 #: src/pages/plans/PhasePanel.tsx
-msgid "show the state and the numbers"
-msgstr "показати стан і числа"
-
-#: src/pages/plans/PhaseDetailPanel.tsx
-msgid "show this phase's runs"
-msgstr "показати запуски цієї фази"
+msgid "show the state and the pipeline card"
+msgstr "показати стан і картку конвеєра"
 
 #: src/pages/plans/PlanSessions.tsx
 msgid "showing every session of the plan — click to narrow to this phase"
@@ -4112,10 +4121,14 @@ msgstr "покриття специфікації — критерії, покр
 msgid "Specification"
 msgstr "Постановка"
 
-#: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PlanBar.tsx
 msgid "spent"
 msgstr "витрачено"
+
+#. placeholder {0}: cost === null ? '—' : fmtSpent(cost)
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "spent {0}"
+msgstr "витрачено {0}"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Split them off into a new phase"

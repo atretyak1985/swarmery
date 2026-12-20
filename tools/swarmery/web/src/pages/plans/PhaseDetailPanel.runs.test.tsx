@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 //
-// How the phase page reaches the phase's sessions. The header's "open run" opens
-// the run session whenever the phase has one — also while the phase waits on an
-// answer, when the head's primary is "answer it". The header's runs count opens
-// the run list: the Runs tab (D-4, plan phase 2), its "N runs" disclosure
-// unfolded.
+// How the phase page reaches the phase's sessions. The header's state sentence
+// carries a live-run link whenever the phase has a run session — also while the
+// phase waits on an answer, when the head's primary is "answer it" (plan phase 9
+// moved this out of the actions row and into the state sentence itself). The
+// Runs tab (D-4, plan phase 2) is where the run list itself lives; its own tab
+// label carries the count (plan phase 9 dropped the header's separate clickable
+// count — the pipeline card's note is plain text, same as the mockup's).
 //
 // Runs with the rest of the web suite: `npm test`. On its own:
 // `npx vitest run src/pages/plans/PhaseDetailPanel.runs.test.tsx`.
@@ -209,35 +211,40 @@ function phaseTab(): HTMLElement {
 }
 
 describe('phase page — reaching the phase sessions', () => {
-  it('"open run" is in the head while the phase waits on an answer', async () => {
+  it('the live-run link is in the state sentence while the phase waits on an answer', async () => {
     epics = [epic([phase({ runState: 'running', runSessionUuid: 'u-2', guardDecision: STOP })])];
     render(<PlansAt path={STORY} />);
     await screen.findByRole('button', { name: 'answer it' });
-    const open = screen.getByRole('link', { name: 'open run' });
+    const open = screen.getByRole('link', { name: /open the run live/ });
     expect(open.getAttribute('href')).toContain('u-2');
   });
 
-  it('"open run" stays on a finished phase', async () => {
+  it('the live-run link stays on a finished phase', async () => {
     phaseState = { ...STATE_BASE, blocker: { code: 'done', params: {} }, next: { id: 'none', enabled: false } } as PhaseState;
     epics = [epic([phase({ runState: 'done', runSessionUuid: 'u-1' })])];
     render(<PlansAt path={STORY} />);
-    const open = await screen.findByRole('link', { name: 'open run' });
+    const open = await screen.findByRole('link', { name: /open the run live/ });
     expect(open.getAttribute('href')).toContain('u-1');
   });
 
-  it('no run session, no "open run"', async () => {
+  it('no run session, no live-run link', async () => {
     epics = [epic([phase({ runSessionUuid: null, guardDecision: STOP })])];
     render(<PlansAt path={STORY} />);
     await screen.findByRole('button', { name: 'answer it' });
-    expect(screen.queryByRole('link', { name: 'open run' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /open the run live/ })).toBeNull();
   });
 
-  it('the runs count opens the Runs tab with its run table', async () => {
+  // Plan phase 9 dropped the header's own clickable runs count (the mockup's
+  // pipeline-card note is plain text); the Runs tab — its own label carrying
+  // the count — is how the run table is reached now.
+  it('the Runs tab carries the count and shows the run table', async () => {
     epics = [epic([phase({ guardDecision: STOP })])];
     render(<PlansAt path={STORY} />);
-    const count = await screen.findByRole('button', { name: "show this phase's runs" });
-    expect(count.textContent).toContain('2');
-    fireEvent.click(count);
+    // The count attaches once /api/sessions resolves, a render pass after the
+    // tab itself first appears — wait for the count, not just the tab.
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Runs/ }).textContent).toContain('2'));
+    const tab = screen.getByRole('tab', { name: /Runs/ });
+    fireEvent.click(tab);
     await waitFor(() => expect(phaseTab().textContent).toContain('Runs'));
     const table = await waitFor(() => screen.getByRole('table'));
     const rows = within(table).getAllByTestId('run-row');
@@ -246,11 +253,11 @@ describe('phase page — reaching the phase sessions', () => {
     expect(links.map((a) => a.getAttribute('href') ?? '').join(' ')).toMatch(/u-1.*u-2/);
   });
 
-  it('with no runs, the count is a plain number', async () => {
+  it('with no runs, the Runs tab carries no count', async () => {
     sessions = [];
     epics = [epic([phase({ guardDecision: STOP })])];
     render(<PlansAt path={STORY} />);
     await screen.findByRole('button', { name: 'answer it' });
-    expect(screen.queryByRole('button', { name: "show this phase's runs" })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Runs' }).textContent).toBe('Runs');
   });
 });

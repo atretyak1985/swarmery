@@ -363,7 +363,7 @@ describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
   it('hides the plan header while the phase is open, which takes the whole column', async () => {
     mount(`${BASE}/${B.externalId}/phase/3`);
     const d = await screen.findByRole('region', { name: 'Beta 3' });
-    expect(within(d).getByRole('heading', { level: 3, name: 'Beta 3' })).toBeTruthy();
+    expect(within(d).getByRole('heading', { level: 1, name: 'Beta 3' })).toBeTruthy();
     // Neither the full header's <h2> nor a condensed plan bar stands above the phase.
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     expect(screen.queryByRole('button', { name: B.title })).toBeNull();

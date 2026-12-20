@@ -65,9 +65,7 @@ export function EpicDetail({
   onReverify,
   acceptVerify = null,
   phaseRunModel,
-  onPhaseRunModel,
   phaseRunEffort,
-  onPhaseRunEffort,
   planRunBusy,
   onRunPlan,
   onCancelPlanRun,
@@ -111,14 +109,12 @@ export function EpicDetail({
   /** "Accept without verdict" bound to this plan; shared by the list and the panel. */
   acceptVerify?: AcceptVerifyControl | null;
   /** The model every per-phase run on this plan starts with — owned by the page
-   * so the list's Run, the detail panel's Retry and the diagnosis modal's Retry
-   * all spend the same way. */
+   * so the list's Run and the plan header's own note agree; the phase page's own
+   * picker now lives in the run dialog (PhaseRunModal), owned by Plans.tsx. */
   phaseRunModel: PhaseRunModel;
-  onPhaseRunModel: (m: PhaseRunModel) => void;
   /** How hard every per-phase run on this plan thinks — owned by the page for
    * the same reason the model is. */
   phaseRunEffort: PhaseRunEffort;
-  onPhaseRunEffort: (e: PhaseRunEffort) => void;
   planRunBusy: boolean;
   onRunPlan: (agent: string, mode: PlanRunMode) => void;
   onCancelPlanRun: () => void;
@@ -360,10 +356,6 @@ export function EpicDetail({
               sessions={sessions}
               runBusy={runBusy}
               planRunning={planRunning}
-              phaseRunModel={phaseRunModel}
-              onPhaseRunModel={onPhaseRunModel}
-              phaseRunEffort={phaseRunEffort}
-              onPhaseRunEffort={onPhaseRunEffort}
               onRetry={() => onRun(detail.phase.id)}
               onCancelRun={() => onCancelRun(detail.phase.id)}
               reverify={reverify}
