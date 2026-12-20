@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyForecastFiles, globMatches } from './forecastFilesModel';
+import { classifyForecastFiles, globMatches, planVsChangeRows, riskTouched } from './forecastFilesModel';
 
 describe('globMatches', () => {
   it('a single * matches within one path segment', () => {
@@ -52,6 +52,31 @@ describe('classifyForecastFiles', () => {
     expect(rows).toEqual([
       { path: 'a.go', status: 'planned-untouched' },
       { path: 'b/**', status: 'planned-untouched' },
+    ]);
+  });
+});
+
+describe('riskTouched (plan 001 phase 13)', () => {
+  it('is true when a changed file sits under a path the risk text names', () => {
+    expect(riskTouched('the internal/planstate renumber step can collide', ['internal/planstate/renumber.go'])).toBe(true);
+    expect(riskTouched('readers of workspace/plans/{YYYY}/… are unknown', ['workspace/plans/2026/x.md'])).toBe(true);
+  });
+
+  it('is false when the risk names no path, or no changed file matches', () => {
+    expect(riskTouched('WorkspaceRoot is assumed non-empty', ['internal/a.go'])).toBe(false);
+    expect(riskTouched('the internal/api handler skips alias lookup', ['internal/store/x.go'])).toBe(false);
+    expect(riskTouched('the internal/api handler skips alias lookup', [])).toBe(false);
+  });
+});
+
+describe('planVsChangeRows (plan 001 phase 13)', () => {
+  it('lists each planned glob as changed or untouched, then every unplanned changed file', () => {
+    expect(
+      planVsChangeRows(['internal/planmigrate/*.go', 'cmd/main.go'], ['internal/planmigrate/apply.go', 'internal/planhome/number.go']),
+    ).toEqual([
+      { path: 'internal/planmigrate/*.go', status: 'planned-changed' },
+      { path: 'cmd/main.go', status: 'planned-untouched' },
+      { path: 'internal/planhome/number.go', status: 'unplanned' },
     ]);
   });
 });
