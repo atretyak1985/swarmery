@@ -143,6 +143,11 @@ msgstr "{0, plural, one {# open finding} few {# open findings} many {# open find
 msgid "{0, plural, one {# protected file changed} few {# protected files changed} many {# protected files changed} other {# protected files changed}}"
 msgstr "{0, plural, one {# protected file changed} few {# protected files changed} many {# protected files changed} other {# protected files changed}}"
 
+#. placeholder {0}: runs.length
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "{0, plural, one {# run} few {# runs} many {# runs} other {# runs}}"
+msgstr "{0, plural, one {# run} few {# runs} many {# runs} other {# runs}}"
+
 #. placeholder {0}: p.checkboxesTotal
 #: src/pages/plans/forecastStoryModel.ts
 msgid "{0, plural, one {none of the # criterion ticked} few {none of the # criteria ticked} many {none of the # criteria ticked} other {none of the # criteria ticked}}"
@@ -1318,7 +1323,6 @@ msgstr "created {created}"
 msgid "creating…"
 msgstr "creating…"
 
-#: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseLedger.tsx
 #: src/pages/plans/PhaseRunsTab.tsx
 #: src/pages/plans/PhaseStateBlock.tsx
@@ -1607,7 +1611,6 @@ msgid "Duplicating…"
 msgstr "Duplicating…"
 
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PhaseRunsTab.tsx
 msgid "duration"
@@ -1857,8 +1860,8 @@ msgid "Focus hint"
 msgstr "Focus hint"
 
 #: src/pages/plans/PhasePanel.tsx
-msgid "fold the header down to its name and tabs"
-msgstr "fold the header down to its name and tabs"
+msgid "fold the header down to its name"
+msgstr "fold the header down to its name"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "fold the header down to its title and phase bar"
@@ -1877,7 +1880,6 @@ msgid "For example: phase 3's library choice failed the a11y gate — replace it
 msgstr "For example: phase 3's library choice failed the a11y gate — replace it and add an audit phase."
 
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PhaseOverviewTab.tsx
 msgid "forecast"
@@ -1886,6 +1888,10 @@ msgstr "forecast"
 #: src/pages/plans/PhasePanel.tsx
 msgid "Forecast"
 msgstr "Forecast"
+
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "forecast {forecastBand}"
+msgstr "forecast {forecastBand}"
 
 #: src/pages/plans/PhaseCard.tsx
 msgid "forecast vs actual"
@@ -2845,10 +2851,6 @@ msgstr "Open plan PR"
 msgid "open Plans →"
 msgstr "open Plans →"
 
-#: src/pages/plans/PhaseDetailPanel.tsx
-msgid "open run"
-msgstr "open run"
-
 #: src/pages/planning/RevisionReview.tsx
 #: src/pages/PlanningMode.tsx
 msgid "open session →"
@@ -2879,6 +2881,10 @@ msgstr "Open the plan's PR into main"
 #: src/pages/plans/PhaseCard.tsx
 msgid "open the question →"
 msgstr "open the question →"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "open the run live →"
+msgstr "open the run live →"
 
 #. placeholder {0}: done.join(', ')
 #: src/pages/plans/CreateFollowUpPanel.tsx
@@ -3052,6 +3058,10 @@ msgstr "phase details tabs"
 msgid "phase pipeline"
 msgstr "phase pipeline"
 
+#: src/pages/plans/PhasePipeline.tsx
+msgid "Phase pipeline"
+msgstr "Phase pipeline"
+
 #: src/pages/plans/PlanBarPhases.tsx
 msgid "phase progress"
 msgstr "phase progress"
@@ -3067,6 +3077,10 @@ msgstr "phase run model"
 #: src/pages/plans/planModel.ts
 msgid "phase running"
 msgstr "phase running"
+
+#: src/pages/plans/PhasePanel.tsx
+msgid "phase sections"
+msgstr "phase sections"
 
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "phase state"
@@ -3867,7 +3881,6 @@ msgstr "running plan"
 msgid "Running plan"
 msgstr "Running plan"
 
-#: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PhaseOverviewTab.tsx
 msgid "runs"
 msgstr "runs"
@@ -4021,12 +4034,8 @@ msgid "show the score breakdown"
 msgstr "show the score breakdown"
 
 #: src/pages/plans/PhasePanel.tsx
-msgid "show the state and the numbers"
-msgstr "show the state and the numbers"
-
-#: src/pages/plans/PhaseDetailPanel.tsx
-msgid "show this phase's runs"
-msgstr "show this phase's runs"
+msgid "show the state and the pipeline card"
+msgstr "show the state and the pipeline card"
 
 #: src/pages/plans/PlanSessions.tsx
 msgid "showing every session of the plan — click to narrow to this phase"
@@ -4108,10 +4117,14 @@ msgstr "spec coverage — criteria covered by at least one phase"
 msgid "Specification"
 msgstr "Specification"
 
-#: src/pages/plans/PhaseDetailPanel.tsx
 #: src/pages/plans/PlanBar.tsx
 msgid "spent"
 msgstr "spent"
+
+#. placeholder {0}: cost === null ? '—' : fmtSpent(cost)
+#: src/pages/plans/PhaseDetailPanel.tsx
+msgid "spent {0}"
+msgstr "spent {0}"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Split them off into a new phase"

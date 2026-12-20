@@ -1,12 +1,14 @@
-// A phase's own page, the one true header of its own island (D-15, D-17): one band
-// with the blocker banner over it when one waits on the operator, a breadcrumb back
-// to the plan with ↑/↓, the name, the state sentence and the numbers (D-16), and five
-// tabs with the phase's actions closing the band (plan phase 2, D-3). The shell only:
-// the body and every handler stay in PhaseDetailPanel, which owns the doc, the
-// checkbox writes and the runs. The way back is the breadcrumb and Escape.
+// A phase's own page, the one true header of its own island (D-15, D-17): a
+// sticky band with the blocker banner over it when one waits on the operator,
+// a breadcrumb back to the plan with ↑/↓, the big name, the state sentence
+// (D-16) and the actions beside it; the pipeline card and the five tabs sit
+// under that band, in page flow (plan phase 9, mockup header). The shell
+// only: the body and every handler stay in PhaseDetailPanel, which owns the
+// doc, the checkbox writes and the runs. The way back is the breadcrumb and
+// Escape.
 //
-// This band is `sticky top-0` of its OWN scrolling island, the only one on a
-// phase page (the plan's header is hidden there) — so it needs no
+// The header band is `sticky top-0` of its OWN scrolling island, the only one
+// on a phase page (the plan's header is hidden there) — so it needs no
 // `--detail-parent-band-h`.
 
 import type { MessageDescriptor } from '@lingui/core';
@@ -16,7 +18,6 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { Link } from 'react-router-dom';
 import type { Epic, EpicPhase } from '../../api/types';
 import { DetailHeader } from '../../components/place/DetailHeader';
-import { NumbersStrip, type NumberItem } from '../../components/place/NumbersStrip';
 import type { GlyphState } from '../../components/place/StateGlyph';
 import { nextTabIndex } from '../../components/Tabs';
 import { modelShortName } from '../../lib/sessionModelChip';
@@ -93,14 +94,17 @@ export interface PhasePanelProps {
   /** The BlockerBanner, above the band's content. */
   banner?: ReactNode;
   /** The state sentence (D-16): a dot, a lead word, and the ledger's own note —
-   * `phaseLedgerModel.phaseStateLine`. Between the name and the numbers. */
+   * `phaseLedgerModel.phaseStateLine`. Directly under the name. */
   stateLine?: { state: GlyphState; lead: string; rest: string } | undefined;
-  /** The numbers line (D-16): spent, forecast band, runs, criteria, duration —
-   * whatever the caller has. Between the state sentence and the tabs. */
-  stats?: readonly NumberItem[] | undefined;
+  /** The live run's session link, at the end of the state sentence — shown only
+   * while a run session exists for this phase. */
+  liveHref?: string | undefined;
+  /** The pipeline card (`PhasePipeline`), between the header band and the tabs;
+   * folds away with the state sentence when the header is collapsed. */
+  pipeline?: ReactNode;
   /** The small number beside a tab's label. */
   tabCounts?: Partial<Record<PhaseTab, string>> | undefined;
-  /** On the tabs' line, at its right edge. */
+  /** Beside the name, in the header band — never on the tabs row. */
   actions?: ReactNode;
   children: ReactNode;
 }
@@ -132,7 +136,8 @@ export function PhasePanel({
   hrefFor,
   banner,
   stateLine,
-  stats,
+  liveHref,
+  pipeline,
   tabCounts = {},
   actions,
   children,
@@ -141,9 +146,9 @@ export function PhasePanel({
   const panelRef = useRef<HTMLElement | null>(null);
   const tabRefs = useRef<Partial<Record<PhaseTab, HTMLElement | null>>>({});
   const titleId = useId();
-  // Folded, the band keeps its breadcrumb, name and tabs and gives the state
-  // sentence and the numbers back to the body. One choice for every phase, kept
-  // across visits, apart from the plan header's own.
+  // Folded, the band keeps its breadcrumb, name and actions and gives the state
+  // sentence and the pipeline card back to the body. One choice for every phase,
+  // kept across visits, apart from the plan header's own.
   const [collapsed, setCollapsed] = useState(readStoredCollapsed);
   const toggleCollapsed = (): void => {
     const next = !collapsed;
@@ -212,8 +217,8 @@ export function PhasePanel({
 
   return (
     <section ref={panelRef} aria-labelledby={titleId} tabIndex={-1} className="outline-none">
-      <DetailHeader bleed flush banner={banner}>
-        <div className="flex min-w-0 items-center gap-2 font-mono text-[10.5px] leading-[normal] text-ink-faint">
+      <DetailHeader bleed banner={banner}>
+        <div className="flex min-w-0 items-center gap-2 font-mono text-[12px] leading-[normal] text-ink-dim">
           {onBack !== undefined && (
             <>
               <button
@@ -266,90 +271,97 @@ export function PhasePanel({
               onClick={toggleCollapsed}
               aria-expanded={!collapsed}
               aria-label={collapsed ? t`expand phase header` : t`collapse phase header`}
-              data-tip={collapsed ? t`show the state and the numbers` : t`fold the header down to its name and tabs`}
+              data-tip={collapsed ? t`show the state and the pipeline card` : t`fold the header down to its name`}
               className={`${NAV_BUTTON} ml-1`}
             >
               <span aria-hidden="true">{collapsed ? '▾' : '▴'}</span>
             </button>
           </span>
         </div>
-        <h3 id={titleId} className="mt-2 text-[18px] leading-[1.3] font-semibold tracking-[-0.01em] text-balance text-ink">
-          {phase.name}
-        </h3>
-        {!collapsed && stateLine !== undefined && (
-          <div className="mt-2 flex items-start gap-2 text-[13.5px] leading-normal text-ink-2">
-            <span
-              aria-hidden="true"
-              className={`mt-[5px] size-[9px] shrink-0 rounded-full ${STATE_DOT[stateLine.state] ?? 'bg-ink-faint'}`}
-            />
-            <span>
-              <b className={`font-semibold ${STATE_TEXT[stateLine.state] ?? 'text-ink-faint'}`}>{stateLine.lead}</b> ·{' '}
-              {stateLine.rest}
-            </span>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <h1
+              id={titleId}
+              className="m-0 text-[28px] leading-[1.25] font-semibold tracking-[-0.01em] text-balance text-ink"
+            >
+              {phase.name}
+            </h1>
+            {!collapsed && stateLine !== undefined && (
+              <div className="flex flex-wrap items-center gap-2.5 text-[14px] leading-normal text-ink-2">
+                <span
+                  aria-hidden="true"
+                  className={`size-[9px] shrink-0 rounded-full ${STATE_DOT[stateLine.state] ?? 'bg-ink-faint'}`}
+                />
+                <span>
+                  <b className={`font-semibold ${STATE_TEXT[stateLine.state] ?? 'text-ink-faint'}`}>{stateLine.lead}</b> ·{' '}
+                  {stateLine.rest}
+                </span>
+                {liveHref !== undefined && (
+                  <Link to={liveHref} className="font-mono text-[12px] text-brand hover:underline">
+                    {t`open the run live →`}
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
-        )}
-        {!collapsed && stats !== undefined && stats.length > 0 && (
-          <div className="mt-3">
-            <NumbersStrip items={stats} />
-          </div>
-        )}
-        <div className={`${collapsed ? 'mt-2' : 'mt-[18px]'} flex flex-wrap items-center gap-0.5`}>
-          <div
-            role="tablist"
-            aria-label={t`phase details tabs`}
-            onKeyDown={onTabsKey}
-            className="flex flex-wrap items-center gap-0.5"
-          >
-            {tabs.map((def, i) => {
-              const selected = def.id === tab;
-              const text = i18n._(def.label);
-              const ref = (el: HTMLElement | null): void => {
-                tabRefs.current[def.id] = el;
-              };
-              const className = `-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 bg-transparent px-3 py-2 text-[12.5px] leading-[normal] font-medium whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
-                selected ? 'border-brand text-ink' : 'border-transparent text-ink-dim hover:text-ink'
-              }`;
-              const tabIndex = selected || (current === -1 && i === 0) ? 0 : -1;
-              const body = (
-                <>
-                  {text}
-                  {tabCounts[def.id] !== undefined && (
-                    <span className="font-mono text-[10px] text-ink-faint">{tabCounts[def.id]}</span>
-                  )}
-                </>
-              );
-              return hrefFor !== undefined ? (
-                <Link
-                  key={def.id}
-                  ref={ref}
-                  to={hrefFor(def.id)}
-                  role="tab"
-                  aria-selected={selected}
-                  tabIndex={tabIndex}
-                  className={className}
-                >
-                  {body}
-                </Link>
-              ) : (
-                <button
-                  key={def.id}
-                  ref={ref}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  tabIndex={tabIndex}
-                  onClick={() => onTab(def.id)}
-                  className={className}
-                >
-                  {body}
-                </button>
-              );
-            })}
-          </div>
-          <span className="min-w-2 flex-1" />
-          {actions !== undefined && <div className="inline-flex flex-wrap gap-1.5 py-1">{actions}</div>}
+          {actions !== undefined && <div className="flex flex-wrap gap-2">{actions}</div>}
         </div>
       </DetailHeader>
+      {!collapsed && pipeline}
+      <nav aria-label={t`phase sections`} className="border-b border-line">
+        <div
+          role="tablist"
+          aria-label={t`phase details tabs`}
+          onKeyDown={onTabsKey}
+          className="flex flex-wrap items-center gap-0.5"
+        >
+          {tabs.map((def, i) => {
+            const selected = def.id === tab;
+            const text = i18n._(def.label);
+            const ref = (el: HTMLElement | null): void => {
+              tabRefs.current[def.id] = el;
+            };
+            const className = `-mb-px inline-flex min-h-11 cursor-pointer items-center gap-1.5 border-b-2 bg-transparent px-3.5 text-[14px] leading-[normal] whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
+              selected ? 'border-brand text-ink' : 'border-transparent text-ink-dim hover:text-ink'
+            }`;
+            const tabIndex = selected || (current === -1 && i === 0) ? 0 : -1;
+            const body = (
+              <>
+                {text}
+                {tabCounts[def.id] !== undefined && (
+                  <span className="font-mono text-[11px] text-ink-dim">{tabCounts[def.id]}</span>
+                )}
+              </>
+            );
+            return hrefFor !== undefined ? (
+              <Link
+                key={def.id}
+                ref={ref}
+                to={hrefFor(def.id)}
+                role="tab"
+                aria-selected={selected}
+                tabIndex={tabIndex}
+                className={className}
+              >
+                {body}
+              </Link>
+            ) : (
+              <button
+                key={def.id}
+                ref={ref}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={tabIndex}
+                onClick={() => onTab(def.id)}
+                className={className}
+              >
+                {body}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
       <div
         role="tabpanel"
         aria-label={label === undefined ? tab : i18n._(label.label)}

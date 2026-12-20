@@ -4,18 +4,48 @@
 // the stops it may answer, and opens the change request — or plainly, the run the
 // button always started, which waits for the operator at every stop. Autopilot is
 // the choice the dialog opens on.
+//
+// Since plan phase 9, this is also where the per-phase model and effort are
+// picked (moved out of the phase page's own body, mockup header): the choice is
+// made right where the run is about to start, not left sitting on the page
+// between runs. `phase`/`model`/`onModel`/`effort`/`onEffort` are optional so a
+// caller that only asks "autopilot or plain" keeps working unchanged.
 
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
+import type { EpicPhase } from '../../api/types';
+import {
+  DocModelChip,
+  type PhaseRunEffort,
+  PhaseRunEffortPicker,
+  type PhaseRunModel,
+  PhaseRunModelPicker,
+  RunModelChip,
+} from './PhaseRunPickers';
 
 export type PhaseRunHow = 'autopilot' | 'plain';
 
 export function PhaseRunModal({
   phaseName,
+  phase,
+  model,
+  onModel,
+  effort,
+  onEffort,
+  disabled = false,
   onRun,
   onClose,
 }: {
   phaseName: string;
+  /** The phase being started — lets the dialog show what its doc declares and
+   *  what its last run used, beside the picker that decides what the next one
+   *  will use. Absent for a caller with no phase to hand over. */
+  phase?: EpicPhase | undefined;
+  model?: PhaseRunModel | undefined;
+  onModel?: ((m: PhaseRunModel) => void) | undefined;
+  effort?: PhaseRunEffort | undefined;
+  onEffort?: ((e: PhaseRunEffort) => void) | undefined;
+  disabled?: boolean;
   onRun: (how: PhaseRunHow) => void;
   onClose: () => void;
 }): JSX.Element {
@@ -77,6 +107,21 @@ export function PhaseRunModal({
             </button>
           ))}
         </div>
+
+        {(model !== undefined || effort !== undefined) && (
+          <div className="mt-3 flex flex-col items-end gap-1.5 border-t border-line pt-3">
+            {model !== undefined && onModel !== undefined && (
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                <PhaseRunModelPicker value={model} onChange={onModel} disabled={disabled} />
+                {phase !== undefined && <DocModelChip phase={phase} picked={model} />}
+              </div>
+            )}
+            {effort !== undefined && onEffort !== undefined && (
+              <PhaseRunEffortPicker value={effort} onChange={onEffort} disabled={disabled} />
+            )}
+            {phase !== undefined && <RunModelChip phase={phase} />}
+          </div>
+        )}
 
         <div className="mt-4 flex items-center justify-end gap-1.5">
           <button

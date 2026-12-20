@@ -8,19 +8,17 @@
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { togglePlanCheckbox } from '../../api';
 import type { DecisionHoldRef, Epic, EpicPhase, PlanRevision, ProviderTerms, Session } from '../../api/types';
 import { BlockerBanner } from '../../components/place/DetailHeader';
 import { actionClass } from '../../components/place/PageDetail';
-import type { NumberItem } from '../../components/place/NumbersStrip';
 import { fmtAgo, fmtElapsed } from '../../lib/format';
 import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
 import { useProjectWorkspace } from '../../workspace/ProjectContext';
 import { forecastsOf } from './ForecastVsActual';
 import { isLandingInFlight } from './landingModel';
-import { runSpan, STAGE_TONE } from './PhaseLedger';
+import { STAGE_TONE } from './PhaseLedger';
 import {
   phaseCost,
   phaseNote,
@@ -35,14 +33,6 @@ import type { AcceptVerifyControl } from './useAcceptVerify';
 import { PhasePanel } from './PhasePanel';
 import { PhasePipeline } from './PhasePipeline';
 import { usePhaseState } from '../../api/phaseState';
-import {
-  DocModelChip,
-  type PhaseRunEffort,
-  PhaseRunEffortPicker,
-  type PhaseRunModel,
-  PhaseRunModelPicker,
-  RunModelChip,
-} from './PhaseRunPickers';
 import { PhaseStateBlock } from './PhaseStateBlock';
 import { restoredCriteria } from './CriterionRestoredMark';
 import { PhaseCriteriaTab } from './PhaseCriteriaTab';
@@ -68,10 +58,6 @@ export function PhaseDetailPanel({
   sessions,
   runBusy,
   planRunning,
-  phaseRunModel,
-  onPhaseRunModel,
-  phaseRunEffort,
-  onPhaseRunEffort,
   onRetry,
   onCancelRun,
   reverify,
@@ -101,10 +87,6 @@ export function PhaseDetailPanel({
   runBusy: number | null;
   /** A whole-plan run owns the phase docs — per-phase runs stand down. */
   planRunning: boolean;
-  phaseRunModel: PhaseRunModel;
-  onPhaseRunModel: (m: PhaseRunModel) => void;
-  phaseRunEffort: PhaseRunEffort;
-  onPhaseRunEffort: (e: PhaseRunEffort) => void;
   onRetry: () => void;
   onCancelRun: () => void;
   reverify: Reverify;
@@ -152,14 +134,6 @@ export function PhaseDetailPanel({
   const next = epic.phases[at + 1];
   const [busyLine, setBusyLine] = useState<number | null>(null);
   const [toggleErr, setToggleErr] = useState<string | null>(null);
-  // The header's runs count opens the list it counts: the Runs tab, scrolled
-  // to its run table.
-  const openRuns = (): void => {
-    onTab('runs');
-    requestAnimationFrame(() => {
-      document.getElementById('phase-runs')?.scrollIntoView({ block: 'nearest' });
-    });
-  };
 
   // The newest APPLIED revision that touched this phase's doc (by its current
   // path or as a rename source) — the one-line provenance note on Runs.
@@ -228,24 +202,18 @@ export function PhaseDetailPanel({
   const done = checks !== null ? checks.filter((c) => c.done).length : phase.checkboxesDone;
   const total = checks !== null ? checks.length : phase.checkboxesTotal;
 
-  // The header's own state sentence and numbers (D-16) — the same facts the
-  // Runs tab's chips and the ledger row already carry, surfaced where every tab
-  // can see them without switching to Runs.
+  // The pipeline card's own right-hand note (D-16) — the same facts the Runs
+  // tab's chips and the ledger row already carry, surfaced where every tab can
+  // see them without switching to Runs.
   const cost = phaseCost(runs);
   const forecast = forecastsOf(phase).at(-1);
   const forecastBand =
     forecast === undefined ? '' : [forecast.sizeBand, forecast.durationBand].filter((b) => b !== '').join(' · ');
-  const stats: NumberItem[] = [
-    { label: t`spent`, value: cost === null ? '—' : fmtSpent(cost), tone: 'brand' },
-    ...(forecastBand === '' ? [] : [{ label: t`forecast`, value: forecastBand, tone: 'faint' as const }]),
-    {
-      label: t`runs`,
-      value: String(runs.length),
-      ...(runs.length > 0 ? { onClick: openRuns, actionLabel: t`show this phase's runs` } : {}),
-    },
-    { label: t`criteria`, value: `${String(done)}/${String(total)}`, tone: total > 0 && done === total ? 'green' : 'default' },
-    { label: t`duration`, value: runs.length === 0 ? '—' : runs.map((r) => runSpan(r, now)).join(' + ') },
-  ];
+  const pipelineNote = [
+    t`spent ${cost === null ? '—' : fmtSpent(cost)}`,
+    plural(runs.length, { one: '# run', few: '# runs', many: '# runs', other: '# runs' }),
+    ...(forecastBand === '' ? [] : [t`forecast ${forecastBand}`]),
+  ].join(' · ');
   const elapsed = phase.runStartedAt === null ? '' : fmtElapsed(phase.runStartedAt, now);
   const note = phaseNote(phase, status, depsUnmet, elapsed, terms?.changeShort ?? null);
   const stateLine = phaseStateLine(phase, status, depsUnmet, note);
@@ -286,16 +254,11 @@ export function PhaseDetailPanel({
     ...(runs.length > 0 ? { runs: String(runs.length) } : {}),
   };
   // The phase's run session is one click away whatever else the header offers —
-  // a run that waits on an answer, or a finished one, still has a session to read.
-  const openRun =
-    phase.runSessionUuid !== null ? (
-      <Link to={sessionHref(phase.runSessionUuid)} className={actionClass(undefined)}>
-        <Trans>open run</Trans>
-      </Link>
-    ) : null;
+  // a run that waits on an answer, or a finished one, still has a session to
+  // read. It is the state sentence's own link now (D-16), not an action.
+  const liveHref = phase.runSessionUuid !== null ? sessionHref(phase.runSessionUuid) : undefined;
   const actions = (
     <>
-      {openRun}
       {needsYou ? (
         held ? (
           <button type="button" onClick={goAnswer} className={actionClass('brand')}>
@@ -357,13 +320,19 @@ export function PhaseDetailPanel({
         ) : undefined
       }
       stateLine={stateLine}
-      stats={stats}
+      liveHref={liveHref}
+      pipeline={
+        <PhasePipeline
+          phase={phase}
+          state={pipelineState}
+          onTab={onTab}
+          tabHref={tabHref === undefined ? undefined : (t) => tabHref(t)}
+          note={pipelineNote}
+        />
+      }
       tabCounts={tabCounts}
       actions={actions}
     >
-      {pipelineState !== null && (
-        <PhasePipeline phase={phase} state={pipelineState} onTab={onTab} tabHref={tabHref === undefined ? undefined : (t) => tabHref(t)} />
-      )}
       <PhaseStateBlock
         taskId={epic.taskId}
         phaseId={phase.id}
@@ -380,16 +349,6 @@ export function PhaseDetailPanel({
         decisionHref={decisionHref ?? null}
         detail={tab === 'runs'}
       />
-      <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        {status !== 'done' && !running && !landingInFlight && (
-          <>
-            <PhaseRunModelPicker value={phaseRunModel} onChange={onPhaseRunModel} disabled={runBusy !== null || planRunning} />
-            <PhaseRunEffortPicker value={phaseRunEffort} onChange={onPhaseRunEffort} disabled={runBusy !== null || planRunning} />
-            <DocModelChip phase={phase} picked={phaseRunModel} />
-          </>
-        )}
-        <RunModelChip phase={phase} />
-      </div>
       {appliedRevision !== undefined && (
         <div className="mb-3 font-mono text-[10px] text-ink-faint">
           <Trans>

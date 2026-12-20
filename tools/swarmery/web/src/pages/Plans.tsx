@@ -690,9 +690,7 @@ export function Plans(): JSX.Element {
                 start: (phaseId, reason) => acceptVerify.start(activeEpic.taskId, phaseId, reason),
               }}
               phaseRunModel={phaseRunModel}
-              onPhaseRunModel={setPhaseRunModel}
               phaseRunEffort={phaseRunEffort}
-              onPhaseRunEffort={setPhaseRunEffort}
               planRunBusy={planRunBusy}
               onRunPlan={(agent, mode) => startPlanRun(activeEpic.taskId, agent, mode)}
               onCancelPlanRun={() => cancelPlanRun(activeEpic.taskId)}
@@ -709,6 +707,12 @@ export function Plans(): JSX.Element {
       {phaseAsk !== null && (
         <PhaseRunModal
           phaseName={phaseAsk.name}
+          phase={epics?.find((e) => e.taskId === phaseAsk.taskId)?.phases.find((p) => p.id === phaseAsk.phaseId)}
+          model={phaseRunModel}
+          onModel={setPhaseRunModel}
+          effort={phaseRunEffort}
+          onEffort={setPhaseRunEffort}
+          disabled={runBusy !== null}
           onClose={() => setPhaseAsk(null)}
           onRun={(how) => {
             const { taskId, phaseId } = phaseAsk;
