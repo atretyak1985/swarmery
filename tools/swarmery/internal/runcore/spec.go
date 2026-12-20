@@ -134,13 +134,17 @@ type Spec struct {
 // value: every engine maps it into its own Run type, because those types are
 // part of each engine's public seam and its tests' stub returns.
 type Result struct {
-	SessionUUID string        // echoed back for the run↔session link
-	ExitCode    int           // process exit status (0 = clean; -1 = never started, or timed out)
-	TimedOut    bool          // true if the deadline fired — an OUTCOME, never an error
-	Stderr      string        // tail of stderr (StderrTailBytes), for the error detail
-	Output      string        // full stdout, only when Spec.CaptureStdout
-	StdoutTail  string        // last Spec.StdoutTailBytes of stdout, only when that is > 0
-	Duration    time.Duration // wall-clock spawn→exit, excluding the drain (which is teardown)
+	SessionUUID string // echoed back for the run↔session link
+	ExitCode    int    // process exit status (0 = clean; -1 = never started, or timed out)
+	TimedOut    bool   // true if the deadline fired — an OUTCOME, never an error
+	Stderr      string // tail of stderr (StderrTailBytes), for the error detail
+	// Signal names the signal that killed the child ("SIGTERM"), "" when it
+	// exited on its own. ExitCode is -1 then: Go reports no status for a
+	// signalled process.
+	Signal     string
+	Output     string        // full stdout, only when Spec.CaptureStdout
+	StdoutTail string        // last Spec.StdoutTailBytes of stdout, only when that is > 0
+	Duration   time.Duration // wall-clock spawn→exit, excluding the drain (which is teardown)
 }
 
 // Runner is the spawn seam. ClaudeRunner is production; an engine's tests

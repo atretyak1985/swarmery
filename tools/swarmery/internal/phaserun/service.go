@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
@@ -203,6 +204,8 @@ type Service struct {
 	// once from `git version` instead of inferring from a failing probe. The zero
 	// value is ready; it answers for whichever Git was wired when first asked.
 	gitCaps gitCapability
+	// shuttingDown is set by BeginShutdown; see daemonStopReason.
+	shuttingDown atomic.Bool
 	// RepoRoot resolves the git repository a run executes in from the project path
 	// and the repo the phase declares. nil ⇒ repopath.Resolve. A seam because the
 	// production resolver stats the filesystem, and the run gates have to be
@@ -1250,7 +1253,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	if place.mode == DocBranch && !docInWorktree(acq.Path, place.rel) {
 		release()
 		if ownTip == "" {
-			s.removeWorktree(info.RepoRoot, acq)
+			s.keepThenRemove(phaseID, info.RepoRoot, acq, uuid)
 		}
 		return "", fmt.Errorf("%w: %s is not in the worktree cut from %s", ErrPlanUnmerged, place.rel, shortSHA(acq.StartPoint))
 	}
@@ -1330,7 +1333,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		// concurrent Start warm-reuse (worktree invariant 4) the deterministic
 		// phase-<id> path we are about to delete; the failed UPDATE is precisely
 		// the write that would have closed the DB gate, so nothing else holds it.
-		s.removeWorktree(info.RepoRoot, acq)
+		s.keepThenRemove(phaseID, info.RepoRoot, acq, uuid)
 		release()
 		return "", err
 	}
@@ -1654,7 +1657,9 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// The daemon's own writes into a branch-mode doc after the executor was
 		// done (the review block) ride the branch too.
 		s.commitBranchDocTail(phaseID, info, acq.Path)
-		s.removeWorktree(info.RepoRoot, acq)
+		// What the run left uncommitted outlives its checkout in a wip ref (never
+		// on the run branch), and the stored detail says where to find it.
+		s.noteWipRef(phaseID, spec.SessionUUID, s.keepThenRemove(phaseID, info.RepoRoot, acq, spec.SessionUUID))
 		releaseSlot()
 		// The reconcile arm: by now the transcript exists, so this is where the link
 		// usually actually lands. Still not guaranteed — ingest is a separate pipeline
@@ -1734,13 +1739,11 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		endState = "failed"
 		stampRun("failed", "timeout")
 	case res.ExitCode != 0:
-		log.Printf("warning: phaserun: phase=%d uuid=%s exited %d: %s", phaseID, spec.SessionUUID, res.ExitCode, res.Stderr)
-		msg := res.Stderr
-		if msg == "" {
-			msg = fmt.Sprintf("exit %d", res.ExitCode)
-		}
+		// The log keeps the full stderr; the stored detail is the real cause
+		// (runend.go), without the CLI's unrelated plugin warnings.
+		log.Printf("warning: phaserun: phase=%d uuid=%s exited %d (signal %q): %s", phaseID, spec.SessionUUID, res.ExitCode, res.Signal, res.Stderr)
 		endState = "failed"
-		stampRun("failed", msg)
+		stampRun("failed", runEndError(res, s.daemonStopReason()))
 	default:
 		// A clean exit is the START of the decision, not the end of it. settle
 		// reads the doc and the transcript, may resume the session, and hands back
@@ -2394,6 +2397,23 @@ func (s *Service) ExecutorInFlight(phaseID int64) bool {
 // Cancel aborts an in-flight run: the context cancel kills the child claude,
 // and the run goroutine's exit path stamps failed/cancelled. Returns whether a
 // run was actually in flight.
+// BeginShutdown marks the daemon as stopping: a run that ends with a non-zero
+// exit from here on is stored as stopped by the daemon, not with whatever its
+// stderr happened to hold. Called from the daemon's shutdown path.
+func (s *Service) BeginShutdown() {
+	s.shuttingDown.Store(true)
+}
+
+// daemonStopReason names why the daemon itself stopped a run, "" when it did
+// not. An operator's Cancel is not here: it cancels the run's context, and
+// the context.Canceled arm stamps it `cancelled` before any exit is read.
+func (s *Service) daemonStopReason() string {
+	if s.shuttingDown.Load() {
+		return "daemon shutdown"
+	}
+	return ""
+}
+
 func (s *Service) Cancel(phaseID int64) bool {
 	// Slots.Cancel invokes the run's cancel and leaves the slot held: the run
 	// goroutine's own exit path releases it, so a Retry cannot get in before the

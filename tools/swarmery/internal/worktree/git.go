@@ -55,6 +55,15 @@ type ExecGit struct {
 }
 
 func (g ExecGit) Run(dir string, args ...string) (string, error) {
+	return g.RunEnv(dir, nil, args...)
+}
+
+// RunEnv is Run with env appended to the child's environment (`KEY=value`
+// entries, later ones winning) — for the few callers that point git at
+// something other than the repository's defaults, such as a temporary index
+// via GIT_INDEX_FILE. It is not on the Git interface: a caller reaches it
+// through an optional interface and degrades when the seam lacks it.
+func (g ExecGit) RunEnv(dir string, env []string, args ...string) (string, error) {
 	timeout := g.Timeout
 	if timeout <= 0 {
 		timeout = defaultTimeout(args)
@@ -69,6 +78,7 @@ func (g ExecGit) Run(dir string, args ...string) (string, error) {
 	// leaves that 0-byte lock behind with no holder. Commands that must write
 	// the index (add, commit, worktree add) still take their lock.
 	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
+	cmd.Env = append(cmd.Env, env...)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &out
