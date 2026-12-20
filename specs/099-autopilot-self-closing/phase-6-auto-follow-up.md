@@ -64,7 +64,7 @@ Phase 3 (a merged phase starts no fix run, so the follow-up is the only way on).
 - [ ] `go test ./internal/phaserun -run TestAutoFollowUpSweep` passes: an autopilot plan with one merged phase at verdict `fail` gets one new phase doc whose reason line starts `autopilot: `, the source phase's verdict becomes `superseded-by-follow-up`, and one autopilot answer row is recorded; a second sweep creates nothing; the same phase with autopilot off, with verdict `pending`, or with its slot held gets nothing
 - [ ] `grep -n "AutoFollowUpSweep" tools/swarmery/cmd/swarmery/main.go` shows the call in the sweep ticker block
 - [ ] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./cmd/swarmery/...` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
