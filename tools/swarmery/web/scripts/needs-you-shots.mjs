@@ -45,8 +45,17 @@ async function shoot(page, name, mockupFile) {
   console.log(`  compare against: ${mockupShot}`);
 }
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+// CHROME_PATH points at a Chromium binary where no Chrome channel is installed
+// (a CI box, a cloud container); the default stays the installed Chrome.
+const launch = process.env.CHROME_PATH
+  ? { executablePath: process.env.CHROME_PATH, headless: true, args: ['--no-sandbox'] }
+  : { channel: 'chrome', headless: true };
+const browser = await chromium.launch(launch);
 const page = await browser.newPage({ viewport: { width: 1440, height: 940 }, colorScheme: 'dark' });
+// The mockup is in Ukrainian: render the app in the same locale (SHOTS_LOCALE=en
+// for the English UI), so a side-by-side compares layout, not language.
+const locale = process.env.SHOTS_LOCALE ?? 'uk';
+await page.addInitScript((l) => window.localStorage.setItem('swarmery.locale', l), locale);
 
 await page.goto(`${base}/needs-you`);
 await settle(page);
@@ -56,7 +65,7 @@ await shoot(page, 'decision', 'decision.png');
 
 // The decision's third option — "my own answer" — needs its own screenshot
 // (decision-own-answer.png): the mockup shows the textarea it opens.
-await page.getByRole('radio', { name: /own answer/i }).first().click({ force: true });
+await page.getByRole('radio', { name: /own answer|власна відповідь/i }).first().click({ force: true });
 await page.waitForTimeout(150);
 await shoot(page, 'decision-own-answer', 'decision-own-answer.png');
 
@@ -66,18 +75,15 @@ await shoot(page, 'merge', 'merge.png');
 await selectRow(page, QUESTION_ROW);
 await shoot(page, 'question', 'question.png');
 
-// "Can wait" is closed by default (plan 097 phase 2): open its toggle, then
-// select its first row for a screenshot comparable to the mockup's expanded rail.
-const waitToggle = page.getByRole('button', { name: /Can wait/ });
+// "Can wait" is closed by default (plan 097 phase 2): open its toggle with the
+// decision still selected — the mockup's can-wait-open.png keeps the decision
+// card in the detail pane and shows the opened section in the list.
+const waitToggle = page.getByRole('button', { name: /Can wait|Можуть зачекати/ });
 if (await waitToggle.count() > 0) {
   await waitToggle.first().click();
   await page.waitForTimeout(150);
 }
-const laterRow = page.locator('[data-testid="needs-you-later-row"]').first();
-if (await laterRow.count() > 0) {
-  await laterRow.locator('button, [role="button"]').first().click();
-  await page.waitForTimeout(150);
-}
+await selectRow(page, DECISION_ROW);
 await shoot(page, 'can-wait-open', 'can-wait-open.png');
 
 await browser.close();

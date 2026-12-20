@@ -95,11 +95,22 @@ msgstr "{0, plural, one {# type} other {# types}}"
 msgid "{0, plural, one {# unattributed result} few {# unattributed results} many {# unattributed results} other {# unattributed results}}"
 msgstr "{0, plural, one {# unattributed result} few {# unattributed results} many {# unattributed results} other {# unattributed results}}"
 
+#. placeholder {0}: checks.reviewFindings
+#: src/pages/NeedsYou.tsx
+msgid "{0, plural, one {the review left # finding open} other {the review left # findings open}}"
+msgstr "{0, plural, one {the review left # finding open} other {the review left # findings open}}"
+
 #. placeholder {0}: phase.planTitle
 #. placeholder {1}: String(phase.seq)
 #: src/pages/NeedsYou.tsx
 msgid "{0} › phase {1}"
 msgstr "{0} › phase {1}"
+
+#. placeholder {0}: String(passed)
+#. placeholder {1}: String(auto)
+#: src/pages/NeedsYou.tsx
+msgid "{0} of {1} automatic criteria passed"
+msgstr "{0} of {1} automatic criteria passed"
 
 #: src/pages/today/loopModel.ts
 msgid "{advisorFindings, plural, one {{count} Advisor finding} few {{count} Advisor findings} many {{count} Advisor findings} other {{count} Advisor findings}}"
@@ -112,6 +123,10 @@ msgstr "{agents, plural, one {ran {count} agent} few {ran {count} agents} many {
 #: src/pages/today/loopModel.ts
 msgid "{askingSessions, plural, one {{count} session asks for you.} few {{count} sessions ask for you.} many {{count} sessions ask for you.} other {{count} sessions ask for you.}}"
 msgstr "{askingSessions, plural, one {{count} session asks for you.} few {{count} sessions ask for you.} many {{count} sessions ask for you.} other {{count} sessions ask for you.}}"
+
+#: src/pages/NeedsYou.tsx
+msgid "{auto, plural, one {The # automatic criterion passed} other {All # automatic criteria passed}}"
+msgstr "{auto, plural, one {The # automatic criterion passed} other {All # automatic criteria passed}}"
 
 #: src/pages/Overview.tsx
 msgid "{autoPct}% of requests · no stop"
@@ -130,12 +145,12 @@ msgid "{base} · timeout"
 msgstr "{base} · timeout"
 
 #: src/pages/NeedsYou.tsx
-msgid "{blockedCount} blocked on you · {laterCount} can wait · oldest first"
-msgstr "{blockedCount} blocked on you · {laterCount} can wait · oldest first"
+msgid "{blockedCount} blocking work"
+msgstr "{blockedCount} blocking work"
 
 #: src/pages/NeedsYou.tsx
-msgid "{blockedCount} blocked on you · oldest first"
-msgstr "{blockedCount} blocked on you · oldest first"
+msgid "{blockedCount} blocking work · {laterCount} can wait"
+msgstr "{blockedCount} blocking work · {laterCount} can wait"
 
 #: src/pages/today/loopModel.ts
 msgid "{classifierCalls, plural, one {The classifier labelled {count} session —} few {The classifier labelled {count} sessions —} many {The classifier labelled {count} sessions —} other {The classifier labelled {count} sessions —}}"
@@ -160,6 +175,10 @@ msgstr "{count, plural, one {one agent is idle until you answer} few {# agents a
 #: src/pages/Sessions.tsx
 msgid "{countLine} · {needCount} need you"
 msgstr "{countLine} · {needCount} need you"
+
+#: src/pages/NeedsYou.tsx
+msgid "{criteria}, {review}."
+msgstr "{criteria}, {review}."
 
 #: src/pages/detail/CallTree.tsx
 msgid "{errorCount} err"
@@ -460,6 +479,10 @@ msgstr "add rule"
 msgid "added"
 msgstr "added"
 
+#: src/pages/needsYouListModel.ts
+msgid "advisor noticed"
+msgstr "advisor noticed"
+
 #: src/pages/today/feedModel.ts
 msgid "Advisor noticed: {title}"
 msgstr "Advisor noticed: {title}"
@@ -724,8 +747,12 @@ msgid "calls"
 msgstr "calls"
 
 #: src/pages/NeedsYou.tsx
-msgid "Can wait · nothing here blocks a session"
-msgstr "Can wait · nothing here blocks a session"
+msgid "can be undone"
+msgstr "can be undone"
+
+#: src/pages/NeedsYou.tsx
+msgid "Can wait"
+msgstr "Can wait"
 
 #: src/pages/Approvals.tsx
 msgid "cancel"
@@ -771,6 +798,10 @@ msgstr "CLAUDE.md"
 msgid "CLAUDE.md files, MCP tools and skill descriptions are sized from disk at ~4 bytes per token; “other parts” are the measured first request minus them (system prompt, built-in tools, agent list)."
 msgstr "CLAUDE.md files, MCP tools and skill descriptions are sized from disk at ~4 bytes per token; “other parts” are the measured first request minus them (system prompt, built-in tools, agent list)."
 
+#: src/pages/needsYouListModel.ts
+msgid "cleanup"
+msgstr "cleanup"
+
 #: src/pages/detail/SessionPane.tsx
 msgid "click to rename"
 msgstr "click to rename"
@@ -785,8 +816,8 @@ msgid "Close {name}"
 msgstr "Close {name}"
 
 #: src/pages/NeedsYou.tsx
-msgid "Closed by the agent · 7 d · undo any"
-msgstr "Closed by the agent · 7 d · undo any"
+msgid "Closed by the agent"
+msgstr "Closed by the agent"
 
 #: src/pages/detail/LiveActivity.tsx
 msgid "Cogitating"
@@ -920,6 +951,7 @@ msgid "dashboard"
 msgstr "dashboard"
 
 #: src/pages/NeedsYou.tsx
+#: src/pages/needsYouListModel.ts
 msgid "decision"
 msgstr "decision"
 
@@ -952,6 +984,10 @@ msgstr "deny"
 #: src/pages/Approvals.tsx
 msgid "deny reason"
 msgstr "deny reason"
+
+#: src/pages/needsYouListModel.ts
+msgid "deploy"
+msgstr "deploy"
 
 #: src/pages/NeedsYou.tsx
 msgid "destructive: asks every time, no always-allow"
@@ -1137,6 +1173,10 @@ msgstr "failed to load handoff"
 msgid "failed: {msg}"
 msgstr "failed: {msg}"
 
+#: src/pages/needsYouListModel.ts
+msgid "failure"
+msgstr "failure"
+
 #: src/pages/code/FilePane.tsx
 msgid "File"
 msgstr "File"
@@ -1309,6 +1349,10 @@ msgid "Ionizing"
 msgstr "Ionizing"
 
 #: src/pages/NeedsYou.tsx
+msgid "j/k select · 1–3 option · ⏎ answer"
+msgstr "j/k select · 1–3 option · ⏎ answer"
+
+#: src/pages/NeedsYou.tsx
 msgid "janitor journal →"
 msgstr "janitor journal →"
 
@@ -1437,6 +1481,10 @@ msgstr "MCP tools"
 #: src/pages/today/loopModel.ts
 msgid "Measure"
 msgstr "Measure"
+
+#: src/pages/needsYouListModel.ts
+msgid "merge"
+msgstr "merge"
 
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "Message"
@@ -1619,6 +1667,10 @@ msgstr "no recommendations yet — Generate insights runs the advisor now"
 msgid "no requests yet"
 msgstr "no requests yet"
 
+#: src/pages/NeedsYou.tsx
+msgid "no review yet"
+msgstr "no review yet"
+
 #: src/pages/Approvals.tsx
 msgid "no rules — matching requests auto-approve with <0>via rule</0> and stay in History for audit"
 msgstr "no rules — matching requests auto-approve with <0>via rule</0> and stay in History for audit"
@@ -1712,6 +1764,10 @@ msgstr "Nothing happened yet. Sessions, plan runs and decisions land here."
 msgid "Nothing has finished yet."
 msgstr "Nothing has finished yet."
 
+#: src/pages/NeedsYou.tsx
+msgid "nothing here blocks work"
+msgstr "nothing here blocks work"
+
 #: src/pages/Sessions.tsx
 msgid "Nothing here. Dispatch a task with + new, or widen the project scope."
 msgstr "Nothing here. Dispatch a task with + new, or widen the project scope."
@@ -1797,6 +1853,10 @@ msgstr "onboarded only"
 msgid "Only checks a person makes are left: make them, then tick each one on the phase's Criteria tab."
 msgstr "Only checks a person makes are left: make them, then tick each one on the phase's Criteria tab."
 
+#: src/pages/NeedsYou.tsx
+msgid "Only the merge is left"
+msgstr "Only the merge is left"
+
 #: src/pages/Overview.tsx
 msgid "open {laneName}"
 msgstr "open {laneName}"
@@ -1848,6 +1908,10 @@ msgstr "open session →"
 msgid "Open the handoff brief and its resume command"
 msgstr "Open the handoff brief and its resume command"
 
+#: src/pages/NeedsYou.tsx
+msgid "open the session and answer →"
+msgstr "open the session and answer →"
+
 #: src/pages/projects/FirstRequestCard.tsx
 msgid "other parts"
 msgstr "other parts"
@@ -1898,6 +1962,10 @@ msgstr "Pending"
 msgid "Percolating"
 msgstr "Percolating"
 
+#: src/pages/needsYouListModel.ts
+msgid "permission"
+msgstr "permission"
+
 #: src/pages/detail/Timeline.tsx
 msgid "Permission"
 msgstr "Permission"
@@ -1905,6 +1973,10 @@ msgstr "Permission"
 #: src/pages/NeedsYou.tsx
 msgid "Permissions, questions, guard stops and manual checks land here the moment a session or phase stops for you."
 msgstr "Permissions, questions, guard stops and manual checks land here the moment a session or phase stops for you."
+
+#: src/pages/needsYouListModel.ts
+msgid "phase"
+msgstr "phase"
 
 #. placeholder {0}: String(phase.seq)
 #: src/pages/NeedsYou.tsx
@@ -2091,6 +2163,11 @@ msgstr "Quality"
 msgid "quality level · test suites · hand-overs"
 msgstr "quality level · test suites · hand-overs"
 
+#: src/pages/NeedsYou.tsx
+#: src/pages/needsYouListModel.ts
+msgid "question"
+msgstr "question"
+
 #: src/pages/detail/CommandInput.tsx
 msgid "Queue"
 msgstr "Queue"
@@ -2198,6 +2275,7 @@ msgstr "Repeating tool errors"
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
+#: src/pages/needsYouListModel.ts
 msgid "reply"
 msgstr "reply"
 
@@ -2244,6 +2322,11 @@ msgstr "Review in Needs you →"
 #: src/pages/today/loopModel.ts
 msgid "Review in Needs you."
 msgstr "Review in Needs you."
+
+#. placeholder {0}: checks.reviewVerdict
+#: src/pages/NeedsYou.tsx
+msgid "review: {0}"
+msgstr "review: {0}"
 
 #: src/pages/NeedsYou.tsx
 msgid "Revise the plan"
@@ -2355,6 +2438,10 @@ msgstr "sent"
 #: src/pages/detail/SessionPane.tsx
 msgid "session"
 msgstr "session"
+
+#: src/pages/NeedsYou.tsx
+msgid "session «{name}»"
+msgstr "session «{name}»"
 
 #: src/pages/Overview.tsx
 msgid "session #{sessionId}"
@@ -2513,6 +2600,10 @@ msgstr "source: {source}"
 #: src/pages/today/SpendWeek.tsx
 msgid "Spend · 7 days"
 msgstr "Spend · 7 days"
+
+#: src/pages/needsYouListModel.ts
+msgid "stalled"
+msgstr "stalled"
 
 #: src/pages/NeedsYou.tsx
 msgid "stalls {stallPlan} · Phase {stallSeq}: {stallName}"
@@ -2689,6 +2780,14 @@ msgstr "The answer unblocks phase {0}; once it merges, phase {names} can start."
 msgid "The answer unblocks phase {0}."
 msgstr "The answer unblocks phase {0}."
 
+#: src/pages/NeedsYou.tsx
+msgid "The branch is not pushed yet, so there is no PR."
+msgstr "The branch is not pushed yet, so there is no PR."
+
+#: src/pages/NeedsYou.tsx
+msgid "The branch is pushed, but its PR is not open yet."
+msgstr "The branch is pushed, but its PR is not open yet."
+
 #: src/pages/detail/HandoffCard.tsx
 msgid "The daemon wrote a brief for a fresh session."
 msgstr "The daemon wrote a brief for a fresh session."
@@ -2730,6 +2829,10 @@ msgid "The prompt cache expired during the pause before this turn, so it re-wrot
 msgstr "The prompt cache expired during the pause before this turn, so it re-wrote the whole context instead of reading it from cache."
 
 #: src/pages/NeedsYou.tsx
+msgid "the review found nothing"
+msgstr "the review found nothing"
+
+#: src/pages/NeedsYou.tsx
 msgid "The review says the phase doc itself is wrong — a rerun of the same doc cannot fix it. Revise the plan, or answer the decision as it stands."
 msgstr "The review says the phase doc itself is wrong — a rerun of the same doc cannot fix it. Revise the plan, or answer the decision as it stands."
 
@@ -2767,6 +2870,14 @@ msgstr "The spine · today"
 #: src/pages/ProjectSettings.tsx
 msgid "the swarmery plugin is not enabled for this project"
 msgstr "the swarmery plugin is not enabled for this project"
+
+#: src/pages/NeedsYou.tsx
+msgid "The work is done, {review}."
+msgstr "The work is done, {review}."
+
+#: src/pages/NeedsYou.tsx
+msgid "The work is ready — only the merge is left"
+msgstr "The work is ready — only the merge is left"
 
 #: src/pages/NeedsYou.tsx
 msgid "There is nothing to do yet: the phase's next step waits."

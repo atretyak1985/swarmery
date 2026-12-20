@@ -97,6 +97,38 @@ export function rowTone(item: NeedsYouItem): RowTone {
   return 'brand';
 }
 
+/** The row's outlined kind pill (mockup list column): what kind of thing waits,
+ *  in one word, in the row's tone. A card's eyebrow carries the same pill. */
+export interface KindPill {
+  label: string;
+  tone: RowTone;
+}
+
+export function kindPill(item: NeedsYouItem): KindPill {
+  const tone = rowTone(item);
+  switch (item.kind) {
+    case 'phase':
+      return {
+        label: tone === 'red' ? t`decision` : tone === 'blue' ? t`merge` : t`phase`,
+        tone,
+      };
+    case 'question':
+      return { label: t`question`, tone };
+    case 'approval':
+      return { label: t`permission`, tone };
+    case 'failed':
+      return { label: t`failure`, tone };
+    case 'stalled_phase':
+      return { label: t`stalled`, tone };
+    case 'awaiting_reply':
+      return { label: t`reply`, tone };
+    case 'prod_deploy_local':
+      return { label: t`deploy`, tone };
+    case 'worktree_cleanup':
+      return { label: t`cleanup`, tone };
+  }
+}
+
 /** One advisor-finding entry inside a merged repeat. */
 export interface MergedRepeatEntry {
   name: string;
@@ -170,7 +202,7 @@ export function mergeRepeats(later: readonly InboxItem[]): readonly LaterRow[] {
       key: `advisor-merged:${rule}`,
       kind: 'advisor-merged',
       title: t`Repeating tool errors`,
-      summary: `${String(plural(entries.length, { one: '# type', other: '# types' }))} · ${String(plural(total, { one: '# time', other: '# times' }))}`,
+      summary: `${String(plural(entries.length, { one: '# type', other: '# types' }))} · ${String(plural(total, { one: '# time', other: '# times' }))} · ${t`advisor noticed`}`,
       entries,
     });
   }

@@ -73,7 +73,106 @@ export interface DecisionAction {
   disabled?: boolean;
 }
 
+/** The outlined kind pill of the lead look (plan 097): red a decision that holds a
+ *  phase, blue a merge, brand a question or permission. */
+export type LeadPillTone = 'red' | 'blue' | 'brand';
+
+const LEAD_PILL: Record<LeadPillTone, string> = {
+  red: 'border-red text-red',
+  blue: 'border-blue text-blue',
+  brand: 'border-brand text-brand',
+};
+
+/** The lead look's outlined kind pill (`рішення · D-7`, `злиття`, `питання`). */
+export function LeadPill({ label, tone }: { label: string; tone: LeadPillTone }): JSX.Element {
+  return (
+    <span
+      data-testid="lead-pill"
+      className={`shrink-0 rounded-[3px] border px-[7px] py-px font-bold whitespace-nowrap ${LEAD_PILL[tone]}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+/** The lead look's main button: filled brand, dark text (mockup `Відповісти ⏎`). */
+export const LEAD_PRIMARY =
+  'max-w-[460px] truncate rounded-[8px] border border-brand bg-brand px-5 py-3 font-mono text-[12.5px] leading-[normal] font-bold text-bg disabled:opacity-50';
+
+/** The lead look's quiet button (`відкласти на 1 год`). */
+export const LEAD_QUIET =
+  'rounded-[8px] border border-line-strong bg-transparent px-4 py-3 font-mono text-[12.5px] leading-[normal] text-ink-2 disabled:opacity-50';
+
+/** The lead look's way out (`відкрити фазу →`): brand mono text. */
+export const LEAD_LINK = 'font-mono text-[12px] leading-[normal] text-brand transition-colors hover:underline';
+
+/** The options as the lead look's cards (plan 097 phase 4 / 5): a radio dot, the
+ *  label, a green «recommended» pill, the consequence under it; brand border and
+ *  tint when picked. Shared by the phase decision card and the question card. */
+export function LeadOptions({
+  label,
+  options,
+  picked,
+  onPick,
+  recommendedLabel,
+}: {
+  /** The group's accessible name: the question. */
+  label: string;
+  options: readonly DecisionOption[];
+  picked: string | null;
+  onPick: (id: string) => void;
+  recommendedLabel: string;
+}): JSX.Element {
+  const group = useId();
+  return (
+    <div role="radiogroup" aria-label={label} className="mt-4 flex flex-col gap-2">
+      {options.map((o) => {
+        const on = o.id === picked;
+        return (
+          <label
+            key={o.id}
+            className={`flex cursor-pointer items-start gap-[10px] rounded-[10px] border px-3 py-[10px] has-[:focus]:outline has-[:focus]:outline-2 has-[:focus]:outline-brand ${
+              on ? 'border-brand bg-brand-bg' : 'border-line bg-transparent'
+            }`}
+          >
+            <input type="radio" name={group} checked={on} onChange={() => onPick(o.id)} className="sr-only" />
+            <span
+              aria-hidden="true"
+              className={`mt-[3px] inline-block h-4 w-4 shrink-0 rounded-full ${
+                on ? 'border-[5px] border-brand' : 'border-[1.5px] border-line-strong'
+              }`}
+            />
+            <span className="block min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-[14.5px] font-semibold text-ink">{o.label}</span>
+                {o.recommended === true && (
+                  <span className="rounded-full border border-green px-2 py-px text-[10.5px] text-green">
+                    {recommendedLabel}
+                  </span>
+                )}
+              </span>
+              {o.consequence !== undefined && (
+                <span className="mt-0.5 block text-[13px] leading-[1.45] text-ink-2">{o.consequence}</span>
+              )}
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 export interface DecisionCardProps {
+  /** `lead` is the «Потребує вас» look of plan 097 (mockup merge.png /
+   *  question.png): no header band, an outlined kind pill (`pill`), the title
+   *  as a 24px `h1`, a 15px body, the options as cards, and the actions right
+   *  under the content — a filled main button and a brand way out. */
+  variant?: 'default' | 'lead';
+  /** The lead look's kind pill; replaces `kind` in the eyebrow. */
+  pill?: { label: string; tone: LeadPillTone };
+  /** The lead look: the main action is the brand link itself (a card whose
+   *  only way on is another screen — mockup question.png). */
+  primaryAsLink?: boolean;
   /** Eyebrow type (`guard stop`), when the decision has no permission tier. */
   kind?: string;
   kindTone?: 'amber' | 'red' | 'default';
@@ -132,7 +231,127 @@ const quietButton = (gate: boolean): string =>
     gate ? 'px-3 py-1.5' : 'px-[13px] py-[7px]'
   }`;
 
-export function DecisionCard({
+export function DecisionCard(props: DecisionCardProps): JSX.Element {
+  return props.variant === 'lead' ? <LeadCard {...props} /> : <DefaultCard {...props} />;
+}
+
+/** The lead look (plan 097): see DecisionCardProps.variant. */
+function LeadCard({
+  pill,
+  kind,
+  meta,
+  expires,
+  title,
+  code,
+  body,
+  facts,
+  options,
+  picked = null,
+  onPick,
+  pickLimit,
+  tools,
+  note,
+  primary,
+  primaryShowsPick = true,
+  primaryRef,
+  primaryAsLink = false,
+  secondary,
+  extra,
+  link,
+  foot,
+}: DecisionCardProps): JSX.Element {
+  const { t } = useLingui();
+  const chosen = options?.find((o) => o.id === picked);
+  const primaryLabel =
+    chosen === undefined || !primaryShowsPick ? primary.label : `${primary.label}: ${pickHead(chosen.label, pickLimit)}`;
+  // The mockup's way out sits beside a lone main button and on the right edge
+  // when quieter buttons share the row (decision.png vs merge.png).
+  const crowded = secondary !== undefined || extra !== undefined;
+  return (
+    <div className="flex min-h-full flex-col pt-[22px]">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[10.5px] leading-[normal]">
+        {pill !== undefined ? (
+          <LeadPill label={pill.label} tone={pill.tone} />
+        ) : (
+          kind !== undefined && <span className="shrink-0 font-bold whitespace-nowrap text-ink-dim">{kind}</span>
+        )}
+        {meta !== undefined && <span className="min-w-0 truncate text-ink-faint">{`· ${meta}`}</span>}
+        {expires !== undefined && <span className="ml-auto shrink-0 text-brand">{expires}</span>}
+      </div>
+      <h1 className="mt-[14px] text-[24px] leading-[1.3] font-semibold text-balance text-ink">{title}</h1>
+      {code !== undefined && (
+        <code className="mt-[10px] block rounded-[6px] border border-line bg-surface px-[10px] py-2 font-mono text-[12px] leading-[normal] whitespace-pre-wrap [overflow-wrap:anywhere] text-ink-2">
+          {code}
+        </code>
+      )}
+      {body !== undefined && <div className="mt-[14px] max-w-[70ch] text-[15px] leading-[1.65] text-ink-2">{body}</div>}
+      {facts !== undefined && (
+        <div className="mt-2 font-mono text-[10.5px] leading-[1.6] text-ink-faint">{facts}</div>
+      )}
+      {options !== undefined && options.length > 0 && (
+        <LeadOptions
+          label={title}
+          options={options}
+          picked={picked}
+          onPick={(id) => onPick?.(id)}
+          recommendedLabel={t`recommended`}
+        />
+      )}
+      {tools !== undefined && (
+        <div className="mt-[10px] flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[10.5px] leading-[normal]">
+          {tools}
+        </div>
+      )}
+      {note !== undefined && (
+        <input
+          value={note.value}
+          onChange={(e) => note.onChange(e.target.value)}
+          placeholder={note.placeholder}
+          aria-label={note.placeholder}
+          {...(note.maxLength === undefined ? {} : { maxLength: note.maxLength })}
+          className="mt-3 w-full rounded-[7px] border border-line bg-bg px-[10px] py-2 text-[13px] leading-[normal] text-ink outline-none focus:border-brand"
+        />
+      )}
+      <div className="mt-[18px] flex flex-wrap items-center gap-2.5">
+        {primaryAsLink ? (
+          <button
+            ref={primaryRef}
+            type="button"
+            onClick={primary.onClick}
+            disabled={primary.disabled}
+            className={`${LEAD_LINK} disabled:opacity-50`}
+          >
+            {primaryLabel}
+          </button>
+        ) : (
+          <button ref={primaryRef} type="button" onClick={primary.onClick} disabled={primary.disabled} className={LEAD_PRIMARY}>
+            {primaryLabel}
+          </button>
+        )}
+        {extra !== undefined && (
+          <button type="button" onClick={extra.onClick} disabled={extra.disabled} className={LEAD_QUIET}>
+            {extra.label}
+          </button>
+        )}
+        {secondary !== undefined && (
+          <button type="button" onClick={secondary.onClick} disabled={secondary.disabled} className={LEAD_QUIET}>
+            {secondary.label}
+          </button>
+        )}
+        {link !== undefined && (
+          <button type="button" onClick={link.onClick} className={`${LEAD_LINK} ${crowded ? 'ml-auto' : ''}`}>
+            {link.label}
+          </button>
+        )}
+        {foot !== undefined && (
+          <span className="ml-auto font-mono text-[10.5px] leading-[normal] text-ink-faint">{foot}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DefaultCard({
   kind,
   kindTone = 'amber',
   tier,
