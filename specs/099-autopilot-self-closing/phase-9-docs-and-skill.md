@@ -1,5 +1,5 @@
 # Phase 9 — Docs, the orchestrator skill and the autopilot policy text
-Status: Pending
+Status: In progress
 **Covers:** SC-10
 **Depends on decisions:** D-1, D-2
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 5, 6, 8 · **Estimate:** S
@@ -55,13 +55,13 @@ Phases 5, 6 and 8 (the behaviour the docs describe).
 
 ## Acceptance Criteria
 
-- [ ] `grep -c "Merging is never the autopilot's" tools/swarmery/docs/guides/guide-plans.md` prints 0, and `grep -ci "daemon merges" tools/swarmery/docs/guides/guide-plans.md` prints ≥ 1
-- [ ] `tools/swarmery/docs/guides/uk/guide-plans.md` describes the same rule (`grep -ci "автопілот" …` ≥ 1 in the changed paragraph, and no sentence there still says a human always merges)
-- [ ] `grep -n "Autopilot merge" tools/swarmery/docs/landing.md` prints the new section heading, and the section names `--match-head-commit`, `(auto: merge)` and `refs/swarmery/wip/`
-- [ ] The comment block of `tools/swarmery/internal/phaserun/autopilot.go` still lists access-error, protected-path, allow-add-to-scope, `accept`, `tdd-off`, `accept-as-is`, raise-quality and doc-conflict, and adds `rerun-check`, `repeat` and the merge (`grep -c` for each ≥ 1); `go vet ./internal/phaserun/` exits 0
-- [ ] `plugins/core/skills/run-plan/resources/daemon-orchestration.md` contains an autopilot sentence saying the daemon merges a green phase, and still contains `Never merge` for the controller
-- [ ] `plugins/core/.claude-plugin/plugin.json` version is greater than on `origin/main`, and `.claude-plugin/marketplace.json` `metadata.version` equals it
-- [ ] `bash scripts/scan-flavor.sh`, `bash scripts/validate-agent-refs.sh` and `bash scripts/docgen/apply-counts.sh --check` exit 0
+- [x] `grep -c "Merging is never the autopilot's" tools/swarmery/docs/guides/guide-plans.md` prints 0, and `grep -ci "daemon merges" tools/swarmery/docs/guides/guide-plans.md` prints ≥ 1
+- [x] `tools/swarmery/docs/guides/uk/guide-plans.md` describes the same rule (`grep -ci "автопілот" …` ≥ 1 in the changed paragraph, and no sentence there still says a human always merges)
+- [x] `grep -n "Autopilot merge" tools/swarmery/docs/landing.md` prints the new section heading, and the section names `--match-head-commit`, `(auto: merge)` and `refs/swarmery/wip/`
+- [x] The comment block of `tools/swarmery/internal/phaserun/autopilot.go` still lists access-error, protected-path, allow-add-to-scope, `accept`, `tdd-off`, `accept-as-is`, raise-quality and doc-conflict, and adds `rerun-check`, `repeat` and the merge (`grep -c` for each ≥ 1); `go vet ./internal/phaserun/` exits 0
+- [x] `plugins/core/skills/run-plan/resources/daemon-orchestration.md` contains an autopilot sentence saying the daemon merges a green phase, and still contains `Never merge` for the controller
+- [x] `plugins/core/.claude-plugin/plugin.json` version is greater than on `origin/main`, and `.claude-plugin/marketplace.json` `metadata.version` equals it
+- [x] `bash scripts/scan-flavor.sh`, `bash scripts/validate-agent-refs.sh` and `bash scripts/docgen/apply-counts.sh --check` exit 0
 - [ ] [LAND] phase PR merged into main
 
 ## Risks
@@ -103,6 +103,18 @@ duration_band: 15m-90m
 outcome: done
 risks: ["docgen counts may need regenerating after the skill edit"]
 confidence: 0.8
+```
+
+```yaml
+kind: posterior
+written_at: 2026-12-20T21:30:00Z
+areas: [tools/swarmery/docs, plugins/core/skills/run-plan, tools/swarmery/internal/phaserun]
+files: [tools/swarmery/docs/guides/guide-plans.md, tools/swarmery/docs/guides/uk/guide-plans.md, tools/swarmery/docs/landing.md, tools/swarmery/internal/phaserun/autopilot.go, plugins/core/skills/run-plan/resources/daemon-orchestration.md, plugins/core/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
+size_band: S
+duration_band: 15m-90m
+outcome: done
+risks: ["phase 8 answers `repeat-review`, not `repeat` — docs must use the shipped id", "site/README version mirrors may also pin the core version"]
+confidence: 0.85
 ```
 
 ## Completion Report
