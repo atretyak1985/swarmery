@@ -12,6 +12,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 )
 
@@ -463,6 +464,7 @@ func loadDecision(db *sql.DB, taskID, phaseID int64) (*Decision, error) {
 			d.Trigger = st.Trigger
 			d.Needs = needsOf(st.Needs)
 		}
+		d.Churn = churnFactsFromGuard(guardJSON)
 		return &d, nil
 	case !errors.Is(err, sql.ErrNoRows):
 		return nil, fmt.Errorf("phasestate: open decision of phase %d: %w", phaseID, err)
@@ -483,6 +485,30 @@ func loadDecision(db *sql.DB, taskID, phaseID int64) (*Decision, error) {
 		}
 	}
 	return plan, nil
+}
+
+// churnFactsFromGuard reads a test-first decision's own guard_json (tddGuard,
+// phaserun/tdd_rounds.go) and reports the churn fixture File and FileCommit it
+// stamped, when the decision was raised over the churn check
+// (tddcheck.CheckChurn) rather than a hollow or weakened test. nil for every
+// other decision, and when the stored check names no file — never a guess.
+//
+// MergeCommit and RenamedByPhase are not derivable from guard_json alone (the
+// daemon does not stamp them there: Out of scope — no schema change); a caller
+// with a git seam fills OwnCommitsTouch itself (ApplyChurnGit).
+func churnFactsFromGuard(guardJSON string) *ChurnFacts {
+	if !strings.Contains(guardJSON, store.DecisionTDDMarker) {
+		return nil
+	}
+	var g struct {
+		Check  string   `json:"check"`
+		Commit string   `json:"commit"`
+		Files  []string `json:"files"`
+	}
+	if json.Unmarshal([]byte(guardJSON), &g) != nil || g.Check != tddcheck.CheckChurn || len(g.Files) == 0 {
+		return nil
+	}
+	return &ChurnFacts{File: g.Files[0], FileCommit: g.Commit}
 }
 
 // needsOf is the stored needs as the restore-access action shows them.
