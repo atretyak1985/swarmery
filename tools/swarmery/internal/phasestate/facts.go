@@ -123,6 +123,30 @@ type Decision struct {
 	// Href is where a plan decision is taken (its planning turn), "" otherwise.
 	Href  string
 	Since string
+	// Churn is the test-first churn check's own facts, set when this decision
+	// was raised by the churn check (tddcheck.CheckChurn) over a pre-existing
+	// test file; nil for every other decision. headline.go reads it to explain
+	// and back a churn decision without the agent's own English paragraph.
+	Churn *ChurnFacts
+}
+
+// ChurnFacts is one churn-triggered test-first decision's own facts: the file
+// the check flagged, the commit that touched it and — when that commit
+// reached this branch by a merge rather than one of the run's own commits —
+// the merge commit and the change request it landed through, the phase whose
+// work that was (when known), whether the run's OWN commits (after its branch
+// point) ever touch File, and whether File's suite passes at the branch tip
+// right now.
+//
+// OwnCommitsTouch is a pointer on purpose: nil means "not established" and
+// headline.go's rule table never recommends on an unestablished fact — only an
+// explicit false (confirmed untouched) earns the accept recommendation.
+type ChurnFacts struct {
+	File            string
+	FileCommit      string
+	MergeCommit     string
+	RenamedByPhase  string
+	OwnCommitsTouch *bool
 }
 
 // accessMissing reports whether d is an open access-error stop that listed at

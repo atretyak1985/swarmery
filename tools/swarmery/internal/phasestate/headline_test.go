@@ -20,8 +20,8 @@ func churnFixture() Facts {
 		PRURL:         "https://github.com/org/repo/pull/1013",
 		VerifyVerdict: "pass",
 		Decision: &Decision{
-			ID:     "D-9",
-			Source: DecisionSourceStop,
+			ID:       "D-9",
+			Source:   DecisionSourceStop,
 			Question: "Тест перейменувала фаза 2 — зняти позначку?",
 			Options: []Option{
 				{ID: phaserun.TDDOptionRelaunch},
