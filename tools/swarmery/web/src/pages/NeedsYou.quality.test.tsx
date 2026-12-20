@@ -111,8 +111,8 @@ async function renderPage(): Promise<HTMLElement> {
       <NeedsYou />
     </MemoryRouter>,
   );
-  // The count: the loading line also reads "blocked on you".
-  await screen.findByText(/\d+ blocked on you/);
+  // The count: it appears once the queue has loaded (plan 097: «N блокують роботу»).
+  await screen.findByText(/\d+ blocking work/);
   const card = screen.getByTestId('needs-you-detail');
   await waitFor(() => expect(card.dataset.kind).toBe('phase'));
   return card;
