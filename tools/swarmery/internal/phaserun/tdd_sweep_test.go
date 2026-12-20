@@ -252,8 +252,10 @@ func TestTDDSweep_MergedFailHandsOverWithoutAFixRound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TDDSweep: %v", err)
 	}
-	if !slices.Equal(started, []int64{p1}) || len(stub.reqs) != 1 {
-		t.Fatalf("started = %v (checks %d), want the merged phase checked once", started, len(stub.reqs))
+	// Twice: the first failure at the tip is re-checked once before the
+	// hand-over (SC-8, tdd_rerun_test.go).
+	if !slices.Equal(started, []int64{p1}) || len(stub.reqs) != 2 {
+		t.Fatalf("started = %v (checks %d), want the merged phase checked and re-checked once", started, len(stub.reqs))
 	}
 	if v := tddVerdictOf(t, db, p1); v != tddcheck.VerdictFail {
 		t.Fatalf("tdd_verdict = %q, want fail stamped", v)
