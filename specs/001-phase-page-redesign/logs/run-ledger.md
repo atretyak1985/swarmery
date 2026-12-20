@@ -90,3 +90,37 @@ Autopilot answers this run: D-3, D-4, D-5 → `other` (merge origin/main; the ba
 - Guard stop **D-10** (kind guard): protectedChanged = `tools/swarmery/internal/store/migrations/0155_plan_prs.sql`, guard base 37aec7b3. This is base drift, not phase 8's work. 0155 reached main in e86921f4 (#1018, another plan, 2026-12-19T19:40Z). The run was cut from the primary checkout's branch `fix/tdd-allow-recheck` (= 37aec7b3, already squash-merged as #1016; compare main...37aec7b3 is ahead 3, behind 9; local `main` is stale at 84393db0, origin main is f3262e7a). The executor then merged origin/main as its prompt says, which brought in 0155 and the other test changes the churn check lists. Phase 7 had the same cause.
 - Autopilot: D-10 left OPEN. Allowed = `reject` only (`allow-add-to-scope` refused: "only the operator opens a protected path"; no `other`). Reject discards a run that ticked 4/5, and the next run would be cut from the same stale checkout branch, giving the same false positive. No allowed answer fits. Not landed: the branch would carry the 3 foreign commits 22c272d5, e73981ec and 37aec7b3, like PR #1022.
 - Operator: (1) switch the primary checkout to an up-to-date `main` (`git checkout main && git pull`), so later runs are not cut from fix/tdd-allow-recheck; (2) answer D-10: `allow-add-to-scope` keeps the branch (0155 is main's own file), then accept the TDD churn as a base-drift false positive (as for phases 3, 4 and 6) and let review and verify run before `land pr`; or `reject` to relaunch phase 8 on a fresh branch from the updated main. Branch swarm/phase-118092 not deleted (unmerged).
+
+### Run #7 (2026-12-19, autopilot, phases 9–15)
+
+- Live state at start: phases 1–8 complete (8 = 118552, 5/5, [LAND] ticked). Phase 7 branch DELETE → deleted:false (already gone).
+- Phase 9 (118553): POST run → 200, running (session 5886c061), at ~21:56Z.
+- Phase 9 run (session 5886c061) settled 22:26Z: outcome `noop`, 0/7 ticked, runError "adopted after daemon restart; not continued". Its last message: "You've hit your org's monthly spend limit". The diagnosis shows the branch swarm/phase-118553 is 1 commit ahead, and the worktree is still checked out.
+
+### Run #8 (2026-12-20, phase 9 only)
+
+- Phase 9 (118553): this is the one allowed restart after the noop. POST run → 409 `cannot-stack`: the leftover worktree `~/.swarmery/worktrees.noindex/-Volumes-Work-swarmery/phase-118553` (branch swarm/phase-118553) forks at 724b2f2c and does not contain phase 8's current tip c6bc02bb. The phase is marked held. Branch not deleted (unmerged, 1 commit). Nothing landed.
+- Operator: (1) check that the org's monthly spend limit no longer blocks headless runs; (2) save anything worth keeping from that worktree (1 commit ahead), then `git worktree remove` it (and drop or rebase swarm/phase-118553 onto c6bc02bb); (3) re-run phase 9. Also seen, not acted on (another phase): phase 8 (118552) is complete but its landing.state is `none`.
+
+### Run #9 (2026-12-20, phase 9 only)
+
+- Live state at start: phase 8 (118552) complete 5/5. Phase 9 (118553) last run `noop` (runError "adopted after daemon restart; not continued"), 0/7, no decisionHold, no open autopilot decision for phase 9 (the one open decision is the protected-path question about 0155_plan_prs.sql).
+- Phase 9: POST run → 409 `cannot-stack` again, at ~07:00Z. The refusal is the same as in run #8. The leftover worktree `~/.swarmery/worktrees.noindex/-Volumes-Work-swarmery/phase-118553` (local ref swarm/phase-118553 = fbc57ad8) forks at 724b2f2c and lacks the dependency tip c6bc02bb. c6bc02bb is now origin/main, and the primary checkout's local `main` is still stale at 724b2f2c. Not retried through `return`: it would restart on that same stale branch. Removing the worktree or the unmerged branch is the operator's call. The phase is held. Nothing landed, no branch deleted.
+- Operator: save anything worth keeping from fbc57ad8 (1 commit, from the run that hit the org spend limit). Then `git worktree remove` that worktree and drop the branch or rebase it onto c6bc02bb. Fast-forward local `main` to origin (c6bc02bb). Then re-run phase 9.
+
+### Run #10 (2026-12-20, phase 9 only)
+
+- Live state at 07:05Z: same as run #9. Phase 8 (118552) is complete 5/5, with landing `none`. Phase 9 (118553) is still at 0/7, with last run `noop` and no decisionHold. The only open autopilot decision belongs to phase 118092 (0155_plan_prs.sql), not to phase 9.
+- Phase 9: POST run → 409 `cannot-stack` (the third refusal in a row). The leftover worktree `~/.swarmery/worktrees.noindex/-Volumes-Work-swarmery/phase-118553` is still present. Its local ref swarm/phase-118553 = fbc57ad8, forked at 724b2f2c, and it lacks the dependency tip c6bc02bb. The primary checkout's local `main` is still at 724b2f2c, while origin/main is c6bc02bb. Held. Nothing landed and no branch deleted.
+- Operator: as in run #9. Save anything from fbc57ad8, then `git worktree remove` the leftover worktree and drop or rebase swarm/phase-118553. Fast-forward local `main` to origin, then re-run phase 9. Re-running orchestrate before that changes nothing.
+
+### Run #11 (2026-12-20, phase 9 only)
+
+- Pre-flight: primary checkout on `main` at c6bc02bb (origin/main a9a5e5b9 is 1 commit ahead with unrelated #1029). Local ref swarm/phase-118553 now 3428fb11 (operator moved it since run #10). Mockup dir committed on main.
+- Phase 9 (118553): POST run → 200 running (session 2fa1acb2) at ~07:35Z.
+- Run settled 07:46Z at 6/7 (only [LAND] open). TDD `fail` (churn, deleted pre-existing tests); daemon ran 2 automatic TDD fix rounds (they added `**TDD allow:**` rows), still `fail` on PhaseDetailPanel.runs.test.tsx (ingest race) → autopilot decision D-13 (rerun-check | relaunch). Autopilot answer attempted: D-13 → rerun-check; refused 409 already-running (verify in flight), not applied.
+- Review round 1 (08:03Z): FAIL, R1-1 header action buttons keep old ACTION_BASE 11.5px style (spec: min-h-11 px-4 rounded-lg 13px, stop red). Verify 08:07Z: pass. Daemon started the review-fix run itself at ~08:07Z (no orchestrator return sent).
+- Review round 2 (08:16Z): PASS, resolves R1-1. Verify (08:20Z): pass. TDD: still `fail` (churn/deleted PhaseDetailPanel.runs.test.tsx:212), D-13 open (rerun-check | relaunch; accept/tdd-off refused).
+- D-13 left open, no autopilot answer: `wsingest/tdd.go` ParseTDDAllow reads only the FIRST `**TDD allow:**` header line ("first declaration wins"), so doc line 11 (PhaseDetailPanel.runs.test.tsx) is never ingested and rerun-check cannot pass; relaunch would discard work that review R2 and verify accept. Two more pre-existing tests are deleted with no release: PhaseDetailPanel.test.tsx:190 ("the header criteria count follows the loaded doc, not the stale index") and PhasePanel.test.tsx:158 ("keeps the breadcrumb, name and tabs in one band, with the body under it").
+- Phase 9 summary: held on D-13 (TDD), 6/7, run outcome noop (last = review fix run), not landed (landing `ready`, no PR), branch swarm/phase-118553 kept.
+- Operator: merge the two `**TDD allow:**` rows into ONE header line (comma-separated paths, each `path — reason`), decide whether to restore or release PhaseDetailPanel.test.tsx:190 and PhasePanel.test.tsx:158 (add to that same line if released), then answer D-13 `rerun-check`; once TDD passes, land phase 9.

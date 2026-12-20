@@ -1,5 +1,5 @@
 # Phase 4 — The decision card: headline, evidence, pipeline, options with consequences
-Status: Pending
+Status: In progress
 **Covers:** SC-4
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 2, 3 · **Estimate:** L
 **Verify:** normal
@@ -7,6 +7,7 @@ Status: Pending
 **TDD:** on
 **Effort:** medium
 **Quality:** standard — presentation, pixel-level match to the mockup
+**TDD allow:** tools/swarmery/internal/phasestate/headline_test.go — gofmt-only reformat of a file phase 3 merged unformatted (PR #1029 build job gofmt step red on main); no test is added or removed or renamed
 
 ## In plain words
 
@@ -26,6 +27,7 @@ Make the phase-decision detail match `mockup/decision.png` and `mockup/decision-
 - Create `tools/swarmery/web/src/pages/needsYouSnooze.ts` + test — hides an item for one hour in this browser (localStorage, like the reply Dismiss), the list shows it again after.
 - Modify `components/place/DecisionCard.tsx` only if the option card shape belongs there: add `recommended?: boolean` to `DecisionOption` and the card layout; keep its other callers looking as they do now.
 - Modify `NeedsYou.test.tsx`, `NeedsYou.later.test.tsx`, locales.
+- Carry-over (see Notes): modify `tools/swarmery/web/src/pages/NeedsYou.tsx` list rows (phase 2 review findings R1-1, R1-2) and `tools/swarmery/internal/phasestate/headline_test.go` (gofmt only).
 
 ## Implementation Details
 
@@ -53,12 +55,15 @@ Phases 2, 3.
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `npm test -- src/pages/needsYouSnooze.test.ts` fails on it
-- [ ] `npm test -- src/pages/needsYouSnooze.test.ts` passes: a snoozed item is hidden for 60 minutes and back after
-- [ ] `npm test -- src/pages/NeedsYou.test.tsx` passes: the decision card shows the headline as `h1`, the evidence chips, the pipeline, the unblock sentence, the recommended badge on the recommended option preselected, the textarea only for the own answer, the agent text folded
-- [ ] Screenshots `needs-you-decision.png` and `needs-you-decision-own-answer.png` match the mockup's detail pane; remaining differences listed in the Completion Report
-- [ ] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only test files, and `npm test -- src/pages/needsYouSnooze.test.ts` fails on it
+- [x] `npm test -- src/pages/needsYouSnooze.test.ts` passes: a snoozed item is hidden for 60 minutes and back after
+- [x] `npm test -- src/pages/NeedsYou.test.tsx` passes: the decision card shows the headline as `h1`, the evidence chips, the pipeline, the unblock sentence, the recommended badge on the recommended option preselected, the textarea only for the own answer, the agent text folded
+- [x] Screenshots `needs-you-decision.png` and `needs-you-decision-own-answer.png` match the mockup's detail pane; remaining differences listed in the Completion Report
+- [x] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
+- [x] Carry-over R1-1: `npm test -- src/pages/NeedsYou.test.tsx` passes a case where a merge-only row's next action has `enabled: false` — the row's «надіслати гілку й відкрити PR» button is disabled exactly as the card's is, and a land error on the row shows the same conflict sentence the card shows
+- [x] Carry-over R1-2: `npm test -- src/pages/NeedsYou.keys.test.tsx` passes a case with «Можуть зачекати» open over two merged recurring-error findings — j/k never selects a key whose row is not rendered, and `?item=` of a folded finding selects (aria-current) the merged row
+- [x] Carry-over gofmt: `cd tools/swarmery && gofmt -l internal/phasestate/` prints nothing, and the PR's `build` check (gofmt step) is green
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -67,6 +72,14 @@ Phases 2, 3.
 ## Notes
 
 Mockup: `mockup/needs-you.html?opt=2&agentOpen=true`.
+
+### Carry-over from phases 2 and 3 (merged before their review findings were fixed)
+
+Phase 2 (PR #1030) merged with its round-1 review FAIL open; phase 3 (PR #1029) merged with a red `build` check. Fix them here, in their own commit after the red test commit:
+
+- **R1-1** (`tools/swarmery/web/src/pages/NeedsYou.tsx` ~line 1511, the merge-only list row): the row button is disabled only on `busy`; `isQuickLandable` ignores `next.enabled`; there is no LandError → `conflictSentence` mapping. The card does both (`NeedsYou.tsx` ~1003-1007 and ~999-1001). A push-pr row with `next.enabled=false` is clickable and calls `landPhase` while the card's button is disabled. Make the row run the card's exact rule: same enabled check, same error sentence (share the helper, don't copy it).
+- **R1-2** (`NeedsYou.tsx` ~line 1544 and ~1266): the merged recurring-errors row is a non-interactive div keyed `advisor-merged:<rule>`, but the folded findings' `later:` keys stay in `laterKeys`. So j/k and `?item=` select rows that are never rendered or highlighted, and nothing clickable reaches them (with «Можуть зачекати» open and two such findings, `/needs-you?section=later` opens the advisor detail with no aria-current row). Make the merged row the one selectable entry for its folded keys: j/k step over it once, `?item=<folded key>` selects it, and the old item URLs still open it.
+- **gofmt**: `tools/swarmery/internal/phasestate/headline_test.go` fails CI's gofmt step on main (`git ls-files -z '*.go' | xargs -0 gofmt -l` in the swarmery-ci build job). Run `gofmt -w` on that file only. It is whitespace-only, and `**TDD allow:**` above releases it.
 
 ## Guard
 
@@ -83,4 +96,35 @@ stop_if:
   - criterion impossible
 ```
 
+## Decisions
+
+- **D-3** (stop: out-of-scope-change) — Matching the mockup exactly (textarea gated on `own` only) drops the pre-existing ability to attach an optional note to a regular (non-own-answer) pick from the Needs You card, which the phase's own 'what answering does (same API calls as today)' out-of-scope line protects and which the sibling PhaseNextAction/DecisionCard card still supports. → match-mockup-drop-note
+
 ## Completion Report
+
+**What shipped:** the phase-decision detail pane (`PhaseAnswer` in `NeedsYou.tsx`) was rewritten to match `mockup/decision.png` and `mockup/decision-own-answer.png`: eyebrow pill «рішення · D-n» + breadcrumb, `h1` headline (falls back to the decision title), explanation paragraph, mono evidence chips (PR/commit/merge/file/check, a passing check chip green, links open the source), a bordered box with `PhasePipeline` (reused from plan 001 by matching the fetched fleet-wide `epics` against `planExternalId`/`phaseId`) and the unblock sentence, option cards (radio dot, label, green «рекомендовано» pill, consequence text, brand border+tint when picked), the own-answer textarea revealed only for that option, the action row (primary Answer, snooze, open-phase link), and the folded raw-English-explanation box. Added `needsYouSnooze.ts` (localStorage, 1h, modeled on the existing Dismiss mechanism) plus its test. Carried over phases 2/3's open review findings: R1-1 (shared `landPrWork` helper so the merge-only list row runs the same enabled-check and conflict-sentence mapping as the card), R1-2 (`mergedRules`/`laterSelectableKey` so the merged recurring-error row is the one selectable entry for its folded keys, for both j/k and `?item=`), and the `headline_test.go` gofmt-only reformat.
+
+**Commits:**
+- `2cdd887f` — test(swarmery): add failing tests for the decision-card redesign and carry-over R1-1/R1-2 fixes
+- `4fe05a55` — feat(swarmery): redesign the decision card with headline, evidence, pipeline and option cards, plus carry-over R1-1/R1-2/gofmt fixes
+
+**Verification output:**
+- `npm test` (full suite, `--no-file-parallelism` to respect the session's worker budget): Test Files 269 passed (269), Tests 2748 passed (2748), exit 0.
+- `npm run build`: `✓ built in 2.71s`, only pre-existing unrelated warnings (chunk size, `MODULE_LEVEL_DIRECTIVE`, `INEFFECTIVE_DYNAMIC_IMPORT`); `go build` of `swarmery` succeeded.
+- `npm run i18n:check`: all four catalogs (`today-sessions`, `plans`, `insights-system`, `shared`) show 0 Missing for `uk`; compile succeeded.
+- `npx biome lint src` (project's pinned binary): Checked 714 files, 1 warning — pre-existing, unrelated (`src/pages/plans/PhaseRunModal.tsx:91`, a file this phase never touched), exit 0.
+- `cd tools/swarmery && gofmt -l internal/phasestate/`: prints nothing.
+- TDD red/green: with only the test files staged (implementation stashed under a tagged, SHA-captured entry and restored via `git stash apply`), `npx vitest run` on the four changed/added test files showed 10 new tests failing and 49 pre-existing tests still passing, confirming the first commit is red; the full suite is green after the implementation commit.
+- Screenshots: `node scripts/needs-you-shots.mjs` against `VITE_MOCK=1 vite --port 5173` produced all five cards; `needs-you-decision.png` and `needs-you-decision-own-answer.png` were visually compared against the two mockup PNGs (close match: pill/breadcrumb, headline, explanation, evidence chips, pipeline strip with correct statuses, unblock sentence, recommended-badged preselected option with brand highlight, own-answer textarea reveal, action row, folded explanation toggle). `needs-you-merge.png`, `needs-you-question.png` and `needs-you-can-wait-open.png` were also viewed and show no regression from this phase's shared-code changes (list row, merged-row rendering).
+
+**Deviations / remaining differences (screenshot comparison):**
+- The app chrome around the card (list section labels, relative-time words) renders in English in the screenshot rather than the mockup's Ukrainian chrome — the mock/screenshot harness does not force the `uk` locale; this predates this phase and is not something its scope covers.
+- The breadcrumb reads "Phase page redesign › phase 4 › blocked 24m" instead of the mockup's "Phase page redesign › фаза 4 · Runs tab · зупинено 24 хв тому": missing the tab-name segment (no clean source for "which tab" was available on the `NeedsYouPhase` DTO) and using the English words from the same locale gap above.
+- The pipeline's blocked-step meta shows bare "churn" rather than "зупинено · churn" — driven verbatim by `phasePipelineModel`'s pre-existing `tddDetail.reason` pass-through, out of this phase's scope.
+
+**Decisions not in the doc:**
+- Reused the already-fetched fleet-wide `epics` array (passed through `CardContext`) to find the matching `Epic`/`EpicPhase` for `PhasePipeline`, instead of adding a new endpoint or widening the `NeedsYouPhase` DTO — `tools/swarmery/web/src/pages/NeedsYou.tsx:~1600` (`CardContext.epics`).
+- Kept `DecisionCard.tsx`'s `DecisionOption.recommended` as a type-only addition; the new decision-card layout is bespoke (does not render via `DecisionCard`) — `tools/swarmery/web/src/components/place/DecisionCard.tsx`.
+- Re-added the pre-existing `data-testid="handover-cause"` chip into the new eyebrow row, discovered via `NeedsYou.quality.test.tsx` (a file not listed in this doc's Files to Modify) exercising it — `tools/swarmery/web/src/pages/NeedsYou.tsx` (`PhaseAnswer` eyebrow row).
+- `isQuickLandable` was kept id-only (not folding in `next.enabled`), since the acceptance criterion requires the row button to still render, only disabled — the enabled check lives at the render site instead — `tools/swarmery/web/src/pages/NeedsYou.tsx:~1728`.
+- This phase doc carries no `## Forecast` section or `kind: prior` block to mirror, so no `kind: posterior` block was added.
