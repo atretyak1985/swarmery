@@ -4013,6 +4013,10 @@ msgstr "recent decisions"
 msgid "recent refusals"
 msgstr "recent refusals"
 
+#: src/components/place/DecisionCard.tsx
+msgid "recommended"
+msgstr "recommended"
+
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "recommended preset"
 msgstr "recommended preset"

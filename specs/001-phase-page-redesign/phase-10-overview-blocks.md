@@ -1,5 +1,5 @@
 # Phase 10 — Overview tab built block by block
-Status: Pending
+Status: Done
 **Covers:** SC-11
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 9 · **Estimate:** L
 **Verify:** normal
@@ -58,12 +58,12 @@ Phase 9.
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `npm test -- src/pages/plans/overviewModel.test.ts` fails on it
-- [ ] `npm test -- src/pages/plans/overviewModel.test.ts` passes: duration bar 34 min of `>4h` is 14 %, confidence 0.5 gives 5 filled of 10, zones 2 changed of 6
-- [ ] `npm test -- src/pages/plans/PhaseOverviewTab.test.tsx` passes: main-column headings in order «Що робить ця фаза», «Варто перевірити · 1», «Критерії приймання»; aside headings «Прогноз і факт», «Запуски», «Залежності»; nine criterion segments; three group tiles; no embedded PhaseCard
-- [ ] `node scripts/phase-page-shots.mjs --tab overview` matches `mockup/tab-overview.png` block for block; remaining differences listed in the Completion Report
-- [ ] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only test files, and `npm test -- src/pages/plans/overviewModel.test.ts` fails on it
+- [x] `npm test -- src/pages/plans/overviewModel.test.ts` passes: duration bar 34 min of `>4h` is 14 %, confidence 0.5 gives 5 filled of 10, zones 2 changed of 6
+- [x] `npm test -- src/pages/plans/PhaseOverviewTab.test.tsx` passes: main-column headings in order «Що робить ця фаза», «Варто перевірити · 1», «Критерії приймання»; aside headings «Прогноз і факт», «Запуски», «Залежності»; nine criterion segments; three group tiles; no embedded PhaseCard
+- [x] `node scripts/phase-page-shots.mjs --tab overview` matches `mockup/tab-overview.png` block for block; remaining differences listed in the Completion Report
+- [x] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -90,3 +90,17 @@ stop_if:
 ```
 
 ## Completion Report
+
+Shipped in PR #1053 (merged into main as `5f21209`, branch `swarm/phase-118554`). The daemon run left this doc unticked on main; the boxes were ticked on 2026-12-20 from the evidence below, during the plan close-out (branch `claude/project-thread-95s618`).
+
+What shipped: `PhaseOverviewTab.tsx` rebuilt to `mockup/tab-overview.png` — main column «Що робить ця фаза» (plain/technical toggle, SC chips), amber «Варто перевірити · N», «Критерії приймання» (one segment per criterion, three group tiles), «Що зроблено» when the Completion Report is filled; aside «Прогноз і факт», «Запуски», «Залежності». New `overviewModel.ts` (+ test): `durationBar`, `confidenceSegments`, `zoneChips`, `runRole`, `runRows`. The embedded `PhaseCard` is gone.
+
+Commits (PR #1053): `ca984d54` test-only first commit (TDD), `0e37f442` the rebuild, `acf3d85d` restores a test block the test-first check flagged, `898dc0a1` merge of main.
+
+Verification (2026-12-20, `tools/swarmery/web`, after the plan's last phase): `npm test` 273 files / 2809 tests passed; `npm run build` ✓; `npm run i18n:check` 0 missing in all four uk catalogs; `npx biome lint src` no findings. Screenshot: `specs/001-phase-page-redesign/mockup/compare/overview.png`.
+
+Fixed later, in the design gate (phase 15, commit `944b403`): run bars took brand amber for every run (now blue / grey / green by run tone, as the mockup), and «зони · змінено» read only a scored run's areas, so a live run showed 0 of 6 while the Forecast tab showed 2 — both tabs now use `forecastFilesModel.areasTouched`.
+
+Remaining differences: listed in `mockup/compare/README.md` («Overview»).
+
+Blocked calls: none. Decisions not in the doc: none beyond the PR.

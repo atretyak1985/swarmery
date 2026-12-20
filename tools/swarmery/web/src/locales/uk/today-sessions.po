@@ -95,11 +95,22 @@ msgstr "{0, plural, one {# тип} few {# типи} many {# типів} other {#
 msgid "{0, plural, one {# unattributed result} few {# unattributed results} many {# unattributed results} other {# unattributed results}}"
 msgstr "{0, plural, one {# результат без атрибуції} few {# результати без атрибуції} many {# результатів без атрибуції} other {# результату без атрибуції}}"
 
+#. placeholder {0}: checks.reviewFindings
+#: src/pages/NeedsYou.tsx
+msgid "{0, plural, one {the review left # finding open} other {the review left # findings open}}"
+msgstr "{0, plural, one {рев’ю лишило # зауваження} few {рев’ю лишило # зауваження} many {рев’ю лишило # зауважень} other {рев’ю лишило # зауваження}}"
+
 #. placeholder {0}: phase.planTitle
 #. placeholder {1}: String(phase.seq)
 #: src/pages/NeedsYou.tsx
 msgid "{0} › phase {1}"
 msgstr "{0} › фаза {1}"
+
+#. placeholder {0}: String(passed)
+#. placeholder {1}: String(auto)
+#: src/pages/NeedsYou.tsx
+msgid "{0} of {1} automatic criteria passed"
+msgstr "Пройдено {0} з {1} автоматичних критеріїв"
 
 #: src/pages/today/loopModel.ts
 msgid "{advisorFindings, plural, one {{count} Advisor finding} few {{count} Advisor findings} many {{count} Advisor findings} other {{count} Advisor findings}}"
@@ -112,6 +123,10 @@ msgstr "{agents, plural, one {запущено {count} агента} few {зап
 #: src/pages/today/loopModel.ts
 msgid "{askingSessions, plural, one {{count} session asks for you.} few {{count} sessions ask for you.} many {{count} sessions ask for you.} other {{count} sessions ask for you.}}"
 msgstr "{askingSessions, plural, one {{count} сесія кличе вас.} few {{count} сесії кличуть вас.} many {{count} сесій кличуть вас.} other {{count} сесії кличуть вас.}}"
+
+#: src/pages/NeedsYou.tsx
+msgid "{auto, plural, one {The # automatic criterion passed} other {All # automatic criteria passed}}"
+msgstr "{auto, plural, one {Єдиний автоматичний критерій пройдено} few {Усі # автоматичні критерії пройдені} many {Усі # автоматичних критеріїв пройдені} other {Усі # автоматичного критерію пройдені}}"
 
 #: src/pages/Overview.tsx
 msgid "{autoPct}% of requests · no stop"
@@ -130,12 +145,12 @@ msgid "{base} · timeout"
 msgstr "{base} · тайм-аут"
 
 #: src/pages/NeedsYou.tsx
-msgid "{blockedCount} blocked on you · {laterCount} can wait · oldest first"
-msgstr "{blockedCount} чекає на вас · {laterCount} може зачекати · від найстарших"
+msgid "{blockedCount} blocking work"
+msgstr "{blockedCount} блокують роботу"
 
 #: src/pages/NeedsYou.tsx
-msgid "{blockedCount} blocked on you · oldest first"
-msgstr "{blockedCount} чекає на вас · від найстарших"
+msgid "{blockedCount} blocking work · {laterCount} can wait"
+msgstr "{blockedCount} блокують роботу · {laterCount} можуть зачекати"
 
 #: src/pages/today/loopModel.ts
 msgid "{classifierCalls, plural, one {The classifier labelled {count} session —} few {The classifier labelled {count} sessions —} many {The classifier labelled {count} sessions —} other {The classifier labelled {count} sessions —}}"
@@ -160,6 +175,10 @@ msgstr "{count, plural, one {один агент простоює, доки ви
 #: src/pages/Sessions.tsx
 msgid "{countLine} · {needCount} need you"
 msgstr "{countLine} · {needCount} чекають на вас"
+
+#: src/pages/NeedsYou.tsx
+msgid "{criteria}, {review}."
+msgstr "{criteria}, {review}."
 
 #: src/pages/detail/CallTree.tsx
 msgid "{errorCount} err"
@@ -460,6 +479,10 @@ msgstr "додати правило"
 msgid "added"
 msgstr "додано"
 
+#: src/pages/needsYouListModel.ts
+msgid "advisor noticed"
+msgstr "радник помітив"
+
 #: src/pages/today/feedModel.ts
 msgid "Advisor noticed: {title}"
 msgstr "Радник помітив: {title}"
@@ -724,8 +747,12 @@ msgid "calls"
 msgstr "виклики"
 
 #: src/pages/NeedsYou.tsx
-msgid "Can wait · nothing here blocks a session"
-msgstr "Може зачекати · тут нічого не блокує сесію"
+msgid "can be undone"
+msgstr "можна скасувати"
+
+#: src/pages/NeedsYou.tsx
+msgid "Can wait"
+msgstr "Можуть зачекати"
 
 #: src/pages/Approvals.tsx
 msgid "cancel"
@@ -771,6 +798,10 @@ msgstr "CLAUDE.md"
 msgid "CLAUDE.md files, MCP tools and skill descriptions are sized from disk at ~4 bytes per token; “other parts” are the measured first request minus them (system prompt, built-in tools, agent list)."
 msgstr "Файли CLAUDE.md, інструменти MCP та описи скілів оцінено з диска з розрахунку ~4 байти на токен; «решта» — це виміряний перший запит мінус вони (системний промпт, вбудовані інструменти, список агентів)."
 
+#: src/pages/needsYouListModel.ts
+msgid "cleanup"
+msgstr "прибирання"
+
 #: src/pages/detail/SessionPane.tsx
 msgid "click to rename"
 msgstr "клацніть, щоб перейменувати"
@@ -785,8 +816,8 @@ msgid "Close {name}"
 msgstr "Закрити {name}"
 
 #: src/pages/NeedsYou.tsx
-msgid "Closed by the agent · 7 d · undo any"
-msgstr "Закрито агентом · 7 дн · будь-яке можна скасувати"
+msgid "Closed by the agent"
+msgstr "Закрито агентом"
 
 #: src/pages/detail/LiveActivity.tsx
 msgid "Cogitating"
@@ -920,6 +951,7 @@ msgid "dashboard"
 msgstr "дашборд"
 
 #: src/pages/NeedsYou.tsx
+#: src/pages/needsYouListModel.ts
 msgid "decision"
 msgstr "рішення"
 
@@ -952,6 +984,10 @@ msgstr "відхилити"
 #: src/pages/Approvals.tsx
 msgid "deny reason"
 msgstr "причина відмови"
+
+#: src/pages/needsYouListModel.ts
+msgid "deploy"
+msgstr "деплой"
 
 #: src/pages/NeedsYou.tsx
 msgid "destructive: asks every time, no always-allow"
@@ -1137,6 +1173,10 @@ msgstr "не вдалося завантажити передачу"
 msgid "failed: {msg}"
 msgstr "збій: {msg}"
 
+#: src/pages/needsYouListModel.ts
+msgid "failure"
+msgstr "збій"
+
 #: src/pages/code/FilePane.tsx
 msgid "File"
 msgstr "Файл"
@@ -1309,6 +1349,10 @@ msgid "Ionizing"
 msgstr "Іонізує"
 
 #: src/pages/NeedsYou.tsx
+msgid "j/k select · 1–3 option · ⏎ answer"
+msgstr "j/k вибір · 1–3 варіант · ⏎ відповісти"
+
+#: src/pages/NeedsYou.tsx
 msgid "janitor journal →"
 msgstr "журнал прибирання →"
 
@@ -1437,6 +1481,10 @@ msgstr "інструменти MCP"
 #: src/pages/today/loopModel.ts
 msgid "Measure"
 msgstr "Вимір"
+
+#: src/pages/needsYouListModel.ts
+msgid "merge"
+msgstr "злиття"
 
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "Message"
@@ -1619,6 +1667,10 @@ msgstr "рекомендацій ще немає — «Згенерувати і
 msgid "no requests yet"
 msgstr "запитів ще немає"
 
+#: src/pages/NeedsYou.tsx
+msgid "no review yet"
+msgstr "рев’ю ще не було"
+
 #: src/pages/Approvals.tsx
 msgid "no rules — matching requests auto-approve with <0>via rule</0> and stay in History for audit"
 msgstr "правил немає — відповідні запити автопогоджуються з позначкою <0>через правило</0> і лишаються в Історії для аудиту"
@@ -1712,6 +1764,10 @@ msgstr "Поки нічого не сталося. Сесії, запуски п
 msgid "Nothing has finished yet."
 msgstr "Ще нічого не завершено."
 
+#: src/pages/NeedsYou.tsx
+msgid "nothing here blocks work"
+msgstr "нічого не блокують"
+
 #: src/pages/Sessions.tsx
 msgid "Nothing here. Dispatch a task with + new, or widen the project scope."
 msgstr "Тут порожньо. Запустіть завдання через + new або розширте вибір проєкту."
@@ -1797,6 +1853,10 @@ msgstr "лише підключені"
 msgid "Only checks a person makes are left: make them, then tick each one on the phase's Criteria tab."
 msgstr "Лишилися тільки перевірки, які робить людина: виконайте їх, а тоді позначте кожну на вкладці «Критерії» фази."
 
+#: src/pages/NeedsYou.tsx
+msgid "Only the merge is left"
+msgstr "Лишилося тільки злиття"
+
 #: src/pages/Overview.tsx
 msgid "open {laneName}"
 msgstr "відкрити {laneName}"
@@ -1848,6 +1908,10 @@ msgstr "відкрити сесію →"
 msgid "Open the handoff brief and its resume command"
 msgstr "Відкрити бриф передачі та його команду продовження"
 
+#: src/pages/NeedsYou.tsx
+msgid "open the session and answer →"
+msgstr "відкрити сесію й відповісти →"
+
 #: src/pages/projects/FirstRequestCard.tsx
 msgid "other parts"
 msgstr "решта"
@@ -1898,6 +1962,10 @@ msgstr "В очікуванні"
 msgid "Percolating"
 msgstr "Настоює"
 
+#: src/pages/needsYouListModel.ts
+msgid "permission"
+msgstr "дозвіл"
+
 #: src/pages/detail/Timeline.tsx
 msgid "Permission"
 msgstr "Дозвіл"
@@ -1905,6 +1973,10 @@ msgstr "Дозвіл"
 #: src/pages/NeedsYou.tsx
 msgid "Permissions, questions, guard stops and manual checks land here the moment a session or phase stops for you."
 msgstr "Дозволи, запитання, зупинки guard і ручні перевірки з'являються тут, щойно сесія чи фаза зупиняється на вас."
+
+#: src/pages/needsYouListModel.ts
+msgid "phase"
+msgstr "фаза"
 
 #. placeholder {0}: String(phase.seq)
 #: src/pages/NeedsYou.tsx
@@ -2091,6 +2163,11 @@ msgstr "Якість"
 msgid "quality level · test suites · hand-overs"
 msgstr "рівень якості · набори тестів · передачі"
 
+#: src/pages/NeedsYou.tsx
+#: src/pages/needsYouListModel.ts
+msgid "question"
+msgstr "питання"
+
 #: src/pages/detail/CommandInput.tsx
 msgid "Queue"
 msgstr "У чергу"
@@ -2198,6 +2275,7 @@ msgstr "Повторювані помилки інструментів"
 
 #: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
+#: src/pages/needsYouListModel.ts
 msgid "reply"
 msgstr "відповідь"
 
@@ -2244,6 +2322,11 @@ msgstr "Переглянути в «Потребує вас» →"
 #: src/pages/today/loopModel.ts
 msgid "Review in Needs you."
 msgstr "Перегляньте в «Потребує вас»."
+
+#. placeholder {0}: checks.reviewVerdict
+#: src/pages/NeedsYou.tsx
+msgid "review: {0}"
+msgstr "рев’ю: {0}"
 
 #: src/pages/NeedsYou.tsx
 msgid "Revise the plan"
@@ -2355,6 +2438,10 @@ msgstr "надіслано"
 #: src/pages/detail/SessionPane.tsx
 msgid "session"
 msgstr "сесія"
+
+#: src/pages/NeedsYou.tsx
+msgid "session «{name}»"
+msgstr "сесія «{name}»"
 
 #: src/pages/Overview.tsx
 msgid "session #{sessionId}"
@@ -2513,6 +2600,10 @@ msgstr "джерело: {source}"
 #: src/pages/today/SpendWeek.tsx
 msgid "Spend · 7 days"
 msgstr "Витрати · 7 днів"
+
+#: src/pages/needsYouListModel.ts
+msgid "stalled"
+msgstr "застрягла"
 
 #: src/pages/NeedsYou.tsx
 msgid "stalls {stallPlan} · Phase {stallSeq}: {stallName}"
@@ -2689,6 +2780,14 @@ msgstr "Відповідь розблокує фазу {0}; після її зл
 msgid "The answer unblocks phase {0}."
 msgstr "Відповідь розблокує фазу {0}."
 
+#: src/pages/NeedsYou.tsx
+msgid "The branch is not pushed yet, so there is no PR."
+msgstr "Гілку ще не надіслано, тому PR немає."
+
+#: src/pages/NeedsYou.tsx
+msgid "The branch is pushed, but its PR is not open yet."
+msgstr "Гілку надіслано, але PR ще не відкрито."
+
 #: src/pages/detail/HandoffCard.tsx
 msgid "The daemon wrote a brief for a fresh session."
 msgstr "Демон написав бриф для нової сесії."
@@ -2730,6 +2829,10 @@ msgid "The prompt cache expired during the pause before this turn, so it re-wrot
 msgstr "Під час паузи перед цим ходом кеш промптів сплив, тож хід перезаписав увесь контекст замість прочитати його з кешу."
 
 #: src/pages/NeedsYou.tsx
+msgid "the review found nothing"
+msgstr "рев’ю без зауважень"
+
+#: src/pages/NeedsYou.tsx
 msgid "The review says the phase doc itself is wrong — a rerun of the same doc cannot fix it. Revise the plan, or answer the decision as it stands."
 msgstr "Рев'ю каже, що помилка в самому документі фази — повторний запуск того самого документа цього не виправить. Перегляньте план або дайте відповідь на рішення як є."
 
@@ -2767,6 +2870,14 @@ msgstr "Хребет дня · сьогодні"
 #: src/pages/ProjectSettings.tsx
 msgid "the swarmery plugin is not enabled for this project"
 msgstr "плагін swarmery не увімкнено для цього проєкту"
+
+#: src/pages/NeedsYou.tsx
+msgid "The work is done, {review}."
+msgstr "Роботу зроблено, {review}."
+
+#: src/pages/NeedsYou.tsx
+msgid "The work is ready — only the merge is left"
+msgstr "Робота готова, лишилося тільки злиття"
 
 #: src/pages/NeedsYou.tsx
 msgid "There is nothing to do yet: the phase's next step waits."

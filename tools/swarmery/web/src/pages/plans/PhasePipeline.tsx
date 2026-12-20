@@ -65,6 +65,7 @@ export function PhasePipeline({
   onTab,
   tabHref,
   note,
+  bare = false,
 }: {
   phase: EpicPhase;
   /** null while `/state` has not loaded yet — a skeleton stands in for the steps. */
@@ -74,11 +75,24 @@ export function PhasePipeline({
   tabHref?: ((tab: PhaseTab) => string) | undefined;
   /** The card's right-hand note — spent, runs, forecast band (D-16). */
   note?: string | undefined;
+  /** The steps alone, without the titled card: a host that draws its own box
+   *  (the «Потребує вас» decision card, plan 097). */
+  bare?: boolean;
 }): JSX.Element {
   const { t } = useLingui();
+  const frame = (children: JSX.Element, right?: string): JSX.Element =>
+    bare ? (
+      children
+    ) : (
+      <PhaseSection
+        title={<SectionLabel>{t`Phase pipeline`}</SectionLabel>}
+        right={right !== undefined && right !== '' ? <MonoNote>{right}</MonoNote> : undefined}
+      >
+        {children}
+      </PhaseSection>
+    );
   if (state === null) {
-    return (
-      <PhaseSection title={<SectionLabel>{t`Phase pipeline`}</SectionLabel>}>
+    return frame(
         <div aria-label={t`phase pipeline`} className="grid grid-cols-6 gap-1.5">
           {SKELETON_STEPS.map((i) => (
             <div key={i} className={STEP_CLASS} data-status="off">
@@ -87,16 +101,11 @@ export function PhasePipeline({
               <span className="block h-[11px] w-1/2 animate-pulse rounded-sm bg-line" aria-hidden="true" />
             </div>
           ))}
-        </div>
-      </PhaseSection>
+        </div>,
     );
   }
   const steps = phasePipeline(phase, state);
-  return (
-    <PhaseSection
-      title={<SectionLabel>{t`Phase pipeline`}</SectionLabel>}
-      right={note !== undefined && note !== '' ? <MonoNote>{note}</MonoNote> : undefined}
-    >
+  return frame(
       <div aria-label={t`phase pipeline`} className="grid grid-cols-6 gap-1.5">
       {steps.map((step) => {
         const body = (
@@ -143,7 +152,7 @@ export function PhasePipeline({
           </button>
         );
       })}
-      </div>
-    </PhaseSection>
+      </div>,
+    note,
   );
 }

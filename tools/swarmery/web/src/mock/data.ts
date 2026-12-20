@@ -1414,6 +1414,31 @@ function buildDetails(): Map<number, SessionDetail> {
             : { command: 'git status --short' },
       },
     ];
+    if (session.sessionUuid === 'mock-run-specs-c') {
+      // The live phase run (plan 001 phase 12 fixture): a steady stream of
+      // tool calls since it started, so the Runs tab's activity histogram has
+      // a shape to draw — counts per 2-minute bucket, oldest first.
+      const perBucket = [2, 3, 5, 2, 5, 7, 4, 6, 3, 6, 5, 7, 5];
+      const start = new Date(session.startedAt).getTime();
+      perBucket.forEach((count, bucket) => {
+        for (let k = 0; k < count; k += 1) {
+          events.push({
+            id: (eventId += 1),
+            turnId: t2.id,
+            ts: new Date(start + bucket * 2 * MIN + Math.round(((k + 0.5) / count) * 2 * MIN * 0.9)).toISOString(),
+            type: 'tool_call',
+            toolName: k % 2 === 0 ? 'Edit' : 'Bash',
+            parentEventId: null,
+            status: 'ok',
+            durationMs: 900,
+            payload: {},
+          });
+        }
+      });
+      t2.text =
+        // i18n-ignore — demo fixture (VITE_MOCK): the agent's last message
+        'Output reads well. Small tweak: an already-migrated entry should say where it went. Then the API alias lookup.';
+    }
     details.set(session.id, simpleDetail(session, events, [t1, t2]));
   }
   return details;
@@ -1800,21 +1825,37 @@ function mockPhaseBlocker(siblings: EpicPhase[], phase: EpicPhase): PhaseStateBl
  *  forecast's own number) carries real rows; every other phase stays
  *  "never measured" the same as before this harness touched the mock. */
 const mockPhaseFiles: Record<string, PhaseFiles> = {
+  // The mockup's own split (plan 001 phase 13): four files changed so far,
+  // three of them planned and one outside the plan; four planned untouched.
   '7012:13': {
     files: [
-      { path: 'internal/wsingest/specs.go', added: 42, removed: 6 },
-      { path: 'internal/planstate/renumber.go', added: 118, removed: 0 },
-      { path: 'internal/planstate/mirror.go', added: 64, removed: 3 },
-      { path: 'internal/api/epics.go', added: 21, removed: 2 },
-      { path: 'web/src/pages/plans/PhaseDocTab.tsx', added: 18, removed: 4 },
-      { path: 'web/src/mock/data.ts', added: 140, removed: 2 },
-      { path: 'specs/044-spec-driven-planning/README.md', added: 9, removed: 1 },
+      { path: 'internal/wsingest/specs.go', added: 212, removed: 0 },
+      { path: 'internal/planstate/renumber.go', added: 148, removed: 0 },
+      { path: 'internal/planstate/mirror.go', added: 18, removed: 0 },
+      { path: 'internal/planhome/number.go', added: 96, removed: 3 },
     ],
-    measuredAt: iso(20 * MIN),
-    live: false,
+    measuredAt: iso(1 * MIN),
+    live: true,
     reason: '',
   },
 };
+
+// The size-XL forecast the mockup plan's finished phases 11 and 12 carried, so
+// phase 13's «Схожі фази раніше» card has its comparison (plan 001 phase 13).
+const mockXlForecast = (writtenAt: string): PhaseForecast => ({
+  kind: 'prior',
+  writtenAt,
+  areas: ['internal/planstate'],
+  files: [],
+  sizeBand: 'XL',
+  durationBand: '>4h',
+  outcome: 'done',
+  risks: [],
+  confidence: 0.5,
+  postHoc: false,
+  postHocReason: '',
+  docHash: 'a1b2c3d4',
+});
 
 // fusion phase 10: one demo epic for project 3 (swarmery) with a diamond
 // dependency shape (1 → 2,3 → 4) so the phase timeline + rollup render offline.
@@ -2252,24 +2293,30 @@ const mockEpics: Epic[] = [
     spec: null,
     planRun: null,
     phases: [
-      mockEpicPhase(11, 11, 'Інвентаризація застарілих планів', [], 3, 3, {
-        runState: 'done',
-        runSessionUuid: 'mock-run-specs-inv',
-        runStartedAt: iso(24 * 60 * MIN),
-        runEndedAt: iso(24 * 60 * MIN - 18 * MIN),
-        runOutcome: 'completed',
-        runCheckboxesBefore: 0,
-        landing: mockLanding({ state: 'merged', landedAt: iso(23 * 60 * MIN) }),
-      }),
-      mockEpicPhase(12, 12, 'Міграція найсвіжішого плану', [11], 5, 5, {
-        runState: 'done',
-        runSessionUuid: 'mock-run-specs-mig',
-        runStartedAt: iso(20 * 60 * MIN),
-        runEndedAt: iso(20 * 60 * MIN - 30 * MIN),
-        runOutcome: 'completed',
-        runCheckboxesBefore: 0,
-        landing: mockLanding({ state: 'merged', landedAt: iso(19 * 60 * MIN) }),
-      }),
+      {
+        ...mockEpicPhase(11, 11, 'Інвентаризація застарілих планів', [], 3, 3, {
+          runState: 'done',
+          runSessionUuid: 'mock-run-specs-inv',
+          runStartedAt: iso(26 * 60 * MIN),
+          runEndedAt: iso(26 * 60 * MIN - 130 * MIN),
+          runOutcome: 'completed',
+          runCheckboxesBefore: 0,
+          landing: mockLanding({ state: 'merged', landedAt: iso(23 * 60 * MIN) }),
+        }),
+        forecasts: [mockXlForecast(iso(27 * 60 * MIN))],
+      },
+      {
+        ...mockEpicPhase(12, 12, 'Міграція найсвіжішого плану', [11], 5, 5, {
+          runState: 'done',
+          runSessionUuid: 'mock-run-specs-mig',
+          runStartedAt: iso(22 * 60 * MIN),
+          runEndedAt: iso(22 * 60 * MIN - 220 * MIN),
+          runOutcome: 'completed',
+          runCheckboxesBefore: 0,
+          landing: mockLanding({ state: 'merged', landedAt: iso(18 * 60 * MIN) }),
+        }),
+        forecasts: [mockXlForecast(iso(23 * 60 * MIN))],
+      },
       {
         ...mockEpicPhase(13, 13, 'Перенесення планів у specs/', [11, 12], 5, 9, {
           runState: 'running',
@@ -2277,7 +2324,12 @@ const mockEpics: Epic[] = [
           runStartedAt: iso(25 * MIN),
           runOutcome: 'partial',
           runCheckboxesBefore: 0,
+          // Test-first on, its red commit written by the first run — what the
+          // mockup's «#1 тести спершу» row and the pipeline's step read.
+          tddMode: 'on',
+          tddVerdict: 'pass',
         }),
+        testWriter: { state: 'done', commit: '9d863e6', reason: '' },
         forecasts: [
           {
             kind: 'prior',
@@ -3807,7 +3859,14 @@ export const mockApi = {
       return {
         path,
         content:
-          '# Phase 13 — Перенесення планів у specs/\n\n## Acceptance criteria\n\n' +
+          '# Phase 13 — Перенесення планів у specs/\nStatus: In progress\n**Covers:** SC-15, SC-16\n' +
+          '**Repo:** `swarmery` · **Branch:** `swarm/phase-13` · **Depends on:** 11, 12 · **Estimate:** XL\n\n' +
+          '## Goal\n\nКоманда `swarmery migrate-plans --dry-run|--apply` (пакет `internal/planmigrate`), таблиця `task_aliases` ' +
+          'з розв\'язанням старих id в API та адресах, і демон, який стартує без кореня workspace.\n\n' +
+          '## Decisions\n\n- Номер плану дається за датою старту, у порядку старих тек.\n' +
+          '- План з активним запуском пропускається, його переносять пізніше тією ж командою.\n' +
+          '- Стара тека лишається з суфіксом `.migrated`, доки оператор не прибере її сам.\n\n' +
+          '## Acceptance Criteria\n\n' +
           '- [x] застарілі плани проінвентаризовано і пронумеровано\n' +
           '- [x] найсвіжіший план перенесено в `specs/NNN-<slug>/`\n' +
           '- [x] `README.md` несе рядок `**Started:** … · **Status:** active`\n' +
@@ -3816,7 +3875,10 @@ export const mockApi = {
           '- [ ] `go test ./internal/planstate/...` green — `TestRenumber_SkipsTakenNumbers` red\n' +
           '- [ ] `npm run build` green — `docOutline.test.ts` red on the moved path\n' +
           '- [ ] [MANUAL] оператор звіряє перенесений план з оригіналом на диску\n' +
-          '- [ ] [LAND] phase PR merged into main\n',
+          '- [ ] [LAND] phase PR merged into main\n\n' +
+          '## Copy-paste Agent Prompt\n\n```\n' +
+          Array.from({ length: 64 }, (_, i) => `step ${String(i + 1)}`).join('\n') +
+          '\n```\n\n## Completion Report\n',
       };
     }
     // Complete plan (7011): docs exercise the plan rail's Summary tab

@@ -1,5 +1,5 @@
 # Phase 1 — Phase pipeline strip
-Status: In progress
+Status: Done
 **Covers:** SC-1
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** — · **Estimate:** M
 **Verify:** normal

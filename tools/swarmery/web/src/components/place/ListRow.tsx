@@ -26,6 +26,9 @@ export interface ListRowProps {
   /** `alarm` is red and bold (a phase an open decision holds, a failed
    *  session); `merge` is blue (a phase only waiting on push + PR). */
   kickerTone?: 'default' | 'alarm' | 'merge';
+  /** Needs you's blocking rows (plan 097 mockup): the kicker drawn as a small
+   *  outlined pill in its tone, and the title at 13.5px. */
+  kickerPill?: boolean;
   title: string;
   /** Project, or "plan run": grey mono text, never a pill. */
   tag?: string | undefined;
@@ -63,6 +66,7 @@ export function ListRow({
   glyph,
   kicker,
   kickerTone = 'default',
+  kickerPill = false,
   title,
   tag,
   flag,
@@ -85,19 +89,33 @@ export function ListRow({
     <>
       {glyph !== undefined && <span className="mt-px">{glyph}</span>}
       <span className="block min-w-0">
-        {kicker !== undefined && (
-          <span
-            data-testid="row-kicker"
-            className={`mb-[3px] block truncate font-mono text-[10.5px] ${
-              kickerTone === 'alarm' ? 'font-bold text-red' : kickerTone === 'merge' ? 'text-blue' : 'text-ink-faint'
-            }`}
-          >
-            {kicker}
-          </span>
-        )}
+        {kicker !== undefined &&
+          (kickerPill ? (
+            <span
+              data-testid="row-kicker"
+              className={`mb-[5px] inline-block max-w-full truncate rounded-[3px] border px-[5px] py-px font-mono text-[10px] leading-[normal] ${
+                kickerTone === 'alarm'
+                  ? 'border-red text-red'
+                  : kickerTone === 'merge'
+                    ? 'border-blue text-blue'
+                    : 'border-brand text-brand'
+              }`}
+            >
+              {kicker}
+            </span>
+          ) : (
+            <span
+              data-testid="row-kicker"
+              className={`mb-[3px] block truncate font-mono text-[10.5px] ${
+                kickerTone === 'alarm' ? 'font-bold text-red' : kickerTone === 'merge' ? 'text-blue' : 'text-ink-faint'
+              }`}
+            >
+              {kicker}
+            </span>
+          ))}
         <span className="flex min-w-0 items-baseline gap-1.5">
           <span
-            className={`min-w-0 truncate text-[13px] font-medium ${untitled ? 'text-ink-faint italic' : 'text-ink'}`}
+            className={`min-w-0 truncate ${kickerPill ? 'text-[13.5px]' : 'text-[13px]'} font-medium ${untitled ? 'text-ink-faint italic' : 'text-ink'}`}
           >
             {title}
           </span>

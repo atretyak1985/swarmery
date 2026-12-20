@@ -27,6 +27,7 @@ export function ListGroup({
   open = true,
   onToggle,
   hideHead = false,
+  note,
   children,
 }: {
   label: string;
@@ -37,6 +38,8 @@ export function ListGroup({
   onToggle?: () => void;
   /** Under a list tab: the rows alone. */
   hideHead?: boolean;
+  /** A quiet mono note on the head's right edge (`нічого не блокують`). */
+  note?: string;
   children?: ReactNode;
 }): JSX.Element {
   const header = (
@@ -46,6 +49,11 @@ export function ListGroup({
       </span>
       <span className={`font-mono text-[10px] tracking-[0.12em] uppercase ${LABEL_TONE[tone]}`}>{label}</span>
       <span className="font-mono text-[10px] text-ink-faint">{count}</span>
+      {note !== undefined && (
+        <span data-testid="group-note" className="ml-auto truncate pl-2 font-mono text-[10px] text-ink-faint">
+          {note}
+        </span>
+      )}
     </>
   );
   const pad = onToggle === undefined ? 'pt-[10px] pb-1' : open ? 'pt-3 pb-1' : 'py-[7px]';

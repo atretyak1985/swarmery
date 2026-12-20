@@ -1,5 +1,5 @@
 # Phase 8 — The daemon answers unambiguous decisions and ends a spent budget in one item
-Status: Pending
+Status: In progress
 **Covers:** SC-9
 **Depends on decisions:** D-2
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 7 · **Estimate:** L
@@ -61,15 +61,15 @@ Phase 7 (same file; the rerun happens before a decision exists, so this pass see
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only `autoanswer_test.go`, and `cd tools/swarmery && go test ./internal/phaserun -run 'TestDaemonAnswerFor|TestAutopilotAnswerPass'` fails on it
-- [ ] `go test ./internal/phaserun -run TestDaemonAnswerFor` passes a table: a fixable TDD decision → `rerun-check`; a TDD `error` decision → `rerun-check`; a review decision → `repeat`; a history TDD decision (no `rerun-check` offered) → none; a guard decision, a doc-conflict and a stop → none; for every case the returned option, when any, is allowed by `AutopilotMayAnswer`
-- [ ] `go test ./internal/phaserun -run TestAutopilotAnswerPass/answers` passes: an autopilot-on plan with no orchestrated run and one open fixable TDD decision ends with that decision decided `re-run the test-first check`, its doc `D-n` line containing `autopilot: daemon:`, 1 autopilot answer row, and a recheck started
-- [ ] `go test ./internal/phaserun -run TestAutopilotAnswerPass/off` passes: the same with autopilot off leaves the decision undecided and records 0 answers
-- [ ] `go test ./internal/phaserun -run TestAutopilotAnswerPass/budget` passes: a phase with 3 recorded autopilot answers gets no 4th; its open decision's question starts `Autopilot spent its 3 answers on this phase — ` exactly once after two passes; no other decision is opened for the phase
-- [ ] `go test ./internal/phaserun -run TestAutopilotAnswerPass/race` passes: a decision decided between selection and answer is left as decided with 0 autopilot answer rows added and the admitted start aborted
-- [ ] `grep -n "AutopilotAnswerPass" tools/swarmery/cmd/swarmery/main.go` shows the call in the sweep ticker block
-- [ ] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./internal/store/... ./internal/api/... ./cmd/swarmery/...` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only `autoanswer_test.go`, and `cd tools/swarmery && go test ./internal/phaserun -run 'TestDaemonAnswerFor|TestAutopilotAnswerPass'` fails on it
+- [x] `go test ./internal/phaserun -run TestDaemonAnswerFor` passes a table: a fixable TDD decision → `rerun-check`; a TDD `error` decision → `rerun-check`; a review decision → `repeat`; a history TDD decision (no `rerun-check` offered) → none; a guard decision, a doc-conflict and a stop → none; for every case the returned option, when any, is allowed by `AutopilotMayAnswer`
+- [x] `go test ./internal/phaserun -run TestAutopilotAnswerPass/answers` passes: an autopilot-on plan with no orchestrated run and one open fixable TDD decision ends with that decision decided `re-run the test-first check`, its doc `D-n` line containing `autopilot: daemon:`, 1 autopilot answer row, and a recheck started
+- [x] `go test ./internal/phaserun -run TestAutopilotAnswerPass/off` passes: the same with autopilot off leaves the decision undecided and records 0 answers
+- [x] `go test ./internal/phaserun -run TestAutopilotAnswerPass/budget` passes: a phase with 3 recorded autopilot answers gets no 4th; its open decision's question starts `Autopilot spent its 3 answers on this phase — ` exactly once after two passes; no other decision is opened for the phase
+- [x] `go test ./internal/phaserun -run TestAutopilotAnswerPass/race` passes: a decision decided between selection and answer is left as decided with 0 autopilot answer rows added and the admitted start aborted
+- [x] `grep -n "AutopilotAnswerPass" tools/swarmery/cmd/swarmery/main.go` shows the call in the sweep ticker block
+- [x] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./internal/store/... ./internal/api/... ./cmd/swarmery/...` exit 0
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -97,6 +97,48 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: AutopilotMayAnswer
+    evidence: tools/swarmery/internal/phaserun/autopilot.go:167
+  - id: AutopilotViewOf
+    evidence: tools/swarmery/internal/phaserun/autopilot.go:115
+  - id: AdmitTDDRecheck
+    evidence: tools/swarmery/internal/phaserun/tdd_rounds.go:677
+  - id: AdmitRepeatReviewAbortable
+    evidence: tools/swarmery/internal/phaserun/review_rounds.go:179
+  - id: AnswerTDDDecision
+    evidence: tools/swarmery/internal/phaserun/tdd_rounds.go:506
+  - id: AnswerReviewDecision
+    evidence: tools/swarmery/internal/phaserun/review_rounds.go:244
+  - id: tasks.archived_at
+    evidence: tools/swarmery/internal/api/epic_lifecycle.go:267
+  - id: planRunActive excludes orchestrate
+    evidence: tools/swarmery/internal/phaserun/service.go:2588
+drift: []
+checked_callers:
+  - tools/swarmery/internal/phaserun/tdd_rounds.go:296
+  - tools/swarmery/internal/phaserun/tdd_rounds.go:315
+  - tools/swarmery/internal/phaserun/review_rounds.go:73
+  - tools/swarmery/internal/phaserun/review_rounds.go:125
+  - tools/swarmery/internal/api/autopilot.go:249
+  - tools/swarmery/internal/api/autopilot.go:253
+  - tools/swarmery/internal/api/phase_decision_answer.go:300
+  - tools/swarmery/internal/phaserun/service.go:1697
+  - tools/swarmery/cmd/swarmery/main.go:3406
+source: daemon
+written_at: "2026-12-20T18:29:02Z"
+```
+
 ## Forecast
 
 ```yaml
@@ -111,4 +153,49 @@ risks: ["the HTTP answer path does doc writes the service-level Answer functions
 confidence: 0.5
 ```
 
+```yaml
+kind: posterior
+written_at: 2026-12-20T18:20:00Z
+areas: [tools/swarmery/internal/phaserun, tools/swarmery/internal/store, tools/swarmery/cmd/swarmery]
+files: [tools/swarmery/internal/phaserun/autoanswer.go, tools/swarmery/internal/phaserun/autoanswer_test.go, tools/swarmery/internal/phaserun/tdd_rounds.go, tools/swarmery/internal/phaserun/review_rounds.go, tools/swarmery/internal/phaserun/service.go, tools/swarmery/internal/store/decisions.go, tools/swarmery/internal/store/autopilot.go, tools/swarmery/cmd/swarmery/main.go]
+size_band: M
+duration_band: 1h-4h
+outcome: done
+risks: ["both hand-over sites (handOverTDD, raiseReviewDecision) run while the phase's slot is held, so a pass spawned there is refused by admission; it has to fire when the slot holder's flow ends (runAndHandle's tail, AdmitTDDRecheck's and AdmitRepeatReviewAbortable's start), or it only ever answers on the 10-minute tick", "the first commit's tests are frozen afterwards, so they must be written against the final API and proven green before they are committed alone", "an answer racing the run's own tail (a queued test-first re-check or fix round) for the phase slot; firing after the tail, not at slot release, avoids stealing it", "AutopilotViewOf/AutopilotMayAnswer live in internal/phaserun/autopilot.go, not internal/api as the Risks section says — no premise change, only the path"]
+confidence: 0.6
+```
+
 ## Completion Report
+
+**Shipped (SC-9, D-2, AD-9, AD-10).** On a plan with autopilot on, the daemon now answers decisions itself, with no orchestrator running: `rerun-check` on a test-first decision and `repeat-review` on a review decision. It does this inside the same budget of 3 answers per phase. The new code is `internal/phaserun/autoanswer.go`: `AutopilotAnswerPass`, `daemonAnswerFor`, `markBudgetSpent`. It is admit-then-answer, like the HTTP handler: `AdmitTDDRecheck`/`AdmitRepeatReviewAbortable`, then `AnswerTDDDecision`/`AnswerReviewDecision` with note `autopilot: daemon: …`, then `InsertAutopilotAnswer`, then the start is spawned. A failed answer aborts the admission. Once a phase's budget is spent, its open decision's question gets the prefix `Autopilot spent its <n> answers on this phase — `, exactly once, and nothing else is opened. D-2 holds: `accept`, `tdd-off`, `accept-as-is`, `allow-add-to-scope`, `raise-quality`, `relaunch`, doc-conflicts and stop options are never the daemon's answer. `AutopilotMayAnswer` is still the one judge.
+Store: `store.ListAutopilotOpenDecisions` and `store.UpdateDecisionQuestion`. Triggers: `handOverTDD` and `raiseReviewDecision` call `autopilotAnswerSoon`. The sweep ticker in `cmd/swarmery/main.go:3406` runs the pass every 10 minutes as a safety net.
+
+**Commits:** `b6d9ba0f` test (alone, red: `undefined: daemonAnswerFor`, `s.AutopilotAnswerPass undefined`, exit 1), `be4da8b4` feat, `09a60370` fix (log wording).
+
+**Verification:** `go vet ./... && go test -count=1 ./internal/phaserun/... ./internal/store/... ./internal/api/... ./cmd/swarmery/...` → `ok phaserun 188.8s`, `ok store 85.6s`, `ok api 229.9s`, `ok cmd/swarmery 14.2s`, exit 0. Each criterion's `-run` passes on its own. I also checked that the tests catch real breakage: with the hand-over trigger removed, `TestAutopilotAnswersWithoutATick` fails (0 answers instead of 3); with the abort removed, `race` fails (the slot stays held).
+
+**Where reality diverged.** The doc said to call `s.spawn(AutopilotAnswerPass)` right after the decision row is written. That alone would almost never answer anything. Both hand-over sites run while the phase's slot is still held (by the run's stages, the re-check or the repeated review), so admission refuses the pass as already-running and the answer waits for the 10-minute tick. So `autopilotAnswerSoon` runs the pass at once only when the slot is free. Otherwise it marks the phase as due, and `fireAutopilotDue` runs the pass at the end of whichever of these flows holds the slot:
+- `runAndHandle`'s defer (`service.go:1697`)
+- `AdmitTDDRecheck`'s start (`tdd_rounds.go:730`)
+- `AdmitRepeatReviewAbortable`'s start (`review_rounds.go:219`)
+
+It runs after that flow's own follow-up has started, not at slot release, so it never takes the slot a queued re-check or fix round needs. This adds `service.go` to the files touched. I also added tests beyond the listed ones: `review`, `archived` and `TestAutopilotAnswersWithoutATick`. Size came out at M (≈350 lines of code and tests), not L.
+
+**Decisions not in the doc**
+- Plan scope is `plan_autopilot.enabled = 1 AND tasks.archived_at IS NULL`, decisions in D-n order (seq, id) — internal/store/autopilot.go:64
+- The switch is re-read for each answer, as the orchestrator's endpoint re-reads it per POST — internal/phaserun/autoanswer.go:148
+- The budget is counted again after admission, under the phase slot, so the count is exact. If it is spent by then: abort and mark — internal/phaserun/autoanswer.go:169
+- A full pool (`NoSlotError`) ends the pass, as in `TDDSweep` — internal/phaserun/autoanswer.go:159
+- An `already-running` refusal marks the phase due again. Other refusals are logged once per phase and code, through the sweeps' key set — internal/phaserun/autoanswer.go:164, :234
+- Note text: `daemon: <what runs again> (answer n of 3 on this phase)`. The audit row stores it without the `autopilot: ` prefix, like the orchestrator's — internal/phaserun/autoanswer.go:179
+- If the answer stands but its audit row fails to write, this is only logged, as on the orchestrator's path — internal/phaserun/autoanswer.go:194
+- The spent-budget prefix goes on every open decision of a spent phase, including ones the daemon would never answer (doc order: budget before option). A prefix with a different count is replaced, not stacked — internal/phaserun/autoanswer.go:212
+- `answered` returns plain D-n ids — internal/phaserun/autoanswer.go:116
+- Passes deferred to the end of a slot-holding flow (`autopilotDue`, kept per phase in memory) — internal/phaserun/autoanswer.go:250, :269
+
+**Blocked calls**
+- `phase-guard` refused a Bash call whose text named `.swarmery/plan`, and a `grep` over `store/migrations/*.sql`. I did the same reads with Read and with a narrower grep of the Go code.
+
+**Delegation cost** — none.
+
+**What would have made this cheaper** — A doc that noted both hand-over sites run inside the phase slot would have spared me tracing every slot holder to design the deferred trigger.

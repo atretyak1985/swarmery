@@ -1,5 +1,5 @@
 # Phase 7 — A failed test-first check is rerun once before anyone is asked
-Status: Pending
+Status: In progress
 **Covers:** SC-8
 **Depends on decisions:** D-2
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** — · **Estimate:** M
@@ -56,14 +56,14 @@ None. Phase 8 waits for this phase (both edit `tdd_rounds.go`).
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only `tdd_rerun_test.go`, and `cd tools/swarmery && go test ./internal/phaserun -run TestTDDRerunOnce` fails on it
-- [ ] `go test ./internal/phaserun -run TestTDDRerunOnce/flaky` passes: a fixable `green` fail at tip X followed by a pass at tip X opens 0 test-first decisions and the check ran 2 times
-- [ ] `go test ./internal/phaserun -run TestTDDRerunOnce/twice` passes: two `green` fails at tip X open exactly 1 decision, whose question contains `1 automatic re-check`, and the check ran 2 times (not 3)
-- [ ] `go test ./internal/phaserun -run TestTDDRerunOnce/merged` passes: on a phase with `landing_state='merged'`, a first fail reruns instead of handing over
-- [ ] `go test ./internal/phaserun -run TestTDDRerunOnce/history` passes: a history-class fail (first commit not tests-only) opens its decision at once with 0 reruns
-- [ ] `go test ./internal/phaserun -run TestTDDRerunOnce/newtip` passes: a fail at tip Y after a rerun at tip X earns its own rerun
-- [ ] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./internal/tddcheck/...` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only `tdd_rerun_test.go`, and `cd tools/swarmery && go test ./internal/phaserun -run TestTDDRerunOnce` fails on it
+- [x] `go test ./internal/phaserun -run TestTDDRerunOnce/flaky` passes: a fixable `green` fail at tip X followed by a pass at tip X opens 0 test-first decisions and the check ran 2 times
+- [x] `go test ./internal/phaserun -run TestTDDRerunOnce/twice` passes: two `green` fails at tip X open exactly 1 decision, whose question contains `1 automatic re-check`, and the check ran 2 times (not 3)
+- [x] `go test ./internal/phaserun -run TestTDDRerunOnce/merged` passes: on a phase with `landing_state='merged'`, a first fail reruns instead of handing over
+- [x] `go test ./internal/phaserun -run TestTDDRerunOnce/history` passes: a history-class fail (first commit not tests-only) opens its decision at once with 0 reruns
+- [x] `go test ./internal/phaserun -run TestTDDRerunOnce/newtip` passes: a fail at tip Y after a rerun at tip X earns its own rerun
+- [x] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./internal/tddcheck/...` exit 0
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -91,6 +91,39 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: tddcheck.CheckGreen
+    evidence: tools/swarmery/internal/tddcheck/tddcheck.go:101
+  - id: tddcheck.CheckRed
+    evidence: tools/swarmery/internal/tddcheck/tddcheck.go:99
+  - id: Service.branchTip
+    evidence: tools/swarmery/internal/phaserun/service.go:2315
+  - id: Service.planRunActive
+    evidence: tools/swarmery/internal/phaserun/service.go:2577
+drift: []
+checked_callers:
+  - tools/swarmery/internal/phaserun/service.go:1619
+  - tools/swarmery/internal/phaserun/tdd_rounds.go:710
+  - tools/swarmery/internal/phaserun/tdd_rounds.go:296
+  - tools/swarmery/internal/phaserun/tdd_rounds.go:315
+  - tools/swarmery/internal/api/phase_decision_answer.go:300
+  - tools/swarmery/internal/api/phase_tdd_check.go:41
+  - tools/swarmery/internal/phaserun/adopt.go:180
+  - tools/swarmery/internal/phaserun/tdd_sweep.go:106
+source: daemon
+written_at: "2026-12-20T17:40:19Z"
+```
+
 ## Forecast
 
 ```yaml
@@ -105,4 +138,44 @@ risks: ["the recheck path holds a slot the rerun needs, so the rerun must start 
 confidence: 0.6
 ```
 
+```yaml
+kind: posterior
+written_at: 2026-12-20T17:40:00Z
+areas: [tools/swarmery/internal/phaserun]
+files: [tools/swarmery/internal/phaserun/tdd_rounds.go, tools/swarmery/internal/phaserun/service.go, tools/swarmery/internal/phaserun/tdd_rerun_test.go, tools/swarmery/internal/phaserun/tdd_rounds_test.go, tools/swarmery/internal/phaserun/tdd_sweep_test.go]
+size_band: M
+duration_band: 90m-4h
+outcome: done
+risks: ["the run path skips review/verify for a round going back to the executor; a rerun must not leave a passing run ungraded", "a refused rerun admission must not cost the phase its automatic fix round", "two existing tests pin one check per failure and change by design"]
+confidence: 0.75
+```
+
 ## Completion Report
+
+**Shipped (SC-8).** `tddFollowUp` now returns `tddNext` (none / fix / rerun) in place of `fix bool`. A `fail` of `green` or `red`, or any `error`, is re-run once per `phaseID@<tip>` before a fix round or a hand-over. This applies unless a test-first decision is already open or accepted. The tip is `v.Commit` for `green`, otherwise `branchTip(RepoRoot, RunBranch)`. The rerun is checked before the merged case, so a landed phase also gets its one rerun. The fact lives in the new `Service.tddReran sync.Map`, in memory only. Both callers start `AdmitTDDRecheck` and `s.spawn(start)` after the slot is released: `startTDDRerun` in `tdd_rounds.go`, called from the run's defer in `service.go` and from the recheck closure. A pass on the rerun goes through the existing `VerdictPass` arm. A second fail at the same tip finds the entry and continues as before. The fixable question gains `and 1 automatic re-check` (`tddQuestion(v, rounds, reran)`).
+
+**Commits.** `34431d33` test (tests only, failing: flaky/twice/merged/newtip red on the untouched code) · `80453a19` feat.
+
+**Verification.** `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./internal/tddcheck/...` → exit 0 (`ok phaserun 232.1s`, `ok tddcheck 23.7s`). `TestTDDRerunOnce/{flaky,twice,merged,history,newtip}` all PASS. `go test ./internal/api -run 'TDD|Decision'` ok. gofmt clean.
+
+**Deviations.**
+- A refused rerun admission does not go straight to `handOverTDD`. It forgets the claim and follows the verdict up again with the rerun ruled out: a fix round when one is owed, otherwise the hand-over. Going straight to `handOverTDD` would have taken the automatic fix rounds away from every phase whose rerun is refused. A decision still opens whenever the old code opened one.
+- In the run path, a rerun is not treated as a round going back to the executor: review and verify still grade the tree. A rerun that passes starts nothing that would grade it later, and no review sweep exists. The cost: when the rerun fails and a fix round follows, the review and verify sessions for that tip were spent on a tree the round changes. `TestTDDFixableStartsBoundedFixRounds` now expects `1+maxAutoTDDRounds` verifier calls (it was 1).
+- A pending rerun gives way to a review fix round: its claim is dropped, and the round ends with a check of its own. With no review fix, the rerun runs and the plan review still follows.
+- Existing tests updated by design: `TestTDDSweep_MergedFailHandsOverWithoutAFixRound` now expects 2 checks. 4 direct `tddFollowUp` calls in `tdd_rounds_test.go` now compare against `tddNextNone`.
+- No rerun when the tip cannot be read: the admission would refuse anyway.
+
+**Decisions not in the doc**
+- Refused rerun → normal follow-up without rerun (fix round or hand-over) — tools/swarmery/internal/phaserun/tdd_rounds.go:348
+- Run-path rerun still grades (review/verify) — tools/swarmery/internal/phaserun/service.go:1620
+- Rerun yields to a review fix round — tools/swarmery/internal/phaserun/service.go:1680
+- Rerun ordered before the merged case and after the open/accepted-decision cases — tools/swarmery/internal/phaserun/tdd_rounds.go:298
+- Unknown tip → no rerun — tools/swarmery/internal/phaserun/tdd_rounds.go:238
+
+**Where reality diverged.** The prior did not anticipate how the rerun interacts with the run path's "skip grading on a fix round" rule and with the review fix round. Both were settled as listed above. The work stayed in band M.
+
+**Blocked calls** — 1: a Bash python edit of the lent phase doc was refused by phase-guard (it protects `.swarmery/plan/**` from Bash). I made every doc edit with the Edit tool instead.
+
+**Delegation cost** — none.
+
+**What would have made this cheaper** — The doc could have said whether a rerun signalled at the end of a run counts as a round going back to the executor for grading.

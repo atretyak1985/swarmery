@@ -1,5 +1,5 @@
 # Phase 12 — Runs tab: timeline card, coloured table and the live run card
-Status: Pending
+Status: Done
 **Covers:** SC-13
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 10 · **Estimate:** L
 **Verify:** normal
@@ -54,13 +54,13 @@ Phase 10.
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `npm test -- src/pages/plans/runActivity.test.ts` fails on it
-- [ ] `npm test -- src/pages/plans/runActivity.test.ts` passes: 13 tool calls over 26 minutes give 13 buckets with the right counts
-- [ ] `npm test -- src/pages/plans/PhaseRunsTab.test.tsx` passes: one timeline row per run with its role label, five time ticks, the totals note, the live-run card only while a run is live
-- [ ] If the activity endpoint was added: `cd tools/swarmery && go test ./internal/api -run TestSessionActivity` passes
-- [ ] `node scripts/phase-page-shots.mjs --tab runs` matches `mockup/tab-runs.png`; remaining differences listed in the Completion Report
-- [ ] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only test files, and `npm test -- src/pages/plans/runActivity.test.ts` fails on it
+- [x] `npm test -- src/pages/plans/runActivity.test.ts` passes: 13 tool calls over 26 minutes give 13 buckets with the right counts
+- [x] `npm test -- src/pages/plans/PhaseRunsTab.test.tsx` passes: one timeline row per run with its role label, five time ticks, the totals note, the live-run card only while a run is live
+- [x] If the activity endpoint was added: `cd tools/swarmery && go test ./internal/api -run TestSessionActivity` passes — not applicable: no endpoint was added, the session detail already carries one timestamped `tool_call` event per call
+- [x] `node scripts/phase-page-shots.mjs --tab runs` matches `mockup/tab-runs.png`; remaining differences listed in the Completion Report
+- [x] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -87,3 +87,28 @@ stop_if:
 ```
 
 ## Completion Report
+
+Done on 2026-12-20 in the cloud close-out of the plan (branch `claude/project-thread-95s618`, one PR with the other remaining phases — cloud sessions can push only to their own branch). [LAND] stays open until that PR merges.
+
+What shipped: `PhaseRunsTab.tsx` rebuilt to `mockup/tab-runs.png`:
+- «Хронологія запусків» card: `160px 1fr` grid, one row per run labelled by `runRole` (phase 10), a 22px track with the bar placed by `runsTimelineModel.timeline` and its length inside («6m», «25m · іде»), tones test-first blue / continued grey / live or done green / stopped red, five HH:MM ticks, totals note «40m · $3.10 · 412K токенів».
+- The table in a bordered `rounded-xl` card: uppercase mono headers, 13.5px rows, colour square + role in the first cell, coloured result («✓ тести червоні», «продовжено», «● іде»; the owning run keeps its actionable outcome chip when the outcome is unresolved). The review ledger stays under its run (D-4).
+- «Запуск #N зараз» while a run is live: tool calls per 2 minutes (`runActivity.ts`, last bar brighter, axis start … «зараз»), the last assistant message in italics, «змінені файли · N» with `+add -del` from `GET …/files`. It refreshes on the session's own `event_appended` WS frames (a `file_change` refetches the files); no timer.
+- No activity endpoint: `GET /api/sessions/{id}` already carries one `tool_call` event per call with its timestamp.
+- Mock: the live fixture run has a tool-call stream and a last message, phase 13 has test-first on. `phase-page-shots.mjs` now shoots dark / uk / folded side panels / full panel height, and takes `CHROME_PATH` for a machine without a Chrome channel.
+
+Commits: `1ba1189` test-only first commit (failed: `runActivity.test.ts` had no module, 3 new `PhaseRunsTab` cases failed); `46cfab2` the rebuild. The test file got a `beforeEach` with default fetch stubs and a `lib/ws` mock in the second commit, so the three pre-existing cases keep running with the live card mounted.
+
+Verification (`tools/swarmery/web`):
+- `npx vitest run src/pages/plans/runActivity.test.ts` — 4/4 (13 calls over 26 minutes → 13 buckets with the given counts).
+- `npx vitest run src/pages/plans/PhaseRunsTab.test.tsx` — 7/7.
+- `npm test` 273 files / 2809 tests passed; `npm run build` ✓ built; `npm run i18n:check` 0 missing (uk); `npx biome lint src` no findings.
+- Screenshot: `mockup/compare/runs.png`; remaining differences in `mockup/compare/README.md` («Runs»): the detail-mode state card above the timeline and the «Стан» ledger are kept on purpose.
+
+Blocked calls: none. Delegation cost: none, no subagents.
+
+Decisions not in the doc:
+- Run durations use the shared `compactSpan` («6m», not «6 хв») — `tools/swarmery/web/src/pages/plans/PhaseRunsTab.tsx:115`.
+- Live card refresh via `useLiveUpdates` inside the card — `tools/swarmery/web/src/pages/plans/PhaseRunsTab.tsx:210`.
+
+[LAND] ticked 2026-12-20: merged into main in PR #1060.

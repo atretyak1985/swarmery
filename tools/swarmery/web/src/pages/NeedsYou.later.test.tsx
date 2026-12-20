@@ -315,13 +315,13 @@ describe('NeedsYou: can wait', () => {
     await openLater();
     const [later] = await screen.findAllByTestId('needs-you-later-row');
     const blocking = await screen.findByTestId('needs-you-row');
-    const head = screen.getByText('Can wait · nothing here blocks a session');
+    const head = screen.getByText('Can wait');
     expect(before(blocking, head)).toBe(true);
     expect(before(head, later as HTMLElement)).toBe(true);
     expect(later?.dataset.kind).toBe('advisor');
     expect(within(later as HTMLElement).getByTestId('row-kicker').textContent).toBe('advisor noticed');
     expect(within(later as HTMLElement).getByText('implementation-agent fails 3× the fleet')).toBeTruthy();
-    await screen.findByText('1 blocked on you · 1 can wait · oldest first');
+    await screen.findByText('1 blocking work · 1 can wait');
     // Blocking first, always: the permission is the open card.
     await waitFor(() => expect(detail().dataset.kind).toBe('approval'));
   });
@@ -480,12 +480,10 @@ describe('NeedsYou: keys and selection across the sections', () => {
     await screen.findByRole('button', { name: /Can wait/ }); // the later source has loaded
     await screen.findByRole('button', { name: /^allow once/ });
     expect(detail().dataset.kind).toBe('approval');
-    expect(screen.getByText('x deny')).toBeTruthy();
 
     await press('j');
     expect(isCurrent(laterRows()[0])).toBe(true);
     expect(detail().dataset.kind).toBe('advisor');
-    expect(screen.queryByText('x deny')).toBeNull();
 
     await press('e');
     expect(document.activeElement).toBe(within(detail()).getByRole('button', { name: /^track this/ }));
@@ -559,7 +557,7 @@ describe('NeedsYou: closed by the agent', () => {
     renderPage();
     await openHandled();
     const [row] = await screen.findAllByTestId('needs-you-handled-row');
-    const head = screen.getByText('Closed by the agent · 7 d · undo any');
+    const head = screen.getByText('Closed by the agent');
     const blocking = await screen.findByTestId('needs-you-row');
     expect(before(blocking, head)).toBe(true);
     expect(before(head, row as HTMLElement)).toBe(true);

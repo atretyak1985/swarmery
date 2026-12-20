@@ -183,21 +183,29 @@ msgstr "{0, plural, one {торкнувся # захищеного файлу} f
 msgid "{0} — written by this stage"
 msgstr "{0} — записано цією стадією"
 
+#. placeholder {0}: compactSpan(totalMs)
+#. placeholder {1}: fmtCost(cost)
+#. placeholder {2}: fmtTokens(tokens)
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "{0} · {1} · {2} tokens"
+msgstr "{0} · {1} · {2} токенів"
+
+#. placeholder {0}: compactSpan(runMs(r, now))
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "{0} · running"
+msgstr "{0} · іде"
+
 #. placeholder {0}: fmtTime(spanStart)
 #. placeholder {1}: fmtTime(spanEnd)
 #: src/pages/plans/PhaseOverviewTab.tsx
 msgid "{0} → {1}"
 msgstr "{0} → {1}"
 
-#. placeholder {0}: changedFiles.length
+#. placeholder {0}: changed.length
+#. placeholder {0}: touchedAreas.length
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "{0} changed"
 msgstr "змінено {0}"
-
-#. placeholder {0}: changedFiles.length
-#: src/pages/plans/PhaseForecastTab.tsx
-msgid "{0} changed · {unplanned} unplanned"
-msgstr "змінено {0} · поза планом {unplanned}"
 
 #. placeholder {0}: bar.elapsedMinutes
 #. placeholder {1}: bar.band
@@ -223,6 +231,10 @@ msgstr "{ahead, plural, one {# невзятий коміт} few {# невзят�
 #: src/pages/Board.tsx
 msgid "{archivedCount} archived"
 msgstr "{archivedCount} в архіві"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{areaSurprises} surprises"
+msgstr "сюрпризів: {areaSurprises}"
 
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "{back, plural, one {came back once} few {came back # times} many {came back # times} other {came back # times}}"
@@ -340,10 +352,6 @@ msgstr "{done} з {total} критеріїв відмічено"
 msgid "{done} of {total} criteria ticked · {manualOpen} [MANUAL] wait on you"
 msgstr "{done} з {total} критеріїв відмічено · [MANUAL] чекають на вас: {manualOpen}"
 
-#: src/pages/plans/PhaseForecastTab.tsx
-msgid "{done}/{total} acceptance criteria met · full list on the Criteria tab"
-msgstr "{done}/{total} критеріїв виконано · повний список на вкладці Критерії"
-
 #: src/pages/Board.tsx
 msgid "{doneCount} done"
 msgstr "{doneCount} готово"
@@ -409,6 +417,11 @@ msgstr "{n, plural, one {залишилась # ручна перевірка} f
 msgid "{n, plural, one {# review round} few {# review rounds} many {# review rounds} other {# review rounds}}"
 msgstr "{n, plural, one {# раунд рев’ю} few {# раунди рев’ю} many {# раундів рев’ю} other {# раунду рев’ю}}"
 
+#. placeholder {0}: similar.band
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{n} phases of size {0} in this plan took {list}. Median {median}."
+msgstr "Фаз розміру {0} у цьому плані — {n}: тривали {list}. Медіана {median}."
+
 #: src/pages/plans/planModel.ts
 msgid "{needs, plural, one {# needs you} few {# need you} many {# need you} other {# need you}}"
 msgstr "{needs, plural, one {# потребує вас} few {# потребують вас} many {# потребують вас} other {# потребують вас}}"
@@ -449,6 +462,10 @@ msgstr "{seq} · {name} · {word}"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "{size} phase"
 msgstr "{size} фаза"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{spent}, running"
+msgstr "{spent}, іде"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "{stagedCount, plural, one {# revision staged · review →} few {# revisions staged · review →} many {# revisions staged · review →} other {# revisions staged · review →}}"
@@ -493,6 +510,10 @@ msgstr "{total} · {landed} злито"
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "{turns, plural, one {{model} (# turn)} few {{model} (# turns)} many {{model} (# turns)} other {{model} (# turns)}}"
 msgstr "{turns, plural, one {{model} (# хід)} few {{model} (# ходи)} many {{model} (# ходів)} other {{model} (# ходу)}}"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "{unplanned} off plan"
+msgstr "{unplanned} поза планом"
 
 #: src/pages/plans/overviewModel.ts
 msgid "#{n} implementation"
@@ -560,6 +581,26 @@ msgstr "▶ запустити план"
 msgid "▶ run this phase now"
 msgstr "▶ запустити фазу зараз"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "○ not checked yet"
+msgstr "○ ще не перевірено"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "● running"
+msgstr "● іде"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "● this phase"
+msgstr "● ця фаза"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "● touched by the changes"
+msgstr "● зачеплено змінами"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "✓ done"
+msgstr "✓ готово"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "✓ report"
 msgstr "✓ звіт"
@@ -567,6 +608,14 @@ msgstr "✓ звіт"
 #: src/pages/plans/PlanHeader.tsx
 msgid "✓ summary"
 msgstr "✓ підсумок"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "✓ tests red"
+msgstr "✓ тести червоні"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "✗ stopped"
+msgstr "✗ зупинено"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "❚❚ pause"
@@ -696,10 +745,13 @@ msgstr "активно"
 msgid "active · {ago} ago"
 msgstr "активний · {ago} тому"
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "activity · tool calls per 2 min"
+msgstr "активність · викликів інструментів за 2 хв"
+
 #: src/pages/plans/PhaseForecastTab.tsx
-msgctxt "forecast vs actual table column header"
-msgid "actual"
-msgstr "факт"
+msgid "Actual now"
+msgstr "Факт зараз"
 
 #: src/pages/Routines.tsx
 msgid "Add at least one step."
@@ -939,9 +991,12 @@ msgid "archiving…"
 msgstr "архівація…"
 
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseForecastTab.tsx
 msgid "areas"
 msgstr "зони"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "Areas"
+msgstr "Зони"
 
 #. placeholder {0}: zones.length
 #: src/pages/plans/PhaseOverviewTab.tsx
@@ -961,6 +1016,7 @@ msgid "as {outcome}"
 msgstr "зі статусом {outcome}"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "as forecast"
 msgstr "за прогнозом"
 
@@ -1148,12 +1204,13 @@ msgstr "пул-реквест відкрито"
 msgid "changed {0}"
 msgstr "змінено {0}"
 
-#: src/pages/plans/PhaseForecastTab.tsx
-msgid "changed as planned"
-msgstr "змінено за планом"
+#. placeholder {0}: files === null ? '—' : String(files.length)
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "changed files · {0}"
+msgstr "змінені файли · {0}"
 
 #: src/pages/plans/PhaseForecastTab.tsx
-msgid "changed outside plan"
+msgid "changed outside the plan"
 msgstr "змінено поза планом"
 
 #: src/pages/plans/LandingStatus.tsx
@@ -1304,9 +1361,12 @@ msgid "commit the pending edits to the record branch, push it and open its PR"
 msgstr "закомітити правки в гілку запису, запушити її й відкрити її PR"
 
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseForecastTab.tsx
 msgid "confidence"
 msgstr "упевненість"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "Confidence"
+msgstr "Впевненість"
 
 #: src/pages/planning/RevisionReview.tsx
 msgid "content changed on disk since staging — apply refused, nothing was written"
@@ -1325,6 +1385,7 @@ msgid "Continue with the plan"
 msgstr "Продовжити план"
 
 #: src/pages/plans/overviewModel.ts
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "continued"
 msgstr "продовжено"
 
@@ -1569,8 +1630,8 @@ msgid "details"
 msgstr "подробиці"
 
 #: src/pages/plans/PhaseForecastTab.tsx
-msgid "deviation"
-msgstr "відхилення"
+msgid "Deviation"
+msgstr "Відхилення"
 
 #: src/pages/plans/graderInputs.ts
 msgid "diff from {base}"
@@ -1682,11 +1743,14 @@ msgid "Duplicating…"
 msgstr "Дублювання…"
 
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PhaseOverviewTab.tsx
 #: src/pages/plans/PhaseRunsTab.tsx
 msgid "duration"
 msgstr "тривалість"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "Duration"
+msgstr "Тривалість"
 
 #: src/pages/PlanningMode.tsx
 msgid "e.g. Add a bulk-export button to the reports page that streams a CSV…"
@@ -1802,7 +1866,6 @@ msgstr "Виконується"
 msgid "execution mode"
 msgstr "режим виконання"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "execution record"
 msgstr "запис виконання"
@@ -1860,6 +1923,10 @@ msgstr "збій:"
 msgid "far off plan"
 msgstr "далеко від плану"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "fewer than two finished phases of this size in the plan"
+msgstr "у плані менше двох завершених фаз такого розміру"
+
 #: src/pages/plans/files/PlanFilePane.tsx
 msgid "file view"
 msgstr "вигляд файлу"
@@ -1870,14 +1937,18 @@ msgstr "файл…"
 
 #: src/pages/plans/files/PlanFileTree.tsx
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseForecastTab.tsx
 msgid "files"
 msgstr "файли"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanHeader.tsx
 #: src/pages/plans/plansTarget.ts
 msgid "Files"
 msgstr "Файли"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "Files: plan vs change"
+msgstr "Файли: план проти змін"
 
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "files…"
@@ -1952,13 +2023,17 @@ msgid "For example: phase 3's library choice failed the a11y gate — replace it
 msgstr "Наприклад: бібліотека з фази 3 не пройшла гейт a11y — замінити її й додати фазу аудиту."
 
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseForecastTab.tsx
 msgid "forecast"
 msgstr "прогноз"
 
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PhasePanel.tsx
 msgid "Forecast"
 msgstr "Прогноз"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "Forecast ({date})"
+msgstr "Прогноз ({date})"
 
 #. placeholder {0}: bar.band
 #. placeholder {1}: forecast.sizeBand
@@ -2124,7 +2199,6 @@ msgstr "невдачею"
 msgid "in main"
 msgstr "у main"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "in plain words"
 msgstr "простими словами"
@@ -2476,6 +2550,7 @@ msgid "Merged, but verification came back FAIL"
 msgstr "Злито, але перевірка повернула FAIL"
 
 #: src/pages/plans/ForecastVsActual.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 msgid "missed"
 msgstr "пропущено"
 
@@ -2699,13 +2774,13 @@ msgstr "у цієї фази немає сесій"
 msgid "no sessions ran this plan"
 msgstr "цей план не виконувала жодна сесія"
 
-#: src/pages/plans/PhaseForecastTab.tsx
-msgid "no summary of the work written — the executor left neither a <0>## Completion Report</0> nor an <1>## Execution record</1> section in this phase doc"
-msgstr "підсумок роботи не написано — виконавець не лишив ані <0>## Completion Report</0>, ані <1>## Execution record</1> у цьому документі фази"
-
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "no summary written for this phase"
 msgstr "для цієї фази підсумок не написано"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "no surprises"
+msgstr "без сюрпризів"
 
 #: src/pages/plans/SpecTraceChip.tsx
 msgid "no test"
@@ -2734,10 +2809,6 @@ msgstr "ходів ще немає"
 #: src/pages/plans/PhaseReopens.tsx
 msgid "nobody (it shipped)"
 msgstr "ніхто (воно вийшло)"
-
-#: src/pages/plans/PhaseForecastTab.tsx
-msgid "none"
-msgstr "немає"
 
 #: src/pages/plans/phasePipelineModel.ts
 msgid "not applicable"
@@ -2774,6 +2845,10 @@ msgstr "не наживо"
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "not measured"
 msgstr "не виміряно"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "not measured yet"
+msgstr "ще не виміряно"
 
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "not opened yet"
@@ -2815,10 +2890,6 @@ msgstr "Не розпочато"
 msgid "Not started yet"
 msgstr "Ще не почато"
 
-#: src/pages/plans/PhaseForecastTab.tsx
-msgid "not touched yet"
-msgstr "ще не чіпали"
-
 #: src/pages/plans/DecisionTable.tsx
 msgid "not verified"
 msgstr "не перевірено"
@@ -2856,6 +2927,10 @@ msgstr "Зливати нічого — фаза не змінила жодно�
 msgid "Nothing to refresh: this phase has no open change request."
 msgstr "Нічого оновлювати: у цієї фази немає відкритого пул-реквеста."
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "now"
+msgstr "зараз"
+
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Now"
 msgstr "Зараз"
@@ -2864,8 +2939,13 @@ msgstr "Зараз"
 msgid "off"
 msgstr "вимк."
 
-#: src/pages/plans/ForecastVsActual.tsx
+#. placeholder {0}: d.durationDistance
+#. placeholder {0}: d.sizeDistance
 #: src/pages/plans/PhaseForecastTab.tsx
+msgid "off by {0}"
+msgstr "відхилення на {0}"
+
+#: src/pages/plans/ForecastVsActual.tsx
 msgid "off plan"
 msgstr "поза планом"
 
@@ -3001,6 +3081,7 @@ msgid "open the question →"
 msgstr "відкрити питання →"
 
 #: src/pages/plans/PhasePanel.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "open the run live →"
 msgstr "відкрити запуск наживо →"
 
@@ -3051,10 +3132,13 @@ msgid "other sessions"
 msgstr "інші сесії"
 
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PhaseRunsTab.tsx
 msgid "outcome"
 msgstr "результат"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "Outcome"
+msgstr "Результат"
 
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "outcome {priorOutcome} → {posteriorOutcome}"
@@ -3346,6 +3430,10 @@ msgstr "підсумок плану"
 msgid "plan view"
 msgstr "вигляд плану"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "planned and changed"
+msgstr "заплановано й змінено"
+
 #: src/pages/plans/forecastStoryModel.ts
 msgid "Planned as {size} phase, it ended in {took}{tail}."
 msgstr "Запланована як {size} фаза, вона завершилась за {took}{tail}."
@@ -3353,6 +3441,10 @@ msgstr "Запланована як {size} фаза, вона завершила
 #: src/pages/plans/forecastStoryModel.ts
 msgid "Planned without a size, it ended in {took}{tail}."
 msgstr "Запланована без розміру, вона завершилась за {took}{tail}."
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "planned, not touched yet"
+msgstr "заплановано, ще не чіпали"
 
 #: src/pages/PlanningMode.tsx
 msgid "planner"
@@ -3551,6 +3643,10 @@ msgstr "виконано · без прогресу"
 #: src/pages/plans/PhaseCard.tsx
 msgid "ran {span}"
 msgstr "виконувалась {span}"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "raw forecast and warnings"
+msgstr "сирий прогноз і попередження"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Re-run the check"
@@ -3907,6 +4003,10 @@ msgstr "ризики"
 msgid "risks from the forecast"
 msgstr "ризики з прогнозу"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "Risks from the forecast"
+msgstr "Ризики з прогнозу"
+
 #: src/pages/plans/ReviewFindings.tsx
 msgid "Round {round}"
 msgstr "Раунд {round}"
@@ -3930,6 +4030,10 @@ msgstr "запуск"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Run"
 msgstr "Запуск"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "Run #{n} now"
+msgstr "Запуск #{n} зараз"
 
 #: src/pages/plans/EpicDetail.tsx
 msgid "Run anyway"
@@ -3984,12 +4088,17 @@ msgstr "запустити цю фазу знову, хоч після блок�
 msgid "run this phase headlessly in an isolated worktree"
 msgstr "запустити цю фазу фоново в ізольованому worktree"
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "Run timeline"
+msgstr "Хронологія запусків"
+
 #: src/pages/Routines.tsx
 msgid "run_one (one catch-up)"
 msgstr "run_one (одне надолуження)"
 
 #: src/pages/plans/overviewModel.ts
 #: src/pages/plans/phaseChips.tsx
+#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/phaseLedgerModel.ts
 #: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/planModel.ts
@@ -4154,7 +4263,7 @@ msgstr "показати менше"
 msgid "show more"
 msgstr "більше"
 
-#. placeholder {0}: // The Document tab (plan phase 2): the old Edit tab's editor, plus the raw-doc // viewer that used to sit folded under Criteria — moved here as-is, the tab // SC-7 (phase 6) rebuilds into an outline on the left and the rendered doc on // the right: the long agent prompt folded into a closed <details>, an empty // Completion Report shown as a visible stub instead of silently vanishing, // and an `edit` button that opens the same editor this tab used to show // outright. A `done` phase retires editing (the doc is the record of shipped // work) and never shows that button. Phase 14 (SC-15) matches the mockup // pixel-for-pixel: the outline becomes a "Contents" card naming the doc file // and its age, the article card's top row collapses the doc's metadata down // to just Covers/Depends on next to the edit button, the acceptance-criteria // section is one counted button (never raw `[x]` text), and the prompt's // closed <details> summary carries its line count. import { plural } from '@lingui/core/macro'; import { Trans, useLingui } from '@lingui/react/macro'; import { useState } from 'react'; import { Loading } from '../../components/ui'; import { fmtAgo } from '../../lib/format'; import { Markdown } from '../../lib/markdown'; import { outline, splitSections } from './docOutline'; import type { PhaseTab } from './PhasePanel'; import { DocEditor } from './planDetailShell'; // Doc structure markers, matched against the phase doc's own (always-English) // `## ` heading text — not user-facing prose to translate. // i18n-ignore const PROMPT_HEADING = 'Copy-paste Agent Prompt'; // i18n-ignore const REPORT_HEADING = 'Completion Report'; // i18n-ignore const CRITERIA_HEADING = 'Acceptance Criteria'; const H2_CLASS = 'mb-1.5 text-[18px] font-semibold text-ink'; /** Reads a `**label:** value` segment out of the doc's preamble lines (split * on ` · ` the same way the old MetaLine chips were), wherever it sits — * `Depends on` usually shares its line with `Repo`/`Estimate`, which the * mockup's top meta row drops entirely. */ function metaValue(lines: string[], label: string): string | null { const re = new RegExp(`^\\*\\*${label}:\\*\\*\\s*(.*)$`); for (const line of lines) { for (const part of line.split(' · ')) { const m = re.exec(part.trim()); if (m !== null) return (m[1] ?? '').trim(); } } return null; } /** Lines of the Copy-paste Agent Prompt section's actual content, the fence * markers themselves not counted — the mockup's summary count ("64 рядки"). */ function countPromptLines(body: string): number { const lines = body.trim().split('\n'); const isFence = (l: string | undefined): boolean => /^ {0,3}(`{3,}|~{3,})/.test(l ?? ''); const content = lines.length > 1 && isFence(lines[0]) && isFence(lines[lines.length - 1]) ? lines.slice(1, -1) : lines; return content.length; } export function PhaseDocTab({ taskId, docRelPath, docUpdatedAt, doc, editable, onSaved, onTab, }: { taskId: number; docRelPath: string; docUpdatedAt: string | null; doc: string | null; editable: boolean; onSaved: () => void; /** Lets the Acceptance Criteria section act as a one-line switch to the * Criteria tab instead of repeating that tab's own content here. */ onTab: (tab: PhaseTab) => void; }): JSX.Element { const { t } = useLingui(); const [editing, setEditing] = useState(false); if (editing) { return ( <DocEditor taskId={taskId} path={docRelPath} version={docUpdatedAt} onSaved={() => { onSaved(); setEditing(false); }} /> ); } if (doc === null) return <Loading label={t`doc…`} />; const toc = outline(doc); const sections = splitSections(doc); const firstHeadingLine = doc.split('\n').findIndex((l) => /^##\s+/.test(l)); const preambleLines = firstHeadingLine < 0 ? doc.split('\n') : doc.split('\n').slice(0, firstHeadingLine); const covers = metaValue(preambleLines, 'Covers'); const dependsOn = metaValue(preambleLines, 'Depends on'); const metaRow = [covers !== null ? `Covers: ${covers}` : null, dependsOn !== null ? `Depends on: ${dependsOn}` : null] .filter((v): v is string => v !== null) .join(' · '); const fileName = docRelPath.split('/').pop() ?? docRelPath; const critNote = toc.find((e) => e.heading === CRITERIA_HEADING)?.note ?? ''; const [critDoneStr, critTotalStr] = critNote.split('/'); const critDone = Number(critDoneStr ?? 0); const critTotal = Number(critTotalStr ?? 0); return ( <div className="flex flex-wrap items-start gap-5"> <nav aria-label={t`document outline`} className="flex min-w-0 flex-[1_1_220px] flex-col gap-1 rounded-xl border border-line bg-surface px-[18px] py-4 text-[12px]" > <span className="pb-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-2"> <Trans>Contents</Trans> </span> {toc.map((entry) => ( <a key={entry.anchor} href={`#${entry.anchor}`} className="flex items-center justify-between gap-2 rounded px-1.5 py-1 text-[13.5px] text-ink-2 hover:bg-surface2 hover:text-ink" > <span className="truncate">{entry.heading}</span> {entry.note !== '' && <span className="shrink-0 font-mono text-[11px] text-ink-faint">{entry.note}</span>} </a> ))} <span className="pt-2 font-mono text-[11px] text-ink-faint"> {fileName} {docUpdatedAt !== null ? ` · ${t`changed ${fmtAgo(docUpdatedAt)}`}` : ''} </span> </nav> <article className="flex min-w-0 flex-[3_1_560px] flex-col gap-3.5 rounded-xl border border-line bg-surface px-7 py-6"> <div className="flex flex-wrap items-center justify-between gap-2"> <span className="font-mono text-[12px] text-ink-dim">{metaRow}</span> {editable && ( <button type="button" onClick={() => setEditing(true)} className="rounded-lg border border-line-strong px-3.5 py-2 font-mono text-[12px] text-ink hover:bg-surface2" > <Trans>edit</Trans> </button> )} </div> {sections.map((s) => ( <div key={s.anchor} id={s.anchor}> {s.heading === PROMPT_HEADING ? ( <> <h2 className={H2_CLASS}>{s.heading}</h2> <details className="rounded-lg border border-line bg-bg px-3.5 py-2.5"> <summary className="cursor-pointer font-mono text-[12.5px] text-ink-2"> <Trans>show prompt · {plural(countPromptLines(s.body), { one: '# line', other: '# lines' })}</Trans> </summary> <Markdown text={s.body} softWrap anchors /> </details> </> ) : s.heading === REPORT_HEADING && s.body.trim() === '' ? ( <> <h2 className={H2_CLASS}>{s.heading}</h2> <p className="rounded-lg border border-dashed border-line px-4 py-3 text-[13.5px] leading-relaxed text-ink-faint"> <Trans> still empty. The executor fills this section when it closes the last criterion, and then it appears on the Overview tab. </Trans> </p> </> ) : s.heading === CRITERIA_HEADING ? ( <> <h2 className={H2_CLASS}>{s.heading}</h2> <button type="button" onClick={() => onTab('criteria')} className="self-start rounded-lg border border-line-strong bg-surface2 px-3.5 py-2 font-mono text-[12px] text-brand" > <Trans> {critTotal} criteria, {critDone} done · open tab → </Trans> </button> </> ) : ( <> <h2 className={H2_CLASS}>{s.heading}</h2> <Markdown text={s.body} softWrap anchors /> </> )} </div> ))} </article> </div> ); } 
+#. placeholder {0}: // The Document tab (plan phase 2): the old Edit tab's editor, plus the raw-doc // viewer that used to sit folded under Criteria — moved here as-is, the tab // SC-7 (phase 6) rebuilds into an outline on the left and the rendered doc on // the right: the long agent prompt folded into a closed <details>, an empty // Completion Report shown as a visible stub instead of silently vanishing, // and an `edit` button that opens the same editor this tab used to show // outright. A `done` phase retires editing (the doc is the record of shipped // work) and never shows that button. Phase 14 (SC-15) matches the mockup // pixel-for-pixel: the outline becomes a "Contents" card naming the doc file // and its age, the article card's top row collapses the doc's metadata down // to just Covers/Depends on next to the edit button, the acceptance-criteria // section is one counted button (never raw `[x]` text), and the prompt's // closed <details> summary carries its line count. import { plural } from '@lingui/core/macro'; import { Trans, useLingui } from '@lingui/react/macro'; import { useState } from 'react'; import { Loading } from '../../components/ui'; import { fmtAgo } from '../../lib/format'; import { Markdown } from '../../lib/markdown'; import { outline, splitSections } from './docOutline'; import type { PhaseTab } from './PhasePanel'; import { DocEditor } from './planDetailShell'; // Doc structure markers, matched against the phase doc's own (always-English) // `## ` heading text — not user-facing prose to translate. // i18n-ignore const PROMPT_HEADING = 'Copy-paste Agent Prompt'; // i18n-ignore const REPORT_HEADING = 'Completion Report'; // i18n-ignore const CRITERIA_HEADING = 'Acceptance Criteria'; /** Doc headings vary in case between authors (`Acceptance criteria` in older * docs, `Acceptance Criteria` in the planner's): match them case-blind. */ function isHeading(heading: string, marker: string): boolean { return heading.trim().toLowerCase() === marker.toLowerCase(); } const H2_CLASS = 'mb-1.5 text-[18px] font-semibold text-ink'; /** Reads a `**label:** value` segment out of the doc's preamble lines (split * on ` · ` the same way the old MetaLine chips were), wherever it sits — * `Depends on` usually shares its line with `Repo`/`Estimate`, which the * mockup's top meta row drops entirely. */ function metaValue(lines: string[], label: string): string | null { const re = new RegExp(`^\\*\\*${label}:\\*\\*\\s*(.*)$`); for (const line of lines) { for (const part of line.split(' · ')) { const m = re.exec(part.trim()); if (m !== null) return (m[1] ?? '').trim(); } } return null; } /** Lines of the Copy-paste Agent Prompt section's actual content, the fence * markers themselves not counted — the mockup's summary count ("64 рядки"). */ function countPromptLines(body: string): number { const lines = body.trim().split('\n'); const isFence = (l: string | undefined): boolean => /^ {0,3}(`{3,}|~{3,})/.test(l ?? ''); const content = lines.length > 1 && isFence(lines[0]) && isFence(lines[lines.length - 1]) ? lines.slice(1, -1) : lines; return content.length; } export function PhaseDocTab({ taskId, docRelPath, docUpdatedAt, doc, editable, onSaved, onTab, }: { taskId: number; docRelPath: string; docUpdatedAt: string | null; doc: string | null; editable: boolean; onSaved: () => void; /** Lets the Acceptance Criteria section act as a one-line switch to the * Criteria tab instead of repeating that tab's own content here. */ onTab: (tab: PhaseTab) => void; }): JSX.Element { const { t } = useLingui(); const [editing, setEditing] = useState(false); if (editing) { return ( <DocEditor taskId={taskId} path={docRelPath} version={docUpdatedAt} onSaved={() => { onSaved(); setEditing(false); }} /> ); } if (doc === null) return <Loading label={t`doc…`} />; const toc = outline(doc); const sections = splitSections(doc); const firstHeadingLine = doc.split('\n').findIndex((l) => /^##\s+/.test(l)); const preambleLines = firstHeadingLine < 0 ? doc.split('\n') : doc.split('\n').slice(0, firstHeadingLine); const covers = metaValue(preambleLines, 'Covers'); const dependsOn = metaValue(preambleLines, 'Depends on'); const metaRow = [covers !== null ? `Covers: ${covers}` : null, dependsOn !== null ? `Depends on: ${dependsOn}` : null] .filter((v): v is string => v !== null) .join(' · '); const fileName = docRelPath.split('/').pop() ?? docRelPath; const critNote = toc.find((e) => isHeading(e.heading, CRITERIA_HEADING))?.note ?? ''; const [critDoneStr, critTotalStr] = critNote.split('/'); const critDone = Number(critDoneStr ?? 0); const critTotal = Number(critTotalStr ?? 0); return ( <div className="flex flex-wrap items-start gap-5"> <nav aria-label={t`document outline`} className="flex min-w-0 flex-[1_1_220px] flex-col gap-1 rounded-xl border border-line bg-surface px-[18px] py-4 text-[12px]" > <span className="pb-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-2"> <Trans>Contents</Trans> </span> {toc.map((entry) => ( <a key={entry.anchor} href={`#${entry.anchor}`} className="flex items-center justify-between gap-2 rounded px-1.5 py-1 text-[13.5px] text-ink-2 hover:bg-surface2 hover:text-ink" > <span className="truncate">{entry.heading}</span> {entry.note !== '' && <span className="shrink-0 font-mono text-[11px] text-ink-faint">{entry.note}</span>} </a> ))} <span className="pt-2 font-mono text-[11px] text-ink-faint"> {fileName} {docUpdatedAt !== null ? ` · ${t`changed ${fmtAgo(docUpdatedAt)}`}` : ''} </span> </nav> <article className="flex min-w-0 flex-[3_1_560px] flex-col gap-3.5 rounded-xl border border-line bg-surface px-7 py-6"> <div className="flex flex-wrap items-center justify-between gap-2"> <span className="font-mono text-[12px] text-ink-dim">{metaRow}</span> {editable && ( <button type="button" onClick={() => setEditing(true)} className="rounded-lg border border-line-strong px-3.5 py-2 font-mono text-[12px] text-ink hover:bg-surface2" > <Trans>edit</Trans> </button> )} </div> {sections.map((s) => ( <div key={s.anchor} id={s.anchor}> {isHeading(s.heading, PROMPT_HEADING) ? ( <> <h2 className={H2_CLASS}>{s.heading}</h2> <details className="rounded-lg border border-line bg-bg px-3.5 py-2.5"> <summary className="cursor-pointer font-mono text-[12.5px] text-ink-2"> <Trans>show prompt · {plural(countPromptLines(s.body), { one: '# line', other: '# lines' })}</Trans> </summary> <Markdown text={s.body} softWrap anchors /> </details> </> ) : isHeading(s.heading, REPORT_HEADING) && s.body.trim() === '' ? ( <> <h2 className={H2_CLASS}>{s.heading}</h2> <p className="rounded-lg border border-dashed border-line px-4 py-3 text-[13.5px] leading-relaxed text-ink-faint"> <Trans> still empty. The executor fills this section when it closes the last criterion, and then it appears on the Overview tab. </Trans> </p> </> ) : isHeading(s.heading, CRITERIA_HEADING) ? ( <> <h2 className={H2_CLASS}>{s.heading}</h2> <button type="button" onClick={() => onTab('criteria')} className="self-start rounded-lg border border-line-strong bg-surface2 px-3.5 py-2 font-mono text-[12px] text-brand" > <Trans> {critTotal} criteria, {critDone} done · open tab → </Trans> </button> </> ) : ( <> <h2 className={H2_CLASS}>{s.heading}</h2> <Markdown text={s.body} softWrap anchors /> </> )} </div> ))} </article> </div> ); } 
 #: src/pages/plans/PhaseDocTab.tsx
 msgid "show prompt · {0}"
 msgstr "показати промпт · {0}"
@@ -4183,15 +4292,22 @@ msgstr "показано лише цю фазу — клікніть, щоб п�
 msgid "silent"
 msgstr "мовчить"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "Similar phases before"
+msgstr "Схожі фази раніше"
+
 #. placeholder {0}: fmtAgo(blocker.since)
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "since {0}"
 msgstr "з {0}"
 
 #: src/pages/plans/ForecastVsActual.tsx
-#: src/pages/plans/PhaseForecastTab.tsx
 msgid "size"
 msgstr "розмір"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "Size"
+msgstr "Розмір"
 
 #: src/pages/Routines.tsx
 msgid "skip (drop missed)"
@@ -4445,7 +4561,6 @@ msgstr "набір"
 msgid "Summary"
 msgstr "Підсумок"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "summary…"
 msgstr "підсумок…"
@@ -4625,6 +4740,14 @@ msgstr "перший коміт містив не лише тести"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "The forecast named no size, duration or outcome."
 msgstr "Прогноз не назвав ні розміру, ні тривалості, ні результату."
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "the forecast names no files"
+msgstr "прогноз не називає файлів"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "the forecast names no risks"
+msgstr "прогноз не називає ризиків"
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "the guard stop waits on your answer"
@@ -4953,6 +5076,10 @@ msgstr "ця фаза не має розділу ## Forecast, тож її зап
 msgid "this phase doc states no goal"
 msgstr "у документі фази немає цілі"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "this phase has no forecast"
+msgstr "у цієї фази немає прогнозу"
+
 #: src/pages/plans/LandFailure.tsx
 msgid "This phase has no run branch yet — run it first; there is nothing to push."
 msgstr "У цієї фази ще немає гілки запуску — спершу запустіть її; пушити нічого."
@@ -5233,6 +5360,10 @@ msgstr "Токен вебхука (показується один раз — с
 msgid "webhook trigger enabled"
 msgstr "тригер вебхука увімкнено"
 
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "What"
+msgstr "Що"
+
 #: src/pages/plans/PlanHeader.tsx
 msgid "what a phase run started now uses"
 msgstr "що використає запуск фази, стартований зараз"
@@ -5269,7 +5400,6 @@ msgstr "з чого складається цей план"
 msgid "what to do:"
 msgstr "що робити:"
 
-#: src/pages/plans/PhaseForecastTab.tsx
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "what was done"
 msgstr "що зроблено"
@@ -5341,6 +5471,14 @@ msgstr "з частково виконаною роботою"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "with the work done"
 msgstr "з виконаною роботою"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "within band"
+msgstr "у межах"
+
+#: src/pages/plans/PhaseForecastTab.tsx
+msgid "within band so far"
+msgstr "поки в межах"
 
 #: src/pages/plans/PhaseNextAction.tsx
 msgid "working ↗"

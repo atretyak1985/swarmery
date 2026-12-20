@@ -94,6 +94,12 @@ describe('PhaseDocTab', () => {
     expect(screen.queryByText(/\[ \]/)).toBeNull();
   });
 
+  it('treats a lower-case "Acceptance criteria" heading the same (older docs)', () => {
+    renderTab({ doc: DOC.replace('## Acceptance Criteria', '## Acceptance criteria') });
+    expect(screen.getByRole('button', { name: /2 criteria, 1 done/i })).toBeTruthy();
+    expect(screen.queryByText(/\[x\]/i)).toBeNull();
+  });
+
   it('names the doc file and its age at the bottom of the contents nav', () => {
     renderTab({ docRelPath: 'plans/phase-6.md', docUpdatedAt: '2024-01-01T00:00:00.000Z' });
     expect(screen.getByText(/phase-6\.md/)).toBeTruthy();

@@ -1,5 +1,5 @@
 # Phase 13 — Forecast tab: two columns, plan-vs-change files, risks and similar phases
-Status: Pending
+Status: Done
 **Covers:** SC-14
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 10 · **Estimate:** M
 **Verify:** normal
@@ -55,12 +55,12 @@ Phase 10.
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `npm test -- src/pages/plans/similarPhases.test.ts` fails on it
-- [ ] `npm test -- src/pages/plans/similarPhases.test.ts` passes: three XL phases of 2h10m, 3h40m, 5h05m give median 3h40m
-- [ ] `npm test -- src/pages/plans/PhaseForecastTab.test.tsx` passes: table headers in Ukrainian with the forecast date, the files card with legend, the risks and similar-phases cards in the aside, the raw prior inside a closed details element, no PhaseSummary
-- [ ] `node scripts/phase-page-shots.mjs --tab forecast` matches `mockup/tab-forecast.png`; remaining differences listed in the Completion Report
-- [ ] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only test files, and `npm test -- src/pages/plans/similarPhases.test.ts` fails on it
+- [x] `npm test -- src/pages/plans/similarPhases.test.ts` passes: three XL phases of 2h10m, 3h40m, 5h05m give median 3h40m
+- [x] `npm test -- src/pages/plans/PhaseForecastTab.test.tsx` passes: table headers in Ukrainian with the forecast date, the files card with legend, the risks and similar-phases cards in the aside, the raw prior inside a closed details element, no PhaseSummary
+- [x] `node scripts/phase-page-shots.mjs --tab forecast` matches `mockup/tab-forecast.png`; remaining differences listed in the Completion Report
+- [x] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -87,3 +87,29 @@ stop_if:
 ```
 
 ## Completion Report
+
+Done on 2026-12-20 in the cloud close-out of the plan (branch `claude/project-thread-95s618`, same PR as phases 12 and 15). [LAND] stays open until that PR merges.
+
+What shipped: `PhaseForecastTab.tsx` rebuilt to `mockup/tab-forecast.png`:
+- Main column (`flex-[1_1_520px]`): the deviation table in a bordered card — «Що / Прогноз (DD.MM) / Факт зараз / Відхилення», rows Розмір, Тривалість, Результат, Зони, Файли, Впевненість, plain actuals («ще не виміряно», «25m, іде», «змінено 4»), deviation as coloured text («після завершення» grey, «у межах» / «без сюрпризів» green, «1 поза планом» brand); then «Файли: план проти змін» with the ● / ○ / ◆ legend and one mono row per planned glob and per unplanned changed file (`forecastFilesModel.planVsChangeRows`).
+- Aside (`flex-[1_1_340px]`): «Ризики з прогнозу», each risk «● зачеплено змінами» once a changed file sits under a path it names (`riskTouched`), else «○ ще не перевірено»; «Схожі фази раніше» with the sentence and median and a dot strip on a 0…N h scale, this phase in green (`similarPhases.ts`).
+- The raw forecast (ForecastStory, and ForecastSection with lints for an unscored run) is in a closed «сирий прогноз і попередження» details at the bottom; ForecastStory mounts on first open so the forecast globs are not on the page twice. `PhaseSummary` is deleted here; the Overview's «Що зроблено» shows the Completion Report.
+- `PhaseDetailPanel` passes `planPhases` and `now` instead of `doc` / `reportsPending`.
+- Mock: phase 13's changed files are the mockup's split (3 planned, 1 outside the plan), phases 11 and 12 are finished XL phases of 2h10m and 3h40m.
+
+Commits: `53e4c75` test-only first commit (failed: no `similarPhases` module, no `planVsChangeRows` / `riskTouched`, 4 new `PhaseForecastTab` cases failed); `4c3c371` the rebuild.
+
+Verification (`tools/swarmery/web`):
+- `npx vitest run src/pages/plans/similarPhases.test.ts` — 4/4 (2h10m, 3h40m, 5h05m → median 3h40m).
+- `npx vitest run src/pages/plans/PhaseForecastTab.test.tsx src/pages/plans/forecastFilesModel.test.ts` — all pass, the five pre-existing forecast cases unchanged.
+- `npm test` 273 files / 2809 tests; `npm run build` ✓; `npm run i18n:check` 0 missing; `npx biome lint src` no findings.
+- Screenshot: `mockup/compare/forecast.png`; remaining differences in `mockup/compare/README.md` («Forecast»).
+
+Blocked calls: none. Delegation cost: none.
+
+Decisions not in the doc:
+- «Finished» for a similar phase = `runState: 'done'` with a `runEndedAt`; duration = that run's start → end — `tools/swarmery/web/src/pages/plans/similarPhases.ts:45`.
+- While a run is unscored, «Зони · змінено» counts the forecast areas the changed files sit under — `tools/swarmery/web/src/pages/plans/forecastFilesModel.ts` (`areasTouched`), shared with the Overview.
+- A risk names a path when one of its words contains `/`; the word is cut at the first `{`, `*` or `…` — `tools/swarmery/web/src/pages/plans/forecastFilesModel.ts` (`riskPaths`).
+
+[LAND] ticked 2026-12-20: merged into main in PR #1060.

@@ -1,5 +1,5 @@
 # Phase 2 — Five tabs and the Overview tab
-Status: In progress
+Status: Done
 **Covers:** SC-2, SC-3
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 1 · **Estimate:** L
 **Verify:** normal
