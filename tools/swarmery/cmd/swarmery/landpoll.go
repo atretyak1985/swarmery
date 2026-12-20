@@ -3,8 +3,9 @@ package main
 // The daemon's change-request status poller (phase-landing plan, phase 7,
 // SC-13): every landpollInterval the landpoll.Poller reads the status of each
 // phase whose landing opened a PR/MR, stores it, and flips landing_state to
-// merged when the change lands. The manual twin is POST …/landing/refresh
-// (internal/api/phase_landing_refresh.go).
+// merged when the change lands; on a plan whose autopilot switch is on it also
+// merges a phase whose gates are all green (plan 099, SC-6). The manual twin is
+// POST …/landing/refresh (internal/api/phase_landing_refresh.go).
 
 import (
 	"context"

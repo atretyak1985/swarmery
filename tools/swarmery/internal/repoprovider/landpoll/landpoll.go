@@ -29,7 +29,13 @@
 // UPDATE and read at once, so a merged one reaches merged in the same tick. A
 // failed lookup on the tick stamps only pr_checked_at and is logged — never
 // landing_error, which belongs to a landing the phase does not have yet. The
-// poller only reads the host: it never opens a change request.
+// poller never opens a change request.
+//
+// The one write it makes to the host is the autopilot merge pass (plan 099,
+// automerge.go): on a plan whose autopilot switch is on, a pr_open phase whose
+// gates are all green, read in the same tick, is merged at the head its gates
+// judged and recorded as an `(auto: merge)` decision; the next status read
+// flips it to merged as it does any merge. Off while Poller.AutoMerge is nil.
 //
 // The one criterion it does tick is the class landing closes (phase-run
 // outcomes plan, phase 3, D3): the moment a phase flips to merged, every
@@ -46,8 +52,10 @@
 // the repo a phase ran in arrives through RepoDir (production:
 // phaserun.Service.RunRoot) and the plan review through the PlanReviewHook
 // interface (production: *phaserun.Service), and the external needs of
-// access-error stops through the AccessNeeds interface (access_needs.go), so
-// this package imports neither internal/api nor internal/phaserun.
+// access-error stops through the AccessNeeds interface (access_needs.go), and
+// the autopilot merge pass's gates and record through AutoMergeHooks
+// (production: *phaserun.Service), so this package imports neither
+// internal/api nor internal/phaserun.
 package landpoll
 
 import (
