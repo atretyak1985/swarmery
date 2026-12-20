@@ -83,4 +83,8 @@ stop_if:
   - criterion impossible
 ```
 
+## Decisions
+
+- **D-17** (stop: criterion-impossible) — PhaseCriteriaTab.tsx and its test suite already fully implement this phase's goal on main (merged PRs #1047 and #1052, both titled this phase's exact title); npm test for PhaseCriteriaTab.test.tsx and PhaseDetailPanel.test.tsx both pass as-is, so a TDD first-commit-must-fail cannot be produced without reverting already-merged work. → close-as-already-shipped
+
 ## Completion Report
