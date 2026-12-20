@@ -105,5 +105,3 @@ stop_if:
 **Decisions not in the doc:**
 - `can-wait-open` is shot with the decision still selected, as the mockup draws it (the script used to select the first Can-wait row) — `tools/swarmery/web/scripts/needs-you-shots.mjs`.
 
-**After the merge (2026-12-20):** PR #1059 merged into main as `ee3bdb7`. On its head `d28b39a` the PR's `build` check (swarmery-ci: `make build`, `go test` with the coverage floor, web tests) passed, which ticks the `make build && make test` box the cloud container could not. `mods` was red on that head: `AskUserQuestion + a POST that never answers` hit its 5 s timeout in the mods test suite, which this PR does not touch; `mods` is green on the base. The operator merged the PR and confirmed «Потребує вас» on real items ([MANUAL], SC-6).
-
