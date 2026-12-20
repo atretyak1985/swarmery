@@ -93,7 +93,9 @@ something outside this repository.
 
 "Keep going" moves you through the work, never through a gate. Commits,
 pushes, MRs, migrations and deploys stay the operator's call whenever they
-already were, and permission prompts stay on.
+already were, and permission prompts stay on. The one exception is a phase run
+branch's change request on an autopilot plan, which the daemon merges itself
+once every gate is green (`specs/constitution.md` C-5).
 
 Close a run with these four headings, each written out even when the answer is
 "none":
