@@ -364,8 +364,11 @@ describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
     mount(`${BASE}/${B.externalId}/phase/3`);
     const d = await screen.findByRole('region', { name: 'Beta 3' });
     expect(within(d).getByRole('heading', { level: 1, name: 'Beta 3' })).toBeTruthy();
-    // Neither the full header's <h2> nor a condensed plan bar stands above the phase.
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    // Neither the full header's <h2> nor a condensed plan bar stands above the
+    // phase — the Overview tab's own card titles (plan phase 10) are <h2>s
+    // too, but all of them are inside `d`, not above it.
+    const outside = screen.queryAllByRole('heading', { level: 2 }).filter((h) => !d.contains(h));
+    expect(outside).toHaveLength(0);
     expect(screen.queryByRole('button', { name: B.title })).toBeNull();
   });
 

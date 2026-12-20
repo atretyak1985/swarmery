@@ -183,6 +183,12 @@ msgstr "{0, plural, one {touched # protected file} few {touched # protected file
 msgid "{0} — written by this stage"
 msgstr "{0} — written by this stage"
 
+#. placeholder {0}: fmtTime(spanStart)
+#. placeholder {1}: fmtTime(spanEnd)
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "{0} → {1}"
+msgstr "{0} → {1}"
+
 #. placeholder {0}: changedFiles.length
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "{0} changed"
@@ -193,34 +199,22 @@ msgstr "{0} changed"
 msgid "{0} changed · {unplanned} unplanned"
 msgstr "{0} changed · {unplanned} unplanned"
 
+#. placeholder {0}: bar.elapsedMinutes
+#. placeholder {1}: bar.band
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "{0} min of {1}"
+msgstr "{0} min of {1}"
+
 #. placeholder {0}: forecast.files.length
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "{0} planned"
 msgstr "{0} planned"
-
-#. placeholder {0}: counts.auto.done
-#. placeholder {1}: counts.auto.total
-#: src/pages/plans/PhaseOverviewTab.tsx
-msgid "{0}/{1} auto"
-msgstr "{0}/{1} auto"
 
 #. placeholder {0}: epic.rollup.done
 #. placeholder {1}: epic.rollup.total
 #: src/pages/plans/PlanHeader.tsx
 msgid "{0}/{1} criteria"
 msgstr "{0}/{1} criteria"
-
-#. placeholder {0}: counts.land.done
-#. placeholder {1}: counts.land.total
-#: src/pages/plans/PhaseOverviewTab.tsx
-msgid "{0}/{1} land"
-msgstr "{0}/{1} land"
-
-#. placeholder {0}: counts.manual.done
-#. placeholder {1}: counts.manual.total
-#: src/pages/plans/PhaseOverviewTab.tsx
-msgid "{0}/{1} manual"
-msgstr "{0}/{1} manual"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "{ahead, plural, one {# unlanded commit} few {# unlanded commits} many {# unlanded commits} other {# unlanded commits}}"
@@ -500,6 +494,14 @@ msgstr "{total} · {landed} landed"
 msgid "{turns, plural, one {{model} (# turn)} few {{model} (# turns)} many {{model} (# turns)} other {{model} (# turns)}}"
 msgstr "{turns, plural, one {{model} (# turn)} few {{model} (# turns)} many {{model} (# turns)} other {{model} (# turns)}}"
 
+#: src/pages/plans/overviewModel.ts
+msgid "#{n} implementation"
+msgstr "#{n} implementation"
+
+#: src/pages/plans/overviewModel.ts
+msgid "#{n} test-first"
+msgstr "#{n} test-first"
+
 #. placeholder {0}: p.name
 #: src/pages/plans/runsModel.ts
 msgid "#{seq} {0}"
@@ -665,6 +667,7 @@ msgid "acceptance criteria"
 msgstr "acceptance criteria"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
+#: src/pages/plans/PhaseOverviewTab.tsx
 msgid "Acceptance criteria"
 msgstr "Acceptance criteria"
 
@@ -940,6 +943,11 @@ msgstr "archiving…"
 msgid "areas"
 msgstr "areas"
 
+#. placeholder {0}: zones.length
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "areas · changed {changed} of {0}"
+msgstr "areas · changed {changed} of {0}"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "areas added: {areasAdded}"
 msgstr "areas added: {areasAdded}"
@@ -983,6 +991,7 @@ msgid "auto criteria are checked by the verifier · [MANUAL] only you can tick �
 msgstr "auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
+#: src/pages/plans/PhaseOverviewTab.tsx
 msgid "automatic"
 msgstr "automatic"
 
@@ -1180,6 +1189,7 @@ msgid "Checked automatically"
 msgstr "Checked automatically"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
+#: src/pages/plans/PhaseOverviewTab.tsx
 msgid "checked by the verifier"
 msgstr "checked by the verifier"
 
@@ -1261,6 +1271,7 @@ msgid "closed by push / PR / merge — ticked when the change request merges"
 msgstr "closed by push / PR / merge — ticked when the change request merges"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
+#: src/pages/plans/PhaseOverviewTab.tsx
 msgid "closes on landing"
 msgstr "closes on landing"
 
@@ -1312,6 +1323,10 @@ msgstr "continue on failure"
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "Continue with the plan"
 msgstr "Continue with the plan"
+
+#: src/pages/plans/overviewModel.ts
+msgid "continued"
+msgstr "continued"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Continues on the existing run branch."
@@ -1504,11 +1519,11 @@ msgstr "Deletes the run branch once the phase is settled as merged."
 msgid "deleting…"
 msgstr "deleting…"
 
-#: src/pages/plans/PhaseOverviewTab.tsx
 #: src/pages/plans/phaseStateCopy.ts
 msgid "dependencies"
 msgstr "dependencies"
 
+#: src/pages/plans/PhaseOverviewTab.tsx
 #: src/pages/plans/phasePipelineModel.ts
 msgid "Dependencies"
 msgstr "Dependencies"
@@ -1544,6 +1559,10 @@ msgstr "describe your own direction"
 #: src/pages/planning/QuestionCard.tsx
 msgid "describe your own direction…"
 msgstr "describe your own direction…"
+
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "description language"
+msgstr "description language"
 
 #: src/pages/plans/DecisionTable.tsx
 msgid "details"
@@ -1664,6 +1683,7 @@ msgstr "Duplicating…"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
+#: src/pages/plans/PhaseOverviewTab.tsx
 #: src/pages/plans/PhaseRunsTab.tsx
 msgid "duration"
 msgstr "duration"
@@ -1933,7 +1953,6 @@ msgstr "For example: phase 3's library choice failed the a11y gate — replace i
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
-#: src/pages/plans/PhaseOverviewTab.tsx
 msgid "forecast"
 msgstr "forecast"
 
@@ -1941,13 +1960,27 @@ msgstr "forecast"
 msgid "Forecast"
 msgstr "Forecast"
 
+#. placeholder {0}: bar.band
+#. placeholder {1}: forecast.sizeBand
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "forecast {0} · size {1}"
+msgstr "forecast {0} · size {1}"
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "forecast {forecastBand}"
 msgstr "forecast {forecastBand}"
 
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "forecast confidence"
+msgstr "forecast confidence"
+
 #: src/pages/plans/PhaseCard.tsx
 msgid "forecast vs actual"
 msgstr "forecast vs actual"
+
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "Forecast vs actual"
+msgstr "Forecast vs actual"
 
 #: src/pages/planning/RevisionReview.tsx
 msgid "From phase diagnosis"
@@ -2018,6 +2051,10 @@ msgstr "Hand these criteria to me"
 #: src/pages/plans/ForecastStory.tsx
 msgid "happened"
 msgstr "happened"
+
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "Has not run yet."
+msgstr "Has not run yet."
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
@@ -2173,6 +2210,7 @@ msgid "label: any"
 msgstr "label: any"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
+#: src/pages/plans/PhaseOverviewTab.tsx
 msgctxt "criteria group heading: the [LAND] class"
 msgid "land"
 msgstr "land"
@@ -2220,6 +2258,10 @@ msgstr "landing…"
 #: src/pages/Routines.tsx
 msgid "last {lastRun}"
 msgstr "last {lastRun}"
+
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "Last phase of the plan."
+msgstr "Last phase of the plan."
 
 #: src/pages/Routines.tsx
 msgid "last run"
@@ -2300,6 +2342,7 @@ msgstr "Make each check yourself, then tick it here."
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
 #: src/pages/plans/phaseLedgerModel.ts
+#: src/pages/plans/PhaseOverviewTab.tsx
 msgid "manual"
 msgstr "manual"
 
@@ -2567,6 +2610,10 @@ msgstr "no forecast"
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "no forecast — this phase declares no ## Forecast, so there is nothing to score its run against"
 msgstr "no forecast — this phase declares no ## Forecast, so there is nothing to score its run against"
+
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "No forecast was written for this phase."
+msgstr "No forecast was written for this phase."
 
 #: src/pages/plans/forecastStoryModel.ts
 msgid "No lesson was proposed: the report has no Where reality diverged paragraph."
@@ -2855,6 +2902,10 @@ msgstr "only on this computer — its phases run from here until you open its PR
 msgid "only you can tick"
 msgstr "only you can tick"
 
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "only you mark it"
+msgstr "only you mark it"
+
 #: src/pages/plans/LandingStatus.tsx
 #: src/pages/plans/ReviewFindings.tsx
 msgid "open"
@@ -3085,6 +3136,11 @@ msgstr "permission pending"
 #: src/pages/plans/PhaseLedger.tsx
 msgid "phase"
 msgstr "phase"
+
+#. placeholder {0}: next.seq
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "Phase {0} will start once this one merges into main."
+msgstr "Phase {0} will start once this one merges into main."
 
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "phase {phase} covers {cid}, which the spec never declares"
@@ -3847,6 +3903,10 @@ msgstr "revisions…"
 msgid "risks"
 msgstr "risks"
 
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "risks from the forecast"
+msgstr "risks from the forecast"
+
 #: src/pages/plans/ReviewFindings.tsx
 msgid "Round {round}"
 msgstr "Round {round}"
@@ -3928,6 +3988,7 @@ msgstr "run this phase headlessly in an isolated worktree"
 msgid "run_one (one catch-up)"
 msgstr "run_one (one catch-up)"
 
+#: src/pages/plans/overviewModel.ts
 #: src/pages/plans/phaseChips.tsx
 #: src/pages/plans/phaseLedgerModel.ts
 #: src/pages/plans/phaseStateCopy.ts
@@ -3953,9 +4014,6 @@ msgid "Running plan"
 msgstr "Running plan"
 
 #: src/pages/plans/PhaseOverviewTab.tsx
-msgid "runs"
-msgstr "runs"
-
 #: src/pages/plans/PhasePanel.tsx
 msgid "Runs"
 msgstr "Runs"
@@ -4021,10 +4079,6 @@ msgstr "Scope"
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "scored against the {forecastKind}"
 msgstr "scored against the {forecastKind}"
-
-#: src/pages/plans/PhaseOverviewTab.tsx
-msgid "see all runs →"
-msgstr "see all runs →"
 
 #: src/pages/Playbooks.tsx
 msgid "select a playbook"
@@ -4866,10 +4920,6 @@ msgstr "the work is confirmed; the phase doc's Completion Report is empty"
 msgid "These branches hold commits under a phase id no plan row has any more. Land the work you want; delete the rest."
 msgstr "These branches hold commits under a phase id no plan row has any more. Land the work you want; delete the rest."
 
-#: src/pages/plans/PhaseOverviewTab.tsx
-msgid "this"
-msgstr "this"
-
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "this doc was changed by an applied revision {revisedAgo} — <0>see Revisions</0>"
 msgstr "this doc was changed by an applied revision {revisedAgo} — <0>see Revisions</0>"
@@ -4882,6 +4932,7 @@ msgstr "this file is empty"
 msgid "this is a project playbook — edit its file directly; it overrides the built-in of the same name"
 msgstr "this is a project playbook — edit its file directly; it overrides the built-in of the same name"
 
+#: src/pages/plans/PhaseOverviewTab.tsx
 #: src/pages/plans/TerminalBadge.tsx
 msgid "this phase"
 msgstr "this phase"
@@ -5108,6 +5159,7 @@ msgid "verifying…"
 msgstr "verifying…"
 
 #: src/pages/plans/PhaseNextAction.tsx
+#: src/pages/plans/PhaseOverviewTab.tsx
 #: src/pages/plans/phaseStateCopy.ts
 msgid "waiting"
 msgstr "waiting"
@@ -5205,6 +5257,10 @@ msgstr "what slipped through"
 msgid "What the agent did"
 msgstr "What the agent did"
 
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "What this phase does"
+msgstr "What this phase does"
+
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "what this plan is made of"
 msgstr "what this plan is made of"
@@ -5217,6 +5273,10 @@ msgstr "what to do:"
 #: src/pages/plans/PlanDetailPanel.tsx
 msgid "what was done"
 msgstr "what was done"
+
+#: src/pages/plans/PhaseOverviewTab.tsx
+msgid "What was done"
+msgstr "What was done"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "what was done — the executor's Completion Report and execution record"

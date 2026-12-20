@@ -61,13 +61,13 @@ function isCritFilter(raw: string | null): raw is CritFilter {
  *  Heuristic — no field marks "the first commit landed" directly, only that
  *  the test-writer stage ran and left a commit (plan D-3's posterior risk
  *  note). */
-function segmentTone(c: Check, phase: Pick<EpicPhase, 'tddMode' | 'testWriter'>): 'green' | 'blue' | 'grey' {
+export function segmentTone(c: Check, phase: Pick<EpicPhase, 'tddMode' | 'testWriter'>): 'green' | 'blue' | 'grey' {
   if (c.done) return 'green';
   if (phase.tddMode === 'on' && (phase.testWriter?.commit ?? '') !== '') return 'blue';
   return 'grey';
 }
 
-const SEGMENT_FILL: Record<'green' | 'blue' | 'grey', string> = {
+export const SEGMENT_FILL: Record<'green' | 'blue' | 'grey', string> = {
   green: 'bg-green',
   blue: 'bg-blue',
   grey: 'bg-line-strong',

@@ -9,12 +9,11 @@ import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo, useState } from 'react';
 import { togglePlanCheckbox } from '../../api';
-import type { DecisionHoldRef, Epic, EpicPhase, PlanRevision, ProviderTerms, Session } from '../../api/types';
+import type { Epic, EpicPhase, PlanRevision, ProviderTerms, Session } from '../../api/types';
 import { BlockerBanner } from '../../components/place/DetailHeader';
 import { fmtAgo, fmtElapsed } from '../../lib/format';
 import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
-import { useProjectWorkspace } from '../../workspace/ProjectContext';
 import { forecastsOf } from './ForecastVsActual';
 import { isLandingInFlight } from './landingModel';
 import { STAGE_TONE } from './PhaseLedger';
@@ -122,7 +121,6 @@ export function PhaseDetailPanel({
   now: number;
 }): JSX.Element {
   const { t, i18n } = useLingui();
-  const { slug: projectSlug } = useProjectWorkspace();
   const resolvedSeqs = useMemo(() => computeResolvedSeqs(epic.phases), [epic.phases]);
   const sessionHref = useSessionHref();
   const status = phaseStatus(phase, resolvedSeqs);
@@ -404,32 +402,8 @@ export function PhaseDetailPanel({
           }}
         />
       ) : (
-        <PhaseOverviewTab
-          epic={epic}
-          phase={phase}
-          doc={doc}
-          checks={checks}
-          sessions={sessions}
-          now={now}
-          onTab={onTab}
-          terms={terms}
-          decisionHref={(d) => decisionTurnHref(projectSlug, d)}
-          onAnswer={goAnswer}
-        />
+        <PhaseOverviewTab epic={epic} phase={phase} doc={doc} checks={checks} sessions={sessions} now={now} onTab={onTab} />
       )}
     </PhasePanel>
   );
-}
-
-/** The planning page, opened on the turn a decision came from (PlanningMode
- *  renders it inline from ?planningSession=&turn=). null for a decision born in
- *  the README, which has no interview turn to open. */
-function decisionTurnHref(slug: string, d: DecisionHoldRef): string | null {
-  if (d.planningSessionId === null) return null;
-  const q = new URLSearchParams({
-    tab: 'new',
-    planningSession: String(d.planningSessionId),
-    turn: String(d.seq),
-  });
-  return `/p/${encodeURIComponent(slug)}/plans?${q.toString()}#planning-turn-${String(d.seq)}`;
 }

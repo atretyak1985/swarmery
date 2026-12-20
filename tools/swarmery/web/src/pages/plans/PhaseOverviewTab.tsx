@@ -1,21 +1,30 @@
-// The Overview tab (plan phase 2, SC-3, mockup artboard "Огляд"): the phase's
-// goal with a plain-words / technical toggle, the phase card (its decisions,
-// guard stop and meta — unchanged from the old Story tab), the deviations
-// card, a compact criteria summary, and a side column of what the other tabs
-// hold in full (forecast vs actual, runs, dependencies).
+// The Overview tab, rebuilt block by block to match the mockup (plan phase
+// 10 — overview-blocks, mockup artboard "Огляд"): the goal card with its
+// plain-words/technical toggle and SC chips, the worth-checking card, the
+// acceptance-criteria card (a segmented bar and three group tiles), and —
+// once the doc's Completion Report is filled — a card for it; a side column
+// of forecast-vs-actual, a runs mini-timeline and the dependency chain. The
+// phase's decisions and any open agent stop are NOT shown here any more —
+// PhaseStateBlock (phase 9) renders them above the tab body, once, for every
+// tab.
 
 import { useLingui } from '@lingui/react/macro';
 import { useMemo, useState } from 'react';
-import type { DecisionHoldRef, Epic, EpicPhase, ProviderTerms, Session } from '../../api/types';
-import { fmtAgo } from '../../lib/format';
+import type { Epic, EpicPhase, Session } from '../../api/types';
+import { fmtTime } from '../../lib/format';
 import { Markdown } from '../../lib/markdown';
-import { type CriterionKind, criterionParts } from './PhaseCriteriaTab';
-import { forecastStory } from './forecastStoryModel';
-import { SurpriseChip } from './ForecastVsActual';
-import { PhaseCard } from './PhaseCard';
-import type { PhaseTab } from './PhasePanel';
-import { runSpan } from './PhaseLedger';
+import { type CriterionKind, criterionParts, segmentTone, SEGMENT_FILL } from './PhaseCriteriaTab';
+import { PhaseSection } from './PhaseSection';
 import { phaseRuns } from './phaseLedgerModel';
+import type { PhaseTab } from './PhasePanel';
+import {
+  confidenceSegments,
+  durationBar,
+  phaseScChips,
+  runRows,
+  zoneChips,
+} from './overviewModel';
+import { forecastsOf } from './ForecastVsActual';
 import type { Check } from './planDetailShell';
 import { computeResolvedSeqs, extractSection, phaseGoal } from './planModel';
 import { PlainSummary } from './PlainSummary';
@@ -35,19 +44,41 @@ function readStoredLang(): OverviewLang {
   }
 }
 
-const TOGGLE_BTN =
-  'rounded-md border px-2.5 py-1 font-mono text-[11px] transition-colors';
-const TOGGLE_ON = 'border-brand/60 bg-brand-bg text-brand';
-const TOGGLE_OFF = 'border-line text-ink-dim hover:text-ink';
+const TOGGLE_BTN = 'min-h-8 rounded-md border-0 px-2.5 font-mono text-[12px] transition-colors';
+const TOGGLE_ON = 'bg-surface2 text-ink';
+const TOGGLE_OFF = 'bg-transparent text-ink-dim hover:text-ink';
+
+/** The segmented plain-words/technical control, the goal card's own header
+ *  right slot. */
+function LangToggle({ lang, onChoose }: { lang: OverviewLang; onChoose: (l: OverviewLang) => void }): JSX.Element {
+  const { t } = useLingui();
+  return (
+    <div
+      role="group"
+      aria-label={t`description language`}
+      className="flex overflow-hidden rounded-lg border border-line-strong font-mono text-[12px]"
+    >
+      <button type="button" aria-pressed={lang === 'simple'} onClick={() => onChoose('simple')} className={`${TOGGLE_BTN} ${lang === 'simple' ? TOGGLE_ON : TOGGLE_OFF}`}>
+        {t`plain words`}
+      </button>
+      <button type="button" aria-pressed={lang === 'technical'} onClick={() => onChoose('technical')} className={`${TOGGLE_BTN} ${lang === 'technical' ? TOGGLE_ON : TOGGLE_OFF}`}>
+        {t`technical`}
+      </button>
+    </div>
+  );
+}
 
 /** The goal card: the doc's `## In plain words` (or the generated summary) and
- * its `## Goal`/`## Objective`, one shown at a time. */
-function GoalCard({
+ * its `## Goal`/`## Objective`, one shown at a time, plus the SC chips this
+ * phase's `**Covers:**` line declares. */
+function GoalSection({
   taskId,
+  epic,
   phase,
   doc,
 }: {
   taskId: number;
+  epic: Epic;
   phase: EpicPhase;
   doc: string | null;
 }): JSX.Element {
@@ -63,28 +94,11 @@ function GoalCard({
   };
   const goal = doc === null ? null : phaseGoal(doc);
   const plainSection = doc === null ? null : extractSection(doc, 'In plain words'); // i18n-ignore — the doc's own heading
+  const scChips = useMemo(() => phaseScChips(epic, phase), [epic, phase]);
 
   return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3.5">
-      <div className="flex gap-1.5">
-        <button
-          type="button"
-          aria-pressed={lang === 'simple'}
-          onClick={() => choose('simple')}
-          className={`${TOGGLE_BTN} ${lang === 'simple' ? TOGGLE_ON : TOGGLE_OFF}`}
-        >
-          {t`plain words`}
-        </button>
-        <button
-          type="button"
-          aria-pressed={lang === 'technical'}
-          onClick={() => choose('technical')}
-          className={`${TOGGLE_BTN} ${lang === 'technical' ? TOGGLE_ON : TOGGLE_OFF}`}
-        >
-          {t`technical`}
-        </button>
-      </div>
-      <div className="mt-3 max-w-[66ch] text-[14px] leading-[1.6] text-pretty text-ink-2">
+    <PhaseSection title={t`What this phase does`} right={<LangToggle lang={lang} onChoose={choose} />}>
+      <div className="max-w-[72ch] text-[15px] leading-[1.65] text-pretty text-ink-2">
         {lang === 'simple' ? (
           plainSection !== null ? (
             <Markdown text={plainSection} softWrap />
@@ -97,13 +111,26 @@ function GoalCard({
           <span className="font-mono text-[11.5px] text-ink-faint">{t`this phase doc states no goal`}</span>
         )}
       </div>
-    </div>
+      {scChips.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {scChips.map((c) => (
+            <span
+              key={c.cid}
+              className="rounded-full border border-line-strong px-2.5 py-[3px] font-mono text-[11.5px] text-ink-2"
+            >
+              {c.cid} {c.short}
+            </span>
+          ))}
+        </div>
+      )}
+    </PhaseSection>
   );
 }
 
-/** The compact criteria card: a segmented bar, the three class counts, and the
- * switch to the full Criteria tab. */
-function CriteriaSummaryCard({
+/** The criteria card: a segmented bar (one tick per criterion, coloured by its
+ *  state — reusing PhaseCriteriaTab's own `segmentTone`), and the three class
+ *  tiles. */
+function CriteriaSection({
   checks,
   phase,
   onTab,
@@ -113,61 +140,148 @@ function CriteriaSummaryCard({
   onTab: (tab: PhaseTab) => void;
 }): JSX.Element {
   const { t } = useLingui();
+  const list = checks ?? [];
   const counts = useMemo(() => {
     const init: Record<CriterionKind, { done: number; total: number }> = {
       auto: { done: 0, total: 0 },
       manual: { done: 0, total: 0 },
       land: { done: 0, total: 0 },
     };
-    for (const c of checks ?? []) {
+    for (const c of list) {
       const { kind } = criterionParts(c.text);
       init[kind].total += 1;
       if (c.done) init[kind].done += 1;
     }
     return init;
-  }, [checks]);
+  }, [list]);
   const total = checks !== null ? checks.length : phase.checkboxesTotal;
-  const autoLabel = t`${counts.auto.done}/${counts.auto.total} auto`;
-  const manualLabel = t`${counts.manual.done}/${counts.manual.total} manual`;
-  const landLabel = t`${counts.land.done}/${counts.land.total} land`;
+  const hint: Record<CriterionKind, string> = {
+    auto: t`checked by the verifier`,
+    manual: t`only you mark it`,
+    land: t`closes on landing`,
+  };
+  const groupLabel: Record<CriterionKind, string> = {
+    auto: t`automatic`,
+    manual: t`manual`,
+    land: t({ message: 'land', context: 'criteria group heading: the [LAND] class' }),
+  };
+
   return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3.5">
-      <div aria-hidden="true" className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-line">
-        <span className="bg-ink-faint" style={{ flexGrow: counts.auto.total || 0.001 }} />
-        <span className="bg-brand" style={{ flexGrow: counts.manual.total || 0.001 }} />
-        <span className="bg-blue" style={{ flexGrow: counts.land.total || 0.001 }} />
+    <PhaseSection
+      title={t`Acceptance criteria`}
+      right={
+        <button type="button" onClick={() => onTab('criteria')} className="font-mono text-[12px] text-brand hover:underline">
+          {t`all ${total} criteria →`}
+        </button>
+      }
+    >
+      <div className="flex h-2 gap-[3px]" aria-hidden="true">
+        {list.map((c) => (
+          <span
+            key={c.line}
+            data-testid="overview-criteria-segment"
+            className={`h-full flex-1 rounded-[2px] ${SEGMENT_FILL[segmentTone(c, phase)]}`}
+          />
+        ))}
       </div>
-      <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-ink-dim">
-        <span>{autoLabel}</span>
-        <span>{manualLabel}</span>
-        <span>{landLabel}</span>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {(['auto', 'manual', 'land'] as const).map((k) => (
+          <div key={k} data-testid="overview-criteria-group-tile" className="flex flex-col gap-1 rounded-lg border border-line px-3 py-2.5">
+            <span className="font-mono text-[11px] tracking-[0.1em] text-ink-2 uppercase">{groupLabel[k]}</span>
+            <span className="text-[20px] font-semibold text-ink">
+              {counts[k].done}/{counts[k].total}
+            </span>
+            <span className="text-[12px] text-ink-dim">{hint[k]}</span>
+          </div>
+        ))}
       </div>
-      <button
-        type="button"
-        onClick={() => onTab('criteria')}
-        className="mt-2.5 font-mono text-[11px] text-brand hover:underline"
-      >
-        {t`all ${total} criteria →`}
-      </button>
-    </div>
+    </PhaseSection>
   );
 }
 
-/** The side column's forecast-vs-actual summary: the surprise chip plus the
- * story's one-line headline, opening the Forecast tab. */
-function ForecastSummary({ phase, onTab }: { phase: EpicPhase; onTab: (tab: PhaseTab) => void }): JSX.Element | null {
-  const story = forecastStory(phase);
-  if (story === null) return null;
+/** The side column's forecast-vs-actual card: the duration bar, the
+ *  confidence segments, the zone chips and the forecast's own risks. One line
+ *  (`no forecast was written`) when the phase declares none. */
+function ForecastSection({ phase, runs, now }: { phase: EpicPhase; runs: readonly Session[]; now: number }): JSX.Element {
+  const { t } = useLingui();
+  const forecast = forecastsOf(phase).at(-1) ?? null;
+  if (forecast === null) {
+    return (
+      <PhaseSection title={t`Forecast vs actual`}>
+        <p className="font-mono text-[11.5px] text-ink-faint">{t`No forecast was written for this phase.`}</p>
+      </PhaseSection>
+    );
+  }
+  const bar = durationBar(phase, runs, now);
+  const conf = confidenceSegments(forecast.confidence);
+  const actualAreas = phase.surprise?.detail.actualAreas ?? null;
+  const zones = zoneChips(forecast, actualAreas);
+  const changed = zones.filter((z) => z.changed).length;
+
   return (
-    <div className="space-y-1.5">
-      <SurpriseChip phase={phase} onOpen={() => onTab('forecast')} />
-      <p className="text-[11.5px] leading-[1.5] text-ink-3">{story.headline}</p>
-    </div>
+    <PhaseSection title={t`Forecast vs actual`}>
+      {bar !== null && (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex justify-between font-mono text-[12px] text-ink-dim">
+            <span>{t`duration`}</span>
+            <span className="text-ink">
+              {t`${bar.elapsedMinutes} min of ${bar.band}`}
+            </span>
+          </div>
+          <div className="relative h-2.5 overflow-hidden rounded-full bg-line">
+            <div className="absolute top-0 bottom-0 left-0 rounded-full bg-green" style={{ width: `${bar.pct}%` }} />
+          </div>
+          <div className="flex justify-between font-mono text-[11px] text-ink-faint">
+            <span>0</span>
+            <span>{t`forecast ${bar.band} · size ${forecast.sizeBand}`}</span>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex justify-between font-mono text-[12px] text-ink-dim">
+          <span>{t`forecast confidence`}</span>
+          <span className="text-ink">{forecast.confidence === null ? '—' : forecast.confidence.toFixed(2)}</span>
+        </div>
+        <div className="flex gap-[3px]" aria-hidden="true">
+          {conf.map((on, i) => (
+            <span key={i} className={`h-2 flex-1 rounded-[2px] ${on ? 'bg-brand' : 'bg-line'}`} />
+          ))}
+        </div>
+      </div>
+      {zones.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <span className="font-mono text-[12px] text-ink-dim">{t`areas · changed ${changed} of ${zones.length}`}</span>
+          <div className="flex flex-wrap gap-1.5">
+            {zones.map((z) => (
+              <span
+                key={z.name}
+                className={`rounded-full border px-2.5 py-[3px] font-mono text-[11.5px] ${
+                  z.changed ? 'border-green/60 text-green' : 'border-line-strong text-ink-2'
+                }`}
+              >
+                {z.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      {forecast.risks.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="font-mono text-[12px] text-ink-dim">{t`risks from the forecast`}</span>
+          <ul className="m-0 list-disc pl-[18px] text-[13px] leading-[1.55] text-ink-2">
+            {forecast.risks.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </PhaseSection>
   );
 }
 
-/** The side column's runs mini-timeline: each run, oldest first, opening Runs. */
-function RunsMiniTimeline({
+/** The side column's runs card: each run as a bar over the shared time axis,
+ *  oldest first, with ticks at start/middle/end. */
+function RunsSection({
   sessions,
   phase,
   now,
@@ -177,51 +291,100 @@ function RunsMiniTimeline({
   phase: EpicPhase;
   now: number;
   onTab: (tab: PhaseTab) => void;
-}): JSX.Element | null {
+}): JSX.Element {
   const { t } = useLingui();
   const runs = phaseRuns(sessions, phase.id);
-  if (runs.length === 0) return null;
+  if (runs.length === 0) {
+    return (
+      <PhaseSection title={t`Runs`}>
+        <p className="font-mono text-[11.5px] text-ink-faint">{t`Has not run yet.`}</p>
+      </PhaseSection>
+    );
+  }
+  const rows = runRows(runs, phase, now);
+  const starts = runs.map((r) => new Date(r.startedAt).getTime());
+  const ends = runs.map((r) => (r.endedAt === null ? now : new Date(r.endedAt).getTime()));
+  const spanStart = Math.min(...starts);
+  const spanEnd = Math.max(now, ...ends);
+  const spanMid = (spanStart + spanEnd) / 2;
+
   return (
-    <button
-      type="button"
-      onClick={() => onTab('runs')}
-      className="flex w-full flex-col items-start gap-1 text-left font-mono text-[10.5px] text-ink-dim transition-colors hover:text-brand"
+    <PhaseSection
+      title={t`Runs`}
+      right={
+        <button type="button" onClick={() => onTab('runs')} className="font-mono text-[11.5px] text-ink-faint hover:text-brand">
+          {t`${fmtTime(spanStart)} → ${fmtTime(spanEnd)}`}
+        </button>
+      }
     >
-      {runs.map((r) => (
-        <span key={r.id}>
-          {fmtAgo(r.startedAt)} · {runSpan(r, now)}
-        </span>
-      ))}
-      <span className="text-ink-faint">{t`see all runs →`}</span>
-    </button>
+      <div className="flex flex-col gap-3">
+        {rows.map((r) => (
+          <div key={r.sessionUuid} className="flex flex-col gap-1">
+            <div className="flex justify-between gap-2 font-mono text-[12px]">
+              <span className="text-ink">{r.label}</span>
+              <span className="text-ink-dim">{r.metaText}</span>
+            </div>
+            <div className="relative h-3 rounded-[3px] bg-surface2">
+              <div
+                className="absolute top-0 bottom-0 rounded-[3px] bg-brand"
+                style={{ left: `${r.leftPct}%`, width: `${r.widthPct}%` }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-between font-mono text-[11px] text-ink-faint">
+        <span>{fmtTime(spanStart)}</span>
+        <span>{fmtTime(spanMid)}</span>
+        <span>{fmtTime(spanEnd)}</span>
+      </div>
+    </PhaseSection>
   );
 }
 
-/** The side column's dependency chain: `#a ✓ → #b ✓ → this → #next`. */
-function DependencyChain({ epic, phase }: { epic: Epic; phase: EpicPhase }): JSX.Element | null {
+/** The side column's dependency chain: `#a ✓ → #b ✓ → this → #next`, plus the
+ *  one sentence on what unblocks next. */
+function DependenciesSection({ epic, phase }: { epic: Epic; phase: EpicPhase }): JSX.Element {
   const { t } = useLingui();
   const resolvedSeqs = useMemo(() => computeResolvedSeqs(epic.phases), [epic.phases]);
   const at = epic.phases.findIndex((p) => p.seq === phase.seq);
   const next = at >= 0 ? epic.phases[at + 1] : undefined;
-  if (phase.dependsOn.length === 0 && next === undefined) return null;
+
   return (
-    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] text-ink-faint">
-      {phase.dependsOn.map((seq) => (
-        <span key={seq} className="inline-flex items-center gap-1.5">
-          <span className={resolvedSeqs.has(seq) ? 'text-green' : 'text-ink-faint'}>
-            #{seq} {resolvedSeqs.has(seq) ? '✓' : '·'}
+    <PhaseSection title={t`Dependencies`}>
+      <div className="flex flex-wrap items-center gap-2 font-mono text-[12px]">
+        {phase.dependsOn.map((seq) => (
+          <span key={seq} className="inline-flex items-center gap-2">
+            <span
+              className={`rounded-md border px-2.5 py-1.5 ${
+                resolvedSeqs.has(seq) ? 'border-green/60 text-green' : 'border-line-strong text-ink-faint'
+              }`}
+            >
+              #{seq} {resolvedSeqs.has(seq) ? '✓' : t`waiting`}
+            </span>
+            <span aria-hidden="true" className="text-ink-faint">
+              →
+            </span>
           </span>
-          <span aria-hidden="true">→</span>
+        ))}
+        <span className="rounded-md border border-brand bg-brand/10 px-2.5 py-1.5 text-ink">
+          #{phase.seq} {t`this phase`}
         </span>
-      ))}
-      <span className="font-semibold text-ink">{t`this`}</span>
-      {next !== undefined && (
-        <>
-          <span aria-hidden="true">→</span>
-          <span>#{next.seq}</span>
-        </>
-      )}
-    </div>
+        {next !== undefined && (
+          <>
+            <span aria-hidden="true" className="text-ink-faint">
+              →
+            </span>
+            <span className="rounded-md border border-line-strong px-2.5 py-1.5 text-ink-faint">
+              #{next.seq} {t`waiting`}
+            </span>
+          </>
+        )}
+      </div>
+      <p className="text-[12.5px] leading-[1.5] text-ink-dim">
+        {next !== undefined ? t`Phase ${next.seq} will start once this one merges into main.` : t`Last phase of the plan.`}
+      </p>
+    </PhaseSection>
   );
 }
 
@@ -233,58 +396,33 @@ export interface PhaseOverviewTabProps {
   sessions: readonly Session[] | null;
   now: number;
   onTab: (tab: PhaseTab) => void;
-  terms?: ProviderTerms | null;
-  decisionHref?: (d: DecisionHoldRef) => string | null;
-  onAnswer?: () => void;
 }
 
-export function PhaseOverviewTab({
-  epic,
-  phase,
-  doc,
-  checks,
-  sessions,
-  now,
-  onTab,
-  terms = null,
-  decisionHref,
-  onAnswer,
-}: PhaseOverviewTabProps): JSX.Element {
+export function PhaseOverviewTab({ epic, phase, doc, checks, sessions, now, onTab }: PhaseOverviewTabProps): JSX.Element {
   const { t } = useLingui();
+  const runs = phaseRuns(sessions, phase.id);
+
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <div className="min-w-0 space-y-4">
-        <GoalCard taskId={epic.taskId} phase={phase} doc={doc} />
-        <PhaseCard
-          embedded
-          phase={phase}
-          {...(phase.completionReport != null ? { report: <Markdown text={phase.completionReport} softWrap /> } : {})}
-          terms={terms}
-          {...(decisionHref !== undefined ? { decisionHref } : {})}
-          stopHref={null}
-          {...(onAnswer !== undefined ? { onAnswer } : {})}
-        />
+    <div className="flex flex-wrap items-start gap-5">
+      <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
+        <GoalSection taskId={epic.taskId} epic={epic} phase={phase} doc={doc} />
         <WorkaroundHits
           phaseId={phase.id}
           // A daemon older than migration 0120 sends neither field.
           hits={phase.workaroundHits ?? []}
           total={phase.workaroundTotal ?? 0}
         />
-        <CriteriaSummaryCard checks={checks} phase={phase} onTab={onTab} />
+        <CriteriaSection checks={checks} phase={phase} onTab={onTab} />
+        {phase.completionReport !== null && phase.completionReport !== '' && (
+          <PhaseSection title={t`What was done`}>
+            <Markdown text={phase.completionReport} softWrap />
+          </PhaseSection>
+        )}
       </div>
-      <div className="min-w-0 space-y-4">
-        <div>
-          <div className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-faint">{t`forecast`}</div>
-          <ForecastSummary phase={phase} onTab={onTab} />
-        </div>
-        <div>
-          <div className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-faint">{t`runs`}</div>
-          <RunsMiniTimeline sessions={sessions} phase={phase} now={now} onTab={onTab} />
-        </div>
-        <div>
-          <div className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-ink-faint">{t`dependencies`}</div>
-          <DependencyChain epic={epic} phase={phase} />
-        </div>
+      <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-5">
+        <ForecastSection phase={phase} runs={runs} now={now} />
+        <RunsSection sessions={sessions} phase={phase} now={now} onTab={onTab} />
+        <DependenciesSection epic={epic} phase={phase} />
       </div>
     </div>
   );
