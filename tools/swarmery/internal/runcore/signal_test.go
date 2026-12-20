@@ -9,9 +9,6 @@ import (
 
 // SC-2: a child killed by a signal is reported by that signal's name.
 func TestExitSignal(t *testing.T) {
-	if _, err := exec.LookPath("sh"); err != nil {
-		t.Skip("no sh on PATH")
-	}
 	err := exec.Command("sh", "-c", "kill -TERM $$").Run()
 	var ee *exec.ExitError
 	if !errors.As(err, &ee) {
