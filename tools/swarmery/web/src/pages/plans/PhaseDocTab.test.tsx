@@ -61,15 +61,22 @@ function renderTab(overrides: Partial<Parameters<typeof PhaseDocTab>[0]> = {}): 
 }
 
 describe('PhaseDocTab', () => {
-  it('shows the outline and the prompt folded into a closed details block carrying its line count', () => {
+  it('shows the outline and the prompt folded into a closed details block', () => {
     renderTab();
+    const nav = screen.getByRole('navigation', { name: /document outline/i });
+    const links = Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(links).toHaveLength(4);
     expect(screen.getByRole('link', { name: /goal/i })).toBeTruthy();
 
     const details = document.querySelector('details');
     expect(details).not.toBeNull();
     expect(details?.hasAttribute('open')).toBe(false);
     expect(details?.textContent).toContain('fill ## Completion Report with what shipped');
-    expect(screen.getByText(/show prompt · 1 line/i)).toBeTruthy();
+  });
+
+  it('carries the prompt line count in the details summary', () => {
+    renderTab();
+    expect(document.querySelector('details > summary')?.textContent).toMatch(/show prompt · 1 line/i);
   });
 
   it('shows a visible stub sentence for an empty Completion Report', () => {
