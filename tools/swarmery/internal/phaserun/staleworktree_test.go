@@ -219,8 +219,8 @@ func TestResolveStaleWorktree(t *testing.T) {
 		if n := e.runner.specCount(); n != 0 {
 			t.Errorf("resolve spawned %d run(s), want 0 — it never starts a run", n)
 		}
-		if _, err := e.svc.Start(e.p2, "", ""); errors.Is(err, ErrCannotStack) {
-			t.Errorf("the next Start is still refused: %v", err)
+		if _, err := e.svc.Start(e.p2, "", ""); err != nil {
+			t.Errorf("the next Start is refused: %v", err)
 		}
 	})
 
