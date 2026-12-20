@@ -58,6 +58,15 @@ func CountAutopilotAnswers(q Querier, phaseID int64) (int, error) {
 	return n, err
 }
 
+// ListAutopilotOpenDecisions lists every undecided phase decision of a plan
+// whose autopilot switch is on and which is not archived — what the daemon's own
+// answer pass (phaserun/autoanswer.go) looks at — in D-n order within a plan.
+func ListAutopilotOpenDecisions(q Querier) ([]Decision, error) {
+	return queryDecisions(q, `status = ? AND phase_id IS NOT NULL AND workspace_task_id IN (
+		SELECT a.workspace_task_id FROM plan_autopilot a JOIN tasks t ON t.id = a.workspace_task_id
+		 WHERE a.enabled = 1 AND t.archived_at IS NULL)`, DecisionUndecided)
+}
+
 // ListAutopilotAnswers lists the plan's autopilot answers, oldest first.
 func ListAutopilotAnswers(q Querier, taskID int64) ([]AutopilotAnswer, error) {
 	rows, err := q.Query(`

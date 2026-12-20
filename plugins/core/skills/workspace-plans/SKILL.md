@@ -1,6 +1,6 @@
 ---
 name: workspace-plans
-version: "1.3.0"
+version: "1.4.0"
 owner: "swarmery-core"
 description: "Use this skill when writing, revising, or executing a workspace plan — the plan/README.md + phase-N-<slug>.md format the dashboard ingests. Don't use it for ad-hoc todo lists or in-repo design docs."
 color: cyan
@@ -11,7 +11,7 @@ docs:
 
 # Purpose
 
-The private workspace plan format is a contract: the control plane parses it
+The plan format is a contract: the control plane parses it
 to render plan progress, phase summaries, and spec coverage. A plan that
 deviates from the format ships work the operator cannot see.
 
@@ -22,8 +22,18 @@ deviates from the format ships work the operator cannot see.
   change it), the slug without a date — and `README.md` opens with the
   `**Started:** YYYY-MM-DD · **Status:** active` row under its H1. The old
   `<workspace>/<project>/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/` tree
-  is frozen: still read, never added to. See `resources/plan-format.md`
-  ("Location and identity").
+  is frozen: still read, never added to (`swarmery migrate-plans` carries it
+  over). Service data — task dirs, sessions, logs, metrics — lives in the
+  project's gitignored `.swarmery/workspace/`, never in `specs/`. See
+  `resources/plan-format.md` ("Location and identity").
+- A plan is `local` (only on this machine), `pr-open` (under review on
+  `plan/NNN-<slug>`; its phases do not start) or `merged` (in the default
+  branch). A merged plan's phase running in the plans repository edits its
+  doc in its own worktree (`branch` mode — commit it with the work); any other
+  phase gets a lent copy (`lend` mode). Edits to a merged plan made outside a
+  run go through its record branch `plan/NNN-<slug>-record` and one PR, never
+  straight into the default branch. See `resources/plan-format.md` ("Plan
+  states, document modes and the record branch").
 - `plan/README.md` — an `## In plain words` section under the H1, objective,
   architecture decisions with real file paths, the sequencing table with
   exactly these header cells: `| # | Phase | Doc | Depends on |`, risks,
@@ -61,7 +71,9 @@ deviates from the format ships work the operator cannot see.
   verified), `spec.md`, `checklists/requirements.md`; `plan` — `README.md`
   plus `## Constitution check` and `## Artifacts` (`written` or
   `not needed — <reason>` for `data-model.md`, `contracts/`, `quickstart.md`);
-  `phases` — the phase docs and `manifest.json`. Details:
+  `phases` — the phase docs and `manifest.json`. At each stop the operator
+  approves the stage, fixes a file in place, or returns it with a remark
+  quoting its lines, and the same stage is rewritten. Details:
   `resources/plan-format.md` → "Three stages".
 - Every phase doc has an `## Out of scope` section (what it must not touch,
   one line each), and every acceptance criterion names its check — a command,
@@ -148,7 +160,7 @@ Carries the exact workspace-plan format the dashboard ingests: README sequencing
 
 ## When to use it
 
-Load it whenever you write a new plan, revise one, or execute one — any time plan files under a task dir's `plan/` are created or updated.
+Load it whenever you write a new plan, revise one, or execute one — any time the files of a plan dir `specs/NNN-<slug>/` are created or updated.
 
 ## How to invoke
 

@@ -3399,6 +3399,13 @@ func cmdServe(args []string) error {
 			if _, err := phaserunSvc.VerifySweep(time.Now()); err != nil {
 				log.Printf("error: verify sweep: %v", err)
 			}
+			// Plan 099 AD-9: the daemon's own autopilot answers (rerun-check,
+			// repeat-review) for decisions raised while it was down, or refused
+			// while their phase was busy. A hand-over answers its own decision
+			// at once; this tick is the net under it.
+			if _, err := phaserunSvc.AutopilotAnswerPass(time.Now()); err != nil {
+				log.Printf("error: autopilot answer pass: %v", err)
+			}
 		}
 		sweep()
 		t := time.NewTicker(phaserun.TDDSweepInterval)
@@ -3536,6 +3543,9 @@ func cmdServe(args []string) error {
 		return err
 	case <-ctx.Done():
 		stop() // restore default signal handling so a second signal kills immediately
+		// A phase run that ends from here on was stopped by the daemon, and its
+		// stored error says so instead of quoting its stderr.
+		phaserunSvc.BeginShutdown()
 		log.Printf("swarmery shutting down: stopping tool processes")
 		// Drain HTTP first so no in-flight handler (e.g. POST serena/start) can
 		// register a child after StopAll — then stop every tool process.
