@@ -302,12 +302,23 @@ export function PhaseCriteriaTab({
     land: byKind.land.length,
   };
   const doneCount = (checks ?? []).filter((c) => c.done).length;
-  const statusText =
-    phase.verifyVerdict === null
-      ? t`the verifier has not run yet`
-      : phase.runEndedAt !== null
-        ? t`verified ${fmtTime(phase.runEndedAt)}`
-        : t`verified`;
+  const endedAt = phase.runEndedAt !== null ? fmtTime(phase.runEndedAt) : null;
+  let statusText: string;
+  switch (phase.verifyVerdict) {
+    case null:
+      statusText = t`the verifier has not run yet`;
+      break;
+    case 'pass':
+      statusText = endedAt !== null ? t`verified ${endedAt}` : t`verified`;
+      break;
+    case 'fail':
+      statusText = endedAt !== null ? t`verification failed ${endedAt}` : t`verification failed`;
+      break;
+    case 'inconclusive':
+      statusText =
+        endedAt !== null ? t`verification inconclusive ${endedAt}` : t`verification inconclusive`;
+      break;
+  }
   const note = t`${doneCount} of ${counts.all} · ${statusText}`;
 
   return (

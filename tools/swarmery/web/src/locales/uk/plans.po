@@ -5049,9 +5049,25 @@ msgstr "оновлено {ago} тому"
 msgid "verification could not conclude"
 msgstr "верифікація не дійшла висновку"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "verification failed"
+msgstr "перевірку не пройдено"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Verification failed"
 msgstr "Перевірку не пройдено"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "verification failed {endedAt}"
+msgstr "перевірку не пройдено {endedAt}"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "verification inconclusive"
+msgstr "перевірка без висновку"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "verification inconclusive {endedAt}"
+msgstr "перевірка без висновку {endedAt}"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
 #: src/pages/plans/SpecTraceChip.tsx
@@ -5059,10 +5075,9 @@ msgstr "Перевірку не пройдено"
 msgid "verified"
 msgstr "підтверджено"
 
-#. placeholder {0}: fmtTime(phase.runEndedAt)
 #: src/pages/plans/PhaseCriteriaTab.tsx
-msgid "verified {0}"
-msgstr "перевірено {0}"
+msgid "verified {endedAt}"
+msgstr "перевірено {endedAt}"
 
 #: src/pages/plans/PhaseReopens.tsx
 #: src/pages/plans/StalledBadge.tsx
