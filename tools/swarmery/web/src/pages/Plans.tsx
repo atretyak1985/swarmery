@@ -39,6 +39,8 @@ import { cancelEpicPhaseRun, cancelEpicPlanRun, epicLifecycle, fetchEpics, resol
 import type { Epic, PlanRunMode, WSMessage } from '../api/types';
 import { PlanBranchDirtyModal, type PlanBranchDirty } from '../components/PlanBranchDirtyModal';
 import { PlanUncommittedModal, type PlanUncommitted } from '../components/PlanUncommittedModal';
+import { PhaseWorktreeStaleModal } from '../components/PhaseWorktreeStaleModal';
+import type { StaleWorktree } from '../api/types';
 import { tabParamHref } from '../components/Tabs';
 import { PlaceLayout } from '../components/place/PlaceLayout';
 import { QualityGatesBanner } from '../components/quality/QualityGatesBanner';
@@ -359,6 +361,16 @@ export function Plans(): JSX.Element {
   // start a run must not disagree about how hard it thinks either.
   const [phaseRunEffort, setPhaseRunEffort] = useState<PhaseRunEffort>(readStoredPhaseRunEffort);
 
+  // The cannot-stack 409 over a leftover worktree (plan 098): not a message to
+  // read but a choice (continue from that work or start from scratch), so it
+  // gets a modal; `retry` replays the refused run once the daemon resolved it.
+  const [staleRun, setStaleRun] = useState<{
+    taskId: number;
+    phaseId: number;
+    worktree: StaleWorktree;
+    retry: () => void;
+  } | null>(null);
+
   const startRun = useCallback(
     (taskId: number, phaseId: number, force = false): void => {
       setRunBusy(phaseId);
@@ -391,11 +403,21 @@ export function Plans(): JSX.Element {
           // Stranded dependency work: the strip offers "Open <change>" per branch.
           if (code === 'deps-unmerged' && e instanceof Error)
             setRunMsg({ taskId, text: e.message, forcePhaseId: null, branches: (e as PhaseRunBranchError).branches ?? [] });
+          // A leftover worktree with its facts: the modal resolves it, then the
+          // same run is started again. Without them (an older daemon) the strip's
+          // message is all there is.
+          const worktree = e instanceof Error ? (e as PhaseRunBranchError).worktree : undefined;
+          if (code === 'cannot-stack' && worktree !== undefined)
+            setStaleRun({ taskId, phaseId, worktree, retry: () => startRunRef.current(taskId, phaseId, force) });
         })
         .finally(() => setRunBusy(null));
     },
     [reload, failRunMsg, phaseRunModel, phaseRunEffort],
   );
+  // The modal's retry calls the CURRENT startRun, which is defined in terms of
+  // itself only through this ref.
+  const startRunRef = useRef(startRun);
+  startRunRef.current = startRun;
   // The strip's "Run anyway" for the plan on screen, or null when its refusal is
   // not the one `force` overrides.
   const forceRunFor = (taskId: number): (() => void) | null => {
@@ -719,6 +741,22 @@ export function Plans(): JSX.Element {
             setPhaseAsk(null);
             if (how === 'autopilot') startPhaseAutopilot(taskId, phaseId);
             else startRun(taskId, phaseId);
+          }}
+        />
+      )}
+      {staleRun !== null && (
+        <PhaseWorktreeStaleModal
+          taskId={staleRun.taskId}
+          phaseId={staleRun.phaseId}
+          phaseName={
+            epics?.find((e) => e.taskId === staleRun.taskId)?.phases.find((p) => p.id === staleRun.phaseId)?.name ?? ''
+          }
+          worktree={staleRun.worktree}
+          onClose={() => setStaleRun(null)}
+          onResolved={() => {
+            const { retry } = staleRun;
+            setStaleRun(null);
+            retry();
           }}
         />
       )}

@@ -32,6 +32,7 @@ import { PhasePanel } from './PhasePanel';
 import { PhasePipeline } from './PhasePipeline';
 import { usePhaseState } from '../../api/phaseState';
 import { PhaseStateBlock } from './PhaseStateBlock';
+import { StaleWorktreeBlocker } from './StaleWorktreeBlocker';
 import { restoredCriteria } from './CriterionRestoredMark';
 import { PhaseCriteriaTab } from './PhaseCriteriaTab';
 import { PhaseDocTab } from './PhaseDocTab';
@@ -359,6 +360,9 @@ export function PhaseDetailPanel({
         decisionHref={decisionHref ?? null}
         detail={tab === 'runs'}
       />
+      {/* plan 098: a leftover worktree of an interrupted run that would refuse
+          the next run — said before anyone presses run, with the way out. */}
+      <StaleWorktreeBlocker taskId={epic.taskId} phase={phase} onRetry={onRetry} />
       {appliedRevision !== undefined && (
         <div className="mb-3 font-mono text-[10px] text-ink-faint">
           <Trans>

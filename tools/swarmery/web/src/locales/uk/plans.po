@@ -699,6 +699,10 @@ msgstr "перевірка цієї фази ще триває"
 msgid "a whole-plan run is executing this plan"
 msgstr "цей план виконує запуск усього плану"
 
+#: src/pages/plans/StaleWorktreeBlocker.tsx
+msgid "A worktree from the previous run is left over and blocks the next run"
+msgstr "Лишилося дерево від попереднього запуску, і воно блокує наступний запуск"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Accept as is"
 msgstr "Прийняти як є"
@@ -4346,6 +4350,10 @@ msgstr "пропускаємо…"
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "sonnet 5 — faster, cheaper"
 msgstr "sonnet 5 — швидша, дешевша"
+
+#: src/pages/plans/StaleWorktreeBlocker.tsx
+msgid "Sort it out"
+msgstr "Розібратися"
 
 #: src/pages/plans/files/PlanFilePane.tsx
 msgid "Source"
