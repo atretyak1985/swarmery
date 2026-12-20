@@ -382,7 +382,7 @@ export function PhaseDetailPanel({
       ) : tab === 'runs' ? (
         <PhaseRunsTab taskId={epic.taskId} phase={phase} sessions={sessions} now={now} terms={terms} onDocChanged={onDocChanged} />
       ) : tab === 'forecast' ? (
-        <PhaseForecastTab taskId={epic.taskId} phase={phase} doc={doc} reportsPending={epic.reportsOmitted === true} />
+        <PhaseForecastTab taskId={epic.taskId} phase={phase} planPhases={epic.phases} now={now} />
       ) : tab === 'criteria' ? (
         <PhaseCriteriaTab
           epic={epic}

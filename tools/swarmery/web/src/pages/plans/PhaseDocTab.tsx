@@ -31,6 +31,12 @@ const REPORT_HEADING = 'Completion Report';
 // i18n-ignore
 const CRITERIA_HEADING = 'Acceptance Criteria';
 
+/** Doc headings vary in case between authors (`Acceptance criteria` in older
+ *  docs, `Acceptance Criteria` in the planner's): match them case-blind. */
+function isHeading(heading: string, marker: string): boolean {
+  return heading.trim().toLowerCase() === marker.toLowerCase();
+}
+
 const H2_CLASS = 'mb-1.5 text-[18px] font-semibold text-ink';
 
 /** Reads a `**label:** value` segment out of the doc's preamble lines (split
@@ -105,7 +111,7 @@ export function PhaseDocTab({
     .join(' · ');
   const fileName = docRelPath.split('/').pop() ?? docRelPath;
 
-  const critNote = toc.find((e) => e.heading === CRITERIA_HEADING)?.note ?? '';
+  const critNote = toc.find((e) => isHeading(e.heading, CRITERIA_HEADING))?.note ?? '';
   const [critDoneStr, critTotalStr] = critNote.split('/');
   const critDone = Number(critDoneStr ?? 0);
   const critTotal = Number(critTotalStr ?? 0);
@@ -149,7 +155,7 @@ export function PhaseDocTab({
         </div>
         {sections.map((s) => (
           <div key={s.anchor} id={s.anchor}>
-            {s.heading === PROMPT_HEADING ? (
+            {isHeading(s.heading, PROMPT_HEADING) ? (
               <>
                 <h2 className={H2_CLASS}>{s.heading}</h2>
                 <details className="rounded-lg border border-line bg-bg px-3.5 py-2.5">
@@ -159,7 +165,7 @@ export function PhaseDocTab({
                   <Markdown text={s.body} softWrap anchors />
                 </details>
               </>
-            ) : s.heading === REPORT_HEADING && s.body.trim() === '' ? (
+            ) : isHeading(s.heading, REPORT_HEADING) && s.body.trim() === '' ? (
               <>
                 <h2 className={H2_CLASS}>{s.heading}</h2>
                 <p className="rounded-lg border border-dashed border-line px-4 py-3 text-[13.5px] leading-relaxed text-ink-faint">
@@ -169,7 +175,7 @@ export function PhaseDocTab({
                   </Trans>
                 </p>
               </>
-            ) : s.heading === CRITERIA_HEADING ? (
+            ) : isHeading(s.heading, CRITERIA_HEADING) ? (
               <>
                 <h2 className={H2_CLASS}>{s.heading}</h2>
                 <button

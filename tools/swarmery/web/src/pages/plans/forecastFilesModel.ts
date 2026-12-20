@@ -58,3 +58,45 @@ export function classifyForecastFiles(plannedGlobs: readonly string[], changedPa
   }
   return rows;
 }
+
+/** The Forecast tab's «Файли: план проти змін» rows (plan 001 phase 13,
+ *  mockup tab-forecast.png): every planned glob in its given order — changed
+ *  when some changed path matches it, untouched otherwise — then every changed
+ *  path no glob planned. Unlike classifyForecastFiles it names a planned glob
+ *  once, not each file under it, as the mockup does. */
+export function planVsChangeRows(plannedGlobs: readonly string[], changedPaths: readonly string[]): ForecastFileRow[] {
+  const planned: ForecastFileRow[] = plannedGlobs.map((glob) => ({
+    path: glob,
+    status: changedPaths.some((p) => globMatches(glob, p)) ? 'planned-changed' : 'planned-untouched',
+  }));
+  const unplanned: ForecastFileRow[] = changedPaths
+    .filter((p) => !plannedGlobs.some((g) => globMatches(g, p)))
+    .map((path) => ({ path, status: 'unplanned' }));
+  return [...planned, ...unplanned];
+}
+
+/** The path-like words of a forecast risk (`internal/planstate`,
+ *  `workspace/plans/{YYYY}/…`), cut at the first wildcard or placeholder. */
+function riskPaths(risk: string): string[] {
+  return risk
+    .split(/[\s,;:()'"`]+/)
+    .filter((w) => w.includes('/'))
+    .map((w) => w.replace(/[{*…].*$/, '').replace(/[./]+$/, ''))
+    .filter((w) => w.length > 0 && w.includes('/'));
+}
+
+/** Whether a changed path sits at or under a path the risk text names — the
+ *  risks card's «зачеплено» (touched) status. A risk naming no path is never
+ *  touched: nothing ties it to a file. */
+export function riskTouched(risk: string, changedPaths: readonly string[]): boolean {
+  const paths = riskPaths(risk);
+  return paths.some((rp) => changedPaths.some((p) => p === rp || p.startsWith(`${rp}/`)));
+}
+
+/** The forecast areas the changed files fall under — what «areas changed»
+ *  reads while a run is unscored (a scored run's own `actualAreas` wins).
+ *  Shared by the Overview's forecast card and the Forecast tab's table, so the
+ *  two never disagree. */
+export function areasTouched(areas: readonly string[], changed: readonly string[]): string[] {
+  return areas.filter((a) => changed.some((p) => p === a || p.startsWith(`${a}/`)));
+}

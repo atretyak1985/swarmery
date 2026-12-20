@@ -178,3 +178,81 @@ describe('PhaseForecastTab', () => {
     expect(screen.getByText(/worktree gone/)).toBeTruthy();
   });
 });
+
+describe('PhaseForecastTab — mockup two columns (phase 13)', () => {
+  const H = 3_600_000;
+  function done(seq: number, ms: number): EpicPhase {
+    return phase({
+      id: 200 + seq,
+      seq,
+      forecasts: [forecast({ sizeBand: 'M' })],
+      runState: 'done',
+      runStartedAt: '2026-10-01T10:00:00Z',
+      runEndedAt: new Date(Date.parse('2026-10-01T10:00:00Z') + ms).toISOString(),
+    });
+  }
+
+  it('the table has the four headers, the forecast date in the second', async () => {
+    vi.mocked(api.fetchPhaseFiles).mockResolvedValue({ files: [], measuredAt: '2026-10-09T11:00:05Z', live: false, reason: '' });
+    render(<PhaseForecastTab taskId={1} phase={phase()} />);
+    const table = await screen.findByRole('table');
+    const heads = within(table)
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent ?? '');
+    expect(heads).toEqual(['What', 'Forecast (09.10)', 'Actual now', 'Deviation']);
+  });
+
+  it('shows the files card with its legend and one marked row per planned glob and unplanned file', async () => {
+    vi.mocked(api.fetchPhaseFiles).mockResolvedValue({
+      files: [
+        { path: 'apps/api/src/modules/bids/handler.ts', added: 3, removed: 1 },
+        { path: 'apps/api/src/extra.ts', added: 1, removed: 0 },
+      ],
+      measuredAt: '2026-10-09T11:00:05Z',
+      live: false,
+      reason: '',
+    });
+    render(<PhaseForecastTab taskId={1} phase={phase()} />);
+    const card = (await screen.findByRole('heading', { name: 'Files: plan vs change' })).closest('section') as HTMLElement;
+    expect(within(card).getByText('planned and changed')).toBeTruthy();
+    expect(within(card).getByText('planned, not touched yet')).toBeTruthy();
+    expect(within(card).getByText('changed outside the plan')).toBeTruthy();
+    const rows = within(card).getAllByTestId('plan-file-row');
+    expect(rows.map((r) => [r.getAttribute('data-status'), r.textContent])).toEqual([
+      ['planned-changed', '●apps/api/src/modules/bids/*.ts'],
+      ['unplanned', '◆apps/api/src/extra.ts'],
+    ]);
+  });
+
+  it('puts the risks and similar-phases cards in the aside', async () => {
+    vi.mocked(api.fetchPhaseFiles).mockResolvedValue({
+      files: [{ path: 'apps/api/src/modules/bids/handler.ts', added: 3, removed: 1 }],
+      measuredAt: '2026-10-09T11:00:05Z',
+      live: false,
+      reason: '',
+    });
+    const me = phase({ forecasts: [forecast({ sizeBand: 'M', risks: ['apps/api/src/modules/bids handler may race', 'nobody checks the cache'] })] });
+    render(<PhaseForecastTab taskId={1} phase={me} planPhases={[done(1, 1 * H), done(3, 2 * H), me]} />);
+    const aside = await screen.findByTestId('forecast-aside');
+    const risks = within(aside).getByRole('heading', { name: 'Risks from the forecast' }).closest('section') as HTMLElement;
+    const statuses = within(risks).getAllByTestId('risk-row').map((r) => r.getAttribute('data-status'));
+    expect(statuses).toEqual(['touched', 'unchecked']);
+    const similar = within(aside).getByRole('heading', { name: 'Similar phases before' }).closest('section') as HTMLElement;
+    expect(similar.textContent).toMatch(/Median 1h 30m/);
+    expect(within(similar).getAllByTestId('similar-dot')).toHaveLength(2);
+  });
+
+  it('keeps the raw prior in a closed details element and no longer renders the summary', async () => {
+    vi.mocked(api.fetchPhaseFiles).mockResolvedValue({ files: null, measuredAt: '', live: false, reason: '' });
+    const { container } = render(
+      <PhaseForecastTab taskId={1} phase={phase({ surprise: null, completionReport: 'Shipped the thing.' })} doc="# Phase\n" />,
+    );
+    await screen.findByRole('table');
+    const raw = container.querySelector('details[data-testid="raw-forecast"]') as HTMLDetailsElement | null;
+    expect(raw).not.toBeNull();
+    expect(raw?.open).toBe(false);
+    expect(within(raw as HTMLElement).getByText(/written/i)).toBeTruthy();
+    expect(screen.queryByText('Shipped the thing.')).toBeNull();
+    expect(screen.queryByText(/acceptance criteria met/)).toBeNull();
+  });
+});

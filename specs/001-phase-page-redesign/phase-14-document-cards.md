@@ -1,5 +1,5 @@
 # Phase 14 — Document tab: contents card, article card, criteria as a link
-Status: Pending
+Status: Done
 **Covers:** SC-15
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 9 · **Estimate:** S
 **Verify:** normal
@@ -53,11 +53,11 @@ Phase 9.
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `npm test -- src/pages/plans/PhaseDocTab.test.tsx` fails on it
-- [ ] `npm test -- src/pages/plans/PhaseDocTab.test.tsx` passes: the contents card names the doc file and its age, the criteria section is one button that opens the Criteria tab, no `[x]` text is rendered, the prompt summary carries its line count
-- [ ] `node scripts/phase-page-shots.mjs --tab doc` matches `mockup/tab-doc.png`; remaining differences listed in the Completion Report
-- [ ] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only test files, and `npm test -- src/pages/plans/PhaseDocTab.test.tsx` fails on it
+- [x] `npm test -- src/pages/plans/PhaseDocTab.test.tsx` passes: the contents card names the doc file and its age, the criteria section is one button that opens the Criteria tab, no `[x]` text is rendered, the prompt summary carries its line count
+- [x] `node scripts/phase-page-shots.mjs --tab doc` matches `mockup/tab-doc.png`; remaining differences listed in the Completion Report
+- [x] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -83,3 +83,17 @@ stop_if:
 ```
 
 ## Completion Report
+
+Shipped in PR #1046 (merged as `6605845`, branch `swarm/phase-118558`). The doc stayed unticked on main; the boxes were ticked on 2026-12-20 from the evidence below, during the plan close-out.
+
+What shipped: `PhaseDocTab.tsx` as a «Зміст» nav card (one link per section with its note, file name and age at the bottom) and an article card (Covers / Depends on row, «редагувати», 18px `h2` per section, acceptance criteria as one counted button that opens the Criteria tab, the prompt as `<details>` «показати промпт · N рядків», an empty Completion Report as a dashed box).
+
+Commits: `4eeda71b` test-only first commit (TDD), `b984b339` the cards.
+
+Fixed later, in the design gate (phase 15, commit `c76cd7e`): the section markers matched exact case, so a doc headed «Acceptance criteria» (older docs, the mock fixture) still rendered the raw `[x]` list. They now match case-blind; a test covers it.
+
+Verification (2026-12-20): `npm test -- src/pages/plans/PhaseDocTab.test.tsx` 9/9; full `npm test` 2809/2809, `npm run build`, `npm run i18n:check`, `npx biome lint src` clean. Screenshot: `mockup/compare/doc.png`.
+
+Remaining differences: listed in `mockup/compare/README.md` («Document»).
+
+Blocked calls: none. Decisions not in the doc: none beyond the PR.
