@@ -29,7 +29,13 @@
 // UPDATE and read at once, so a merged one reaches merged in the same tick. A
 // failed lookup on the tick stamps only pr_checked_at and is logged — never
 // landing_error, which belongs to a landing the phase does not have yet. The
-// poller only reads the host: it never opens a change request.
+// poller never opens a change request.
+//
+// The one write it makes to the host is the autopilot merge pass (plan 099,
+// automerge.go): on a plan whose autopilot switch is on, a pr_open phase whose
+// gates are all green, read in the same tick, is merged at the head its gates
+// judged and recorded as an `(auto: merge)` decision; the next status read
+// flips it to merged as it does any merge. Off while Poller.AutoMerge is nil.
 //
 // The one criterion it does tick is the class landing closes (phase-run
 // outcomes plan, phase 3, D3): the moment a phase flips to merged, every
@@ -46,8 +52,10 @@
 // the repo a phase ran in arrives through RepoDir (production:
 // phaserun.Service.RunRoot) and the plan review through the PlanReviewHook
 // interface (production: *phaserun.Service), and the external needs of
-// access-error stops through the AccessNeeds interface (access_needs.go), so
-// this package imports neither internal/api nor internal/phaserun.
+// access-error stops through the AccessNeeds interface (access_needs.go), and
+// the autopilot merge pass's gates and record through AutoMergeHooks
+// (production: *phaserun.Service), so this package imports neither
+// internal/api nor internal/phaserun.
 package landpoll
 
 import (
@@ -175,6 +183,16 @@ type Poller struct {
 	// or the operator's checkout of the default branch). nil, or a document it
 	// does not route, ⇒ the doc is ticked in place.
 	PlanDocs PlanDocWriter
+	// AutoMerge is the phaserun side of the autopilot merge pass (automerge.go:
+	// the plan's switch, the phase's gates, its run slot, open decisions and
+	// judged head, and the record of a merge). nil ⇒ the pass does not run and
+	// the daemon merges nothing.
+	AutoMerge AutoMergeHooks
+
+	// mergeLogged keeps the autopilot merge pass's log lines to one per phase
+	// and cause (logMergeOnce).
+	mergeLogMu  sync.Mutex
+	mergeLogged map[string]struct{}
 
 	// needLogged rate-limits a failing need's log line (needErr).
 	needLogMu  sync.Mutex
@@ -279,6 +297,9 @@ func (p *Poller) RunOnce(ctx context.Context) (checked, changed int, err error) 
 	}
 
 	dets := map[string]detection{}
+	// fresh: the statuses this tick read for phases still pr_open — the only
+	// ones the autopilot merge pass judges.
+	fresh := map[int64]repoprovider.ChangeStatus{}
 	for _, r := range batch {
 		if err := ctx.Err(); err != nil {
 			return checked, changed, err
@@ -288,6 +309,7 @@ func (p *Poller) RunOnce(ctx context.Context) (checked, changed int, err error) 
 		if err != nil {
 			return checked, changed, err
 		}
+		noteFresh(fresh, r, res)
 		if res.changed {
 			changed++
 		}
@@ -301,9 +323,15 @@ func (p *Poller) RunOnce(ctx context.Context) (checked, changed int, err error) 
 		if err != nil {
 			return checked, changed, err
 		}
+		noteFresh(fresh, r, res)
 		if res.changed {
 			changed++
 		}
+	}
+	// The autopilot merge pass, over this tick's reads. A merge changes no
+	// landing here: the next status read flips the phase to merged.
+	if _, err := p.autoMergePass(ctx, fresh, dets); err != nil {
+		return checked, changed, err
 	}
 	settled, err := p.settlePass(ctx)
 	changed += settled
@@ -450,6 +478,11 @@ func (p *Poller) discover(ctx context.Context, r phaseRow, dets map[string]detec
 // having none is ErrNoChangeRequestFound; a found one is recorded and read, and
 // a failure of that first status read is stamped on the phase, not returned —
 // the change request IS recorded.
+//
+// A pr_open phase of an autopilot plan whose read succeeded then goes through
+// the autopilot merge pass, under the same gates a tick applies (automerge.go):
+// the operator's click may merge it, and a merge the host accepted is read
+// again at once, so the answer shows what the merge did.
 func (p *Poller) RefreshOne(ctx context.Context, phaseID int64) (repoprovider.ChangeStatus, string, error) {
 	r, err := scanRow(p.DB.QueryRowContext(ctx, selectColumns+` WHERE e.id = ?`, phaseID))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -466,7 +499,8 @@ func (p *Poller) RefreshOne(ctx context.Context, phaseID int64) (repoprovider.Ch
 		return repoprovider.ChangeStatus{}, StateMerged, nil
 	}
 	if discoverable(r) {
-		res, found, err := p.discover(ctx, r, map[string]detection{}, false)
+		dets := map[string]detection{}
+		res, found, err := p.discover(ctx, r, dets, false)
 		switch {
 		case err != nil:
 			return repoprovider.ChangeStatus{}, r.landingState, err
@@ -474,6 +508,9 @@ func (p *Poller) RefreshOne(ctx context.Context, phaseID int64) (repoprovider.Ch
 			return repoprovider.ChangeStatus{}, r.landingState, res.readErr
 		case !found:
 			return repoprovider.ChangeStatus{}, r.landingState, ErrNoChangeRequestFound
+		}
+		if res, err = p.autoMergeRefreshed(ctx, r.phaseID, res, dets); err != nil {
+			return repoprovider.ChangeStatus{}, r.landingState, err
 		}
 		return res.status, res.state, nil
 	}
@@ -483,12 +520,16 @@ func (p *Poller) RefreshOne(ctx context.Context, phaseID int64) (repoprovider.Ch
 	if r.url == "" && r.number <= 0 {
 		return repoprovider.ChangeStatus{}, r.landingState, ErrNoChangeRequest
 	}
-	res, err := p.poll(ctx, r, map[string]detection{})
+	dets := map[string]detection{}
+	res, err := p.poll(ctx, r, dets)
 	if err != nil {
 		return repoprovider.ChangeStatus{}, r.landingState, err
 	}
 	if res.readErr != nil {
 		return repoprovider.ChangeStatus{}, r.landingState, res.readErr
+	}
+	if res, err = p.autoMergeRefreshed(ctx, r.phaseID, res, dets); err != nil {
+		return repoprovider.ChangeStatus{}, r.landingState, err
 	}
 	return res.status, res.state, nil
 }

@@ -267,7 +267,7 @@ DAEMON CLIENT: {{.Bin}} api <METHOD> <path> [--data <json>]   (signed; exit 0 = 
 
 Constraints this run adds, because THERE IS NO HUMAN in this session:
 - Never edit code, never run git in any repository, never commit, push or merge yourself. Phase runs commit on their own branches; you land them only through the API (` + "`land {\"action\":\"pr\"}`" + `).
-- NEVER merge a change request. A human merges. Delete a phase's run branch only AFTER its landing state is ` + "`merged`" + ` — deleting an unmerged branch destroys the work, and dependent phases are stacked on it.
+- NEVER merge a change request yourself. On a plan without autopilot the operator merges it; on an autopilot plan the daemon does (see the autopilot note when there is one). Delete a phase's run branch only AFTER its landing state is ` + "`merged`" + ` — deleting an unmerged branch destroys the work, and dependent phases are stacked on it.
 - A phase whose work is a human activity (a field trip, a manual test, anything with no automatable acceptance criteria) is not started: record it as waiting on the operator and carry on with everything that does not depend on it.
 - ENDING YOUR TURN ENDS THIS PROCESS. Phase runs are daemon processes and survive you, but nothing starts their dependents after you exit. While any phase run you started is still running, keep polling (a Bash ` + "`sleep`" + ` of at most 540 seconds between polls) — never reply that you are waiting.
 - If you reach a decision that genuinely needs a human — a phase that failed twice, a review FAIL at round 2, a phase decision the daemon holds — STOP and end your reply with: PLAN BLOCKED at phase <n>: <one-line reason>.
@@ -305,7 +305,9 @@ func BuildOrchestratePrompt(taskID int64, planDir, readme string, phases []Phase
 func AutopilotNote(taskID int64, bin string) string {
 	return fmt.Sprintf(`
 
-AUTOPILOT IS ON for this plan. The operator has asked you to carry the plan from its first phase to its last without them, so for THIS run the rule "a phase decision the daemon holds — STOP" and route D's "blocked → held" are replaced by the procedure below. Everything else in route D stands: you still never edit code, never merge, and still give a failed or rejected phase one more round and no third.
+AUTOPILOT IS ON for this plan. The operator has asked you to carry the plan from its first phase to its last without them, so for THIS run the rule "a phase decision the daemon holds — STOP" and route D's "blocked → held" are replaced by the procedure below. Everything else in route D stands: you never edit code and never merge, and you still give a failed or rejected phase one more round and no third.
+
+Landing on this plan: the daemon merges a phase's change request itself once its verify, review, test-first and CI are green. After opening the PR (land {"action":"pr"}), do not wait for a human: treat the phase as landing and move on. A phase whose PR stays open is waiting on a red or pending gate, not on the operator.
 
 When a phase is held by a decision (its decisionHold is set, or its last run ended blocked):
 1. Read what is open and what you may do about it:

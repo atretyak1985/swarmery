@@ -3,8 +3,9 @@ package main
 // The daemon's change-request status poller (phase-landing plan, phase 7,
 // SC-13): every landpollInterval the landpoll.Poller reads the status of each
 // phase whose landing opened a PR/MR, stores it, and flips landing_state to
-// merged when the change lands. The manual twin is POST …/landing/refresh
-// (internal/api/phase_landing_refresh.go).
+// merged when the change lands; on a plan whose autopilot switch is on it also
+// merges a phase whose gates are all green (plan 099, SC-6). The manual twin is
+// POST …/landing/refresh (internal/api/phase_landing_refresh.go).
 
 import (
 	"context"
@@ -64,20 +65,31 @@ func landpollBootLine(every time.Duration, on bool) string {
 	return "landpoll: every " + every.String()
 }
 
+// The live phase-run service is the merge pass's hooks; a method set that
+// drifted would leave AutoMerge nil and the autopilot silently merging nothing.
+var _ landpoll.AutoMergeHooks = (*phaserun.Service)(nil)
+
 // newLandPoller is the production poller: providers over the real process
 // boundary and the daemon's credential env, the phase's repo from runRoot (the
 // live phase-run service's RunRoot), the plan review a closing [LAND] tick
-// starts (the same service), the api-side hooks, and the plan PR poller
-// (planstate; a no-op while SWARMERY_PLAN_BRANCH_MODE is off).
+// starts (the same service), the api-side hooks, the plan PR poller
+// (planstate; a no-op while SWARMERY_PLAN_BRANCH_MODE is off), and the
+// autopilot merge pass's hooks (the same live service: its switch, gates, run
+// slots, decisions, run branch tips and the `(auto: merge)` record).
 func newLandPoller(db *sql.DB, runRoot func(phaseID int64) (string, error), review landpoll.PlanReviewHook, branches landpoll.RunBranches) *landpoll.Poller {
 	var docs landpoll.PlanDocWriter
 	if w, ok := review.(landpoll.PlanDocWriter); ok {
 		docs = w
 	}
+	var merge landpoll.AutoMergeHooks
+	if m, ok := review.(landpoll.AutoMergeHooks); ok {
+		merge = m
+	}
 	return &landpoll.Poller{
-		PlanDocs: docs,
-		Branches: branches,
-		DB:       db,
+		AutoMerge: merge,
+		PlanDocs:  docs,
+		Branches:  branches,
+		DB:        db,
 		Factory: func(k repoprovider.Kind) (repoprovider.Provider, error) {
 			return providers.Factory(k, repoprovider.OSExec{}, credstore.Env)
 		},

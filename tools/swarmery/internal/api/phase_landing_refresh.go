@@ -57,20 +57,27 @@ func PublishPlanUpdated(taskID int64) { publishPlanUpdated(taskID) }
 // newLandPoller builds the poller a refresh runs, over the same seams the land
 // handler uses: the attached phase-run service's RunRoot (a DB-only Service
 // without one, as landingRepoDir does), providers.Factory over the daemon's
-// credential env, the plan_updated publisher, the auth-expired hook, and the
-// Handler's plan review hook (a merge seen by a refresh may close the plan).
+// credential env, the plan_updated publisher, the auth-expired hook, the
+// Handler's plan review hook (a merge seen by a refresh may close the plan), and
+// — with a live service only — the autopilot merge pass's hooks: a refresh of a
+// green phase of an autopilot plan may merge it, under the gates a tick applies.
 func (h *Handler) newLandPoller() *landpoll.Poller {
 	ex := landStatusExec
 	svc := phaserunSvc
-	var branches landpoll.RunBranches // only a live service has the worktree manager
+	var (
+		branches landpoll.RunBranches // only a live service has the worktree manager
+		merge    landpoll.AutoMergeHooks
+	)
 	if svc == nil {
 		svc = &phaserun.Service{DB: h.DB}
 	} else {
 		branches = svc
+		merge = svc // and the run slots and branch tips the merge pass reads
 	}
 	return &landpoll.Poller{
-		Branches: branches,
-		DB:       h.DB,
+		AutoMerge: merge,
+		Branches:  branches,
+		DB:        h.DB,
 		Factory: func(k repoprovider.Kind) (repoprovider.Provider, error) {
 			return providers.Factory(k, ex, credstore.Env)
 		},
