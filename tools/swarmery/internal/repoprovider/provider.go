@@ -43,6 +43,7 @@ package repoprovider
 
 import (
 	"context"
+	"fmt"
 	"time"
 )
 
@@ -131,6 +132,54 @@ type ChangeRef struct {
 	URL      string `json:"url"`
 	Number   int    `json:"number"`
 	Provider Kind   `json:"provider"`
+}
+
+// Merge methods a MergeRequest may name. "" means MergeSquash.
+const (
+	MergeSquash = "squash"
+	MergeCommit = "merge"
+	MergeRebase = "rebase"
+)
+
+// MergeRequest is what Merge merges: the head commit the caller checked
+// (required — a merge is never issued without a pinned head) and the method.
+type MergeRequest struct {
+	HeadSHA string
+	Method  string // MergeSquash (default when "") | MergeCommit | MergeRebase
+}
+
+// CheckMergeRequest validates req before any host call and returns the
+// resolved method. An empty or malformed HeadSHA is ErrMergeHeadMoved (there
+// is no head to pin the merge to); an unknown method is a plain error.
+func CheckMergeRequest(req MergeRequest) (string, error) {
+	if req.HeadSHA == "" {
+		return "", fmt.Errorf("%w: no head SHA given", ErrMergeHeadMoved)
+	}
+	if !validSHA(req.HeadSHA) {
+		return "", fmt.Errorf("%w: head SHA %q is not a hex commit id", ErrMergeHeadMoved, req.HeadSHA)
+	}
+	switch req.Method {
+	case "", MergeSquash:
+		return MergeSquash, nil
+	case MergeCommit, MergeRebase:
+		return req.Method, nil
+	default:
+		return "", fmt.Errorf("unknown merge method %q (want %s, %s or %s)", req.Method, MergeSquash, MergeCommit, MergeRebase)
+	}
+}
+
+// validSHA is a 4–64 character hex commit id (abbreviated or full, SHA-1 or
+// SHA-256), so nothing flag-shaped reaches the CLI's argv.
+func validSHA(s string) bool {
+	if len(s) < 4 || len(s) > 64 {
+		return false
+	}
+	for _, c := range s {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
+			return false
+		}
+	}
+	return true
 }
 
 // Change-request states, CI and review summaries (provider-neutral). These are
@@ -226,4 +275,10 @@ type Provider interface {
 	// ignored. found=false with a nil error when the host has none. Read-only:
 	// it never opens anything.
 	FindChangeRequest(ctx context.Context, t Target, head string) (ref ChangeRef, found bool, err error)
+	// Merge merges the change request ref, only while its head is still
+	// req.HeadSHA, by req.Method. Never forced, never with admin rights, never
+	// queued as an auto-merge. A host refusal is one of ErrMergeDraft,
+	// ErrMergeClosed, ErrMergeConflict, ErrMergeHeadMoved or ErrMergeBlocked
+	// (errors.Is); an empty HeadSHA is refused before any call.
+	Merge(ctx context.Context, t Target, ref ChangeRef, req MergeRequest) error
 }

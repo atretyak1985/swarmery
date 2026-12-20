@@ -276,6 +276,61 @@ func (p *Provider) Status(ctx context.Context, t repoprovider.Target, ref repopr
 	return st, nil
 }
 
+// mergeRules classifies a failed `gh pr merge` (gh's own pre-checks and the
+// GraphQL mergePullRequest errors it relays). Order matters: the specific
+// refusals come before the catch-all "is not mergeable", which reads as
+// blocked by the repo's rules.
+var mergeRules = []repoprovider.MergeRule{
+	{Sentinel: repoprovider.ErrMergeDraft, Needles: []string{
+		"still a draft", "is a draft", "is in draft", "draft pull request",
+	}},
+	{Sentinel: repoprovider.ErrMergeClosed, Needles: []string{
+		"pull request is closed", "closed pull request", "is closed", "is not open",
+		"was already merged", "already been merged",
+	}},
+	{Sentinel: repoprovider.ErrMergeHeadMoved, Needles: []string{
+		"head branch was modified", "expected head", "head sha", "does not match the head",
+	}},
+	{Sentinel: repoprovider.ErrMergeConflict, Needles: []string{
+		"cannot be cleanly created", "merge conflict", "has conflicts", "conflicting",
+	}},
+	{Sentinel: repoprovider.ErrMergeBlocked, Needles: []string{
+		"base branch policy prohibits", "protected branch", "required status check",
+		"review is required", "reviews are required", "approving review",
+		"repository rule violations", "merging is blocked", "is not mergeable",
+	}},
+}
+
+// Merge implements repoprovider.Provider: `gh pr merge <n> [--repo …]
+// --squash|--merge|--rebase --match-head-commit <sha>`. The host refuses the
+// merge when the head moved past sha; no --admin, --auto or --delete-branch is
+// ever passed, so a merge the repo's rules would not allow fails instead.
+func (p *Provider) Merge(ctx context.Context, t repoprovider.Target, ref repoprovider.ChangeRef, req repoprovider.MergeRequest) error {
+	method, err := repoprovider.CheckMergeRequest(req)
+	if err != nil {
+		return err
+	}
+	sel := ref.URL
+	if ref.Number > 0 {
+		sel = strconv.Itoa(ref.Number)
+	}
+	if sel == "" || strings.HasPrefix(sel, "-") {
+		return fmt.Errorf("github: change reference has neither a number nor a URL (%q)", sel)
+	}
+	if err := p.exec.Look(ghBinary); err != nil {
+		return repoprovider.Classify("", err)
+	}
+	args := []string{"pr", "merge", sel}
+	if r := repoArg(t.Remote); r != "" {
+		args = append(args, "--repo", r)
+	}
+	args = append(args, "--"+method, "--match-head-commit", req.HeadSHA)
+	ctx, cancel := netCtx(ctx)
+	defer cancel()
+	_, stderr, err := p.exec.Run(ctx, t.RepoDir, p.callEnv(t.Remote.Host), ghBinary, args...)
+	return repoprovider.ClassifyMerge(stderr, err, mergeRules)
+}
+
 // findLimit bounds how many PRs `gh pr list --head` returns for one branch.
 const findLimit = "20"
 
