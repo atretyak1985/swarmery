@@ -136,6 +136,9 @@ type Run struct {
 	TimedOut    bool          // true if the ctx deadline fired
 	Stderr      string        // tail of stderr, surfaced in run_error on failure
 	Duration    time.Duration // wall-clock spawn→exit
+	// Signal names the signal that killed the child ("SIGTERM"), "" for an exit
+	// of its own (runcore.Result.Signal). runEndError reads it.
+	Signal string
 }
 
 // phaseRunTimeout bounds one phase execution when SWARMERY_PHASERUN_TIMEOUT is
@@ -284,5 +287,6 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		TimedOut:    res.TimedOut,
 		Stderr:      res.Stderr,
 		Duration:    res.Duration,
+		Signal:      res.Signal,
 	}, err
 }

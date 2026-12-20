@@ -3536,6 +3536,9 @@ func cmdServe(args []string) error {
 		return err
 	case <-ctx.Done():
 		stop() // restore default signal handling so a second signal kills immediately
+		// A phase run that ends from here on was stopped by the daemon, and its
+		// stored error says so instead of quoting its stderr.
+		phaserunSvc.BeginShutdown()
 		log.Printf("swarmery shutting down: stopping tool processes")
 		// Drain HTTP first so no in-flight handler (e.g. POST serena/start) can
 		// register a child after StopAll — then stop every tool process.
