@@ -76,6 +76,11 @@ var (
 	// ErrNoWorktrees: the service was built without a worktree manager (the api's
 	// DB-only fallback), so it cannot ask git about a run branch.
 	ErrNoWorktrees = errors.New("phase runs have no worktree manager attached")
+	// ErrPhaseMerged: an automatic fix run (ReviewFix or TDDFix) was asked for on a
+	// phase whose change request is already merged — new commits on its run branch
+	// would land nowhere (409). Operator-started plain and returned runs are not
+	// refused with it.
+	ErrPhaseMerged = errors.New("the phase's change request is already merged — a fix run would land nowhere")
 )
 
 // ErrManualOnly: every criterion of the phase that is still open is a
@@ -969,6 +974,12 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	}
 	if info.RunState == "running" {
 		return "", ErrRunning
+	}
+	// A fix run exists to put commits on the run branch for its change request; once
+	// that request merged they would reach nothing. The rule holds here, for every
+	// caller, not only in the review and test-first stages that decide to ask.
+	if (opts.ReviewFix || opts.TDDFix) && info.LandingState == landingMerged {
+		return "", ErrPhaseMerged
 	}
 	// A phase still marked returned is waiting for the run its operator's feedback
 	// asked for: the start the return endpoint made may have been refused (no free
