@@ -122,6 +122,21 @@ describe('PhaseCriteriaTab', () => {
     expect(screen.getByText('1 of 4 · the verifier has not run yet')).toBeTruthy();
   });
 
+  it('a passing verdict reads "verified" in the status note', () => {
+    renderTab(CHECKS, { verifyVerdict: 'pass' });
+    expect(screen.getByText('1 of 4 · verified')).toBeTruthy();
+  });
+
+  it('a failing verdict says the verification failed instead of "verified"', () => {
+    renderTab(CHECKS, { verifyVerdict: 'fail' });
+    expect(screen.getByText('1 of 4 · verification failed')).toBeTruthy();
+  });
+
+  it('an inconclusive verdict says so instead of "verified"', () => {
+    renderTab(CHECKS, { verifyVerdict: 'inconclusive' });
+    expect(screen.getByText('1 of 4 · verification inconclusive')).toBeTruthy();
+  });
+
   it('shows a legend for the bar\'s three segment colours', () => {
     renderTab();
     expect(screen.getByText('test written, still red')).toBeTruthy();
