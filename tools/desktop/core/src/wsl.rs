@@ -13,7 +13,7 @@ pub fn decode_output(bytes: &[u8]) -> String {
     }
     let body = bytes.strip_prefix(&[0xFF, 0xFE]).unwrap_or(bytes);
     if body.len().is_multiple_of(2) && body.iter().step_by(2).all(|b| *b != 0 || body.len() < 2) {
-        let units: Vec<u16> = body.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let units: Vec<u16> = body.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
         let s = String::from_utf16_lossy(&units);
         if !s.contains('\0') {
             return s;
