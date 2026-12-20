@@ -36,11 +36,13 @@ Called from two places:
    (`jira-delivery`'s own second gate).
 2. `jira.budget.maxAttempts` exceeded — that many delegate→verify cycles
    have run without a qualifying `PASS`.
-3. `@debugger` returned an escalation under its own stop conditions (fix
-   spiral, 3 failed attempts, ~5 files — `plugins/core/agents/debugger.md`)
+3. The executor (`@implementation-agent`, loaded with the `debugger` skill
+   for diagnosis-shaped work) reports it cannot converge — a fix spiral, or no
+   root cause it can confirm, per the `debugger` skill's own Report guidance —
    before `jira.budget.maxAttempts` was independently exhausted; treat this
    the same as trigger 2 rather than waiting for the outer counter to also
-   run out.
+   run out, since a stuck executor will not converge no matter how many
+   attempts remain.
 4. `@verification-agent` returned `FAIL` and `jira.budget.maxAttempts` is
    already exhausted (a `FAIL` with attempts remaining is not itself a
    trigger — `jira-delivery` re-dispatches instead).
@@ -49,17 +51,22 @@ Called from two places:
 
 # Step 1 — brief the planner
 
-**`@planner`** (`plugins/core/agents/planner.md`) handles both scopes: a
-single defect or small feature that simply exceeded the *autonomous* budget
-gets a compact 3-5 phase plan, while a genuinely multi-phase ticket (an
-epic, a cross-repo migration) gets a full multi-phase plan. State the scope
-signal in the brief — triage's `too-large` reason, roughly how long the work
-looks — so the planner sizes the plan deliberately.
+Invoke the `planner` skill (`plugins/core/skills/planner/SKILL.md`) —
+`Skill(skill: "core:planner")` — handing it the brief as its whole task. The
+skill's own `context: fork` frontmatter forks it into an isolated
+general-purpose session, mirroring exactly what dispatching a separate
+`@planner` agent used to do; this skill never runs that task inline itself.
+It handles both scopes: a single defect or small feature that simply
+exceeded the *autonomous* budget gets a compact 3-5 phase plan, while a
+genuinely multi-phase ticket (an epic, a cross-repo migration) gets a full
+multi-phase plan. State the scope signal in the brief — triage's `too-large`
+reason, roughly how long the work looks — so the fork sizes the plan
+deliberately.
 
-The planner writes its own `README.md` + `phase-N-<slug>.md` tree; this
-skill's job is handing it the ticket's context (summary, description, the
-evidence bundle so far — including any partial diagnosis from an escalated
-`@debugger` or `@verification-agent` run).
+The forked session writes its own `README.md` + `phase-N-<slug>.md` tree;
+this skill's job is handing it the ticket's context (summary, description,
+the evidence bundle so far — including any partial diagnosis from an
+escalated executor or `@verification-agent` run).
 
 # Step 2 — the plan lives in the private workspace, never in a code repo
 
@@ -79,9 +86,9 @@ a hard rule that overrides any skill/plugin default):
 - The plan is never written under `docs/`, a code repo root, or any in-repo
   phase-history tree this repo happens to ship (that tree is a frozen
   historical record of already-shipped phases — see this repo's own
-  `CLAUDE.md`). Both
-  planner agents already enforce this themselves; this skill does not
-  override their output location, only hands them the ticket context.
+  `CLAUDE.md`). The `planner` skill already enforces this itself, from either
+  call site (`jira-triage`'s or `jira-delivery`'s); this skill does not
+  override its output location, only hands it the ticket context.
 
 # Step 3 — the Jira comment carries the plan's full text, never a link
 
@@ -149,9 +156,9 @@ consistency with the rest of the pack's `--dry-run` contract, since
 out of the run") has to hold for this skill too:
 
 - The planner invocation itself is **not** run in `--dry-run` — the same
-  budget rationale as `jira-delivery` skipping delegation: `@planner` is a
-  real multi-turn agent call, and the mode exists to check the contour, not
-  spend that budget. Print instead:
+  budget rationale as `jira-delivery` skipping delegation: the `planner`
+  skill forks a real multi-turn session, and the mode exists to check the
+  contour, not spend that budget. Print instead:
   ```
   DRY-RUN plan planner for <KEY>
   ```
@@ -173,7 +180,8 @@ out of the run") has to hold for this skill too:
 
 - [ ] Exactly one of the five triggers is cited as the reason for escalating
 - [ ] The plan's scale (compact vs multi-phase) is justified against the
-      ticket's scope in the brief handed to `@planner`, not defaulted blindly
+      ticket's scope in the brief handed to the `planner` skill, not
+      defaulted blindly
 - [ ] The plan was written under
       `<workspace>/<project>/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/`
       — never under `docs/`, a repo root, or any in-repo phase-history tree
@@ -210,12 +218,12 @@ out of the run") has to hold for this skill too:
 # Related
 
 - `plugins/jira-pack/skills/jira-triage/SKILL.md` — source of the
-  `too-large` verdict (trigger 5) and the evidence bundle handed to
-  `@planner`.
+  `too-large` verdict (trigger 5) and the evidence bundle handed to the
+  `planner` skill.
 - `plugins/jira-pack/skills/jira-delivery/SKILL.md` — source of triggers
   1-4, and the branch/worktree this skill cleans up when it hands off
   mid-attempt.
-- `plugins/core/agents/planner.md` — the planner Step 1 briefs.
+- `plugins/core/skills/planner/SKILL.md` — the skill Step 1 forks into.
 - `plugins/jira-pack/templates/comment-too-large.md` — the template this
   skill renders and posts directly (not via `jira-writeback`).
 - `plugins/jira-pack/skills/swarmery-board-card/SKILL.md` — moves the card
@@ -228,12 +236,12 @@ out of the run") has to hold for this skill too:
 
 ## What it does
 
-Turns a fix attempt that grew too big into a plan someone can pick up. When a ticket blows past the autonomy budget — too many files touched, too many failed attempts, or triage already called it too large — this skill picks a planner, saves a phased plan to the private workspace, and posts the plan's full text back to the ticket. The abandoned branch and worktree are removed, and the ticket's status is left alone.
+Turns a fix attempt that grew too big into a plan someone can pick up. When a ticket blows past the autonomy budget — too many files touched, too many failed attempts, or triage already called it too large — this skill forks the `planner` skill, saves a phased plan to the private workspace, and posts the plan's full text back to the ticket. The abandoned branch and worktree are removed, and the ticket's status is left alone.
 
 ## When to use it
 
 - A fix attempt touched more files than the budget allows, or ran out of delegate-verify attempts without a passing verdict.
-- The debugger agent gave up under its own stop conditions (fix spiral, three failed attempts, roughly five files).
+- The executor (loaded with the `debugger` skill) gave up — a fix spiral, or no root cause it could confirm — before the attempt budget ran out on its own.
 - Triage classified the ticket `too-large` before any reproduction was attempted — no branch exists yet in this path.
 - You need the work done so far to survive as a plan instead of being discarded.
 
@@ -255,7 +263,7 @@ Normally you do not call this yourself: `jira-triage` and `jira-delivery` hand o
 
 - Ticket key, summary, and description — required.
 - The escalation trigger and its numbers (for example `maxFiles: 8 > budget 5`) — required; exactly one trigger must be cited.
-- The evidence bundle so far, including any partial diagnosis from a debugger or verification run — required; this is what the planner builds on.
+- The evidence bundle so far, including any partial diagnosis from a `debugger`-skill or verification run — required; this is what the planner fork builds on.
 - Branch and worktree names from the delivery hand-off, with the prefix that run actually used — required whenever a branch exists.
 
 ## What you get back

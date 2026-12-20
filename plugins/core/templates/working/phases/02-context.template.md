@@ -78,5 +78,5 @@
 
 ## Next Phase
 
-→ Phase 3: Planning (@planner)
+→ Phase 3: Planning (planner skill)
 

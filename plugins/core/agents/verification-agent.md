@@ -57,7 +57,8 @@ PASS only when every applicable check ran and passed. FAIL when any check
 failed. INCONCLUSIVE when the environment prevented a meaningful run (missing
 deps, no test script) — name the blocker. On FAIL, add one `Next:` line before
 the verdict naming the obvious owner (test failures → @test-writer or
-@implementation-agent; build/type errors → @debugger).
+@implementation-agent; build/type errors → @implementation-agent with the
+`debugger` skill loaded).
 
 # How to use
 
@@ -74,7 +75,7 @@ Executes the repository's deterministic quality checks and returns a faithful pe
 ## When not to use it
 
 - You want judgment about code, not check results — `@core:code-reviewer`.
-- You want failing checks fixed — `@core:debugger`.
+- You want failing checks fixed — the `debugger` skill, loaded by the executor fixing them.
 - You want new tests written — `@core:test-writer`.
 
 ## How to invoke
@@ -105,5 +106,5 @@ VERDICT: FAIL
 ## Related
 
 - `@core:code-reviewer` — the judgment half of the gate.
-- `@core:test-runner` — full-suite execution with coverage reporting.
-- `@core:debugger` — root-causing the failures this agent surfaces.
+- the `testing` skill — full-suite execution with coverage reporting.
+- the `debugger` skill — root-causing the failures this agent surfaces.

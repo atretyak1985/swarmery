@@ -709,5 +709,5 @@ The command reads the OrderCard frame, extracts its tokens, and compares them wi
 
 ## Related
 
-- **ui-developer** (`@core:ui-developer`) — prefer it when you are inventing the interface rather than reproducing an existing design, or when the work is building typed components against tokens you already have, with no Figma source involved.
+- **ui-developer** (the `ui-developer` skill) — prefer it when you are inventing the interface rather than reproducing an existing design, or when the work is building typed components against tokens you already have, with no Figma source involved.
 - **design-implement** — prefer it when you have a full design handoff export and want a measured pixel diff of the result.

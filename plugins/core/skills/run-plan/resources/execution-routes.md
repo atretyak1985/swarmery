@@ -32,7 +32,7 @@ dispatches no subagent and edits no code. Every phase is a daemon phase run with
 its own session, worktree and branch, so D is the route for a plan spanning
 several repositories.
 
-**Hand-off alternative:** a strictly-sequential flat plan (`@planner` output —
+**Hand-off alternative:** a strictly-sequential flat plan (the `planner` skill's output —
 `phase-N` docs; legacy `step-NN` plans read the same way) can instead be given
 whole to `@implementation-agent` in its Plan-execution mode (`task_dir` input,
 direct user invocation — see its Mode selection): it orchestrates per-step leaf

@@ -70,7 +70,7 @@ Choose one — Tech Lead or user must select and confirm:
 - [ ] **Re-plan** — return to Phase 3 with the failure as a new Unknown-codebase input; revise plan before retry
 - [ ] **Reassign** — delegate Phase 4 to a different specialist agent: [recommended agent + reason]
 - [ ] **Decompose** — break the failing task into smaller sub-tasks: [proposed breakdown]
-- [ ] **Revise approach** — architecture or design change needed; invoke `@architect` before retry
+- [ ] **Revise approach** — architecture or design change needed; invoke the `architect` skill before retry
 - [ ] **Accept with limitations** — merge current state with documented known issues: [what is documented]
 - [ ] **Defer** — move to next sprint; [reason why deferral is safe]
 

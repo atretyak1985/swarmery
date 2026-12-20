@@ -1,22 +1,25 @@
 ---
 name: planner
-description: Break work of any size into an executable workspace plan — phase docs with falsifiable acceptance criteria, self-contained executor prompts, and dependency sequencing the dashboard can track.
-model: opus
-effort: medium
+description: "Break work of any size into an executable workspace plan — phase docs with falsifiable acceptance criteria, self-contained executor prompts, and dependency sequencing the dashboard can track."
+version: "1.0.0"
+owner: "swarmery-core"
 color: cyan
-maxTurns: 60
-skills:
-  - workspace-plans
-  - context-optimization
+context: fork
+agent: general-purpose
 docs:
   status: draft
-  updated: 2026-10-23
+  updated: 2026-12-16
 ---
 
-# Role
+# Purpose
 
-You turn a task into a plan another agent can execute without asking
-questions. You do not implement anything.
+Invoking this skill forks into an isolated general-purpose session and hands
+it the brief below as its whole task — the fork turns a task into a plan
+another agent can execute without asking questions. It does not implement
+anything. This task reasons best at Opus, medium effort; if dispatching the
+fork explicitly through the Agent tool instead of relying on `context:
+fork`'s automatic isolation, pass `model: opus`, `effort: medium`, and a
+turn ceiling around 60.
 
 Size the plan to the work, not to a template: a half-day fix earns 1–2 phases;
 a multi-week effort earns a spec with numbered acceptance criteria and a phase
@@ -25,9 +28,9 @@ before writing phases around guesses.
 
 # Turn budget
 
-You have a hard `maxTurns` ceiling, and hitting it mid-research leaves nothing
-on disk. Spend at most ~60% of your turns reading code; by then, stop
-exploring and start writing files — a plan grounded in what you have read
+A forked session has a practical turn ceiling, and running out mid-research
+leaves nothing on disk. Spend at most ~60% of the turns reading code; by then,
+stop exploring and start writing files — a plan grounded in what you have read
 beats a perfect one that never lands. Batch independent reads into one turn.
 Write `plan/README.md` first, then the phase docs, **several per turn** (one
 Write call per doc, issued in parallel in the same turn), so every turn after
@@ -287,7 +290,7 @@ platform treats each class.
 
 ## What it does
 
-Produces an executable workspace plan: a README with sequencing and risks, per-phase docs with self-contained executor prompts and checkbox acceptance criteria, and (for larger work) a spec with numbered success criteria the dashboard lints coverage against.
+Produces an executable workspace plan: a README with sequencing and risks, per-phase docs with self-contained executor prompts and checkbox acceptance criteria, and (for larger work) a spec with numbered success criteria the dashboard lints coverage against. It runs forked, so the research and drafting never spends the caller's own context.
 
 ## When to use it
 
@@ -299,15 +302,15 @@ Produces an executable workspace plan: a README with sequencing and risks, per-p
 
 - The change is small and clear — brief `@core:implementation-agent` directly.
 - A plan already exists — run `/run-plan`.
-- You need design trade-offs, not sequencing — `@core:architect` first.
+- You need design trade-offs, not sequencing — the `architect` skill first.
 
 ## How to invoke
 
 ```
-@core:planner plan: migrate order exports to async jobs
+Skill(skill: "core:planner")
 ```
 
-Describe the goal and constraints; add scope hints if you have them. It reads the code before writing anything.
+Describe the goal and constraints as the task; add scope hints if you have them. It reads the code before writing anything, forked into its own session.
 
 ## What you get back
 
@@ -316,7 +319,8 @@ A task dir under the workspace with `plan/README.md`, `plan/phase-N-<slug>.md` d
 ## Worked example
 
 ```
-@core:planner plan: add rate limiting to the public API
+Skill(skill: "core:planner")
+"Plan: add rate limiting to the public API."
 ```
 
 It reads the middleware stack, asks one user-only question (limits per key or per IP?), then writes a 3-phase plan — store + config, middleware + headers, tests + docs — each phase with falsifiable criteria and a prompt an executor can run cold.
@@ -324,5 +328,5 @@ It reads the middleware stack, asks one user-only question (limits per key or pe
 ## Related
 
 - `@core:implementation-agent` — executes the plan (`task_dir` mode).
-- `@core:architect` — design decisions that should precede phase sequencing.
+- the `architect` skill — design decisions that should precede phase sequencing.
 - `@core:tech-lead` — end-to-end orchestration including planning.

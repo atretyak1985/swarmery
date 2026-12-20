@@ -66,8 +66,9 @@ multi-repo routing by ticket component is out of scope until a later phase adds 
 # Defaults
 
 - `budget.maxFiles` = 5, `budget.maxAttempts` = 3 when `budget` (or either field) is absent —
-  chosen to match `plugins/core/agents/debugger.md`'s own stop conditions (~5 files, 3 failed
-  attempts), so the orchestrator's budget never conflicts with the executor's internal limits.
+  sized around the surgical, minimal-fix scope the `debugger` skill's method implies (~5 files,
+  3 failed attempts). The skill carries no enforcement of its own (it is inline knowledge, not a
+  separate agent), so this budget is `jira-delivery`'s sole, external gate on the executor.
 - `repro.setup` is optional. Absent means the setup step is skipped — that is expected
   behavior, not a validation failure. `repro.test` has no default; its absence is a hard stop
   (see Validation above).
@@ -85,7 +86,8 @@ under `scripts/scan-flavor.sh` (`docs/NEUTRALITY.md`).
 - `overlays/example/project.json` — a fully-populated neutral example of the block.
 - `plugins/core/skills/jira-tasks/SKILL.md` — read-only Jira queries once a run is underway;
   this skill only resolves and validates config, it never calls the Atlassian MCP tools itself.
-- `plugins/core/agents/debugger.md` — source of the `budget` defaults above.
+- `plugins/core/skills/debugger/SKILL.md` — the diagnosis method the `budget`
+  defaults above are sized around.
 
 # How to use
 

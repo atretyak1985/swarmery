@@ -5,9 +5,9 @@ import "strings"
 // analysisPrompt is the instruction half of the improver run. The digest is
 // appended below it.
 //
-// It restates the contract that plugins/core/agents/system-improver.md
-// declares, because a headless `claude -p` run is NOT the agent: it gets this
-// text and nothing else. The agent file is the definition an operator reads
+// It restates the contract that plugins/core/skills/system-improver/SKILL.md
+// declares, because a headless `claude -p` run is NOT the skill: it gets this
+// text and nothing else. The skill file is the definition an operator reads
 // and reviews; this is the copy the model actually receives, and the two are
 // deliberately kept saying the same thing. Validate() enforces exactly what
 // both of them promise — a rule stated here and unchecked in code would be a

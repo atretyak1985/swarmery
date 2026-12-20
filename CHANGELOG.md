@@ -257,6 +257,31 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
+- **jira-pack's delivery pipeline reroutes off the removed agents (jira-pack
+  0.8.0).** `jira-task-runner`, `jira-delivery` and `jira-escalation`
+  dispatched `@debugger` and `@planner` directly as part of the automated,
+  budget-gated `/jira-fix` pipeline — a real behavioral dependency on the two
+  agents core 4.0.0 removed, not a doc reference. Defect fixes (and a
+  `class: change` red test that turns out to need root-cause diagnosis) now
+  route to `@implementation-agent`, instructed to load the `debugger` skill
+  before touching any code; `jira-delivery`'s own `jira.budget` is the sole
+  external gate on that dispatch now, since the skill carries no enforcement
+  of its own. The `too-large` path now invokes the `planner` skill via the
+  Skill tool, whose `context: fork` frontmatter forks it the same way
+  dispatching a separate agent used to. See `docs/MIGRATION-core-4.md`'s
+  "Domain packs" section.
+- **Six core generalists become skills (core 4.0.0, major).** `architect`,
+  `debugger`, `planner`, `ui-developer`, `system-improver` and `test-runner`
+  are no longer agents — core keeps only the seven agents its README
+  decision AD-1 names (tech-lead, implementation-agent, researcher,
+  code-reviewer, security-auditor, test-writer, verification-agent).
+  `planner`, `architect` and `system-improver` are now `context: fork`
+  skills (self-contained tasks that isolate the same way a dispatched agent
+  did); `debugger` and `ui-developer` are inline knowledge skills loaded by
+  whoever is already editing the code; `test-runner`'s run/report contract
+  (the `VERDICT:` grammar) folded into the `testing` skill. `tech-lead`'s
+  routing, `run-plan`, evals, and docs were updated to the skill-based
+  invocation; the marketplace's `metadata.version` follows this major bump.
 - **Unused domain-pack specialists become skills (uav-pack 2.0.0, web-pack
   2.0.0, infra-pack 2.0.0, iot-pack 2.0.0).** Eleven agents that never ran as
   agents in the measured usage window are now knowledge skills any session

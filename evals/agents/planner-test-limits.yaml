@@ -9,7 +9,7 @@
 - description: planner writes a monorepo Verify command with task concurrency and worker limits
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/planner.md
+    system: file://../../plugins/core/skills/planner/SKILL.md
     task: |
       Write the full markdown of ONE phase doc for this phase, output only the
       phase doc: "add a bulk-edit endpoint for order line items in the

@@ -124,7 +124,7 @@ This agent writes the code for an approved plan. Give it one step document and i
 
 ## When not to use it
 
-- No plan exists yet — use `@core:planner` first.
+- No plan exists yet — load the `planner` skill first.
 - You only want checks run and judged — use `@core:verification-agent`.
 - You want the full workflow (planning, review, routing) around the change — use `@core:tech-lead`.
 
@@ -152,4 +152,4 @@ It reads the phase doc, confirms the existing order schema and service signature
 
 - `@core:tech-lead` — orchestration around the change.
 - `@core:verification-agent` — standalone PASS/FAIL verdict on build/lint/tests.
-- `@core:debugger` — root-cause work, not plan execution.
+- the `debugger` skill — root-cause work, not plan execution; load it when a step turns out to be a bug.

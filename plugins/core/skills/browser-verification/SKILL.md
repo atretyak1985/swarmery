@@ -12,7 +12,7 @@ docs:
 
 # Purpose
 
-Canonical procedure for verifying UI behavior in a real browser through the Playwright MCP tools (`mcp__plugin_playwright_playwright__browser_*`). Extracted from duplicated agent sections — @tech-lead, @ui-developer, @verification-agent, and @code-reviewer reference this skill and keep only their role-specific invariants.
+Canonical procedure for verifying UI behavior in a real browser through the Playwright MCP tools (`mcp__plugin_playwright_playwright__browser_*`). Extracted from duplicated agent sections — @tech-lead, the `ui-developer` skill, @verification-agent, and @code-reviewer reference this skill and keep only their role-specific invariants.
 
 # Guardrails (never violate)
 
