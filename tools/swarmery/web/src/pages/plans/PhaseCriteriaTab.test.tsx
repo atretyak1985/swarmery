@@ -137,7 +137,7 @@ describe('PhaseCriteriaTab', () => {
     expect(screen.getByRole('button', { name: 'land 1' })).toBeTruthy();
   });
 
-  it('groups criteria under three headings: automatic, manual, land, each with its own count and hint', () => {
+  it('groups criteria under three headings: automatic, manual, land', () => {
     renderTab();
     expect(screen.getByRole('heading', { name: /automatic/i })).toBeTruthy();
     expect(screen.getByRole('heading', { name: /manual/i })).toBeTruthy();
