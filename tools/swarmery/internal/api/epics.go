@@ -21,9 +21,11 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log"
@@ -41,6 +43,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planfiles"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quality"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
@@ -618,6 +621,9 @@ type epicDTO struct {
 	PlanState   *string    `json:"planState,omitempty"`
 	PlanIgnored *bool      `json:"planIgnored,omitempty"`
 	PlanPR      *planPRDTO `json:"planPr,omitempty"`
+	// PlanRecord is a merged plan's record (SC-21): the files waiting for the
+	// default branch and the record PR. Absent when nothing waits.
+	PlanRecord *planRecordDTO `json:"planRecord,omitempty"`
 	// ReportsOmitted is true when the request's reportsFor named other plans:
 	// every phase's completionReport is null here because it was left out, not
 	// because the phase has none. Clients must not read null as "no report".
@@ -1879,6 +1885,26 @@ func (h *Handler) putPlanDoc(w http.ResponseWriter, r *http.Request) {
 		writePlanDocErr(w, err)
 		return
 	}
+	// A specs/ plan's doc goes where its state says (plan_record.go): a merged
+	// plan's to its overlay, a plan under review's to its plan branch.
+	route, err := h.routePlanDocWrite(r.Context(), taskID, path, planstate.WriterEdit)
+	switch {
+	case errors.Is(err, planstate.ErrTrackedReadonly):
+		writeTrackedReadonly(w)
+		return
+	case err != nil:
+		writeErr(w, err)
+		return
+	case route.routed:
+		if err := h.writeRouted(r.Context(), route, []byte(reqBody.Content),
+			fmt.Sprintf("docs(specs): edit %s of plan %s", route.rel, route.planID)); err != nil {
+			writeErr(w, err)
+			return
+		}
+		publishPlanUpdated(taskID)
+		writeJSON(w, planDocResponse{Path: rel, Content: reqBody.Content, Origin: originOf(route)}, nil)
+		return
+	}
 	backup, err := writePlanDocFile(path, reqBody.Content)
 	if err != nil {
 		writeErr(w, err)
@@ -1956,6 +1982,8 @@ func (h *Handler) patchPlanDoc(w http.ResponseWriter, r *http.Request) {
 type planDocRefusal struct {
 	status int
 	msg    string
+	// code, when set, is the refusal's wire code (a 409 with {error, code}).
+	code string
 }
 
 func (e *planDocRefusal) Error() string { return e.msg }
@@ -1966,6 +1994,10 @@ func (e *planDocRefusal) Error() string { return e.msg }
 func writePlanDocEditErr(w http.ResponseWriter, err error) {
 	var ref *planDocRefusal
 	if errors.As(err, &ref) {
+		if ref.code != "" {
+			writeJSONStatus(w, ref.status, map[string]any{"error": ref.msg, "code": ref.code})
+			return
+		}
 		writeClientErr(w, ref.status, ref.msg)
 		return
 	}
@@ -1987,7 +2019,20 @@ func (h *Handler) flipPlanDocCheckbox(taskID int64, rel string, done bool, locat
 	if err != nil {
 		return planDocResponse{}, err
 	}
-	raw, err := os.ReadFile(path)
+	route, err := h.routePlanDocWrite(context.Background(), taskID, path, planstate.WriterEdit)
+	if errors.Is(err, planstate.ErrTrackedReadonly) {
+		return planDocResponse{}, &planDocRefusal{status: http.StatusConflict, code: codePlanTrackedReadonly,
+			msg: "this phase is running on its branch and owns its document until the run ends — tick it afterwards"}
+	}
+	if err != nil {
+		return planDocResponse{}, err
+	}
+	var raw []byte
+	if route.routed {
+		raw, err = h.readRouted(route)
+	} else {
+		raw, err = os.ReadFile(path)
+	}
 	if err != nil {
 		if os.IsNotExist(err) {
 			return planDocResponse{}, &planDocRefusal{status: http.StatusNotFound, msg: "doc not found"}
@@ -2012,6 +2057,14 @@ func (h *Handler) flipPlanDocCheckbox(taskID int64, rel string, done bool, locat
 	lines[i] = m[1] + mark + m[3]
 	content := strings.Join(lines, "\n")
 
+	if route.routed {
+		if err := h.writeRouted(context.Background(), route, []byte(content),
+			fmt.Sprintf("docs(specs): tick %s of plan %s", route.rel, route.planID)); err != nil {
+			return planDocResponse{}, err
+		}
+		publishPlanUpdated(taskID)
+		return planDocResponse{Path: rel, Content: content, Origin: originOf(route)}, nil
+	}
 	backup, err := writePlanDocFile(path, content)
 	if err != nil {
 		return planDocResponse{}, err
@@ -2084,6 +2137,18 @@ func (h *Handler) markPlanDocCriterion(w http.ResponseWriter, taskID int64, rel 
 		writePlanDocErr(w, err)
 		return
 	}
+	route, err := h.routePlanDocWrite(context.Background(), taskID, path, planstate.WriterEdit)
+	switch {
+	case errors.Is(err, planstate.ErrTrackedReadonly):
+		writeTrackedReadonly(w)
+		return
+	case err != nil:
+		writeErr(w, err)
+		return
+	case route.routed:
+		h.markRoutedCriterion(w, taskID, rel, route, line, class)
+		return
+	}
 	before, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -2118,6 +2183,43 @@ func (h *Handler) markPlanDocCriterion(w http.ResponseWriter, taskID int64, rel 
 		}
 	}
 	writeJSON(w, planDocResponse{Path: rel, Content: string(after), Backup: backup}, nil)
+}
+
+// markRoutedCriterion is markPlanDocCriterion for a doc routed by its plan's
+// state (plan_record.go): the marker is set on the content the route starts
+// from and written where it goes.
+func (h *Handler) markRoutedCriterion(w http.ResponseWriter, taskID int64, rel string, route planDocWrite, line int, class string) {
+	before, err := h.readRouted(route)
+	if err != nil {
+		if os.IsNotExist(err) {
+			writeClientErr(w, http.StatusNotFound, "doc not found")
+			return
+		}
+		writeErr(w, err)
+		return
+	}
+	if line < 0 {
+		writeClientErr(w, http.StatusUnprocessableEntity, "line is not an acceptance criterion")
+		return
+	}
+	after, changed, err := wsingest.MarkCriterionClassText(string(before), line+1, class)
+	switch {
+	case errors.Is(err, wsingest.ErrNoCriterionAtLine):
+		writeClientErr(w, http.StatusUnprocessableEntity, "line is not an acceptance criterion (a checkbox outside a code fence)")
+		return
+	case err != nil:
+		writeErr(w, err)
+		return
+	}
+	if changed {
+		if err := h.writeRouted(context.Background(), route, []byte(after),
+			fmt.Sprintf("docs(specs): mark %s of plan %s", route.rel, route.planID)); err != nil {
+			writeErr(w, err)
+			return
+		}
+		publishPlanUpdated(taskID)
+	}
+	writeJSON(w, planDocResponse{Path: rel, Content: after, Origin: originOf(route)}, nil)
 }
 
 // writePlanDocFile backs up the current file (when it exists) next to it under

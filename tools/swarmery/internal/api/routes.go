@@ -519,6 +519,10 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// default branch. Both 404 with the setting off.
 	mux.HandleFunc("POST /api/epics/{taskId}/plan-pr", requireLocalOrigin(h.postPlanPR))
 	mux.HandleFunc("POST /api/epics/{taskId}/plan-mirror/refresh", requireLocalOrigin(h.refreshPlanMirror))
+	// The record of a merged plan (plan_record.go, SC-21): the files waiting for
+	// the default branch and the record PR; "Send edits" flushes them.
+	mux.HandleFunc("GET /api/epics/{taskId}/plan-record", h.getPlanRecord)
+	mux.HandleFunc("POST /api/epics/{taskId}/plan-record/flush", requireLocalOrigin(h.flushPlanRecord))
 	mux.HandleFunc("GET /api/epics/{taskId}/decisions", h.getEpicDecisions)
 	mux.HandleFunc("GET /api/epics/{taskId}/evidence", h.getEpicEvidence)
 	// verify-not-trust phase 4: answer a guard decision (answered on the phase).

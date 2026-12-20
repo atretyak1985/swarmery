@@ -330,7 +330,7 @@ func (s *Service) closeMootTDDDecision(phaseID int64, info phaseInfo) {
 	}
 	answerMu.Lock()
 	defer answerMu.Unlock()
-	if err := rewriteDoc(info.DocPath, func(body string) (string, error) {
+	if err := rewriteDecisionDoc(s.DB, phaseID, info.planDocPath(), func(body string) (string, error) {
 		return wsingest.AppendPhaseDecision(body,
 			wsingest.FormatPhaseDecisionLine(d.Seq, tddDecisionSource, d.Question, tddAnswerMoot)), nil
 	}); err != nil {
@@ -428,7 +428,7 @@ func AnswerTDDDecision(db *sql.DB, taskID, phaseID int64, decisionID string, ans
 	if note := strings.Join(strings.Fields(ans.Note), " "); note != "" {
 		answer += " — " + note
 	}
-	if err := rewriteDoc(docPath, func(body string) (string, error) {
+	if err := rewriteDecisionDoc(db, phaseID, docPath, func(body string) (string, error) {
 		if opt == TDDOptionOff {
 			body = wsingest.SetTDDOff(body, "operator, "+d.DecisionID)
 		}
@@ -516,7 +516,7 @@ func (s *Service) resetForRelaunch(phaseID int64, info phaseInfo, d store.Decisi
 	if err != nil {
 		return fmt.Errorf("relaunch refused: %w", err)
 	}
-	if err := recordAttempt(info.DocPath, a); err != nil {
+	if err := recordAttemptRouted(s.DB, phaseID, info.DocPath, a); err != nil {
 		return fmt.Errorf("relaunch: record attempt %d: %w", a.N, err)
 	}
 	if a.Ref != "" {

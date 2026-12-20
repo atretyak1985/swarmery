@@ -10,11 +10,15 @@ package api
 // (AttachRevisionRescan) — nil ⇒ no-op, tests stay hermetic.
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -23,6 +27,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/corrections"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrev"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
 )
 
 // revisionRescan, when attached, pokes the SAME wsingest scan pass that
@@ -248,7 +253,18 @@ func (h *Handler) applyRevision(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	n, err := planrev.Apply(h.DB, id, time.Now, revisionRescan)
+	// A specs/ plan's revision goes where its state says (plan_record.go): a
+	// merged plan's into its overlay, a plan under review's into its plan
+	// branch's working copy, committed there.
+	route, err := h.routeRevision(r.Context(), id)
+	if err != nil {
+		writeConflict(w, codeRevisionRecordUnsupported, err.Error())
+		return
+	}
+	n, err := planrev.ApplyIn(h.DB, id, time.Now, revisionRescan, route.dir)
+	if err == nil {
+		h.afterRoutedRevision(r.Context(), id, route)
+	}
 	var cerr *planrev.ConflictError
 	switch {
 	case errors.As(err, &cerr):
@@ -333,4 +349,108 @@ func (h *Handler) rejectRevision(w http.ResponseWriter, r *http.Request) {
 		Reason: note,
 	}, now)
 	writeJSON(w, map[string]any{"status": "rejected"}, nil)
+}
+
+// codeRevisionRecordUnsupported: a revision of a merged plan that deletes or
+// renames a file — its overlay carries whole files to the record branch, not
+// removals, so such a revision is refused rather than half-applied.
+const codeRevisionRecordUnsupported = "revision-record-unsupported"
+
+// revisionRoute is where an applied revision writes. dir "" is the plan dir
+// as it always was.
+type revisionRoute struct {
+	dir    string
+	route  planDocWrite
+	files  []string
+	routed bool
+}
+
+// routeRevision asks planstate.WriteTarget where revision id's files go. A
+// merged plan's overlay is seeded with the plan's current copy of every file
+// the revision touches that it lacks, so the conflict check and the writes see
+// what the dashboard showed. A merged plan's revision that deletes or renames
+// a file is refused (an error).
+func (h *Handler) routeRevision(ctx context.Context, id int64) (revisionRoute, error) {
+	var out revisionRoute
+	if !planstate.BranchMode() {
+		return out, nil
+	}
+	rev, err := planrev.Get(h.DB, id)
+	if err != nil || rev == nil || len(rev.Files) == 0 {
+		return out, nil
+	}
+	p, ok, err := h.loadSpecsPlan(rev.WorkspaceTaskID)
+	if err != nil || !ok {
+		return out, nil
+	}
+	planID := filepath.Base(rev.PlanDir)
+	info, err := planstate.Resolve(ctx, p.home, planID, planstate.Deps{DB: h.DB})
+	if err != nil {
+		return out, nil
+	}
+	if info.Dir == "" {
+		info.Dir = rev.PlanDir
+	}
+	t, err := planstate.WriteTarget(ctx, p.home, info, planstate.Write{By: planstate.WriterRevision, RelPath: rev.Files[0].DocPath})
+	if err != nil || t.Dest == planstate.DestWorkdir {
+		return out, nil
+	}
+	out.routed = true
+	out.route = planDocWrite{routed: true, home: p.home, info: info, target: t, planID: planID, dir: rev.PlanDir}
+	for _, f := range rev.Files {
+		out.files = append(out.files, f.DocPath)
+	}
+	if t.Dest != planstate.DestRecordBranch {
+		return out, nil
+	}
+	for _, f := range rev.Files {
+		if f.Action == planrev.ActionDelete || f.Action == planrev.ActionRename {
+			return out, fmt.Errorf("plan %s is in the default branch: a revision there may update and create files, "+
+				"but not delete or rename them (%s)", planID, f.DocPath)
+		}
+	}
+	out.dir = t.Dir
+	for _, f := range rev.Files {
+		dst := filepath.Join(t.Dir, filepath.FromSlash(f.DocPath))
+		if _, err := os.Stat(dst); err == nil {
+			continue
+		}
+		src, err := os.ReadFile(filepath.Join(rev.PlanDir, filepath.FromSlash(f.DocPath)))
+		if err != nil {
+			continue // a file the revision creates
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return out, err
+		}
+		if err := os.WriteFile(dst, src, 0o644); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// afterRoutedRevision finishes a routed revision: the record's last write
+// stamped (the flush delay starts), or the plan branch's files committed.
+func (h *Handler) afterRoutedRevision(ctx context.Context, id int64, rr revisionRoute) {
+	if !rr.routed {
+		return
+	}
+	r := rr.route
+	switch r.target.Dest {
+	case planstate.DestRecordBranch:
+		if err := planstate.TouchRecord(r.home, r.planID); err != nil {
+			log.Printf("warning: api: revision %d: record of %s: %v", id, r.planID, err)
+		}
+	case planstate.DestPlanBranch:
+		deps := planstate.Deps{DB: h.DB, Logf: log.Printf}
+		if prov, err := planHostProvider(ctx, r.home); err == nil {
+			deps.Provider = prov
+		}
+		for _, f := range rr.files {
+			if err := planstate.CommitPlanBranch(ctx, r.target.Dir, f, r.target.Branch,
+				fmt.Sprintf("docs(specs): apply revision %d to plan %s", id, r.planID), deps); err != nil {
+				log.Printf("warning: api: revision %d: %v", id, err)
+			}
+		}
+	}
 }

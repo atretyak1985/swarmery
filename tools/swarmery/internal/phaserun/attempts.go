@@ -144,18 +144,29 @@ func recordAttempt(docPath string, a wsingest.Attempt) error {
 	if err != nil {
 		return fmt.Errorf("read phase doc: %w", err)
 	}
-	probe, err := wsingest.AppendAttempt(string(body), a)
+	doc, err := attemptDoc(string(body), a)
 	if err != nil {
 		return err
 	}
-	_, a.Unticked = wsingest.UntickExecutable(probe)
-	doc, err := wsingest.AppendAttempt(string(body), a)
-	if err != nil {
-		return err
-	}
-	doc, _ = wsingest.UntickExecutable(doc)
 	if err := wsingest.WriteDocAtomic(docPath, doc); err != nil {
 		return fmt.Errorf("write phase doc: %w", err)
 	}
 	return nil
+}
+
+// attemptDoc is recordAttempt's rewrite of a doc body: the attempt entry
+// appended (the old Completion Report moved into it) and the executable
+// criteria unticked. Pure.
+func attemptDoc(body string, a wsingest.Attempt) (string, error) {
+	probe, err := wsingest.AppendAttempt(body, a)
+	if err != nil {
+		return "", err
+	}
+	_, a.Unticked = wsingest.UntickExecutable(probe)
+	doc, err := wsingest.AppendAttempt(body, a)
+	if err != nil {
+		return "", err
+	}
+	doc, _ = wsingest.UntickExecutable(doc)
+	return doc, nil
 }

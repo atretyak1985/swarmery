@@ -82,6 +82,15 @@ func atomicWrite(planDir, target string, revID int64, content string) error {
 // poked exactly once, after all writes, with the plan dir; nil ⇒ no-op.
 // Returns the number of files applied.
 func Apply(db *sql.DB, id int64, now func() time.Time, rescan func(planDir string)) (int, error) {
+	return ApplyIn(db, id, now, rescan, "")
+}
+
+// ApplyIn is Apply with the files read and written under dir instead of the
+// revision's plan dir — a merged plan's overlay (internal/planstate, SC-21),
+// which the caller seeds with the plan's current files first. The run guard,
+// the doc_path carry of a rename and the rescan still name the plan dir. dir
+// "" is Apply.
+func ApplyIn(db *sql.DB, id int64, now func() time.Time, rescan func(planDir string), dir string) (int, error) {
 	// 1. Load + status gate.
 	rev, err := Get(db, id)
 	if err != nil {
@@ -94,6 +103,10 @@ func Apply(db *sql.DB, id int64, now func() time.Time, rescan func(planDir strin
 		return 0, ErrNotStaged
 	}
 	ts := now().UTC().Format(time.RFC3339)
+	root := rev.PlanDir
+	if dir != "" {
+		root = dir
+	}
 
 	// 2. Run guard — no writes while any target phase executes.
 	for _, f := range rev.Files {
@@ -121,7 +134,7 @@ func Apply(db *sql.DB, id int64, now func() time.Time, rescan func(planDir strin
 		if f.BaseHash == "" {
 			continue
 		}
-		live, err := readIfExists(livePath(rev.PlanDir, f))
+		live, err := readIfExists(livePath(root, f))
 		if err != nil {
 			return 0, fmt.Errorf("planrev: conflict check %s: %w", f.DocPath, err)
 		}
@@ -181,7 +194,7 @@ func Apply(db *sql.DB, id int64, now func() time.Time, rescan func(planDir strin
 
 	preImages := make(map[int64]string, len(ordered))
 	for _, f := range ordered {
-		target := filepath.Join(rev.PlanDir, f.DocPath)
+		target := filepath.Join(root, f.DocPath)
 		switch f.Action {
 		case ActionDelete:
 			pre, err := os.ReadFile(target)
@@ -195,7 +208,7 @@ func Apply(db *sql.DB, id int64, now func() time.Time, rescan func(planDir strin
 			undos = append(undos, func() error { return os.WriteFile(target, pre, 0o644) })
 
 		case ActionRename:
-			from := filepath.Join(rev.PlanDir, f.RenameFrom)
+			from := filepath.Join(root, f.RenameFrom)
 			pre, err := os.ReadFile(from)
 			if err != nil {
 				return fail("rename "+f.RenameFrom, err)
@@ -208,7 +221,7 @@ func Apply(db *sql.DB, id int64, now func() time.Time, rescan func(planDir strin
 				return fail("rename "+f.RenameFrom, err)
 			}
 			undos = append(undos, func() error { return os.Rename(target, from) })
-			if err := atomicWrite(rev.PlanDir, target, id, f.Proposed); err != nil {
+			if err := atomicWrite(root, target, id, f.Proposed); err != nil {
 				return fail("rename-write "+f.DocPath, err)
 			}
 			undos = append(undos, func() error { return os.WriteFile(target, pre, 0o644) })
@@ -218,7 +231,7 @@ func Apply(db *sql.DB, id int64, now func() time.Time, rescan func(planDir strin
 				return fail("create "+f.DocPath, fmt.Errorf("target already exists"))
 			}
 			preImages[f.ID] = ""
-			if err := atomicWrite(rev.PlanDir, target, id, f.Proposed); err != nil {
+			if err := atomicWrite(root, target, id, f.Proposed); err != nil {
 				return fail("create "+f.DocPath, err)
 			}
 			undos = append(undos, func() error { return os.Remove(target) })
@@ -229,7 +242,7 @@ func Apply(db *sql.DB, id int64, now func() time.Time, rescan func(planDir strin
 				return fail("update "+f.DocPath, err)
 			}
 			preImages[f.ID] = string(pre)
-			if err := atomicWrite(rev.PlanDir, target, id, f.Proposed); err != nil {
+			if err := atomicWrite(root, target, id, f.Proposed); err != nil {
 				return fail("update "+f.DocPath, err)
 			}
 			undos = append(undos, func() error { return os.WriteFile(target, pre, 0o644) })

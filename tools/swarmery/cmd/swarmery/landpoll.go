@@ -70,7 +70,12 @@ func landpollBootLine(every time.Duration, on bool) string {
 // starts (the same service), the api-side hooks, and the plan PR poller
 // (planstate; a no-op while SWARMERY_PLAN_BRANCH_MODE is off).
 func newLandPoller(db *sql.DB, runRoot func(phaseID int64) (string, error), review landpoll.PlanReviewHook, branches landpoll.RunBranches) *landpoll.Poller {
+	var docs landpoll.PlanDocWriter
+	if w, ok := review.(landpoll.PlanDocWriter); ok {
+		docs = w
+	}
 	return &landpoll.Poller{
+		PlanDocs: docs,
 		Branches: branches,
 		DB:       db,
 		Factory: func(k repoprovider.Kind) (repoprovider.Provider, error) {

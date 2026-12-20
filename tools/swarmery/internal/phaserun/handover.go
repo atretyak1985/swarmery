@@ -26,7 +26,7 @@ import (
 // holds answerMu.
 func answerHandOver(db *sql.DB, d store.Decision, rec stopRecord, docPath, note string, now time.Time) (store.Decision, error) {
 	var answer string
-	if err := rewriteDoc(docPath, func(body string) (string, error) {
+	if err := rewriteDecisionDoc(db, phaseIDOf(d.PhaseID), docPath, func(body string) (string, error) {
 		found, missing := matchStoredCriteria(body, rec.Stop.Criteria)
 		if len(found) == 0 {
 			return "", fmt.Errorf("%w %q: none of the stop's criteria is still open in the phase doc",

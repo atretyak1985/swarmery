@@ -262,7 +262,7 @@ func AnswerReviewDecision(db *sql.DB, taskID, phaseID int64, decisionID string, 
 	if note := strings.Join(strings.Fields(ans.Note), " "); note != "" {
 		answer += " — " + note
 	}
-	if err := rewriteDoc(docPath, func(body string) (string, error) {
+	if err := rewriteDecisionDoc(db, phaseID, docPath, func(body string) (string, error) {
 		return wsingest.AppendPhaseDecision(body,
 			wsingest.FormatPhaseDecisionLine(d.Seq, store.DecisionSourceReview, d.Question, answer)), nil
 	}); err != nil {

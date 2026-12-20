@@ -180,6 +180,15 @@ func TickCriteriaByClass(docPath, class string) (int, error) {
 	return n, nil
 }
 
+// TickCriteriaByClassText is TickCriteriaByClass on a doc body already read:
+// the body with every unticked criterion of class ticked, and how many. Pure.
+func TickCriteriaByClassText(text, class string) (string, int) {
+	if class != ClassLand && class != ClassManual {
+		return text, 0
+	}
+	return tickClass(text, class)
+}
+
 // tickClass flips every unticked criterion of class outside fences. Pure.
 func tickClass(text, class string) (string, int) {
 	lines := strings.Split(text, "\n")

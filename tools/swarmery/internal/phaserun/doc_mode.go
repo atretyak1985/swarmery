@@ -25,7 +25,6 @@ import (
 	"io/fs"
 	"log"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -315,37 +314,8 @@ func seedOverlay(p docPlace, src []byte) string {
 // excludeServiceDir keeps the project's .swarmery/ service dir out of `git
 // status` in the plans home when nothing ignores it yet — through the
 // repository's own info/exclude, never a tracked .gitignore, so the operator's
-// checkout stays clean. Best effort.
-func excludeServiceDir(h planhome.Home) {
-	if h.RepoRoot == "" || h.ProjectPath == "" {
-		return
-	}
-	rel, err := filepath.Rel(h.RepoRoot, planhome.ServiceRoot(h.ProjectPath))
-	if err != nil || !filepath.IsLocal(rel) {
-		return
-	}
-	rel = filepath.ToSlash(rel) + "/"
-	if exec.Command("git", "--no-optional-locks", "-C", h.RepoRoot, "check-ignore", "-q", "--", rel).Run() == nil {
-		return
-	}
-	out, err := exec.Command("git", "--no-optional-locks", "-C", h.RepoRoot, "rev-parse", "--git-path", "info/exclude").Output()
-	if err != nil {
-		return
-	}
-	excl := strings.TrimSpace(string(out))
-	if !filepath.IsAbs(excl) {
-		excl = filepath.Join(h.RepoRoot, excl)
-	}
-	if err := os.MkdirAll(filepath.Dir(excl), 0o755); err != nil {
-		return
-	}
-	f, err := os.OpenFile(excl, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	_, _ = f.WriteString("\n/" + rel + "\n")
-}
+// checkout stays clean. Best effort (planstate.ExcludeServiceDir).
+func excludeServiceDir(h planhome.Home) { planstate.ExcludeServiceDir(h) }
 
 // inBranch moves info onto the worktree's copy of its document (the branch
 // mode: DocPath is the tracked file the run edits, PlanDocPath the plan's).

@@ -27,6 +27,8 @@
 // OpenPlanPR sends a local plan for review; Renumber moves a plan whose number
 // the default branch took meanwhile to the next free one (SC-18), keeping the
 // old id as a task alias (internal/taskmove); Poller follows open plan PRs to
-// merged or closed. Everything here sits behind SWARMERY_PLAN_BRANCH_MODE
-// (BranchMode) at its callers, off until phase 14 of the plan turns it on.
+// merged or closed. WriteTarget picks where the daemon writes a plan's file,
+// and the record (record.go) carries a merged plan's edits to the default
+// branch through one PR. Everything here sits behind SWARMERY_PLAN_BRANCH_MODE
+// (BranchMode) at its callers, on by default.
 package planstate

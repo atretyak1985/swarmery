@@ -34,6 +34,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 )
@@ -366,6 +367,24 @@ func writePhaseStartRefusal(w http.ResponseWriter, err error) {
 	// copy of the phase doc: the commit it starts from predates the plan.
 	case errors.Is(err, phaserun.ErrPlanUnmerged):
 		writeConflictFields(w, codePlanUnmerged, err.Error(), map[string]any{"planState": "merged"})
+	// A branch-mode run whose document has an edit the default branch does not
+	// have yet (plan_record.go): merging the plan's record PR is the fix.
+	case errors.Is(err, planstate.ErrRecordUnmerged):
+		fields := map[string]any{"planState": "merged"}
+		var rec *planstate.RecordUnmergedError
+		if errors.As(err, &rec) {
+			fields["doc"] = rec.RelPath
+			if rec.Branch != "" {
+				fields["branch"] = rec.Branch
+			}
+			if rec.PRURL != "" {
+				fields["prUrl"] = rec.PRURL
+			}
+			if rec.PRNumber > 0 {
+				fields["prNumber"] = rec.PRNumber
+			}
+		}
+		writeConflictFields(w, codePlanRecordUnmerged, err.Error(), fields)
 	case errors.Is(err, phaserun.ErrNoDoc):
 		writeConflict(w, codeDocUnreadable, "phase doc is unreadable")
 	case errors.Is(err, phaserun.ErrNoPath):
