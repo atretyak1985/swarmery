@@ -28,7 +28,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../api';
 import * as triage from '../api/triage';
-import type { NeedsYouItem, PermissionRequest, PhaseStateCode, Recommendation, WSMessage } from '../api/types';
+import type { Epic, NeedsYouItem, PermissionRequest, PhaseStateCode, Recommendation, WSMessage } from '../api/types';
 import { itemKey } from '../lib/needsYou';
 import { NeedsYou } from './NeedsYou';
 
@@ -802,6 +802,47 @@ describe('NeedsYou page', () => {
     fireEvent.click(buttons[1] as HTMLElement);
     await waitFor(() => expect(api.landPhase).toHaveBeenCalledWith(7, 42, { action: 'pr' }));
   });
+
+  it('a merge-only row\u2019s button is disabled exactly as the card\u2019s is (R1-1)', async () => {
+    const blocked = phaseRow('not-pushed', {
+      sessionName: 'ready to push, blocked',
+      state: {
+        blocker: { code: 'not-pushed', params: { branch: 'swarm/phase-9' } },
+        next: { id: 'push-pr', enabled: false },
+        others: [],
+        story: { runOutcome: '', criteriaBefore: null, criteriaAfter: 0, criteriaTotal: 0, agentMessage: null, guardBlocks: 0, runs: 1 },
+        checks: { verifyVerdict: '', verifyDetail: '', reviewVerdict: '', reviewFindings: 0 },
+      },
+    });
+    serve([blocked]);
+    await renderPage();
+    const row = rows().find((r) => r.dataset.name === 'ready to push, blocked') as HTMLElement;
+    const rowButton = within(row).getAllByRole('button')[1] as HTMLButtonElement;
+    expect(rowButton.disabled).toBe(true);
+  });
+
+  it('a land error on a merge-only row shows the same conflict sentence the card shows (R1-1)', async () => {
+    const pushable = phaseRow('not-pushed', {
+      sessionName: 'ready to push',
+      state: {
+        blocker: { code: 'not-pushed', params: { branch: 'swarm/phase-9' } },
+        next: { id: 'push-pr', enabled: true },
+        others: [],
+        story: { runOutcome: '', criteriaBefore: null, criteriaAfter: 0, criteriaTotal: 0, agentMessage: null, guardBlocks: 0, runs: 1 },
+        checks: { verifyVerdict: '', verifyDetail: '', reviewVerdict: '', reviewFindings: 0 },
+      },
+    });
+    vi.mocked(api.landPhase).mockRejectedValueOnce(
+      new api.LandError(409, { error: 'phase is running', code: 'phase-running' }, 'land failed'),
+    );
+    serve([pushable]);
+    await renderPage();
+    const row = rows().find((r) => r.dataset.name === 'ready to push') as HTMLElement;
+    const rowButton = within(row).getAllByRole('button')[1] as HTMLButtonElement;
+    fireEvent.click(rowButton);
+    const alert = await screen.findByTestId('needs-you-action-error');
+    expect(alert.textContent).toContain('The phase is still running — land it once the run has finished.');
+  });
 });
 
 // A phase an agent-declared stop holds (the live D-57 shape): answered right in
@@ -856,8 +897,9 @@ describe('NeedsYou page — a phase answered here', () => {
     expect(rows().map((r) => r.dataset.name)).toEqual(['stopped phase', 'orders refactor']);
     const card = screen.getByTestId('needs-you-detail');
     await waitFor(() => expect(card.dataset.kind).toBe('phase'));
-    expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('SC-52 and the 22-book db:seed need the operator');
-    expect(within(card).getByText('D-57 · criterion-impossible')).toBeTruthy();
+    expect(within(card).getByRole('heading', { level: 1 }).textContent).toBe('SC-52 and the 22-book db:seed need the operator');
+    expect(within(card).getByText('decision', { exact: false })).toBeTruthy();
+    expect(within(card).getByText('D-57', { exact: false })).toBeTruthy();
     const group = within(card).getByRole('radiogroup');
     expect(within(group).getAllByRole('radio')).toHaveLength(3); // the two options and an answer of your own
     expect(within(group).getAllByText('keeps the run branch')).toHaveLength(2);
@@ -869,19 +911,102 @@ describe('NeedsYou page — a phase answered here', () => {
     expect(nav.to).toHaveBeenCalledWith('/p/shop/plans/2026-10-01-line-items/phase/3');
   });
 
-  it('answers the picked option with the note, then the item leaves the queue', async () => {
+  it('answers the picked option, then the item leaves the queue', async () => {
     guard.answerPhaseDecision.mockResolvedValue(undefined);
     serve([AWAITING, D57]);
     await renderPage();
     const card = rowOf('stopped phase');
     fireEvent.click(within(card).getByRole('radio', { name: /^Land this branch now/ }));
-    fireEvent.change(within(card).getByRole('textbox'), { target: { value: '  the runbook is enough  ' } });
     expect(answerButton(card).textContent).toContain('Answer: Land this branch now');
     serve([AWAITING]);
     fireEvent.click(answerButton(card));
     await waitFor(() => expect(guard.answerPhaseDecision).toHaveBeenCalledTimes(1));
-    expect(guard.answerPhaseDecision).toHaveBeenCalledWith(7, 42, 'D-57', 'land-runbook-only', 'the runbook is enough');
+    expect(guard.answerPhaseDecision).toHaveBeenCalledWith(7, 42, 'D-57', 'land-runbook-only', '');
     await waitFor(() => expect(rows().map((r) => r.dataset.kind)).toEqual(['awaiting_reply']));
+  });
+
+  it('shows the recommended option with a badge, preselected', async () => {
+    serve([
+      {
+        ...D57,
+        state: {
+          ...(D57.state as NonNullable<NeedsYouItem['state']>),
+          next: {
+            id: 'answer-decision',
+            enabled: true,
+            options: [
+              { id: 'wait-for-operator-files', label: 'Operator runs the steps', consequence: 'keeps-branch' },
+              { id: 'land-runbook-only', label: 'Land this branch now', consequence: 'keeps-branch', recommended: true },
+            ],
+          },
+        },
+      },
+    ]);
+    await renderPage();
+    const card = screen.getByTestId('needs-you-detail');
+    const picked = within(card).getByRole('radio', { name: /^Land this branch now/ }) as HTMLInputElement;
+    expect(picked.checked).toBe(true);
+    expect(within(card).getByText('recommended')).toBeTruthy();
+    expect(answerButton(card).disabled).toBe(false);
+  });
+
+  it('shows the pipeline box and the unblock sentence once the epic is fetched', async () => {
+    vi.mocked(api.fetchEpics).mockResolvedValue([
+      {
+        taskId: 7,
+        externalId: '2026-10-01-line-items',
+        projectId: 1,
+        projectSlug: 'shop',
+        title: 'Line items',
+        status: 'active',
+        startedAt: null,
+        planDir: 'specs/001-plan',
+        hasSummary: false,
+        hasSpec: false,
+        spec: null,
+        phases: [
+          {
+            id: 42,
+            seq: 3,
+            name: 'Rollout',
+            docPath: '',
+            docRelPath: '',
+            dependsOn: [],
+            checkboxesDone: 0,
+            checkboxesTotal: 1,
+            landOpen: 0,
+            runBranch: '',
+            manualOpen: 0,
+            docStatus: null,
+            docUpdatedAt: null,
+            completionReport: null,
+            activatedAt: null,
+            boardTaskExternalId: null,
+            boardTaskId: null,
+            boardColumn: null,
+            runState: 'running',
+            runSessionUuid: null,
+            runModel: null,
+            runModels: [],
+            runModelFellBack: false,
+            docModel: null,
+            runStartedAt: null,
+            runError: null,
+          },
+          { id: 55, seq: 5, name: 'Next', docPath: '', docRelPath: '', dependsOn: [42], checkboxesDone: 0, checkboxesTotal: 1, landOpen: 0, runBranch: '', manualOpen: 0, docStatus: null, docUpdatedAt: null, completionReport: null, activatedAt: null, boardTaskExternalId: null },
+        ],
+        rollup: {},
+        planRun: null,
+        cardExternalId: null,
+        linkedSessions: [],
+      } as unknown as Epic,
+    ]);
+    serve([D57]);
+    await renderPage();
+    const card = await screen.findByTestId('needs-you-detail');
+    expect(await within(card).findByLabelText('phase pipeline')).toBeTruthy();
+    expect(within(card).getByText(/unblocks phase 3/)).toBeTruthy();
+    expect(within(card).getByText(/phase 5 can start/)).toBeTruthy();
   });
 
   it('an answer of your own goes out as option "other", and only with its text', async () => {

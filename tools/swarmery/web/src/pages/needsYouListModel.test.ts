@@ -10,7 +10,15 @@ import { describe, expect, it } from 'vitest';
 import '../i18n';
 import type { Epic, NeedsYouItem, Recommendation } from '../api/types';
 import type { InboxItem } from './canwait/laterModel';
-import { impactLine, isMergedRepeat, isQuickLandable, mergeRepeats, rowTone } from './needsYouListModel';
+import {
+  impactLine,
+  isMergedRepeat,
+  isQuickLandable,
+  mergedRules,
+  mergeRepeats,
+  rowTone,
+  unblockedPhases,
+} from './needsYouListModel';
 
 const NOW = Date.now();
 const iso = (offsetMin: number): string => new Date(NOW + offsetMin * 60_000).toISOString();
@@ -174,6 +182,24 @@ describe('rowTone / isQuickLandable', () => {
   });
 });
 
+describe('unblockedPhases', () => {
+  it('lists only the phases naming phaseId directly in dependsOn, by seq', () => {
+    const epic = epicWith([
+      { id: 4, dependsOn: [] },
+      { id: 7, dependsOn: [4] },
+      { id: 6, dependsOn: [4] },
+      { id: 5, dependsOn: [6] }, // depends on 6, not 4 directly — not listed
+      { id: 8, dependsOn: [] },
+    ]);
+    expect(unblockedPhases(epic, 4).map((p) => p.seq)).toEqual([6, 7]);
+  });
+
+  it('is empty when nothing depends on the phase', () => {
+    const epic = epicWith([{ id: 4, dependsOn: [] }]);
+    expect(unblockedPhases(epic, 4)).toEqual([]);
+  });
+});
+
 function rec(patch: Partial<Recommendation>): Recommendation {
   return {
     id: 1,
@@ -230,5 +256,14 @@ describe('mergeRepeats', () => {
     const merged = mergeRepeats([single, other]);
     expect(merged).toEqual([single, other]);
     expect(merged.every((r) => !isMergedRepeat(r))).toBe(true);
+  });
+});
+
+describe('mergedRules (R1-2)', () => {
+  it('names a rule folded into one row, not a rule seen once', () => {
+    const counts = [71, 52];
+    const merged = counts.map((n, i) => advisorItem(rec({ id: i + 1, rule: 'T1', evidence: { count: n } })));
+    const single = advisorItem(rec({ id: 9, rule: 'R2' }));
+    expect(mergedRules([...merged, single])).toEqual(new Set(['T1']));
   });
 });
