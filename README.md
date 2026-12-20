@@ -43,6 +43,11 @@ url=https://raw.githubusercontent.com/atretyak1985/swarmery/main/scripts/install
 curl -fsSL "$url" -o install.sh && less install.sh && bash install.sh
 ```
 
+**Desktop app (macOS, Windows).** The same dashboard in its own window, unlocked, with a tray badge and system
+notifications — and on Windows the only way in: it installs and drives the daemon inside WSL2. Download it from the
+[`desktop-v*` releases](https://github.com/atretyak1985/swarmery/releases?q=desktop-v); see
+[tools/desktop/README.md](tools/desktop/README.md).
+
 Then [set up a project](#set-up-a-project) — one command writes its `.claude/` config.
 
 ## What it does

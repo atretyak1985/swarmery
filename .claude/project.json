@@ -41,6 +41,13 @@
         "command": "npm test -- {files}",
         "cwd": "tools/swarmery/web",
         "timeoutSeconds": 900
+      },
+      {
+        "name": "desktop",
+        "globs": ["tools/desktop/core/tests/*.rs"],
+        "command": "cargo test --manifest-path core/Cargo.toml",
+        "cwd": "tools/desktop",
+        "timeoutSeconds": 900
       }
     ]
   },

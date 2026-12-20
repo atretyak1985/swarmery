@@ -12,6 +12,8 @@ There is no build step for the marketplace itself. "Source code" here is agent/s
 
 **Exception — `tools/notch/`**: a native SwiftPM macOS 14+ companion for the `tools/swarmery` daemon above — a small tab docked to the right screen edge (Grammarly-style; `SWARMERY_NOTCH_PLACEMENT=notch` restores the original notch/top-edge placement) that expands into a side panel on its own when an operator is needed (a pending approval, a failed session). Zero external dependencies (`Package.swift` `dependencies: []`): reads `GET /api/sessions|/api/approvals|/api/usage` and the `GET /api/ws` event stream from the daemon and installs no Claude Code hooks of its own. Own module (`swift build`/`swift test`, no Xcode project), own CI (`.github/workflows/notch-ci.yml`, `macos-latest`, path-filtered to `tools/notch/**`), own release workflow (`.github/workflows/notch-release.yml` on `notch-v*` tags). It is NOT a plugin and is excluded from marketplace rules the same way `tools/swarmery` is (neutrality scan covers `plugins/**` only). Packaging/install ergonomics live in `tools/notch/Makefile` (`bundle`/`install`/`uninstall`/`restart`, mirroring `tools/swarmery/Makefile`'s copy-then-rename + `launchctl kickstart -k` pattern); see `tools/notch/README.md` for the Gatekeeper note (it ships unsigned).
 
+**Exception — `tools/desktop/`**: a Tauri 2 desktop shell for macOS and Windows (plan `specs/097-desktop-app/`) that opens the `tools/swarmery` daemon's dashboard in its own window, unlocked (via `swarmery open --print`), with a tray badge polled from `/api/needs-you`, system notifications through `web/src/lib/desktopBridge.ts`, and one-click daemon install from the `scripts/install.sh` bytes compiled into it; on Windows the daemon lives in WSL2. Cargo workspace: `core/` (all logic, GUI-free, tests in `core/tests/`) + `src-tauri/` (binding) + `ui/` (static status screens). Own CI (`.github/workflows/desktop-ci.yml`, macOS + Windows, path-filtered to `tools/desktop/**` and `scripts/install.sh`) and release (`desktop-release.yml` on `desktop-v*` tags). NOT a plugin; excluded from marketplace rules like `tools/notch`.
+
 ## Commands
 
 Local equivalents of marketplace CI (`.github/workflows/ci.yml`):
@@ -49,6 +51,15 @@ cd web && npm test        # vitest + jsdom, the web app's unit/component tests (
 ```
 
 Releases of the control plane are cut by pushing a `swarmery-v*` tag (`swarmery-release.yml`).
+
+`tools/desktop` (CI: `desktop-ci.yml`):
+
+```bash
+cd tools/desktop
+make test           # cargo test --manifest-path core/Cargo.toml
+make lint           # cargo clippy --workspace --all-targets -- -D warnings
+make build          # .app/.dmg on macOS, NSIS installer on Windows (needs Rust + Node 22)
+```
 
 Agent evals (promptfoo golden tests for `tech-lead`, `commit-message`, `guardrail-checker` — not in CI, costs API tokens):
 
