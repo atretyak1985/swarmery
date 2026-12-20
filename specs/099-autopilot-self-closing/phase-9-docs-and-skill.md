@@ -118,3 +118,36 @@ confidence: 0.85
 ```
 
 ## Completion Report
+
+**Shipped (SC-10; describes D-1 and D-2 as shipped by phases 5, 6, 7 and 8).** Every place that tells a reader or an agent who merges under autopilot now says the daemon does, when green; without autopilot a human still merges.
+- `tools/swarmery/docs/guides/guide-plans.md`: "Merging is never the autopilot's…" is replaced by a paragraph covering: the daemon merges a green phase; what green means (verify/review/test-first pass or off, open non-draft CR with CI green or absent, no held slot, no open decision, pending never green); the merge happens at the judged head (`--match-head-commit` / `--sha`), never forced or as admin, recorded as `(auto: merge)`; a failed test-first check is re-run once; the daemon answers `rerun-check` / `repeat-review` itself inside the 3-answer budget; the follow-up opens once for a phase merged with a failing verdict; nothing is ever waived; the one item that reaches the operator carries `Autopilot spent its 3 answers on this phase`; and a Refresh click can merge.
+- `tools/swarmery/docs/guides/uk/guide-plans.md`: a translation of the same paragraph (the "Оновити" label is taken from `web/src/locales/uk/plans.po`).
+- `tools/swarmery/docs/landing.md`: new `## Autopilot merge` section covering the gate (AD-7), the exact `gh … --match-head-commit` / `glab … --sha … --auto-merge=false --yes` commands, the `merge-conflict:` / `merge-blocked:` stamps, the `(auto: merge)` line, and the `refs/swarmery/wip/phase-<id>/<uuid>` refs a stopped run leaves.
+- `tools/swarmery/internal/phaserun/autopilot.go`: the comment block keeps every "operator's" bullet and adds what the daemon does itself (rerun-check/repeat-review in autoanswer.go, the merge in landpoll automerge, the follow-up in autofollowup.go). It also states that waivers stay refused (D-2). Comment only; no code changed.
+- `plugins/core/skills/run-plan/resources/daemon-orchestration.md`: under autopilot the daemon merges a green phase. The controller still has **Never merge**: it opens the PR and moves on. A daemon-answered decision is not answered again, and a spent budget means **held**.
+- core `4.1.0 → 4.2.0`; marketplace `metadata.version` is `4.2.0` (C-4).
+
+**Commits:** `3bffb59a` docs(autopilot): the daemon merges a green phase on an autopilot plan (plus the report commit).
+
+**Verification**
+- `bash scripts/scan-flavor.sh` → `✓ clean — no project/domain tokens remain`
+- `bash scripts/validate-agent-refs.sh` → `checked=9 problems=0`
+- `bash scripts/docgen/apply-counts.sh --check` → `exit=0`
+- `go vet ./internal/phaserun/` → exit 0; gofmt clean
+- `grep -c "Merging is never the autopilot's"` → 0; `grep -ci "daemon merges"` → 2
+- `go test -run 'Doc|Guide' ./internal/api/ ./internal/docsfs/...` → ok, ok
+
+**Deviations**
+- The doc says `repeat`. Phase 8 shipped the review option id `repeat-review`, so every text uses `repeat-review` (which still matches the `repeat` grep).
+- The prompt's verify commands point at `/Volumes/Work/swarmery/…`, which is outside this worktree, so they ran from the worktree root.
+
+**Where reality diverged:** nothing material. The work was size S, as forecast, and no docgen count needed regenerating.
+
+**Blocked calls**
+none
+
+**Delegation cost**
+none
+
+**What would have made this cheaper**
+The doc could have used the shipped option id `repeat-review` instead of `repeat`, which would have saved a lookup in autoanswer.go.
