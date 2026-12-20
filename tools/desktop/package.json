@@ -1,0 +1,12 @@
+{
+  "name": "swarmery-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Build tooling for the swarmery desktop shell (Tauri CLI only; the shell has no JS bundle).",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

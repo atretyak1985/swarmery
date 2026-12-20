@@ -1,0 +1,126 @@
+# Swarmery desktop
+
+The swarmery dashboard in its own window on **macOS** and **Windows**: it opens
+already unlocked, stays in the tray with a badge of what needs you, sends system
+notifications, and on a new machine installs the swarmery daemon in one click.
+Plan: [`specs/097-desktop-app/`](../../specs/097-desktop-app/README.md).
+
+The app is a thin [Tauri 2](https://tauri.app) shell. It does **not** contain
+the daemon: it connects to the `swarmery` service already running on the
+machine (macOS) or inside WSL2 (Windows), and shows the same dashboard the
+daemon serves on `http://127.0.0.1:7777`. The dashboard in a browser keeps
+working exactly as before; `swarmery open` and the notch still open the
+browser.
+
+## Install
+
+Download from the [releases page](https://github.com/atretyak1985/swarmery/releases?q=desktop-v)
+(tags `desktop-vX.Y.Z`) and check the file against `SHA256SUMS` from the same release:
+
+| OS | File | Check |
+|---|---|---|
+| macOS 12 Monterey or newer, Apple Silicon or Intel | `Swarmery-<version>-macos-universal.dmg` | `shasum -a 256 Swarmery-*.dmg` |
+| Windows 10 (1809+) or 11, x64, with WSL2 | `Swarmery-<version>-windows-x64-setup.exe` | `Get-FileHash -Algorithm SHA256 Swarmery-*.exe` |
+
+Windows on ARM is not built; the x64 installer under emulation is untested.
+
+### First launch of an unsigned build
+
+The builds are **not signed or notarized**, so each OS warns once:
+
+- **macOS** — open the dmg and drag Swarmery to Applications. The first time,
+  right-click (or Control-click) Swarmery in Applications → **Open** → **Open**.
+  Or remove the quarantine flag once:
+  `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
+- **Windows** — SmartScreen shows "Windows protected your PC": click
+  **More info** → **Run anyway**. The installer is per-user (no admin prompt) and
+  installs Microsoft Edge WebView2 itself if the machine lacks it.
+
+### What happens on first launch
+
+| Situation | What you see |
+|---|---|
+| The daemon runs | The dashboard, unlocked. Nothing is installed or replaced. |
+| No daemon on this machine (`~/.swarmery/bin/swarmery` missing) | A first-run screen with one **Install** button: it runs the copy of `scripts/install.sh` built into the app (the latest `swarmery-v*` release, checksum-verified), then `swarmery install` (launchd / `systemd --user`), shows the output, and opens the dashboard. |
+| The daemon is installed but does not answer | What failed, `swarmery status` to check, **Try again**. |
+| The daemon is too old (its `/api/health` lacks `desktopBridge`) | Its version and how to update it (`make install` from source, or reinstall the release). |
+| Windows without WSL2 | How to install WSL2 (`wsl --install`). |
+| Windows with several WSL2 distributions that have the daemon | A one-time choice; change it later from the tray menu. |
+
+The app never replaces an installed daemon and never updates itself. When a
+newer `desktop-v*` release exists, the tray menu shows a link to it.
+
+### Windows: the daemon lives in WSL2
+
+The daemon does not run natively on Windows. The app talks to it inside one
+WSL2 distribution: commands go through `wsl.exe -d <distro>`, HTTP to
+`http://127.0.0.1:<port>`. The distribution needs systemd
+(`[boot]` / `systemd=true` in `/etc/wsl.conf`; on by default in the Ubuntu that
+`wsl --install` sets up). WSL stops an idle distribution, so the app keeps it
+running while the app runs — **quitting the app stops the daemon's background
+work in WSL2**, and the app warns before it quits. Closing the window only hides
+it to the tray.
+
+## Using it
+
+- Closing the window keeps the app in the tray (menu bar on macOS).
+- The tray icon shows how many items wait in **Needs you** (polled every 5 s),
+  turns amber while an approval or an agent question waits, and becomes a grey
+  ring while the daemon does not answer. Clicking it opens **Needs you**.
+- System notifications follow the dashboard's own notification toggles
+  (Settings → notifications) and fire only while the window is hidden; clicking
+  one opens the approval or the session.
+- When the dashboard session expires or the link token is rotated, the app
+  unlocks the window again by itself — no banner, no reload, no browser.
+- The app's own screens and tray menu speak English or Ukrainian: the system
+  language until the dashboard first opens, then the dashboard's language.
+- Settings live in `~/Library/Application Support/com.swarmery.desktop/settings.json`
+  (macOS) or `%APPDATA%\com.swarmery.desktop\settings.json` (Windows): language,
+  chosen WSL distribution, last update check. Nothing secret is stored there.
+- `SWARMERY_PORT` changes the daemon port the app connects to (default 7777).
+
+## Development
+
+Needs Rust (stable) and Node 22. On Linux the shell also builds (WebKitGTK
+4.1 dev packages), which is handy for `cargo check`; Linux is not a release
+target.
+
+```bash
+cd tools/desktop
+make test        # core logic tests: cargo test --manifest-path core/Cargo.toml
+make lint        # clippy, warnings are errors
+make dev         # run the shell against your local daemon
+make build       # .app/.dmg on macOS, NSIS installer on Windows
+make universal   # macOS: one dmg for arm64 + x86_64
+```
+
+Layout:
+
+- `core/` — every decision, without a GUI dependency: daemon target and
+  commands, `/api/health` probe, first-run state machine, unlock URL and the
+  window's navigation rule, bridge message checks, tray badge and icon, release
+  hint, settings file, strings, the built-in install script (`include_bytes!`
+  of `scripts/install.sh` — there is no copy here), WSL2 parsing. Tests in
+  `core/tests/` run on any OS with fake commands and HTTP.
+- `src-tauri/` — the Tauri binding: window, tray, notifications, dialogs.
+- `ui/` — the app's own static screens (first run, status, distro choice).
+- `strings/{en,uk}.json` — the app's strings, shared by Rust and `ui/`.
+
+The dashboard side of the bridge is
+[`tools/swarmery/web/src/lib/desktopBridge.ts`](../swarmery/web/src/lib/desktopBridge.ts);
+the contract is [`contracts/desktop-bridge.md`](../../specs/097-desktop-app/contracts/desktop-bridge.md).
+The daemon announces the bridge version as `desktopBridge` in `/api/health`.
+
+Security model: the window shows only the daemon's origin and the app's own
+pages; any other http(s) link opens in the system browser, any other scheme is
+refused. Native commands answer only the daemon's exact origin
+(`http://127.0.0.1:<port>`, granted at run time) or the app's own pages. The
+unlock URL lives in memory only; no ticket, session or link token crosses the
+bridge.
+
+## Releases
+
+Pushing a `desktop-vX.Y.Z` tag (equal to `src-tauri/tauri.conf.json`'s
+`version`) runs `.github/workflows/desktop-release.yml`: a universal dmg, the
+Windows installer and `SHA256SUMS`. Tags are the operator's call. CI for every
+change: `.github/workflows/desktop-ci.yml` (macOS and Windows).

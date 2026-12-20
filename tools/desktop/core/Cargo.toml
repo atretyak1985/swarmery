@@ -1,0 +1,18 @@
+[package]
+name = "swarmery-desktop-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "GUI-free logic of the swarmery desktop shell: daemon transport, first-run state machine, tray state, bridge checks, settings, WSL2."
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+
+[dev-dependencies]
+sha2 = "0.10"
