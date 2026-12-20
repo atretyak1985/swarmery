@@ -2327,6 +2327,7 @@ const mockEpics: Epic[] = [
           // Test-first on, its red commit written by the first run — what the
           // mockup's «#1 тести спершу» row and the pipeline's step read.
           tddMode: 'on',
+          tddVerdict: 'pass',
         }),
         testWriter: { state: 'done', commit: '9d863e6', reason: '' },
         forecasts: [
