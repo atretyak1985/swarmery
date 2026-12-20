@@ -325,7 +325,7 @@ func AnswerGuardDecision(db *sql.DB, taskID, phaseID int64, decisionID string, a
 
 	// answerMu, then the doc's own lock: the phase's verify/review stages may be
 	// writing the same doc while the operator answers (rewriteDoc).
-	if err := rewriteDoc(docPath, func(body string) (string, error) {
+	if err := rewriteDecisionDoc(db, phaseID, docPath, func(body string) (string, error) {
 		doc := wsingest.AppendPhaseDecision(body, wsingest.FormatStopDecisionLine(d.Seq, d.Question, answer))
 		if ans.Option == GuardOptionAllow && len(paths) > 0 {
 			widened, perr := mdfence.AddGuardAllow(doc, paths)

@@ -216,7 +216,7 @@ func TestSC17_PollerLeavesAnOpenPlanPR(t *testing.T) {
 // SC-17: with the setting off the poller does nothing.
 func TestSC17_PollerIsOffWithTheSetting(t *testing.T) {
 	_, db, host := openedPlan(t)
-	t.Setenv("SWARMERY_PLAN_BRANCH_MODE", "")
+	t.Setenv("SWARMERY_PLAN_BRANCH_MODE", "0")
 	host.state = repoprovider.StateMerged
 	var published []int64
 	checked, changed, err := poller(db, host, &published).PollPlanPRs(context.Background())

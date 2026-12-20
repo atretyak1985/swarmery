@@ -169,6 +169,12 @@ type Poller struct {
 	// of every RunOnce, and is told when a phase's change request merged, so
 	// the mirror of the default branch moves with it. nil ⇒ neither.
 	PlanPRs PlanPRHook
+	// PlanDocs writes the [LAND] tick of a phase whose plan's state says where
+	// its document is written (production: *phaserun.Service — a merged plan's
+	// tick goes to the plan's overlay and record branch, never into the mirror
+	// or the operator's checkout of the default branch). nil, or a document it
+	// does not route, ⇒ the doc is ticked in place.
+	PlanDocs PlanDocWriter
 
 	// needLogged rate-limits a failing need's log line (needErr).
 	needLogMu  sync.Mutex
@@ -184,6 +190,13 @@ type PlanPRHook interface {
 	// PhaseMerged is told the workspace task of a phase whose change request
 	// merged.
 	PhaseMerged(ctx context.Context, taskID int64)
+}
+
+// PlanDocWriter ticks the [LAND] criteria of a phase's document where its
+// plan's state says the document is written (internal/planstate.WriteTarget).
+// handled=false: the document is not routed and the caller ticks docPath.
+type PlanDocWriter interface {
+	TickLandRouted(phaseID int64, docPath string) (handled bool, ticked int, err error)
 }
 
 // phaseRow is what one poll needs to know about a phase.
@@ -639,6 +652,20 @@ func (p *Poller) tickLand(r phaseRow) {
 func (p *Poller) tickLandOnly(r phaseRow) int {
 	if r.docPath == "" {
 		return 0
+	}
+	if p.PlanDocs != nil {
+		handled, n, err := p.PlanDocs.TickLandRouted(r.phaseID, r.docPath)
+		switch {
+		case !handled:
+		case err != nil:
+			p.logf("landpoll: phase %d (task %d) merged, but ticking its [LAND] criteria in the plan's record failed: %v", r.phaseID, r.taskID, err)
+			return 0
+		default:
+			if n > 0 {
+				p.logf("landpoll: phase %d (task %d) merged: ticked %d [LAND] criteria in the plan's record", r.phaseID, r.taskID, n)
+			}
+			return n
+		}
 	}
 	n, err := wsingest.TickCriteriaByClass(r.docPath, wsingest.ClassLand)
 	switch {

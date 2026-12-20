@@ -274,7 +274,7 @@ func AnswerDocConflictDecision(db *sql.DB, taskID, phaseID int64, decisionID str
 	if note := strings.Join(strings.Fields(ans.Note), " "); note != "" {
 		answer += " — " + note
 	}
-	if err := rewriteDoc(docPath, func(body string) (string, error) {
+	if err := rewriteDecisionDoc(db, phaseID, docPath, func(body string) (string, error) {
 		doc := body
 		switch opt {
 		case DocConflictOptionTakeRun:

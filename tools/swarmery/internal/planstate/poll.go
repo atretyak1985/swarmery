@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
@@ -22,7 +23,10 @@ import (
 //     the branch's working copy and local branch go;
 //   - closed without merging → the plan returns to the operator's checkout
 //     (copied back when the checkout no longer has it) and reads local again;
-//   - still open → Renumber, in case the default branch took its number.
+//   - still open → Renumber, in case the default branch took its number;
+//
+// and then the merged plans' records (pollRecords): a record PR merged or
+// closed, an overlay due to be flushed.
 //
 // Every pass is a no-op with SWARMERY_PLAN_BRANCH_MODE off.
 type Poller struct {
@@ -88,7 +92,155 @@ func (p *Poller) PollPlanPRs(ctx context.Context) (checked, changed int, err err
 			return checked, changed, fmt.Errorf("planstate: stamp plan PR %d: %w", r.id, err)
 		}
 	}
-	return checked, changed, nil
+	rc, rch := p.pollRecords(ctx)
+	return checked + rc, changed + rch, nil
+}
+
+// pollRecords is the record pass of a tick (SC-21), for every project that
+// keeps plans in specs/: an open record PR the host reports merged refreshes
+// the mirror and prunes from the overlay what the default branch now holds;
+// one reported closed is marked so (the next flush takes a new branch); and an
+// overlay last written SWARMERY_PLAN_RECORD_FLUSH_SECONDS ago (0 = never on
+// its own) and not flushed since is flushed. Failures are logged.
+func (p *Poller) pollRecords(ctx context.Context) (checked, changed int) {
+	for _, h := range p.recordHomes(ctx) {
+		for _, id := range recordIDs(h) {
+			if ctx.Err() != nil {
+				return checked, changed
+			}
+			c, ch := p.pollRecord(ctx, h, id)
+			checked += c
+			changed += ch
+		}
+	}
+	return checked, changed
+}
+
+func (p *Poller) pollRecord(ctx context.Context, h planhome.Home, id string) (checked, changed int) {
+	st := readRecordState(h, id)
+	var prov repoprovider.Provider
+	provider := func() repoprovider.Provider {
+		if prov == nil {
+			if pr, err := p.Provider(ctx, h.RepoRoot); err == nil {
+				prov = pr
+			}
+		}
+		return prov
+	}
+	if st.State == recordOpen && (st.PRURL != "" || st.PRNumber > 0) {
+		if pr := provider(); pr != nil {
+			checked++
+			next := refreshRecordPR(ctx, h.RepoRoot, st, p.deps(pr))
+			switch next.State {
+			case recordMerged:
+				if err := RefreshMirror(ctx, h, p.deps(nil)); err != nil && !errors.Is(err, ErrNoDefaultBranch) {
+					p.logf("planstate: refresh the mirror after the record of %s merged: %v", id, err)
+				}
+				if err := PruneRecord(ctx, h, id, p.deps(nil)); err != nil {
+					p.logf("planstate: prune the record of %s: %v", id, err)
+				}
+				fallthrough
+			case recordClosed:
+				unlock := lockRecord(h, id)
+				cur := readRecordState(h, id)
+				cur.State = next.State
+				if err := writeRecordState(h, id, cur); err != nil {
+					p.logf("planstate: record of %s: %v", id, err)
+				}
+				unlock()
+				changed++
+				p.publishPlan(ctx, h, id)
+				st = cur
+			}
+		}
+	}
+	delay := RecordFlushDelay()
+	if delay <= 0 || st.LastWrite == "" {
+		return checked, changed
+	}
+	last, err := time.Parse(time.RFC3339Nano, st.LastWrite)
+	if err != nil || p.deps(nil).now().Sub(last) < delay {
+		return checked, changed
+	}
+	if flushed, err := time.Parse(time.RFC3339Nano, st.FlushedAt); err == nil && !last.After(flushed) {
+		return checked, changed
+	}
+	pr := provider()
+	if pr == nil {
+		return checked, changed
+	}
+	checked++
+	if _, err := FlushRecord(ctx, h, id, p.deps(pr)); err != nil {
+		p.logf("planstate: flush the record of %s: %v", id, err)
+		return checked, changed
+	}
+	changed++
+	p.publishPlan(ctx, h, id)
+	return checked, changed
+}
+
+// publishPlan announces plan id's task, when the store knows it.
+func (p *Poller) publishPlan(ctx context.Context, h planhome.Home, id string) {
+	if taskID, _, err := findTask(ctx, p.DB, filepath.Join(h.SpecsDir, id), id); err == nil {
+		p.publish(taskID)
+	}
+}
+
+// recordHomes is the plans home of every project that keeps plans in specs/,
+// once per repository.
+func (p *Poller) recordHomes(ctx context.Context) []planhome.Home {
+	rows, err := p.DB.QueryContext(ctx, `SELECT DISTINCT p.path FROM projects p
+		JOIN tasks t ON t.project_id = p.id
+		JOIN task_artifacts a ON a.task_id = t.id AND a.kind = 'plan'
+		WHERE a.path LIKE '%' || ? || '%'`, string(filepath.Separator)+"specs"+string(filepath.Separator))
+	if err != nil {
+		p.logf("planstate: list projects with plans: %v", err)
+		return nil
+	}
+	var paths []string
+	for rows.Next() {
+		var s string
+		if rows.Scan(&s) == nil && s != "" {
+			paths = append(paths, s)
+		}
+	}
+	rows.Close()
+	seen := map[string]bool{}
+	var out []planhome.Home
+	for _, path := range paths {
+		h, err := planhome.Resolve(path)
+		if err != nil || h.RepoRoot == "" || seen[h.ProjectPath] {
+			continue
+		}
+		seen[h.ProjectPath] = true
+		out = append(out, h)
+	}
+	return out
+}
+
+// recordIDs lists the plans of h with an overlay dir or a record state.
+func recordIDs(h planhome.Home) []string {
+	entries, err := os.ReadDir(overlaysRoot(h))
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var ids []string
+	for _, e := range entries {
+		name := e.Name()
+		if !e.IsDir() {
+			name = strings.TrimSuffix(name, ".json")
+			if name == e.Name() {
+				continue
+			}
+		}
+		if _, _, ok := planhome.ParseDirName(name); !ok || seen[name] {
+			continue
+		}
+		seen[name] = true
+		ids = append(ids, name)
+	}
+	return ids
 }
 
 func (p *Poller) pollOne(ctx context.Context, r prRow) (bool, error) {

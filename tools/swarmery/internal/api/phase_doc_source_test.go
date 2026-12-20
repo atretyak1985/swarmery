@@ -127,7 +127,7 @@ func TestPhaseDocSource_OverlayOutranksMain(t *testing.T) {
 
 // SC-20: with the setting off nothing changes: the plan dir's file, no origin.
 func TestPhaseDocSource_SettingOffKeepsTheOldAnswer(t *testing.T) {
-	w := newPlanStateWorld(t, "", nil)
+	w := newPlanStateWorld(t, "0", nil)
 	task := w.taskID(psMergedID)
 	body := w.pdsGet(task, pdsDoc)
 	if _, ok := body["origin"]; ok {

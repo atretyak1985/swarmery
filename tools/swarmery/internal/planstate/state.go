@@ -51,12 +51,12 @@ type Info struct {
 	Error string
 }
 
-// branchModeEnv switches plan branch mode on (settings registry; off by
-// default until phase 14).
+// branchModeEnv switches plan branch mode (settings registry; on by default
+// since phase 14).
 const branchModeEnv = "SWARMERY_PLAN_BRANCH_MODE"
 
 // BranchMode reports whether SWARMERY_PLAN_BRANCH_MODE is on, through the
-// settings resolver (stored → env → the registry default, off). Read per call,
+// settings resolver (stored → env → the registry default, on). Read per call,
 // so a change applies to the next scan, request or poll.
 func BranchMode() bool { return settings.Bool(branchModeEnv) }
 
@@ -243,9 +243,14 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 }
 
 func gitIn(ctx context.Context, dir string, stdin []byte, args ...string) (string, error) {
+	return gitWith(ctx, dir, gitEnv(), stdin, args...)
+}
+
+// gitWith is gitIn with the environment named (a temporary index).
+func gitWith(ctx context.Context, dir string, env []string, stdin []byte, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
-	cmd.Env = gitEnv()
+	cmd.Env = env
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
 	}

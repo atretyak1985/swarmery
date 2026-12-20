@@ -528,7 +528,7 @@ func answerStopDecision(db *sql.DB, d store.Decision, rec stopRecord, docPath st
 // list), written under the doc's own lock BEFORE the row is stamped decided, so a
 // failed doc write leaves the decision open. The caller holds answerMu.
 func writeStopAnswer(db *sql.DB, d store.Decision, rec stopRecord, docPath, opt, answer string, now time.Time) (store.Decision, error) {
-	if err := rewriteDoc(docPath, func(body string) (string, error) {
+	if err := rewriteDecisionDoc(db, phaseIDOf(d.PhaseID), docPath, func(body string) (string, error) {
 		return stopAnswerDoc(body, d, rec, opt, answer)
 	}); err != nil {
 		return store.Decision{}, err

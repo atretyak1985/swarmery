@@ -1054,6 +1054,13 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	// Read-only, like every admission read here; with the setting off it reads
 	// nothing at all.
 	place := s.resolveDocPlace(info)
+	// A branch-mode run whose document has an edit the default branch does not
+	// have yet — in the plan's overlay, or on its record branch whose PR is not
+	// merged — would work from a stale text (plan_write.go): refused as
+	// plan-record-unmerged, read-only like every admission verdict here.
+	if err := s.admitRecord(info, place); err != nil {
+		return "", err
+	}
 	// Where the run starts. The dependency gate above accepts TICKED criteria, and
 	// a dependency can be fully ticked on a run branch nobody merged — so the tree
 	// this run would get from the repo's branch tip may not contain the work it
@@ -1242,6 +1249,9 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		}
 		return "", fmt.Errorf("%w: %s is not in the worktree cut from %s", ErrPlanUnmerged, place.rel, shortSHA(acq.StartPoint))
 	}
+	// A write that waited for this run (a relaunch's attempt entry) is its
+	// first commit.
+	s.applyDeferredDoc(phaseID, info, place, acq.Path)
 	// The continued run's own start point is the one the phase's work started
 	// after — the previous run's recorded start, not the tip it continues from —
 	// so the verifier, the review diff and the landing body keep measuring the

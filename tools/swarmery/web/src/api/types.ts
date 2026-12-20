@@ -4228,6 +4228,13 @@ export type RunConflictCode =
   /** the project path is not a checkout and nothing the doc declares resolved to one */
   /** the plan directory is in the repository and holds files git does not track */
   | 'plan-uncommitted'
+  /** phase run only: the plan is in the default branch, but the phase's doc has
+   *  an edit still waiting in the plan's record PR — `message` names the PR;
+   *  the body adds `doc`, `branch`, `prUrl`, `prNumber` when known. */
+  | 'plan-record-unmerged'
+  /** doc edit only: the phase runs on its branch and owns its doc until the run
+   *  ends. */
+  | 'plan-tracked-readonly'
   | 'no-repo-root'
   /** the doc declares a real checkout outside the project that is not a registered project */
   | 'repo-outside-project'
@@ -5527,6 +5534,23 @@ export interface Epic {
   planIgnored?: boolean;
   /** The plan's PR, or the last failed attempt to open it; absent when none. */
   planPr?: PlanPR | null;
+  /** A merged plan's edits waiting for their record PR (SC-21); absent when
+   * the plan is not merged or nothing of it is pending. */
+  planRecord?: PlanRecord | null;
+}
+
+/** Epic.planRecord and the plan-record routes' body: the files of a merged
+ * plan the daemon changed that the default branch does not hold yet, and the
+ * record branch and PR that carry them. `state` is `open` (PR open), `pushed`
+ * (branch pushed, no PR yet), `merged`, `closed`, or empty before the first
+ * send; `error` is the last failed send. */
+export interface PlanRecord {
+  pending: string[];
+  branch: string;
+  state: string;
+  number: number | null;
+  url: string | null;
+  error: string | null;
 }
 
 /** Epic.planState: `local` (only on this computer), `pr-open` (its PR is

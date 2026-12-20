@@ -193,7 +193,7 @@ func AnswerRaiseQuality(db *sql.DB, taskID, phaseID int64, decisionID string, an
 	if isTDD {
 		source = tddDecisionSource
 	}
-	if err := rewriteDoc(docPath, func(body string) (string, error) {
+	if err := rewriteDecisionDoc(db, phaseID, docPath, func(body string) (string, error) {
 		raised, err := rewriteQualityRow(body, d.DecisionID)
 		if err != nil {
 			return "", err

@@ -250,7 +250,7 @@ func TestSC17_PhaseOfLocalPlanStartsWithTheSettingOn(t *testing.T) {
 
 // SC-17: with the setting off a plan branch on the host changes nothing.
 func TestSC17_SettingOffPhaseOfPlanUnderReviewStartsAsBefore(t *testing.T) {
-	w := newPlanStateWorld(t, "", func(w *planStateWorld) {
+	w := newPlanStateWorld(t, "0", func(w *planStateWorld) {
 		w.matePushesPlanBranch(psDraftID, "Bulk export")
 	})
 	if status, body := w.runPhase1(psDraftID); status != http.StatusAccepted {
@@ -287,7 +287,7 @@ func TestSC17_EpicDTOPlanStatePROpen(t *testing.T) {
 
 // SC-17: with the setting off the DTO has no planState at all.
 func TestSC17_SettingOffEpicDTOHasNoPlanState(t *testing.T) {
-	w := newPlanStateWorld(t, "", func(w *planStateWorld) {
+	w := newPlanStateWorld(t, "0", func(w *planStateWorld) {
 		w.matePushesPlanBranch(psDraftID, "Bulk export")
 	})
 	for id, e := range w.epics() {
@@ -424,7 +424,7 @@ func TestSC17_FailedPlanPRKeepsTheApproval(t *testing.T) {
 
 // SC-17: with the setting off the flag is ignored — approval as before.
 func TestSC17_SettingOffApproveIgnoresOpenPR(t *testing.T) {
-	w := newPlanStateWorld(t, "", nil)
+	w := newPlanStateWorld(t, "0", nil)
 	calls := recordOpener(t, nil)
 	w.awaitPhasesReview("uuid-plan-pr-off")
 	status, out := w.approve(map[string]any{"openPr": true})
@@ -445,7 +445,7 @@ func TestSC17_WizardStatusOffersPlanPR(t *testing.T) {
 	for _, tc := range []struct {
 		mode string
 		want bool
-	}{{"1", true}, {"", false}} {
+	}{{"1", true}, {"0", false}} {
 		t.Run("mode="+tc.mode, func(t *testing.T) {
 			w := newPlanStateWorld(t, tc.mode, nil)
 			w.awaitPhasesReview("uuid-offer-" + tc.mode)
@@ -481,7 +481,7 @@ func TestSC17_PlanPRRetryRoute(t *testing.T) {
 
 // SC-17: the retry route does not exist for the client with the setting off.
 func TestSC17_SettingOffPlanPRRouteIsNotFound(t *testing.T) {
-	w := newPlanStateWorld(t, "", nil)
+	w := newPlanStateWorld(t, "0", nil)
 	calls := recordOpener(t, nil)
 	resp := postPlanningJSON(t, fmt.Sprintf("%s/api/epics/%d/plan-pr", w.srv.URL, w.taskID(psDraftID)), nil)
 	defer resp.Body.Close()

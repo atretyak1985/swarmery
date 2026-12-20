@@ -360,6 +360,9 @@ func (h *epicsReq) attachPlanStates(ctx context.Context, out []epicDTO) {
 			if info.Branch != "" || info.PRNumber > 0 || info.PRURL != "" || info.Error != "" {
 				out[i].PlanPR = planPRFromInfo(info, nil)
 			}
+			if info.State == planstate.Merged {
+				attachPlanRecord(ctx, home, out[i].ExternalID, &out[i])
+			}
 		}
 	}
 }

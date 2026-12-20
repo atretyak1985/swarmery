@@ -51,6 +51,11 @@ func appendReviewRound(path string, block wsingest.ReviewBlock, round int, now t
 func rewriteDoc(path string, edit func(body string) (string, error)) error {
 	unlock := lockDoc(path)
 	defer unlock()
+	return rewriteDocLocked(path, edit)
+}
+
+// rewriteDocLocked is rewriteDoc for a caller that already holds the doc's lock.
+func rewriteDocLocked(path string, edit func(body string) (string, error)) error {
 	body, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read phase doc: %w", err)
