@@ -73,7 +73,7 @@ Phase 1 (the rule), phase 3 (a merged phase starts no fix run), phase 4 (`Provid
 - [x] `go test ./internal/phaserun -run TestPhaseGreen` passes: verify pass + review off + TDD pass → green; verify `fail`, verify empty with verify mode on, review FAIL, TDD fail and TDD empty with TDD on → each not green with a reason
 - [x] `go test ./internal/planrun -run AutopilotNote` passes and `grep -c "A human merges" tools/swarmery/internal/planrun/prompt.go` prints 0 while `grep -c "the daemon merges" tools/swarmery/internal/planrun/prompt.go` prints ≥ 1
 - [x] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/repoprovider/... ./internal/phaserun/... ./internal/planrun/... ./internal/api/... ./cmd/swarmery/...` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
