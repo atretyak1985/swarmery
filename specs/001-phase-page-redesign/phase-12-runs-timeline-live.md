@@ -1,5 +1,5 @@
 # Phase 12 — Runs tab: timeline card, coloured table and the live run card
-Status: In review
+Status: Done
 **Covers:** SC-13
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 10 · **Estimate:** L
 **Verify:** normal
@@ -60,7 +60,7 @@ Phase 10.
 - [x] If the activity endpoint was added: `cd tools/swarmery && go test ./internal/api -run TestSessionActivity` passes — not applicable: no endpoint was added, the session detail already carries one timestamped `tool_call` event per call
 - [x] `node scripts/phase-page-shots.mjs --tab runs` matches `mockup/tab-runs.png`; remaining differences listed in the Completion Report
 - [x] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -110,3 +110,5 @@ Blocked calls: none. Delegation cost: none, no subagents.
 Decisions not in the doc:
 - Run durations use the shared `compactSpan` («6m», not «6 хв») — `tools/swarmery/web/src/pages/plans/PhaseRunsTab.tsx:115`.
 - Live card refresh via `useLiveUpdates` inside the card — `tools/swarmery/web/src/pages/plans/PhaseRunsTab.tsx:210`.
+
+[LAND] ticked 2026-12-20: merged into main in PR #1060.

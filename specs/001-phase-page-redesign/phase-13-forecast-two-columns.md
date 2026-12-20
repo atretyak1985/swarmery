@@ -1,5 +1,5 @@
 # Phase 13 — Forecast tab: two columns, plan-vs-change files, risks and similar phases
-Status: In review
+Status: Done
 **Covers:** SC-14
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 10 · **Estimate:** M
 **Verify:** normal
@@ -60,7 +60,7 @@ Phase 10.
 - [x] `npm test -- src/pages/plans/PhaseForecastTab.test.tsx` passes: table headers in Ukrainian with the forecast date, the files card with legend, the risks and similar-phases cards in the aside, the raw prior inside a closed details element, no PhaseSummary
 - [x] `node scripts/phase-page-shots.mjs --tab forecast` matches `mockup/tab-forecast.png`; remaining differences listed in the Completion Report
 - [x] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -111,3 +111,5 @@ Decisions not in the doc:
 - «Finished» for a similar phase = `runState: 'done'` with a `runEndedAt`; duration = that run's start → end — `tools/swarmery/web/src/pages/plans/similarPhases.ts:45`.
 - While a run is unscored, «Зони · змінено» counts the forecast areas the changed files sit under — `tools/swarmery/web/src/pages/plans/forecastFilesModel.ts` (`areasTouched`), shared with the Overview.
 - A risk names a path when one of its words contains `/`; the word is cut at the first `{`, `*` or `…` — `tools/swarmery/web/src/pages/plans/forecastFilesModel.ts` (`riskPaths`).
+
+[LAND] ticked 2026-12-20: merged into main in PR #1060.
