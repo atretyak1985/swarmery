@@ -1,5 +1,5 @@
 # Phase 5 — Autopilot merges a phase whose gates are all green
-Status: Pending
+Status: In progress
 **Covers:** SC-6
 **Depends on decisions:** D-1
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 1, 3, 4 · **Estimate:** L
@@ -66,11 +66,11 @@ Phase 1 (the rule), phase 3 (a merged phase starts no fix run), phase 4 (`Provid
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `cd tools/swarmery && go test ./internal/repoprovider/landpoll -run 'TestMergeReady|TestAutoMergePass'` fails on it
+- [x] First commit holds only test files, and `cd tools/swarmery && go test ./internal/repoprovider/landpoll -run 'TestMergeReady|TestAutoMergePass'` fails on it
 - [ ] `go test ./internal/repoprovider/landpoll -run TestMergeReady` passes a table of ≥ 10 cases: the all-green case returns true; each of autopilot off, draft, PR closed, CI failure, CI pending, not green, run live, 1 open decision, empty head SHA returns false with a non-empty reason; CI `none` with everything else green returns true
 - [ ] `go test ./internal/repoprovider/landpoll -run TestAutoMergePass` passes: with a FakeExec host, one green autopilot phase gets exactly 1 `pr merge` call carrying `--match-head-commit <sha>` and `RecordMerge` is called once; a phase of a plan with autopilot off gets 0 merge calls; a green phase whose `RunLive` turns true between selection and merge gets 0 merge calls; an `ErrMergeConflict` answer stamps `landing_error` and records no decision
-- [ ] `go test ./internal/phaserun -run TestRecordAutoMerge` passes: the phase doc gains one `## Decisions` line containing `(auto: merge)` and the head SHA, and a failed doc write deletes the minted decision row
-- [ ] `go test ./internal/phaserun -run TestPhaseGreen` passes: verify pass + review off + TDD pass → green; verify `fail`, verify empty with verify mode on, review FAIL, TDD fail and TDD empty with TDD on → each not green with a reason
+- [x] `go test ./internal/phaserun -run TestRecordAutoMerge` passes: the phase doc gains one `## Decisions` line containing `(auto: merge)` and the head SHA, and a failed doc write deletes the minted decision row
+- [x] `go test ./internal/phaserun -run TestPhaseGreen` passes: verify pass + review off + TDD pass → green; verify `fail`, verify empty with verify mode on, review FAIL, TDD fail and TDD empty with TDD on → each not green with a reason
 - [ ] `go test ./internal/planrun -run AutopilotNote` passes and `grep -c "A human merges" tools/swarmery/internal/planrun/prompt.go` prints 0 while `grep -c "the daemon merges" tools/swarmery/internal/planrun/prompt.go` prints ≥ 1
 - [ ] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/repoprovider/... ./internal/phaserun/... ./internal/planrun/... ./internal/api/... ./cmd/swarmery/...` exit 0
 - [ ] [LAND] phase PR merged into main
@@ -113,6 +113,18 @@ duration_band: 4h-1d
 outcome: done
 risks: ["the PR head SHA is not stored and Status must learn it", "phasegate's inputs may need a loader usable outside its current callers"]
 confidence: 0.5
+```
+
+```yaml
+kind: posterior
+written_at: 2026-12-20T20:40:00Z
+areas: [tools/swarmery/internal/repoprovider/landpoll, tools/swarmery/internal/phaserun, tools/swarmery/internal/planrun, tools/swarmery/cmd/swarmery, tools/swarmery/internal/api]
+files: [tools/swarmery/internal/repoprovider/landpoll/automerge.go, tools/swarmery/internal/repoprovider/landpoll/landpoll.go, tools/swarmery/internal/phaserun/automerge.go, tools/swarmery/internal/planrun/prompt.go, tools/swarmery/cmd/swarmery/landpoll.go, tools/swarmery/internal/api/phase_landing_refresh.go]
+size_band: M
+duration_band: 1h-4h
+outcome: done
+risks: ["the frozen tests fix a different seam than the doc (MergeInput/MergeReady exported, a six-method hook with HeadSHA and OpenDecisions, RecordMerge(phaseID, head)) — the code follows the tests", "phasegate.Check deliberately passes a verify FAIL (D5) and ignores the review verdict, so green needs those two on top of Check's holds", "the head the gates judged is the local run-branch tip (no provider change needed); a moved remote head makes the host refuse the pinned merge"]
+confidence: 0.7
 ```
 
 ## Completion Report
