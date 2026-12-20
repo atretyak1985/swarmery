@@ -304,6 +304,10 @@ type Service struct {
 	// re-run per tip, in memory — a restart allows at most one more. The zero
 	// value works.
 	tddReran sync.Map
+	// autopilotDue holds the phase ids (int64 → struct{}) a daemon autopilot
+	// answer pass is owed for once the flow holding the phase's slot ends
+	// (autoanswer.go: autopilotAnswerSoon, fireAutopilotDue). The zero value works.
+	autopilotDue sync.Map
 	// Actuals records what a finished run actually did — files, lines, cost,
 	// outcome, verdict (internal/actuals, learning-loop phase 12). Called from the
 	// run's exit path AFTER stamp and verifyRun, so the row it reads carries this
@@ -1704,6 +1708,9 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 				s.maybePlanReview(phaseID, info.planDocPath())
 			}
 		}
+		// Last: a decision this run's stages raised under autopilot is answered
+		// now, after the follow-up above has taken the slot it needed.
+		s.fireAutopilotDue(phaseID)
 	}()
 
 	// The strict test-writer stage, BEFORE the executor (testwriter.go): in this
