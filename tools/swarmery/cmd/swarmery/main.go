@@ -3399,6 +3399,12 @@ func cmdServe(args []string) error {
 			if _, err := phaserunSvc.VerifySweep(time.Now()); err != nil {
 				log.Printf("error: verify sweep: %v", err)
 			}
+			// Plan 099 AD-6: on an autopilot plan, a phase whose change
+			// request merged and whose verification then failed gets its
+			// follow-up phase opened by the daemon — once per phase.
+			if _, err := phaserunSvc.AutoFollowUpSweep(time.Now()); err != nil {
+				log.Printf("error: auto follow-up sweep: %v", err)
+			}
 			// Plan 099 AD-9: the daemon's own autopilot answers (rerun-check,
 			// repeat-review) for decisions raised while it was down, or refused
 			// while their phase was busy. A hand-over answers its own decision
