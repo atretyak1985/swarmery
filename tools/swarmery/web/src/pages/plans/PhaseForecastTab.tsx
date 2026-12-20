@@ -22,7 +22,7 @@ import { fetchPhaseFiles } from '../../api/phasereport';
 import type { EpicPhase, PhaseFiles, PhaseForecast, PhaseSurprise } from '../../api/types';
 import { fmtAgo } from '../../lib/format';
 import { compactSpan } from '../../lib/sessionsView';
-import { type ForecastFileRow, planVsChangeRows, riskTouched } from './forecastFilesModel';
+import { areasTouched, type ForecastFileRow, planVsChangeRows, riskTouched } from './forecastFilesModel';
 import { ForecastSection, forecastsOf } from './ForecastVsActual';
 import { ForecastStory } from './ForecastStory';
 import { PhaseSection } from './PhaseSection';
@@ -50,12 +50,6 @@ function dayMonth(iso: string): string {
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n: number): string => String(n).padStart(2, '0');
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
-}
-
-/** The forecast areas the changed files fall under — the areas actual while
- *  the run is unscored (the scored run's own `actualAreas` wins). */
-function areasTouched(areas: readonly string[], changed: readonly string[]): string[] {
-  return areas.filter((a) => changed.some((p) => p === a || p.startsWith(`${a}/`)));
 }
 
 function DeviationTable({

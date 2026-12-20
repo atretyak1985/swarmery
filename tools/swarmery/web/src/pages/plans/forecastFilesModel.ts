@@ -92,3 +92,11 @@ export function riskTouched(risk: string, changedPaths: readonly string[]): bool
   const paths = riskPaths(risk);
   return paths.some((rp) => changedPaths.some((p) => p === rp || p.startsWith(`${rp}/`)));
 }
+
+/** The forecast areas the changed files fall under — what «areas changed»
+ *  reads while a run is unscored (a scored run's own `actualAreas` wins).
+ *  Shared by the Overview's forecast card and the Forecast tab's table, so the
+ *  two never disagree. */
+export function areasTouched(areas: readonly string[], changed: readonly string[]): string[] {
+  return areas.filter((a) => changed.some((p) => p === a || p.startsWith(`${a}/`)));
+}

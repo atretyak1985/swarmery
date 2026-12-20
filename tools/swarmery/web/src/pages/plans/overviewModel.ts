@@ -127,6 +127,8 @@ export interface OverviewRunRow {
   metaText: string;
   leftPct: number;
   widthPct: number;
+  /** The run's timeline tone — the bar's colour, as on the Runs tab. */
+  tone: RunTimelineTone;
 }
 
 export type OverviewRun = Pick<Session, 'sessionUuid' | 'startedAt' | 'endedAt' | 'status' | 'title' | 'costUsd'>;
@@ -150,6 +152,7 @@ export function runRows(
       metaText: `${compactSpan(ms)} · ${fmtCost(r.costUsd ?? null)} · ${seg === undefined ? '' : outcomeText(seg.tone)}`,
       leftPct: seg?.leftPct ?? 0,
       widthPct: seg?.widthPct ?? 0,
+      tone: seg?.tone ?? 'continued',
     };
   });
 }

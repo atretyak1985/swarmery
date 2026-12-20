@@ -9,7 +9,8 @@
 // tab.
 
 import { useLingui } from '@lingui/react/macro';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { fetchPhaseFiles } from '../../api/phasereport';
 import type { Epic, EpicPhase, Session } from '../../api/types';
 import { fmtTime } from '../../lib/format';
 import { Markdown } from '../../lib/markdown';
@@ -22,9 +23,11 @@ import {
   durationBar,
   phaseScChips,
   runRows,
+  type OverviewRunRow,
   zoneChips,
 } from './overviewModel';
 import { forecastsOf } from './ForecastVsActual';
+import { areasTouched } from './forecastFilesModel';
 import type { Check } from './planDetailShell';
 import { computeResolvedSeqs, extractSection, phaseGoal } from './planModel';
 import { PlainSummary } from './PlainSummary';
@@ -202,9 +205,37 @@ function CriteriaSection({
 /** The side column's forecast-vs-actual card: the duration bar, the
  *  confidence segments, the zone chips and the forecast's own risks. One line
  *  (`no forecast was written`) when the phase declares none. */
-function ForecastSection({ phase, runs, now }: { phase: EpicPhase; runs: readonly Session[]; now: number }): JSX.Element {
+function ForecastSection({
+  taskId,
+  phase,
+  runs,
+  now,
+}: {
+  taskId: number;
+  phase: EpicPhase;
+  runs: readonly Session[];
+  now: number;
+}): JSX.Element {
   const { t } = useLingui();
   const forecast = forecastsOf(phase).at(-1) ?? null;
+  // An unscored run has no `actualAreas` yet: the areas its changed files fall
+  // under stand in, the same rule the Forecast tab's table reads.
+  const [changedFiles, setChangedFiles] = useState<string[] | null>(null);
+  const scored = phase.surprise?.detail.actualAreas != null;
+  const hasForecast = forecast !== null;
+  useEffect(() => {
+    setChangedFiles(null);
+    if (scored || !hasForecast) return;
+    let cancelled = false;
+    fetchPhaseFiles(taskId, phase.id)
+      .then((res) => {
+        if (!cancelled) setChangedFiles(res?.files?.map((f) => f.path) ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [taskId, phase.id, scored, hasForecast]);
   if (forecast === null) {
     return (
       <PhaseSection title={t`Forecast vs actual`}>
@@ -214,7 +245,8 @@ function ForecastSection({ phase, runs, now }: { phase: EpicPhase; runs: readonl
   }
   const bar = durationBar(phase, runs, now);
   const conf = confidenceSegments(forecast.confidence);
-  const actualAreas = phase.surprise?.detail.actualAreas ?? null;
+  const actualAreas =
+    phase.surprise?.detail.actualAreas ?? (changedFiles === null ? null : areasTouched(forecast.areas, changedFiles));
   const zones = zoneChips(forecast, actualAreas);
   const changed = zones.filter((z) => z.changed).length;
 
@@ -279,6 +311,16 @@ function ForecastSection({ phase, runs, now }: { phase: EpicPhase; runs: readonl
   );
 }
 
+/** A run bar's fill by its timeline tone — test-first blue, a continued run
+ *  grey, a finished or live run green, a stopped one red (the mockup's). */
+const RUN_BAR_CLS: Record<OverviewRunRow['tone'], string> = {
+  first: 'bg-blue',
+  continued: 'bg-ink-dim',
+  done: 'bg-green',
+  running: 'bg-green',
+  failed: 'bg-red',
+};
+
 /** The side column's runs card: each run as a bar over the shared time axis,
  *  oldest first, with ticks at start/middle/end. */
 function RunsSection({
@@ -326,7 +368,7 @@ function RunsSection({
             </div>
             <div className="relative h-3 rounded-[3px] bg-surface2">
               <div
-                className="absolute top-0 bottom-0 rounded-[3px] bg-brand"
+                className={`absolute top-0 bottom-0 rounded-[3px] ${RUN_BAR_CLS[r.tone]}`}
                 style={{ left: `${r.leftPct}%`, width: `${r.widthPct}%` }}
               />
             </div>
@@ -420,7 +462,7 @@ export function PhaseOverviewTab({ epic, phase, doc, checks, sessions, now, onTa
         )}
       </div>
       <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-5">
-        <ForecastSection phase={phase} runs={runs} now={now} />
+        <ForecastSection taskId={epic.taskId} phase={phase} runs={runs} now={now} />
         <RunsSection sessions={sessions} phase={phase} now={now} onTab={onTab} />
         <DependenciesSection epic={epic} phase={phase} />
       </div>
