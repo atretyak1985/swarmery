@@ -3858,7 +3858,14 @@ export const mockApi = {
       return {
         path,
         content:
-          '# Phase 13 — Перенесення планів у specs/\n\n## Acceptance criteria\n\n' +
+          '# Phase 13 — Перенесення планів у specs/\nStatus: In progress\n**Covers:** SC-15, SC-16\n' +
+          '**Repo:** `swarmery` · **Branch:** `swarm/phase-13` · **Depends on:** 11, 12 · **Estimate:** XL\n\n' +
+          '## Goal\n\nКоманда `swarmery migrate-plans --dry-run|--apply` (пакет `internal/planmigrate`), таблиця `task_aliases` ' +
+          'з розв\'язанням старих id в API та адресах, і демон, який стартує без кореня workspace.\n\n' +
+          '## Decisions\n\n- Номер плану дається за датою старту, у порядку старих тек.\n' +
+          '- План з активним запуском пропускається, його переносять пізніше тією ж командою.\n' +
+          '- Стара тека лишається з суфіксом `.migrated`, доки оператор не прибере її сам.\n\n' +
+          '## Acceptance Criteria\n\n' +
           '- [x] застарілі плани проінвентаризовано і пронумеровано\n' +
           '- [x] найсвіжіший план перенесено в `specs/NNN-<slug>/`\n' +
           '- [x] `README.md` несе рядок `**Started:** … · **Status:** active`\n' +
@@ -3867,7 +3874,10 @@ export const mockApi = {
           '- [ ] `go test ./internal/planstate/...` green — `TestRenumber_SkipsTakenNumbers` red\n' +
           '- [ ] `npm run build` green — `docOutline.test.ts` red on the moved path\n' +
           '- [ ] [MANUAL] оператор звіряє перенесений план з оригіналом на диску\n' +
-          '- [ ] [LAND] phase PR merged into main\n',
+          '- [ ] [LAND] phase PR merged into main\n\n' +
+          '## Copy-paste Agent Prompt\n\n```\n' +
+          Array.from({ length: 64 }, (_, i) => `step ${String(i + 1)}`).join('\n') +
+          '\n```\n\n## Completion Report\n',
       };
     }
     // Complete plan (7011): docs exercise the plan rail's Summary tab
