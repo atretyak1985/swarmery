@@ -58,7 +58,7 @@ var Consumers = []Consumer{
 	},
 	{
 		Path:   "internal/phasediag/phasediag.go",
-		Symbol: "Diagnose",
+		Symbol: "DiagnoseWith",
 		Gated:  true,
 	},
 	{

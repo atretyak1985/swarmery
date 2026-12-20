@@ -17,13 +17,13 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (173)
+## Machine — `SWARMERY_*` (174)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 162 |
+| daemon | 163 |
 | child | 7 |
 | family | 3 |
 | dev | 1 |
@@ -44,7 +44,8 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_PLANNING_STAGES` | daemon | bool | `true` | live | yes | Makes the planning wizard write the plan in three reviewed stages (spec, plan, phases), stopping after each for the operator to approve or return it; off keeps the one-shot plan. |
 | `SWARMERY_PLANRUN_AGENT` | daemon | string | `tech-lead` | live | yes | Agent passed as --agent to plan runs whose caller names none. |
 | `SWARMERY_PLANRUN_TIMEOUT` | daemon | duration | `8h` | live | yes | Wall-clock bound on one plan run, as a Go duration; an invalid value falls back to the default. |
-| `SWARMERY_PLAN_BRANCH_MODE` | daemon | bool | `off` | live | yes | Tells plans apart as local, under review on a plan/<id> branch, or merged into the default branch: merged plans are read from a mirror of the default branch, approving the wizard's last stage can open the plan's PR, and a phase of a plan under review is refused (plan-unmerged). |
+| `SWARMERY_PLAN_BRANCH_MODE` | daemon | bool | `on` | live | yes | Tells plans apart as local, under review on a plan/<id> branch, or merged into the default branch: merged plans are read from a mirror of the default branch, approving the wizard's last stage can open the plan's PR, a phase of a plan under review is refused (plan-unmerged), and the daemon's edits of a merged plan go to the phase's run branch or the plan's record branch plan/<id>-record instead of the default branch. |
+| `SWARMERY_PLAN_RECORD_FLUSH_SECONDS` | daemon | int | `300` | live | yes | Seconds after the last edit of a merged plan's overlay before the daemon sends the edits to the plan's record branch and PR on its own; 0 sends them only from the plan header's button. |
 | `SWARMERY_PREFLIGHT_PING` | daemon | bool | `on` | live | yes | Whether the run-admission account pre-flight also runs the minimal `claude -p` ping after `claude auth status`; off skips the ping. |
 | `SWARMERY_PREFLIGHT_TTL` | daemon | duration | `15m` | live | yes | How long a stored account verdict vouches for the account before a run admission probes it again; 0 disables the pre-flight. |
 | `SWARMERY_PREV_OUTPUT` | child | string | — | live | no | Path of a temp file holding the previous routine step's full output, set for a command step; unset for the first step. |
