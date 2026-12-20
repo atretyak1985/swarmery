@@ -133,7 +133,6 @@ export function PhaseRunModal({
           </button>
           <button
             type="button"
-            // biome-ignore lint/a11y/noAutofocus: the dialog's one job is this confirmation
             autoFocus
             onClick={() => onRun(how)}
             className="rounded-md border border-brand/50 bg-brand/10 px-2.5 py-1 font-mono text-[10.5px] text-brand transition-colors hover:bg-brand/20"

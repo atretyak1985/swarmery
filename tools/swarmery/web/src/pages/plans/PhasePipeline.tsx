@@ -45,8 +45,17 @@ const MARK_TONE: Record<PipelineStepStatus, string> = {
   off: 'text-ink-faint',
 };
 
+const NAME_TONE: Record<PipelineStepStatus, string> = {
+  done: 'text-ink',
+  active: 'text-ink',
+  blocked: 'text-ink',
+  waiting: 'text-ink-dim',
+  skipped: 'text-ink-dim',
+  off: 'text-ink-dim',
+};
+
 const STEP_CLASS =
-  'flex min-w-0 flex-col items-stretch gap-1 rounded-sm bg-transparent p-0 text-left';
+  'flex min-w-0 flex-col items-stretch gap-2 rounded-sm bg-transparent p-0 text-left';
 
 const SKELETON_STEPS = Array.from({ length: 6 }, (_, i) => i);
 
@@ -70,7 +79,7 @@ export function PhasePipeline({
   if (state === null) {
     return (
       <PhaseSection title={<SectionLabel>{t`Phase pipeline`}</SectionLabel>}>
-        <div aria-label={t`phase pipeline`} className="grid grid-cols-6 gap-2.5">
+        <div aria-label={t`phase pipeline`} className="grid grid-cols-6 gap-1.5">
           {SKELETON_STEPS.map((i) => (
             <div key={i} className={STEP_CLASS} data-status="off">
               <span aria-hidden="true" className="block h-[6px] w-full animate-pulse rounded-full bg-line" />
@@ -88,7 +97,7 @@ export function PhasePipeline({
       title={<SectionLabel>{t`Phase pipeline`}</SectionLabel>}
       right={note !== undefined && note !== '' ? <MonoNote>{note}</MonoNote> : undefined}
     >
-      <div aria-label={t`phase pipeline`} className="grid grid-cols-6 gap-2.5">
+      <div aria-label={t`phase pipeline`} className="grid grid-cols-6 gap-1.5">
       {steps.map((step) => {
         const body = (
           <>
@@ -99,13 +108,15 @@ export function PhasePipeline({
                 }`}
               />
             </span>
-            <span className="flex items-center gap-1 font-mono text-[11px] leading-[normal] text-ink">
-              <span aria-hidden="true" className={`font-bold ${MARK_TONE[step.status]}`}>
+            <span className="flex items-center gap-[7px]">
+              <span aria-hidden="true" className={`font-mono text-[13px] font-bold ${MARK_TONE[step.status]}`}>
                 {MARK[step.status]}
               </span>
-              <span className="truncate">{step.label}</span>
+              <span className={`truncate text-[14px] font-semibold ${NAME_TONE[step.status]}`}>{step.label}</span>
             </span>
-            {step.meta !== '' && <span className="truncate font-mono text-[9.5px] text-ink-faint">{step.meta}</span>}
+            {step.meta !== '' && (
+              <span className="font-mono text-[11.5px] leading-[1.45] text-ink-dim">{step.meta}</span>
+            )}
           </>
         );
         if (step.target === null) {

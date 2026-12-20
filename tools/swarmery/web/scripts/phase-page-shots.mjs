@@ -54,7 +54,14 @@ for (const tab of requested) {
 }
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+// The header opens folded (an operator convenience the static mockup doesn't
+// depict); unfold it up front so every shot holds the mockup's own state —
+// the state sentence and the pipeline card visible.
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await context.addInitScript(() => {
+  window.localStorage.setItem('swarmery.phaseHeaderCollapsed', '0');
+});
+const page = await context.newPage();
 
 for (const tab of requested) {
   const path = pathFor(tab);
