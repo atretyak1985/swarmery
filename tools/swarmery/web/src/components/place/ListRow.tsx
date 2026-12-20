@@ -23,8 +23,9 @@ export interface ListRowProps {
   glyph?: ReactNode;
   /** A mono line above the title that names what the row is (`Awaiting reply`). */
   kicker?: string | undefined;
-  /** `alarm` paints the kicker red and bold: the one kind that may be red. */
-  kickerTone?: 'default' | 'alarm';
+  /** `alarm` is red and bold (a phase an open decision holds, a failed
+   *  session); `merge` is blue (a phase only waiting on push + PR). */
+  kickerTone?: 'default' | 'alarm' | 'merge';
   title: string;
   /** Project, or "plan run": grey mono text, never a pill. */
   tag?: string | undefined;
@@ -88,7 +89,7 @@ export function ListRow({
           <span
             data-testid="row-kicker"
             className={`mb-[3px] block truncate font-mono text-[10.5px] ${
-              kickerTone === 'alarm' ? 'font-bold text-red' : 'text-ink-faint'
+              kickerTone === 'alarm' ? 'font-bold text-red' : kickerTone === 'merge' ? 'text-blue' : 'text-ink-faint'
             }`}
           >
             {kicker}
