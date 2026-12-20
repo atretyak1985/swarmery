@@ -13,14 +13,18 @@
 // daemon's plan branch mode is on: only on this computer, sent for review (linking
 // its PR), or in the default branch. A local plan git does not ignore offers to
 // open its PR; a failed attempt shows why, and the same button retries.
+//
+// A plan in the default branch whose files the daemon changed since (SC-21) says
+// how many of them wait for the record PR, links that PR once it is open, and
+// offers "Send edits" to push them now instead of at the next automatic send.
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import type { Epic, EpicPhase, PlanRunMode, TerminalSession } from '../../api/types';
-import { type EpicLifecycleAction, openPlanPR } from '../../api';
+import type { Epic, EpicPhase, PlanRecord, PlanRunMode, TerminalSession } from '../../api/types';
+import { type EpicLifecycleAction, flushPlanRecord, openPlanPR } from '../../api';
 import { BlockerBanner, DetailHeader, NoticeBand } from '../../components/place/DetailHeader';
 import { useAnchoredLayer } from '../../components/useAnchoredLayer';
 import { projectLabel } from '../../lib/format';
@@ -418,6 +422,12 @@ export function PlanHeader({
                   <PlanStateLine epic={epic} />
                 </>
               )}
+              {(epic.planRecord?.pending.length ?? 0) > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <PlanRecordLine epic={epic} />
+                </>
+              )}
               {ago !== null && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -692,6 +702,70 @@ function PlanStateLine({ epic }: { epic: Epic }): JSX.Element | null {
         </button>
       )}
       {error !== null && <span className="text-red">{t`plan PR failed: ${error}`}</span>}
+    </span>
+  );
+}
+
+/** A merged plan's edits waiting for their record PR: the count (a link to
+ * the PR once it is open) and the button that sends them now. A send's answer
+ * stands in for the epic's record until the epic itself is fetched again; the
+ * error shown is the one the button just got, else the daemon's record of the
+ * last failed send. */
+function PlanRecordLine({ epic }: { epic: Epic }): JSX.Element | null {
+  const { t } = useLingui();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ from: PlanRecord | null | undefined; record: PlanRecord } | null>(null);
+  const record = sent !== null && sent.from === epic.planRecord ? sent.record : (epic.planRecord ?? null);
+  const count = record?.pending.length ?? 0;
+  if (record === null || count === 0) return null;
+  const error = failed ?? record.error;
+
+  const send = (): void => {
+    const from = epic.planRecord;
+    setBusy(true);
+    setFailed(null);
+    flushPlanRecord(epic.taskId)
+      .then((r) => setSent({ from, record: r }))
+      .catch((e: unknown) => setFailed(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false));
+  };
+
+  const label = plural(count, {
+    one: 'Plan edits: # awaiting merge',
+    few: 'Plan edits: # awaiting merge',
+    many: 'Plan edits: # awaiting merge',
+    other: 'Plan edits: # awaiting merge',
+  });
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span data-testid="plan-record" className="rounded-[4px] border border-amber/50 px-1.5 py-px text-amber">
+        {record.url ? (
+          <a
+            href={record.url}
+            target="_blank"
+            rel="noreferrer"
+            className="hover:underline"
+            data-tip={record.number !== null ? t`the record PR #${record.number} carries them into the default branch` : t`the record PR carries them into the default branch`}
+          >
+            {label}
+          </a>
+        ) : (
+          <span data-tip={t`the daemon changed these files of the plan after it reached the default branch; they go out on the record branch`}>
+            {label}
+          </span>
+        )}
+      </span>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={send}
+        data-tip={t`commit the pending edits to the record branch, push it and open its PR`}
+        className="rounded-[4px] border border-line-strong px-1.5 py-px text-ink-2 transition-colors hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {busy ? '…' : t`Send edits`}
+      </button>
+      {error !== null && <span className="text-red">{t`plan edits not sent: ${error}`}</span>}
     </span>
   );
 }

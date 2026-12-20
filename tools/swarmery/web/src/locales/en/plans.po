@@ -280,6 +280,10 @@ msgstr "{count, plural, one {# manual check} few {# manual checks} many {# manua
 msgid "{count, plural, one {# stage} few {# stages} many {# stages} other {# stages}}"
 msgstr "{count, plural, one {# stage} few {# stages} many {# stages} other {# stages}}"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "{count, plural, one {Plan edits: # awaiting merge} few {Plan edits: # awaiting merge} many {Plan edits: # awaiting merge} other {Plan edits: # awaiting merge}}"
+msgstr "{count, plural, one {Plan edits: # awaiting merge} few {Plan edits: # awaiting merge} many {Plan edits: # awaiting merge} other {Plan edits: # awaiting merge}}"
+
 #: src/pages/plans/planModel.ts
 msgid "{count} blocked"
 msgstr "{count} blocked"
@@ -1238,6 +1242,10 @@ msgstr "collapse plan header"
 #: src/pages/plans/TddVerdict.tsx
 msgid "commit"
 msgstr "commit"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "commit the pending edits to the record branch, push it and open its PR"
+msgstr "commit the pending edits to the record branch, push it and open its PR"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
@@ -3144,6 +3152,10 @@ msgstr "plan details tabs"
 msgid "plan doc source"
 msgstr "plan doc source"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan edits not sent: {error}"
+msgstr "plan edits not sent: {error}"
+
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "plan files"
 msgstr "plan files"
@@ -3958,6 +3970,10 @@ msgstr "select text in the file, then quote it"
 msgid "Selectable execution recipes. A task picks one on the board; the dispatcher runs its stages sequentially in one worktree. <0/> Built-ins are read-only — duplicate one to edit its prompts."
 msgstr "Selectable execution recipes. A task picks one on the board; the dispatcher runs its stages sequentially in one worktree. <0/> Built-ins are read-only — duplicate one to edit its prompts."
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "Send edits"
+msgstr "Send edits"
+
 #: src/pages/planning/QuestionCard.tsx
 msgid "sending…"
 msgstr "sending…"
@@ -4440,6 +4456,10 @@ msgid "the criteria the agent cannot close become [MANUAL] — you close them by
 msgstr "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
 
 #: src/pages/plans/PlanHeader.tsx
+msgid "the daemon changed these files of the plan after it reached the default branch; they go out on the record branch"
+msgstr "the daemon changed these files of the plan after it reached the default branch; they go out on the record branch"
+
+#: src/pages/plans/PlanHeader.tsx
 msgid "the default branch holds this plan"
 msgstr "the default branch holds this plan"
 
@@ -4614,6 +4634,15 @@ msgstr "The planner was {percent} % sure"
 #: src/pages/plans/PlanHeader.tsx
 msgid "the README holds the phase table: reorder, rename by hand"
 msgstr "the README holds the phase table: reorder, rename by hand"
+
+#. placeholder {0}: record.number
+#: src/pages/plans/PlanHeader.tsx
+msgid "the record PR #{0} carries them into the default branch"
+msgstr "the record PR #{0} carries them into the default branch"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "the record PR carries them into the default branch"
+msgstr "the record PR carries them into the default branch"
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "the review says the phase doc itself is wrong — revise the plan, a rerun cannot fix it"

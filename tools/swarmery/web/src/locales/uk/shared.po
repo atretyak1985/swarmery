@@ -4458,6 +4458,10 @@ msgstr "надсилання не вдалося: {status}"
 msgid "Send prompt"
 msgstr "Надіслати промпт"
 
+#: src/api.ts
+msgid "sending the plan edits failed ({status})"
+msgstr "не вдалося надіслати правки плану ({status})"
+
 #: src/components/BulkPromptBar.tsx
 #: src/components/SessionControls.tsx
 msgid "sending…"

@@ -69,6 +69,7 @@ import type {
   PermissionRequestStatus,
   PlanDoc,
   PlanPR,
+  PlanRecord,
   PlanFileEntry,
   PlanFilesList,
   PlanRevision,
@@ -3157,6 +3158,20 @@ export async function openPlanPR(taskId: number): Promise<PlanPR> {
     throw new Error(body.error ?? t`opening the plan PR failed (${{ status: res.status }})`);
   }
   return ((await res.json()) as { planPr: PlanPR }).planPr;
+}
+
+/** POST /api/epics/{taskId}/plan-record/flush — send a merged plan's pending
+ * edits now: they are committed to its record branch, the branch pushed and
+ * its PR opened if none is. Resolves to the record; a failure throws with the
+ * daemon's message, the edits staying pending. */
+export async function flushPlanRecord(taskId: number): Promise<PlanRecord> {
+  if (MOCK) return { pending: [], branch: 'plan/mock-record', state: 'open', number: null, url: null, error: null };
+  const res = await apiFetch(`/api/epics/${String(taskId)}/plan-record/flush`, { method: 'POST' });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? t`sending the plan edits failed (${{ status: res.status }})`);
+  }
+  return ((await res.json()) as { planRecord: PlanRecord }).planRecord;
 }
 
 /** GET /api/epics/{taskId}/files — the plan dir's files, for Files mode. */

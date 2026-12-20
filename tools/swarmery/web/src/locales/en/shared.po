@@ -4458,6 +4458,10 @@ msgstr "send failed: {status}"
 msgid "Send prompt"
 msgstr "Send prompt"
 
+#: src/api.ts
+msgid "sending the plan edits failed ({status})"
+msgstr "sending the plan edits failed ({status})"
+
 #: src/components/BulkPromptBar.tsx
 #: src/components/SessionControls.tsx
 msgid "sending…"

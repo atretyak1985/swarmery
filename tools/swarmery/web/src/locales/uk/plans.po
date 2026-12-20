@@ -280,6 +280,10 @@ msgstr "{count, plural, one {# ручна перевірка} few {# ручні 
 msgid "{count, plural, one {# stage} few {# stages} many {# stages} other {# stages}}"
 msgstr "{count, plural, one {# етап} few {# етапи} many {# етапів} other {# етапу}}"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "{count, plural, one {Plan edits: # awaiting merge} few {Plan edits: # awaiting merge} many {Plan edits: # awaiting merge} other {Plan edits: # awaiting merge}}"
+msgstr "{count, plural, one {Правки плану: # чекає злиття} few {Правки плану: # чекають злиття} many {Правки плану: # чекають злиття} other {Правки плану: # чекають злиття}}"
+
 #: src/pages/plans/planModel.ts
 msgid "{count} blocked"
 msgstr "{count} заблоковано"
@@ -1238,6 +1242,10 @@ msgstr "згорнути хідер плану"
 #: src/pages/plans/TddVerdict.tsx
 msgid "commit"
 msgstr "коміт"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "commit the pending edits to the record branch, push it and open its PR"
+msgstr "закомітити правки в гілку запису, запушити її й відкрити її PR"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
@@ -3144,6 +3152,10 @@ msgstr "вкладки деталей плану"
 msgid "plan doc source"
 msgstr "джерело документа плану"
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "plan edits not sent: {error}"
+msgstr "правки плану не надіслано: {error}"
+
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "plan files"
 msgstr "файли плану"
@@ -3958,6 +3970,10 @@ msgstr "виділіть текст у файлі, тоді процитуйте
 msgid "Selectable execution recipes. A task picks one on the board; the dispatcher runs its stages sequentially in one worktree. <0/> Built-ins are read-only — duplicate one to edit its prompts."
 msgstr "Рецепти виконання на вибір. Задача обирає один на дошці; диспетчер виконує його етапи послідовно в одному worktree. <0/> Вбудовані лише для читання — дублюйте, щоб редагувати промпти."
 
+#: src/pages/plans/PlanHeader.tsx
+msgid "Send edits"
+msgstr "Надіслати правки"
+
 #: src/pages/planning/QuestionCard.tsx
 msgid "sending…"
 msgstr "надсилаємо…"
@@ -4440,6 +4456,10 @@ msgid "the criteria the agent cannot close become [MANUAL] — you close them by
 msgstr "критерії, які агент не може закрити, стають [MANUAL] — ви закриваєте їх вручну; решта роботи зливається як завжди"
 
 #: src/pages/plans/PlanHeader.tsx
+msgid "the daemon changed these files of the plan after it reached the default branch; they go out on the record branch"
+msgstr "демон змінив ці файли плану вже після того, як він потрапив у гілку за замовчуванням; вони підуть гілкою запису"
+
+#: src/pages/plans/PlanHeader.tsx
 msgid "the default branch holds this plan"
 msgstr "основна гілка вже містить цей план"
 
@@ -4614,6 +4634,15 @@ msgstr "Планувальник був упевнений на {percent} %"
 #: src/pages/plans/PlanHeader.tsx
 msgid "the README holds the phase table: reorder, rename by hand"
 msgstr "таблиця фаз у README: міняйте порядок і назви вручну"
+
+#. placeholder {0}: record.number
+#: src/pages/plans/PlanHeader.tsx
+msgid "the record PR #{0} carries them into the default branch"
+msgstr "PR запису #{0} несе їх у гілку за замовчуванням"
+
+#: src/pages/plans/PlanHeader.tsx
+msgid "the record PR carries them into the default branch"
+msgstr "PR запису несе їх у гілку за замовчуванням"
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "the review says the phase doc itself is wrong — revise the plan, a rerun cannot fix it"
