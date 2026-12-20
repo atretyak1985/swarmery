@@ -25,7 +25,45 @@ var (
 	// "unknown" detection result, or a typo in a config/answer): the caller
 	// asks the operator which service hosts the repo instead of guessing.
 	ErrUnknownProvider = errors.New("unknown code-host provider")
+
+	// Merge refusals, classified from the host CLI's output by ClassifyMerge
+	// (ErrMergeHeadMoved also when Merge is called without a head SHA).
+	ErrMergeDraft     = errors.New("the change request is a draft")
+	ErrMergeClosed    = errors.New("the change request is not open")
+	ErrMergeConflict  = errors.New("the change request has merge conflicts")
+	ErrMergeHeadMoved = errors.New("the change request's head is not the checked commit")
+	ErrMergeBlocked   = errors.New("the host's merge rules block the change request")
 )
+
+// MergeRule maps output substrings (matched case-insensitively) to one of the
+// ErrMerge* sentinels. Each provider keeps its own table, since gh and glab
+// word their refusals differently.
+type MergeRule struct {
+	Sentinel error
+	Needles  []string
+}
+
+// ClassifyMerge is Classify for a failed merge call: the first rule whose
+// needle occurs in stderr names the sentinel; otherwise — a missing binary,
+// an auth failure, an unrecognised refusal — the shared Classify decides, so
+// an unclassified failure stays a plain wrapped error and never success. The
+// detail is redacted and bounded like Classify's. nil when err is nil.
+func ClassifyMerge(stderr string, err error, rules []MergeRule) error {
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, exec.ErrNotFound) {
+		low := strings.ToLower(stderr)
+		for _, r := range rules {
+			for _, n := range r.Needles {
+				if strings.Contains(low, n) {
+					return &Error{Sentinel: r.Sentinel, Detail: RedactedTail(stderr, err), Cause: err}
+				}
+			}
+		}
+	}
+	return classify(stderr, err)
+}
 
 // Error is a classified tool failure. Its message is redacted; Unwrap exposes
 // both the sentinel (nil when unclassified) and the underlying process error,
