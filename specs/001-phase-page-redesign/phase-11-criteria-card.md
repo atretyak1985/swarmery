@@ -86,6 +86,7 @@ stop_if:
 ## Decisions
 
 - **D-17** (stop: criterion-impossible) — PhaseCriteriaTab.tsx and its test suite already fully implement this phase's goal on main (merged PRs #1047 and #1052, both titled this phase's exact title); npm test for PhaseCriteriaTab.test.tsx and PhaseDetailPanel.test.tsx both pass as-is, so a TDD first-commit-must-fail cannot be produced without reverting already-merged work. → close-as-already-shipped
+- **D-18** (stop: test-first) — The test-first check failed (tests-only): the run made no commits, so there is no first commit holding only tests. No further commit can change this. What to do: commit the phase's tests first, on their own, so they fail; then the code in later commits until they pass. Relaunch discards the run's commits and starts the phase again from a clean branch; accept keeps the work as it is; tdd-off turns the check off for this phase. The phase ran below strict: raise-quality raises it to strict and relaunches it from a clean branch (the run's commits are discarded). → accept as is — The work shipped to main via PRs #1047 and #1052; the operator confirmed the plan is done (2026-12-20).
 
 ## Completion Report
 
