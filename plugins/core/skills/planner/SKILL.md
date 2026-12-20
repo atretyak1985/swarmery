@@ -73,7 +73,9 @@ New plans live in the project's plans repository at `specs/NNN-<slug>/` — a
 flat dir, `NNN` the next free number (one past the largest on disk, on the
 default branch and on `plan/*` branches; never change an issued one), the slug
 without a date, `README.md` opening with `**Started:** YYYY-MM-DD · **Status:** active`
-under its H1 (the old private workspace tree is frozen history) — in the
+under its H1 (the old private workspace tree is frozen history; service data
+belongs in the project's gitignored `.swarmery/workspace/`, never in
+`specs/`) — in the
 exact format the dashboard ingests — the `workspace-plans` skill
 carries the full format; honor it precisely:
 
@@ -314,7 +316,7 @@ Describe the goal and constraints as the task; add scope hints if you have them.
 
 ## What you get back
 
-A task dir under the workspace with `plan/README.md`, `plan/phase-N-<slug>.md` docs (each with an executor prompt whose Verify commands are file-backed, `- [ ]` criteria, and a Completion Report stub carrying the mandatory Blocked calls / Delegation cost / "what would have made this cheaper" fields), and `plan/spec.md` when the size warrants it — ready for `/run-plan` or the dashboard's plan runner.
+A plan dir `specs/NNN-<slug>/` in the project's plans repository with `README.md`, `phase-N-<slug>.md` docs (each with an executor prompt whose Verify commands are file-backed, `- [ ]` criteria, and a Completion Report stub carrying the mandatory Blocked calls / Delegation cost / "what would have made this cheaper" fields), and `spec.md` when the size warrants it — a `local` plan until it is sent for review (`pr-open`) and merged, ready for `/run-plan` or the dashboard's plan runner.
 
 ## Worked example
 
