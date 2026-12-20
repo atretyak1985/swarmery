@@ -1825,21 +1825,37 @@ function mockPhaseBlocker(siblings: EpicPhase[], phase: EpicPhase): PhaseStateBl
  *  forecast's own number) carries real rows; every other phase stays
  *  "never measured" the same as before this harness touched the mock. */
 const mockPhaseFiles: Record<string, PhaseFiles> = {
+  // The mockup's own split (plan 001 phase 13): four files changed so far,
+  // three of them planned and one outside the plan; four planned untouched.
   '7012:13': {
     files: [
-      { path: 'internal/wsingest/specs.go', added: 42, removed: 6 },
-      { path: 'internal/planstate/renumber.go', added: 118, removed: 0 },
-      { path: 'internal/planstate/mirror.go', added: 64, removed: 3 },
-      { path: 'internal/api/epics.go', added: 21, removed: 2 },
-      { path: 'web/src/pages/plans/PhaseDocTab.tsx', added: 18, removed: 4 },
-      { path: 'web/src/mock/data.ts', added: 140, removed: 2 },
-      { path: 'specs/044-spec-driven-planning/README.md', added: 9, removed: 1 },
+      { path: 'internal/wsingest/specs.go', added: 212, removed: 0 },
+      { path: 'internal/planstate/renumber.go', added: 148, removed: 0 },
+      { path: 'internal/planstate/mirror.go', added: 18, removed: 0 },
+      { path: 'internal/planhome/number.go', added: 96, removed: 3 },
     ],
-    measuredAt: iso(20 * MIN),
-    live: false,
+    measuredAt: iso(1 * MIN),
+    live: true,
     reason: '',
   },
 };
+
+// The size-XL forecast the mockup plan's finished phases 11 and 12 carried, so
+// phase 13's «Схожі фази раніше» card has its comparison (plan 001 phase 13).
+const mockXlForecast = (writtenAt: string): PhaseForecast => ({
+  kind: 'prior',
+  writtenAt,
+  areas: ['internal/planstate'],
+  files: [],
+  sizeBand: 'XL',
+  durationBand: '>4h',
+  outcome: 'done',
+  risks: [],
+  confidence: 0.5,
+  postHoc: false,
+  postHocReason: '',
+  docHash: 'a1b2c3d4',
+});
 
 // fusion phase 10: one demo epic for project 3 (swarmery) with a diamond
 // dependency shape (1 → 2,3 → 4) so the phase timeline + rollup render offline.
@@ -2277,24 +2293,30 @@ const mockEpics: Epic[] = [
     spec: null,
     planRun: null,
     phases: [
-      mockEpicPhase(11, 11, 'Інвентаризація застарілих планів', [], 3, 3, {
-        runState: 'done',
-        runSessionUuid: 'mock-run-specs-inv',
-        runStartedAt: iso(24 * 60 * MIN),
-        runEndedAt: iso(24 * 60 * MIN - 18 * MIN),
-        runOutcome: 'completed',
-        runCheckboxesBefore: 0,
-        landing: mockLanding({ state: 'merged', landedAt: iso(23 * 60 * MIN) }),
-      }),
-      mockEpicPhase(12, 12, 'Міграція найсвіжішого плану', [11], 5, 5, {
-        runState: 'done',
-        runSessionUuid: 'mock-run-specs-mig',
-        runStartedAt: iso(20 * 60 * MIN),
-        runEndedAt: iso(20 * 60 * MIN - 30 * MIN),
-        runOutcome: 'completed',
-        runCheckboxesBefore: 0,
-        landing: mockLanding({ state: 'merged', landedAt: iso(19 * 60 * MIN) }),
-      }),
+      {
+        ...mockEpicPhase(11, 11, 'Інвентаризація застарілих планів', [], 3, 3, {
+          runState: 'done',
+          runSessionUuid: 'mock-run-specs-inv',
+          runStartedAt: iso(26 * 60 * MIN),
+          runEndedAt: iso(26 * 60 * MIN - 130 * MIN),
+          runOutcome: 'completed',
+          runCheckboxesBefore: 0,
+          landing: mockLanding({ state: 'merged', landedAt: iso(23 * 60 * MIN) }),
+        }),
+        forecasts: [mockXlForecast(iso(27 * 60 * MIN))],
+      },
+      {
+        ...mockEpicPhase(12, 12, 'Міграція найсвіжішого плану', [11], 5, 5, {
+          runState: 'done',
+          runSessionUuid: 'mock-run-specs-mig',
+          runStartedAt: iso(22 * 60 * MIN),
+          runEndedAt: iso(22 * 60 * MIN - 220 * MIN),
+          runOutcome: 'completed',
+          runCheckboxesBefore: 0,
+          landing: mockLanding({ state: 'merged', landedAt: iso(18 * 60 * MIN) }),
+        }),
+        forecasts: [mockXlForecast(iso(23 * 60 * MIN))],
+      },
       {
         ...mockEpicPhase(13, 13, 'Перенесення планів у specs/', [11, 12], 5, 9, {
           runState: 'running',
