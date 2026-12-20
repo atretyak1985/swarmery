@@ -2,10 +2,10 @@
 // from EpicPhase + PhaseState, the same facts PhaseStateBlock and the ledger
 // already read, so the strip never disagrees with either about the same phase.
 //
-// Each step's status comes from its own fields, independent of the others — the
-// one exception is a skipped phase (blocker `skipped`), which marks every
-// not-done step `skipped` rather than leaving it in whatever state it was
-// caught at. An unknown status is never produced: a field this file does not
+// Each step's status comes from its own fields, independent of the others, with
+// two exceptions: a skipped phase (blocker `skipped`) marks every not-done step
+// `skipped` rather than leaving it in whatever state it was caught at, and a
+// run whose test-writer session is still writing keeps `implement` waiting. An unknown status is never produced: a field this file does not
 // recognize falls through to `waiting`, so a newer daemon's addition is visible
 // as "not accounted for yet" instead of silently matching the wrong step.
 
@@ -75,17 +75,31 @@ function depsStep(state: PhaseState): RawStep {
   return { status: 'blocked', meta: list === '' ? '' : t`waiting on phase ${list}` };
 }
 
-function testsFirstStep(phase: EpicPhase): RawStep {
+/** The step answers two different questions over a run's life, and says which:
+ *  before the run ends, whether the failing tests exist yet (the strict
+ *  test-writer session, when the run has one); after it, what the test-first
+ *  check found in the history. The check only runs once the run settles, so a
+ *  phase with no test-writer has nothing to report until then — its meta says
+ *  so instead of leaving a bare "waiting" beside an active implement step. */
+function testsFirstStep(phase: EpicPhase, state: PhaseState): RawStep {
   if (phase.tddMode !== 'on') return { status: 'off', meta: '' };
+  const writer = phase.testWriter ?? null;
+  if (writer?.state === 'running') return { status: 'active', meta: t`writing the failing tests` };
   const verdict = phase.tddVerdict;
   if (verdict === 'pass') return { status: 'done', meta: '' };
   if (verdict === 'not-applicable') return { status: 'done', meta: t`not applicable` };
   if (verdict === 'fail' || verdict === 'error') return { status: 'blocked', meta: phase.tddDetail?.reason ?? '' };
-  return { status: 'waiting', meta: '' };
+  if (writer?.state === 'failed') return { status: 'blocked', meta: writer.reason };
+  if (writer?.state === 'done') return { status: 'done', meta: t`tests written · rechecked after the run` };
+  return { status: 'waiting', meta: state.blocker.code === 'running' ? t`checked after the run` : '' };
 }
 
+/** `running` covers the whole run, the test-writer session included; the
+ *  executor has not started while that session is still writing. */
 function implementStep(phase: EpicPhase, state: PhaseState): RawStep {
-  if (state.blocker.code === 'running') return { status: 'active', meta: '' };
+  if (state.blocker.code === 'running') {
+    return phase.testWriter?.state === 'running' ? { status: 'waiting', meta: '' } : { status: 'active', meta: '' };
+  }
   if (phase.runState === 'done') return { status: 'done', meta: phase.runBranch };
   if (phase.runState === 'failed' || phase.runState === 'blocked') return { status: 'blocked', meta: phase.runError ?? '' };
   return { status: 'waiting', meta: '' };
@@ -128,7 +142,7 @@ function landStep(phase: EpicPhase, state: PhaseState): RawStep {
 
 const RAW_STEP: Record<PipelineStepKey, (phase: EpicPhase, state: PhaseState) => RawStep> = {
   deps: (_phase, state) => depsStep(state),
-  'tests-first': (phase) => testsFirstStep(phase),
+  'tests-first': (phase, state) => testsFirstStep(phase, state),
   implement: (phase, state) => implementStep(phase, state),
   verify: (phase, state) => verifyStep(phase, state),
   review: (_phase, state) => reviewStep(state),

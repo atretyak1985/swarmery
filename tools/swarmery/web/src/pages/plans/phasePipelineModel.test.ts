@@ -233,6 +233,48 @@ describe('phasePipeline', () => {
     ).toBe('blocked');
   });
 
+  it('tests-first: the test-writer session is the active step, and implement waits behind it', () => {
+    const phase = basePhase({ tddMode: 'on', runState: 'running', testWriter: { state: 'running', commit: '', reason: '' } });
+    const statuses = statusesOf(phase, baseState({ blocker: { code: 'running', params: {} } }));
+    expect(statuses['tests-first']).toBe('active');
+    expect(statuses.implement).toBe('waiting');
+  });
+
+  it('tests-first: done once the test-writer committed the failing tests, while implement runs', () => {
+    const phase = basePhase({ tddMode: 'on', runState: 'running', testWriter: { state: 'done', commit: 'abc1234', reason: '' } });
+    const steps = phasePipeline(phase, baseState({ blocker: { code: 'running', params: {} } }));
+    const tests = steps.find((s) => s.key === 'tests-first');
+    expect(tests?.status).toBe('done');
+    expect(tests?.meta).not.toBe('');
+    expect(steps.find((s) => s.key === 'implement')?.status).toBe('active');
+  });
+
+  it('tests-first: a failed test-writer blocks the step with its reason', () => {
+    const phase = basePhase({ tddMode: 'on', testWriter: { state: 'failed', commit: '', reason: 'suites pass at the commit' } });
+    const tests = phasePipeline(phase, baseState()).find((s) => s.key === 'tests-first');
+    expect(tests?.status).toBe('blocked');
+    expect(tests?.meta).toBe('suites pass at the commit');
+  });
+
+  it('tests-first: a run-end fail overrides a test-writer that had finished', () => {
+    const phase = basePhase({
+      tddMode: 'on',
+      tddVerdict: 'fail',
+      tddDetail: { reason: 'a frozen test was edited' } as never,
+      testWriter: { state: 'done', commit: 'abc1234', reason: '' },
+    });
+    expect(statusOf(phase, baseState(), 'tests-first')).toBe('blocked');
+  });
+
+  it('tests-first: without a test-writer the step waits and says the check comes after the run', () => {
+    const phase = basePhase({ tddMode: 'on', runState: 'running' });
+    const steps = phasePipeline(phase, baseState({ blocker: { code: 'running', params: {} } }));
+    const tests = steps.find((s) => s.key === 'tests-first');
+    expect(tests?.status).toBe('waiting');
+    expect(tests?.meta).not.toBe('');
+    expect(steps.find((s) => s.key === 'implement')?.status).toBe('active');
+  });
+
   it('verify: off when the doc never asked for it, waiting until a verdict lands', () => {
     const state = baseState();
     expect(statusOf(basePhase({ verifyMode: 'off' }), state, 'verify')).toBe('off');
