@@ -4278,7 +4278,50 @@ export type RunConflictCode =
   | 'not-yet-earliest'
   /** phase run only: the doc's `**Depends on decisions:**` names a decision still
    *  undecided and expensive to change; the body adds `decisions`, `detail`, `hint`. */
-  | 'decision-undecided';
+  | 'decision-undecided'
+  /** worktree resolve only: the phase has no stale leftover worktree (any more). */
+  | 'not-stale'
+  /** worktree resolve only: the `wip:` commit failed — a commit hook; `output`
+   *  carries git's words. Nothing was merged. */
+  | 'commit-failed'
+  /** worktree resolve only: merging the missing commit conflicts in `files`; the
+   *  merge was aborted and the `wip:` commit kept on the branch. */
+  | 'merge-conflict'
+  /** worktree resolve only: discard's `confirm` was not the branch name; nothing
+   *  was touched. */
+  | 'confirm-mismatch';
+
+/** POST /api/epics/{taskId}/phases/{phaseId}/worktree/resolve — resolve a stale
+ *  leftover worktree (plan 098). `continue` keeps the work and merges the missing
+ *  commit in; `discard` throws the worktree and its branch away and needs
+ *  `confirm` equal to the branch name. Never starts a run. */
+export type ResolvePhaseWorktreeRequest =
+  | { action: 'continue' }
+  | { action: 'discard'; confirm: string };
+
+/** The 200 body of the resolve call. */
+export interface ResolvePhaseWorktreeResult {
+  action: 'continue' | 'discard';
+  branch: string;
+  /** continue: whether uncommitted files became a `wip:` commit */
+  committed?: boolean;
+  wipCommit?: string;
+  mergeCommit?: string;
+  /** discard: what was thrown away, counted before removal */
+  discardedCommits?: number;
+  discardedFiles?: number;
+}
+
+/** A 409 of the resolve call. */
+export interface ResolvePhaseWorktreeConflictBody {
+  error?: string;
+  code?: RunConflictCode;
+  /** merge-conflict only */
+  files?: string[];
+  wipCommit?: string;
+  /** commit-failed only */
+  output?: string;
+}
 
 /** A leftover worktree of a phase that lacks the commit its next run would start
  *  on — mirrors phaserun.StaleWorktreeError / phasediag.StaleWorktree. The same
