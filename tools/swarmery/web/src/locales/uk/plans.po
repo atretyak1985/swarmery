@@ -183,6 +183,18 @@ msgstr "{0, plural, one {торкнувся # захищеного файлу} f
 msgid "{0} — written by this stage"
 msgstr "{0} — записано цією стадією"
 
+#. placeholder {0}: compactSpan(totalMs)
+#. placeholder {1}: fmtCost(cost)
+#. placeholder {2}: fmtTokens(tokens)
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "{0} · {1} · {2} tokens"
+msgstr "{0} · {1} · {2} токенів"
+
+#. placeholder {0}: compactSpan(runMs(r, now))
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "{0} · running"
+msgstr "{0} · іде"
+
 #. placeholder {0}: fmtTime(spanStart)
 #. placeholder {1}: fmtTime(spanEnd)
 #: src/pages/plans/PhaseOverviewTab.tsx
@@ -560,6 +572,14 @@ msgstr "▶ запустити план"
 msgid "▶ run this phase now"
 msgstr "▶ запустити фазу зараз"
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "● running"
+msgstr "● іде"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "✓ done"
+msgstr "✓ готово"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "✓ report"
 msgstr "✓ звіт"
@@ -567,6 +587,14 @@ msgstr "✓ звіт"
 #: src/pages/plans/PlanHeader.tsx
 msgid "✓ summary"
 msgstr "✓ підсумок"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "✓ tests red"
+msgstr "✓ тести червоні"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "✗ stopped"
+msgstr "✗ зупинено"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "❚❚ pause"
@@ -695,6 +723,10 @@ msgstr "активно"
 #: src/pages/plans/phaseChips.tsx
 msgid "active · {ago} ago"
 msgstr "активний · {ago} тому"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "activity · tool calls per 2 min"
+msgstr "активність · викликів інструментів за 2 хв"
 
 #: src/pages/plans/PhaseForecastTab.tsx
 msgctxt "forecast vs actual table column header"
@@ -1152,6 +1184,11 @@ msgstr "змінено {0}"
 msgid "changed as planned"
 msgstr "змінено за планом"
 
+#. placeholder {0}: files === null ? '—' : String(files.length)
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "changed files · {0}"
+msgstr "змінені файли · {0}"
+
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "changed outside plan"
 msgstr "змінено поза планом"
@@ -1325,6 +1362,7 @@ msgid "Continue with the plan"
 msgstr "Продовжити план"
 
 #: src/pages/plans/overviewModel.ts
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "continued"
 msgstr "продовжено"
 
@@ -2856,6 +2894,10 @@ msgstr "Зливати нічого — фаза не змінила жодно�
 msgid "Nothing to refresh: this phase has no open change request."
 msgstr "Нічого оновлювати: у цієї фази немає відкритого пул-реквеста."
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "now"
+msgstr "зараз"
+
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Now"
 msgstr "Зараз"
@@ -3001,6 +3043,7 @@ msgid "open the question →"
 msgstr "відкрити питання →"
 
 #: src/pages/plans/PhasePanel.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "open the run live →"
 msgstr "відкрити запуск наживо →"
 
@@ -3931,6 +3974,10 @@ msgstr "запуск"
 msgid "Run"
 msgstr "Запуск"
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "Run #{n} now"
+msgstr "Запуск #{n} зараз"
+
 #: src/pages/plans/EpicDetail.tsx
 msgid "Run anyway"
 msgstr "Все ж запустити"
@@ -3983,6 +4030,10 @@ msgstr "запустити цю фазу знову, хоч після блок�
 #: src/pages/plans/PhaseLedger.tsx
 msgid "run this phase headlessly in an isolated worktree"
 msgstr "запустити цю фазу фоново в ізольованому worktree"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "Run timeline"
+msgstr "Хронологія запусків"
 
 #: src/pages/Routines.tsx
 msgid "run_one (one catch-up)"

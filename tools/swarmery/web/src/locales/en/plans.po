@@ -183,6 +183,18 @@ msgstr "{0, plural, one {touched # protected file} few {touched # protected file
 msgid "{0} — written by this stage"
 msgstr "{0} — written by this stage"
 
+#. placeholder {0}: compactSpan(totalMs)
+#. placeholder {1}: fmtCost(cost)
+#. placeholder {2}: fmtTokens(tokens)
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "{0} · {1} · {2} tokens"
+msgstr "{0} · {1} · {2} tokens"
+
+#. placeholder {0}: compactSpan(runMs(r, now))
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "{0} · running"
+msgstr "{0} · running"
+
 #. placeholder {0}: fmtTime(spanStart)
 #. placeholder {1}: fmtTime(spanEnd)
 #: src/pages/plans/PhaseOverviewTab.tsx
@@ -560,6 +572,14 @@ msgstr "▶ run plan"
 msgid "▶ run this phase now"
 msgstr "▶ run this phase now"
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "● running"
+msgstr "● running"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "✓ done"
+msgstr "✓ done"
+
 #: src/pages/plans/PhaseLedger.tsx
 msgid "✓ report"
 msgstr "✓ report"
@@ -567,6 +587,14 @@ msgstr "✓ report"
 #: src/pages/plans/PlanHeader.tsx
 msgid "✓ summary"
 msgstr "✓ summary"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "✓ tests red"
+msgstr "✓ tests red"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "✗ stopped"
+msgstr "✗ stopped"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "❚❚ pause"
@@ -695,6 +723,10 @@ msgstr "active"
 #: src/pages/plans/phaseChips.tsx
 msgid "active · {ago} ago"
 msgstr "active · {ago} ago"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "activity · tool calls per 2 min"
+msgstr "activity · tool calls per 2 min"
 
 #: src/pages/plans/PhaseForecastTab.tsx
 msgctxt "forecast vs actual table column header"
@@ -1152,6 +1184,11 @@ msgstr "changed {0}"
 msgid "changed as planned"
 msgstr "changed as planned"
 
+#. placeholder {0}: files === null ? '—' : String(files.length)
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "changed files · {0}"
+msgstr "changed files · {0}"
+
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "changed outside plan"
 msgstr "changed outside plan"
@@ -1325,6 +1362,7 @@ msgid "Continue with the plan"
 msgstr "Continue with the plan"
 
 #: src/pages/plans/overviewModel.ts
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "continued"
 msgstr "continued"
 
@@ -2856,6 +2894,10 @@ msgstr "Nothing to land — this phase changed no files, so no {0} is needed. Cl
 msgid "Nothing to refresh: this phase has no open change request."
 msgstr "Nothing to refresh: this phase has no open change request."
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "now"
+msgstr "now"
+
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Now"
 msgstr "Now"
@@ -3001,6 +3043,7 @@ msgid "open the question →"
 msgstr "open the question →"
 
 #: src/pages/plans/PhasePanel.tsx
+#: src/pages/plans/PhaseRunsTab.tsx
 msgid "open the run live →"
 msgstr "open the run live →"
 
@@ -3931,6 +3974,10 @@ msgstr "run"
 msgid "Run"
 msgstr "Run"
 
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "Run #{n} now"
+msgstr "Run #{n} now"
+
 #: src/pages/plans/EpicDetail.tsx
 msgid "Run anyway"
 msgstr "Run anyway"
@@ -3983,6 +4030,10 @@ msgstr "run this phase again even though nothing has changed since it blocked"
 #: src/pages/plans/PhaseLedger.tsx
 msgid "run this phase headlessly in an isolated worktree"
 msgstr "run this phase headlessly in an isolated worktree"
+
+#: src/pages/plans/PhaseRunsTab.tsx
+msgid "Run timeline"
+msgstr "Run timeline"
 
 #: src/pages/Routines.tsx
 msgid "run_one (one catch-up)"

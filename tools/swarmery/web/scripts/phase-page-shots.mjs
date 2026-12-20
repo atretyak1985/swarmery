@@ -53,13 +53,22 @@ for (const tab of requested) {
   }
 }
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+// CHROME_PATH points at a local Chromium where no Chrome channel is installed
+// (CI containers, cloud sandboxes).
+const browser = await chromium.launch(
+  process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, headless: true } : { channel: 'chrome', headless: true },
+);
 // The header opens folded (an operator convenience the static mockup doesn't
 // depict); unfold it up front so every shot holds the mockup's own state —
 // the state sentence and the pipeline card visible.
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 await context.addInitScript(() => {
   window.localStorage.setItem('swarmery.phaseHeaderCollapsed', '0');
+  // The mockup is dark and Ukrainian, with the page alone on the screen: match
+  // all three so a side-by-side shows layout differences, not settings.
+  window.localStorage.setItem('swarmery.theme', JSON.stringify({ mode: 'dark' }));
+  window.localStorage.setItem('swarmery.locale', 'uk');
+  window.localStorage.setItem('swarmery.v4.panels', JSON.stringify({ nav: true, list: true, rail: true }));
 });
 const page = await context.newPage();
 
@@ -69,11 +78,25 @@ for (const tab of requested) {
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400); // mock latency + transitions
+  // The page body scrolls inside the shell's own panel, so a full-page shot
+  // stops at the viewport: grow the viewport to the tallest scroll panel.
+  const tall = await page.evaluate(() => {
+    let extra = 0;
+    for (const el of document.querySelectorAll('*')) {
+      const over = el.scrollHeight - el.clientHeight;
+      const style = getComputedStyle(el);
+      if (over > extra && /(auto|scroll)/.test(style.overflowY)) extra = over;
+    }
+    return extra;
+  });
+  await page.setViewportSize({ width: 1440, height: 900 + tall });
+  await page.waitForTimeout(200);
   const shotPath = join(outDir, `phase-${tab}.png`);
-  await page.screenshot({ path: shotPath });
+  await page.screenshot({ path: shotPath, fullPage: true });
   const mockupShot = join(mockupDir, `tab-${MOCKUP_TAB[tab]}.png`);
   console.log(`✓ ${shotPath}`);
   console.log(`  compare against: ${mockupShot}`);
+  await page.setViewportSize({ width: 1440, height: 900 });
 }
 
 await browser.close();

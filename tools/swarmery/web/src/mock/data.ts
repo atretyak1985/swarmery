@@ -1414,6 +1414,31 @@ function buildDetails(): Map<number, SessionDetail> {
             : { command: 'git status --short' },
       },
     ];
+    if (session.sessionUuid === 'mock-run-specs-c') {
+      // The live phase run (plan 001 phase 12 fixture): a steady stream of
+      // tool calls since it started, so the Runs tab's activity histogram has
+      // a shape to draw — counts per 2-minute bucket, oldest first.
+      const perBucket = [2, 3, 5, 2, 5, 7, 4, 6, 3, 6, 5, 7, 5];
+      const start = new Date(session.startedAt).getTime();
+      perBucket.forEach((count, bucket) => {
+        for (let k = 0; k < count; k += 1) {
+          events.push({
+            id: (eventId += 1),
+            turnId: t2.id,
+            ts: new Date(start + bucket * 2 * MIN + Math.round(((k + 0.5) / count) * 2 * MIN * 0.9)).toISOString(),
+            type: 'tool_call',
+            toolName: k % 2 === 0 ? 'Edit' : 'Bash',
+            parentEventId: null,
+            status: 'ok',
+            durationMs: 900,
+            payload: {},
+          });
+        }
+      });
+      t2.text =
+        // i18n-ignore — demo fixture (VITE_MOCK): the agent's last message
+        'Output reads well. Small tweak: an already-migrated entry should say where it went. Then the API alias lookup.';
+    }
     details.set(session.id, simpleDetail(session, events, [t1, t2]));
   }
   return details;
@@ -2277,7 +2302,11 @@ const mockEpics: Epic[] = [
           runStartedAt: iso(25 * MIN),
           runOutcome: 'partial',
           runCheckboxesBefore: 0,
+          // Test-first on, its red commit written by the first run — what the
+          // mockup's «#1 тести спершу» row and the pipeline's step read.
+          tddMode: 'on',
         }),
+        testWriter: { state: 'done', commit: '9d863e6', reason: '' },
         forecasts: [
           {
             kind: 'prior',

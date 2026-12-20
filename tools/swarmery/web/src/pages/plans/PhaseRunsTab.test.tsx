@@ -8,10 +8,12 @@
 // web/tsconfig.json EXCLUDES *.test.tsx — treat the types here as documentation.
 
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '../../test/render';
 import type { EpicPhase, Session } from '../../api/types';
 import { PhaseRunsTab } from './PhaseRunsTab';
+
+vi.mock('../../lib/ws', () => ({ useLiveUpdates: () => undefined }));
 
 // The live run card (plan 001 phase 12) reads the live session's detail and
 // the phase's changed files; both are stubbed so no test touches the network.
@@ -25,6 +27,11 @@ vi.mock('../../api/phasereport', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/phasereport')>()),
   fetchPhaseFiles: (...args: unknown[]) => fetchPhaseFilesMock(...args),
 }));
+
+beforeEach(() => {
+  fetchSessionMock.mockResolvedValue({ events: [], turns: [] });
+  fetchPhaseFilesMock.mockResolvedValue({ files: null, measuredAt: '', live: false, reason: '' });
+});
 
 afterEach(() => {
   cleanup();
