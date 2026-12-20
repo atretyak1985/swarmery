@@ -72,7 +72,7 @@ Phase 1 (the rule), phase 3 (a merged phase starts no fix run), phase 4 (`Provid
 - [x] `go test ./internal/phaserun -run TestRecordAutoMerge` passes: the phase doc gains one `## Decisions` line containing `(auto: merge)` and the head SHA, and a failed doc write deletes the minted decision row
 - [x] `go test ./internal/phaserun -run TestPhaseGreen` passes: verify pass + review off + TDD pass → green; verify `fail`, verify empty with verify mode on, review FAIL, TDD fail and TDD empty with TDD on → each not green with a reason
 - [x] `go test ./internal/planrun -run AutopilotNote` passes and `grep -c "A human merges" tools/swarmery/internal/planrun/prompt.go` prints 0 while `grep -c "the daemon merges" tools/swarmery/internal/planrun/prompt.go` prints ≥ 1
-- [ ] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/repoprovider/... ./internal/phaserun/... ./internal/planrun/... ./internal/api/... ./cmd/swarmery/...` exit 0
+- [x] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/repoprovider/... ./internal/phaserun/... ./internal/planrun/... ./internal/api/... ./cmd/swarmery/...` exit 0
 - [ ] [LAND] phase PR merged into main
 
 ## Risks
@@ -128,3 +128,53 @@ confidence: 0.7
 ```
 
 ## Completion Report
+
+**Shipped (SC-6, D-1, AD-5, AD-7).** On a plan whose autopilot switch is on, the landing poller now merges a `pr_open` phase itself once verify, review and test-first are each pass or off, the PR is open, not a draft, and its CI is success or none, no run holds the phase's slot, no decision is open, and a judged head exists. The merge is `gh pr merge --squash --match-head-commit <run-branch tip>`, never forced and never `--admin`, and it is recorded as an `(auto: merge)` D-n under the phase doc's `## Decisions`. Anything red or pending does nothing. The next status read flips the phase to `merged`; the pass never writes `landing_state` itself. The orchestrator prompt now says the daemon merges and that the orchestrator itself never does.
+
+- `tools/swarmery/internal/repoprovider/landpoll/automerge.go` (new): `AutoMergeHooks`, `MergeInput`, the pure `MergeReady`, and `autoMergePass`/`autoMergeOne`, which re-read the run slot and open decisions right before `Merge`. Conflict and blocked refusals are stamped on `landing_error` (`merge-conflict:` / `merge-blocked:`). Each phase and cause is logged once.
+- `landpoll/landpoll.go`: new field `Poller.AutoMerge` (nil means off). `RunOnce` runs the pass after the status and discovery reads, over this tick's fresh reads only. `RefreshOne` runs it too and reads the PR again after a merge.
+- `tools/swarmery/internal/phaserun/automerge.go` (new): `AutopilotOn`, `PhaseGreen` (phasegate.Check holds plus a verify FAIL and the review verdict), `RunLive`, `OpenDecisions`, `HeadSHA`, and `RecordAutoMerge` (with a `RecordMerge` alias). `RecordAutoMerge` mints the decision row, then makes the routed doc write, and deletes the row if the write fails.
+- `cmd/swarmery/landpoll.go` and `internal/api/phase_landing_refresh.go`: `AutoMerge` is wired from the live `*phaserun.Service`. cmd has a compile-time assertion; the api wires it only when a live service exists.
+- `internal/planrun/prompt.go`: "A human merges" is removed; `AutopilotNote` gains the landing paragraph ("the daemon merges …, do not wait for a human …").
+- New tests beyond the frozen ones: `landpoll/automerge_refusals_test.go` (18 cases) and `phaserun/automerge_test.go` (6 tests).
+
+**Commits:** d53a11e5, cb6061b8, 23fcea8a, 6864d122, 01c977a2 (on top of the frozen 409778aa). **Deferrals:** none in scope; documenting that a refresh can merge is left to phase 9, as the doc's Risks say.
+
+**Verification** (route env unset, because of the known `SWARMERY_ROUTE_*` api-test leak):
+- `go vet ./...` → exit 0 at 01c977a2.
+- `go test -count=1 -timeout 30m ./internal/repoprovider/... ./internal/phaserun/... ./internal/planrun/... ./internal/api/... ./cmd/swarmery/...` → every package `ok` (landpoll 1.7s, phaserun 151.8s, planrun 5.9s, api 134.8s, cmd/swarmery 11.3s), `exit=0`.
+- `grep -c "A human merges" …/prompt.go` → 0; `grep -c "the daemon merges"` → 1. At 409778aa the landpoll run was `FAIL … [build failed]`.
+
+**Where reality diverged.** The frozen tests pin a different seam than the doc describes, and the code follows the tests:
+- `MergeInput`/`MergeReady` are exported, and there is no `LandingState` field (the pass selects only `pr_open`).
+- The hook has six methods: `PhaseGreen` and `AutopilotOn` return errors, `OpenDecisions` and `HeadSHA` are hooks, and it is `RecordMerge(phaseID, head)`. The phaserun method is `RecordAutoMerge`.
+- No provider change was needed: the judged head is the local run-branch tip, not `ChangeStatus.HeadSHA`. The work came out size M, not L.
+
+**Decisions not in the doc**
+- Only a status read in the same tick or click is judged; a `pr_status` stored by an earlier tick never triggers a merge — tools/swarmery/internal/repoprovider/landpoll/automerge.go:131
+- Candidates are limited to those fresh ids (`e.id IN …`) so the cap cannot crowd them out — tools/swarmery/internal/repoprovider/landpoll/automerge.go:152
+- The merge method is squash — tools/swarmery/internal/repoprovider/landpoll/automerge.go:250
+- An empty or unknown CI value refuses — tools/swarmery/internal/repoprovider/landpoll/automerge.go:93
+- A hook that errors skips the phase for that tick, logged once — tools/swarmery/internal/repoprovider/landpoll/automerge.go:211
+- Waiting reasons are logged once per phase and reason, not only refusals — tools/swarmery/internal/repoprovider/landpoll/automerge.go:229
+- The landing_error codes are `merge-conflict` / `merge-blocked` — tools/swarmery/internal/repoprovider/landpoll/automerge.go:116
+- Head-moved, draft, closed and auth refusals store nothing; they are only logged — tools/swarmery/internal/repoprovider/landpoll/automerge.go:276
+- If RecordMerge fails, the merge stands and the failure is logged, never retried — tools/swarmery/internal/repoprovider/landpoll/automerge.go:257
+- RefreshOne runs the pass and reads the PR again after a merge (the doc's Risks anticipated a refresh merging) — tools/swarmery/internal/repoprovider/landpoll/automerge.go:177
+- Green forces `Dispatched`, so a missing owed verdict counts as pending even on a phase worked by hand — tools/swarmery/internal/phaserun/automerge.go:99
+- An operator's accept-as-is (review), accepted inconclusive verify and TDD accept count as green, as in phasegate — tools/swarmery/internal/phaserun/automerge.go:109
+- RunLive answers true on a service without a slot registry — tools/swarmery/internal/phaserun/automerge.go:129
+- "Open decision" means status `undecided` only; a cheap `recommended` one does not hold the merge — tools/swarmery/internal/phaserun/automerge.go:142
+- The judged head is the local run-branch tip; a gone branch gives "" and no merge — tools/swarmery/internal/phaserun/automerge.go:169
+- The `(auto: merge)` line is written as `WriterLand`, so a merged plan's line goes to its record branch — tools/swarmery/internal/phaserun/automerge.go:206
+- The base orchestrate rule now reads "the operator merges it; on an autopilot plan the daemon does" — tools/swarmery/internal/planrun/prompt.go:270
+- The api refresh poller gets AutoMerge only when a live service exists — tools/swarmery/internal/api/phase_landing_refresh.go:75
+
+**Blocked calls**
+- The phase-guard hook refused Bash commands whose text named the store migrations glob (a read-only grep, then the heredoc that first carried this report). An earlier grep over that directory had already given the `phase_reviews.verdict` values, and this report was written with the Edit tool instead.
+
+**Delegation cost**
+- none
+
+**What would have made this cheaper**
+- A phase doc whose Files/Implementation sections named the seam the test-writer actually froze (exported `MergeInput`/`MergeReady`, the six-method hook) would have saved re-deriving the design from the tests.
