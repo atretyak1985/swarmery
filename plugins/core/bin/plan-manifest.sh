@@ -2,8 +2,8 @@
 # plan-manifest.sh <plan-dir>
 #
 # Emit a machine-readable execution manifest (JSON, stdout) for a plan produced by
-# @planner (phase-N-*.md); legacy step-NN-*.md plans (old task-planner output) are
-# still detected for read-compat.
+# the planner skill (phase-N-*.md); legacy step-NN-*.md plans (old task-planner
+# output) are still detected for read-compat.
 #
 # Resolution order:
 #   1. <plan-dir>/manifest.json exists  -> validate and print it (planner-emitted, authoritative).

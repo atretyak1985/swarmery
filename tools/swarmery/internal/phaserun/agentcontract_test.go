@@ -117,7 +117,7 @@ var agentContractSections = []agentContractSection{
 	{
 		file: "verification-agent.md", section: "Output",
 		start: "# Output", stop: "# How to use",
-		wantHash:   "20444a9bbb6c765511b8bd10dce2b8bb75c3ded2fa22d270383c125f0078cc2c",
+		wantHash:   "b758228c6fc2a32c2a6d90f214e932c08d23c8eed41888737bb281cb5cdd0643",
 		goLocation: "internal/verify/prompt.go (promptTemplate)",
 	},
 }

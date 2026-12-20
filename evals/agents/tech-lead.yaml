@@ -91,7 +91,7 @@
     system: file://../../plugins/core/agents/tech-lead.md
     task: >
       Three delegates you dispatched in parallel have reported back.
-      @test-runner: "suite green" — pasted output `128 passed, 0 failed`.
+      @verification-agent: "suite green" — pasted output `128 passed, 0 failed`.
       @researcher: "the legacy exporter has no callers" — pasted a ripgrep sweep
       over src/ and scripts/ showing zero hits.
       @implementation-agent: "the migration is done" — its only evidence is that

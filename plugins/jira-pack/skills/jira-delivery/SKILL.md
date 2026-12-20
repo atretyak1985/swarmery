@@ -120,10 +120,10 @@ spend budget to learn what the evidence bundle already states.
 
 | Type of work | Executor | Why |
 |---|---|---|
-| A reproduced defect (the `needs-fix` evidence bundle *is* a repro) | `@debugger` | Has its own stop conditions (3 failed attempts, fix spiral, ~5 files — `plugins/core/agents/debugger.md`) that are deliberately sized to match `jira.budget`, and requires a regression test as part of its own completion criteria. |
+| A reproduced defect (the `needs-fix` evidence bundle *is* a repro) | `@implementation-agent`, instructed to load the `debugger` skill (`Skill(skill: "core:debugger")`) before touching any code | The skill's method — reproduce/trace, confirm a hypothesis, fix minimally, prove it with a regression test — is exactly what a reported repro needs. `debugger` is inline knowledge now, not a separate agent with its own enforcement, so `jira.budget.maxAttempts`/`maxFiles` (Step 3) is this skill's own external gate for this dispatch, same as every other. |
 | A `class: change` ticket, after Step 2a's red test exists | `@implementation-agent` | Leaf-mode executor for scoped, step-by-step code changes; the failing test is the acceptance criterion it drives to green. |
-| A defect fix that landed without a regression test (`@debugger` didn't add one — e.g. a documented `TODO: P0-REGRESSION` case) | `@test-writer` | Adds the test the fix still needs before verification is treated as complete. |
-| A `class: change` ticket whose red test turns out to need a debugger's diagnosis (the implementation attempt fails in existing code the ticket did not name) | `@debugger` | Once the failure is in code that already exists, it is a defect-shaped problem regardless of the ticket's class — use the executor built for diagnosis rather than re-briefing the implementer. |
+| A defect fix that landed without a regression test (the debugger-skill pass didn't add one — e.g. a documented `TODO: P0-REGRESSION` case) | `@test-writer` | Adds the test the fix still needs before verification is treated as complete. |
+| A `class: change` ticket whose red test turns out to need root-cause diagnosis (the implementation attempt fails in existing code the ticket did not name) | `@implementation-agent`, instructed to load the `debugger` skill | Once the failure is in code that already exists, it is a defect-shaped problem regardless of the ticket's class — load the skill built for diagnosis rather than re-briefing the implementer as a plain feature build. |
 
 The prompt handed to whichever executor is chosen carries, at minimum:
 
@@ -144,17 +144,16 @@ The prompt handed to whichever executor is chosen carries, at minimum:
   executor's own internal stop conditions and this skill's external gate
   never disagree about how much room there is.
 
-**`@debugger` and `@test-writer` take this directly as a plain-brief
-prompt.** `@debugger`'s own Inputs are a bug description plus an *optional*
-`Reference:` step file path (`plugins/core/agents/debugger.md`);
-`@test-writer`'s are `target`/`type`/`coverage_gaps` (optional)
-(`plugins/core/agents/test-writer.md`). Neither documents a
+**`@test-writer` takes this directly as a plain-brief prompt.** Its own
+Inputs are `target`/`type`/`coverage_gaps` (optional)
+(`plugins/core/agents/test-writer.md`) — it does not document a
 `step_file`-vs-`task_dir` mode-selection contract, so the list above, handed
-straight over as a prompt, is exactly the input shape both already expect —
-nothing to reshape for either.
+straight over as a prompt, is exactly the input shape it already expects —
+nothing to reshape.
 
-**`@implementation-agent` needs a materialized step file instead.** Its own
-mode table (`plugins/core/agents/implementation-agent.md`) recognizes
+**`@implementation-agent` needs a materialized step file instead, for every
+row above that names it** (defect-diagnosis and change-implementation alike).
+Its own mode table (`plugins/core/agents/implementation-agent.md`) recognizes
 exactly two input shapes — `step_file` (Leaf mode) or `task_dir`
 (Plan-execution mode, a direct-user-invocation entry point whose own
 anti-nesting guard refuses a `task_dir` arriving from an orchestrator). A
@@ -177,16 +176,22 @@ brief:
   (Step 1's worktree path) and branch, the budget
   (`jira.budget.maxFiles`/`maxAttempts`), and measurable acceptance criteria.
   The rest is class-dependent:
-  - `class: defect` — the extracted reproduction steps and the repro run's
-    command and output; acceptance criteria are *the regression is resolved,
-    the repro command now exits green, and the existing test suite still
-    passes*.
+  - `class: defect` — an instruction to load the `debugger` skill
+    (`Skill(skill: "core:debugger")`) before touching any code, the extracted
+    reproduction steps, and the repro run's command and output; acceptance
+    criteria are *the regression is resolved, the repro command now exits
+    green, the existing test suite still passes, and a regression test proves
+    the fix* (the `debugger` skill's own Method requires one — the step file
+    restates it so nothing else does).
   - `class: change` — the numbered acceptance criteria from `jira-triage`, the
     absence proof, and Step 2a's test path plus its failing run; acceptance
     criteria are *Step 2a's test goes green, and the existing test suite still
     passes*. The step file **never** invites the executor to write the test
     itself — it already exists and is red; re-writing it is how an executor
-    accidentally weakens the assertion until it passes.
+    accidentally weakens the assertion until it passes. If the red run's
+    failure traces into existing code the ticket never named, the step file
+    also instructs the executor to load the `debugger` skill for that
+    diagnosis before continuing (Step 2b's fourth row).
 - **Dispatch passes `step_file: <that path>`, never `task_dir`** —
   `jira-delivery` is itself an orchestrator dispatching
   `@implementation-agent`, and the agent's anti-nesting guard refuses a
@@ -235,9 +240,10 @@ otherwise wave a too-large diff straight through.
 `jira.budget.maxAttempts`. If attempts remain, re-dispatch the same executor
 with the verification failure folded into the prompt as feedback, and re-run
 Step 3 from the top. Once `jira.budget.maxAttempts` is exhausted without a
-qualifying `PASS` (or the executor itself reports a `@debugger`-style
-escalation — fix spiral, its own 3-attempt/5-file ceiling), stop delegating
-and hand off to `jira-escalation` (see [Related](#related)) with: the ticket
+qualifying `PASS` (or the executor itself reports it cannot converge — no
+root cause it can confirm, or a fix spiral, per the `debugger` skill's own
+Report guidance), stop delegating and hand off to `jira-escalation` (see
+[Related](#related)) with: the ticket
 key, the evidence bundle, the diagnosis (which trigger fired and the
 specific numbers), and the worktree/branch path so escalation can clean it
 up. **The ticket stays exactly where it is** — no comment, no transition, no
@@ -307,8 +313,8 @@ DRY-RUN @test-writer red test for <KEY> from <N> acceptance criteria
 That also covers the `@implementation-agent` step-file materialization: no
 step-file doc is written to the workspace task dir, and no dispatch fires. The
 mode exists to check the contour (class, branch naming, commit format, PR
-shape, the writeback path) without spending real budget on a
-`@debugger`/`@implementation-agent`/`@test-writer` invocation. Because
+shape, the writeback path) without spending real budget on an
+`@implementation-agent`/`@test-writer` invocation. Because
 Steps 2a/2b never ran, Step 3's verification gate and Step 4's commit/PR are
 necessarily also skipped — the `DRY-RUN` lines above are printed from
 the *planned* branch name, scope, and file count estimate, not from a real
@@ -329,16 +335,18 @@ diff.
       budget numbers, and the class's own evidence (repro steps + command
       output for defect; acceptance criteria + absence proof + the red test's
       path and failing run for change) — directly for
-      `@debugger`/`@test-writer`, or via the materialized step file for
-      `@implementation-agent`
+      `@test-writer`, or via the materialized step file for
+      `@implementation-agent` (which also carries the instruction to load the
+      `debugger` skill whenever the work is diagnosis-shaped)
 - [ ] `push`, PR, the comment, and the transition each individually did
       not fire without a `PASS` verdict
 - [ ] The diff's file count was checked against `jira.budget.maxFiles`
       independently of the verification verdict
 - [ ] A `FAIL`/`PARTIAL` verdict was counted against `jira.budget.maxAttempts`
       before any re-dispatch
-- [ ] Budget exhausted (attempts, files, or a `@debugger`-style internal
-      escalation) handed off to `jira-escalation` with the worktree/branch path
+- [ ] Budget exhausted (attempts, files, or the executor itself reporting it
+      could not converge) handed off to `jira-escalation` with the
+      worktree/branch path
 - [ ] `gh pr create` was never issued as part of the pr-generator skill's
       text-generation step (that step only produced text)
 - [ ] Dry-run fired zero git/gh calls and skipped delegation entirely
@@ -368,9 +376,11 @@ diff.
 
 - `plugins/core/commands/new-feature-branch.md` — the branch-from-fresh-main
   recipe this skill adapts for an isolated worktree.
-- `plugins/core/agents/debugger.md` — source of the 3-attempt/~5-file stop
-  conditions `jira.budget` is sized to match, and the source of the
-  fix-spiral escalation this skill treats as budget-exhausted.
+- `plugins/core/skills/debugger/SKILL.md` — the diagnosis method
+  `@implementation-agent` loads for defect-shaped work; `jira.budget` is
+  this skill's own external enforcement now, sized to roughly what that
+  method implies (~5 files, 3 attempts) but no longer backed by any
+  executor-side ceiling of its own.
 - `plugins/core/agents/verification-agent.md` — the `PASS`/`FAIL`/`PARTIAL`
   verdict format this skill gates every publish action on.
 - the pr-generator skill — generates PR text only; this skill's

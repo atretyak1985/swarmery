@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: "EXECUTES an existing @planner plan -- parses the phase DAG, dispatches per-phase implement+review loops, preserving ASK gates. NOT for creating plans; NOT usable from inside a subagent."
+description: "EXECUTES an existing plan (written by the planner skill) -- parses the phase DAG, dispatches per-phase implement+review loops, preserving ASK gates. NOT for creating plans; NOT usable from inside a subagent."
 version: "1.7.0"
 owner: "swarmery-core"
 docs:
@@ -181,7 +181,7 @@ session resumes without redoing finished work.
 - A previous run stopped partway and should resume from the ledger.
 - The plan needs worktree isolation so implementers cannot collide.
 
-Not for: writing the plan (`@planner`); running inside a subagent; or a flat
+Not for: writing the plan (the `planner` skill); running inside a subagent; or a flat
 sequential step list, which goes whole to `@implementation-agent` in its
 plan-execution mode.
 
@@ -206,6 +206,6 @@ phase doc, reports under `reports/`, a `SUMMARY.md`, and cleaned-up worktrees.
 
 ## Related
 
-- `@planner` — produces the plan this skill consumes.
+- the `planner` skill — produces the plan this skill consumes.
 - `@implementation-agent` — for a simple sequential step list.
 - `@verification-agent` — dispatched automatically for quality-gate phases.

@@ -89,7 +89,7 @@ Use when any Phase 5 agent returns FAIL and retry count < 2.
 **If attempt 2 fails**: Tech Lead fills `escalation-report-template.md`
 
 ## Next Action
-→ Tech Lead: re-dispatch @implementation-agent + @debugger with issue list above
+→ Tech Lead: re-dispatch @implementation-agent (with the `debugger` skill loaded) with issue list above
 ```
 
 ---

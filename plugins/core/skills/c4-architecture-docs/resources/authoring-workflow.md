@@ -35,7 +35,7 @@ rules in `notation-and-review-checklist.md`; Mermaid syntax + gotchas in
 | Issue / epic scope | Yes | The big issue to document (issue-tracker id, MR, or prose). Sets which containers are touched |
 | Affected repos | Yes | Which of the project's repos (`.claude/project.json` → `repos`) the change spans |
 | Task dir / slug | No | Existing `working/YYYY/MM/DD/{slug}/`; created if absent |
-| Promotion target | No | The project's architecture docs directory by default (matches `@architect`'s `{component}-design.md` output path) if the doc is durable + cross-team; another project docs area only for a topic-specific doc (ASK-gated if it touches a contract) |
+| Promotion target | No | The project's architecture docs directory by default (matches the `architect` skill's `{component}-design.md` output path) if the doc is durable + cross-team; another project docs area only for a topic-specific doc (ASK-gated if it touches a contract) |
 
 ## Outputs
 
@@ -87,7 +87,7 @@ summary within the project's compression conventions.
 7. **Record decisions as ADR(s).** For each boundary or technology choice the diagrams embody, write an ADR from the ADR template (`.claude/templates/adr-template.md`, falling back to core's `templates/adr-template.md`) into `reports/adr-NNN-<slug>.md` and link it from the doc's Decisions section.
    Checkpoint: every non-obvious structural decision has a linked ADR.
 
-8. **File per workspace rules.** Ensure the task `README.md` card exists and write `SUMMARY.md` at completion. Never leave loose `*.md` at the workspace root — `protect-sensitive-files.sh` blocks it. Promote a settled copy to the project's architecture docs directory (the default, aligned with `@architect`'s `{component}-design.md` output path) **only** when durable + cross-team; use another project docs area only for a topic-specific doc, and if the promotion touches a contract, ASK first (the project's ASK policy).
+8. **File per workspace rules.** Ensure the task `README.md` card exists and write `SUMMARY.md` at completion. Never leave loose `*.md` at the workspace root — `protect-sensitive-files.sh` blocks it. Promote a settled copy to the project's architecture docs directory (the default, aligned with the `architect` skill's `{component}-design.md` output path) **only** when durable + cross-team; use another project docs area only for a topic-specific doc, and if the promotion touches a contract, ASK first (the project's ASK policy).
    Checkpoint: task-dir artifacts complete; promotion (if any) is deliberate and, when contract-touching, approved.
 
 ## Quick reference
@@ -134,7 +134,7 @@ summary within the project's compression conventions.
 
 ## Escalation
 
-- **Scope spans >1 repo with a contract change** — surface merge order and delegate coordination back to `@architect` / the orchestrator; a contract edit is an ASK (the project's ASK policy).
+- **Scope spans >1 repo with a contract change** — surface merge order and delegate coordination back to the `architect` skill / the orchestrator; a contract edit is an ASK (the project's ASK policy).
 - **A diagram needs a level/type C4 doesn't provide** (state machine, ERD, business process) — supplement with the right diagram type; don't force it into a C4 view.
 - **Auto-layout sprawls or overlaps** — fall back to a plain `flowchart` with C4 styling conventions (mapping table in `mermaid-c4-syntax.md`).
 
@@ -167,7 +167,7 @@ summary within the project's compression conventions.
 - **browser-verification** — the render + screenshot + visual-inspection mechanics for step 6.
 - **summary-templates** — format the completion `SUMMARY.md` / work summary (user-invoked).
 - **html-reporting** — wrap a multi-section narrative architecture report in the canonical shell.
-- **`@architect` agent** — primary caller; this skill supplies the C4 grammar for its design step.
+- **`architect` skill** — primary caller; this skill supplies the C4 grammar for its design step.
 - A project's own **Mermaid viewer skill** (if it ships one) renders the `.mmd` this skill authors into interactive HTML (step 6).
 
 ## File layout

@@ -84,5 +84,5 @@ It finds the TTL constant, traces its readers (auth middleware, refresh endpoint
 ## Related
 
 - `@core:code-reviewer` — judgment over a diff rather than a question.
-- `@core:planner` — turn findings into a phased plan.
-- `@core:architect` — design a change rather than measure one.
+- the `planner` skill — turn findings into a phased plan.
+- the `architect` skill — design a change rather than measure one.

@@ -162,8 +162,8 @@ neither is asserted from reading the ticket.
 **Budget-bounded retries.** If the *setup* step (or `jira.repro.test` itself)
 fails to even execute — missing environment, a dependency that isn't
 installed, an unknown service — retry up to `jira.budget.maxAttempts` times
-(the same ceiling `jira-config` defaults to 3, matched to
-`plugins/core/agents/debugger.md`'s own stop condition). This retry budget is
+(the same ceiling `jira-config` defaults to 3, sized around the `debugger`
+skill's diagnosis method). This retry budget is
 for **transient/environment** failures only, not for iterating on a fix — this
 skill never edits code. Exhausting the budget without a single successful
 execution is itself the signal for the `needs-info` verdict below, not a
@@ -307,8 +307,8 @@ and `<jira-base-url>`-style hosts — no real ticket key, hostname, or team name
   actually run.
 - `plugins/jira-pack/skills/jira-writeback/SKILL.md` — consumes this skill's
   verdict + evidence bundle and owns every Jira write.
-- `plugins/core/agents/debugger.md` — source of the `jira.budget.maxAttempts`
-  default this skill's retry ceiling matches.
+- `plugins/core/skills/debugger/SKILL.md` — the diagnosis method
+  `jira.budget.maxAttempts`'s default is sized around.
 
 # How to use
 

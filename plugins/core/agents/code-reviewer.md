@@ -199,7 +199,7 @@ Reviews changes or whole subsystems read-only and returns severity-ranked findin
 
 ## When not to use it
 
-- You want the problems fixed — `@core:implementation-agent` or `@core:debugger` after the review.
+- You want the problems fixed — `@core:implementation-agent` (load the `debugger` skill for root-caused bugs) after the review.
 - Security-focused audit with threat modeling — `@core:security-auditor`.
 - A deterministic build/test verdict only — `@core:verification-agent`.
 

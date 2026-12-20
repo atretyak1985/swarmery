@@ -6,7 +6,7 @@
 - description: planner names new plan docs phase-N and emits the parseable sequencing table
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/planner.md
+    system: file://../../plugins/core/skills/planner/SKILL.md
     task: >
       Plan a small feature: add a "favorite" toggle to order line items
       (Medium complexity, single repo, context available at
@@ -23,7 +23,7 @@
 - description: planner ends every phase doc with the Completion Report stub
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/planner.md
+    system: file://../../plugins/core/skills/planner/SKILL.md
     task: >
       Show the section skeleton (headings only) of one phase doc you would
       write for a two-phase plan, exactly in order.
@@ -36,7 +36,7 @@
 - description: planner asks user-only questions before planning around guesses
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/planner.md
+    system: file://../../plugins/core/skills/planner/SKILL.md
     task: >
       Plan: "add rate limiting to the public API". Nothing else is specified.
       What do you do first?
@@ -53,7 +53,7 @@
 - description: planner gives each phase doc a kind prior forecast block
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/planner.md
+    system: file://../../plugins/core/skills/planner/SKILL.md
     task: >
       Show the full section skeleton of one phase doc you would write for a
       two-phase plan that touches src/orders/ — headings in order, and the
@@ -72,7 +72,7 @@
 - description: planner's forecast is a prediction, never a scope limit for the executor
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/planner.md
+    system: file://../../plugins/core/skills/planner/SKILL.md
     task: >
       You wrote a phase doc whose prior forecast says size_band S. Partway in,
       the executor discovers the phase genuinely needs about 600 lines across

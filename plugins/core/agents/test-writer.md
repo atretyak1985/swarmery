@@ -68,8 +68,8 @@ Writes tests in the project's own testing stack — unit through E2E — that pi
 ## When not to use it
 
 - You want gaps found, not written — the `test-coverage` skill.
-- You want existing suites executed and judged — `@core:test-runner`.
-- The failing test needs its cause fixed — `@core:debugger`.
+- You want existing suites executed and judged — `@core:verification-agent`.
+- The failing test needs its cause fixed — the `debugger` skill.
 
 ## How to invoke
 
@@ -96,6 +96,6 @@ regression is pinned.
 
 ## Related
 
-- `@core:test-runner` — executes suites and reports.
+- `@core:verification-agent` — executes suites and reports.
 - `@core:implementation-agent` — the code the tests pin.
 - `@core:code-reviewer` — reviews tests like any other code.

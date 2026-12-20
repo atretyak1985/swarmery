@@ -7,44 +7,58 @@ an independent review, and closes with a summary in your workspace. This is what
 control plane's session **Timeline** is showing you: delegations, review verdicts, and
 the tool calls each delegate makes.
 
-Since core 3.0 the fleet is **13 judgment-style agents** (down from 42 rule-machines);
-each agent's role is a page, not a rulebook, and the "how" lives in progressively
-disclosed skills. The old→new mapping is in `plugins/core/AGENTS.md`.
+Since core 4.0 the fleet is **7 judgment-style agents** (down from 42
+rule-machines, then 13 at core 3.0); each agent's role is a page, not a
+rulebook, and the "how" lives in progressively disclosed skills. Six former
+generalists — planning, design, UI work, debugging, system diagnosis, and
+test execution — are now skills, pulled in on demand instead of standing
+agents. The old→new mapping is in `plugins/core/AGENTS.md`.
 
 ## Routing by size (judgment, not ceremony)
 
 | Task shape | Route |
 |---|---|
-| **Bug** | `@debugger` root-causes BEFORE anyone plans a fix |
+| **Bug** | `@implementation-agent` with the `debugger` skill loaded root-causes BEFORE anyone plans a fix |
 | **Small** — single file, well understood | `@implementation-agent` with one focused brief |
-| **Medium** — a few files, needs sequencing | `@planner` writes a short plan → 2–3 executors run it |
-| **Large** — multi-repo, schema changes | `@architect` designs first; native dynamic-workflow orchestration for codebase-wide fan-out |
+| **Medium** — a few files, needs sequencing | the `planner` skill (forked) writes a short plan → 2–3 executors run it |
+| **Large** — multi-repo, schema changes | the `architect` skill (forked) designs first; native dynamic-workflow orchestration for codebase-wide fan-out |
 
 Every route ends the same way: an independent read-only **`@code-reviewer`** pass over
 the diff before commit (plus `@security-auditor` when the change touches auth, input
 handling, secrets, or infra), then closing artifacts via the `session-closeout` skill.
 
-## The fleet (13)
+## The fleet (7)
 
 | Agent | Class | What it does |
 |---|---|---|
 | `@tech-lead` | orchestrator | routes, delegates, gates, closes |
-| `@planner` | planning | workspace plans: phase docs, criteria, executor prompts |
-| `@architect` | design | system/API/data design, migration safety, rollout |
 | `@researcher` | read-only | tech evaluation, impact analysis, context synthesis |
 | `@implementation-agent` | executor | code execution (leaf) or plan-execution orchestration |
-| `@ui-developer` | executor | frontend with type/token/a11y/state gates |
-| `@debugger` | executor | root cause first, minimal proven fix |
 | `@test-writer` | executor | behavior-pinning tests |
-| `@test-runner` | read-only | run suites, report faithfully |
 | `@code-reviewer` | read-only | multi-lens review, `VERDICT:` line |
 | `@security-auditor` | read-only | OWASP + STRIDE with attack paths |
 | `@verification-agent` | read-only | deterministic checks (build/type/lint/test) |
-| `@system-improver` | meta | evidence-cited diagnosis of the whole system |
 
 Read-only agents carry `tools:` allowlists without Edit/Write. Verdict-emitting agents
 end with the machine grammar `VERDICT: PASS | FAIL | INCONCLUSIVE` — the same line the
 control plane's verify engine parses.
+
+## The six skills that used to be agents
+
+| Skill | Mode | What it does |
+|---|---|---|
+| `planner` | forked (`context: fork`) | workspace plans: phase docs, criteria, executor prompts |
+| `architect` | forked (`context: fork`) | system/API/data design, migration safety, rollout |
+| `system-improver` | forked (`context: fork`) | evidence-cited diagnosis of the whole system from a retro digest |
+| `debugger` | inline | root cause first, minimal proven fix — loaded by whoever is already editing the code |
+| `ui-developer` | inline | frontend with type/token/a11y/state gates — loaded by whoever is already building the UI |
+| `testing` (absorbed `test-runner`) | inline | run suites, report faithfully, `VERDICT:` line |
+
+A fork-mode skill (`context: fork`) runs in an isolated subagent context
+automatically, so its exploration and drafts never clutter the caller's
+conversation — the same isolation an agent dispatch gave, without a standing
+agent definition. An inline skill loads into the session already doing the
+work instead.
 
 ## Model tiers (the cost ladder)
 

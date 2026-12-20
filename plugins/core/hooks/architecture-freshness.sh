@@ -68,7 +68,10 @@ session_id=$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null)
 # `researcher`), because the same agent is spawned under both spellings.
 # Pre-consolidation names (context-gatherer, tech-researcher, code-auditor,
 # downstream-analyzer, architecture-designer, silent-failure-hunter) stay in the
-# list so transcripts from legacy sessions still classify correctly.
+# list so transcripts from legacy sessions still classify correctly. `architect`
+# is core 3.x's retired agent name (core 4.0 moved it to a `context: fork`
+# skill, which spawns as `general-purpose` — already covered above); it stays
+# here too, for the same legacy-transcript reason.
 is_research_agent() {
   case "${1##*:}" in
     general-purpose|general|explore|Explore|\

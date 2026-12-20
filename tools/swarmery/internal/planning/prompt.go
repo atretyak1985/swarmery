@@ -53,7 +53,7 @@ const blastRadiusStep = `Before writing a phase doc's ` + "`## Risks`" + ` secti
 // README ones. Concatenated into promptTemplate they render the one-shot prompt
 // byte for byte (the recorded golden, goldenPlanPrompt).
 const (
-	sizingRule   = "Stop asking questions. Plan with the @planner approach (core's consolidated planning agent): size the phase count to the scope — 1-3 phases for < ~1 week of work, a fuller multi-phase DAG for larger efforts."
+	sizingRule   = "Stop asking questions. Plan with the core planner skill's approach: size the phase count to the scope — 1-3 phases for < ~1 week of work, a fuller multi-phase DAG for larger efforts."
 	locationRule = `Write the plan to the PRIVATE WORKSPACE, never into a code repo. The task dir MUST match this exact shape — the dashboard's epic scanner walks ONLY workspace/{working,archive}/<YYYY>/<MM>/<DD>/<slug>/, so a plan saved anywhere else silently never appears on the Plans page:
   {{.WorkspaceRoot}}/<project>/workspace/working/<YYYY>/<MM>/<DD>/<slug>/plan/README.md
   where the root above is the one THIS daemon scans — use it verbatim, never a path you inferred from documentation or $HOME — <project> is the workspace dir for this repo (list the root to confirm which one), <YYYY>/<MM>/<DD> is today's date as three separate directories, and <slug> is a lowercase kebab slug WITHOUT a date prefix. NEVER save under workspace/plans/ — that tree is frozen history, even if the directory exists on disk.`

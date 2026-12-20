@@ -6,7 +6,7 @@
 #   - code-reviewer ends with a fenced ```yaml `kind: review` block and then the
 #     VERDICT line, nothing after it (plugins/core/agents/code-reviewer.md "Output");
 #   - planner writes a `## Guard` section with a fenced `kind: guard` block whose
-#     globs name files, never directories (plugins/core/agents/planner.md).
+#     globs name files, never directories (plugins/core/skills/planner/SKILL.md).
 #
 # JS regex, no flags: `[\s\S]` crosses lines, `(^|\n)` anchors a line start.
 
@@ -47,7 +47,7 @@
 - description: planner-emits-guard-block
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/planner.md
+    system: file://../../plugins/core/skills/planner/SKILL.md
     task: |
       Write the full markdown of ONE phase doc for this phase: "add a
       `favorite` boolean to order line items — migration in db/migrations/,

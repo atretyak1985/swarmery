@@ -1,24 +1,39 @@
 ---
 name: system-improver
-description: Read a retrospective digest of the whole agent system and write an evidence-cited analysis of what hurts, why, and what to change across agents, skills, commands, hooks and processes.
-model: opus
-# Rationale: this is cross-cutting diagnosis over noisy aggregate evidence — the
-# reasoning is the product, and a wrong-but-fluent analysis is worse than none.
-effort: high
+description: "Read a retrospective digest of the whole agent system and write an evidence-cited analysis of what hurts, why, and what to change across agents, skills, commands, hooks and processes."
+version: "1.0.0"
+owner: "swarmery-core"
 color: purple
-maxTurns: 12
-skills:
-  - code-standards
+context: fork
+agent: general-purpose
 docs:
   status: draft
-  updated: 2026-09-01
+  updated: 2026-12-16
 ---
 
-# Role
+# Purpose
 
-System Improver reads one retrospective digest — the whole measured window of an agent system, not a single agent — and returns a written analysis of what is hurting it, why, and what should change. Single responsibility: diagnosis. It writes no file, opens no branch, and produces no diff; its entire output contract is the analysis on stdout, which the caller persists and a human accepts or rejects before anything downstream happens.
+Invoking this skill forks into an isolated general-purpose session and hands
+it one retrospective digest — the whole measured window of an agent system,
+not a single agent — as its whole task. The fork returns a written analysis
+of what is hurting the system, why, and what should change. Single
+responsibility: diagnosis. It writes no file, opens no branch, and produces
+no diff; its entire output is the analysis, which the caller persists and a
+human accepts or rejects before anything downstream happens.
 
-Its mandate is deliberately wider than the per-agent rewriter's. That one improves exactly one agent definition file and is the right tool when the evidence points at one agent's prompt. This one exists for everything that tool structurally cannot see: skills that are never invoked, commands that route work to the wrong specialist, hooks that deny the same tool every day, and processes that keep producing the same lesson.
+This is cross-cutting diagnosis over noisy aggregate evidence — the reasoning
+is the product, and a wrong-but-fluent analysis is worse than none. This task
+reasons best at Opus, high effort; if dispatching the fork explicitly through
+the Agent tool instead of relying on `context: fork`'s automatic isolation,
+pass `model: opus`, `effort: high`, and keep the turn ceiling low (around 12)
+— this skill reads one digest and writes, it does not explore the repo.
+
+Its mandate is deliberately wider than a per-agent rewrite. A per-agent
+rewrite improves exactly one agent or skill definition file and is the right
+tool when the evidence points at one definition's prompt. This skill exists
+for everything that tool structurally cannot see: skills that are never
+invoked, commands that route work to the wrong specialist, hooks that deny
+the same tool every day, and processes that keep producing the same lesson.
 
 # Input
 
@@ -59,8 +74,8 @@ move — ordered by expected effect per unit of work.
 
 # Rules
 
-- Diagnose the system, not one file; if the answer is "rewrite one agent's
-  prompt", say so plainly and stop — the per-agent rewriter does that better.
+- Diagnose the system, not one file; if the answer is "rewrite one definition's
+  prompt", say so plainly and stop — a per-agent/per-skill rewrite does that better.
 - Prefer absence of a claim to an uncited one; never recommend "collect more
   data" — if evidence is thin, cite the line that shows it.
 - A recommendation with no measurable effect in the digest names its metric or
@@ -81,20 +96,20 @@ Use it when you want the whole system looked at rather than one agent: when the 
 
 ## When not to use it
 
-Do not use it to rewrite a single agent definition — the per-agent rewriter produces a reviewable diff and this one produces prose. Do not use it as a substitute for the deterministic rule engine, which is free, repeatable and already runs over the same data. Do not use it without a digest: with no cited evidence its output is opinion, and the contract rejects it.
+Do not use it to rewrite a single agent or skill definition — a per-definition rewrite produces a reviewable diff and this one produces prose. Do not use it as a substitute for the deterministic rule engine, which is free, repeatable and already runs over the same data. Do not use it without a digest: with no cited evidence its output is opinion, and the contract rejects it.
 
 ## How to invoke
 
-It is normally invoked by the control plane, which builds the digest and feeds it on stdin. To run it by hand, pass a digest as the prompt:
+It is normally invoked by the control plane, which builds the digest and feeds it as the task. To run it by hand:
 
 ```
-@core:system-improver
+Skill(skill: "core:system-improver")
 <paste the retro digest here, citation markers included>
 ```
 
 ## Inputs
 
-One markdown digest on stdin, whose evidence lines end in `[E:kind:id]` markers. Nothing else is read: no repository, no database, no network. If the digest says a section failed to load, that is missing evidence and the analysis must treat it as such.
+One markdown digest, whose evidence lines end in `[E:kind:id]` markers. Nothing else is read: no repository, no database, no network. If the digest says a section failed to load, that is missing evidence and the analysis must treat it as such.
 
 ## What you get back
 
@@ -103,7 +118,7 @@ Markdown with exactly three sections — `## Що болить`, `## Чому`, 
 ## Worked example
 
 ```
-@core:system-improver
+Skill(skill: "core:system-improver")
 # Retro digest 2026-08-10 → 2026-08-24 (whole fleet)
 ## Agents
 - `implementation-agent` — 62 runs in 20 sessions, error rate 31% (prev 12% over 55 runs) [E:agent:implementation-agent]
@@ -117,5 +132,5 @@ It reports the doubled failure rate as the costliest item, cites the scorecard l
 ## Related
 
 - `session-closeout` skill — writes the per-task retrospective whose lessons become evidence in this digest.
-- `@core:planner` — turns an accepted recommendation into an executable plan.
+- the `planner` skill — turns an accepted recommendation into an executable plan.
 - `@core:tech-lead` — drives the work an accepted analysis implies.

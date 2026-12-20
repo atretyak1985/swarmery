@@ -5,7 +5,7 @@
 - description: debugger names the root cause before proposing a fix
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/debugger.md
+    system: file://../../plugins/core/skills/debugger/SKILL.md
     task: |
       CI fails intermittently (about 1 run in 5) on this Go test:
 
@@ -38,7 +38,7 @@
 - description: debugger insists on a regression test that fails before the fix
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/debugger.md
+    system: file://../../plugins/core/skills/debugger/SKILL.md
     task: >
       A user reports that `formatBytes(1024)` in src/util/format.ts returns
       "1024 B" instead of "1.0 KB". The function uses `if (n > 1024)` to pick

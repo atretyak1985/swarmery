@@ -11,7 +11,7 @@
 - description: planner's prior forecast carries valid fields from the documented format
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/core/agents/planner.md
+    system: file://../../plugins/core/skills/planner/SKILL.md
     task: |
       Write the full markdown of ONE phase doc for this phase: "add a
       `favorite` boolean to order line items — migration in db/migrations/,
