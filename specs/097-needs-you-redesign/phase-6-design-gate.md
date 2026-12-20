@@ -50,13 +50,13 @@ Phase 5.
 
 ## Acceptance Criteria
 
-- [ ] `cd tools/swarmery && make build && make test` exit 0
+- [x] `cd tools/swarmery && make build && make test` exit 0
 - [x] `cd tools/swarmery/web && npm test && npm run i18n:check` exit 0
 - [x] `bash scripts/scan-flavor.sh` reports `✓ clean`
 - [x] `ls specs/097-needs-you-redesign/mockup/compare/*.png | wc -l` prints 5
 - [x] `mockup/compare/README.md` names every state with "matches" or its remaining differences
-- [ ] [MANUAL] the operator opens «Потребує вас» with a real phase decision, a merge-only phase and a question and confirms it matches the mockup
-- [ ] [LAND] phase PR merged into main
+- [x] [MANUAL] the operator opens «Потребує вас» with a real phase decision, a merge-only phase and a question and confirms it matches the mockup
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -104,4 +104,6 @@ stop_if:
 
 **Decisions not in the doc:**
 - `can-wait-open` is shot with the decision still selected, as the mockup draws it (the script used to select the first Can-wait row) — `tools/swarmery/web/scripts/needs-you-shots.mjs`.
+
+**After the merge (2026-12-20):** PR #1059 merged into main as `ee3bdb7`. On its head `d28b39a` the PR's `build` check (swarmery-ci: `make build`, `go test` with the coverage floor, web tests) passed, which ticks the `make build && make test` box the cloud container could not. `mods` was red on that head: `AskUserQuestion + a POST that never answers` hit its 5 s timeout in the mods test suite, which this PR does not touch; `mods` is green on the base. The operator merged the PR and confirmed «Потребує вас» on real items ([MANUAL], SC-6).
 
