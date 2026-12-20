@@ -403,6 +403,19 @@ func GetTaskDecision(q Querier, taskID int64, decisionID string) (Decision, erro
 		WHERE workspace_task_id = ? AND decision_id = ?`, taskID, decisionID).Scan)
 }
 
+// UpdateDecisionQuestion rewrites the question of an undecided decision. It
+// reports false when the row was no longer undecided: an answered decision's
+// question is what its D-n line recorded, and stays.
+func UpdateDecisionQuestion(q Querier, id int64, question string) (bool, error) {
+	res, err := q.Exec(`UPDATE phase_decisions SET question = ? WHERE id = ? AND status = ?`,
+		question, id, DecisionUndecided)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
 // DecideDecision stamps an undecided decision decided with answer. It reports
 // false when the row was no longer undecided (someone answered first).
 func DecideDecision(q Querier, id int64, answer, now string) (bool, error) {
