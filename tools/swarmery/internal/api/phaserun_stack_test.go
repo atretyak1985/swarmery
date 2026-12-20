@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 )
 
@@ -380,5 +381,85 @@ func mustExecStack(t *testing.T, db *sql.DB, q string, args ...any) {
 	t.Helper()
 	if _, err := db.Exec(q, args...); err != nil {
 		t.Fatalf("exec %s: %v", q, err)
+	}
+}
+
+// TestRunPhaseStaleWorktree (SC-1): the cannot-stack refusal of a warm-reused
+// leftover worktree carries the leftover's facts as a `worktree` object, beside
+// the unchanged code and message.
+func TestRunPhaseStaleWorktree(t *testing.T) {
+	srv, db, taskID, _ := epicFixture(t)
+	p1, p2 := fixturePhaseIDs(t, db, taskID)
+	repo, git := stackGitRepo(t)
+	const depBranch = "swarm/phase-9005"
+	git("checkout", "-q", "-b", depBranch, "main")
+	stackCommit(t, repo, git, "dependency work")
+	git("checkout", "-q", "main")
+	depTip := strings.TrimSpace(git("rev-parse", depBranch))
+	mustExecStack(t, db, `UPDATE projects SET path=? WHERE id=1`, repo)
+	mustExecStack(t, db, `UPDATE epic_phases SET checkboxes_done=2, run_state='done', run_branch=? WHERE id=?`, depBranch, p1)
+
+	mgr := &worktree.Manager{Git: worktree.ExecGit{}, Root: t.TempDir()}
+	runner := &phaseStubRunner{}
+	svc := attachPhaseRunWt(t, db, runner, true, mgr)
+	svc.Git = worktree.ExecGit{}
+
+	// A crashed run of phase 2: its worktree cut from the dependency tip as it was,
+	// with uncommitted work in it; the dependency has moved on by one commit since.
+	leftover, err := mgr.AcquireAt(repo, "p", runcore.PhaseTaskName(p2), depTip)
+	if err != nil {
+		t.Fatalf("set up the leftover worktree: %v", err)
+	}
+	mustExecStack(t, db, `UPDATE epic_phases SET run_state='failed', run_error='daemon restart', run_branch=?, run_start_point=? WHERE id=?`,
+		leftover.Branch, leftover.StartPoint, p2)
+	if err := os.WriteFile(filepath.Join(leftover.Path, "wip.txt"), []byte("wip\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("checkout", "-q", depBranch)
+	stackCommit(t, repo, git, "a fix on the dependency")
+	git("checkout", "-q", "main")
+	newTip := strings.TrimSpace(git("rev-parse", depBranch))
+
+	resp := postPhase(t, phaseRunURL(srv, taskID, p2))
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", resp.StatusCode)
+	}
+	var body struct {
+		Code     string                     `json:"code"`
+		Message  string                     `json:"message"`
+		Worktree map[string]json.RawMessage `json:"worktree"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "cannot-stack" {
+		t.Errorf("code = %q, want cannot-stack", body.Code)
+	}
+	if body.Message == "" {
+		t.Error("message is empty")
+	}
+	if len(body.Worktree) != 7 {
+		t.Errorf("worktree = %v, want exactly 7 fields", body.Worktree)
+	}
+	want := map[string]any{
+		"path": leftover.Path, "branch": leftover.Branch, "stackedOn": depBranch,
+		"forkPoint": depTip, "missingTip": newTip, "commitsAhead": float64(0), "dirtyFiles": float64(1),
+	}
+	for k, v := range want {
+		raw, ok := body.Worktree[k]
+		if !ok {
+			t.Errorf("worktree lacks %q", k)
+			continue
+		}
+		var got any
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got != v {
+			t.Errorf("worktree.%s = %v, want %v", k, got, v)
+		}
+	}
+	if n := len(runner.dispatchedSpecs()); n != 0 {
+		t.Errorf("dispatched %d run(s), want 0", n)
 	}
 }

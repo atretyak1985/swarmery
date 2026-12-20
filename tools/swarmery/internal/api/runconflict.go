@@ -478,11 +478,21 @@ const (
 // "message": …} — the shape codeDepsUnmerged uses, so the three refusals base
 // resolution can end in read alike on the wire and the client shows `message`.
 func writeStackRefusal(w http.ResponseWriter, code, message string) {
-	writeJSONStatus(w, http.StatusConflict, map[string]any{
-		"error":   code,
-		"code":    code,
-		"message": message,
-	})
+	writeStackRefusalFields(w, code, message, nil)
+}
+
+// writeStackRefusalFields is writeStackRefusal plus a case's structured data —
+// cannot-stack's `worktree` object when a leftover worktree is what refused the
+// run. `error`, `code` and `message` are written last so no extra key shadows them.
+func writeStackRefusalFields(w http.ResponseWriter, code, message string, extra map[string]any) {
+	body := make(map[string]any, len(extra)+3)
+	for k, v := range extra {
+		body[k] = v
+	}
+	body["error"] = code
+	body["code"] = code
+	body["message"] = message
+	writeJSONStatus(w, http.StatusConflict, body)
 }
 
 // writeConflict replies 409 {"error": msg, "code": code}.

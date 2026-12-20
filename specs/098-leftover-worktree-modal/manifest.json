@@ -1,0 +1,48 @@
+{
+  "task": "leftover-worktree-modal",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-stale-worktree-facts.md",
+      "title": "The refusal and the diagnosis carry the leftover worktree's facts",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-resolve-endpoint.md",
+      "title": "The daemon resolves a leftover worktree: continue or discard",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-stale-worktree-modal.md",
+      "title": "The modal: what blocks the run and the two actions",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1,
+        2
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    }
+  ]
+}

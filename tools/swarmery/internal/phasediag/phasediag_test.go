@@ -1411,3 +1411,106 @@ func TestDiagnoseOwnBranchExcludesRecordedStartPoint(t *testing.T) {
 		t.Fatalf("commitsAhead = %d, want the base-only 3", b.CommitsAhead)
 	}
 }
+
+// ── worktree-stale (plan 098 phase 1) ──
+
+// staleStub answers the stale-worktree question for exactly one phase.
+type staleStub struct {
+	phaseID int64
+	facts   *StaleWorktree
+	calls   int
+}
+
+func (s *staleStub) StaleWorktreeOf(phaseID int64) *StaleWorktree {
+	s.calls++
+	if phaseID == s.phaseID {
+		return s.facts
+	}
+	return nil
+}
+
+// SC-1: a leftover worktree that lacks the commit its next run starts on is not
+// "retrying continues it" — the next run is refused. It is its own kind, carrying
+// the same worktree object the 409 does.
+func TestWorktreeStale(t *testing.T) {
+	missing := "c0ffee1234567890c0ffee1234567890c0ffee12"
+	setup := func(t *testing.T) (*fx, int64, *stubGit, *ownStub) {
+		f := newFixture(t)
+		id := f.addPhase(t, 1, "Phase 1", "[]", 4, 1)
+		branch := branchName(id)
+		git := newGit("dev").branchExists("dev", branch, 1, "wip: a")
+		own := &ownStub{branch: branch, path: "/wts/p/phase-" + fmt.Sprint(id)}
+		return f, id, git, own
+	}
+
+	t.Run("stale leftover", func(t *testing.T) {
+		f, id, git, own := setup(t)
+		facts := &StaleWorktree{
+			Path: own.path, Branch: branchName(id), StackedOn: "main",
+			ForkPoint: "aaaa1234567890aaaa1234567890aaaa12345678", MissingTip: missing,
+			CommitsAhead: 1, DirtyFiles: 8,
+		}
+		stale := &staleStub{phaseID: id, facts: facts}
+		d, err := DiagnoseWith(f.db, git, own, stale, id)
+		if err != nil {
+			t.Fatalf("Diagnose: %v", err)
+		}
+		var nStale, nOwn int
+		for _, b := range d.Blockers {
+			switch b.Kind {
+			case KindWorktreeStale:
+				nStale++
+			case KindOwnWorktree:
+				nOwn++
+			}
+		}
+		if nStale != 1 || nOwn != 0 {
+			t.Fatalf("worktree-stale=%d own-worktree=%d, want 1 and 0 (kinds %v)", nStale, nOwn, kinds(d.Blockers))
+		}
+		b := blockerOf(t, d, KindWorktreeStale)
+		want := "A previous run's worktree is checked out on " + branchName(id) +
+			" but lacks c0ffee1; the next run is refused until it is merged in or removed"
+		if b.Summary != want {
+			t.Errorf("summary = %q, want %q", b.Summary, want)
+		}
+		if b.Worktree == nil || *b.Worktree != *facts {
+			t.Errorf("worktree = %+v, want %+v", b.Worktree, facts)
+		}
+		raw, err := json.Marshal(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{`"worktree":{`, `"path":`, `"branch":`, `"stackedOn":`, `"forkPoint":`, `"missingTip":"` + missing + `"`, `"commitsAhead":1`, `"dirtyFiles":8`} {
+			if !strings.Contains(string(raw), key) {
+				t.Errorf("blocker JSON %s lacks %s", raw, key)
+			}
+		}
+	})
+
+	t.Run("leftover contains the start commit", func(t *testing.T) {
+		f, id, git, own := setup(t)
+		stale := &staleStub{phaseID: id} // answers nil: not stale
+		d, err := DiagnoseWith(f.db, git, own, stale, id)
+		if err != nil {
+			t.Fatalf("Diagnose: %v", err)
+		}
+		blockerOf(t, d, KindOwnWorktree)
+		for _, b := range d.Blockers {
+			if b.Kind == KindWorktreeStale {
+				t.Errorf("worktree-stale emitted for a leftover that is not stale: %+v", b)
+			}
+		}
+		if stale.calls == 0 {
+			t.Error("the stale seam was never consulted")
+		}
+	})
+
+	t.Run("nil seam keeps own-worktree", func(t *testing.T) {
+		f, id, git, own := setup(t)
+		d, err := DiagnoseWith(f.db, git, own, nil, id)
+		if err != nil {
+			t.Fatalf("Diagnose: %v", err)
+		}
+		blockerOf(t, d, KindOwnWorktree)
+	})
+}

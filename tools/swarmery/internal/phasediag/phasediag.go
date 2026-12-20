@@ -87,6 +87,12 @@ const (
 	// genuinely not ours.
 	KindOwnWorktree = "own-worktree"
 
+	// KindWorktreeStale replaces KindOwnWorktree when that leftover worktree
+	// LACKS the commit the phase's next run would start on: the run engine refuses
+	// to warm-reuse it (409 cannot-stack), so "retrying continues it" would be
+	// false. Worktree carries the same facts the 409's `worktree` object does.
+	KindWorktreeStale = "worktree-stale"
+
 	// KindOrphanBranch: a swarm/phase-<id> branch whose id matches no phase row at
 	// all — work stranded under a previous id generation (rows used to be deleted
 	// and re-inserted on every plan rescan, minting new ids; see the applyEpics
@@ -148,6 +154,30 @@ type Blocker struct {
 	PhaseID   int64  `json:"phaseId,omitempty"`
 	PhaseSeq  int    `json:"phaseSeq,omitempty"`
 	PhaseName string `json:"phaseName,omitempty"`
+	// Worktree is the stale leftover's facts on a worktree-stale blocker; nil on
+	// every other kind.
+	Worktree *StaleWorktree `json:"worktree,omitempty"`
+}
+
+// StaleWorktree describes a leftover worktree of the phase that lacks the commit
+// its next run would start on — the wire shape of the phase-run 409's `worktree`
+// object (phaserun.StaleWorktreeError), declared here because phaserun imports
+// this package and not the other way round. SHAs are full.
+type StaleWorktree struct {
+	Path         string `json:"path"`
+	Branch       string `json:"branch"`
+	StackedOn    string `json:"stackedOn"`
+	ForkPoint    string `json:"forkPoint"`
+	MissingTip   string `json:"missingTip"`
+	CommitsAhead int    `json:"commitsAhead"`
+	DirtyFiles   int    `json:"dirtyFiles"`
+}
+
+// StaleCheck is the seam that tells a leftover worktree a retry continues apart
+// from one the next run is refused on. nil, or a nil answer, keeps own-worktree.
+// It is consulted only for a phase whose own worktree is still checked out.
+type StaleCheck interface {
+	StaleWorktreeOf(phaseID int64) *StaleWorktree
 }
 
 // AgentMessage is the executor's own last word, for the cases the daemon cannot
@@ -237,6 +267,12 @@ func branchName(phaseID int64) string {
 // have no filesystem path — branch-derived blockers are then omitted rather than
 // guessed; criteria and dependency blockers still render.
 func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Diagnosis, error) {
+	return DiagnoseWith(db, git, own, nil, phaseID)
+}
+
+// DiagnoseWith is Diagnose with the stale-worktree seam, which splits
+// worktree-stale off own-worktree. A nil stale keeps own-worktree.
+func DiagnoseWith(db *sql.DB, git worktree.Git, own OwnCheckout, stale StaleCheck, phaseID int64) (Diagnosis, error) {
 	var (
 		d                Diagnosis
 		taskID           int64
@@ -430,12 +466,32 @@ func Diagnose(db *sql.DB, git worktree.Git, own OwnCheckout, phaseID int64) (Dia
 				ownPath = p
 			}
 		}
+		// Asked only of our own live leftover: a stale-worktree read is a few
+		// local git calls, and no other state needs it.
+		var sw *StaleWorktree
+		if ownPath != "" {
+			sw = staleFacts(stale, phaseID)
+		}
 		switch {
 		case exists && ahead == 0:
 			d.Blockers = append(d.Blockers, Blocker{
 				Kind:    KindBranchBlocksRetry,
 				Summary: fmt.Sprintf("Leftover branch %s will be cleaned up automatically on retry", branch),
 				Detail:  fmt.Sprintf("%s → 0 commits ahead, %s", branch, againstBase(base)),
+			})
+		case exists && sw != nil:
+			// The leftover lacks the commit the next run starts on, so the run is
+			// refused rather than continued. No Branch field, for the same reason
+			// as own-worktree: the branch is checked out and cannot be deleted.
+			d.Blockers = append(d.Blockers, Blocker{
+				Kind: KindWorktreeStale,
+				Summary: fmt.Sprintf(
+					"A previous run's worktree is checked out on %s but lacks %s; the next run is refused until it is merged in or removed",
+					branch, shortCommit(sw.MissingTip)),
+				Detail: fmt.Sprintf("%s → forks from %s at %s, %s of its own, %s uncommitted, checked out at %s",
+					branch, sw.StackedOn, shortCommit(sw.ForkPoint), plural(sw.CommitsAhead, "commit"),
+					plural(sw.DirtyFiles, "file"), sw.Path),
+				Worktree: sw,
 			})
 		case exists && ownPath != "":
 			// No Branch field: this state must offer no delete affordance, because
@@ -1037,4 +1093,20 @@ func parseStamp(s string) (time.Time, error) {
 		return t, nil
 	}
 	return time.Parse("2006-01-02 15:04:05", s)
+}
+
+// staleFacts asks the stale-worktree seam; nil seam ⇒ nil.
+func staleFacts(stale StaleCheck, phaseID int64) *StaleWorktree {
+	if stale == nil {
+		return nil
+	}
+	return stale.StaleWorktreeOf(phaseID)
+}
+
+// shortCommit is the 7-character abbreviation the summary names a commit by.
+func shortCommit(sha string) string {
+	if len(sha) > 7 {
+		return sha[:7]
+	}
+	return sha
 }
