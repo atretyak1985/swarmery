@@ -156,7 +156,7 @@ Plain language plus an optional scope hint (repo, app, or feature area). Everyth
 
 ## What you get back
 
-Modified source (written by executors), a dated task directory in your private workspace with a checkpoint, a delegation ledger, and a final `SUMMARY.md`, plus honest routing decisions in the conversation as they happen.
+Modified source (written by executors), a dated task directory under the project's service root (`service-root.sh`) with a checkpoint, a delegation ledger, and a final `SUMMARY.md`, plus honest routing decisions in the conversation as they happen.
 
 ## Worked example
 

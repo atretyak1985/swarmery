@@ -35,14 +35,32 @@ A planning session moves through a small closed set of states:
 |---|---|
 | `generating` | The planner is thinking — producing the next question, or the plan itself |
 | `awaiting_answer` | A question is on screen, waiting for you |
-| `proceeding` | You ended the interview; the plan is being written |
+| `proceeding` | You ended the interview; a stage of the plan is being written |
+| `awaiting_review` | A stage is written and stops for you |
 | `done` | The plan is on disk; the session records where |
 | `failed` / `cancelled` | The planner errored, or you stopped it |
 
-The interview runs in two phases. **Phase A** asks you multiple-choice questions,
-one at a time, each answer narrowing the design. **Phase B** stops asking and writes
-the plan. The planner is instructed to write no code and create no branches — that is
-an instruction it follows, though, not a sandbox that constrains it.
+The interview comes first: multiple-choice questions, one at a time, each answer
+narrowing the design. When you end it, the planner writes the plan in **three
+stages**, and stops after each one:
+
+1. **`spec`** — `research.md` (what it learned and the decisions it took),
+   `spec.md` (what the plan must achieve, as `SC-n` criteria) and
+   `checklists/requirements.md` (the spec's self-check).
+2. **`plan`** — `README.md` (architecture decisions, the constitution check, risks,
+   definition of done) and, when the plan needs them, `data-model.md`,
+   `contracts/` and `quickstart.md`.
+3. **`phases`** — the phase documents, `manifest.json`, and the sequencing table in
+   the README.
+
+At each stop the stage's files are open in the wizard's file view, and you have
+three moves: **approve** it (the next stage starts; approving `phases` finishes the
+plan), **fix a file** in place and then approve, or **return** it with a remark —
+quote the lines you mean straight from the file, and the same stage is rewritten
+around your remark. A stage only ever rewrites its own files. With
+`SWARMERY_PLANNING_STAGES` off the wizard writes the whole plan in one turn instead.
+The planner is instructed to write no code and create no branches — that is an
+instruction it follows, though, not a sandbox that constrains it.
 
 You do not have to start from a blank page. A board card's **Plan** action opens
 Planning Mode with the card's title and prompt already in the box — and the
@@ -50,29 +68,42 @@ prefill parameter is consumed as it is used, so a later refresh does not silentl
 re-seed the form.
 
 When the planner finishes it ends with `PLAN SAVED:` and the absolute path of the
-plan directory. The daemon accepts that only if the path has the shape a workspace
-plan must have; anything else is treated as an unfinished run rather than a plan.
+plan directory. The daemon accepts that only if the path is a plan dir under the
+project's `specs/`; anything else is treated as an unfinished run rather than a plan.
 
 ## Anatomy of a plan
 
-Plans live in the workspace, never in your code repository:
+Plans live in your project's repository, in `specs/NNN-<slug>/` — a flat dir directly
+under `specs/`. When the project root is not a git repository, `plansRepo` in
+`.claude/project.json` names the repository (relative to the project root) whose
+`specs/` keeps them:
 
 ```
-<workspace-root>/<project>/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/
-├── README.md              objective, sequencing table, risks, definition of done
-├── spec.md                optional: the WHAT/WHY with SC-n acceptance criteria
+<project>/specs/NNN-<slug>/
+├── README.md                  objective, decisions, constitution check, sequencing table, risks, definition of done
+├── spec.md                    the WHAT/WHY with SC-n acceptance criteria
+├── research.md                what the planner learned, one block per decision
+├── checklists/requirements.md the spec's self-check
+├── data-model.md · contracts/ · quickstart.md   only when the plan needs them
 ├── phase-1-<slug>.md
 ├── phase-2-<slug>.md
-└── …
+├── manifest.json              the phase graph the plan runner executes
+└── SUMMARY.md                 written when the last phase lands
 ```
 
-The date lives in the path, so the leaf folder is a plain kebab slug with no date
-prefix. Archived tasks are scanned from `workspace/archive/` on the same shape, so a
-finished plan keeps its history.
+`NNN` is one past the largest number already taken — on disk, in the default branch,
+or on an unmerged `plan/*` branch — and the wizard issues it; the slug carries no
+date. The dir name is the plan's id. The start date and the archive flag are the row
+`**Started:** YYYY-MM-DD · **Status:** active` directly under the README's H1:
+archiving rewrites it to `archived`, and the folder never moves.
 
-A task directory is treated as a plan when it holds a `plan/` subdirectory — but it
-only *appears* on the Plans tab once at least one phase has been indexed from it. A
-`plan/` containing nothing but a README shows up nowhere, which is usually the
+What is not a plan stays out of `specs/`: task dirs, sessions, logs, metrics and the
+daemon's overlays are service data in the project's gitignored
+`.swarmery/workspace/`. Plans written before plans moved into `specs/` are still
+read from the old private workspace until you move them (see *Moving old plans*).
+
+A plan dir only *appears* on the Plans tab once at least one phase has been indexed
+from it. A dir containing nothing but a README shows up nowhere, which is usually the
 explanation when a freshly written plan seems to be missing.
 
 The `README.md` carries the sequencing table, and the daemon really does parse it.
@@ -183,7 +214,25 @@ to the neighbouring phase. The drawer has its own tabs:
 | **Edit** | The raw phase markdown |
 
 A plan is revised the same way it is written — in markdown. A revision is a staged
-proposal: nothing changes on disk until you apply it on the **Revisions** tab.
+proposal: nothing changes on disk until you apply it on the **Revisions** tab, and
+where an applied revision lands follows the plan's state (see *Plan states and
+landing*).
+
+## The Files view
+
+The plan page has a second mode beside **Phases**: **files**. It shows the plan's
+directory as it is — the open file on the left, under a strip of tabs for every file
+you opened, so the spec, its research and the technical plan stay side by side; the
+plan dir as a tree in a rail on the right. Every file of the plan is there, including
+the ones the phase list never shows: `research.md`, `checklists/requirements.md`,
+`data-model.md`, `contracts/`, `quickstart.md`, `manifest.json`.
+
+The open file is in the address — `/p/<slug>/plans/<externalId>/files/<path>` — so a
+link lands on that file, and the tabs you opened are remembered per plan. A file can
+be read rendered or edited in place; the save goes to the same place any other edit
+of that plan goes (see *Plan states and landing*). The planning wizard shows the same
+view at each of its stops, with a **quote selection** button: select lines in a file,
+quote them, and they go into the remark you return the stage with.
 
 ## Links and Back
 
@@ -235,9 +284,13 @@ the canonical address directly: board cards, the task modal and the brief all po
 at `/p/<slug>/plans/<externalId>`.
 
 Prefer the canonical address when you save a link. The external id is the plan's
-own name (`yyyy-mm-dd-slug`) and a phase is addressed by its sequence number, both
-read from the plan documents — so the link survives the daemon rebuilding its
-database. The numeric id is a database row id, and a rebuild can renumber it.
+own name — its dir name `NNN-<slug>` (a plan still in the old workspace keeps its
+`yyyy-mm-dd-slug`) — and a phase is addressed by its sequence number, both read from
+the plan documents, so the link survives the daemon rebuilding its database. When a
+plan moves — carried into `specs/`, or renumbered because the default branch took its
+number while it was under review — its old id stays an alias, so a link minted before
+the move still opens it. The numeric id is a database row id, and a rebuild can
+renumber it.
 
 ## Running a plan
 
@@ -353,6 +406,71 @@ and say `PLAN BLOCKED at phase <n>` rather than improvise a different design. Th
 sentinel is a message to *you*; the daemon records the run's outcome from the process
 itself.
 
+## Plan states and landing
+
+A plan in `specs/` is in one of three states, read from your code host's refs as the
+daemon last fetched them — never from whatever branch your checkout happens to have
+checked out. The plan's header shows the state:
+
+| State | What it means | Phases |
+|---|---|---|
+| `local` | Only on this machine: the wizard's draft in your checkout, or a dir git ignores (an ignored plan is always local and never sent anywhere). A repository without an origin keeps every plan local. | run |
+| `pr-open` | Sent for review: branch `plan/NNN-<slug>` holds one commit with the plan on top of the default branch, and its PR is open | refused with `plan-unmerged` — merge the plan first |
+| `merged` | The plan's README is in the default branch; the daemon reads it from its own mirror of that branch, which your checkout's state never touches | run |
+
+Approving the wizard's last stage can send the plan for review: the daemon commits the
+plan onto `plan/NNN-<slug>`, pushes it, opens the PR and moves the draft out of your
+checkout. If the default branch took the plan's number meanwhile, the plan moves to the
+next free number and keeps its old id as an alias. A PR closed without merging returns
+the plan to `local`.
+
+**How a phase holds its document.** A run works in one of two modes:
+
+- **`branch`** — the plan is `merged` and the phase runs in the repository that holds
+  it. The phase document is a tracked file of the run's worktree,
+  `specs/NNN-<slug>/phase-N-<slug>.md`: the agent edits it in place, the daemon commits
+  what it left uncommitted, and the ticks and the Completion Report reach the default
+  branch in the phase's own PR. Until then the dashboard reads the document from the
+  run's worktree, then from its branch.
+- **`lend`** — everything else: a `local` plan's phase, or a phase that runs in another
+  repository. The document is copied into the worktree and copied back when the run
+  ends.
+
+**Edits outside a run.** Nobody writes a `merged` plan straight into the default
+branch. When you edit it on the dashboard, apply a revision or answer a phase's
+decision, or when the daemon ticks a `[LAND]` criterion, the change goes to the phase's
+run branch (a decision answer for a phase that has one) or into the plan's
+**record**: it shows on the dashboard at once, and the daemon carries it onto the
+record branch `plan/NNN-<slug>-record` and one PR for all of the plan's pending
+edits — a few minutes after the last edit (`SWARMERY_PLAN_RECORD_FLUSH_SECONDS`), or at
+once from the button in the plan's header. A phase whose document has an edit the
+default branch does not have yet does not start (`plan-record-unmerged`): merge the
+record PR, then run it. A `pr-open` plan's edits are committed onto its own
+`plan/NNN-<slug>` branch instead, and a `local` plan's are written in place.
+
+`SWARMERY_PLAN_BRANCH_MODE` (on by default) switches all of this; off, every plan
+behaves as `local`.
+
+## Moving old plans
+
+Plans written before plans moved into `specs/` live in the old private workspace
+(`<workspace-root>/<project>/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/`). The
+daemon still reads them, nothing new is written there, and one command carries them
+into each project:
+
+```
+swarmery migrate-plans --dry-run      # list every move and every skip, change nothing
+swarmery migrate-plans --apply        # move them — stop the daemon first
+```
+
+`--dry-run` opens the database read-only and runs whether or not the daemon does.
+`--apply` refuses while the daemon is writing the database, so stop it first. Each
+plan gets the next free `NNN`, its cards and service data move with it, and its old
+id stays an alias. A plan with a run, a plan run or a planning session open on it — or
+a phase doc still saying `Status: In progress` — stays where it is
+(`--include-in-progress` moves those too when the rows are stale); the same command
+moves it later. `--project <slug>` narrows the move to one project.
+
 ## The Board tab
 
 The board is not a parallel kanban you push cards around by hand. It is a funnel
@@ -464,16 +582,12 @@ adopted instead, and its card keeps running. And when a card is repeatedly
 reclaimed without making progress, the dispatcher parks it paused rather than
 burning tokens forever.
 
-**Micro-plans.** Each dispatched card also gets a one-phase plan in the private
-workspace, so its progress ticks and its Completion Report show on the Plans tab
-like any other plan. The plan is written into the project's **own workspace
-namespace**: the directory the project is mapped to. When the project has
-several, it is the one scanned most recently. The same rule decides which
-workspace overlay the card's repository is resolved from, so a card's repo and its
-micro-plan always come from the same workspace. A mapped directory that no longer
-exists, or that sits outside the configured workspace root, is logged and skipped
-in favour of `<workspace root>/<project slug>`. The daemon never writes outside
-its own workspace tree. An existing micro-plan is never rewritten, so a re-run or
+**Micro-plans.** Each dispatched card also gets a one-phase plan, so its progress
+ticks and its Completion Report show on the Plans tab like any other plan. A card's
+micro-plan is service data, not a plan you review: a new one is written into the
+project's own service tree, `<project>/.swarmery/workspace/working/…`, never into
+`specs/`. A card whose micro-plan was written earlier keeps it where it is, in the
+old private workspace the project is mapped to. An existing micro-plan is never rewritten, so a re-run or
 a verification fix card keeps the ticks already recorded.
 `SWARMERY_MICRO_PLANS=0` turns micro-plans off.
 
@@ -578,10 +692,15 @@ one of exactly three ways:
 
 | Where | What |
 |---|---|
-| `<workspace>/<project>/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/` | Where plans live |
-| `plan/README.md` | Objective, sequencing table, risks, definition of done |
-| `plan/spec.md` | Optional acceptance criteria (`SC-n`) the phases declare they cover |
-| `plan/phase-N-<slug>.md` | One phase: design, agent prompt, criteria, Completion Report |
+| `<project>/specs/NNN-<slug>/` | Where plans live (`plansRepo` when the project root is not a git repository) |
+| `README.md` | Objective, sequencing table, risks, definition of done |
+| `spec.md` | Acceptance criteria (`SC-n`) the phases declare they cover |
+| `phase-N-<slug>.md` | One phase: design, agent prompt, criteria, Completion Report |
+| `spec` → `plan` → `phases` | The wizard's three stages; each stops for approve, fix or return |
+| `local` · `pr-open` · `merged` | A plan's state; phases of a `pr-open` plan do not start |
+| `plan/NNN-<slug>` · `plan/NNN-<slug>-record` | The plan's review branch · the branch carrying a merged plan's later edits |
+| `<project>/.swarmery/workspace/` | Service data: task dirs, sessions, logs, metrics, overlays |
+| `swarmery migrate-plans --dry-run` / `--apply` | Move plans from the old private workspace into `specs/` |
 | Plans → phase drawer → Report | Renders the `## Completion Report` section |
 | `/p/<slug>/plans/<externalId>[/phase/<seq>[/<tab>]]` | A plan's (or phase's) permanent address — see *Links and Back* |
 | `<project>/.claude/playbooks/` | Project playbooks; a name collision overrides the built-in |
@@ -592,7 +711,10 @@ one of exactly three ways:
 | `SWARMERY_PHASERUN_TIMEOUT` | `4h` | Ceiling on a single-phase run |
 | `SWARMERY_PLANRUN_AGENT` | `tech-lead` | Default agent for a plan run |
 | `SWARMERY_PLANRUN_MODEL` / `SWARMERY_PHASERUN_MODEL` | account default | Model pin for runs |
-| `SWARMERY_WORKSPACE_ROOT` | `$HOME/swarmery-workspace` | Where plans are scanned from — `AGENT_WORKSPACE_ROOT` takes precedence when both are set |
+| `SWARMERY_WORKSPACE_ROOT` | `$HOME/swarmery-workspace` | The old private workspace, still scanned for plans not yet moved into `specs/` — `AGENT_WORKSPACE_ROOT` takes precedence when both are set |
+| `SWARMERY_PLANNING_STAGES` | on | The wizard writes a plan in three reviewed stages; off writes it in one turn |
+| `SWARMERY_PLAN_BRANCH_MODE` | on | Plan states, the plan's PR, the `branch` document mode and the record branch; off treats every plan as `local` |
+| `SWARMERY_PLAN_RECORD_FLUSH_SECONDS` | `300` | Seconds after a merged plan's last edit before the record is sent to its branch and PR; `0` sends it only from the button |
 | `SWARMERY_DISPATCH` | on | Global kill switch for the board's dispatcher |
 | `SWARMERY_MAX_CONCURRENT` | `2` | Concurrent running cards |
 | `SWARMERY_MAX_WORKTREES` | `4` | Live worktrees across all projects |
@@ -606,7 +728,7 @@ one of exactly three ways:
 | `SWARMERY_VERIFY_TIMEOUT_MAX_MIN` | `90` | Ceiling of a phase verification's budget: 1.5 × the test time its Completion Report measured + 10 min, doubled after a timed-out run |
 | `SWARMERY_VERIFY_PERMISSION_MODE` | `dontAsk` when the phase doc declares a Verify block, else `bypassPermissions` | Permission mode of the read-only verifier (falls back to `SWARMERY_PERMISSION_MODE`). With a Verify block it may run only the declared commands plus read-only git, and a denied check is graded `inconclusive`; the edit tools stay disallowed in every mode, `off` omits the flag |
 | `SWARMERY_REVIEW_PERMISSION_MODE` | `dontAsk` | Permission mode of the phase and plan reviewers; they get Read/Grep/Glob only |
-| `SWARMERY_PLANNING_PERMISSION_MODE` | `dontAsk` | Permission mode of the planner, which runs in your primary checkout: it reads anything, runs only `git log`/`git show`, and writes only under the workspace root |
+| `SWARMERY_PLANNING_PERMISSION_MODE` | `dontAsk` | Permission mode of the planner, which runs in your primary checkout: it reads anything, runs only `git log`/`git show`, and writes only under the project's `specs/` (a wizard started before plans moved there also gets the old workspace root) |
 | `SWARMERY_AGENT_DENY_RULES` | on | `0` drops the deny list (no `git push`, no mutating `gh pr`/`glab mr` subcommands, no daemon API — routines keep the daemon API) that every `bypassPermissions` agent carries |
 | `SWARMERY_AGENT_SCRUB_VCS_TOKENS` | on | `0` lets agents keep the daemon's `GH_TOKEN`/`GLAB_TOKEN`-style variables; the daemon's own landing is unaffected either way |
 | `SWARMERY_WORKTREE_LEND` | `node_modules`, `.venv`, `vendor` + nested `<dir>/node_modules` | Directories lent into a fresh worktree so builds work immediately; setting it replaces the defaults and turns off nested discovery |
@@ -615,8 +737,10 @@ one of exactly three ways:
 | `SWARMERY_CMD_TIMEOUT` | `30m` | Wall-clock limit of one test or build command in a run; `off` disables it |
 
 > [!NOTE]
-> These are read once, when the daemon starts. Changing one means restarting the
-> daemon — there is no live reload.
+> Most of these are read once, when the daemon starts, and changing one means
+> restarting the daemon. The three plan-flow switches — `SWARMERY_PLANNING_STAGES`,
+> `SWARMERY_PLAN_BRANCH_MODE` and `SWARMERY_PLAN_RECORD_FLUSH_SECONDS` — are read on
+> every use and apply without a restart.
 
 | Endpoint | Purpose |
 |---|---|
@@ -629,6 +753,10 @@ one of exactly three ways:
 | `POST /api/epics/{taskId}/run/cancel` | Stop the run |
 | `GET /api/epics/{taskId}/phases/{phaseId}/diagnosis` | Derived run outcome and blockers |
 | `POST /api/projects/{id}/planning` | Start Planning Mode |
+| `POST /api/projects/{id}/planning/stage/approve` · `…/stage/return` | Approve the stage under review, or return it with a remark |
+| `GET /api/epics/{taskId}/files` | The plan dir's files, for the Files view |
+| `POST /api/epics/{taskId}/plan-pr` | Send a local plan for review on `plan/NNN-<slug>` |
+| `GET /api/epics/{taskId}/plan-record`, `POST …/plan-record/flush` | A merged plan's pending edits; send them to the record branch now |
 | `GET /api/board/tasks` | List cards; filter with `?projectId=` and `?boardColumn=` |
 | `POST /api/board/tasks` | Create a card (manual origin only) |
 | `PATCH /api/board/tasks/{id}` | Move or edit a card |

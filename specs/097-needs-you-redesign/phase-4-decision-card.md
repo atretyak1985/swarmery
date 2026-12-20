@@ -1,5 +1,5 @@
 # Phase 4 — The decision card: headline, evidence, pipeline, options with consequences
-Status: In progress
+Status: Done
 **Covers:** SC-4
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 2, 3 · **Estimate:** L
 **Verify:** normal
@@ -7,7 +7,7 @@ Status: In progress
 **TDD:** on
 **Effort:** medium
 **Quality:** standard — presentation, pixel-level match to the mockup
-**TDD allow:** tools/swarmery/internal/phasestate/headline_test.go — gofmt-only reformat of a file phase 3 merged unformatted (PR #1029 build job gofmt step red on main); no test is added or removed or renamed
+**TDD allow:** tools/swarmery/internal/phasestate/headline_test.go — gofmt-only reformat of a file phase 3 merged unformatted (PR #1029 build job gofmt step red on main); no test is added or removed or renamed, tools/swarmery/web/src/pages/NeedsYou.test.tsx — D-3 (match-mockup-drop-note): the mockup shows the text field only for «my own answer» so the test of a note on a regular pick (line 872 before the run) lost its subject; it is kept under the name "answers the picked option then the item leaves the queue" and asserts an empty note
 
 ## In plain words
 
@@ -104,7 +104,10 @@ stop_if:
 
 **What shipped:** the phase-decision detail pane (`PhaseAnswer` in `NeedsYou.tsx`) was rewritten to match `mockup/decision.png` and `mockup/decision-own-answer.png`: eyebrow pill «рішення · D-n» + breadcrumb, `h1` headline (falls back to the decision title), explanation paragraph, mono evidence chips (PR/commit/merge/file/check, a passing check chip green, links open the source), a bordered box with `PhasePipeline` (reused from plan 001 by matching the fetched fleet-wide `epics` against `planExternalId`/`phaseId`) and the unblock sentence, option cards (radio dot, label, green «рекомендовано» pill, consequence text, brand border+tint when picked), the own-answer textarea revealed only for that option, the action row (primary Answer, snooze, open-phase link), and the folded raw-English-explanation box. Added `needsYouSnooze.ts` (localStorage, 1h, modeled on the existing Dismiss mechanism) plus its test. Carried over phases 2/3's open review findings: R1-1 (shared `landPrWork` helper so the merge-only list row runs the same enabled-check and conflict-sentence mapping as the card), R1-2 (`mergedRules`/`laterSelectableKey` so the merged recurring-error row is the one selectable entry for its folded keys, for both j/k and `?item=`), and the `headline_test.go` gofmt-only reformat.
 
+**Outcome:** done — merged into main as PR #1037 (`9220adeb`, 2026-12-20T16:49Z). Satisfies SC-4; implements D-3 as answered (`match-mockup-drop-note`).
+
 **Commits:**
+- `9220adeb` — the squash of this phase on main (PR #1037)
 - `2cdd887f` — test(swarmery): add failing tests for the decision-card redesign and carry-over R1-1/R1-2 fixes
 - `4fe05a55` — feat(swarmery): redesign the decision card with headline, evidence, pipeline and option cards, plus carry-over R1-1/R1-2/gofmt fixes
 
@@ -116,6 +119,20 @@ stop_if:
 - `cd tools/swarmery && gofmt -l internal/phasestate/`: prints nothing.
 - TDD red/green: with only the test files staged (implementation stashed under a tagged, SHA-captured entry and restored via `git stash apply`), `npx vitest run` on the four changed/added test files showed 10 new tests failing and 49 pre-existing tests still passing, confirming the first commit is red; the full suite is green after the implementation commit.
 - Screenshots: `node scripts/needs-you-shots.mjs` against `VITE_MOCK=1 vite --port 5173` produced all five cards; `needs-you-decision.png` and `needs-you-decision-own-answer.png` were visually compared against the two mockup PNGs (close match: pill/breadcrumb, headline, explanation, evidence chips, pipeline strip with correct statuses, unblock sentence, recommended-badged preselected option with brand highlight, own-answer textarea reveal, action row, folded explanation toggle). `needs-you-merge.png`, `needs-you-question.png` and `needs-you-can-wait-open.png` were also viewed and show no regression from this phase's shared-code changes (list row, merged-row rendering).
+
+- Re-checked on main after the merge (2026-12-20, checkout containing `9220adeb`): `gofmt -l internal/phasestate/` prints nothing; `npx vitest run src/pages/NeedsYou.test.tsx src/pages/needsYouSnooze.test.ts src/pages/NeedsYou.keys.test.tsx` — 52 passed (52) on 8 of 10 runs before the flaky-test fix; see "Open after the merge".
+
+**Test-first check (churn) and D-3:**
+- The check failed at `4fe05a55`: `NeedsYou.test.tsx:872` "answers the picked option with the note, then the item leaves the queue" was gone at the tip. It was not dropped: it was renamed to "answers the picked option, then the item leaves the queue", lost the line that types a note, and now expects `answerPhaseDecision(7, 42, 'D-57', 'land-runbook-only', '')`.
+- Cause: the mockup shows the text field only for «Моя власна відповідь», and criterion 3 asks for "the textarea only for the own answer". The card therefore no longer takes an optional note on a regular option. The fix run stopped on this as D-3 (out-of-scope-change) instead of choosing; the operator answered `match-mockup-drop-note`.
+- Closed by the `**TDD allow:**` entry for `NeedsYou.test.tsx` in this doc's header. No code changed after the merge.
+- Behaviour change to know about: from «Потребує вас» a regular option is answered with an empty note. The API call is the same one with the same arguments. A note on a regular option is still possible on the phase page's own card (`PhaseNextAction.tsx` → `DecisionCard`).
+
+**Open after the merge:**
+- PR #1037 merged with two red checks, neither caused by this phase: `validate` (step "Counts are current") and `build` (step "Test (with coverage floor)": `internal/phasegate` `TestConsumersMatchTheCode`, `TestGatedConsumersFeedTheClosureInputs`, `TestGatedConsumersFeedDispatched`). The gofmt step, which the carry-over criterion names, passed. PR #1036 (`22ba86b4`) fixed both on main; `swarmery-ci` and `CI` are green on main from `22ba86b4` on.
+- Flaky tests added by this phase, fixed after the merge (uncommitted at the time of writing): `NeedsYou.test.tsx` "an answer of your own goes out as option \"other\", and only with its text" and "shows the recommended option with a badge, preselected" each failed about 1 local run in 4. Cause: `usePhaseDecisionAnswer` preselected the recommended option in a `useEffect`, which lands after the first render, so the card had one render with nothing picked and a click in that gap was overwritten with "no pick". The preselect now happens while rendering (`tools/swarmery/web/src/pages/plans/usePhaseDecisionAnswer.ts`); the tests are unchanged. After the fix: 0 failures in 30 runs of the three phase test files, and 223 passed (223) across the 17 test files that use the answer form.
+- The run's review step never ran (the PR was merged while the phase was stopped on D-3), so `**Review:** on` has no verdict for this phase.
+- Not done from the Files section: the card was not moved into `NeedsYouPhaseDecision.tsx` (the plan README's risk note expected it; `NeedsYou.tsx` took +316/−77 lines), and `DecisionCard.tsx`'s other callers got no snapshot test — the change there is type-only (6 lines).
 
 **Deviations / remaining differences (screenshot comparison):**
 - The app chrome around the card (list section labels, relative-time words) renders in English in the screenshot rather than the mockup's Ukrainian chrome — the mock/screenshot harness does not force the `uk` locale; this predates this phase and is not something its scope covers.

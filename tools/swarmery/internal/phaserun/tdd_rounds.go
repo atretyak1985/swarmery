@@ -429,6 +429,8 @@ func (s *Service) handOverTDD(phaseID int64, info phaseInfo, v tddcheck.Verdict,
 	}
 	log.Printf("phaserun: phase=%d test-first decision %s %s: %s", phaseID, row.DecisionID, verb, row.Question)
 	s.notify(info.WorkspaceTaskID)
+	// Under autopilot the daemon may answer it (rerun-check) without a tick.
+	s.autopilotAnswerSoon(info.WorkspaceTaskID, phaseID)
 }
 
 // closeMootTDDDecision closes an open test-first decision after a passing check:
@@ -725,5 +727,6 @@ func (s *Service) AdmitTDDRecheck(phaseID int64) (start, abort func(), err error
 		case tddNextRerun:
 			s.startTDDRerun(phaseID, info, verdict)
 		}
+		s.fireAutopilotDue(phaseID)
 	}, abort, nil
 }

@@ -81,6 +81,8 @@ func (s *Service) raiseReviewDecision(d ReviewDecision) error {
 	}
 	log.Printf("phaserun: phase=%d review decision %s %s: %s", d.PhaseID, row.DecisionID, verb, row.Question)
 	s.notify(d.WorkspaceTaskID)
+	// Under autopilot the daemon may answer it (repeat-review) without a tick.
+	s.autopilotAnswerSoon(d.WorkspaceTaskID, d.PhaseID)
 	return nil
 }
 
@@ -199,7 +201,7 @@ func (s *Service) AdmitRepeatReviewAbortable(phaseID int64) (start, abort func()
 		return nil, nil, refuseReverify(http.StatusConflict, ReverifyCodePlanRunning,
 			"a plan run is active for this plan — wait for it or cancel it before repeating the review")
 	}
-	return s.admitOnRunBranchAbortable(phaseID, info, opRepeatReview, func(acq worktree.Acquired) {
+	review, abortReview, err := s.admitOnRunBranchAbortable(phaseID, info, opRepeatReview, func(acq worktree.Acquired) {
 		// AcquireExisting reports the branch TIP as the start point; the review's
 		// diff needs the run's recorded one (as reverifyBody's does).
 		acq.StartPoint = info.RunStartPoint
@@ -207,6 +209,15 @@ func (s *Service) AdmitRepeatReviewAbortable(phaseID int64) (start, abort func()
 		s.reviewCycle(phaseID, s.branchDocOf(info, acq.Path), acq, fixRound, runUUID, true, GuardResult{})
 		s.notify(info.WorkspaceTaskID)
 	})
+	if err != nil {
+		return nil, nil, err
+	}
+	// A hand-over this review raised under autopilot is answered once the slot
+	// is released.
+	return func() {
+		review()
+		s.fireAutopilotDue(phaseID)
+	}, abortReview, nil
 }
 
 // Review decision answers, as recorded on the row and in the doc's `## Decisions`.

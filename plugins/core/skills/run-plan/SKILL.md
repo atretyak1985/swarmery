@@ -188,11 +188,11 @@ plan-execution mode.
 ## How to invoke
 
 ```
-Skill(skill: "core:run-plan") ~/workspace/working/2026/08/06/orders-line-items/plan/
+Skill(skill: "core:run-plan") specs/042-orders-line-items/
 ```
 
-The plan directory is optional — without one it finds the newest under the project
-workspace, asking when several look plausible. Branch creation, pulls, commits,
+The plan directory is optional — without one it finds the newest plan under the
+project's `specs/`, asking when several look plausible. Branch creation, pulls, commits,
 pushes, migrations, and deploys come back to you as gated questions.
 
 ## Worked example

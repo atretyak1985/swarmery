@@ -273,6 +273,7 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	if runErr != nil {
 		if ee, ok := runErr.(*exec.ExitError); ok {
 			res.ExitCode = ee.ExitCode()
+			res.Signal = exitSignal(ee)
 			return res, nil
 		}
 		res.ExitCode = -1
