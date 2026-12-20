@@ -58,7 +58,7 @@ Phase 4.
 - [x] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
 - [x] Carry-over: `npm test -- src/pages/NeedsYou.test.tsx` passes cases for the list column — each blocking row has its outlined kind pill (рішення/злиття/питання/збій), the header subline reads «N блокують роботу · M можуть зачекати», the footer reads «j/k вибір · 1–3 варіант · ⏎ відповісти», and the fold rows read «Можуть зачекати · M» with «нічого не блокують» and «Закрито агентом · N» with «можна скасувати» (uk locale)
 - [x] Carry-over: the screenshots `needs-you-decision.png` and `needs-you-can-wait-open.png` match the mockup's LIST column (`mockup/decision.png`, `mockup/can-wait-open.png`); remaining differences listed in the Completion Report
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -109,7 +109,7 @@ stop_if:
 - Phase 4 leftovers fixed on the way: the pipeline in the decision card no longer nests a titled card (`PhasePipeline bare`), the unblock sentence joins phase numbers in the active locale («5, 6 і 7», it said «5, 6, and 7» in Ukrainian), and the decision card got the mockup's top padding.
 - `scripts/needs-you-shots.mjs` renders in `uk` by default (`SHOTS_LOCALE=en` for English), accepts `CHROME_PATH`, and keeps the decision selected for `can-wait-open`.
 
-**Outcome:** done in the cloud thread as two commits on `claude/project-thread-e1xhhr`; lands with phase 6 in one PR (cloud threads push one branch). `[LAND]` stays open until that PR merges.
+**Outcome:** done — merged into main with phase 6 as PR #1059 (`ee3bdb7`, 2026-12-20).
 
 **Commits:**
 - `b8a8cc9` — test(swarmery): failing tests for the merge-only and question cards and the Needs you list column

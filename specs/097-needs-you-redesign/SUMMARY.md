@@ -1,6 +1,6 @@
 # «Потребує вас» redesign — Summary
 
-**Status: shipped, pending the last PR and the operator's look.** 6/6 phases done, 2026-12-20. Phases 1–4 merged (#1028, #1030, #1029, #1037); phases 5–6 are in one PR from the cloud thread. SC-1…SC-5 met; SC-6 waits on the operator's check on real items.
+**Status: shipped.** 6/6 phases, SC-1…SC-6 met, 2026-12-20. Merged as #1028, #1030, #1029, #1037 and #1059 (phases 5–6); the operator confirmed the page on real items.
 
 ## What shipped
 
@@ -19,12 +19,10 @@
 | 2 | Grouped list | #1030 | merged with its verify failing on the list column; finished in phase 5 |
 | 3 | Decision facts | #1029 | gofmt left red on the PR, fixed in phase 4 |
 | 4 | Decision card | #1037 | D-3 answered `match-mockup-drop-note`: no note on a regular option from this page |
-| 5 | Merge-only and question cards | PR from `claude/project-thread-e1xhhr` | + phase 2 carry-over, pipeline without the nested card, locale-aware unblock sentence |
-| 6 | Design gate | same PR | `make test` red only on the cloud container's known failures |
+| 5 | Merge-only and question cards | #1059 | + phase 2 carry-over, pipeline without the nested card, locale-aware unblock sentence |
+| 6 | Design gate | #1059 | `build` (swarmery-ci) green on the PR head; operator confirmed |
 
 ## Left open
 
-- `[MANUAL]` (phase 6): open «Потребує вас» on the dashboard with a real decision, a merge-only phase and a question, and confirm it matches the mockup; then tick SC-6.
-- `[LAND]` boxes of phases 5 and 6 tick when their PR merges; the daemon's phase rows 118194/118195 never ran and need closing from the dashboard.
 - Remaining visual differences are listed in `mockup/compare/README.md`; the largest are the generic explanation paragraph on the decision card (the daemon has no decision-specific explanation) and the pipeline's step notes.
 - Phase 4's review never ran (merged while stopped), and its card was not split into `NeedsYouPhaseDecision.tsx`; `NeedsYou.tsx` is now about 2100 lines.

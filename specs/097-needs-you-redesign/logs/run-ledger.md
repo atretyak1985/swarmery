@@ -47,4 +47,4 @@ Route D orchestrate run, autopilot on, started 2026-12-19T21:02:31Z.
 - Phase 6 (118195): side-by-side images and `mockup/compare/README.md`, `SUMMARY.md`. `make test` red only on the container's known root/`/wt` failures (no Go change); `[MANUAL]` left to the operator.
 - Both phases land in one PR (a cloud thread pushes one branch). The daemon's phase rows 118194/118195 never ran: close them from the dashboard once the PR merges.
 - Phase docs 1 and 3 had stale `Status:` lines (In progress / Pending) though merged; set to Done.
-
+- 20:4x — PR #1059 merged (`ee3bdb7`). Operator confirmed the page on real items; [MANUAL], SC-6 and both [LAND] boxes ticked.

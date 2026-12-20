@@ -15,4 +15,4 @@ The page as in the approved mockup (`mockup/`): blocking items first with what t
 - [x] **SC-3** — A phase decision in `PhaseState` carries a short headline, an evidence list (PR, commits, merge, file, check) and a recommended flag on options where a rule decides it, all derived without a model call.
 - [x] **SC-4** — The phase decision card shows the headline, the explanation, evidence chips, the phase pipeline with what the answer unblocks, options as cards with consequence and the recommended badge, the own-answer field only on demand, «Відповісти» directly under the options with «відкласти на 1 год», and the agent's full text folded.
 - [x] **SC-5** — The merge-only phase card and the question card follow the same layout as in the mockup.
-- [ ] **SC-6** — Every gate is green, a side-by-side app vs mockup image exists for each of the five states, every remaining difference is written down, and the operator confirms on real items.
+- [x] **SC-6** — Every gate is green, a side-by-side app vs mockup image exists for each of the five states, every remaining difference is written down, and the operator confirms on real items.
