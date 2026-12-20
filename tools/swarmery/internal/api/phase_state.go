@@ -124,6 +124,9 @@ func (h *Handler) phaseFacts(phaseID int64) (phasestate.Facts, landedCheck, erro
 	// expand those too — the ones LoadFacts expanded are not read again.
 	f = phasestate.WithGit(f, d, lc.landed)
 	f.BranchNoChanges, f.RemoteBranch = lc.landed && lc.noChanges, lc.landed && lc.remote
+	// An open churn decision's OwnCommitsTouch needs the repository too — the
+	// same seam and ref checkLanded already resolved for the landed check.
+	f = phasestate.ApplyChurnGit(f, phasediagGit, lc.repo, lc.ref)
 	f, err = phasestate.ExpandDeps(h.DB, f)
 	if err != nil {
 		return phasestate.Facts{}, landedCheck{}, err
