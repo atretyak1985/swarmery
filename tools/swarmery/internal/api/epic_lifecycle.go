@@ -36,6 +36,7 @@
 package api
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -50,6 +51,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
 )
 
 var (
@@ -200,11 +202,29 @@ func (h *Handler) specsPlan(taskID int64, planDir string) (bool, error) {
 	if err != nil {
 		return true, fmt.Errorf("specs plan %s: plans home of %s: %w", filepath.Base(planDir), codePath, err)
 	}
-	if !samePath(filepath.Dir(planDir), specsDir) {
+	if !samePath(filepath.Dir(planDir), specsDir) && !h.branchModePlanDir(codePath, planDir) {
 		return true, fmt.Errorf("specs plan %s: %s is not the project's plans home %s",
 			filepath.Base(planDir), filepath.Dir(planDir), specsDir)
 	}
 	return true, nil
+}
+
+// branchModePlanDir reports whether planDir is where plan branch mode reads
+// the plan of codePath's plans home from now: the mirror of the default branch
+// (merged) or its plan branch's working copy (pr-open). The lifecycle then
+// routes its README edit (setSpecsStatusRouted) instead of writing there.
+func (h *Handler) branchModePlanDir(codePath, planDir string) bool {
+	if !planstate.BranchMode() || !planstate.UnderMirrors(planDir) {
+		return false
+	}
+	home, err := planhome.Resolve(codePath)
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), planPRTimeout)
+	defer cancel()
+	info, err := planstate.Resolve(ctx, home, filepath.Base(planDir), planstate.Deps{DB: h.DB})
+	return err == nil && info.Dir != "" && samePath(info.Dir, planDir)
 }
 
 // inWorkspaceZone reports whether taskDir has the workspace card layout
@@ -253,11 +273,39 @@ func (h *Handler) lifecycleSpecs(taskID int64, planDir, action string) error {
 	default:
 		return fmt.Errorf("unknown lifecycle action %q", action)
 	}
-	if err := setSpecsStatus(planDir, header); err != nil {
+	if err := h.setSpecsStatusRouted(taskID, planDir, header); err != nil {
 		return err
 	}
 	_, err := h.DB.Exec(update, args...)
 	return err
+}
+
+// setSpecsStatusRouted rewrites the README **Status:** row where
+// planstate.WriteTarget sends the plan's edits: the record for a plan the
+// default branch holds, the plan branch (committed there) for one under
+// review, and the file where it lies otherwise (setSpecsStatus).
+func (h *Handler) setSpecsStatusRouted(taskID int64, planDir, status string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), planPRTimeout)
+	defer cancel()
+	r, err := h.routePlanDocWrite(ctx, taskID, filepath.Join(planDir, "README.md"), planstate.WriterEdit)
+	if err != nil {
+		return err
+	}
+	if !r.routed {
+		if planstate.UnderMirrors(planDir) {
+			return fmt.Errorf("specs plan %s: its state is unreadable, and its mirror is never written", filepath.Base(planDir))
+		}
+		return setSpecsStatus(planDir, status)
+	}
+	raw, err := h.readRouted(r)
+	if err != nil {
+		return err
+	}
+	next := planhome.SetStatus(string(raw), status)
+	if next == string(raw) {
+		return nil
+	}
+	return h.writeRouted(ctx, r, []byte(next), "docs(specs): set plan "+r.planID+" status to "+status)
 }
 
 // setSpecsStatus rewrites the **Status:** row of <planDir>/README.md through
