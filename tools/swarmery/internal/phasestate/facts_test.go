@@ -307,6 +307,55 @@ func TestLoadFacts_GuardDecisionAndRefusals(t *testing.T) {
 	}
 }
 
+// A test-first churn decision's guard_json stamps File and FileCommit from
+// its own check/commit/files, the way phaserun's handOverTDD writes it — the
+// production source review round 1 found missing (R1-1).
+func TestLoadFacts_ChurnDecision(t *testing.T) {
+	f := newFixture(t, "/repo")
+	id := f.phase(t, 1, "[]", 3, 1)
+	f.ran(t, id, "blocked", "")
+	guard := `{"tdd":true,"check":"churn","class":"history","commit":"8e10c54abcdef",
+		"files":["Plans.deepLink.test.tsx"],"rounds":2,"verdict":"fail"}`
+	mustExec(t, f.db, `INSERT INTO phase_decisions (workspace_task_id, decision_id, seq, source, question, status,
+		option_ids_json, phase_id, created_at, guard_json)
+		VALUES (?, 'D-9', 9, 'stop', 'test-first check', 'undecided', '[]', ?, '2026-12-01T10:30:00Z', ?)`,
+		f.taskID, id, guard)
+
+	got, err := LoadFacts(f.db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &ChurnFacts{File: "Plans.deepLink.test.tsx", FileCommit: "8e10c54abcdef"}
+	if d := got.Decision; d == nil || !reflect.DeepEqual(d.Churn, want) {
+		t.Fatalf("decision.Churn = %+v, want %+v", got.Decision, want)
+	}
+	st := Derive(got)
+	if st.Blocker.HeadlineKey != HeadlineKeyChurn {
+		t.Errorf("headlineKey = %q, want %q", st.Blocker.HeadlineKey, HeadlineKeyChurn)
+	}
+}
+
+// A test-first decision NOT raised by the churn check (a hollow-test fail, say)
+// stamps no Churn: the headline falls back to the decision's own question.
+func TestLoadFacts_TDDDecisionWithoutChurnCheck(t *testing.T) {
+	f := newFixture(t, "/repo")
+	id := f.phase(t, 1, "[]", 3, 1)
+	f.ran(t, id, "blocked", "")
+	guard := `{"tdd":true,"check":"hollow","class":"fixable","files":["a_test.go"],"rounds":1,"verdict":"fail"}`
+	mustExec(t, f.db, `INSERT INTO phase_decisions (workspace_task_id, decision_id, seq, source, question, status,
+		option_ids_json, phase_id, created_at, guard_json)
+		VALUES (?, 'D-9', 9, 'stop', 'test-first check', 'undecided', '[]', ?, '2026-12-01T10:30:00Z', ?)`,
+		f.taskID, id, guard)
+
+	got, err := LoadFacts(f.db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Decision == nil || got.Decision.Churn != nil {
+		t.Fatalf("decision.Churn = %+v, want nil", got.Decision)
+	}
+}
+
 func TestLoadFacts_ReviewDecision(t *testing.T) {
 	f := newFixture(t, "/repo")
 	id := f.phase(t, 1, "[]", 2, 2)
