@@ -125,10 +125,13 @@ func TestTDDFixableStartsBoundedFixRounds(t *testing.T) {
 	if strings.Contains(second.Prompt, ReturnedNote) || strings.Contains(second.Prompt, ReviewFixNote) {
 		t.Error("the test-first fix round carries the operator's or the review's note")
 	}
-	// A round that is going back to the executor is not graded: the verifier's
-	// session would be spent on a tree the next round changes.
-	if n := len(v.calls()); n != 1 {
-		t.Errorf("verifier calls = %d, want 1 — only the last round, the one the operator is asked about", n)
+	// Each run's failure is first owed its one automatic re-check (SC-8), and a
+	// run whose follow-up is a re-check is graded as it stands — a re-check that
+	// passes starts nothing that would grade it later. Here the re-check is
+	// refused (the fixture's worktree manager cannot check a branch out), so
+	// each run falls back to its fix round after being graded.
+	if n := len(v.calls()); n != 1+maxAutoTDDRounds {
+		t.Errorf("verifier calls = %d, want %d — one per run, each run's follow-up being a re-check first", n, 1+maxAutoTDDRounds)
 	}
 
 	if got := tddFixRound(t, db, p1); got != maxAutoTDDRounds {
@@ -254,7 +257,7 @@ func TestAnswerTDDDecisionAccept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fix := s.tddFollowUp(p1, info, historyTestsOnly(), true); fix {
+	if next := s.tddFollowUp(p1, info, historyTestsOnly(), true); next != tddNextNone {
 		t.Error("an accepted history failure started a fix round")
 	}
 	if n := len(tddDecisions(t, db, taskID)); n != 1 {
@@ -352,7 +355,7 @@ func TestTDDPassResetsTheRoundAndClosesAMootDecision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fix := s.tddFollowUp(p1, info, tddcheck.Passed(), true); fix {
+	if next := s.tddFollowUp(p1, info, tddcheck.Passed(), true); next != tddNextNone {
 		t.Fatal("a pass started a fix round")
 	}
 	if got := tddFixRound(t, db, p1); got != 0 {
@@ -382,14 +385,14 @@ func TestTDDFollowUpIgnoresVerdictsItCannotActOn(t *testing.T) {
 		"not run":        {fixableGreen(), false},
 		"not-applicable": {tddcheck.NotApplicable("no suites"), true},
 	} {
-		if fix := s.tddFollowUp(p1, info, tc.v, tc.ran); fix {
+		if next := s.tddFollowUp(p1, info, tc.v, tc.ran); next != tddNextNone {
 			t.Errorf("%s: a fix round was asked for", name)
 		}
 	}
 	if n := len(tddDecisions(t, db, taskID)); n != 0 {
 		t.Errorf("decisions = %d, want none", n)
 	}
-	if fix := s.tddFollowUp(p1, info, tddcheck.Errored("no temp root"), true); fix {
+	if next := s.tddFollowUp(p1, info, tddcheck.Errored("no temp root"), true); next != tddNextNone {
 		t.Error("error: a fix round was asked for")
 	}
 	if ds := tddDecisions(t, db, taskID); len(ds) != 1 || strings.Join(ds[0].OptionIDs, ",") != "rerun-check,accept" {

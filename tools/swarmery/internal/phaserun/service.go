@@ -291,6 +291,11 @@ type Service struct {
 	// ("<kind>/<phaseID>/<refusal code>", tdd_sweep.go), held in memory: a restart logs
 	// each refusal once more. The zero value works.
 	sweepRefused sync.Map
+	// tddReran holds "<phaseID>@<branch tip>" for every tip the test-first check
+	// was already re-run at automatically (tddFollowUp, tdd_rounds.go): one
+	// re-run per tip, in memory — a restart allows at most one more. The zero
+	// value works.
+	tddReran sync.Map
 	// Actuals records what a finished run actually did — files, lines, cost,
 	// outcome, verdict (internal/actuals, learning-loop phase 12). Called from the
 	// run's exit path AFTER stamp and verifyRun, so the row it reads carries this
@@ -1608,7 +1613,11 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// round for the executor. A round that is going back to the executor is not
 		// graded — the review and the verifier would each spend a session on a
 		// tree the next round is about to change.
-		tddFix := s.tddFollowUp(phaseID, info, tddVerdict, tddRan)
+		// An automatic re-check of the same tip (tddNextRerun) is not a round going
+		// back to the executor: the tree is graded as it stands, since a re-check
+		// that passes starts nothing that would grade it later.
+		tddNext := s.tddFollowUp(phaseID, info, tddVerdict, tddRan)
+		tddFix := tddNext == tddNextFix
 		reviewFix := false
 		if !tddFix {
 			_, reviewFix = s.guardedReviewRun(phaseID, info, acq, endState, guard)
@@ -1659,13 +1668,25 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// The held plan review, last of all: the phase review has settled and the
 		// worktree is gone (the branch, which is what it reads, is kept). A FAIL
 		// that started a fix re-run hands it to that re-run's own `done`.
+		// An automatic test-first re-check goes ahead of the plan review (which
+		// spawns on its own and holds no phase slot), and gives way to a review
+		// fix round: that round ends with a check of its own, and the re-check
+		// would only hold the slot the round needs.
 		switch {
 		case tddFix:
 			s.startTDDFix(phaseID)
 		case reviewFix:
+			if tddNext == tddNextRerun {
+				s.forgetTDDRerun(phaseID, info, tddVerdict)
+			}
 			s.startReviewFix(phaseID)
-		case planReviewDue:
-			s.maybePlanReview(phaseID, info.planDocPath())
+		default:
+			if tddNext == tddNextRerun {
+				s.startTDDRerun(phaseID, info, tddVerdict)
+			}
+			if planReviewDue {
+				s.maybePlanReview(phaseID, info.planDocPath())
+			}
 		}
 	}()
 

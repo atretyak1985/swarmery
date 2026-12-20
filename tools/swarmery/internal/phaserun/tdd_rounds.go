@@ -193,43 +193,115 @@ func (s *Service) setTDDFixRound(phaseID int64, round int) {
 	}
 }
 
-// tddFollowUp acts on the verdict tddStage just stamped and reports whether a
-// fix round is to be started (by the caller, once the run's slot is released).
-//
-// ran=false and a `not-applicable` do nothing. An `error` never starts a fix
-// round — nothing on the branch was judged, so the executor has nothing to
-// repair — but it does reach the operator: the gate holds an errored phase, and
-// a hold with no question behind it is one nobody can lift. Its decision offers
-// rerun-check and accept (TDDErrorOptions).
-func (s *Service) tddFollowUp(phaseID int64, info phaseInfo, v tddcheck.Verdict, ran bool) (fix bool) {
-	if !ran {
+// tddNext is what tddFollowUp asks its caller to start once the run's slot is
+// released: nothing, an automatic fix round, or one re-run of the check itself.
+type tddNext int
+
+const (
+	tddNextNone tddNext = iota
+	// tddNextFix — an executor fix round (startTDDFix).
+	tddNextFix
+	// tddNextRerun — the check once more on the same branch tip, before anyone is
+	// asked (startTDDRerun). A suite can fail by chance; one failure of a check
+	// that runs a suite is not yet evidence worth a person's attention.
+	tddNextRerun
+)
+
+// tddRunsSuite reports whether a verdict comes from a check that executes a
+// suite — the only kind a second run at the same commit can answer differently.
+// A history failure (a mixed first commit, an edited red test) is read from git
+// and reruns to the same answer; an `error` never reached an answer at all.
+func tddRunsSuite(v tddcheck.Verdict) bool {
+	if v.Verdict == tddcheck.VerdictError {
+		return true
+	}
+	return v.Verdict == tddcheck.VerdictFail && (v.Check == tddcheck.CheckGreen || v.Check == tddcheck.CheckRed)
+}
+
+// tddTip is the branch tip a verdict was reached on: the verdict's own commit
+// when the check judged the tip (green), otherwise the run branch's tip as it
+// is now. "" when it cannot be read.
+func (s *Service) tddTip(info phaseInfo, v tddcheck.Verdict) string {
+	if v.Check == tddcheck.CheckGreen && v.Commit != "" {
+		return v.Commit
+	}
+	return s.branchTip(info.RepoRoot, info.RunBranch)
+}
+
+// tddRerunKey keys s.tddReran: one automatic re-run per phase and branch tip.
+func tddRerunKey(phaseID int64, tip string) string {
+	return fmt.Sprintf("%d@%s", phaseID, tip)
+}
+
+// tddReranAt reports whether the check was already re-run automatically at tip.
+func (s *Service) tddReranAt(phaseID int64, tip string) bool {
+	if tip == "" {
 		return false
+	}
+	_, ok := s.tddReran.Load(tddRerunKey(phaseID, tip))
+	return ok
+}
+
+// tddFollowUp acts on the verdict tddStage just stamped and reports what the
+// caller is to start once the run's slot is released.
+//
+// ran=false and a `not-applicable` do nothing. A failure of a check that runs a
+// suite (green, red) and every `error` is first re-run once at the same branch
+// tip (tddNextRerun) — unless a test-first decision is already open or accepted
+// — and only the re-run's own failure goes on to a fix round or the operator.
+// The "already re-run at this tip" fact is kept in memory (s.tddReran): a
+// restart costs at most one more re-run per tip.
+//
+// An `error` never starts a fix round — nothing on the branch was judged, so
+// the executor has nothing to repair — but it does reach the operator: the gate
+// holds an errored phase, and a hold with no question behind it is one nobody
+// can lift. Its decision offers rerun-check and accept (TDDErrorOptions).
+func (s *Service) tddFollowUp(phaseID int64, info phaseInfo, v tddcheck.Verdict, ran bool) tddNext {
+	return s.tddFollow(phaseID, info, v, ran, true)
+}
+
+// tddFollow is tddFollowUp; mayRerun=false rules the re-run out — the path a
+// re-run whose admission was refused falls back on.
+func (s *Service) tddFollow(phaseID int64, info phaseInfo, v tddcheck.Verdict, ran, mayRerun bool) tddNext {
+	if !ran {
+		return tddNextNone
 	}
 	switch v.Verdict {
 	case tddcheck.VerdictPass:
 		s.setTDDFixRound(phaseID, 0)
 		s.closeMootTDDDecision(phaseID, info)
-		return false
+		return tddNextNone
 	case tddcheck.VerdictFail, tddcheck.VerdictError:
 	default:
-		return false
+		return tddNextNone
 	}
 	latest, has, err := store.LatestTDDDecision(s.DB, info.WorkspaceTaskID, phaseID)
 	if err != nil {
 		log.Printf("error: phaserun: phase=%d test-first decisions unreadable: %v — no fix round, no decision", phaseID, err)
-		return false
+		return tddNextNone
 	}
 	round := s.tddFixRoundOf(phaseID)
+	tip := ""
+	if tddRunsSuite(v) {
+		tip = s.tddTip(info, v)
+	}
 	switch {
 	case has && latest.Status == store.DecisionDecided && strings.HasPrefix(latest.Answer, TDDAnswerAccept):
 		// Accepted means accepted: the operator has already said this phase's
 		// history stands as it is, and is not asked the same question per run.
-		return false
+		return tddNextNone
 	case has && latest.Status == store.DecisionUndecided:
 		// The question is already open. A run started around it does not earn new
 		// automatic rounds; the open decision is refreshed with what failed now.
-		s.handOverTDD(phaseID, info, v, round)
-		return false
+		s.handOverTDD(phaseID, info, v, round, s.tddReranAt(phaseID, tip))
+		return tddNextNone
+	case mayRerun && tip != "" && s.claimTDDRerun(phaseID, tip):
+		// Before the merged case on purpose: a landed phase gets no fix round, but
+		// a suite that failed once by chance still gets its second run before the
+		// operator is asked about it.
+		log.Printf("phaserun: phase=%d test-first check %s %s at %s — re-running it once before anyone is asked",
+			phaseID, v.Check, v.Verdict, tip)
+		return tddNextRerun
 	case info.LandingState == landingMerged:
 		// The phase's change request merged: new commits on its run branch land
 		// nowhere, so a fix round would spend an executor session on work that
@@ -238,15 +310,51 @@ func (s *Service) tddFollowUp(phaseID int64, info phaseInfo, v tddcheck.Verdict,
 		// landed phase is the case this exists for.
 	case v.Verdict == tddcheck.VerdictFail && v.Class == tddcheck.ClassFixable && round < maxAutoTDDRounds:
 		s.setTDDFixRound(phaseID, round+1)
-		return true
+		return tddNextFix
 	}
-	s.handOverTDD(phaseID, info, v, round)
-	return false
+	s.handOverTDD(phaseID, info, v, round, s.tddReranAt(phaseID, tip))
+	return tddNextNone
+}
+
+// claimTDDRerun records the one automatic re-run at tip; false when it was
+// already spent.
+func (s *Service) claimTDDRerun(phaseID int64, tip string) bool {
+	_, spent := s.tddReran.LoadOrStore(tddRerunKey(phaseID, tip), struct{}{})
+	return !spent
+}
+
+// forgetTDDRerun drops the claim tddFollowUp made for a re-run that is not
+// going to happen, so the tip still has its one re-run to spend.
+func (s *Service) forgetTDDRerun(phaseID int64, info phaseInfo, v tddcheck.Verdict) {
+	if tip := s.tddTip(info, v); tip != "" {
+		s.tddReran.Delete(tddRerunKey(phaseID, tip))
+	}
+}
+
+// startTDDRerun starts the re-run tddFollowUp asked for, through the same
+// admission as a rerun-check answer and the sweep (AdmitTDDRecheck), spawned the
+// way the sweep spawns it. Called after the run's slot was released: the
+// re-check takes that slot itself. A refused admission forgets the claim — no
+// re-run happened at this tip — and follows the verdict up as if no re-run had
+// been possible, so the phase still gets its fix round or its decision.
+func (s *Service) startTDDRerun(phaseID int64, info phaseInfo, v tddcheck.Verdict) {
+	start, _, err := s.AdmitTDDRecheck(phaseID)
+	if err == nil {
+		log.Printf("phaserun: phase=%d test-first re-check started", phaseID)
+		s.spawn(start)
+		return
+	}
+	log.Printf("warning: phaserun: phase=%d automatic test-first re-check refused: %v — following the verdict up without it", phaseID, err)
+	s.forgetTDDRerun(phaseID, info, v)
+	if s.tddFollow(phaseID, info, v, true, false) == tddNextFix {
+		s.startTDDFix(phaseID)
+	}
 }
 
 // tddQuestion is the decision's question: what failed, and why the daemon
 // stopped on its own.
-func tddQuestion(v tddcheck.Verdict, rounds int) string {
+// reran: the check was re-run automatically at this tip and failed again.
+func tddQuestion(v tddcheck.Verdict, rounds int, reran bool) string {
 	var b strings.Builder
 	if v.Verdict == tddcheck.VerdictError {
 		b.WriteString("The test-first check could not run")
@@ -263,6 +371,9 @@ func tddQuestion(v tddcheck.Verdict, rounds int) string {
 	}
 	if v.Class == tddcheck.ClassFixable {
 		fmt.Fprintf(&b, "The test-first check still fails (%s) after %d automatic fix round(s)", v.Check, rounds)
+		if reran {
+			b.WriteString(" and 1 automatic re-check")
+		}
 	} else {
 		fmt.Fprintf(&b, "The test-first check failed (%s)", v.Check)
 	}
@@ -286,8 +397,8 @@ func tddQuestion(v tddcheck.Verdict, rounds int) string {
 }
 
 // handOverTDD ends the automatic part: the counter is parked at its bound and
-// the operator's decision opened (or refreshed).
-func (s *Service) handOverTDD(phaseID int64, info phaseInfo, v tddcheck.Verdict, rounds int) {
+// the operator's decision opened (or refreshed). reran: see tddQuestion.
+func (s *Service) handOverTDD(phaseID int64, info phaseInfo, v tddcheck.Verdict, rounds int, reran bool) {
 	s.setTDDFixRound(phaseID, maxAutoTDDRounds)
 	g, err := json.Marshal(tddGuard{TDD: true, Check: v.Check, Class: v.Class, Commit: v.Commit,
 		Suite: v.Suite, Files: v.Files, Rounds: rounds, Verdict: v.Verdict, Fix: v.Fix})
@@ -295,7 +406,7 @@ func (s *Service) handOverTDD(phaseID int64, info phaseInfo, v tddcheck.Verdict,
 		g = []byte(`{"tdd":true}`)
 	}
 	options := TDDOptions
-	question := tddQuestion(v, rounds)
+	question := tddQuestion(v, rounds, reran)
 	switch {
 	case v.Verdict == tddcheck.VerdictError:
 		options = TDDErrorOptions
@@ -591,10 +702,12 @@ func (s *Service) AdmitTDDRecheck(phaseID int64) (start, abort func(), err error
 	if info.RepoRoot, err = s.runRoot(info); err != nil {
 		return nil, nil, err
 	}
-	fix := false
+	next := tddNextNone
+	var verdict tddcheck.Verdict
 	inner, abort, err := s.admitOnRunBranchAbortable(phaseID, info, opRecheckTDD, func(acq worktree.Acquired) {
 		v, ran := s.tddCheck(phaseID, info, info.RunStartPoint, acq.Branch)
-		fix = s.tddFollowUp(phaseID, info, v, ran)
+		verdict = v
+		next = s.tddFollowUp(phaseID, info, v, ran)
 		s.notify(info.WorkspaceTaskID)
 	})
 	if err != nil {
@@ -602,11 +715,15 @@ func (s *Service) AdmitTDDRecheck(phaseID int64) (start, abort func(), err error
 	}
 	return func() {
 		inner()
-		// After the slot is released, as runAndHandle does: a fix round takes the
-		// phase's slot itself. (Unreachable today — every hand-over parks the
-		// round counter at its bound — kept so a future change cannot strand one.)
-		if fix {
+		// After the slot is released, as runAndHandle does: a fix round and an
+		// automatic re-check each take the phase's slot themselves. The re-check
+		// is reached when a sweep- or answer-started check is the first failure
+		// at its tip; a fix round when that re-check fails again with rounds left.
+		switch next {
+		case tddNextFix:
 			s.startTDDFix(phaseID)
+		case tddNextRerun:
+			s.startTDDRerun(phaseID, info, verdict)
 		}
 	}, abort, nil
 }
