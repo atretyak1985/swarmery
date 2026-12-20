@@ -11,7 +11,6 @@ import { useMemo, useState } from 'react';
 import { togglePlanCheckbox } from '../../api';
 import type { DecisionHoldRef, Epic, EpicPhase, PlanRevision, ProviderTerms, Session } from '../../api/types';
 import { BlockerBanner } from '../../components/place/DetailHeader';
-import { actionClass } from '../../components/place/PageDetail';
 import { fmtAgo, fmtElapsed } from '../../lib/format';
 import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
@@ -46,6 +45,19 @@ import type { PhaseDetailTab } from './plansTarget';
 import { focusPhaseAnswer } from './usePhaseDecisionAnswer';
 import { usePlanDoc } from './usePlanDoc';
 import { reverifyAction, type Reverify } from './useReverify';
+
+const HEADER_ACTION_BASE =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg border bg-surface px-4 font-mono text-[13px] leading-[normal] transition-colors disabled:opacity-50';
+
+/** The header's own action pill (mockup: `min-h-11 px-4 rounded-lg font-mono 13px`,
+ *  stop in red) — sized apart from the shared `actionClass` so that primitive's
+ *  other callers (AgentHub, the row-level Reverify/Accept chips) keep their
+ *  compact size. */
+function headerActionClass(tone?: 'brand' | 'red'): string {
+  if (tone === undefined) return `${HEADER_ACTION_BASE} border-line-strong text-ink-2 hover:text-ink`;
+  const toneCls = tone === 'brand' ? 'border-brand bg-brand-bg text-brand' : 'border-red text-red';
+  return `${HEADER_ACTION_BASE} font-bold ${toneCls}`;
+}
 
 export function PhaseDetailPanel({
   epic,
@@ -261,16 +273,16 @@ export function PhaseDetailPanel({
     <>
       {needsYou ? (
         held ? (
-          <button type="button" onClick={goAnswer} className={actionClass('brand')}>
+          <button type="button" onClick={goAnswer} className={headerActionClass('brand')}>
             <Trans>answer it</Trans>
           </button>
         ) : (
-          <button type="button" onClick={goAnswer} className={actionClass('brand')}>
+          <button type="button" onClick={goAnswer} className={headerActionClass('brand')}>
             <Trans>tick criteria</Trans>
           </button>
         )
       ) : running ? (
-        <button type="button" disabled={runBusy !== null} onClick={onCancelRun} className={actionClass('red')}>
+        <button type="button" disabled={runBusy !== null} onClick={onCancelRun} className={headerActionClass('red')}>
           <Trans>stop phase</Trans>
         </button>
       ) : status !== 'done' && primary !== null ? (
@@ -279,7 +291,7 @@ export function PhaseDetailPanel({
           disabled={primary.disabled}
           data-tip={'tip' in primary ? primary.tip : undefined}
           onClick={primary.onClick}
-          className={actionClass('brand')}
+          className={headerActionClass('brand')}
         >
           {runBusy === phase.id ? '…' : isUnresolvedOutcome(phase.runOutcome) ? t`Retry run` : t`▶ run this phase now`}
         </button>
@@ -287,12 +299,12 @@ export function PhaseDetailPanel({
       <ReverifyButton action={again} size="panel" />
       <AcceptVerifyButton phase={phase} accept={acceptVerify} size="panel" />
       {status === 'done' && prUrl !== null && safeHref(prUrl) !== null && (
-        <a href={safeHref(prUrl) ?? undefined} target="_blank" rel="noreferrer" className={actionClass(undefined)}>
+        <a href={safeHref(prUrl) ?? undefined} target="_blank" rel="noreferrer" className={headerActionClass()}>
           <Trans>open {change} ↗</Trans>
         </a>
       )}
       {editable && (
-        <button type="button" onClick={() => onTab('doc')} aria-pressed={tab === 'doc'} className={actionClass(undefined)}>
+        <button type="button" onClick={() => onTab('doc')} aria-pressed={tab === 'doc'} className={headerActionClass()}>
           <Trans>edit</Trans>
         </button>
       )}
