@@ -1,5 +1,5 @@
 # Phase 15 — Design gate: side-by-side with the mockup
-Status: In review
+Status: Done
 **Covers:** SC-16
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 11, 12, 13, 14 · **Estimate:** S
 **Verify:** normal
@@ -55,8 +55,8 @@ Phases 11, 12, 13, 14.
 - [x] `bash scripts/scan-flavor.sh` reports `✓ clean`
 - [x] `ls specs/001-phase-page-redesign/mockup/compare/*.png | wc -l` prints 5
 - [x] `mockup/compare/README.md` names every tab with "matches" or its remaining differences
-- [ ] [MANUAL] the operator opens a running, a blocked and a done phase on the local dashboard and confirms each tab matches the mockup
-- [ ] [LAND] phase PR merged into main
+- [x] [MANUAL] the operator opens a running, a blocked and a done phase on the local dashboard and confirms each tab matches the mockup
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -100,3 +100,5 @@ Fixes this gate made (inside files phases 8–14 touched):
 How the images were made: `VITE_MOCK=1 npx vite --port 5173`, `CHROME_PATH=/opt/pw-browsers/chromium node scripts/phase-page-shots.mjs`, each pair joined on a 2900 px canvas by a throwaway Playwright page.
 
 Blocked calls: none. Delegation cost: none.
+
+[MANUAL] and [LAND] ticked 2026-12-20: PR #1060 merged into main, and the operator confirmed on the local dashboard that the tabs match the mockup ("я все злив і перевірив").
