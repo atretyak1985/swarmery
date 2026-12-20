@@ -1,5 +1,5 @@
 # Phase 6 — Autopilot opens the follow-up for a phase merged with a failing verdict
-Status: Pending
+Status: In progress
 **Covers:** SC-7
 **Depends on decisions:** D-2
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 3 · **Estimate:** M
@@ -59,11 +59,11 @@ Phase 3 (a merged phase starts no fix run, so the follow-up is the only way on).
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only `autofollowup_test.go`, and `cd tools/swarmery && go test ./internal/phaserun -run 'TestUnmetCriteria|TestAutoFollowUpSweep'` fails on it
-- [ ] `go test ./internal/phaserun -run TestUnmetCriteria` passes: the plan-097 fixture string above yields exactly the index of executable criterion 5; `Criteria 2–3: not met` yields 2 and 3; `SC-4 not met` yields the criteria mentioning `SC-4`; an unparseable detail yields every executable criterion and no `[LAND]`/`[MANUAL]` one
-- [ ] `go test ./internal/phaserun -run TestAutoFollowUpSweep` passes: an autopilot plan with one merged phase at verdict `fail` gets one new phase doc whose reason line starts `autopilot: `, the source phase's verdict becomes `superseded-by-follow-up`, and one autopilot answer row is recorded; a second sweep creates nothing; the same phase with autopilot off, with verdict `pending`, or with its slot held gets nothing
-- [ ] `grep -n "AutoFollowUpSweep" tools/swarmery/cmd/swarmery/main.go` shows the call in the sweep ticker block
-- [ ] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./cmd/swarmery/...` exit 0
+- [x] First commit holds only `autofollowup_test.go`, and `cd tools/swarmery && go test ./internal/phaserun -run 'TestUnmetCriteria|TestAutoFollowUpSweep'` fails on it
+- [x] `go test ./internal/phaserun -run TestUnmetCriteria` passes: the plan-097 fixture string above yields exactly the index of executable criterion 5; `Criteria 2–3: not met` yields 2 and 3; `SC-4 not met` yields the criteria mentioning `SC-4`; an unparseable detail yields every executable criterion and no `[LAND]`/`[MANUAL]` one
+- [x] `go test ./internal/phaserun -run TestAutoFollowUpSweep` passes: an autopilot plan with one merged phase at verdict `fail` gets one new phase doc whose reason line starts `autopilot: `, the source phase's verdict becomes `superseded-by-follow-up`, and one autopilot answer row is recorded; a second sweep creates nothing; the same phase with autopilot off, with verdict `pending`, or with its slot held gets nothing
+- [x] `grep -n "AutoFollowUpSweep" tools/swarmery/cmd/swarmery/main.go` shows the call in the sweep ticker block
+- [x] `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./cmd/swarmery/...` exit 0
 - [x] [LAND] phase PR merged into main
 
 ## Risks
@@ -92,6 +92,39 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: CreateFollowUp
+    evidence: tools/swarmery/internal/phaserun/followup.go:66
+  - id: ErrFollowUpNoCriteria
+    evidence: tools/swarmery/internal/phaserun/followup.go:34
+  - id: store.InsertAutopilotAnswer
+    evidence: tools/swarmery/internal/store/autopilot.go:45
+  - id: store.CountAutopilotAnswers
+    evidence: tools/swarmery/internal/store/autopilot.go:55
+  - id: autopilot_answers.option_id
+    evidence: tools/swarmery/internal/store/migrations/0153_plan_autopilot.sql:28
+  - id: verification_runs.target_key
+    evidence: tools/swarmery/internal/phaserun/verify_sweep.go:52
+  - id: phase_decisions open filter
+    evidence: tools/swarmery/internal/phaserun/tdd_sweep.go:49
+drift: []
+checked_callers:
+  - tools/swarmery/internal/api/phase_follow_up.go:60
+  - tools/swarmery/cmd/swarmery/main.go:3405
+source: daemon
+written_at: "2026-12-20T19:05:06Z"
+```
+
 ## Forecast
 
 ```yaml
@@ -106,4 +139,50 @@ risks: ["verify running state may live outside epic_phases and need a join", "cr
 confidence: 0.65
 ```
 
+```yaml
+kind: posterior
+written_at: 2026-12-20T19:05:00Z
+areas: [tools/swarmery/internal/phaserun, tools/swarmery/cmd/swarmery]
+files: [tools/swarmery/internal/phaserun/autofollowup.go, tools/swarmery/internal/phaserun/autofollowup_test.go, tools/swarmery/cmd/swarmery/main.go]
+size_band: M
+duration_band: 30m-90m
+outcome: done
+risks: ["verify running lives in verification_runs (status='running', target_key='phase:<id>'), so the candidate SQL needs a NOT EXISTS on it", "verifier text numbers criteria among executable ones; [LAND]/[MANUAL] must be skipped when mapping to ListCriteria indexes"]
+confidence: 0.8
+```
+
 ## Completion Report
+
+**Shipped (SC-7, D-2, AD-6).** On a plan whose autopilot switch is on, the daemon's sweep tick now opens the follow-up phase for a phase whose change request merged and whose verification then failed. It does this through the existing `phaserun.CreateFollowUp`, with the reason `autopilot: the change request merged and verification failed — <first 200 chars of verify_detail>`. It runs at most once per phase and records one `autopilot_answers` row (option `follow-up`, note = the reason).
+
+- `tools/swarmery/internal/phaserun/autofollowup.go` (new):
+  - `AutoFollowUpSweep(now)` picks phases where: landing is `merged`; verify mode is not `''`/`off`; the verdict is `fail`; no `verification_runs` row is `running`; `plan_autopilot.enabled=1`; the plan is not archived; no decision is open; and no earlier autopilot `follow-up` answer exists.
+  - It skips a phase whose slot is held and acts on one phase per tick, like `TDDSweep`.
+  - A refusal is logged once through `logSweepRefusal("follow-up", …)`. Each follow-up it opens calls `s.notify(taskID)`.
+- `unmetCriteria(verifyDetail, doc)` (pure):
+  - Splits the text into clauses on `.`, `;` and newline. A `not met`/`unmet` applies to the last mention before it: `criterion N`, `criteria N–M` (ranges expand) or `SC-N`.
+  - N counts 1-based among the executable criteria (`[LAND]`/`[MANUAL]` skipped) and is mapped to `ListCriteria` indexes. `SC-N` maps to the executable criteria whose label mentions it.
+  - When nothing parses, a number is out of range, or an `SC-N` matches no criterion, the result is every executable criterion. The result is deduplicated and in doc order.
+- `tools/swarmery/cmd/swarmery/main.go:3405` calls `AutoFollowUpSweep` in the tdd-sweep ticker, between `VerifySweep` and `AutopilotAnswerPass`.
+- `tools/swarmery/internal/phaserun/autofollowup_test.go` (new): `TestUnmetCriteria` has 10 cases, including the plan-097 fixture (gives index 5 only), `Criteria 2–3` (gives 2,3), `SC-4` (gives the two criteria that mention it) and the fallbacks. `TestAutoFollowUpSweep_OpensTheFollowUpOnce` checks the doc, the reason, `superseded-by-follow-up`, one answer row, the notify call, and that a second tick does nothing. `TestAutoFollowUpSweep_LeavesAlone` covers: autopilot off, pending (verify running), no verdict, slot held, verify off, not merged, archived, and an open decision.
+
+**Commits:** `a5dc7cc3` test-only first commit; it failed to build at that commit (`s.AutoFollowUpSweep undefined`, `undefined: unmetCriteria`). `f99f9b26` adds the implementation and the wiring.
+
+**Verification:** `cd tools/swarmery && go vet ./... && go test -count=1 ./internal/phaserun/... ./cmd/swarmery/...` exits 0:
+```
+ok  	github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun	150.161s
+ok  	github.com/atretyak1985/swarmery/tools/swarmery/cmd/swarmery	10.309s
+```
+
+**Deviations:**
+- The candidate SQL also excludes a phase that already has an autopilot `follow-up` answer. Without that, an operator "Verify again" that re-stamped `fail` on a superseded phase would get a second follow-up, which would break "at most once per phase".
+- The parser reads clause by clause, not with the doc's whole-string regexes. The doc's patterns would pin "Criterion 3: met, criterion 5 not met" on 3.
+- It also accepts `unmet` and em-dash ranges.
+- Whitespace in the verdict text is folded to single spaces in the reason, so it stays one paragraph and one italic note.
+- No UI, schema or `CreateFollowUp` change.
+
+**Where reality diverged:** smaller and faster than the prior. The verify-running state lives in `verification_runs` (the prior's first risk), which takes one `NOT EXISTS`. The [LAND] numbering risk is handled by counting executable criteria only.
+
+**Blocked calls:** none.
+**Delegation cost:** none — no subagents dispatched.
+**What would have made this cheaper:** nothing material; the phase doc named every file and function the work needed.

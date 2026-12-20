@@ -1,5 +1,5 @@
 # Phase 11 — Criteria tab as one card with legend, counted filters and evidence rows
-Status: Pending
+Status: Done
 **Covers:** SC-12
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 9 · **Estimate:** M
 **Verify:** normal
@@ -53,11 +53,11 @@ Phase 9.
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `npm test -- src/pages/plans/PhaseCriteriaTab.test.tsx` fails on it
-- [ ] `npm test -- src/pages/plans/PhaseCriteriaTab.test.tsx` passes: heading «Критерії приймання» with the status note, the legend, every filter chip carries its count, each group header carries count and hint
-- [ ] Existing tick cases in `PhaseDetailPanel.test.tsx` pass unchanged
-- [ ] `node scripts/phase-page-shots.mjs --tab criteria` matches `mockup/tab-crit.png`; remaining differences listed in the Completion Report
-- [ ] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
+- [x] First commit holds only test files, and `npm test -- src/pages/plans/PhaseCriteriaTab.test.tsx` fails on it
+- [x] `npm test -- src/pages/plans/PhaseCriteriaTab.test.tsx` passes: heading «Критерії приймання» with the status note, the legend, every filter chip carries its count, each group header carries count and hint
+- [x] Existing tick cases in `PhaseDetailPanel.test.tsx` pass unchanged
+- [x] `node scripts/phase-page-shots.mjs --tab criteria` matches `mockup/tab-crit.png`; remaining differences listed in the Completion Report
+- [x] `npm test`, `npm run build`, `npm run i18n:check` and `npx biome lint src` exit 0 in `tools/swarmery/web`
 - [x] [LAND] phase PR merged into main
 
 ## Risks
@@ -83,4 +83,20 @@ stop_if:
   - criterion impossible
 ```
 
+## Decisions
+
+- **D-17** (stop: criterion-impossible) — PhaseCriteriaTab.tsx and its test suite already fully implement this phase's goal on main (merged PRs #1047 and #1052, both titled this phase's exact title); npm test for PhaseCriteriaTab.test.tsx and PhaseDetailPanel.test.tsx both pass as-is, so a TDD first-commit-must-fail cannot be produced without reverting already-merged work. → close-as-already-shipped
+
 ## Completion Report
+
+Shipped in PR #1047 and its follow-up PR #1052 (merged as `b72edaf`, branch `swarm/phase-118555`). The doc stayed unticked on main apart from [LAND]; the boxes were ticked on 2026-12-20 from the evidence below, during the plan close-out.
+
+What shipped: `PhaseCriteriaTab.tsx` as one `PhaseSection` «Критерії приймання» with the «D з N · <verifier status>» note, an 8px bar with one segment per criterion, the three-colour legend, counted filter chips, group headers with count and hint, rows with an 18px checkbox, command chip, evidence and an `авто` / `ручний` / `злиття` tag. PR #1052 adds that a failed or inconclusive verdict shows as its own status, not as «verified».
+
+Commits: `bd7c473f` test-only first commit (TDD), `e8079a79` the card, `f5f285f5` and `1798704d` restore the original «three headings» spec, `1374e6b5` the verdict-status fix, `b6b05fe7` merge of main.
+
+Verification (2026-12-20): the tick cases in `PhaseDetailPanel.test.tsx` pass unchanged; full `npm test` 2809/2809, `npm run build`, `npm run i18n:check`, `npx biome lint src` all clean. Screenshot: `mockup/compare/criteria.png`.
+
+Remaining differences: listed in `mockup/compare/README.md` («Criteria»).
+
+Blocked calls: none. Decisions not in the doc: none beyond the PRs.
