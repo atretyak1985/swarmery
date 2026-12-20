@@ -137,10 +137,20 @@ type PhaseState struct {
 // Blocker is one reason the phase is not moving. Params carries the data a
 // surface needs to say it (a branch, a decision id, the dependencies); Since is
 // when it started to hold, when known.
+//
+// Headline, HeadlineKey and Evidence are set only for CodeDecisionOpen and
+// CodeAccessMissing (headline.go): a short operator-facing question templated
+// from the decision's own facts — never a model call — and the chips backing
+// it, in a fixed order (PR, commit, merge, file, check). HeadlineKey is the
+// template's closed-vocabulary id, for an SPA that renders its own
+// translation instead of the computed sentence.
 type Blocker struct {
-	Code   string         `json:"code"`
-	Params map[string]any `json:"params,omitempty"`
-	Since  string         `json:"since,omitempty"`
+	Code        string         `json:"code"`
+	Params      map[string]any `json:"params,omitempty"`
+	Since       string         `json:"since,omitempty"`
+	Headline    string         `json:"headline,omitempty"`
+	HeadlineKey string         `json:"headlineKey,omitempty"`
+	Evidence    []Evidence     `json:"evidence,omitempty"`
 }
 
 // Action is what the operator does next.
@@ -195,7 +205,30 @@ type Option struct {
 	// NeedsPaths marks allow-add-to-scope on a decision that names no path the
 	// allow could release: the answer must carry the operator's own `paths`.
 	NeedsPaths bool `json:"needsPaths,omitempty"`
+	// Recommended marks the one answer headline.go's rule table judges safe to
+	// take without reading the agent's own explanation — set only where the
+	// facts are unambiguous (Risks: a wrong guess misleads); false is a silent
+	// "no opinion", not "this option is bad".
+	Recommended bool `json:"recommended,omitempty"`
 }
+
+// Evidence is one piece of proof behind a decision's headline — a chip the
+// decision card shows, linking to where the operator can confirm it
+// themselves. Kind is one of the Evidence constants below.
+type Evidence struct {
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	Href  string `json:"href,omitempty"`
+}
+
+// Evidence kinds, in the fixed order headline.go lists them.
+const (
+	EvidenceKindPR     = "pr"
+	EvidenceKindCommit = "commit"
+	EvidenceKindMerge  = "merge"
+	EvidenceKindFile   = "file"
+	EvidenceKindCheck  = "check"
+)
 
 // Story is what the last run did, for the phase's narrative.
 type Story struct {
@@ -360,7 +393,9 @@ func candidates(f Facts) []candidate {
 			}
 		}
 		params["needsOpen"] = open
-		add(Blocker{Code: CodeAccessMissing, Params: params, Since: d.Since},
+		text, key := headline(d)
+		recommendOptions(f)
+		add(Blocker{Code: CodeAccessMissing, Params: params, Since: d.Since, Headline: text, HeadlineKey: key, Evidence: evidence(f)},
 			&Action{ID: ActionRestoreAccess, Enabled: true, Options: d.Options, Needs: d.Needs})
 	} else if d != nil && (d.Source != DecisionSourcePlan || needsRun) {
 		params := map[string]any{"decisionId": d.ID, "source": d.Source}
@@ -370,7 +405,9 @@ func candidates(f Facts) []candidate {
 		if d.Question != "" {
 			params["question"] = d.Question
 		}
-		add(Blocker{Code: CodeDecisionOpen, Params: params, Since: d.Since},
+		text, key := headline(d)
+		recommendOptions(f)
+		add(Blocker{Code: CodeDecisionOpen, Params: params, Since: d.Since, Headline: text, HeadlineKey: key, Evidence: evidence(f)},
 			&Action{ID: ActionAnswerDecision, Enabled: true, Href: d.Href, Options: d.Options})
 	}
 
