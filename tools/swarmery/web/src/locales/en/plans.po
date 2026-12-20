@@ -354,6 +354,11 @@ msgstr "{done}/{total} acceptance criteria met · full list on the Criteria tab"
 msgid "{doneCount} done"
 msgstr "{doneCount} done"
 
+#. placeholder {0}: counts.all
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "{doneCount} of {0} · {statusText}"
+msgstr "{doneCount} of {0} · {statusText}"
+
 #: src/pages/plans/phasePipelineModel.ts
 msgid "{findings, plural, one {# open finding} few {# open findings} many {# open findings} other {# open findings}}"
 msgstr "{findings, plural, one {# open finding} few {# open findings} many {# open findings} other {# open findings}}"
@@ -658,6 +663,10 @@ msgstr "Accept without verdict"
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "acceptance criteria"
 msgstr "acceptance criteria"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "Acceptance criteria"
+msgstr "Acceptance criteria"
 
 #: src/pages/plans/phaseChips.tsx
 msgid "accepting…"
@@ -977,6 +986,11 @@ msgstr "auto criteria are checked by the verifier · [MANUAL] only you can tick 
 msgid "automatic"
 msgstr "automatic"
 
+#. placeholder {0}: counts.auto
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "automatic {0}"
+msgstr "automatic {0}"
+
 #: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
 msgid "autopilot"
@@ -1165,6 +1179,10 @@ msgstr "checked after the run"
 msgid "Checked automatically"
 msgstr "Checked automatically"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "checked by the verifier"
+msgstr "checked by the verifier"
+
 #: src/pages/plans/CheckTestFirstButton.tsx
 msgid "checking test-first…"
 msgstr "checking test-first…"
@@ -1241,6 +1259,10 @@ msgstr "closed"
 #: src/pages/plans/CriterionLint.tsx
 msgid "closed by push / PR / merge — ticked when the change request merges"
 msgstr "closed by push / PR / merge — ticked when the change request merges"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "closes on landing"
+msgstr "closes on landing"
 
 #: src/pages/plans/criteriaModel.ts
 msgid "closes when it lands"
@@ -2151,12 +2173,12 @@ msgid "label: any"
 msgstr "label: any"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
-msgctxt "criteria filter chip: the [LAND] class"
+msgctxt "criteria group heading: the [LAND] class"
 msgid "land"
 msgstr "land"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
-msgctxt "criteria group heading: the [LAND] class"
+msgctxt "criteria row tag: the [LAND] class"
 msgid "land"
 msgstr "land"
 
@@ -2164,6 +2186,11 @@ msgstr "land"
 #: src/pages/plans/phasePipelineModel.ts
 msgid "Land"
 msgstr "Land"
+
+#. placeholder {0}: counts.land
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "land {0}"
+msgstr "land {0}"
 
 #: src/pages/plans/phaseLedgerModel.ts
 #: src/pages/plans/planModel.ts
@@ -2275,6 +2302,11 @@ msgstr "Make each check yourself, then tick it here."
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "manual"
 msgstr "manual"
+
+#. placeholder {0}: counts.manual
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "manual {0}"
+msgstr "manual {0}"
 
 #: src/pages/Routines.tsx
 msgid "manual / webhook only"
@@ -2721,6 +2753,7 @@ msgstr "Not run yet."
 msgid "not scored — the run’s actuals are not recorded yet, or nothing about it was measurable"
 msgstr "not scored — the run’s actuals are not recorded yet, or nothing about it was measurable"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
 #: src/pages/plans/phaseLedgerModel.ts
 #: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/planModel.ts
@@ -2817,6 +2850,10 @@ msgstr "Only answer"
 #: src/pages/plans/PlanHeader.tsx
 msgid "only on this computer — its phases run from here until you open its PR"
 msgstr "only on this computer — its phases run from here until you open its PR"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "only you can tick"
+msgstr "only you can tick"
 
 #: src/pages/plans/LandingStatus.tsx
 #: src/pages/plans/ReviewFindings.tsx
@@ -4407,6 +4444,10 @@ msgstr "test caught"
 msgid "test files changed after the first commit"
 msgstr "test files changed after the first commit"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "test written, still red"
+msgstr "test written, still red"
+
 #: src/pages/plans/TddVerdict.tsx
 msgid "test-first confirmed — the tests were written first, failed, and pass now"
 msgstr "test-first confirmed — the tests were written first, failed, and pass now"
@@ -4801,6 +4842,7 @@ msgid "the verifier could not conclude; accepted without a verdict on {date} —
 msgstr "the verifier could not conclude; accepted without a verdict on {date} — {reason}"
 
 #: src/pages/plans/criteriaModel.ts
+#: src/pages/plans/PhaseCriteriaTab.tsx
 msgid "the verifier has not run yet"
 msgstr "the verifier has not run yet"
 
@@ -5011,10 +5053,16 @@ msgstr "verification could not conclude"
 msgid "Verification failed"
 msgstr "Verification failed"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
 #: src/pages/plans/SpecTraceChip.tsx
 #: src/pages/plans/VerifyVerdictChip.tsx
 msgid "verified"
 msgstr "verified"
+
+#. placeholder {0}: fmtTime(phase.runEndedAt)
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "verified {0}"
+msgstr "verified {0}"
 
 #: src/pages/plans/PhaseReopens.tsx
 #: src/pages/plans/StalledBadge.tsx

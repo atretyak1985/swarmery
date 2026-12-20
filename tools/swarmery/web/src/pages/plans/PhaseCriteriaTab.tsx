@@ -1,35 +1,37 @@
-// The Criteria tab (plan phase 3 — criteria-tab redesign, mockup artboard
-// "Критерії"): criteria grouped by class (auto / manual / land), a segmented
-// progress bar (one tick per criterion, coloured by its state) above a group
-// filter kept in the URL (`crit=`), the command pulled out of each criterion
-// onto its own code line, and one evidence line under each row saying who or
-// what closes it. Ticking, lint and the [LAND] action are unchanged — moved
-// here as-is from the pre-redesign tab, never touched by this pass.
+// The Criteria tab (plan phase 3 — criteria-tab redesign; plan phase 11 —
+// one card with legend, counted filters and evidence rows, mockup artboard
+// "Критерії"): one `PhaseSection` card holding a segmented progress bar (one
+// tick per criterion, coloured by its state), a colour legend, a group filter
+// kept in the URL (`crit=`, every chip carrying its own count), and groups —
+// auto / manual / land — each with its own done/total count and a one-line
+// hint on who closes it. The command pulled out of each criterion onto its
+// own code line, and one evidence line under each row saying who or what
+// closes it. Ticking, lint and the [LAND] action are unchanged — moved here
+// as-is from the pre-redesign tab, never touched by this pass.
 
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { CriterionEdit, Epic, EpicPhase, ProviderTerms } from '../../api/types';
 import { Loading } from '../../components/ui';
+import { fmtTime } from '../../lib/format';
 import { InlineMarkdown } from '../../lib/markdown';
 import { criterionEvidence, splitCriterion } from './criteriaModel';
 import { CriterionLint } from './CriterionLint';
 import { CriterionRestoredMark } from './CriterionRestoredMark';
 import { LandCriterionAction } from './LandCriterionAction';
+import { MonoNote, PhaseSection } from './PhaseSection';
 import type { Check } from './planDetailShell';
 
 export type CriterionKind = 'auto' | 'manual' | 'land';
 
-export const KIND_CHIP: Record<CriterionKind, string> = {
-  auto: 'rounded-full border-line-strong text-ink-faint',
-  manual: 'rounded-[3px] border-brand text-brand',
-  land: 'rounded-full border-blue text-blue',
+/** The row's right-hand tag colour, by class (mockup: grey auto, brand
+ *  manual, blue land — plain mono text, no chip border). */
+const KIND_TAG_COLOR: Record<CriterionKind, string> = {
+  auto: 'text-ink-dim',
+  manual: 'text-brand',
+  land: 'text-blue',
 };
-
-const KIND_MARK = {
-  manual: '[MANUAL]', // i18n-ignore — the doc's own marker
-  land: '[LAND]', // i18n-ignore — the doc's own marker
-} as const;
 
 const KIND_TAG = /\[(MANUAL|LAND)\]/i;
 
@@ -53,11 +55,12 @@ function isCritFilter(raw: string | null): raw is CritFilter {
   return raw !== null && (CRIT_FILTERS as readonly string[]).includes(raw);
 }
 
-/** One row's segment colour: green once ticked; while open, blue for a TDD
- *  phase whose test-writer stage already committed the failing tests (the
- *  criterion is "written but still red"); grey otherwise. Heuristic — no field
- *  marks "the first commit landed" directly, only that the test-writer stage
- *  ran and left a commit (plan D-3's posterior risk note). */
+/** One row's (and bar segment's) tone: green once ticked; while open, blue
+ *  for a TDD phase whose test-writer stage already committed the failing
+ *  tests (the criterion is "written but still red"); grey otherwise.
+ *  Heuristic — no field marks "the first commit landed" directly, only that
+ *  the test-writer stage ran and left a commit (plan D-3's posterior risk
+ *  note). */
 function segmentTone(c: Check, phase: Pick<EpicPhase, 'tddMode' | 'testWriter'>): 'green' | 'blue' | 'grey' {
   if (c.done) return 'green';
   if (phase.tddMode === 'on' && (phase.testWriter?.commit ?? '') !== '') return 'blue';
@@ -67,7 +70,13 @@ function segmentTone(c: Check, phase: Pick<EpicPhase, 'tddMode' | 'testWriter'>)
 const SEGMENT_FILL: Record<'green' | 'blue' | 'grey', string> = {
   green: 'bg-green',
   blue: 'bg-blue',
-  grey: 'bg-line',
+  grey: 'bg-line-strong',
+};
+
+const BOX_BORDER: Record<'green' | 'blue' | 'grey', string> = {
+  green: 'border-green',
+  blue: 'border-blue',
+  grey: 'border-line-strong',
 };
 
 function CriteriaBar({
@@ -78,7 +87,7 @@ function CriteriaBar({
   phase: Pick<EpicPhase, 'tddMode' | 'testWriter'>;
 }): JSX.Element {
   return (
-    <div className="mb-3 flex h-1.5 gap-[2px]" aria-hidden="true">
+    <div className="flex h-2 gap-1" aria-hidden="true">
       {checks.map((c) => (
         <span
           key={c.line}
@@ -90,8 +99,26 @@ function CriteriaBar({
   );
 }
 
+/** The bar's colour key (mockup: blue "test written, still red", grey "not
+ *  started", green "verified"). */
+function Legend(): JSX.Element {
+  return (
+    <div className="flex flex-wrap gap-4 font-mono text-[11.5px] text-ink-dim">
+      <span>
+        <span className="text-blue">■</span> <Trans>test written, still red</Trans>
+      </span>
+      <span>
+        <span className="text-line-strong">■</span> <Trans>not started</Trans>
+      </span>
+      <span>
+        <span className="text-green">■</span> <Trans>verified</Trans>
+      </span>
+    </div>
+  );
+}
+
 const CHIP_BTN =
-  'rounded-full border px-2 py-0.5 font-mono text-[10.5px] leading-[normal] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand';
+  'rounded-full border px-2 py-0.5 font-mono text-[10.5px] leading-[normal] text-ink transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand';
 
 function FilterChips({
   active,
@@ -105,19 +132,19 @@ function FilterChips({
   const { t } = useLingui();
   const LABEL: Record<CritFilter, string> = {
     all: t`all ${counts.all}`,
-    auto: t`automatic`,
-    manual: t`manual`,
-    land: t({ message: 'land', context: 'criteria filter chip: the [LAND] class' }),
+    auto: t`automatic ${counts.auto}`,
+    manual: t`manual ${counts.manual}`,
+    land: t`land ${counts.land}`,
   };
   return (
-    <div className="mb-3 flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1.5">
       {CRIT_FILTERS.map((f) => (
         <button
           key={f}
           type="button"
           aria-pressed={active === f}
           onClick={() => onSelect(f)}
-          className={`${CHIP_BTN} ${active === f ? 'border-brand bg-brand/10 text-brand' : 'border-line text-ink-faint hover:bg-surface2'}`}
+          className={`${CHIP_BTN} ${active === f ? 'border-ink-dim bg-line-strong' : 'border-line bg-transparent hover:bg-surface2'}`}
         >
           {LABEL[f]}
         </button>
@@ -128,10 +155,11 @@ function FilterChips({
 
 /** Acceptance criteria, ticked in the doc (the box flips that exact line). `lint`
  * renders under a row (the class-marker hint) and `action` under it (the [LAND]
- * action) — beside the box, never instead of it. `evidence` is the new one-line
+ * action) — beside the box, never instead of it. `evidence` is the one-line
  * answer to "why is this row in the state it's in". */
 function ChecksList({
   checks,
+  phase,
   onToggle,
   busyLine,
   lint,
@@ -139,6 +167,7 @@ function ChecksList({
   evidence,
 }: {
   checks: Check[];
+  phase: Pick<EpicPhase, 'tddMode' | 'testWriter'>;
   onToggle: (c: Check) => void;
   busyLine: number | null;
   lint: (c: Check) => ReactNode;
@@ -146,15 +175,21 @@ function ChecksList({
   evidence: (c: Check, kind: CriterionKind) => string;
 }): JSX.Element {
   const { t } = useLingui();
+  const TAG_LABEL: Record<CriterionKind, string> = {
+    auto: t`auto`,
+    manual: t`manual`,
+    land: t({ message: 'land', context: 'criteria row tag: the [LAND] class' }),
+  };
   return (
     <ul className="m-0 list-none p-0">
       {checks.map((c) => {
         const { kind, text } = criterionParts(c.text);
         const { prose, command, tags } = splitCriterion(text);
+        const tone = segmentTone(c, phase);
         return (
           <li
             key={c.line}
-            className="grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-3 border-b border-line py-[9px]"
+            className="grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-3 border-t border-line py-[10px]"
           >
             <button
               type="button"
@@ -164,15 +199,13 @@ function ChecksList({
               onClick={() => onToggle(c)}
               data-tip={c.done ? t`un-tick this criterion in the doc` : t`tick this criterion in the doc`}
               className={`mt-px size-4 cursor-pointer rounded-[4px] border p-0 text-center font-mono text-[11px] leading-4 disabled:opacity-50 ${
-                c.done
-                  ? 'border-green bg-green-bg text-green'
-                  : `bg-transparent text-transparent ${kind === 'manual' ? 'border-brand' : 'border-line-strong'}`
+                c.done ? 'border-green bg-green-bg text-green' : `bg-transparent text-transparent ${BOX_BORDER[tone]}`
               }`}
             >
               <span aria-hidden="true">✓</span>
             </button>
             <div className="min-w-0">
-              <div className={`text-[13px] leading-normal break-words ${c.done ? 'text-ink-dim' : 'text-ink'}`}>
+              <div className={`text-[14px] leading-normal break-words ${c.done ? 'text-ink-dim' : 'text-ink'}`}>
                 <InlineMarkdown text={prose} />
                 {tags.map((tag) => (
                   <span
@@ -184,18 +217,16 @@ function ChecksList({
                 ))}
               </div>
               {command !== null && (
-                <code className="mt-1 block w-fit rounded bg-surface2 px-1.5 py-0.5 font-mono text-[11px] text-ink-2">
+                <code className="mt-1 block w-fit rounded bg-surface2 px-1.5 py-0.5 font-mono text-[12px] text-ink-2">
                   {command}
                 </code>
               )}
-              <div className="mt-0.5 font-mono text-[10.5px] text-ink-faint">{evidence(c, kind)}</div>
+              <div className="mt-0.5 text-[12.5px] text-ink-dim">{evidence(c, kind)}</div>
               {lint(c)}
               {action(c)}
             </div>
-            <span
-              className={`border px-[7px] py-px font-mono text-[10px] leading-[normal] font-bold whitespace-nowrap ${KIND_CHIP[kind]}`}
-            >
-              {kind === 'auto' ? t`auto` : KIND_MARK[kind]}
+            <span className={`font-mono text-[11px] leading-[normal] whitespace-nowrap ${KIND_TAG_COLOR[kind]}`}>
+              {TAG_LABEL[kind]}
             </span>
           </li>
         );
@@ -254,6 +285,11 @@ export function PhaseCriteriaTab({
     manual: t`manual`,
     land: t({ message: 'land', context: 'criteria group heading: the [LAND] class' }),
   };
+  const GROUP_HINT: Record<CriterionKind, string> = {
+    auto: t`checked by the verifier`,
+    manual: t`only you can tick`,
+    land: t`closes on landing`,
+  };
 
   const byKind: Record<CriterionKind, Check[]> = { auto: [], manual: [], land: [] };
   (checks ?? []).forEach((c) => {
@@ -265,6 +301,14 @@ export function PhaseCriteriaTab({
     manual: byKind.manual.length,
     land: byKind.land.length,
   };
+  const doneCount = (checks ?? []).filter((c) => c.done).length;
+  const statusText =
+    phase.verifyVerdict === null
+      ? t`the verifier has not run yet`
+      : phase.runEndedAt !== null
+        ? t`verified ${fmtTime(phase.runEndedAt)}`
+        : t`verified`;
+  const note = t`${doneCount} of ${counts.all} · ${statusText}`;
 
   return (
     <>
@@ -276,7 +320,10 @@ export function PhaseCriteriaTab({
           {toggleErr}
         </div>
       )}
-      <div>
+      <PhaseSection
+        title={t`Acceptance criteria`}
+        right={checks !== null && checks.length > 0 ? <MonoNote>{note}</MonoNote> : undefined}
+      >
         {checks === null ? (
           <Loading label={t`criteria…`} />
         ) : checks.length === 0 ? (
@@ -286,17 +333,26 @@ export function PhaseCriteriaTab({
         ) : (
           <>
             <CriteriaBar checks={checks} phase={phase} />
+            <Legend />
             <FilterChips active={filter} counts={counts} onSelect={setFilter} />
             {KIND_ORDER.filter((kind) => filter === 'all' || filter === kind).map((kind) => {
               const group = byKind[kind];
               if (group.length === 0) return null;
+              const groupDone = group.filter((c) => c.done).length;
               return (
-                <div key={kind} className="mb-4">
-                  <h3 className="mb-1 font-mono text-[11px] font-bold tracking-wide text-ink-faint uppercase">
-                    {GROUP_TITLE[kind]}
-                  </h3>
+                <div key={kind} className="flex flex-col gap-0.5">
+                  <div className="flex flex-wrap items-center gap-2.5 py-1.5">
+                    <h3 className="font-mono text-[11px] font-bold tracking-wide text-ink-2 uppercase">
+                      {GROUP_TITLE[kind]}
+                    </h3>
+                    <span className="font-mono text-[11px] text-ink-dim">
+                      {groupDone}/{group.length}
+                    </span>
+                    <span className="text-[12.5px] text-ink-dim">{GROUP_HINT[kind]}</span>
+                  </div>
                   <ChecksList
                     checks={group}
+                    phase={phase}
                     onToggle={onToggle}
                     busyLine={busyLine}
                     evidence={(c, k) => criterionEvidence(c, phase, { kind: k })}
@@ -331,10 +387,10 @@ export function PhaseCriteriaTab({
             })}
           </>
         )}
-        <div className="mt-2.5 font-mono text-[10.5px] leading-[normal] text-ink-faint">
+        <div className="font-mono text-[10.5px] leading-[normal] text-ink-faint">
           <Trans>auto criteria are checked by the verifier · [MANUAL] only you can tick · [LAND] closes on landing</Trans>
         </div>
-      </div>
+      </PhaseSection>
     </>
   );
 }

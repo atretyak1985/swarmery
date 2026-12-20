@@ -116,11 +116,37 @@ function renderTab(checks: Check[] | null = CHECKS, phaseOver: Partial<EpicPhase
 }
 
 describe('PhaseCriteriaTab', () => {
+  it('renders one card headed "Acceptance criteria" with a D of N · verifier status note', () => {
+    renderTab();
+    expect(screen.getByRole('heading', { name: 'Acceptance criteria' })).toBeTruthy();
+    expect(screen.getByText('1 of 4 · the verifier has not run yet')).toBeTruthy();
+  });
+
+  it('shows a legend for the bar\'s three segment colours', () => {
+    renderTab();
+    expect(screen.getByText('test written, still red')).toBeTruthy();
+    expect(screen.getByText('not started')).toBeTruthy();
+    expect(screen.getByText('verified')).toBeTruthy();
+  });
+
+  it('every filter chip carries its own count', () => {
+    renderTab();
+    expect(screen.getByRole('button', { name: 'all 4' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'automatic 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'manual 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'land 1' })).toBeTruthy();
+  });
+
   it('groups criteria under three headings: automatic, manual, land', () => {
     renderTab();
     expect(screen.getByRole('heading', { name: /automatic/i })).toBeTruthy();
     expect(screen.getByRole('heading', { name: /manual/i })).toBeTruthy();
     expect(screen.getByRole('heading', { name: /land/i })).toBeTruthy();
+    expect(screen.getByText('1/2')).toBeTruthy();
+    expect(screen.getByText('checked by the verifier')).toBeTruthy();
+    expect(screen.getAllByText('0/1')).toHaveLength(2);
+    expect(screen.getByText('only you can tick')).toBeTruthy();
+    expect(screen.getByText('closes on landing')).toBeTruthy();
   });
 
   it('renders one bar segment per criterion', () => {
@@ -132,7 +158,7 @@ describe('PhaseCriteriaTab', () => {
     renderTab();
     expect(screen.getByText('Build passes')).toBeTruthy();
     expect(screen.getByText('Lint passes')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^manual$/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'manual 1' }));
     expect(screen.queryByText('Build passes')).toBeNull();
     expect(screen.queryByText('Lint passes')).toBeNull();
     expect(screen.getByText('Sanity check the UI by hand.')).toBeTruthy();

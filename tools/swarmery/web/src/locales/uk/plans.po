@@ -354,6 +354,11 @@ msgstr "{done}/{total} критеріїв виконано · повний сп�
 msgid "{doneCount} done"
 msgstr "{doneCount} готово"
 
+#. placeholder {0}: counts.all
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "{doneCount} of {0} · {statusText}"
+msgstr "{doneCount} з {0} · {statusText}"
+
 #: src/pages/plans/phasePipelineModel.ts
 msgid "{findings, plural, one {# open finding} few {# open findings} many {# open findings} other {# open findings}}"
 msgstr "{findings, plural, one {# відкрита знахідка} few {# відкриті знахідки} many {# відкритих знахідок} other {# відкритої знахідки}}"
@@ -658,6 +663,10 @@ msgstr "Прийняти без висновку"
 #: src/pages/planning/RunningPlanPanel.tsx
 msgid "acceptance criteria"
 msgstr "критерії приймання"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "Acceptance criteria"
+msgstr "Критерії приймання"
 
 #: src/pages/plans/phaseChips.tsx
 msgid "accepting…"
@@ -977,6 +986,11 @@ msgstr "автоматичні критерії перевіряє верифі�
 msgid "automatic"
 msgstr "автоматичні"
 
+#. placeholder {0}: counts.auto
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "automatic {0}"
+msgstr "автоматичні {0}"
+
 #: src/pages/plans/PhaseRunModal.tsx
 #: src/pages/plans/PlanRunControls.tsx
 msgid "autopilot"
@@ -1165,6 +1179,10 @@ msgstr "перевіряється після запуску"
 msgid "Checked automatically"
 msgstr "Перевірено автоматично"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "checked by the verifier"
+msgstr "перевіряє верифікатор"
+
 #: src/pages/plans/CheckTestFirstButton.tsx
 msgid "checking test-first…"
 msgstr "перевіряється «спершу тести»…"
@@ -1241,6 +1259,10 @@ msgstr "закрито"
 #: src/pages/plans/CriterionLint.tsx
 msgid "closed by push / PR / merge — ticked when the change request merges"
 msgstr "закривається push / PR / злиттям — відмічається, коли пул-реквест злито"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "closes on landing"
+msgstr "закривається під час злиття"
 
 #: src/pages/plans/criteriaModel.ts
 msgid "closes when it lands"
@@ -2151,12 +2173,12 @@ msgid "label: any"
 msgstr "мітка: будь-яка"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
-msgctxt "criteria filter chip: the [LAND] class"
+msgctxt "criteria group heading: the [LAND] class"
 msgid "land"
 msgstr "злиття"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
-msgctxt "criteria group heading: the [LAND] class"
+msgctxt "criteria row tag: the [LAND] class"
 msgid "land"
 msgstr "злиття"
 
@@ -2164,6 +2186,11 @@ msgstr "злиття"
 #: src/pages/plans/phasePipelineModel.ts
 msgid "Land"
 msgstr "Влити"
+
+#. placeholder {0}: counts.land
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "land {0}"
+msgstr "злиття {0}"
 
 #: src/pages/plans/phaseLedgerModel.ts
 #: src/pages/plans/planModel.ts
@@ -2275,6 +2302,11 @@ msgstr "Виконайте кожну перевірку самі, потім п
 #: src/pages/plans/phaseLedgerModel.ts
 msgid "manual"
 msgstr "вручну"
+
+#. placeholder {0}: counts.manual
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "manual {0}"
+msgstr "ручні {0}"
 
 #: src/pages/Routines.tsx
 msgid "manual / webhook only"
@@ -2721,6 +2753,7 @@ msgstr "Ще не запускалась."
 msgid "not scored — the run’s actuals are not recorded yet, or nothing about it was measurable"
 msgstr "без оцінки — фактичні показники запуску ще не записані або нічого не вдалося виміряти"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
 #: src/pages/plans/phaseLedgerModel.ts
 #: src/pages/plans/phaseStateCopy.ts
 #: src/pages/plans/planModel.ts
@@ -2817,6 +2850,10 @@ msgstr "Лише відповісти"
 #: src/pages/plans/PlanHeader.tsx
 msgid "only on this computer — its phases run from here until you open its PR"
 msgstr "лише на цьому комп'ютері — його фази запускаються звідси, доки ви не відкриєте його PR"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "only you can tick"
+msgstr "позначаєте лише ви"
 
 #: src/pages/plans/LandingStatus.tsx
 #: src/pages/plans/ReviewFindings.tsx
@@ -4407,6 +4444,10 @@ msgstr "спіймав тест"
 msgid "test files changed after the first commit"
 msgstr "тестові файли змінено після першого коміту"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "test written, still red"
+msgstr "тест написано, ще червоний"
+
 #: src/pages/plans/TddVerdict.tsx
 msgid "test-first confirmed — the tests were written first, failed, and pass now"
 msgstr "«спершу тести» підтверджено — тести написано першими, вони падали, а тепер проходять"
@@ -4801,6 +4842,7 @@ msgid "the verifier could not conclude; accepted without a verdict on {date} —
 msgstr "перевірка не дала висновку; прийнято без висновку {date} — {reason}"
 
 #: src/pages/plans/criteriaModel.ts
+#: src/pages/plans/PhaseCriteriaTab.tsx
 msgid "the verifier has not run yet"
 msgstr "верифікатор ще не запускався"
 
@@ -5011,10 +5053,16 @@ msgstr "верифікація не дійшла висновку"
 msgid "Verification failed"
 msgstr "Перевірку не пройдено"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
 #: src/pages/plans/SpecTraceChip.tsx
 #: src/pages/plans/VerifyVerdictChip.tsx
 msgid "verified"
 msgstr "підтверджено"
+
+#. placeholder {0}: fmtTime(phase.runEndedAt)
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "verified {0}"
+msgstr "перевірено {0}"
 
 #: src/pages/plans/PhaseReopens.tsx
 #: src/pages/plans/StalledBadge.tsx
