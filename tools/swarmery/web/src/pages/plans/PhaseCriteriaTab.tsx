@@ -305,9 +305,13 @@ export function PhaseCriteriaTab({
   const statusText =
     phase.verifyVerdict === null
       ? t`the verifier has not run yet`
-      : phase.runEndedAt !== null
-        ? t`verified ${fmtTime(phase.runEndedAt)}`
-        : t`verified`;
+      : phase.verifyVerdict === 'fail'
+        ? t`verification failed`
+        : phase.verifyVerdict === 'inconclusive'
+          ? t`verification inconclusive`
+          : phase.runEndedAt !== null
+            ? t`verified ${fmtTime(phase.runEndedAt)}`
+            : t`verified`;
   const note = t`${doneCount} of ${counts.all} · ${statusText}`;
 
   return (

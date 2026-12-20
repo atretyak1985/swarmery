@@ -122,6 +122,14 @@ describe('PhaseCriteriaTab', () => {
     expect(screen.getByText('1 of 4 · the verifier has not run yet')).toBeTruthy();
   });
 
+  it('shows a failed/inconclusive verdict as its own status, not "verified"', () => {
+    renderTab(CHECKS, { verifyVerdict: 'fail', runEndedAt: '2026-01-01T00:00:00Z' });
+    expect(screen.getByText('1 of 4 · verification failed')).toBeTruthy();
+    cleanup();
+    renderTab(CHECKS, { verifyVerdict: 'inconclusive', runEndedAt: '2026-01-01T00:00:00Z' });
+    expect(screen.getByText('1 of 4 · verification inconclusive')).toBeTruthy();
+  });
+
   it('shows a legend for the bar\'s three segment colours', () => {
     renderTab();
     expect(screen.getByText('test written, still red')).toBeTruthy();
@@ -137,7 +145,7 @@ describe('PhaseCriteriaTab', () => {
     expect(screen.getByRole('button', { name: 'land 1' })).toBeTruthy();
   });
 
-  it('groups criteria under three headings: automatic, manual, land', () => {
+  it('groups criteria under three headings: automatic, manual, land, each with its own count and hint', () => {
     renderTab();
     expect(screen.getByRole('heading', { name: /automatic/i })).toBeTruthy();
     expect(screen.getByRole('heading', { name: /manual/i })).toBeTruthy();

@@ -5049,9 +5049,17 @@ msgstr "updated {ago} ago"
 msgid "verification could not conclude"
 msgstr "verification could not conclude"
 
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "verification failed"
+msgstr "verification failed"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Verification failed"
 msgstr "Verification failed"
+
+#: src/pages/plans/PhaseCriteriaTab.tsx
+msgid "verification inconclusive"
+msgstr "verification inconclusive"
 
 #: src/pages/plans/PhaseCriteriaTab.tsx
 #: src/pages/plans/SpecTraceChip.tsx
