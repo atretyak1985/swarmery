@@ -2,8 +2,8 @@
 //
 // The "Needs you" page (handoff §7). The claims:
 //
-//   1. Rows list Decide here first, then Open & tick by hand, oldest blocker first
-//      inside each, whatever order the API answered in.
+//   1. Rows list under one "Blocking work" heading, oldest blocker first inside
+//      the groups the server answered in.
 //   2. A prod_deploy_local card offers no allow / approve (and no deny) button —
 //      only "Confirm locally", the terminal instruction and Focus terminal.
 //   3. An approval card allows and denies, and hides allow for a riskClass
@@ -27,7 +27,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../tes
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../api';
-import type { NeedsYouItem, PermissionRequest, PhaseStateCode, WSMessage } from '../api/types';
+import * as triage from '../api/triage';
+import type { NeedsYouItem, PermissionRequest, PhaseStateCode, Recommendation, WSMessage } from '../api/types';
 import { itemKey } from '../lib/needsYou';
 import { NeedsYou } from './NeedsYou';
 
@@ -38,6 +39,35 @@ vi.mock('../api', async (importOriginal) => ({
   resolveApproval: vi.fn(async () => ({})),
   sendSessionMessage: vi.fn(async () => undefined),
   landPhase: vi.fn(async () => ({})),
+  fetchEpics: vi.fn(async () => []),
+  fetchRecommendations: vi.fn(async () => ({ recommendations: [] })),
+  fetchProjectRecommendations: vi.fn(async () => ({ recommendations: [] })),
+  fetchProposals: vi.fn(async () => ({ proposals: [] })),
+}));
+
+vi.mock('../api/alerts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/alerts')>()),
+  fetchAlerts: vi.fn(async () => []),
+}));
+
+vi.mock('../api/lessons', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/lessons')>()),
+  fetchRetirements: vi.fn(async () => []),
+}));
+
+vi.mock('../api/reviews', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/reviews')>()),
+  fetchUnackedPlanReviews: vi.fn(async () => []),
+}));
+
+vi.mock('../api/triage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/triage')>()),
+  fetchActiveTriageRun: vi.fn(async () => null),
+  fetchTriageRun: vi.fn(async () => null),
+  fetchTriageVerdicts: vi.fn(async () => []),
+  fetchTriageAudit: vi.fn(async () => ({ answered: 0, agree: 0, byQuestion: [] })),
+  acceptTriageVerdict: vi.fn(async () => ({})),
+  undoTriageVerdict: vi.fn(async () => ({})),
 }));
 
 const guard = vi.hoisted(() => ({ answerPhaseDecision: vi.fn() }));
@@ -168,7 +198,9 @@ function rows(): HTMLElement[] {
 function rowOf(name: string): HTMLElement {
   const found = rows().find((r) => r.dataset.name === name);
   if (found === undefined) throw new Error(`no row for ${name}`);
-  fireEvent.click(within(found).getByRole('button'));
+  // The row's own select button is first; a merge-only phase row also carries
+  // a quick-land button as a sibling.
+  fireEvent.click(within(found).getAllByRole('button')[0] as HTMLElement);
   return screen.getByTestId('needs-you-detail');
 }
 
@@ -180,17 +212,21 @@ beforeEach(() => {
   ws.onMessage = null;
   writeText = vi.fn(async () => undefined);
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  // The Can-wait / Closed-by-the-agent fixtures a couple of tests override.
+  vi.mocked(api.fetchRecommendations).mockResolvedValue({ recommendations: [] });
+  vi.mocked(triage.fetchTriageVerdicts).mockResolvedValue([]);
 });
 
 afterEach(cleanup);
 
 describe('NeedsYou page', () => {
-  it('lists Decide here before Open & tick by hand, oldest blocker first inside each', async () => {
+  it('lists every blocking row under one heading, oldest blocker first inside the groups the server ordered', async () => {
     serve([AWAITING, PROD, FAILED]); // deliberately out of order
     await renderPage();
     expect(rows().map((r) => r.dataset.kind)).toEqual(['prod_deploy_local', 'awaiting_reply', 'failed']);
-    expect(screen.getByText('Decide here')).toBeTruthy();
-    expect(screen.getByText('Open & tick by hand')).toBeTruthy();
+    expect(screen.getByText('Blocking work')).toBeTruthy();
+    expect(screen.queryByText('Decide here')).toBeNull();
+    expect(screen.queryByText('Open & tick by hand')).toBeNull();
     expect(within(rowOf('nightly build')).getByText('Session failed')).toBeTruthy();
   });
 
@@ -215,9 +251,10 @@ describe('NeedsYou page', () => {
     expect(new Set(all.map((i) => i.kind)).size).toBe(7);
     expect(rows()).toHaveLength(8);
     for (const r of rows()) {
-      const kicker = within(r).getByTestId('row-kicker');
-      // Red is a phase an open decision holds, and nothing else.
-      expect(kicker.className.includes('text-red'), r.dataset.kind).toBe(r.dataset.kind === 'phase');
+      const pill = within(r).getByTestId('row-kicker');
+      // Red is a phase an open decision holds, and a failed session — nothing else.
+      const expectRed = r.dataset.kind === 'phase' || r.dataset.kind === 'failed';
+      expect(pill.className.includes('text-red'), r.dataset.kind).toBe(expectRed);
       expect(r.querySelector('[role="img"]'), r.dataset.kind).toBeNull(); // no glyph or badge
     }
     for (const it of all) {
@@ -680,6 +717,91 @@ describe('NeedsYou page', () => {
     await new Promise((r) => setTimeout(r, 500));
     expect(api.getNeedsYou).toHaveBeenCalledTimes(1);
   });
+
+  function recommendation(patch: Partial<Recommendation>): Recommendation {
+    return {
+      id: 1,
+      rule: 'T1',
+      target_kind: 'tool',
+      target: 'Bash',
+      title: 'Bash: exit 1',
+      detail: '',
+      evidence: { count: 1 },
+      baseline: null,
+      status: 'proposed',
+      created_at: iso(-60),
+      updated_at: iso(-60),
+      ...patch,
+    } as Recommendation;
+  }
+
+  it('keeps Can wait and Closed by the agent collapsed until opened, merging repeating findings', async () => {
+    const counts = [71, 52, 38, 24, 17, 12];
+    vi.mocked(api.fetchRecommendations).mockResolvedValue({
+      recommendations: counts.map((n, i) => recommendation({ id: i + 1, title: `Error ${String(i)}`, evidence: { count: n } })),
+    });
+    vi.mocked(triage.fetchTriageVerdicts).mockImplementation(async (states) =>
+      states.includes('applied')
+        ? [
+            {
+              id: 90,
+              runId: 1,
+              kind: 'advisor',
+              class: '',
+              ref: '1',
+              itemKey: '',
+              title: 'Closed one',
+              value: 'dismiss',
+              reason: '',
+              payload: null,
+              prior: null,
+              state: 'applied',
+              createdAt: iso(-60),
+              decidedAt: null,
+              projectId: null,
+            },
+          ]
+        : [],
+    );
+    serve([AWAITING]);
+    await renderPage();
+
+    const laterToggle = await screen.findByRole('button', { name: /Can wait/ });
+    const handledToggle = screen.getByRole('button', { name: /Closed by the agent/ });
+    expect(laterToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(handledToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('needs-you-later-row')).toBeNull();
+    expect(screen.queryByTestId('needs-you-handled-row')).toBeNull();
+
+    fireEvent.click(laterToggle);
+    fireEvent.click(handledToggle);
+    expect(laterToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(handledToggle.getAttribute('aria-expanded')).toBe('true');
+    const merged = await screen.findByTestId('needs-you-later-row');
+    expect(merged.textContent).toContain('214');
+    expect(screen.getAllByTestId('needs-you-later-row')).toHaveLength(1); // 6 findings, one row
+    expect(screen.getAllByTestId('needs-you-handled-row')).toHaveLength(1);
+  });
+
+  it('a merge-only phase row carries the branch-and-PR button inline, which runs the card\u2019s own action', async () => {
+    const pushable = phaseRow('not-pushed', {
+      sessionName: 'ready to push',
+      state: {
+        blocker: { code: 'not-pushed', params: { branch: 'swarm/phase-9' } },
+        next: { id: 'push-pr', enabled: true },
+        others: [],
+        story: { runOutcome: '', criteriaBefore: null, criteriaAfter: 0, criteriaTotal: 0, agentMessage: null, guardBlocks: 0, runs: 1 },
+        checks: { verifyVerdict: '', verifyDetail: '', reviewVerdict: '', reviewFindings: 0 },
+      },
+    });
+    serve([pushable]);
+    await renderPage();
+    const row = rows().find((r) => r.dataset.name === 'ready to push') as HTMLElement;
+    const buttons = within(row).getAllByRole('button');
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[1] as HTMLElement);
+    await waitFor(() => expect(api.landPhase).toHaveBeenCalledWith(7, 42, { action: 'pr' }));
+  });
 });
 
 // A phase an agent-declared stop holds (the live D-57 shape): answered right in
@@ -725,10 +847,11 @@ describe('NeedsYou page — a phase answered here', () => {
     return within(card).getByRole('button', { name: /^Answer/ }) as HTMLButtonElement;
   }
 
-  it('lists the decision in Decide here and opens it on ?item=, with its question, facts and options', async () => {
+  it('lists the decision under Blocking work and opens it on ?item=, with its question, facts and options', async () => {
     serve([AWAITING, D57]);
     await renderPage(`/needs-you?item=${encodeURIComponent(itemKey(D57))}`);
-    expect(screen.getByText('Decide here')).toBeTruthy();
+    expect(screen.getByText('Blocking work')).toBeTruthy();
+    expect(screen.queryByText('Decide here')).toBeNull();
     expect(screen.queryByText('Open & tick by hand')).toBeNull();
     expect(rows().map((r) => r.dataset.name)).toEqual(['stopped phase', 'orders refactor']);
     const card = screen.getByTestId('needs-you-detail');
@@ -814,7 +937,7 @@ describe('NeedsYou page — a phase answered here', () => {
     serve([NOT_PUSHED]);
     await renderPage();
     const card = screen.getByTestId('needs-you-detail');
-    expect(screen.getByText('Decide here')).toBeTruthy();
+    expect(screen.getByText('Blocking work')).toBeTruthy();
     expect(within(card).getByRole('heading', { level: 2 }).textContent).toBe('Ready to push — nothing pushed yet');
     expect(within(card).getByText('swarm/phase-81407')).toBeTruthy();
     expect(within(card).getByText(/Pushes the run's branch and opens a/)).toBeTruthy();

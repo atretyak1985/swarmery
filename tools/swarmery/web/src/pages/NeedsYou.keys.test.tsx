@@ -20,6 +20,35 @@ vi.mock('../api', async (importOriginal) => ({
   getNeedsYou: vi.fn(),
   fetchApprovals: vi.fn(async () => []),
   resolveApproval: vi.fn(async () => ({})),
+  fetchEpics: vi.fn(async () => []),
+  fetchRecommendations: vi.fn(async () => ({ recommendations: [] })),
+  fetchProjectRecommendations: vi.fn(async () => ({ recommendations: [] })),
+  fetchProposals: vi.fn(async () => ({ proposals: [] })),
+}));
+
+vi.mock('../api/alerts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/alerts')>()),
+  fetchAlerts: vi.fn(async () => []),
+}));
+
+vi.mock('../api/lessons', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/lessons')>()),
+  fetchRetirements: vi.fn(async () => []),
+}));
+
+vi.mock('../api/reviews', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/reviews')>()),
+  fetchUnackedPlanReviews: vi.fn(async () => []),
+}));
+
+vi.mock('../api/triage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/triage')>()),
+  fetchActiveTriageRun: vi.fn(async () => null),
+  fetchTriageRun: vi.fn(async () => null),
+  fetchTriageVerdicts: vi.fn(async () => []),
+  fetchTriageAudit: vi.fn(async () => ({ answered: 0, agree: 0, byQuestion: [] })),
+  acceptTriageVerdict: vi.fn(async () => ({})),
+  undoTriageVerdict: vi.fn(async () => ({})),
 }));
 vi.mock('../lib/ws', () => ({ useLiveUpdates: () => undefined }));
 
@@ -146,5 +175,32 @@ describe('NeedsYou keys', () => {
     await waitFor(() => expect(screen.getByText('e focus action')).toBeTruthy());
     expect(screen.queryByText('x deny')).toBeNull();
     expect(screen.getByText('o → open')).toBeTruthy();
+  });
+
+  it('j moves on from the last blocking row into Can wait, opening the section it lands in', async () => {
+    vi.mocked(api.fetchRecommendations).mockResolvedValue({
+      recommendations: [
+        {
+          id: 1,
+          rule: 'R2',
+          target_kind: 'agent',
+          target: 'x',
+          title: 'advisor finding',
+          detail: '',
+          evidence: null,
+          baseline: null,
+          status: 'proposed',
+          created_at: at,
+          updated_at: at,
+        },
+      ],
+    });
+    serve([ITEM]);
+    await renderPage();
+    const laterToggle = await screen.findByRole('button', { name: /Can wait/ });
+    expect(laterToggle.getAttribute('aria-expanded')).toBe('false');
+    await press('j');
+    expect(laterToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('needs-you-detail').dataset.kind).toBe('advisor');
   });
 });

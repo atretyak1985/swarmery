@@ -12,6 +12,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/tddcheck"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 )
 
@@ -123,6 +124,30 @@ type Decision struct {
 	// Href is where a plan decision is taken (its planning turn), "" otherwise.
 	Href  string
 	Since string
+	// Churn is the test-first churn check's own facts, set when this decision
+	// was raised by the churn check (tddcheck.CheckChurn) over a pre-existing
+	// test file; nil for every other decision. headline.go reads it to explain
+	// and back a churn decision without the agent's own English paragraph.
+	Churn *ChurnFacts
+}
+
+// ChurnFacts is one churn-triggered test-first decision's own facts: the file
+// the check flagged, the commit that touched it and — when that commit
+// reached this branch by a merge rather than one of the run's own commits —
+// the merge commit and the change request it landed through, the phase whose
+// work that was (when known), whether the run's OWN commits (after its branch
+// point) ever touch File, and whether File's suite passes at the branch tip
+// right now.
+//
+// OwnCommitsTouch is a pointer on purpose: nil means "not established" and
+// headline.go's rule table never recommends on an unestablished fact — only an
+// explicit false (confirmed untouched) earns the accept recommendation.
+type ChurnFacts struct {
+	File            string
+	FileCommit      string
+	MergeCommit     string
+	RenamedByPhase  string
+	OwnCommitsTouch *bool
 }
 
 // accessMissing reports whether d is an open access-error stop that listed at
@@ -439,6 +464,7 @@ func loadDecision(db *sql.DB, taskID, phaseID int64) (*Decision, error) {
 			d.Trigger = st.Trigger
 			d.Needs = needsOf(st.Needs)
 		}
+		d.Churn = churnFactsFromGuard(guardJSON)
 		return &d, nil
 	case !errors.Is(err, sql.ErrNoRows):
 		return nil, fmt.Errorf("phasestate: open decision of phase %d: %w", phaseID, err)
@@ -459,6 +485,30 @@ func loadDecision(db *sql.DB, taskID, phaseID int64) (*Decision, error) {
 		}
 	}
 	return plan, nil
+}
+
+// churnFactsFromGuard reads a test-first decision's own guard_json (tddGuard,
+// phaserun/tdd_rounds.go) and reports the churn fixture File and FileCommit it
+// stamped, when the decision was raised over the churn check
+// (tddcheck.CheckChurn) rather than a hollow or weakened test. nil for every
+// other decision, and when the stored check names no file — never a guess.
+//
+// MergeCommit and RenamedByPhase are not derivable from guard_json alone (the
+// daemon does not stamp them there: Out of scope — no schema change); a caller
+// with a git seam fills OwnCommitsTouch itself (ApplyChurnGit).
+func churnFactsFromGuard(guardJSON string) *ChurnFacts {
+	if !strings.Contains(guardJSON, store.DecisionTDDMarker) {
+		return nil
+	}
+	var g struct {
+		Check  string   `json:"check"`
+		Commit string   `json:"commit"`
+		Files  []string `json:"files"`
+	}
+	if json.Unmarshal([]byte(guardJSON), &g) != nil || g.Check != tddcheck.CheckChurn || len(g.Files) == 0 {
+		return nil
+	}
+	return &ChurnFacts{File: g.Files[0], FileCommit: g.Commit}
 }
 
 // needsOf is the stored needs as the restore-access action shows them.

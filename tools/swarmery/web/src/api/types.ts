@@ -4564,6 +4564,22 @@ export interface PhaseStateOption {
   /** allow-add-to-scope on a decision that names no path to open: the answer
    *  must carry the operator's own `paths` (globs allowed). */
   needsPaths?: boolean;
+  /** Set by headline.go's rule table for the one answer it judges safe to take
+   *  without reading the agent's own explanation; absent/false everywhere
+   *  else, including every option of an older daemon. */
+  recommended?: boolean;
+}
+
+/** One kind of chip a decision's evidence shows (phasestate.Evidence Kind). */
+export type PhaseStateEvidenceKind = 'pr' | 'commit' | 'merge' | 'file' | 'check';
+
+/** One piece of proof behind a decision's headline (phasestate.Evidence) — a
+ *  chip the decision card shows, in the fixed order the daemon sends them (PR,
+ *  commit, merge, file, check). */
+export interface PhaseStateEvidence {
+  kind: PhaseStateEvidenceKind | string;
+  label: string;
+  href?: string;
 }
 
 export interface PhaseStateWait {
@@ -4618,6 +4634,16 @@ export interface PhaseStateBlocker {
   params?: Record<string, unknown>;
   /** ISO timestamp this blocker started to hold, when known. */
   since?: string;
+  /** A short operator-facing question (headline.go), set only for
+   *  `decision-open` and `access-missing`; absent for every other blocker and
+   *  for an older daemon. */
+  headline?: string;
+  /** The template's closed-vocabulary id, for an SPA that renders its own
+   *  translation instead of the computed `headline`. */
+  headlineKey?: string;
+  /** The chips backing `headline`, in a fixed order (PR, commit, merge, file,
+   *  check); absent where headline.go has none. */
+  evidence?: PhaseStateEvidence[];
 }
 
 /** What the last run did, for the phase's narrative (phasestate.Story). */
