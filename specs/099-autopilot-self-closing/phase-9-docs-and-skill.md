@@ -62,7 +62,7 @@ Phases 5, 6 and 8 (the behaviour the docs describe).
 - [x] `plugins/core/skills/run-plan/resources/daemon-orchestration.md` contains an autopilot sentence saying the daemon merges a green phase, and still contains `Never merge` for the controller
 - [x] `plugins/core/.claude-plugin/plugin.json` version is greater than on `origin/main`, and `.claude-plugin/marketplace.json` `metadata.version` equals it
 - [x] `bash scripts/scan-flavor.sh`, `bash scripts/validate-agent-refs.sh` and `bash scripts/docgen/apply-counts.sh --check` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
