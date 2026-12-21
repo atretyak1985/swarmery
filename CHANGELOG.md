@@ -18,8 +18,19 @@ Two things ship from this repository on separate clocks:
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-21
+
 ### Added
 
+- **Desktop app for macOS and Windows (control plane; `tools/desktop`, plan 097).**
+  A Tauri 2 shell that opens this daemon's dashboard in its own window, already
+  unlocked, with a tray badge for what needs you and system notifications. On a
+  machine without a daemon it installs one in a click from the `scripts/install.sh`
+  bytes compiled into it; on Windows the daemon runs in WSL2. `GET /api/health`
+  now reports `desktopBridge`, the bridge version the app checks before it
+  connects — a daemon older than this release shows the app's "daemon too old"
+  screen. `scripts/install.sh` now picks the newest `swarmery-v*` release
+  rather than the repository's latest release.
 - **Autopilot by default, and for a single phase (control plane).** The run
   panel opens on `autopilot`. Starting one phase now asks how in a small dialog —
   autopilot (the default) or a plain run; on autopilot the daemon starts an
@@ -49,7 +60,6 @@ Two things ship from this repository on separate clocks:
   dependency-free static `slop-scan.mjs` (floor / reflex / info tiers, tested
   by `scripts/tests/design-slop-scan.test.sh`), screenshots and a style census
   from `capture.mjs` at 1440/768/390, and a fresh-eyes review.
-
 - **SEO and GEO in three pull requests (web-pack 1.5.0).** The new `seo-geo`
   skill audits what a site serves to search engines and AI assistants (canonical,
   `robots.txt`, sitemap, `noindex`, Open Graph, JSON-LD, duplicate hosts), sends
@@ -65,7 +75,6 @@ Two things ship from this repository on separate clocks:
   named exceptions. `plan-format.md` documents what the reviewer is shown, and
   `code-reviewer`'s headless input describes the blind doc and its
   `INPUT NOTE`.
-
 - **`/inbox-tidy` clears the Inbox from evidence (core 3.31.0).** A new core
   command reads the Inbox's sources (lesson candidates, retirements, advisor
   findings, plan reviews, classifier questions), decides each one from what the
@@ -74,13 +83,11 @@ Two things ship from this repository on separate clocks:
   agent-change proposals or alerts, and leaves a classifier question unanswered
   when the session's own record does not settle it. `--dry-run` prints the
   decision table without writing.
-
 - **Fable 5.2 is the current fable.** The planner's and the phase-run picker's
   `fable` now resolve to `claude-fable-5-2`, the dashboard labels say 5.2, and
   `claude-fable-5-2` renders as `fable` (5.1 keeps rendering for history).
   core 3.28.2: `model-tier.sh` takes the bare `fable` alias as generation 52, so
   a session pinned to `fable` that lands on 5.1 reads as a fallback.
-
 - **The learning loop says what it does not know (harness2 learning upgrades).**
   Every lesson's measured effect now carries a verdict (`helped`, `hurt`,
   `no_effect`, `confounded`, `insufficient`) with the confounders that muddied
@@ -98,6 +105,63 @@ Two things ship from this repository on separate clocks:
   All of it is advisory: nothing activates a lesson or applies a proposal
   without the operator.
 
+### Changed
+
+- **jira-pack's delivery pipeline reroutes off the removed agents (jira-pack
+  0.8.0).** `jira-task-runner`, `jira-delivery` and `jira-escalation`
+  dispatched `@debugger` and `@planner` directly as part of the automated,
+  budget-gated `/jira-fix` pipeline — a real behavioral dependency on the two
+  agents core 4.0.0 removed, not a doc reference. Defect fixes (and a
+  `class: change` red test that turns out to need root-cause diagnosis) now
+  route to `@implementation-agent`, instructed to load the `debugger` skill
+  before touching any code; `jira-delivery`'s own `jira.budget` is the sole
+  external gate on that dispatch now, since the skill carries no enforcement
+  of its own. The `too-large` path now invokes the `planner` skill via the
+  Skill tool, whose `context: fork` frontmatter forks it the same way
+  dispatching a separate agent used to. See `docs/MIGRATION-core-4.md`'s
+  "Domain packs" section.
+- **Six core generalists become skills (core 4.0.0, major).** `architect`,
+  `debugger`, `planner`, `ui-developer`, `system-improver` and `test-runner`
+  are no longer agents — core keeps only the seven agents its README
+  decision AD-1 names (tech-lead, implementation-agent, researcher,
+  code-reviewer, security-auditor, test-writer, verification-agent).
+  `planner`, `architect` and `system-improver` are now `context: fork`
+  skills (self-contained tasks that isolate the same way a dispatched agent
+  did); `debugger` and `ui-developer` are inline knowledge skills loaded by
+  whoever is already editing the code; `test-runner`'s run/report contract
+  (the `VERDICT:` grammar) folded into the `testing` skill. `tech-lead`'s
+  routing, `run-plan`, evals, and docs were updated to the skill-based
+  invocation; the marketplace's `metadata.version` follows this major bump.
+- **Unused domain-pack specialists become skills (uav-pack 2.0.0, web-pack
+  2.0.0, infra-pack 2.0.0, iot-pack 2.0.0).** Eleven agents that never ran as
+  agents in the measured usage window are now knowledge skills any session
+  loads on demand: `edge-python-specialist` → `edge-python`,
+  `telemetry-processor` → `telemetry-processor`, `embedded-systems` and
+  `mavlink-specialist` merge into the existing `embedded-systems` and
+  `mavlink-integration` skills, `i18n-specialist` → `i18n`,
+  `landing-page-specialist` → `landing-page`, `seo-specialist` merges into the
+  existing `seo-geo` skill (see its new "Quick fixes" section),
+  `iot-data-specialist` → `iot-data`, and `gitlab-ci-specialist`,
+  `helm-deployment`, `keycloak-specialist` merge into the existing
+  `gitlab-ci-cd`, `deployment`, and `keycloak` skills respectively. No
+  `agents/` directory remains in any of the four packs.
+
+### Fixed
+
+- **Stepping down from fable to opus is no longer blocked (core 3.14.1).**
+  `lib/model-tier.sh` ranked fable and mythos level with opus and then compared
+  generation numbers across families, so `claude-fable-5-1` → `claude-opus-5-5`
+  read as an upgrade (51 < 55) and `pre-model-switch.sh` refused it with "no
+  recorded validation" in every session that started on fable. fable and mythos
+  now rank above opus in both the hooks and `internal/modelid.FamilyTier`, and
+  generations compare only within one family, as `modelid.IsFallback` already
+  did. A move from opus up to fable is now gated like any other upgrade, and the
+  dashboard's "fell back" chip now lights for a session that went fable → opus.
+
+## [0.2.2] - 2026-10-19
+
+### Added
+
 - **Criterion classes in plan docs (`core` 3.12.0).** A phase criterion that
   closes a push / PR / merge is prefixed `[LAND]`; one only a human can perform
   is `[MANUAL]`. The daemon settles a run against the executable criteria only
@@ -113,21 +177,6 @@ Two things ship from this repository on separate clocks:
   (`POST /api/epics/{taskId}/phases/{phaseId}/reopen`) landed in #518; the
   verifier spawns with a non-asking permission mode (#519); the phase-run router
   can run active for tier M via `swarmery install --route-phaserun active` (#520).
-
-### Security
-
-- **A binding file tracked by git no longer picks the account (#392).** Every
-  consumer of the binding now ignores a `.claude/settings.local.json` that git
-  tracks: spawns, `swarmery account which|env|exec` and the dashboard. The
-  project runs under the default account and gets no secret-store variables.
-  The check fails closed. It also covers every symlink on the way to the file,
-  and it is ignored the same way when git is missing, times out after 2 s or
-  errors. The warning names the cause, and the dashboard's account card shows it
-  (`ignoredReason` on the binding DTO). Docs: `accounts-pack` 0.3.4 (README
-  Known edges, `/account`).
-
-### Added
-
 - **Production deploys ask first, even when allowlisted or in bypass mode (core 3.11.0,
   #480, #483, #485).** A new `PreToolUse(Bash)` hook, `prod-deploy-guard.sh`, answers
   `permissionDecision: "ask"` for any command that matches a production-deploy pattern,
@@ -149,7 +198,6 @@ Two things ship from this repository on separate clocks:
   interactive legs pending). Burn-in follows `docs/GATE-HARDENING.md`: rule `ask` is
   enforced from this release, and rule `deny-fallback` stays in `warn`. Decisions are
   logged to `prod-deploy-guard.jsonl`, which `scripts/guard-hits.sh --log` reads.
-
 - **The task modal's agent picker groups agents by role (core 3.10.0, design-pack 0.5.0,
   infra-pack 1.5.0, iot-pack 1.3.0, jira-pack 0.7.0, uav-pack 1.4.0, web-pack 1.4.0).**
   Every pack with agents now ships `agents/roles.json` (`{"<agent>": "<role>"}`, role ∈
@@ -162,7 +210,6 @@ Two things ship from this repository on separate clocks:
   gets a badge, the `· global` suffix is gone, and a search box appears past 12 agents.
   `scripts/tests/agent-roles.test.sh` fails CI when an agent has no role or a role names
   a missing agent.
-
 - **Explainer pages from a document: `/visualize` and the `visual-explainer` skill (architecture-pack 1.6.0).**
   The skill turns a markdown file, several files or an explanation from the conversation into
   one self-contained HTML page: a plain-language thesis, one diagram, chart or table per
@@ -174,13 +221,11 @@ Two things ship from this repository on separate clocks:
   the result at 1440 and 400 px in light and dark; `scripts/serve.mjs` serves just that one page
   on 127.0.0.1 and stops by itself. System fonts by default, so the file works offline. Covered
   by `scripts/tests/visual-explainer.test.sh`, which runs `probe.js` in headless Chrome.
-
 - **Plain-language plan summary (core 3.9.2).** `session-closeout` now also
   writes `plan/SUMMARY.md`: the overview the dashboard shows at the top of a
   plan's Summary tab. It covers what the task was, what was built and how it
   works, where to see it, and what is left, written for the operator rather than
   as an engineering record (`resources/plan-summary-format.md`).
-
 - **An "onboarded only" filter on the Projects page (#388).** It is on by default.
   The daemon computes a per-project `onboarded` bit (on `GET /api/projects`):
   the project is managed and not nested under another managed project. `/`,
@@ -192,17 +237,23 @@ Two things ship from this repository on separate clocks:
   which twelve daemon spawn seams close the user settings tier. Details:
   `tools/swarmery/docs/claude-cli-config-channels.md`.
 
-### Fixed
+### Changed
 
-- **Stepping down from fable to opus is no longer blocked (core 3.14.1).**
-  `lib/model-tier.sh` ranked fable and mythos level with opus and then compared
-  generation numbers across families, so `claude-fable-5-1` → `claude-opus-5-5`
-  read as an upgrade (51 < 55) and `pre-model-switch.sh` refused it with "no
-  recorded validation" in every session that started on fable. fable and mythos
-  now rank above opus in both the hooks and `internal/modelid.FamilyTier`, and
-  generations compare only within one family, as `modelid.IsFallback` already
-  did. A move from opus up to fable is now gated like any other upgrade, and the
-  dashboard's "fell back" chip now lights for a session that went fable → opus.
+- **planner switches from reading to writing before its turn ceiling (core
+  3.10.1).** A new "Turn budget" section caps code reading at ~60% of
+  `maxTurns`, has the agent write `plan/README.md` first and then one phase doc
+  per turn, and records still-unknown facts as open questions. Before this, a
+  wide brief could spend all 40 turns on research and leave no file on disk.
+- **Agent effort from a measured sweep (core 3.9.0).** An Opus 5.5 effort sweep
+  over the eval suites (low / medium / high) set: tech-lead, planner,
+  code-reviewer and security-auditor to `medium` (same pass rate as `high`,
+  25–35% fewer output tokens); implementation-agent stays `high` (the only
+  effort that passed the checkbox-progress contract in both runs); debugger
+  moves from sonnet/high to opus/medium (100% vs 0%); architect stays `high`
+  (no suite yet). The sweep runs on a Claude subscription via
+  `evals/providers/claude-cli.js` and `evals/sweep/run.sh`.
+
+### Fixed
 
 - **The SessionStart hooks find the active task card again (core 3.9.7).**
   `session-start.sh`, `task-session-log.sh` and `session-context-bridge.sh`
@@ -255,59 +306,17 @@ Two things ship from this repository on separate clocks:
   probed `stat` dialect instead of an `||` fallback that GNU `stat -f` never
   reached, so `list`/`index` stop reporting filesystem blocks as dates (#373).
 
-### Changed
+### Security
 
-- **jira-pack's delivery pipeline reroutes off the removed agents (jira-pack
-  0.8.0).** `jira-task-runner`, `jira-delivery` and `jira-escalation`
-  dispatched `@debugger` and `@planner` directly as part of the automated,
-  budget-gated `/jira-fix` pipeline — a real behavioral dependency on the two
-  agents core 4.0.0 removed, not a doc reference. Defect fixes (and a
-  `class: change` red test that turns out to need root-cause diagnosis) now
-  route to `@implementation-agent`, instructed to load the `debugger` skill
-  before touching any code; `jira-delivery`'s own `jira.budget` is the sole
-  external gate on that dispatch now, since the skill carries no enforcement
-  of its own. The `too-large` path now invokes the `planner` skill via the
-  Skill tool, whose `context: fork` frontmatter forks it the same way
-  dispatching a separate agent used to. See `docs/MIGRATION-core-4.md`'s
-  "Domain packs" section.
-- **Six core generalists become skills (core 4.0.0, major).** `architect`,
-  `debugger`, `planner`, `ui-developer`, `system-improver` and `test-runner`
-  are no longer agents — core keeps only the seven agents its README
-  decision AD-1 names (tech-lead, implementation-agent, researcher,
-  code-reviewer, security-auditor, test-writer, verification-agent).
-  `planner`, `architect` and `system-improver` are now `context: fork`
-  skills (self-contained tasks that isolate the same way a dispatched agent
-  did); `debugger` and `ui-developer` are inline knowledge skills loaded by
-  whoever is already editing the code; `test-runner`'s run/report contract
-  (the `VERDICT:` grammar) folded into the `testing` skill. `tech-lead`'s
-  routing, `run-plan`, evals, and docs were updated to the skill-based
-  invocation; the marketplace's `metadata.version` follows this major bump.
-- **Unused domain-pack specialists become skills (uav-pack 2.0.0, web-pack
-  2.0.0, infra-pack 2.0.0, iot-pack 2.0.0).** Eleven agents that never ran as
-  agents in the measured usage window are now knowledge skills any session
-  loads on demand: `edge-python-specialist` → `edge-python`,
-  `telemetry-processor` → `telemetry-processor`, `embedded-systems` and
-  `mavlink-specialist` merge into the existing `embedded-systems` and
-  `mavlink-integration` skills, `i18n-specialist` → `i18n`,
-  `landing-page-specialist` → `landing-page`, `seo-specialist` merges into the
-  existing `seo-geo` skill (see its new "Quick fixes" section),
-  `iot-data-specialist` → `iot-data`, and `gitlab-ci-specialist`,
-  `helm-deployment`, `keycloak-specialist` merge into the existing
-  `gitlab-ci-cd`, `deployment`, and `keycloak` skills respectively. No
-  `agents/` directory remains in any of the four packs.
-- **planner switches from reading to writing before its turn ceiling (core
-  3.10.1).** A new "Turn budget" section caps code reading at ~60% of
-  `maxTurns`, has the agent write `plan/README.md` first and then one phase doc
-  per turn, and records still-unknown facts as open questions. Before this, a
-  wide brief could spend all 40 turns on research and leave no file on disk.
-- **Agent effort from a measured sweep (core 3.9.0).** An Opus 5.5 effort sweep
-  over the eval suites (low / medium / high) set: tech-lead, planner,
-  code-reviewer and security-auditor to `medium` (same pass rate as `high`,
-  25–35% fewer output tokens); implementation-agent stays `high` (the only
-  effort that passed the checkbox-progress contract in both runs); debugger
-  moves from sonnet/high to opus/medium (100% vs 0%); architect stays `high`
-  (no suite yet). The sweep runs on a Claude subscription via
-  `evals/providers/claude-cli.js` and `evals/sweep/run.sh`.
+- **A binding file tracked by git no longer picks the account (#392).** Every
+  consumer of the binding now ignores a `.claude/settings.local.json` that git
+  tracks: spawns, `swarmery account which|env|exec` and the dashboard. The
+  project runs under the default account and gets no secret-store variables.
+  The check fails closed. It also covers every symlink on the way to the file,
+  and it is ignored the same way when git is missing, times out after 2 s or
+  errors. The warning names the cause, and the dashboard's account card shows it
+  (`ignoredReason` on the binding DTO). Docs: `accounts-pack` 0.3.4 (README
+  Known edges, `/account`).
 
 ## [0.2.1] - 2026-09-24
 
@@ -489,6 +498,8 @@ First tagged release of the control plane, with binaries for
 - The marketplace itself: `core` plus the first domain packs, the workspace CLI
   (`agent-work.sh`), the neutrality ratchet, and the overlay schema.
 
-[Unreleased]: https://github.com/atretyak1985/swarmery/compare/swarmery-v0.2.1...HEAD
+[Unreleased]: https://github.com/atretyak1985/swarmery/compare/swarmery-v0.2.3...HEAD
+[0.2.3]: https://github.com/atretyak1985/swarmery/compare/swarmery-v0.2.2...swarmery-v0.2.3
+[0.2.2]: https://github.com/atretyak1985/swarmery/compare/swarmery-v0.2.1...swarmery-v0.2.2
 [0.2.1]: https://github.com/atretyak1985/swarmery/compare/swarmery-v0.2.0...swarmery-v0.2.1
 [0.2.0]: https://github.com/atretyak1985/swarmery/releases/tag/swarmery-v0.2.0
