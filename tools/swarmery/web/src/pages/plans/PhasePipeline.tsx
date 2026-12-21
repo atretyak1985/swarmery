@@ -14,6 +14,7 @@
 import { useLingui } from '@lingui/react/macro';
 import { Link } from 'react-router-dom';
 import type { EpicPhase, PhaseState } from '../../api/types';
+import { TruncatedText } from '../../components/TruncatedText';
 import { phasePipeline, type PipelineStepStatus } from './phasePipelineModel';
 import type { PhaseTab } from './PhasePanel';
 import { MonoNote, PhaseSection, SectionLabel } from './PhaseSection';
@@ -117,14 +118,14 @@ export function PhasePipeline({
                 }`}
               />
             </span>
-            <span className="flex items-center gap-[7px]">
+            <span className="flex min-w-0 items-center gap-[7px]">
               <span aria-hidden="true" className={`font-mono text-[13px] font-bold ${MARK_TONE[step.status]}`}>
                 {MARK[step.status]}
               </span>
-              <span className={`truncate text-[14px] font-semibold ${NAME_TONE[step.status]}`}>{step.label}</span>
+              <TruncatedText text={step.label} className={`text-[14px] font-semibold ${NAME_TONE[step.status]}`} />
             </span>
             {step.meta !== '' && (
-              <span className="font-mono text-[11.5px] leading-[1.45] text-ink-dim">{step.meta}</span>
+              <TruncatedText text={step.meta} mono className="font-mono text-[11.5px] leading-[1.45] text-ink-dim" />
             )}
           </>
         );
