@@ -1,0 +1,15 @@
+:root { color-scheme: light dark; --bg:#0f0d1a; --card:#1b172e; --ink:#ece9ff; --dim:#a39fc0; --brand:#6d5df5; --red:#f87171; }
+@media (prefers-color-scheme: light) { :root { --bg:#f6f5fb; --card:#fff; --ink:#1b172e; --dim:#5d5878; } }
+* { box-sizing: border-box; }
+body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+main { width:min(640px, 92vw); background:var(--card); border-radius:14px; padding:32px; box-shadow:0 10px 40px rgba(0,0,0,.25); }
+h1 { font-size:20px; margin:0 0 12px; }
+p { color:var(--dim); margin:0 0 16px; }
+button { font:inherit; font-weight:600; border:0; border-radius:8px; padding:9px 18px; background:var(--brand); color:#fff; cursor:pointer; }
+button:disabled { opacity:.5; cursor:default; }
+pre { max-height:260px; overflow:auto; background:rgba(0,0,0,.25); padding:12px; border-radius:8px; font:12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space:pre-wrap; }
+.cause { color:var(--red); }
+ul.distros { list-style:none; padding:0; margin:0 0 16px; }
+ul.distros li { margin:6px 0; }
+.spinner { width:28px; height:28px; margin:8px auto; border:3px solid var(--dim); border-top-color:var(--brand); border-radius:50%; animation:spin 1s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }

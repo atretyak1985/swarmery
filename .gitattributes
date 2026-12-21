@@ -1,0 +1,4 @@
+# The desktop app compiles scripts/install.sh into its binary and feeds it to
+# bash inside WSL2 (tools/desktop/core/src/install.rs): a Windows checkout must
+# not turn its line endings into CRLF.
+*.sh text eol=lf

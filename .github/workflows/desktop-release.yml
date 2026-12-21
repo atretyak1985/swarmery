@@ -1,0 +1,105 @@
+name: desktop-release
+
+# Cut a release of the swarmery desktop app by pushing a tag (the operator's
+# call; no plan phase creates one):
+#   git tag desktop-v0.1.0 && git push origin desktop-v0.1.0
+# The tag's version must equal tools/desktop/src-tauri/tauri.conf.json's.
+# macOS builds one universal dmg (Apple Silicon + Intel) and creates the
+# release with it and SHA256SUMS; Windows then adds its x64 NSIS installer
+# (which bootstraps WebView2 when missing) and its line in SHA256SUMS. Nothing
+# is signed or notarized: see tools/desktop/README.md for the first launch.
+# Like swarmery-release.yml, the release is created without marking it
+# "latest"; scripts/install.sh picks the newest swarmery-v* tag anyway.
+# Contract: specs/097-desktop-app/contracts/release-artifacts.md.
+
+on:
+  push:
+    tags: ['desktop-v*']
+
+defaults:
+  run:
+    working-directory: tools/desktop
+    shell: bash
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    permissions:
+      contents: write # create the GitHub Release + upload the dmg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/desktop/package-lock.json
+
+      - name: Tag matches tauri.conf.json
+        run: |
+          set -euo pipefail
+          want="${GITHUB_REF_NAME#desktop-v}"
+          have="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          if [ "$want" != "$have" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match tauri.conf.json version ${have}" >&2
+            exit 1
+          fi
+
+      - name: core tests
+        run: cargo test --manifest-path core/Cargo.toml
+
+      - name: Build the universal dmg
+        run: make universal
+
+      - name: SHA256SUMS and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#desktop-v}"
+          mkdir -p dist-release
+          src="$(ls target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -n1)"
+          name="Swarmery-${version}-macos-universal.dmg"
+          cp "$src" "dist-release/${name}"
+          ( cd dist-release && shasum -a 256 "$name" > SHA256SUMS )
+          gh release create "$GITHUB_REF_NAME" \
+            --title "Swarmery desktop ${version}" \
+            --generate-notes \
+            --latest=false \
+            "dist-release/${name}" dist-release/SHA256SUMS
+
+  windows:
+    needs: macos
+    runs-on: windows-latest
+    permissions:
+      contents: write # upload the installer to the release macOS created
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/desktop/package-lock.json
+
+      - name: core tests
+        run: cargo test --manifest-path core/Cargo.toml
+
+      - name: Build the NSIS installer
+        run: |
+          npm ci --no-audit --no-fund
+          npx tauri build --bundles nsis
+
+      - name: Add the installer and its checksum to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#desktop-v}"
+          mkdir -p dist-release
+          src="$(ls target/release/bundle/nsis/*-setup.exe | head -n1)"
+          name="Swarmery-${version}-windows-x64-setup.exe"
+          cp "$src" "dist-release/${name}"
+          gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS --dir dist-release --clobber
+          ( cd dist-release && sha256sum "$name" >> SHA256SUMS )
+          gh release upload "$GITHUB_REF_NAME" "dist-release/${name}" dist-release/SHA256SUMS --clobber

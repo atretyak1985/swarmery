@@ -49,6 +49,13 @@ var processStart time.Time
 // AttachUptime records the daemon's start instant for the health uptime field.
 func AttachUptime(t time.Time) { processStart = t }
 
+// DesktopBridgeVersion is the desktop-app bridge version the embedded SPA
+// speaks (web/src/lib/desktopBridge.ts DESKTOP_BRIDGE_VERSION; a test keeps
+// the two equal). The desktop app checks it instead of a semver minimum,
+// because a source build reports a hand-kept `version` (plan 097-desktop-app,
+// AD-6).
+const DesktopBridgeVersion = 1
+
 type healthDTO struct {
 	Status      string `json:"status"`
 	Version     string `json:"version"`
@@ -85,6 +92,9 @@ type healthDTO struct {
 	DB healthDBPool `json:"db"`
 	// QualityGates is the kill switch's state: "on" | "off" (qualityGatesState).
 	QualityGates string `json:"qualityGates"`
+	// DesktopBridge is DesktopBridgeVersion: which desktop-app bridge this
+	// daemon's SPA speaks. Additive; readers that do not know it ignore it.
+	DesktopBridge int `json:"desktopBridge"`
 }
 
 // qualityGatesState is /api/health's qualityGates: "off" exactly when
@@ -182,6 +192,7 @@ func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
 	slow, _ := h.healthSnapshot(now)
 
 	dto := healthDTO{
+		DesktopBridge:    DesktopBridgeVersion,
 		Status:           "ok",
 		Version:          version.Version,
 		Build:            version.String(),

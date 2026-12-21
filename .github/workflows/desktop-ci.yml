@@ -1,0 +1,74 @@
+name: desktop-ci
+
+# The swarmery desktop shell (tools/desktop, plan specs/097-desktop-app,
+# AD-11): core tests and a build of the app without publishing, on macOS and
+# Windows. scripts/install.sh is in the filter because the app compiles it in.
+on:
+  push:
+    branches: [main]
+    paths: ['tools/desktop/**', 'scripts/install.sh', '.github/workflows/desktop-ci.yml']
+  pull_request:
+    branches: [main, 'feat/**']
+    paths: ['tools/desktop/**', 'scripts/install.sh', '.github/workflows/desktop-ci.yml']
+
+# A new push to a PR branch cancels its now-stale run; main runs always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: tools/desktop
+    shell: bash
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bundles: app
+          - os: windows-latest
+            bundles: nsis
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/desktop/package-lock.json
+
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tools/desktop/target
+          key: ${{ runner.os }}-desktop-cargo-${{ hashFiles('tools/desktop/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-desktop-cargo-
+
+      - name: Embedded install script has LF endings
+        run: |
+          if grep -q $'\r' ../../scripts/install.sh; then
+            echo "scripts/install.sh has CRLF line endings in this checkout" >&2
+            exit 1
+          fi
+
+      - name: core tests
+        run: cargo test --manifest-path core/Cargo.toml
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the app (no publishing)
+        run: npx tauri build --bundles ${{ matrix.bundles }}

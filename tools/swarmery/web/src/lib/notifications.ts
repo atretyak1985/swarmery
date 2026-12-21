@@ -5,9 +5,10 @@
 // notification focuses the tab and navigates to the approval / session.
 
 import { t } from '@lingui/core/macro';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { SessionStatus, WSMessage } from '../api/types';
+import { desktopCloseNotification, desktopNotify, isDesktop, onDesktopNavigate } from './desktopBridge';
 import { useLiveUpdates } from './ws';
 
 export interface NotifyPrefs {
@@ -43,22 +44,43 @@ export function savePrefs(prefs: NotifyPrefs): void {
 }
 
 export function notificationsSupported(): boolean {
-  return 'Notification' in window;
+  return isDesktop() || 'Notification' in window;
 }
 
-/** Current permission, 'unsupported' when the API is absent. */
+/** Current permission, 'unsupported' when the API is absent. Inside the
+ * desktop app the system notifications are the shell's: always 'granted'. */
 export function permissionState(): NotificationPermission | 'unsupported' {
+  if (isDesktop()) return 'granted';
   return notificationsSupported() ? Notification.permission : 'unsupported';
 }
 
 /** Ask for permission — must be called from a user gesture (the toggle). */
 export async function requestPermission(): Promise<boolean> {
+  if (isDesktop()) return true;
   if (!notificationsSupported()) return false;
   if (Notification.permission === 'granted') return true;
   return (await Notification.requestPermission()) === 'granted';
 }
 
-function fire(title: string, body: string, tag: string, onClick: () => void): Notification | null {
+/** Where a notification goes inside the desktop app: the shell shows it as a
+ * system notification (only while its window is hidden) and opens `route`
+ * on a click (plan 097-desktop-app, contracts/desktop-bridge.md). */
+interface DesktopTarget {
+  tag: string;
+  route: string;
+}
+
+function fire(
+  title: string,
+  body: string,
+  tag: string,
+  onClick: () => void,
+  desktop?: DesktopTarget,
+): Notification | null {
+  if (isDesktop()) {
+    if (desktop !== undefined) desktopNotify({ tag: desktop.tag, title, body, route: desktop.route });
+    return null;
+  }
   if (!notificationsSupported() || Notification.permission !== 'granted') return null;
   if (!document.hidden) return null; // never notify a visible tab
   const n = new Notification(title, { body, tag });
@@ -91,6 +113,9 @@ export function useBrowserNotifications(prefs: NotifyPrefs): void {
   // Last-seen status per session id — transition detection: notify only on
   // active → completed/killed, never when a stale idle session ages out.
   const statusesRef = useRef(new Map<number, SessionStatus>());
+  // Inside the desktop app a click on a system notification or on the tray
+  // icon arrives as a `navigate` event: move the router there, no reload.
+  useEffect(() => onDesktopNavigate((route) => navigate(route)), [navigate]);
 
   const onMessage = useCallback(
     (msg: WSMessage): void => {
@@ -108,6 +133,7 @@ export function useBrowserNotifications(prefs: NotifyPrefs): void {
             t`request #${id} is waiting on you`,
             tag,
             () => navigate('/approvals'),
+            { tag: `approval:${String(id)}`, route: '/needs-you?tab=approvals' },
           );
           if (n !== null) {
             openApprovalNotifications.set(tag, n);
@@ -120,6 +146,7 @@ export function useBrowserNotifications(prefs: NotifyPrefs): void {
         // Belt-and-braces for the hydration race above: if this request's
         // notification is still up, retract it — it is no longer actionable.
         const tag = `approval-${String(msg.payload.id)}`;
+        desktopCloseNotification(`approval:${String(msg.payload.id)}`);
         const open = openApprovalNotifications.get(tag);
         if (open !== undefined) {
           openApprovalNotifications.delete(tag);
@@ -139,6 +166,7 @@ export function useBrowserNotifications(prefs: NotifyPrefs): void {
             `${s.projectName ?? s.projectSlug}${s.title !== null ? ` — ${s.title}` : ''}`,
             `session-${String(s.id)}`,
             () => navigate(`/sessions/${String(s.id)}`),
+            { tag: `session:${String(s.id)}`, route: `/sessions/${String(s.id)}` },
           );
         }
         return;
@@ -150,6 +178,7 @@ export function useBrowserNotifications(prefs: NotifyPrefs): void {
           t`an error event in session #${sessionId}`,
           `session-error-${String(msg.payload.sessionId)}`,
           () => navigate(`/sessions/${String(msg.payload.sessionId)}`),
+          { tag: `session:${String(sessionId)}`, route: `/sessions/${String(sessionId)}` },
         );
       }
     },
