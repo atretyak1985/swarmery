@@ -58,9 +58,9 @@ Report back: the verify output and the Completion Report.
 - [x] `desktop-release.yml` fails when the tag differs from `tauri.conf.json` `version`, names the dmg `Swarmery-<version>-macos-universal.dmg`, writes `SHA256SUMS`, and creates the release with `--latest=false`
 - [x] `tools/desktop/README.md` covers install on both OSes, the unsigned first launch (Gatekeeper, SmartScreen), minimum OS versions (macOS 12, Windows 10 1809+), and the app↔daemon relation (SC-30, docs half)
 - [x] `.claude/project.json` parses and has the `desktop` suite (`cargo test --manifest-path core/Cargo.toml`, cwd `tools/desktop`); `bash scripts/scan-flavor.sh` → `✓ clean`
-- [ ] [LAND] `desktop-ci.yml` green on `macos-latest` for the plan's PR
+- [x] [LAND] `desktop-ci.yml` green on `macos-latest` for the plan's PR
 - [ ] [MANUAL] a `desktop-v*` tag on a commit before the Windows leg existed publishes only the dmg and `SHA256SUMS` (SC-34), and the dmg starts on Apple Silicon and on Intel (quickstart A3.4, SC-22)
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 

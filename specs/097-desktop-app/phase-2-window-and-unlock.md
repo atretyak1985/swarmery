@@ -58,7 +58,7 @@ Report back: the verify output and the Completion Report.
 - [x] Every page command in `src-tauri/src/lib.rs` checks the caller: `notify`, `close_notification`, `dashboard_locked`, `set_locale` answer only the daemon origin (`from_daemon`), `ui_*` only the app's own pages (`from_app`) — `grep -c "from_daemon(&webview" tools/desktop/src-tauri/src/lib.rs` → 4
 - [x] `cargo clippy --workspace --all-targets -- -D warnings` clean
 - [ ] [MANUAL] quickstart A1.1, A1.2, A1.4, A1.5 on a Mac (SC-1, SC-2, SC-4, SC-6)
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 

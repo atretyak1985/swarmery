@@ -56,7 +56,7 @@ Report back: the verify output and the Completion Report.
 - [x] `cd tools/desktop && cargo test --manifest-path core/Cargo.toml --test tray_update` passes (10 tests): count = queue length, urgent iff approval/question, unknown kinds not urgent, down after two failures and back, badge text, icon painted per state (down wins, hollow, no digits), release hint skips drafts/prereleases/other tools, silent on errors, daily due check
 - [x] The poll interval constant is ≤ 5 s (`POLL_INTERVAL`) and the poll reads only `GET <origin>/api/needs-you`
 - [ ] [MANUAL] quickstart A2.1–A2.4 on a Mac (SC-14, SC-15, SC-16, SC-17) and the update hint against a published `desktop-v*` newer than the running app (SC-21)
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 

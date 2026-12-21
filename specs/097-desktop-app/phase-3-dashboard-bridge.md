@@ -63,7 +63,7 @@ Report back: the verify output and the Completion Report.
 - [x] `cd tools/desktop && cargo test --manifest-path core/Cargo.toml --test bridge_settings_locale` passes (13 tests: tag/title/body/route/locale rules, settings rules, strings parity)
 - [x] `cd tools/swarmery/web && npm test` (whole suite) and `npm run lint` and `npx tsc --noEmit` exit 0
 - [ ] [MANUAL] quickstart A1.5, A1.6, A2.5, A2.6 (first half), A2.7 on a Mac (SC-6, SC-8, SC-18, SC-19, SC-20)
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 

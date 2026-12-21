@@ -58,7 +58,7 @@ Report back: the verify output and the Completion Report.
 - [x] `cargo check --workspace --all-targets --target x86_64-pc-windows-gnu` exits 0 with no warnings (the Windows-only `resolve_target` compiles)
 - [ ] [MANUAL] quickstart B1.1 recorded first: `http://127.0.0.1:7777/api/health` answers from Windows with the daemon in WSL2 (the "address on Windows" risk; if only `localhost` answers, stop for an operator decision)
 - [ ] [MANUAL] quickstart B1.2–B1.7 recorded in the table below (SC-23, SC-24, SC-25, SC-26)
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
