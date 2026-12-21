@@ -54,7 +54,7 @@ Report back: the verify output and the Completion Report.
 - [x] `tauri.conf.json` sets `bundle.windows.webviewInstallMode.type = downloadBootstrapper` and NSIS `installMode = currentUser`
 - [x] `desktop-release.yml` Windows job names the installer `Swarmery-<version>-windows-x64-setup.exe` and appends it to `SHA256SUMS`
 - [ ] [MANUAL] quickstart B3.1–B3.3 recorded in the table below (SC-29)
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 

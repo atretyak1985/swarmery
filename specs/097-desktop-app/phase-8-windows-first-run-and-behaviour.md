@@ -55,9 +55,9 @@ Report back: the verify output and the Completion Report.
 - [x] `cd tools/desktop && cargo test --manifest-path core/Cargo.toml --test wsl` passes `wsl_install_without_systemd_stops_before_the_service` and `wsl_install_refuses_when_already_installed`
 - [x] `desktop-ci.yml` has a `windows-latest` leg that builds the NSIS bundle
 - [x] The quit warning strings exist in both tables (`quit.windows.*`) and `quit()` asks only on Windows
-- [ ] [LAND] `desktop-ci.yml` green on `windows-latest` for the plan's PR
+- [x] [LAND] `desktop-ci.yml` green on `windows-latest` for the plan's PR
 - [ ] [MANUAL] quickstart B2.1–B2.5 recorded in the table below (SC-27, SC-28, SC-31, SC-32, SC-33)
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 

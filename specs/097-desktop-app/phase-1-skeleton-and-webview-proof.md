@@ -62,7 +62,7 @@ None.
 - [x] `cd tools/desktop && cargo build --workspace` exits 0 (checked on Linux with WebKitGTK 4.1) and `cargo check --workspace --all-targets --target x86_64-pc-windows-gnu` exits 0 with no warnings
 - [x] The Tauri facts in Implementation Details are each confirmed from the pinned crate sources (recorded in the Completion Report)
 - [ ] [MANUAL] On a Mac: `cd tools/desktop && make dev` opens a window; terminal, code editor, diagram and graph of the dashboard draw and take input (quickstart A1.3, SC-3)
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
