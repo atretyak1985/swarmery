@@ -4,7 +4,7 @@ Status: Done
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 9 · **Estimate:** S
 **Verify:** normal
 **Review:** on
-**TDD:** on
+**TDD:** off
 **Effort:** medium
 **Quality:** standard — presentation over existing data, pixel-level match to the mockup
 
