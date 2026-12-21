@@ -474,6 +474,19 @@ const (
 	codeStartRefUnresolved = "start-ref-unresolved"
 )
 
+// The answers of POST …/phases/{phaseId}/worktree/resolve (plan 098 D-3) beyond
+// the shared already-running: the leftover worktree it was asked to resolve is
+// not stale (any more), the wip: commit failed (a commit hook — `output` carries
+// git's words), merging the missing commit conflicts (`files`; the merge was
+// aborted and the wip: commit kept), or discard's confirm was not the branch name
+// (nothing touched).
+const (
+	codeNotStale        = "not-stale"
+	codeCommitFailed    = "commit-failed"
+	codeMergeConflict   = "merge-conflict"
+	codeConfirmMismatch = "confirm-mismatch"
+)
+
 // writeStackRefusal renders either of them: 409 {"error": code, "code": code,
 // "message": …} — the shape codeDepsUnmerged uses, so the three refusals base
 // resolution can end in read alike on the wire and the client shows `message`.
