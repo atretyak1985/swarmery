@@ -71,7 +71,7 @@ Phase 1 (the `worktree` object and the blocker kind), phase 2 (the endpoint).
 - [x] `npx vitest run src/pages/Plans` passes with a new case: a refused `runEpicPhase` with `code: 'cannot-stack'` and a `worktree` object opens the modal, and `onResolved` calls `runEpicPhase` a 2nd time with the same arguments; the same refusal without `worktree` shows the message and no modal
 - [x] a component test of the blocker line passes: a `worktree-stale` blocker renders the «Розібратися» button and clicking it opens the modal; an `own-worktree` blocker renders no such button
 - [x] `cd tools/swarmery/web && npm test && npm run build && npm run i18n:check && npx biome lint src` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -115,7 +115,9 @@ confidence: 0.6
 
 ## Completion Report
 
-**Status:** done — the 6 executable criteria are ticked; `[LAND]` waits for the PR. Satisfies **SC-4**.
+**Status:** done — all criteria are ticked. Satisfies **SC-4**.
+
+**Landed:** PR #1068, squash-merged into `main` as `af76ae0d` on 2026-12-21 by the operator, with every CI job green on its head `2f8400d2` (build, validate, agent-evals, mods, secret-scan, CodeQL).
 
 **How it ran:** in the same cloud session and PR as phase 2 (branch `claude/project-thread-w4alx8`).
 
