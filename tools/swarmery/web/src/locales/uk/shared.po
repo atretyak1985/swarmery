@@ -620,6 +620,10 @@ msgstr "Значення секрету ніколи не залишає дем�
 msgid "a value is required — use Reset to drop the stored one"
 msgstr "потрібне значення — щоб прибрати збережене, натисніть «Скинути»"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "A worktree from the previous run is left over"
+msgstr "Лишилося дерево від попереднього запуску"
+
 #: src/components/OutcomePicker.tsx
 msgid "abandoned"
 msgstr "покинуто"
@@ -1083,6 +1087,10 @@ msgstr "чекає відповіді"
 msgid "Awaiting reply"
 msgstr "Чекає відповіді"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Back"
+msgstr "Назад"
+
 #: src/workspace/WorkspaceShell.tsx
 msgid "back to all projects"
 msgstr "до всіх проєктів"
@@ -1354,6 +1362,7 @@ msgstr "потрібен вхід у CLI"
 msgid "close"
 msgstr "закрити"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
 #: src/components/PlanBranchDirtyModal.tsx
 #: src/components/PlanUncommittedModal.tsx
 #: src/components/VcsSignInDialog.tsx
@@ -1447,6 +1456,10 @@ msgstr "колонка"
 #: src/components/PlanUncommittedModal.tsx
 msgid "commit the plan"
 msgstr "закомітьте план"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "commits: {commitsAhead}"
+msgstr "коміти: {commitsAhead}"
 
 #: src/components/PlanUncommittedModal.tsx
 msgid "Committed — start again"
@@ -1552,6 +1565,10 @@ msgstr "консолідація не вдалася: {status}"
 #: src/components/SessionLinkChips.tsx
 msgid "context window {ctx} % full, reported by the session mod"
 msgstr "контекстне вікно заповнене на {ctx} % — за даними мода сесії"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Continue from this work"
+msgstr "Продовжити з цієї роботи"
 
 #: src/components/BulkPromptBar.tsx
 msgid "Continue phase on {n} sessions"
@@ -1788,6 +1805,10 @@ msgstr "Видалити {externalId}?"
 #: src/api.ts
 msgid "delete account failed: {status}"
 msgstr "видалити акаунт не вдалося: {status}"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Delete and start again"
+msgstr "Видалити і почати знову"
 
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "Delete permanently"
@@ -2923,6 +2944,10 @@ msgstr "Перенести конфіг рутин на v2"
 #: src/terminal/TerminalDock.tsx
 msgid "minimize terminal"
 msgstr "згорнути термінал"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "missing commit <0>{missing}</0>"
+msgstr "бракує коміту <0>{missing}</0>"
 
 #: src/components/ProjectPlugins.tsx
 msgid "missing: {missing}"
@@ -4169,6 +4194,14 @@ msgstr "скидається зараз"
 msgid "Resize split"
 msgstr "Змінити розмір панелей"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Resolve it in the worktree by hand, or start from scratch."
+msgstr "Розв'яжіть його в дереві вручну або почніть з нуля."
+
+#: src/api.ts
+msgid "resolving the worktree failed ({status})"
+msgstr "не вдалося розібратися з деревом ({status})"
+
 #: src/pages/settings/PoolUsage.tsx
 msgid "resource"
 msgstr "ресурс"
@@ -4321,6 +4354,7 @@ msgstr "конфігурація запуску"
 msgid "run log"
 msgstr "журнал запуску"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
 #: src/components/PlanBranchDirtyModal.tsx
 #: src/components/PlanUncommittedModal.tsx
 msgid "run not started"
@@ -4758,6 +4792,10 @@ msgstr "застаріло"
 msgid "Start Claude Code"
 msgstr "Запустити Claude Code"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Start from scratch"
+msgstr "Почати з нуля"
+
 #: src/workspace/NewTaskModal.tsx
 msgid "start immediately — the dispatcher picks it up"
 msgstr "запустити одразу — диспетчер підхопить"
@@ -5076,6 +5114,10 @@ msgstr "прибиральник ще не проходив"
 msgid "the janitor is disabled by SWARMERY_WTJANITOR — the history below is historical, not current"
 msgstr "прибиральник вимкнено через SWARMERY_WTJANITOR — історія нижче минула, а не поточна"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "The merge failed: a conflict in the files"
+msgstr "Злиття не вдалося: конфлікт у файлах"
+
 #: src/lib/docFigures.tsx
 msgid "The nine dispatcher admission gates in order"
 msgstr "Дев’ять вхідних гейтів диспетчера по порядку"
@@ -5107,6 +5149,10 @@ msgstr "попередній запуск завершився: {prevStatus}"
 #: src/lib/sessionsView.ts
 msgid "the previous run exited with an error"
 msgstr "попередній запуск завершився з помилкою"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "The previous run of this phase was interrupted and left its worktree behind. The branch <0>{stackedOn}</0> has moved since, so a new run cannot start until the worktree is updated or removed."
+msgstr "Попередній запуск цієї фази обірвався і лишив робоче дерево. Відтоді гілка <0>{stackedOn}</0> пішла далі, тому новий запуск не може стартувати, поки дерево не оновлено або не прибрано."
 
 #: src/api.ts
 msgid "the probe needs more fields filled in first"
@@ -5155,6 +5201,14 @@ msgstr "перевірка «спершу тести» не запустилас
 #: src/workspace/NewTaskModal.tsx
 msgid "The title, prompt, and any advanced settings you've entered will be lost."
 msgstr "Назву, промпт і розширені налаштування, які ви ввели, буде втрачено."
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "The uncommitted files become a commit on the phase branch, and <0>{stackedOn}</0> is merged into it. Nothing is lost."
+msgstr "Незбережені файли стануть комітом у гілці фази, туди вливається <0>{stackedOn}</0>. Нічого не втрачається."
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "The worktree and the branch are deleted together with {commitsAhead} commits and {dirtyFiles} files."
+msgstr "Дерево і гілка видаляються разом з {commitsAhead} комітами і {dirtyFiles} файлами."
 
 #: src/lib/docFigures.tsx
 msgid "The worktree limit (default 4)"
@@ -5374,6 +5428,10 @@ msgstr "тип"
 #: src/lib/docFigures.tsx
 msgid "UI screen"
 msgstr "UI-екран"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "uncommitted files: {dirtyFiles}"
+msgstr "незбережені файли: {dirtyFiles}"
 
 #: src/components/quality/QualityTab.tsx
 msgid "unknown"
@@ -5691,6 +5749,10 @@ msgstr "спершу напишіть відгук — перезапуск бе
 #: src/components/NewProjectButton.tsx
 msgid "Writes <0>.claude/</0> config and carves the workspace namespace. Idempotent — existing config is never overwritten."
 msgstr "Записує конфігурацію <0>.claude/</0> і виділяє простір імен у робочому просторі. Ідемпотентно — наявна конфігурація ніколи не перезаписується."
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Yes, delete this work"
+msgstr "Так, видалити цю роботу"
 
 #: src/components/usage/UsageDisconnect.tsx
 msgid "yes, disconnect"

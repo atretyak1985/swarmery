@@ -72,8 +72,10 @@ os="$(uname -s | tr '[:upper:]' '[:lower:]')"
 case "$os" in
   darwin|linux) ;;
   msys*|mingw*|cygwin*)
-    echo "✗ Windows is not supported. Run this inside WSL2, or build from source:" >&2
-    echo "  https://github.com/${REPO_SLUG}#working-on-swarmery-itself" >&2
+    echo "✗ The swarmery daemon does not run natively on Windows. Install the" >&2
+    echo "  Swarmery desktop app instead: it installs the daemon inside WSL2 for you." >&2
+    echo "  https://github.com/${REPO_SLUG}/releases?q=desktop-v" >&2
+    echo "  Or run this script inside WSL2 yourself." >&2
     exit 1 ;;
   *) echo "✗ unsupported OS: $os (released builds: darwin, linux)" >&2; exit 1 ;;
 esac
@@ -89,8 +91,12 @@ esac
 if [ -n "${SWARMERY_VERSION:-}" ]; then
   tag="${SWARMERY_VERSION}"
 else
+  # The newest daemon release, not ${API}/latest: one repository releases the
+  # daemon (swarmery-v*), the notch (notch-v*) and the desktop app
+  # (desktop-v*), and GitHub's "latest" is whichever came last. The list is
+  # newest first; take the first swarmery-v* tag in it.
   http_body="$(mktemp)"; http_code=0
-  http_code="$(curl -sSL -w '%{http_code}' -o "$http_body" "${API}/latest" || echo 000)"
+  http_code="$(curl -sSL -w '%{http_code}' -o "$http_body" "${API}?per_page=50" || echo 000)"
   if [ "$http_code" = "403" ] || [ "$http_code" = "429" ]; then
     rm -f "$http_body"
     echo "✗ GitHub API rate-limited. Pin a release and retry:" >&2
@@ -99,11 +105,15 @@ else
   fi
   if [ "$http_code" != "200" ]; then
     rm -f "$http_body"
-    echo "✗ could not read ${API}/latest (HTTP ${http_code})" >&2
+    echo "✗ could not read ${API} (HTTP ${http_code})" >&2
     exit 1
   fi
-  tag="$(tr ',' '\n' < "$http_body" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+  tag="$(tr ',' '\n' < "$http_body" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\(swarmery-v[0-9][^"]*\)".*/\1/p' | head -n1)"
   rm -f "$http_body"
+  if [ -z "$tag" ]; then
+    echo "✗ no swarmery-v* release found in ${API}" >&2
+    exit 1
+  fi
 fi
 
 # The release workflow names assets swarmery-${GITHUB_REF_NAME#swarmery-}-os-arch,

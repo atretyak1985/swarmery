@@ -184,6 +184,36 @@ byte-for-byte unchanged.
   environment token. A `git push` over SSH is unaffected. A `GH_TOKEN` you put
   in an estate secret store on purpose (for an MCP server, say) is removed too.
 
+## Autopilot merge
+
+On a plan whose autopilot switch is on, the daemon merges a `pr_open` phase
+itself (constitution C-5, the autopilot landing exception). The landing poller
+runs the merge pass on every tick, and a **Refresh** runs it too, so a Refresh
+click on an autopilot plan can merge. Without autopilot nothing here applies: a
+human merges.
+
+- **The gate (AD-7).** Verification, review and the test-first check each pass
+  or are off for the phase (an operator's accepted verdict counts); the change
+  request is open, not a draft, and its CI is success or none; no run holds the
+  phase's slot; no decision is open on it; and the run branch has a tip to judge.
+  Only a status read made in the same tick or click is judged, never a stored
+  one. Anything red or pending does nothing.
+- **The head the gates judged is the head that merges.** The merge is a squash
+  with `gh pr merge <n> --squash --match-head-commit <sha>` (GitHub) or
+  `glab mr merge <n> --squash --sha <sha> --auto-merge=false --yes` (GitLab),
+  where `<sha>` is the local run-branch tip. It is never forced and never `--admin`. If the head
+  moved, the host refuses and nothing is stored; a conflict or a blocked merge
+  is stamped on `landing_error` as `merge-conflict:` / `merge-blocked:`.
+- **The record.** A merge writes an `(auto: merge)` decision line under the
+  phase doc's `## Decisions` (on a merged plan it goes through the plan's record
+  branch). The next status read moves the phase to `merged`.
+- **A stopped run's work.** When a run is stopped (a daemon shutdown, a signal)
+  before it commits, its uncommitted edits are kept as a commit under
+  `refs/swarmery/wip/phase-<id>/<uuid>` (parent: the branch head) before the
+  checkout is removed, and the stored run error ends with
+  ` — uncommitted work kept as <ref>`. The run branch itself is untouched, so
+  that work is never merged; fetch the ref to recover it.
+
 ## Refusals and their remedies
 
 Every 409 body is `{error, code, …}`. Every landing 422 body is

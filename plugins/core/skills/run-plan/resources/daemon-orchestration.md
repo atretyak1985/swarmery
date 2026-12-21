@@ -6,13 +6,15 @@ executed by its own **daemon phase run**: a fresh headless session, in its own
 worktree, on its own `swarm/phase-<id>` branch, with the agent, model and effort
 the phase doc declares. That same isolation lets one plan span several
 repositories. The controller decides **what** runs **when**, checks each result,
-lands it as a change request, and cleans up after the human merges.
+lands it as a change request, and cleans up after the merge — a human's, or
+the daemon's on an autopilot plan.
 
 Route D is selected when the swarmery daemon starts the plan in mode
 `orchestrate` (its prompt says ROUTE D and gives the plan task id and the
 `swarmery` binary). Rules 1–3, 7, 10, 11 and 13 of SKILL.md hold; rule 4 is
 replaced: **phase runs commit on their own branches; the controller opens the
-change request and never merges.**
+change request and never merges.** On an autopilot plan the daemon merges a
+green phase itself; the controller still never does.
 
 ## The client
 
@@ -79,9 +81,11 @@ in the prompt, which is a snapshot taken at start.
    `swarm/phase-<id>` and opens a change request (`landing.state` becomes
    `pr_open`, with `landing.prUrl`). Do not wait for the merge to continue:
    the phase-run dependency gate accepts a ticked dependency and stacks the
-   dependent on that branch. **Never merge.** A human merges.
+   dependent on that branch. **Never merge.** Without autopilot a human
+   merges; on an autopilot plan the daemon merges a green phase itself (see
+   Autopilot). Either way, open the change request and move on.
 
-5. **Clean up after the human.** For every phase whose `landing.state` is
+5. **Clean up after the merge.** For every phase whose `landing.state` is
    `merged`, delete its run branch (`DELETE …/branch`). The daemon already
    removed its worktree when the run ended. Never delete a branch whose state
    is anything else: an unmerged branch holds work, and dependents stack on it.
@@ -126,8 +130,24 @@ $SW api POST /api/epics/<taskId>/phases/<phaseId>/decisions/<decisionId>/autopil
 The daemon keeps these for the operator whatever you choose: a `protected-path`
 or `access-error` stop, `allow-add-to-scope`, the test-first `accept` and
 `tdd-off`, the review's `accept-as-is`, `raise-quality`, a doc conflict, and an
-agent's option that deletes, skips or disables something. Landing is unchanged:
-you open the change request and a human merges.
+agent's option that deletes, skips or disables something.
+
+The daemon also acts on its own under autopilot, without you:
+
+- **It merges a green phase.** When verification, review and the test-first
+  check each passed or are off, the change request is open, not a draft, with
+  CI green or absent, no run holds the phase and no decision is open, the daemon
+  merges at the head the gates judged and writes `(auto: merge)` to the phase
+  doc. You still only open the change request (step 4); never merge, and never
+  wait for the merge either — the next pass sees `landing.state` `merged`.
+- **It answers `rerun-check` and `repeat-review` itself**, inside the same
+  three-answer budget, and re-runs a failed test-first check once before a fix
+  round. A decision you find already answered by `autopilot: daemon: …` is not
+  yours to answer again.
+- **It opens the follow-up phase** for a phase merged with a failing
+  verification verdict. Treat that new phase like any other ready phase.
+- **It never waives.** A phase that spent its budget keeps its decision open
+  (`Autopilot spent its 3 answers on this phase — …`): mark it **held**.
 
 Add one line per autopilot answer to `logs/run-ledger.md`: phase, decision id,
 option, reason.
@@ -148,5 +168,5 @@ none.
 
 A later `orchestrate` run of the same plan resumes from the live state. Complete
 phases stay complete, and phases already running are adopted, not restarted.
-Re-running after the human merges a batch of PRs is also how the merged branches
+Re-running after a batch of PRs merges is also how the merged branches
 get cleaned up.

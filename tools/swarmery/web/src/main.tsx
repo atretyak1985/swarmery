@@ -36,6 +36,7 @@ import {
   watchSessionStorage,
   watchUnlockFragment,
 } from './lib/dashboardSession';
+import { desktopSetLocale } from './lib/desktopBridge';
 import './index.css';
 
 // An unlock ticket in the fragment (`swarmery open`, the notch menu) is read
@@ -51,6 +52,9 @@ watchUnlockFragment();
 // A session another tab stored (the banner's Unlock button opens one) unlocks
 // this tab too.
 watchSessionStorage();
+// Inside the desktop app, its tray menu and own screens speak the dashboard's
+// language from the first render on (plan 097-desktop-app, FR-19).
+desktopSetLocale(readLocale());
 
 // Fleet pages are lazy: only the shell (App) and Today are in the entry chunk,
 // so first load stays inside the budget. Each route element is wrapped in a

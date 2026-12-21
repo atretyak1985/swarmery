@@ -20,6 +20,20 @@ package phaserun
 //   - an agent's own option whose words say it deletes, skips or disables
 //     something (autopilotDestructiveRe) — a screen on the option's text, so a
 //     miss in either direction is possible; a refused option only waits.
+//
+// What the daemon does itself on an autopilot plan, under the amended C-5:
+//
+//   - it answers a test-first `rerun-check` and a review `repeat-review` with no
+//     orchestrator running, inside the same
+//     AutopilotMaxAnswersPerPhase budget (autoanswer.go); a phase whose budget
+//     is spent keeps its decision open for the operator;
+//   - it merges a green phase's change request at the judged head, never forced
+//     (landpoll automerge, automerge.go), and records it as `(auto: merge)`;
+//   - it opens the follow-up phase for a phase merged with a failing
+//     verification verdict (autofollowup.go).
+//
+// Waivers stay refused (D-2): none of these paths ever gives `accept`,
+// `tdd-off`, `accept-as-is`, allow-add-to-scope or raise-quality.
 
 import (
 	"regexp"

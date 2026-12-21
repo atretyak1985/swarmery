@@ -620,6 +620,10 @@ msgstr "A secret's value never leaves the daemon: set it in the daemon's environ
 msgid "a value is required — use Reset to drop the stored one"
 msgstr "a value is required — use Reset to drop the stored one"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "A worktree from the previous run is left over"
+msgstr "A worktree from the previous run is left over"
+
 #: src/components/OutcomePicker.tsx
 msgid "abandoned"
 msgstr "abandoned"
@@ -1083,6 +1087,10 @@ msgstr "awaiting reply"
 msgid "Awaiting reply"
 msgstr "Awaiting reply"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Back"
+msgstr "Back"
+
 #: src/workspace/WorkspaceShell.tsx
 msgid "back to all projects"
 msgstr "back to all projects"
@@ -1354,6 +1362,7 @@ msgstr "CLI login required"
 msgid "close"
 msgstr "close"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
 #: src/components/PlanBranchDirtyModal.tsx
 #: src/components/PlanUncommittedModal.tsx
 #: src/components/VcsSignInDialog.tsx
@@ -1447,6 +1456,10 @@ msgstr "column"
 #: src/components/PlanUncommittedModal.tsx
 msgid "commit the plan"
 msgstr "commit the plan"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "commits: {commitsAhead}"
+msgstr "commits: {commitsAhead}"
 
 #: src/components/PlanUncommittedModal.tsx
 msgid "Committed — start again"
@@ -1552,6 +1565,10 @@ msgstr "consolidate failed: {status}"
 #: src/components/SessionLinkChips.tsx
 msgid "context window {ctx} % full, reported by the session mod"
 msgstr "context window {ctx} % full, reported by the session mod"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Continue from this work"
+msgstr "Continue from this work"
 
 #: src/components/BulkPromptBar.tsx
 msgid "Continue phase on {n} sessions"
@@ -1788,6 +1805,10 @@ msgstr "Delete {externalId}?"
 #: src/api.ts
 msgid "delete account failed: {status}"
 msgstr "delete account failed: {status}"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Delete and start again"
+msgstr "Delete and start again"
 
 #: src/components/PlanBranchDirtyModal.tsx
 msgid "Delete permanently"
@@ -2923,6 +2944,10 @@ msgstr "Migrate routine config to v2"
 #: src/terminal/TerminalDock.tsx
 msgid "minimize terminal"
 msgstr "minimize terminal"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "missing commit <0>{missing}</0>"
+msgstr "missing commit <0>{missing}</0>"
 
 #: src/components/ProjectPlugins.tsx
 msgid "missing: {missing}"
@@ -4169,6 +4194,14 @@ msgstr "resets now"
 msgid "Resize split"
 msgstr "Resize split"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Resolve it in the worktree by hand, or start from scratch."
+msgstr "Resolve it in the worktree by hand, or start from scratch."
+
+#: src/api.ts
+msgid "resolving the worktree failed ({status})"
+msgstr "resolving the worktree failed ({status})"
+
 #: src/pages/settings/PoolUsage.tsx
 msgid "resource"
 msgstr "resource"
@@ -4321,6 +4354,7 @@ msgstr "run config"
 msgid "run log"
 msgstr "run log"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
 #: src/components/PlanBranchDirtyModal.tsx
 #: src/components/PlanUncommittedModal.tsx
 msgid "run not started"
@@ -4758,6 +4792,10 @@ msgstr "stale"
 msgid "Start Claude Code"
 msgstr "Start Claude Code"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Start from scratch"
+msgstr "Start from scratch"
+
 #: src/workspace/NewTaskModal.tsx
 msgid "start immediately — the dispatcher picks it up"
 msgstr "start immediately — the dispatcher picks it up"
@@ -5076,6 +5114,10 @@ msgstr "the janitor has not swept yet"
 msgid "the janitor is disabled by SWARMERY_WTJANITOR — the history below is historical, not current"
 msgstr "the janitor is disabled by SWARMERY_WTJANITOR — the history below is historical, not current"
 
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "The merge failed: a conflict in the files"
+msgstr "The merge failed: a conflict in the files"
+
 #: src/lib/docFigures.tsx
 msgid "The nine dispatcher admission gates in order"
 msgstr "The nine dispatcher admission gates in order"
@@ -5107,6 +5149,10 @@ msgstr "the previous run ended {prevStatus}"
 #: src/lib/sessionsView.ts
 msgid "the previous run exited with an error"
 msgstr "the previous run exited with an error"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "The previous run of this phase was interrupted and left its worktree behind. The branch <0>{stackedOn}</0> has moved since, so a new run cannot start until the worktree is updated or removed."
+msgstr "The previous run of this phase was interrupted and left its worktree behind. The branch <0>{stackedOn}</0> has moved since, so a new run cannot start until the worktree is updated or removed."
 
 #: src/api.ts
 msgid "the probe needs more fields filled in first"
@@ -5155,6 +5201,14 @@ msgstr "the test-first check did not start"
 #: src/workspace/NewTaskModal.tsx
 msgid "The title, prompt, and any advanced settings you've entered will be lost."
 msgstr "The title, prompt, and any advanced settings you've entered will be lost."
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "The uncommitted files become a commit on the phase branch, and <0>{stackedOn}</0> is merged into it. Nothing is lost."
+msgstr "The uncommitted files become a commit on the phase branch, and <0>{stackedOn}</0> is merged into it. Nothing is lost."
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "The worktree and the branch are deleted together with {commitsAhead} commits and {dirtyFiles} files."
+msgstr "The worktree and the branch are deleted together with {commitsAhead} commits and {dirtyFiles} files."
 
 #: src/lib/docFigures.tsx
 msgid "The worktree limit (default 4)"
@@ -5374,6 +5428,10 @@ msgstr "type"
 #: src/lib/docFigures.tsx
 msgid "UI screen"
 msgstr "UI screen"
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "uncommitted files: {dirtyFiles}"
+msgstr "uncommitted files: {dirtyFiles}"
 
 #: src/components/quality/QualityTab.tsx
 msgid "unknown"
@@ -5691,6 +5749,10 @@ msgstr "write the feedback first — a re-run with no notes repeats the same wor
 #: src/components/NewProjectButton.tsx
 msgid "Writes <0>.claude/</0> config and carves the workspace namespace. Idempotent — existing config is never overwritten."
 msgstr "Writes <0>.claude/</0> config and carves the workspace namespace. Idempotent — existing config is never overwritten."
+
+#: src/components/PhaseWorktreeStaleModal.tsx
+msgid "Yes, delete this work"
+msgstr "Yes, delete this work"
 
 #: src/components/usage/UsageDisconnect.tsx
 msgid "yes, disconnect"

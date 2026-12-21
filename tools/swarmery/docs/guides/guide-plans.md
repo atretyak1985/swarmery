@@ -372,8 +372,25 @@ check reads the option's words, so treat it as a screen, not a proof. A phase ge
 at most three autopilot answers; the next stop is yours. Every answer is written
 to the phase doc's `## Decisions` as `autopilot: <reason>`, and the running-plan
 line shows **autopilot** with a **turn off** link that takes effect at the next
-stop. Merging is never the autopilot's: it opens change requests and a human
-merges them.
+stop.
+
+On an autopilot plan the daemon merges a green phase itself; without autopilot a
+human merges. Green means all of these at once: verification, review and the
+test-first check each passed or are off for the phase; the change request is open,
+not a draft, and its CI is green or absent; no run holds the phase; and no decision
+is open on it. Pending is never green. The daemon merges at the head those gates
+judged (`--match-head-commit` on GitHub, `--sha` on GitLab), never forced and never
+as an admin, and writes an `(auto: merge)` line under the phase doc's
+`## Decisions`. Red work is not waived, it is worked on: a failed test-first check
+is re-run once at the same commit before a fix round; a test-first `rerun-check`
+or a review `repeat-review` decision is answered by the daemon itself, inside the
+same three-answer budget, even when no orchestrator is running; and a phase whose
+change request merged with a failing verification verdict gets its follow-up phase
+opened by the daemon, once. The daemon never answers `accept`, `tdd-off`,
+`accept-as-is` or any other waiver. What reaches you is the one item that exhausted
+its budget: its open decision says `Autopilot spent its 3 answers on this phase`.
+A **Refresh** click on an autopilot plan's phase reads the change request and can
+merge it there and then, when every gate is green.
 
 Autopilot is the mode the run panel opens on. Starting a single phase asks the
 same question in a small dialog — **autopilot** (the default) or **plain run**.

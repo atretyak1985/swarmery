@@ -1,5 +1,5 @@
 # Phase 3 — The modal: what blocks the run and the two actions
-Status: Pending
+Status: Done
 **Covers:** SC-4
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 1, 2 · **Estimate:** M
 **Verify:** normal
@@ -65,12 +65,12 @@ Phase 1 (the `worktree` object and the blocker kind), phase 2 (the endpoint).
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `cd tools/swarmery/web && npx vitest run src/components/PhaseWorktreeStaleModal.test.tsx` fails on it
-- [ ] `npx vitest run src/components/PhaseWorktreeStaleModal.test.tsx` passes: the modal renders the branch, `коміти: 1`, `незбережені файли: 8` and the 8-character missing commit; «Продовжити з цієї роботи» posts `{"action":"continue"}` and calls `onResolved` 1 time on 200
-- [ ] the same file passes: «Почати з нуля» posts nothing until the checkbox is ticked, then posts `{"action":"discard","confirm":"<branch>"}`; a 409 `merge-conflict` keeps the modal open, lists the returned files and disables the primary button
-- [ ] `npx vitest run src/pages/Plans` passes with a new case: a refused `runEpicPhase` with `code: 'cannot-stack'` and a `worktree` object opens the modal, and `onResolved` calls `runEpicPhase` a 2nd time with the same arguments; the same refusal without `worktree` shows the message and no modal
-- [ ] a component test of the blocker line passes: a `worktree-stale` blocker renders the «Розібратися» button and clicking it opens the modal; an `own-worktree` blocker renders no such button
-- [ ] `cd tools/swarmery/web && npm test && npm run build && npm run i18n:check && npx biome lint src` exit 0
+- [x] First commit holds only test files, and `cd tools/swarmery/web && npx vitest run src/components/PhaseWorktreeStaleModal.test.tsx` fails on it
+- [x] `npx vitest run src/components/PhaseWorktreeStaleModal.test.tsx` passes: the modal renders the branch, `коміти: 1`, `незбережені файли: 8` and the 8-character missing commit; «Продовжити з цієї роботи» posts `{"action":"continue"}` and calls `onResolved` 1 time on 200
+- [x] the same file passes: «Почати з нуля» posts nothing until the checkbox is ticked, then posts `{"action":"discard","confirm":"<branch>"}`; a 409 `merge-conflict` keeps the modal open, lists the returned files and disables the primary button
+- [x] `npx vitest run src/pages/Plans` passes with a new case: a refused `runEpicPhase` with `code: 'cannot-stack'` and a `worktree` object opens the modal, and `onResolved` calls `runEpicPhase` a 2nd time with the same arguments; the same refusal without `worktree` shows the message and no modal
+- [x] a component test of the blocker line passes: a `worktree-stale` blocker renders the «Розібратися» button and clicking it opens the modal; an `own-worktree` blocker renders no such button
+- [x] `cd tools/swarmery/web && npm test && npm run build && npm run i18n:check && npx biome lint src` exit 0
 - [ ] [LAND] phase PR merged into main
 
 ## Risks
@@ -114,3 +114,45 @@ confidence: 0.6
 ```
 
 ## Completion Report
+
+**Status:** done — the 6 executable criteria are ticked; `[LAND]` waits for the PR. Satisfies **SC-4**.
+
+**How it ran:** in the same cloud session and PR as phase 2 (branch `claude/project-thread-w4alx8`).
+
+**What shipped**
+- `web/src/components/PhaseWorktreeStaleModal.tsx`: title «Лишилося дерево від попереднього запуску», the body sentence with `stackedOn`, the facts in mono (branch · «коміти: N» · «незбережені файли: M» · «бракує коміту <8 chars>» · the selectable path), «Продовжити з цієї роботи» with its line, «Почати з нуля» with its line opening a second step (what goes, the checkbox «Так, видалити цю роботу», the red «Видалити і почати знову» enabled only when ticked, «Назад»). `merge-conflict` keeps the modal open with «Злиття не вдалося: конфлікт у файлах», the files and «Розв'яжіть його в дереві вручну або почніть з нуля», and disables the primary button. Any other error shows its message and re-enables both. The pressed button spins and both are disabled while the request runs; Escape and the backdrop close it only when idle.
+- `web/src/api.ts`: `PhaseRunBranchError.worktree` (copied from a `cannot-stack` 409 in `runConflictError`), `resolveStaleWorktree(taskId, phaseId, body)` throwing a `ResolveWorktreeError` that keeps `code` and `files`.
+- `web/src/pages/Plans.tsx`: in `startRun`'s catch, `cannot-stack` with `worktree` opens the modal; `onResolved` calls the same `startRun(taskId, phaseId, force)` again. Without `worktree` the strip shows the message as before.
+- `web/src/pages/plans/StaleWorktreeBlocker.tsx`, mounted in `PhaseDetailPanel` under `PhaseStateBlock`: for a phase whose run state is failed, blocked or partial it reads the diagnosis, and a `worktree-stale` blocker renders one line with «Розібратися», which opens the same modal; after a resolve it calls the panel's `onRetry`.
+- uk + en entries in `locales/{en,uk}/{shared,plans}.po`.
+
+**Commits**
+- `1b081eb` test(web): the modal, its Plans retry and the blocker line — tests only; 3 files failed (the modal and the blocker did not exist; the Plans case found no dialog), the "no worktree ⇒ no modal" case passed as it should
+- `958af41` feat(web): the leftover-worktree modal
+
+**Verification**
+```
+$ npx vitest run src/components/PhaseWorktreeStaleModal.test.tsx src/pages/Plans.staleWorktree.test.tsx src/pages/plans/StaleWorktreeBlocker.test.tsx
+      Tests  11 passed (11)
+$ npm test            → Test Files 276 passed (276), Tests 2826 passed (2826)
+$ npm run build       → ✓ built (exit 0; pre-existing INEFFECTIVE_DYNAMIC_IMPORT warning only)
+$ npm run i18n:check  → exit 0, uk missing 0 in every catalog
+$ npx biome lint src  → exit 0
+$ cd tools/swarmery && make build → exit 0
+```
+
+**Where reality diverged**
+- There is no single place that renders the diagnosis blockers: `PhaseStateBlock` renders the phase *state* (`internal/phasestate`), which does not know `worktree-stale`. So the blocker line is its own small component that reads the diagnosis, the way `OrphanBranches` does, placed under the state block. Nothing else on the page moved.
+- The blocker's retry is the panel's existing `onRetry`, which opens the "how should this phase run?" dialog with the page's current model and effort, instead of starting the run without asking.
+- The English source for the button is "Sort it out" (uk «Розібратися»), because "Resolve" already exists in the catalogs with other meanings.
+
+**Decisions not in the doc**
+- The diagnosis is fetched only for failed, blocked or partial phases — `web/src/pages/plans/StaleWorktreeBlocker.tsx` (`ASKED`)
+- The modal's retry reaches the current `startRun` through a ref — `web/src/pages/Plans.tsx` (`startRunRef`)
+- The danger line keeps the doc's wording without plural forms («разом з 1 комітами») — `web/src/components/PhaseWorktreeStaleModal.tsx`
+
+**Found (not acted on)**
+- `internal/phasestate` still maps nothing for `worktree-stale` (phase 1's report noted it): the state block's headline for such a phase says nothing about the leftover; only the new line does.
+
+**Blocked calls:** none. **Delegation cost:** none — no subagents.
+**What would have made this cheaper:** the doc naming where diagnosis blockers are rendered today (nowhere but `OrphanBranches`).

@@ -63,6 +63,9 @@ import type {
   Playbook,
   PermissionEscalation,
   PhaseDiagnosis,
+  ResolvePhaseWorktreeRequest,
+  ResolvePhaseWorktreeResult,
+  StaleWorktree,
   PermissionPresetInput,
   PermissionPresetView,
   PermissionRequest,
@@ -2803,6 +2806,9 @@ export type PhaseRunBranchError = Error & {
   /** `manual-only` / `not-yet-earliest`: what the operator does next — already
    *  appended to `message`, kept apart for a caller that lays it out itself. */
   hint?: string | undefined;
+  /** `cannot-stack` from a leftover worktree only: its facts, which open the
+   *  modal that resolves it (plan 098). Absent from an older daemon. */
+  worktree?: StaleWorktree | undefined;
 };
 
 /**
@@ -2854,6 +2860,7 @@ function runConflictError(
     files?: string[];
     /** `manual-only` / `not-yet-earliest`: the next step, in the operator's words. */
     hint?: string;
+    worktree?: StaleWorktree;
   },
   fallback: string,
 ): PhaseRunBranchError {
@@ -2877,6 +2884,9 @@ function runConflictError(
   if (body.code === 'deps-unmerged') {
     err.branches = Array.isArray(body.branches) ? body.branches : [];
     err.base = body.base;
+  }
+  if (body.code === 'cannot-stack' && body.worktree !== undefined && body.worktree !== null) {
+    err.worktree = body.worktree;
   }
   return err;
 }
@@ -2944,6 +2954,7 @@ export async function runEpicPhase(
       commitsAhead?: number;
       base?: string;
       branches?: string[];
+      worktree?: StaleWorktree;
     };
     throw runConflictError(body, t`phase run failed (${{ status: res.status }})`);
   }
@@ -2959,6 +2970,41 @@ export async function runEpicPhase(
 export function fetchPhaseDiagnosis(taskId: number, phaseId: number): Promise<PhaseDiagnosis> {
   if (MOCK) return mockApi.phaseDiagnosis(taskId, phaseId);
   return get(`/api/epics/${String(taskId)}/phases/${String(phaseId)}/diagnosis`);
+}
+
+/** The error resolveStaleWorktree throws: the 409's `code`, and for
+ *  `merge-conflict` the conflicting files. */
+export type ResolveWorktreeError = Error & {
+  code?: RunConflictCode | undefined;
+  files?: string[] | undefined;
+};
+
+/**
+ * POST /api/epics/{taskId}/phases/{phaseId}/worktree/resolve — resolve the
+ * leftover worktree that refuses the phase's next run (plan 098): `continue`
+ * commits its uncommitted files and merges the missing commit in, `discard`
+ * (with `confirm` = the branch name) removes the worktree and its branch. It
+ * never starts a run; the caller retries the run it was refused.
+ */
+export async function resolveStaleWorktree(
+  taskId: number,
+  phaseId: number,
+  body: ResolvePhaseWorktreeRequest,
+): Promise<ResolvePhaseWorktreeResult> {
+  if (MOCK) return { action: body.action, branch: 'swarm/phase-mock' };
+  const res = await apiFetch(`/api/epics/${String(taskId)}/phases/${String(phaseId)}/worktree/resolve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const b = (await res.json().catch(() => ({}))) as { error?: string; code?: RunConflictCode; files?: string[] };
+    const err: ResolveWorktreeError = new Error(b.error ?? t`resolving the worktree failed (${{ status: res.status }})`);
+    if (b.code !== undefined) err.code = b.code;
+    if (Array.isArray(b.files)) err.files = b.files;
+    throw err;
+  }
+  return (await res.json()) as ResolvePhaseWorktreeResult;
 }
 
 /**
