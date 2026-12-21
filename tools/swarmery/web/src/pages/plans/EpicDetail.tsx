@@ -330,7 +330,11 @@ export function EpicDetail({
       /* The scrolling island: everything else. The phase's own header (inside
           PhaseDetailPanel → PhasePanel) is `sticky top-0` of THIS scroll, not
           chained to the fixed band above — the two islands never share one. */
-      <div className="min-h-0 px-4 pt-[18px] pb-10 desk:flex-1 desk:overflow-y-auto desk:rounded-xl desk:border desk:border-line desk:bg-surface desk:px-7">
+      <div
+        className={`min-h-0 px-4 pb-10 desk:flex-1 desk:overflow-y-auto desk:rounded-xl desk:border desk:border-line desk:bg-surface desk:px-7 ${
+          onPhasePage ? '' : 'pt-[18px]'
+        }`}
+      >
         {/* Leaving the details is the first thing offered while they are open. */}
         {detail?.kind === 'plan' && (
           <div className="mb-[18px]">
@@ -338,7 +342,7 @@ export function EpicDetail({
           </div>
         )}
 
-        {runStrip}
+        {!onPhasePage && runStrip}
 
         {/* The plan's details open in place of the ledger; "← all phases" (or
             Escape) backs out to it. The sessions stay under either, and under a
@@ -369,6 +373,7 @@ export function EpicDetail({
               phaseHref={phaseHref}
               onRunPhase={onRun}
               decisionHref={(id) => `${planHref('plan')}#${decisionAnchor(id)}`}
+              notice={runStrip}
             />
           ) : detail?.kind === 'plan' ? (
             <PlanDetailPanel

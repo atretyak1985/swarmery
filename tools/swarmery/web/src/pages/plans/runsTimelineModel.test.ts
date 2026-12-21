@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { timeline, type TimelineRun } from './runsTimelineModel';
+import { runRole, timeline, type TimelineRun } from './runsTimelineModel';
 
 const run = (over: Partial<TimelineRun>): TimelineRun => ({
   sessionUuid: 'u-0',
@@ -54,5 +54,16 @@ describe('timeline', () => {
     const segs = timeline(runs, new Date('2026-12-01T10:30:00Z').getTime());
     expect(segs[0]?.tone).toBe('failed');
     expect(segs[1]?.tone).toBe('done');
+  });
+});
+
+describe('runRole', () => {
+  it('reads the stage from the opening of the daemon prompt', () => {
+    expect(runRole("You are the fleet's independent TEST WRITER, running headless")).toBe('tests');
+    expect(runRole('You are executing ONE phase of an approved implementation plan')).toBe('implement');
+    expect(runRole("GUARD CHECK (independent of the run's own report")).toBe('guard');
+    expect(runRole('You are a read-only verification agent…')).toBe('verify');
+    expect(runRole('fix the login form')).toBeNull();
+    expect(runRole(null)).toBeNull();
   });
 });

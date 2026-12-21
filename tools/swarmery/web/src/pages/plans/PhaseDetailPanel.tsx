@@ -7,13 +7,14 @@
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { togglePlanCheckbox } from '../../api';
-import type { Epic, EpicPhase, PlanRevision, ProviderTerms, Session } from '../../api/types';
+import type { DecisionHoldRef, Epic, EpicPhase, PlanRevision, ProviderTerms, Session } from '../../api/types';
 import { BlockerBanner } from '../../components/place/DetailHeader';
 import { fmtAgo, fmtElapsed } from '../../lib/format';
 import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
+import { useProjectWorkspace } from '../../workspace/ProjectContext';
 import { forecastsOf } from './ForecastVsActual';
 import { isLandingInFlight } from './landingModel';
 import { STAGE_TONE } from './PhaseLedger';
@@ -32,7 +33,6 @@ import { PhasePanel } from './PhasePanel';
 import { PhasePipeline } from './PhasePipeline';
 import { usePhaseState } from '../../api/phaseState';
 import { PhaseStateBlock } from './PhaseStateBlock';
-import { StaleWorktreeBlocker } from './StaleWorktreeBlocker';
 import { restoredCriteria } from './CriterionRestoredMark';
 import { PhaseCriteriaTab } from './PhaseCriteriaTab';
 import { PhaseDocTab } from './PhaseDocTab';
@@ -83,6 +83,7 @@ export function PhaseDetailPanel({
   phaseHref,
   onRunPhase,
   decisionHref,
+  notice,
 }: {
   epic: Epic;
   phase: EpicPhase;
@@ -118,10 +119,14 @@ export function PhaseDetailPanel({
   onRunPhase?: ((phaseId: number) => void) | undefined;
   /** The plan decision-table row of a `D-n` (the Quality row's cited decision). */
   decisionHref?: ((id: string) => string) | undefined;
+  /** A plan-level strip (the run error) at the top of the tab body, under the
+   *  header band — the band itself stays flush with the island's top. */
+  notice?: ReactNode;
   /** The page's clock tick: run spans and the elapsed time follow it. */
   now: number;
 }): JSX.Element {
   const { t, i18n } = useLingui();
+  const { slug: projectSlug } = useProjectWorkspace();
   const resolvedSeqs = useMemo(() => computeResolvedSeqs(epic.phases), [epic.phases]);
   const sessionHref = useSessionHref();
   const status = phaseStatus(phase, resolvedSeqs);
@@ -344,6 +349,7 @@ export function PhaseDetailPanel({
       tabCounts={tabCounts}
       actions={actions}
     >
+      {notice}
       <PhaseStateBlock
         taskId={epic.taskId}
         phaseId={phase.id}
@@ -360,9 +366,6 @@ export function PhaseDetailPanel({
         decisionHref={decisionHref ?? null}
         detail={tab === 'runs'}
       />
-      {/* plan 098: a leftover worktree of an interrupted run that would refuse
-          the next run — said before anyone presses run, with the way out. */}
-      <StaleWorktreeBlocker taskId={epic.taskId} phase={phase} onRetry={onRetry} />
       {appliedRevision !== undefined && (
         <div className="mb-3 font-mono text-[10px] text-ink-faint">
           <Trans>
@@ -406,8 +409,32 @@ export function PhaseDetailPanel({
           }}
         />
       ) : (
-        <PhaseOverviewTab epic={epic} phase={phase} doc={doc} checks={checks} sessions={sessions} now={now} onTab={onTab} />
+        <PhaseOverviewTab
+          epic={epic}
+          phase={phase}
+          doc={doc}
+          checks={checks}
+          sessions={sessions}
+          now={now}
+          onTab={onTab}
+          terms={terms}
+          decisionHref={(d) => decisionTurnHref(projectSlug, d)}
+          onAnswer={goAnswer}
+        />
       )}
     </PhasePanel>
   );
+}
+
+/** The planning page, opened on the turn a decision came from (PlanningMode
+ *  renders it inline from ?planningSession=&turn=). null for a decision born in
+ *  the README, which has no interview turn to open. */
+function decisionTurnHref(slug: string, d: DecisionHoldRef): string | null {
+  if (d.planningSessionId === null) return null;
+  const q = new URLSearchParams({
+    tab: 'new',
+    planningSession: String(d.planningSessionId),
+    turn: String(d.seq),
+  });
+  return `/p/${encodeURIComponent(slug)}/plans?${q.toString()}#planning-turn-${String(d.seq)}`;
 }

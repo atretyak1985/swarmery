@@ -30,9 +30,10 @@ describe('WorkaroundHits', () => {
     render(<WorkaroundHits phaseId={4} hits={[hit({})]} total={1} />);
     const section = screen.getByRole('region', { name: 'Places where the agent changed the plan' });
     expect(within(section).getByText('Worth checking · 1')).toBeTruthy();
-    expect(within(section).getByText('turn 9')).toBeTruthy();
-    expect(within(section).getByText('The run teardown removes the worktree but keeps the branch.')).toBeTruthy();
-    expect(within(section).getByText('PHASE DONE')).toBeTruthy();
+    expect(within(section).getByText(`${hit({}).word} · turn 9`)).toBeTruthy();
+    // The sentences on each side read as one quoted context line.
+    const context = within(section).getByText(/The run teardown removes the worktree but keeps the branch\./);
+    expect(context.textContent).toContain('PHASE DONE');
     const mark = section.querySelector('mark');
     expect(mark?.textContent).toBe('instead');
     expect(mark?.parentElement?.textContent).toBe(hit({}).sentence);

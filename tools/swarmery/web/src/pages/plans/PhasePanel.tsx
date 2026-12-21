@@ -1,15 +1,16 @@
 // A phase's own page, the one true header of its own island (D-15, D-17): a
 // sticky band with the blocker banner over it when one waits on the operator,
 // a breadcrumb back to the plan with ↑/↓, the big name, the state sentence
-// (D-16) and the actions beside it; the pipeline card and the five tabs sit
-// under that band, in page flow (plan phase 9, mockup header). The shell
+// (D-16) and the actions beside it, and the pipeline card under them, all in
+// the band; the five tabs sit under that band, in page flow. The shell
 // only: the body and every handler stay in PhaseDetailPanel, which owns the
 // doc, the checkbox writes and the runs. The way back is the breadcrumb and
 // Escape.
 //
 // The header band is `sticky top-0` of its OWN scrolling island, the only one
 // on a phase page (the plan's header is hidden there) — so it needs no
-// `--detail-parent-band-h`.
+// `--detail-parent-band-h`. The island drops its top padding on a phase page
+// (EpicDetail), so the band starts at the island's top edge with no gap.
 
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, plural, t } from '@lingui/core/macro';
@@ -45,7 +46,7 @@ export const PHASE_TABS: readonly { id: PhaseTab; label: MessageDescriptor }[] =
   { id: 'overview', label: msg`Overview` },
   { id: 'criteria', label: msg`Criteria` },
   { id: 'runs', label: msg`Runs` },
-  { id: 'forecast', label: msg`Forecast` },
+  { id: 'forecast', label: msg`Forecast and actual` },
   { id: 'doc', label: msg`Document` },
 ];
 
@@ -99,8 +100,9 @@ export interface PhasePanelProps {
   /** The live run's session link, at the end of the state sentence — shown only
    * while a run session exists for this phase. */
   liveHref?: string | undefined;
-  /** The pipeline card (`PhasePipeline`), between the header band and the tabs;
-   * folds away with the state sentence when the header is collapsed. */
+  /** The pipeline card (`PhasePipeline`), inside the header band under the
+   * name, like the plan header's own strip; folds away with the state sentence
+   * when the header is collapsed. */
   pipeline?: ReactNode;
   /** The small number beside a tab's label. */
   tabCounts?: Partial<Record<PhaseTab, string>> | undefined;
@@ -306,8 +308,8 @@ export function PhasePanel({
           </div>
           {actions !== undefined && <div className="flex flex-wrap gap-2">{actions}</div>}
         </div>
+        {!collapsed && pipeline !== undefined && <div className="mt-4">{pipeline}</div>}
       </DetailHeader>
-      {!collapsed && pipeline}
       <nav aria-label={t`phase sections`} className="border-b border-line">
         <div
           role="tablist"
