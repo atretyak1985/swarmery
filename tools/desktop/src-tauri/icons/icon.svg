@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- The desktop app icon: the dashboard favicon's mark (web/public/favicon.svg,
+       dark-scheme amber) on a macOS-grid rounded square. Regenerate the bundle
+       icons with: npx tauri icon src-tauri/icons/icon.svg -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1C1A17"/>
+  <g transform="translate(230.4 230.4) scale(17.6)" fill="#E3A44A">
+    <path fill-rule="evenodd" d="M16 2.4 4.22 9.2v13.6L16 29.6l11.78-6.8V9.2Z M16 6.9 8.12 11.45v9.1L16 25.1l7.88-4.55v-9.1Z"/>
+    <path d="M16 11.5 12.1 13.75v4.5L16 20.5l3.9-2.25v-4.5Z"/>
+  </g>
+</svg>
