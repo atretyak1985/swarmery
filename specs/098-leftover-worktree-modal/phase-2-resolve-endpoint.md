@@ -76,7 +76,7 @@ Phase 1 (`StaleWorktree`, `StaleWorktreeError`).
 - [x] `go test ./internal/phaserun -run TestResolveStaleWorktree/refusals` passes: a phase with a run in flight answers `ErrRunning` for both actions, and a phase without a stale worktree answers `not-stale`
 - [x] `go test ./internal/api -run TestResolvePhaseWorktree` passes: status and `code` for 200 continue, 200 discard, 400 unknown action, 409 `confirm-mismatch`, 409 `merge-conflict` with `files`, 409 `already-running`, and 403 without a local origin
 - [x] `cd tools/swarmery && go vet ./... && go test ./internal/phaserun/... ./internal/api/... ./internal/worktree/...` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -120,7 +120,9 @@ confidence: 0.6
 
 ## Completion Report
 
-**Status:** done — the 7 executable criteria are ticked; `[LAND]` waits for the PR. Satisfies **SC-2** and **SC-3**.
+**Status:** done — all criteria are ticked. Satisfies **SC-2** and **SC-3**.
+
+**Landed:** PR #1068, squash-merged into `main` as `af76ae0d` on 2026-12-21 by the operator, with every CI job green on its head `2f8400d2` (build, validate, agent-evals, mods, secret-scan, CodeQL).
 
 **How it ran:** in a cloud session, not as a daemon phase run, together with phase 3 on branch `claude/project-thread-w4alx8` (the cloud can push only that branch, so both phases land in one PR).
 
