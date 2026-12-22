@@ -12,8 +12,8 @@ name: desktop-release
 # `manifest` adds latest.json, which is what makes installed apps offer the
 # release as an update — so nobody is offered a half-uploaded one.
 # The update files are signed with the updater key (tools/desktop/README.md,
-# "Update signing key"). Nothing is signed or notarized for the OS itself: see
-# the same README for the first launch.
+# "Update signing key"). The macOS app is signed and notarized by Apple when
+# the APPLE_* secrets are set (same README, "Apple signing"); Windows is unsigned.
 # The release is created without marking it "latest"; scripts/install.sh picks
 # the newest swarmery-v* tag anyway.
 
@@ -93,7 +93,30 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: make universal-release
+          # Set by `scripts/release.sh apple`; without them the app is unsigned.
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY }}
+          API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CERTIFICATE" ]; then
+            echo "::warning::No Apple certificate: macOS will block this app until the user allows it."
+            make universal-release
+            exit 0
+          fi
+          key="$RUNNER_TEMP/AuthKey_${API_KEY_ID:?}.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "${API_KEY_P8:?}" > "$key"
+          # Tauri imports the certificate, signs, notarizes and staples the app.
+          APPLE_CERTIFICATE="$CERTIFICATE" APPLE_CERTIFICATE_PASSWORD="$CERTIFICATE_PASSWORD" \
+            APPLE_API_ISSUER="${API_ISSUER:?}" APPLE_API_KEY="$API_KEY_ID" APPLE_API_KEY_PATH="$key" \
+            make universal-release
+          # A build Gatekeeper would refuse must not be published.
+          app="target/universal-apple-darwin/release/bundle/macos/Swarmery.app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app"
 
       - name: SHA256SUMS and release
         env:

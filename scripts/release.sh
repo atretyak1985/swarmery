@@ -3,6 +3,9 @@
 #
 #   scripts/release.sh setup              once: create the key that signs app
 #                                         updates and put it into GitHub secrets
+#   scripts/release.sh apple <certificate.p12> <AuthKey_ID.p8> <issuer id>
+#                                         once: let releases be signed and
+#                                         notarized by Apple (GitHub secrets)
 #   scripts/release.sh app    [X.Y.Z]     release the desktop app
 #   scripts/release.sh daemon [X.Y.Z]     release the daemon and its dashboard
 #
@@ -15,7 +18,7 @@
 set -euo pipefail
 
 die() { echo "release: $*" >&2; exit 1; }
-usage() { echo "usage: release.sh setup | app [X.Y.Z] | daemon [X.Y.Z]" >&2; exit 2; }
+usage() { echo "usage: release.sh setup | apple <certificate.p12> <AuthKey_ID.p8> <issuer id> | app [X.Y.Z] | daemon [X.Y.Z]" >&2; exit 2; }
 
 cd "$(git rev-parse --show-toplevel)"
 APP_FILE="tools/desktop/src-tauri/tauri.conf.json"
@@ -65,6 +68,32 @@ setup() {
   git push -u origin "$branch"
   echo
   echo "Done. Back up $KEY and its password: without them installed apps cannot update."
+}
+
+apple() {
+  local p12="$1" p8="$2" issuer="$3" id password subject
+  [ -f "$p12" ] || die "no such file: $p12"
+  [ -f "$p8" ] || die "no such file: $p8"
+  id="$(basename "$p8" | sed -n 's/^AuthKey_\([A-Z0-9]*\)\.p8$/\1/p')"
+  [ -n "$id" ] || die "keep the name Apple gave the key file: AuthKey_<ID>.p8"
+  [[ "$issuer" =~ ^[0-9a-fA-F-]{36}$ ]] || die "'$issuer' is not an issuer id"
+
+  read -r -s -p "The password you gave the .p12 file: " password
+  echo
+  # /usr/bin/openssl: Keychain Access exports a format newer OpenSSL refuses.
+  subject="$(P12_PASSWORD="$password" /usr/bin/openssl pkcs12 -in "$p12" -passin env:P12_PASSWORD -nokeys -clcerts 2> /dev/null |
+    /usr/bin/openssl x509 -noout -subject 2> /dev/null)" || die "this password does not open $p12"
+  case "$subject" in
+    *"Developer ID Application"*) ;;
+    *) die "this is not a 'Developer ID Application' certificate: $subject" ;;
+  esac
+
+  base64 < "$p12" | tr -d '\n' | gh secret set APPLE_CERTIFICATE
+  printf '%s' "$password" | gh secret set APPLE_CERTIFICATE_PASSWORD
+  printf '%s' "$issuer" | gh secret set APPLE_API_ISSUER
+  printf '%s' "$id" | gh secret set APPLE_API_KEY
+  gh secret set APPLE_API_KEY_P8 < "$p8"
+  echo "Done. The next app release is signed and notarized: scripts/release.sh app"
 }
 
 tag_exists() { [ -n "$(git ls-remote --tags origin "refs/tags/$1")" ]; }
@@ -158,8 +187,10 @@ release() {
   watch_release main "$(gh pr view "$pr" --json mergeCommit --jq .mergeCommit.oid)"
 }
 
-[ $# -ge 1 ] && [ $# -le 2 ] || usage
+[ $# -ge 1 ] || usage
+[ "$1" = apple ] || [ $# -le 2 ] || usage
 case "$1" in
+  apple) [ $# -eq 4 ] || usage; apple "$2" "$3" "$4" ;;
   setup) [ $# -eq 1 ] || usage; setup ;;
   app)
     prefix="desktop-v"; workflow="desktop-release.yml"; file="$APP_FILE"
