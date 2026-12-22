@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/textdiff"
@@ -74,14 +75,15 @@ func TestPromptStopGolden(t *testing.T) {
 	}
 }
 
-// A doc without a guard (or with an empty stop_if) and a run without decisions
-// render the prompt byte for byte as before stop triggers existed.
-func TestPromptStopAbsentIsByteIdentical(t *testing.T) {
+// A doc without a guard (or with an empty stop_if) still gets the shape of the
+// `kind: stop` block, because the contract demands that block from every run —
+// and the block it shows, filled in, is one the daemon can parse.
+func TestPromptStopShapeWithoutGuard(t *testing.T) {
 	plain := "# Phase 1\n\n- [ ] a\n"
 	empty := "# Phase 1\n\n```yaml\nkind: guard\nprotected_paths: []\nstop_if: []\n```\n"
 	for name, doc := range map[string]string{"no guard": plain, "empty stop_if": empty, "broken guard": "```yaml\nkind: guard\nstop_if: [\n```\n"} {
-		if n := stopNote(doc); n != "" {
-			t.Errorf("%s: stopNote = %q, want empty", name, n)
+		if n := stopNote(doc); n != stopShapeNote {
+			t.Errorf("%s: stopNote = %q, want the shape note", name, n)
 		}
 		got := buildPromptNoted("d", "d", doc, "", "", "", "", "", "", runcore.Budget{})
 		if strings.Contains(got, "STOP TRIGGERS") || strings.Contains(got, "DECISIONS this run builds on") {
@@ -93,6 +95,20 @@ func TestPromptStopAbsentIsByteIdentical(t *testing.T) {
 	}
 	if DecisionsNote(nil, nil) != "" {
 		t.Error("DecisionsNote(nil, nil) is not empty")
+	}
+}
+
+// The block stopShapeNote shows, with its placeholders filled in, parses.
+func TestStopShapeNoteParses(t *testing.T) {
+	out := strings.NewReplacer("trigger: <trigger>", "trigger: access-error",
+		"id: <short-kebab-id>\n    label: <what", "id: go-on\n    label: <what",
+		"id: <short-kebab-id>\n    label: <the", "id: stop-here\n    label: <the").Replace(stopShapeNote)
+	st, err := mdfence.ParseStop(out)
+	if err != nil || st == nil {
+		t.Fatalf("ParseStop = %v, %v", st, err)
+	}
+	if st.Trigger != "access-error" || len(st.Options) != 2 {
+		t.Errorf("stop = %+v, want access-error with two options", st)
 	}
 }
 
@@ -123,8 +139,8 @@ func TestDecisionsNoteCarriesAccessRestoredNotes(t *testing.T) {
 
 // TestPromptStopShapeSentences (SC-13): every phase prompt carries the four
 // stop-shape bullets exactly once, ahead of the PHASE BLOCKED rule; a doc with
-// a guard also carries the criterion-impossible `criteria:` sentence in its
-// stop note, and a doc without one does not.
+// or without a guard also carries the block's shape and the
+// criterion-impossible `criteria:` sentence.
 func TestPromptStopShapeSentences(t *testing.T) {
 	plain := BuildPrompt("d", "d", "# Phase 1\n\n- [ ] a\n")
 	guarded := buildPromptNoted("plan/phase-3-export.md", "phase-3-export.md", stopGuardDoc, "", "", "", "", "", "", runcore.Budget{})
@@ -143,11 +159,16 @@ func TestPromptStopShapeSentences(t *testing.T) {
 			}
 		}
 	}
+	for _, s := range []string{"kind: stop\ntrigger: <trigger>\n", "with exactly two options", "needs:\n  - kind: login\n"} {
+		if n := strings.Count(plain, s); n != 1 {
+			t.Errorf("plain prompt carries %q %d times, want once", s, n)
+		}
+	}
 	criteria := "list the exact labels of the criteria you cannot close under `criteria:`. The operator can hand them over or split them off — do not offer those two yourself."
 	if !strings.Contains(guarded, criteria) {
 		t.Errorf("guarded prompt lacks the criteria sentence %q", criteria)
 	}
-	if strings.Contains(plain, criteria) {
-		t.Error("a doc without a guard carries the stop note's criteria sentence")
+	if !strings.Contains(plain, criteria) {
+		t.Error("a doc without a guard lacks the criteria sentence")
 	}
 }

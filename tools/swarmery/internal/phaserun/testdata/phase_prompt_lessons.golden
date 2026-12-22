@@ -17,6 +17,35 @@ The phase document below is your complete contract. Follow it exactly:
 - A gate that fails the same way on the untouched start point is not your regression: put the command, the start-point SHA and the identical failure in `reason`.
 - If the document's premises don't match the code you find, STOP and end your reply with: PHASE BLOCKED: <one-line reason>. Otherwise end with: PHASE DONE.
 
+STOP BLOCK — when you need something from the operator, put one fenced ```yaml block with exactly two options in your final reply, then end with PHASE BLOCKED: <trigger>. `trigger` is one of out-of-scope, protected-path, access-error, criterion-impossible:
+```yaml
+kind: stop
+trigger: <trigger>
+reason: <one sentence: what you found and why it stops you>
+options:
+  - id: <short-kebab-id>
+    label: <what the operator lets you do>
+    consequence: <what follows from it>
+  - id: <short-kebab-id>
+    label: <the alternative>
+    consequence: <what follows from it>
+```
+For criterion-impossible, list the exact labels of the criteria you cannot close under `criteria:`. The operator can hand them over or split them off — do not offer those two yourself. Write every `paths:` and `criteria:` item as a double-quoted string, so a colon in it cannot break the block.
+For access-error, also list under `needs:` every action a human has to take before a re-run can get further (at most 8, each with a `label`): `kind: login` with an optional one-line `command` the operator runs themself, `kind: operator-check` for what they must check where you cannot reach, `kind: external` with `ref:` the https URL of the change that must merge first:
+```yaml
+needs:
+  - kind: login
+    label: <where to log in>
+    command: <the login command>
+  - kind: operator-check
+    label: <what to check>
+  - kind: external
+    label: <what must merge first>
+    ref: <https URL of the change request>
+```
+Never ask for credentials and never propose a workaround: the operator restores the access, and the next run's prompt says what changed. `access-restored` is the daemon's answer, never one of your options.
+Never offer `other`: the operator can always answer in their own words.
+
 HOW YOUR TURN ENDS (this run is unattended — ending your reply terminates the process):
 - Keep going while the next step is one you can take on your own. Do NOT end the turn to report progress, to announce a plan, or to ask whether to continue — a status note belongs in the SAME message as the next tool call, never instead of it.
 - Decisions that do not need the operator are yours to make: choose the reasonable option, record the choice in your report, and carry on.

@@ -325,16 +325,38 @@ func scopeNote(doc string) string {
 	return ScopeHeading + "\n" + body + "\n\n"
 }
 
+// stopOptionsShape is the options half of a `kind: stop` block.
+const stopOptionsShape = "options:\n  - id: <short-kebab-id>\n    label: <what the operator lets you do>\n    consequence: <what follows from it>\n" +
+	"  - id: <short-kebab-id>\n    label: <the alternative>\n    consequence: <what follows from it>\n```\n"
+
+// stopNeedsNote is how an access-error stop lists what a human has to do.
+var stopNeedsNote = "For access-error, also list under `needs:` every action a human has to take before a re-run can get further " +
+	"(at most " + strconv.Itoa(mdfence.MaxStopNeeds) + ", each with a `label`): `kind: login` with an optional one-line `command` the operator runs themself, " +
+	"`kind: operator-check` for what they must check where you cannot reach, `kind: external` with `ref:` the https URL of the change that must merge first:\n" +
+	"```yaml\nneeds:\n  - kind: login\n    label: <where to log in>\n    command: <the login command>\n" +
+	"  - kind: operator-check\n    label: <what to check>\n" +
+	"  - kind: external\n    label: <what must merge first>\n    ref: <https URL of the change request>\n```\n" +
+	"Never ask for credentials and never propose a workaround: the operator restores the access, and the next run's prompt says what changed. " +
+	"`" + mdfence.StopOptionAccessRestored + "` is the daemon's answer, never one of your options.\n"
+
+// stopShapeNote is what a doc without a readable stop_if gets. The contract's
+// "every ask is a `kind: stop` block" bullet (PromptNoProseQuestions) applies to
+// every run, so every run needs the block's shape, guard or not.
+var stopShapeNote = "STOP BLOCK — when you need something from the operator, put one fenced ```yaml block with exactly two options in your final reply, " +
+	"then end with PHASE BLOCKED: <trigger>. `trigger` is one of " + strings.Join(mdfence.StopTriggers, ", ") + ":\n" +
+	"```yaml\nkind: stop\ntrigger: <trigger>\nreason: <one sentence: what you found and why it stops you>\n" +
+	stopOptionsShape + PromptStopCriteria + "\n" + stopNeedsNote +
+	"Never offer `" + mdfence.StopOptionOther + "`: the operator can always answer in their own words.\n\n"
+
 // stopNote is the stop-trigger contract (verify-not-trust phase 10, D4): the doc
 // guard block's `stop_if` list, verbatim, and how to stop when one of them fires
 // — a `kind: stop` block with exactly two options the operator answers from the
-// dashboard, then the `PHASE BLOCKED: <trigger>` ending. "" when the doc carries
-// no readable guard or its stop_if is empty, so the prompt of a doc without one
-// is byte-identical to the prompt before stop triggers existed.
+// dashboard, then the `PHASE BLOCKED: <trigger>` ending. A doc with no readable
+// guard, or with an empty stop_if, gets stopShapeNote: the block's shape only.
 func stopNote(doc string) string {
 	g, perr := mdfence.ParseGuard(doc)
 	if perr != nil || len(g.StopIf) == 0 {
-		return ""
+		return stopShapeNote
 	}
 	var b strings.Builder
 	b.WriteString("STOP TRIGGERS — this phase's guard says to stop and ask, instead of working around it, when:\n")
@@ -346,17 +368,9 @@ func stopNote(doc string) string {
 		strings.Join(mdfence.StopTriggers, ", ") + ":\n")
 	b.WriteString("```yaml\nkind: stop\ntrigger: <trigger>\nreason: <one sentence: what you found and why it stops you>\n" +
 		"paths:\n  - \"<protected-path only: each file you need to edit>\"\n" +
-		"options:\n  - id: <short-kebab-id>\n    label: <what the operator lets you do>\n    consequence: <what follows from it>\n" +
-		"  - id: <short-kebab-id>\n    label: <the alternative>\n    consequence: <what follows from it>\n```\n")
+		stopOptionsShape)
 	b.WriteString(PromptStopCriteria + "\n")
-	b.WriteString("For access-error, also list under `needs:` every action a human has to take before a re-run can get further " +
-		"(at most " + strconv.Itoa(mdfence.MaxStopNeeds) + ", each with a `label`): `kind: login` with an optional one-line `command` the operator runs themself, " +
-		"`kind: operator-check` for what they must check where you cannot reach, `kind: external` with `ref:` the https URL of the change that must merge first:\n")
-	b.WriteString("```yaml\nneeds:\n  - kind: login\n    label: <where to log in>\n    command: <the login command>\n" +
-		"  - kind: operator-check\n    label: <what to check>\n" +
-		"  - kind: external\n    label: <what must merge first>\n    ref: <https URL of the change request>\n```\n")
-	b.WriteString("Never ask for credentials and never propose a workaround: the operator restores the access, and the next run's prompt says what changed. " +
-		"`" + mdfence.StopOptionAccessRestored + "` is the daemon's answer, never one of your options.\n")
+	b.WriteString(stopNeedsNote)
 	b.WriteString("For protected-path, the option that lets you edit those paths has the id `" + GuardOptionAllow + "`. " +
 		"Never offer `" + mdfence.StopOptionOther + "`: the operator can always answer in their own words. " +
 		"Their answer comes back as a `D-n` line under the doc's `## Decisions` and in the next run's prompt.\n\n")
