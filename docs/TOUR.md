@@ -5,48 +5,46 @@ Swarmery dashboard, in sidebar order. None of it is required reading to install 
 swarmery; the README covers that in two commands. The same map, kept short, ships
 inside the dashboard as the **The dashboard** guide under Docs.
 
-> **About the screenshots.** They were captured before the Canvas v3 navigation
-> landed, so the sidebar and page headers in them are the old ones. The screen
-> bodies — the deck, the session views, the plans, the board, the embedded tools —
-> are the same components, now reached through the places described here.
+> The projects in the screenshots (TrailMap, Ledgerly API) are made up.
 
 ![Command deck](screenshots/overview.png)
 
 ---
 
-## Eleven places, two scopes
+## Ten places, two scopes
 
-The sidebar holds eleven **places**, in three groups:
+The sidebar holds ten **places**, in three groups:
 
 | Group | Places |
 |---|---|
-| Main | **Today** · **Inbox** · **Needs you** · **Sessions** · **Plans** |
+| Main | **Code** · **Plans** · **Sessions** · **Needs you** |
 | Improve | **Health** · **Learning** · **Knowledge** |
 | Bottom | **Docs** · **System** · **Settings** |
 
 A place is a destination, not a page: each gathers everything about one question under
 tabs, and absorbed the pages that used to answer it separately — Health took Analytics
-and Retro, Inbox took Approvals, Plans took Planning Mode (the Board and Playbooks tabs are
+and Retro, Needs you took Approvals and the old Inbox, Plans took Planning Mode (the Board and Playbooks tabs are
 parked — see Plans).
 The old addresses redirect onto the matching tab, so bookmarks keep working.
 
 The **project switcher** at the top of the sidebar is the scope control. *All projects*
 is the fleet view; picking a project re-scopes the same places to it under
-`/p/<slug>/…`. **Plans** and **Knowledge** need a project — under All projects their
+`/p/<slug>/…`. **Code**, **Plans** and **Knowledge** need a project — under All projects their
 rows are dimmed and open the project you visited last. **⌘K** opens a global palette
 over sessions, message text, files and projects from anywhere.
 
-Only three rows carry a signal: **Inbox** counts the decisions waiting on you, **Needs you**
-counts the sessions blocked on you, and **Sessions** shows a live dot while anything runs.
+Only two rows carry a signal: **Needs you** counts everything blocked on you, and
+**Sessions** counts the sessions among them, or shows a live dot while anything runs.
 
 ---
 
 ### Today
 
-The home of both scopes answers *what do I do now*. **The loop, this week** lays out
+The home of both scopes answers *what do I do now*. It has no row of its own: the logo
+opens it. **The loop, this week** lays out
 five joined stages — Plan → Run → Measure → Learn → Change — and any stage with
 something waiting on you turns amber and links straight to it. Beside it, **Waiting on
-you** lists the top of the Inbox and **Live now** the running sessions.
+you** lists the top of Needs you and **Live now** the running sessions.
 
 Under **Today in detail** sits the command deck, built around a number most tooling
 never shows you: **how long your agents spent waiting on a human**. The hero says it
@@ -79,29 +77,21 @@ the capability inventory — which agents, skills, commands and hooks this proje
   <br><sub><i>The deck reads the whole day in one sentence; the right rail is what still needs you.</i></sub>
 </div>
 
-### Inbox
+### Needs you
 
-One queue for every decision that waits on you, whatever produced it. Tabs split it by
-kind — **approvals**, **lessons**, **advisor** recommendations, agent-change
-**proposals**, **classifier** answers to check, and **stop using a lesson?** — and
-**all** shows them together. The list sits on the left, the selected item on the right,
-and the keyboard does the work: `j`/`k` to move, `e` for the primary action, `x` to deny
-or dismiss, `s` to skip.
+Everything that waits on you, in one list, live over the event stream: permission
+**approvals**, questions a session asked instead of guessing, phases a plan run stopped on,
+sessions **awaiting a plain-text reply** (**Copy reply** puts it on the clipboard, you paste
+it), a **production deploy** that can only be confirmed in the session's terminal, and failed
+runs. These rows block work, and only they count towards the number in the sidebar.
 
-An agent can work the backlog for you. When something it could handle has waited a day,
-a strip under the header offers **run triage**. **run triage** starts a run over exactly the
-items the strip counts — the classifier's guesses, advisor findings, lesson candidates and
-retirements — and never over Health's friction groups or agents; a run visits at most 1000
-items. The agent labels the classifier's guesses
-(it keeps a sample of its labels for you to check, and the Inbox shows how often it
-matched you), closes what is only informational, and leaves a suggestion with its reasoning
-on lessons, advisor recommendations and retirements. The strip lists the suggestions
-whenever any are waiting, and **accept all** confirms them except fix tasks, which you
-open and read one at a time. On a single item the primary button names the action and
-whose idea it is (for example **mark not useful · agent's suggestion**), and `e` performs
-that same action, negative ones (not useful, dismiss, stop) included. Everything it closed is listed under **handled by agent**
-for seven days, each with an **undo**. Approvals, agent changes and alerts are never
-handled by the agent: they always wait for you.
+Below them, never mixed in, are two quieter sections. **Can wait** holds advisor
+recommendations, agent-change proposals, alerts and lessons proposed for retirement, each
+with the consequence of every button and the agent's suggestion where it left one. **Closed
+by the agent** lists what a triage run settled in the last seven days, each with an **undo**.
+
+The list is on the left, the selected item on the right, and the keyboard does the work:
+`j`/`k` to move, `e` for the main button, `x` for the secondary one, `o` for the details.
 
 An approval shows the tool, the essential part of its input (expandable to the full hook
 payload), which session it belongs to, how long it has been hanging, and a countdown
@@ -111,23 +101,13 @@ box — rather than being flattened into a yes/no. **Answer in the terminal** is
 deliberately a separate handoff rather than an approval, because approving would mark the
 questions resolved without any of them ever being answered.
 
-Auto-approval rules and the resolved history — which records *how* each request ended,
-including `answered in the terminal` — live one link away, at `/approvals/manage`.
+Auto-approval rules and the resolved history, which records *how* each request ended, live
+one link away, at `/approvals/manage`.
 
 <div align="center">
   <a href="screenshots/approvals.png"><img src="screenshots/approvals.png" width="720" alt="Approval cards with pending requests and resolution history"></a>
   <br><sub><i>Pending cards carry the tool input, the owning session, and an expiry countdown.</i></sub>
 </div>
-
-### Needs you
-
-Every session blocked on a human, oldest blocker first, live over the same event stream
-as the Inbox. One row per blocker: a permission prompt or a question (the Inbox's own
-approval card, answered in place), a session **awaiting a plain-text reply** (**Copy
-reply** puts `[<session>] Re: <question>` on the clipboard, with the daemon's suggested
-answers prefilled when it has them), a **production deploy** that can only be confirmed
-from the session's terminal — there is no approve and no deny — and a failed run, linked
-to its session. Nothing here delivers a reply to a session: you paste it.
 
 ### Sessions
 
@@ -156,7 +136,7 @@ gets a hard **Kill**.
   <br><sub><i>Chips filter and count, day rules group, and the <code>now:</code> line under each title updates live.</i></sub>
 </div>
 
-**Session detail — Chat · Timeline · Diffs.** Opening a session gives you the entire run
+**Session detail — Chat · Steps · Diff.** Opening a session gives you the entire run
 in three tabs, under a pinned header with live tokens, cost, error count, and the same
 working/quiet chip the list speaks.
 
@@ -165,8 +145,8 @@ Runs of tool activity collapse into one line (*"Ran 2 agents, ran 4 commands, us
 tool"*) that expands inline into the real timeline rows, nested sub-agents included. A
 composer at the bottom resumes the session: your message appears immediately and
 reconciles against the real turn once it is ingested — and flips to a retry affordance in
-place if the send died. **Timeline** is every tool call with its duration and pass/fail.
-**Diffs** aggregates every file the session touched into unified diffs with `+`/`−`
+place if the send died. **Steps** is every tool call with its duration and pass/fail.
+**Diff** aggregates every file the session touched into unified diffs with `+`/`−`
 counters.
 
 On a wide screen the right rail turns the run into numbers without an extra request:
@@ -205,9 +185,9 @@ sequence order, with depends-on badges and per-phase progress derived from the
 acceptance-criteria checkboxes in the doc itself. Lifecycle controls (pause / resume /
 archive / restore) are real file operations on the daemon side, not database flags.
 
-A plan opens into **Plan · Spec · Summary · Revisions · Edit** tabs (Spec only when the
-plan has a `spec.md`, Summary only once it is complete); a phase opens inline, in place of the
-list, with **Story · In plain words · Criteria · Runs · Report · Edit**. Ticking a criterion in the UI
+A plan has two modes: **Phases**, the list with each phase's stage, cost and criteria, and
+**Files**, where its README, spec and phase documents are read and edited. A phase opens in
+place of the list, with **Overview · Criteria · Runs · Forecast and actual · Document**. Ticking a criterion in the UI
 patches that exact `- [ ]` ↔ `- [x]` line in the file. Revisions are staged proposals —
 nothing changes on disk until you apply one.
 
@@ -265,9 +245,9 @@ rate, error rate, cost, p95 — each compared against the previous window, so yo
 direction, not just a level. **Friction** is the diagnostic half: which tools got denied
 most (each one click from an auto-approve rule), the top error groups, and how long
 approvals kept agents waiting. On Friction, **run triage** starts a run over the recurring
-error groups and the agents that fail in most runs — nothing from the Inbox; a group judged
+error groups and the agents that fail in most runs — nothing from Needs you; a group judged
 noise is muted for 30 days, a fixable one gets a recommendation with a fix task to accept in
-the Inbox. **Estimates** sets estimated against actual hours per task,
+Needs you. **Estimates** sets estimated against actual hours per task,
 next to the lessons your workspace retrospectives recorded.
 
 **Advisor** is where a deterministic rule engine raises evidenced recommendations — every

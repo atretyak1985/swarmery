@@ -263,7 +263,7 @@ UI = {
     "install.first.title": "What happens when you open it.",
     "install.first.1.k": "1 · the system asks",
     "install.first.1.title": "Open it once by hand",
-    "install.first.1.text": "The app is not signed by Apple or Microsoft yet. <b>macOS:</b> right-click Swarmery in Applications, then <b>Open</b> and <b>Open</b> again; if it still refuses, run the command below. <b>Windows:</b> <b>More info</b>, then <b>Run anyway</b>.",
+    "install.first.1.text": "The app is not signed by Apple or Microsoft yet. <b>macOS:</b> drag Swarmery to Applications, open it, press <b>Done</b>, then choose <b>Open Anyway</b> in <b>System Settings → Privacy &amp; Security</b>. Or run the command below. <b>Windows:</b> <b>More info</b>, then <b>Run anyway</b>.",
     "install.first.2.k": "2 · one button",
     "install.first.2.title": "Install the service",
     "install.first.2.text": "The app offers to install the background service it needs and verifies the download. If the service already runs, nothing is replaced. On Windows it lives in WSL2, and the app tells you if WSL2 is missing.",

@@ -261,7 +261,7 @@ UI = {
     "install.first.title": "Що буде, коли ви його відкриєте.",
     "install.first.1.k": "1 · система перепитає",
     "install.first.1.title": "Відкрийте один раз вручну",
-    "install.first.1.text": "Застосунок ще не підписаний Apple чи Microsoft. <b>macOS:</b> клацніть Swarmery правою кнопкою в папці Applications, далі <b>Open</b> і ще раз <b>Open</b>; якщо система все одно відмовляє, виконайте команду нижче. <b>Windows:</b> <b>More info</b>, потім <b>Run anyway</b>.",
+    "install.first.1.text": "Застосунок ще не підписаний Apple чи Microsoft. <b>macOS:</b> перетягніть Swarmery в Applications, відкрийте, натисніть <b>Done</b> і виберіть <b>Open Anyway</b> у <b>System Settings → Privacy &amp; Security</b>. Або виконайте команду нижче. <b>Windows:</b> <b>More info</b>, потім <b>Run anyway</b>.",
     "install.first.2.k": "2 · одна кнопка",
     "install.first.2.title": "Встановіть сервіс",
     "install.first.2.text": "Застосунок запропонує встановити потрібний фоновий сервіс і перевірить завантажене. Якщо сервіс уже працює, нічого не замінюється. На Windows він живе у WSL2, і застосунок підкаже, якщо WSL2 немає.",

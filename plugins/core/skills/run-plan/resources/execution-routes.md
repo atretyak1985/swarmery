@@ -2,8 +2,9 @@
 
 ## Step 0 — Locate and load the plan
 
-1. Plan dir = `$ARGUMENTS` if given; otherwise the newest
-   `working/**/{slug}/plan/` under the project workspace. If more than one
+1. Plan dir = `$ARGUMENTS` if given; otherwise the active plan with the highest
+   number in `specs/NNN-<slug>/` of the project's plans repository (older plans:
+   `working/**/{slug}/plan/` under the project workspace). If more than one
    plausible candidate exists, ask.
 2. Parse the DAG: run `${CLAUDE_PLUGIN_ROOT}/bin/plan-manifest.sh <plan-dir>`. It
    prints `manifest.json` if the planner emitted one (authoritative), else a

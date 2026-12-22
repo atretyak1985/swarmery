@@ -67,6 +67,8 @@ func TestClaudeRunner_Start_PermissionModeOffOmitsFlag(t *testing.T) {
 // ships in; nothing but this assertion would catch a reordering, since `claude`
 // itself is order-insensitive.
 func TestClaudeRunner_Start_FullArgvPin(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the operator's own settings pick the setting sources
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	t.Setenv(claudeflags.ModeEnv, "")
 	t.Setenv(permEnv, "")
 	t.Setenv(modelEnv, "claude-opus-5")
@@ -89,7 +91,7 @@ func TestClaudeRunner_Start_FullArgvPin(t *testing.T) {
 	}
 	got := strings.Split(strings.TrimSpace(string(raw)), "\n")
 	want := []string{
-		"-p", "--session-id", "u-full",
+		"-p", "--session-id", "u-full", "--setting-sources", "project,local",
 		"--permission-mode", claudeflags.DefaultMode, "--agent", "tech-lead",
 		"--model", "claude-opus-5", "--effort", DefaultEffort, "--settings", settings, "--", "run plan",
 	}

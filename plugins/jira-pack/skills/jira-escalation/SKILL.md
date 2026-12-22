@@ -1,6 +1,6 @@
 ---
 name: jira-escalation
-description: "Convert a needs-fix attempt that has outgrown /jira-fix's autonomy budget (or a ticket triage already classified too-large) into a phased plan saved to the private workspace, post the plan's full text to Jira via comment-too-large.md, leave the ticket's status untouched, and remove any branch/worktree jira-delivery created before this fired. NOT for classifying the ticket (that's jira-triage) and NOT for the fix attempt itself (that's jira-delivery, which hands off here on budget exhaustion)."
+description: "Convert a needs-fix attempt that has outgrown /jira-fix's autonomy budget (or a ticket triage already classified too-large) into a phased plan saved to the plans repository's specs/, post the plan's full text to Jira via comment-too-large.md, leave the ticket's status untouched, and remove any branch/worktree jira-delivery created before this fired. NOT for classifying the ticket (that's jira-triage) and NOT for the fix attempt itself (that's jira-delivery, which hands off here on budget exhaustion)."
 version: "0.1.1"
 owner: "swarmery-core"
 docs:
@@ -68,27 +68,16 @@ this skill's job is handing it the ticket's context (summary, description,
 the evidence bundle so far — including any partial diagnosis from an
 escalated executor or `@verification-agent` run).
 
-# Step 2 — the plan lives in the private workspace, never in a code repo
+# Step 2 — the plan lives in the plans repository
 
-Per `/Users/andriytretiak/.claude/CLAUDE.md` §11 (Plans & Work Artifacts —
-a hard rule that overrides any skill/plugin default):
+The `planner` skill writes the plan to `specs/NNN-<slug>/` of the project's
+plans repository: the project root, or the repository `.claude/project.json`
+names as `plansRepo`. `NNN` is the next free number and `<slug>` is a lowercase
+kebab slug without a date. The full rule is in core's `workspace-plans` skill.
 
-```
-<workspace>/<project>/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/
-```
-
-- `{YYYY}/{MM}/{DD}` = the date this escalation fired (task start), not the
-  original ticket's creation date.
-- `{slug}` = the leaf folder, a lowercase kebab slug **without** a date
-  prefix — the date lives only in the `YYYY/MM/DD` path segments; the
-  canonical task-id `yyyy-mm-dd-slug` is derived from the two, never encoded
-  into the folder name itself.
-- The plan is never written under `docs/`, a code repo root, or any in-repo
-  phase-history tree this repo happens to ship (that tree is a frozen
-  historical record of already-shipped phases — see this repo's own
-  `CLAUDE.md`). The `planner` skill already enforces this itself, from either
-  call site (`jira-triage`'s or `jira-delivery`'s); this skill does not
-  override its output location, only hands it the ticket context.
+This skill does not override that location from either call site (`jira-triage`
+or `jira-delivery`); it only hands over the ticket context. The old
+`working/{YYYY}/{MM}/{DD}/{slug}/plan/` tree is frozen, so never add a plan to it.
 
 # Step 3 — the Jira comment carries the plan's full text, never a link
 
@@ -96,8 +85,8 @@ Render `comment-too-large.md` (`plugins/jira-pack/templates/comment-too-large.md
 — **this skill posts it directly via `addCommentToJiraIssue`, not
 `jira-writeback`**, since this verdict never carries a status transition and
 `jira-writeback`'s own template table already marks `too-large` as owned
-here. A workspace path is local and private to whichever machine ran
-`/jira-fix`; it is useless to a teammate reading the ticket in a browser, so
+here. A new plan exists only on the machine that ran `/jira-fix` until it is
+sent for review, so its path is useless to a teammate reading the ticket;
 the full plan text is what goes in the comment body, not a reference to it.
 
 Format:
@@ -113,7 +102,7 @@ Format:
 undifferentiated text. Instead post: the complete phase structure (every
 phase's one-paragraph summary, in full), plus **one representative phase
 reproduced in full** as a sample of the actual detail level, plus an
-explicit line naming the workspace task the detailed phase docs live in
+explicit line naming the plan (`specs/NNN-<slug>`) the detailed phase docs live in
 (so a human who does have filesystem/repo access can find the rest). This
 is not a truncation — every phase still gets its summary paragraph; only the
 full per-phase detail is capped to the one sample.
@@ -182,13 +171,12 @@ out of the run") has to hold for this skill too:
 - [ ] The plan's scale (compact vs multi-phase) is justified against the
       ticket's scope in the brief handed to the `planner` skill, not
       defaulted blindly
-- [ ] The plan was written under
-      `<workspace>/<project>/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/`
-      — never under `docs/`, a repo root, or any in-repo phase-history tree
-- [ ] The Jira comment contains the plan's **full text** — no bare workspace
+- [ ] The plan was written under `specs/NNN-<slug>/` of the plans repository —
+      never under `docs/`, a repo root, or the frozen `working/` tree
+- [ ] The Jira comment contains the plan's **full text** — no bare plan
       path or link substituted for it
 - [ ] Plans over ~15,000 characters used the capped form (full phase
-      structure + one full sample phase + workspace task name), not a raw
+      structure + one full sample phase + plan id), not a raw
       dump or a silent truncation
 - [ ] The ticket's status was not changed
 - [ ] If a branch/worktree existed (the `jira-delivery` path), both were
@@ -198,11 +186,11 @@ out of the run") has to hold for this skill too:
 
 # Common mistakes to avoid
 
-- Posting a workspace file path instead of the plan's actual text — the
+- Posting a plan file path instead of the plan's actual text — the
   whole point of this step is that the ticket reader has no access to that
   path.
 - Silently truncating a long plan without the "detailed phase docs live in
-  workspace task `<slug>`" line — a human reading a truncated plan with no
+  plan `specs/NNN-<slug>`" line — a human reading a truncated plan with no
   pointer has no way to find the rest.
 - Leaving a branch or its worktree behind after a `jira-delivery`-triggered
   escalation "in case it's useful later" — it isn't; a half-verified attempt
@@ -236,7 +224,7 @@ out of the run") has to hold for this skill too:
 
 ## What it does
 
-Turns a fix attempt that grew too big into a plan someone can pick up. When a ticket blows past the autonomy budget — too many files touched, too many failed attempts, or triage already called it too large — this skill forks the `planner` skill, saves a phased plan to the private workspace, and posts the plan's full text back to the ticket. The abandoned branch and worktree are removed, and the ticket's status is left alone.
+Turns a fix attempt that grew too big into a plan someone can pick up. When a ticket blows past the autonomy budget — too many files touched, too many failed attempts, or triage already called it too large — this skill forks the `planner` skill, saves a phased plan to `specs/`, and posts the plan's full text back to the ticket. The abandoned branch and worktree are removed, and the ticket's status is left alone.
 
 ## When to use it
 
@@ -268,7 +256,7 @@ Normally you do not call this yourself: `jira-triage` and `jira-delivery` hand o
 
 ## What you get back
 
-A phased plan written under the private workspace path for today's date, with a `README.md` and one doc per phase. A comment on the ticket carrying the plan's full text — objective, one paragraph per phase, dependencies and critical path, total estimate, definition of done. Plans over roughly 15,000 characters post every phase summary plus one full sample phase and a pointer to the workspace task. The branch, its worktree, and any pushed remote ref are deleted. The board card moves to `in_review` with the stop reason in its prompt. The ticket's status is never transitioned.
+A phased plan written under `specs/NNN-<slug>/` of the plans repository, with a `README.md` and one doc per phase. A comment on the ticket carrying the plan's full text — objective, one paragraph per phase, dependencies and critical path, total estimate, definition of done. Plans over roughly 15,000 characters post every phase summary plus one full sample phase and a pointer to the plan. The branch, its worktree, and any pushed remote ref are deleted. The board card moves to `in_review` with the stop reason in its prompt. The ticket's status is never transitioned.
 
 ## Worked example
 
@@ -278,7 +266,7 @@ Skill(skill: "jira-pack:jira-escalation")
 #           branch fix/KEY-482-order-totals + its worktree
 ```
 
-The scope reads as a few days of work, so the task planner is chosen over the implementation planner. It writes a four-phase plan to the workspace. The full plan text lands as a comment on KEY-482. The worktree is force-removed, the local branch deleted, and the pushed ref dropped. The card sits at `in_review` reading "maxFiles: 11 > budget 5"; KEY-482 is still in whatever status it was in before.
+The scope reads as a few days of work, so the task planner is chosen over the implementation planner. It writes a four-phase plan to `specs/`. The full plan text lands as a comment on KEY-482. The worktree is force-removed, the local branch deleted, and the pushed ref dropped. The card sits at `in_review` reading "maxFiles: 11 > budget 5"; KEY-482 is still in whatever status it was in before.
 
 ## Related
 

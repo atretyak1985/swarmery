@@ -6,7 +6,6 @@ color: green
 tools: Read, Glob, Grep, Bash, TodoWrite
 maxTurns: 25
 skills:
-  - code-quality
   - browser-verification
 docs:
   status: draft

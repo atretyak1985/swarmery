@@ -59,7 +59,7 @@ func TestResumeComposesFromProjectPath(t *testing.T) {
 	writeJSONFile(t, lent, map[string]any{"hooks": map[string]any{"Stop": []any{}}, "enabledPlugins": map[string]any{"x@m": true}})
 
 	// A worktree session found through its origin run.
-	res, o := resumeSettings(wt, resumeOrigin{SettingsFile: lent, Agent: "a"})
+	res, o := resumeSettings(wt, "", resumeOrigin{SettingsFile: lent, Agent: "a"})
 	wantRoot, _ := filepath.EvalSymlinks(proj)
 	gotRoot, _ := filepath.EvalSymlinks(res.EstateRoot)
 	if gotRoot != wantRoot || !res.EstateAdmitted {
@@ -77,14 +77,37 @@ func TestResumeComposesFromProjectPath(t *testing.T) {
 	}
 
 	// A session with no origin run composes from its cwd with Fallback "".
-	_, o = resumeSettings(proj, resumeOrigin{})
+	_, o = resumeSettings(proj, "", resumeOrigin{})
 	if got := readJSONFile(t, o.SettingsFile); len(got) != 1 || got["pluginConfigs"] == nil {
 		t.Errorf("no origin: composed %v, want the estate's pluginConfigs alone", got)
 	}
 
 	// No admitted estate: the lent file comes back unchanged — no flag day.
-	if _, o = resumeSettings(t.TempDir(), resumeOrigin{SettingsFile: lent}); o.SettingsFile != lent {
+	if _, o = resumeSettings(t.TempDir(), "", resumeOrigin{SettingsFile: lent}); o.SettingsFile != lent {
 		t.Errorf("no estate: SettingsFile = %q, want the lent %q", o.SettingsFile, lent)
+	}
+}
+
+// A resume loads the tiers its run loaded: the user tier goes unless something
+// there, on the session's own account, is what the run depends on.
+func TestResumeSettingSources(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	o := resumeOrigin{ProjectStackOnly: true}
+	if _, got := resumeSettings(t.TempDir(), "", o); got.SettingSources != swarmerySettingSources {
+		t.Errorf("setting sources = %q, want %q", got.SettingSources, swarmerySettingSources)
+	}
+	writeJSONFile(t, filepath.Join(home, ".claude", "settings.json"),
+		map[string]any{"enabledPlugins": map[string]any{"guard-pack@swarmery": true}})
+	if _, got := resumeSettings(t.TempDir(), "", o); got.SettingSources != "" {
+		t.Errorf("setting sources = %q, want all tiers: only the user enables the guard", got.SettingSources)
+	}
+	lent := filepath.Join(t.TempDir(), "lent.json")
+	writeJSONFile(t, lent, map[string]any{"enabledPlugins": map[string]any{"guard-pack@swarmery": true}})
+	o.SettingsFile = lent
+	if _, got := resumeSettings(t.TempDir(), "", o); got.SettingSources != swarmerySettingSources {
+		t.Errorf("setting sources = %q, want %q: the lent file enables the guard", got.SettingSources, swarmerySettingSources)
 	}
 }
 

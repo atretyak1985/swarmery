@@ -2,11 +2,13 @@
   "_meta": {
     "unit": "USD per 1M tokens",
     "source": "https://platform.claude.com/docs/en/about-claude/pricing",
-    "verified_at": "2026-09-22",
+    "verified_at": "2026-12-22",
     "notes": [
       "cache_write is the 5-minute-TTL rate (1.25x input), cache_write_1h the 1-hour-TTL rate (2x input). Both are real: the flat JSONL field cache_creation_input_tokens hides the split, but usage.cache_creation carries it per TTL (docs/jsonl-format.md §6 shows ephemeral_1h_input_tokens=6935 / ephemeral_5m_input_tokens=0 on a real Claude Code turn) — 1h is NOT rare, and pricing it at the 5m rate under-bills by 37.5%. Ingest stores the split in turns.cache_write_5m_tokens / cache_write_1h_tokens (migration 0075); a turn with no cache_creation object (older transcripts) attributes the whole total to 5m, so its cost is unchanged.",
       "usage.speed (\"standard\" / \"fast\") selects the SKU: a fast turn bills at the sibling <model>-fast row, resolved by cost.PriceForSpeed AFTER the model id resolves to its pricing key — appending -fast to a date-suffixed id would fall back onto standard rates and look like a hit. Stored in turns.speed (migration 0075).",
-      "claude-sonnet-5 uses introductory pricing valid through 2026-08-31 ($3 in / $15 out after) — update this file and run `swarmery recost` on 2026-09-01.",
+      "claude-sonnet-5 stays at $2 in / $10 out: the increase announced for 2026-09-01 did not happen (official page, 2026-12-22).",
+      "Cache reads are NOT 0.1x input on the newer models: 0.025x on Fable/Mythos 5.1 and 5.2, 0.05x on Opus 5.5/5.6 and Sonnet 5.5/5.6 (official page, 2026-12-22). Copy the published number, never derive it.",
+      "long_prompt holds the rates of a request whose whole prompt (input + cache reads + cache writes) is over over_tokens; every bucket of that request bills at them. Only claude-haiku-5-5 has such a tier.",
       "claude-opus-5-5 rates confirmed against the official Anthropic pricing page (2026-09-22): $4 in / $20 out / $0.20 cache-read / $5 cache-write-5m / $8 cache-write-1h. Two things differ from the rest of the Opus tier: it is CHEAPER than Opus 5 ($5/$25), and its cache-read multiplier is 0.05x base input, not the usual 0.1x — do not derive cache_read by multiplying input by 0.1 here.",
       "claude-opus-5-5 vs claude-opus-5 is a longest-prefix HAZARD, not just two rows: the id claude-opus-5-5[1m] is not matched by the claude-opus-5-5- prefix (bracket, not dash) but IS matched by claude-opus-5-, which would bill it at Opus 5 rates. cost.PriceFor strips a trailing [..] context-window marker before lookup so that cannot happen; TestOpus55NotMispricedAsOpus5 pins it. Any future model whose id extends an existing key inherits the same hazard.",
       "claude-opus-5 rates confirmed against the official Anthropic pricing page (2026-07-25): $5 in / $25 out / $0.50 cache-read / $6.25 cache-write-5m — identical to the Opus 4.5-4.8 tier. Full 1M context window is standard-priced with NO long-context multiplier (a 900k-token request is billed per-token like a 9k one).",
@@ -19,6 +21,17 @@
     ]
   },
   "models": {
+    "claude-fable-5-2": { "input": 8, "output": 40, "cache_read": 0.2, "cache_write": 10, "cache_write_1h": 16 },
+    "claude-fable-5-2-fast": { "input": 16, "output": 80, "cache_read": 0.4, "cache_write": 20, "cache_write_1h": 32 },
+    "claude-fable-5-1": { "input": 10, "output": 50, "cache_read": 0.25, "cache_write": 12.5, "cache_write_1h": 20 },
+    "claude-mythos-5-2": { "input": 8, "output": 40, "cache_read": 0.2, "cache_write": 10, "cache_write_1h": 16 },
+    "claude-mythos-5-2-fast": { "input": 16, "output": 80, "cache_read": 0.4, "cache_write": 20, "cache_write_1h": 32 },
+    "claude-mythos-5-1": { "input": 10, "output": 50, "cache_read": 0.25, "cache_write": 12.5, "cache_write_1h": 20 },
+    "claude-opus-5-6": { "input": 4, "output": 20, "cache_read": 0.2, "cache_write": 5, "cache_write_1h": 8 },
+    "claude-opus-5-6-fast": { "input": 8, "output": 40, "cache_read": 0.4, "cache_write": 10, "cache_write_1h": 16 },
+    "claude-sonnet-5-6": { "input": 2, "output": 10, "cache_read": 0.1, "cache_write": 2.5, "cache_write_1h": 4 },
+    "claude-sonnet-5-5": { "input": 2, "output": 10, "cache_read": 0.1, "cache_write": 2.5, "cache_write_1h": 4 },
+    "claude-haiku-5-5": { "input": 0.1, "output": 0.5, "cache_read": 0.01, "cache_write": 0.125, "cache_write_1h": 0.2 },
     "claude-fable-5":    { "input": 10,  "output": 50, "cache_read": 1,    "cache_write": 12.5,  "cache_write_1h": 20 },
     "claude-mythos-5":   { "input": 10,  "output": 50, "cache_read": 1,    "cache_write": 12.5,  "cache_write_1h": 20 },
     "claude-opus-5-5":      { "input": 4,   "output": 20, "cache_read": 0.2,  "cache_write": 5,     "cache_write_1h": 8 },
@@ -35,7 +48,21 @@
     "claude-sonnet-4-5": { "input": 3,   "output": 15, "cache_read": 0.3,  "cache_write": 3.75,  "cache_write_1h": 6 },
     "claude-haiku-4-5":  { "input": 1,   "output": 5,  "cache_read": 0.1,  "cache_write": 1.25,  "cache_write_1h": 2 }
   },
+  "long_prompt": {
+    "claude-haiku-5-5": { "over_tokens": 100000, "input": 0.5, "output": 2.5, "cache_read": 0.05, "cache_write": 0.625, "cache_write_1h": 1 }
+  },
   "fallback_prefixes": {
+    "claude-fable-5-2-fast-": "claude-fable-5-2-fast",
+    "claude-fable-5-2-": "claude-fable-5-2",
+    "claude-mythos-5-2-fast-": "claude-mythos-5-2-fast",
+    "claude-mythos-5-2-": "claude-mythos-5-2",
+    "claude-mythos-5-1-": "claude-mythos-5-1",
+    "claude-opus-5-6-fast-": "claude-opus-5-6-fast",
+    "claude-fable-5-1-": "claude-fable-5-1",
+    "claude-opus-5-6-": "claude-opus-5-6",
+    "claude-sonnet-5-6-": "claude-sonnet-5-6",
+    "claude-sonnet-5-5-": "claude-sonnet-5-5",
+    "claude-haiku-5-5-": "claude-haiku-5-5",
     "claude-fable-5-":    "claude-fable-5",
     "claude-mythos-5-":   "claude-mythos-5",
     "claude-opus-5-5-fast-": "claude-opus-5-5-fast",

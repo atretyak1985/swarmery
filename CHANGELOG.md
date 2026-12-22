@@ -29,6 +29,26 @@ Two things ship from this repository on separate clocks:
   plane or the desktop app releases it; pushing a tag still works.
   `scripts/release.sh app|daemon` does the whole release in one command.
 
+### Changed
+
+- **Phase, plan and planning runs start with less context.** They no longer load
+  your personal plugins and skills from `~/.claude/settings.json`, nor your
+  claude.ai connectors (mail, chat, documents); verification runs drop the
+  connectors too. The first prompt of a run measured 44,429 tokens instead of
+  62,758. The personal settings stay when a run depends on them: an API key
+  helper, `env`, deny rules, `PreToolUse` hooks, `core` or `guard-pack` enabled
+  only there, options of those two, or a plan handed to an agent you picked. Set
+  `ENABLE_CLAUDEAI_MCP_SERVERS=true` for the daemon to keep the connectors.
+
+### Fixed
+
+- **Costs of the newer models.** The pricing table now has Opus 5.6, Sonnet 5.5
+  and 5.6, Haiku 5.5 (with its higher rates for prompts over 100,000 tokens), and
+  Fable and Mythos 5.1 and 5.2. They were billed at an older model's rates or not
+  at all; run `swarmery recost` once after updating to correct stored costs.
+- **Every phase run sees how to stop and ask.** The prompt demanded a
+  `kind: stop` block but showed its shape only for phases with a guard.
+
 ## [0.2.3] - 2026-12-21
 
 ### Added

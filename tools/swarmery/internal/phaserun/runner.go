@@ -239,7 +239,7 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		tailBytes = runcore.StderrTailBytes
 	}
 
-	var extraEnv []string
+	extraEnv := runcore.NoConnectorsEnv()
 	if d := strings.TrimSpace(spec.PhaseDocRel); d != "" {
 		extraEnv = append(extraEnv, phaseDocEnv+"="+d)
 	}
@@ -262,6 +262,9 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		// Also already resolved by the service (request → doc → env → DefaultEffort).
 		Effort:       spec.Effort,
 		SettingsFile: settingsFile,
+		// --setting-sources: the project's stack, without the operator's personal one when nothing
+		// the run depends on lives there.
+		SettingSources: runsettings.Sources(resolution, spec.Cwd, spec.SettingsFile),
 		// The resolution comes from spec.ProjectPath, never from Cwd: Cwd is the
 		// phase's acquired worktree. An empty path resolves nothing and an
 		// unbound, estate-less project adds nothing, so cmd.Env then stays a
@@ -271,7 +274,8 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		StdoutTailBytes: tailBytes,
 		// The admission grant: the session budget (env + watchdog) it fixed.
 		Grant: spec.Grant,
-		// SWARMERY_PHASE_DOC, only when the service resolved a lent doc path.
+		// No claude.ai connectors, plus SWARMERY_PHASE_DOC when the service
+		// resolved a lent doc path.
 		ExtraEnv: extraEnv,
 		// Bin left nil: runcore resolves through claudebin by default (launchd's
 		// minimal PATH omits npm/homebrew, so a bare lookup would miss).

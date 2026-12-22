@@ -286,8 +286,11 @@ func TestRouteOffGolden(t *testing.T) {
 	//
 	// And again when the prompt gained the four stop-shape bullets (finish then
 	// stop, no prose questions, paid calls, red base): prompt text only.
-	const golden = "c6084b07889d8b2c585eede706632128271fb86f52fbc301f08ed8a1e0d8e0c4"
-	const legacyGolden = "194cb3ed2718fede795ac7ef994e4beee0d4e39348abdc4c093f0dc5b325f984"
+	//
+	// And again when a doc without a guard gained the stop block's shape: prompt
+	// text only.
+	const golden = "116e3a162e688555a2465eb1dfe5d90673aeb098fc89cea8f3aa992bef9eb656"
+	const legacyGolden = "1caaee1c1a96a8af6518f26f281d263b040b077da07a391b42e55cfb20bfe345"
 	wantTail := []string{"--session-id", "uuid-1", "--model", "claude-opus-5-5", "--effort", "high"}
 	specs, db, _ := startOnce(t, "off", "", "")
 	if len(specs) != 1 {

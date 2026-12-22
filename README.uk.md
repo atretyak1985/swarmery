@@ -35,8 +35,9 @@ Swarmery — це застосунок і дашборд для Claude Code. В�
 [служба](https://github.com/atretyak1985/swarmery/releases?q=swarmery-v).
 
 > [!NOTE]
-> Застосунок ще не підписаний Apple чи Microsoft, тому система один раз попередить. **macOS:** клацніть Swarmery
-> правою кнопкою в Applications → **Open** → **Open**; якщо macOS усе одно відмовляє, виконайте `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
+> Застосунок ще не підписаний Apple чи Microsoft, тому система один раз попередить. **macOS:** перетягніть
+> Swarmery в Applications, відкрийте, натисніть **Done**, а потім **Open Anyway** у **System Settings → Privacy & Security**.
+> Або виконайте `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
 > **Windows:** **More info** → **Run anyway**. Докладніше: [tools/desktop/README.md](tools/desktop/README.md).
 
 ## Швидкий старт

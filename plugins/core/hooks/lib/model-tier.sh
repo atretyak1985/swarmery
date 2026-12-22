@@ -43,7 +43,7 @@
 # scripts/tests/model-tier.test.sh asserts the opus entry against the newest opus
 # row in tools/swarmery/config/pricing.json, which is the file the cost layer
 # already forces someone to update on a model cutover. Override per machine with
-# SWARMERY_MODEL_CURRENT_GENS="opus=55 sonnet=50" if you are ahead of the table.
+# SWARMERY_MODEL_CURRENT_GENS="opus=56 sonnet=56" if you are ahead of the table.
 model_tier_current_gen() {
   local family="$1" pair
   for pair in ${SWARMERY_MODEL_CURRENT_GENS:-}; do
@@ -52,11 +52,11 @@ model_tier_current_gen() {
     esac
   done
   case "$family" in
-    opus)   printf '55' ;;
+    opus)   printf '56' ;;
     fable)  printf '52' ;;
     mythos) printf '50' ;;
-    sonnet) printf '50' ;;
-    haiku)  printf '45' ;;
+    sonnet) printf '56' ;;
+    haiku)  printf '45' ;;   # `haiku` is 5.5 on the Anthropic API but still 4.5 on the cloud platforms
     *)      printf '0'  ;;
   esac
 }
