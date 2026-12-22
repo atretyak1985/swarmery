@@ -33,6 +33,7 @@ import { LanguagePicker } from '../components/LanguagePicker';
 import { PageDetail, PagePlace, type PageToggle, usePlaceParams } from '../components/place/PageDetail';
 import { DaemonSettings } from '../components/settings/DaemonSettings';
 import { isDesktop } from '../lib/desktopBridge';
+import { useAppVersion } from '../lib/appVersion';
 import { useHealth, versionLabel } from '../lib/health';
 import {
   type NotifyPrefs,
@@ -158,6 +159,7 @@ function NotificationsDetail(): JSX.Element {
 function MachineDetail(): JSX.Element {
   const { t } = useLingui();
   const { health, unreachable } = useHealth();
+  const app = useAppVersion();
   return (
     <PageDetail
       kind={t`settings`}
@@ -170,7 +172,8 @@ function MachineDetail(): JSX.Element {
           v: unreachable ? t`daemon unreachable` : t`daemon healthy`,
           tone: unreachable ? 'red' : 'green',
         },
-        ...(health !== null ? [{ k: t`version`, v: `${versionLabel(health)} · :7777` }] : []),
+        ...(health !== null ? [{ k: t`daemon version`, v: `${versionLabel(health)} · :7777` }] : []),
+        ...(app !== undefined ? [{ k: t`desktop app`, v: app ?? t`unknown: this app is too old to say` }] : []),
       ]}
       // A preset is scoped to one project (PermissionPresets takes a projectId).
       paras={[t`auto-approve presets are configured per project — open a project's Settings to set them`]}

@@ -901,6 +901,10 @@ msgstr "answered through the swarmery hook process"
 msgid "API endpoints"
 msgstr "API endpoints"
 
+#: src/components/VersionLabel.tsx
+msgid "app {app}"
+msgstr "app {app}"
+
 #: src/pages/Settings.tsx
 #: src/theme/ThemePicker.tsx
 msgid "appearance"
@@ -1726,6 +1730,10 @@ msgstr "daemon"
 msgid "daemon · worktrees · connectors · settings"
 msgstr "daemon · worktrees · connectors · settings"
 
+#: src/components/VersionLabel.tsx
+msgid "daemon {daemon}"
+msgstr "daemon {daemon}"
+
 #: src/App.tsx
 #: src/components/HealthFooter.tsx
 #: src/pages/Settings.tsx
@@ -1747,6 +1755,10 @@ msgstr "daemon settings unavailable: {error}"
 #: src/workspace/WorkspaceShell.tsx
 msgid "daemon unreachable"
 msgstr "daemon unreachable"
+
+#: src/pages/Settings.tsx
+msgid "daemon version"
+msgstr "daemon version"
 
 #: src/pages/Settings.tsx
 msgid "dark"
@@ -1873,6 +1885,7 @@ msgstr "derived from transcript"
 msgid "description"
 msgstr "description"
 
+#: src/pages/Settings.tsx
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "desktop app"
 msgstr "desktop app"
@@ -5521,6 +5534,10 @@ msgstr "unknown day"
 msgid "unknown figure: {name}"
 msgstr "unknown figure: {name}"
 
+#: src/pages/Settings.tsx
+msgid "unknown: this app is too old to say"
+msgstr "unknown: this app is too old to say"
+
 #: src/components/DashboardLockedBanner.tsx
 msgid "Unlock"
 msgstr "Unlock"
@@ -5660,10 +5677,6 @@ msgstr "verify retries"
 #: src/lib/docFigures.tsx
 msgid "verify: pass"
 msgstr "verify: pass"
-
-#: src/pages/Settings.tsx
-msgid "version"
-msgstr "version"
 
 #: src/components/ProjectPlugins.tsx
 msgid "via attach/detach"

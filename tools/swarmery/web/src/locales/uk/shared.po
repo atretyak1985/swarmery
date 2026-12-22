@@ -901,6 +901,10 @@ msgstr "відповідь дано через процес хука swarmery"
 msgid "API endpoints"
 msgstr "Ендпоінти API"
 
+#: src/components/VersionLabel.tsx
+msgid "app {app}"
+msgstr "застосунок {app}"
+
 #: src/pages/Settings.tsx
 #: src/theme/ThemePicker.tsx
 msgid "appearance"
@@ -1726,6 +1730,10 @@ msgstr "демон"
 msgid "daemon · worktrees · connectors · settings"
 msgstr "демон · worktree · конектори · налаштування"
 
+#: src/components/VersionLabel.tsx
+msgid "daemon {daemon}"
+msgstr "демон {daemon}"
+
 #: src/App.tsx
 #: src/components/HealthFooter.tsx
 #: src/pages/Settings.tsx
@@ -1747,6 +1755,10 @@ msgstr "налаштування демона недоступні: {error}"
 #: src/workspace/WorkspaceShell.tsx
 msgid "daemon unreachable"
 msgstr "демон недоступний"
+
+#: src/pages/Settings.tsx
+msgid "daemon version"
+msgstr "версія демона"
 
 #: src/pages/Settings.tsx
 msgid "dark"
@@ -1873,6 +1885,7 @@ msgstr "виведено з транскрипту"
 msgid "description"
 msgstr "опис"
 
+#: src/pages/Settings.tsx
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "desktop app"
 msgstr "десктопний застосунок"
@@ -5521,6 +5534,10 @@ msgstr "невідомий день"
 msgid "unknown figure: {name}"
 msgstr "невідома фігура: {name}"
 
+#: src/pages/Settings.tsx
+msgid "unknown: this app is too old to say"
+msgstr "невідома: цей застосунок застарий, щоб її повідомити"
+
 #: src/components/DashboardLockedBanner.tsx
 msgid "Unlock"
 msgstr "Розблокувати"
@@ -5660,10 +5677,6 @@ msgstr "повтори перевірки"
 #: src/lib/docFigures.tsx
 msgid "verify: pass"
 msgstr "перевірка: pass"
-
-#: src/pages/Settings.tsx
-msgid "version"
-msgstr "версія"
 
 #: src/components/ProjectPlugins.tsx
 msgid "via attach/detach"

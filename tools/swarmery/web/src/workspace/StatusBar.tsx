@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DispatchStatus } from '../api/types';
 import { fetchDispatchStatus, pauseDispatch } from '../api';
 import { VcsAuthBanner } from '../components/VcsAuthBanner';
-import { useHealth, versionLabel, versionTitle } from '../lib/health';
+import { VersionLabel } from '../components/VersionLabel';
+import { useHealth } from '../lib/health';
 import { projectScopeKey } from './scopeKey';
 import type { BoardCounts } from './boardModel';
 import { Chevron } from '../components/Chevron';
@@ -158,11 +159,7 @@ export function StatusBar({
             )}
           </>
         )}
-        {health !== null && (
-          <span className="text-ink-dim desk:text-ink-3" title={versionTitle(health)}>
-            {versionLabel(health)}
-          </span>
-        )}
+        {health !== null && <VersionLabel health={health} className="text-ink-dim desk:text-ink-3" />}
       </span>
     </div>
   );

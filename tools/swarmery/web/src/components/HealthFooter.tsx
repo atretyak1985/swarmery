@@ -12,10 +12,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchStatsToday, MOCK } from '../api';
 import { useActiveUsageAccount } from '../lib/activeAccount';
 import { fmtCost } from '../lib/format';
-import { useHealth, versionLabel, versionTitle } from '../lib/health';
+import { useHealth } from '../lib/health';
 import { accountLimit, limitsHead } from '../lib/limits';
 import { useUsage } from '../lib/usageData';
 import { LimitsPanel, limitBarClass, limitTextClass } from './usage/LimitsPanel';
+import { VersionLabel } from './VersionLabel';
 
 const POLL_MS = 60_000;
 
@@ -115,8 +116,8 @@ export function HealthFooter({ compact = false }: { compact?: boolean }): JSX.El
           </>
         )}
       </button>
-      {/* One line, whatever the width: a wrap here lifts the whole bottom cluster.
-          Health gives way, its text in the tooltip. */}
+      {/* One line per version, whatever the width: a wrap here lifts the whole bottom
+          cluster. Health gives way, its text in the tooltip. */}
       {!compact && (
         <div className="mt-1 flex items-center justify-end gap-2 px-2 text-ink-3">
         <span className="flex min-w-0 items-center justify-end gap-1">
@@ -137,10 +138,10 @@ export function HealthFooter({ compact = false }: { compact?: boolean }): JSX.El
                 <span className="truncate text-red" data-tip={t`daemon unreachable`}>
                   {t`daemon unreachable`}
                 </span>
+              ) : health === null ? (
+                <span className="truncate">{t`daemon healthy`}</span>
               ) : (
-                <span className="truncate" data-tip={t`daemon healthy`} title={health === null ? undefined : versionTitle(health)}>
-                  {health === null ? t`daemon healthy` : versionLabel(health)}
-                </span>
+                <VersionLabel health={health} stacked className="min-w-0 text-right" />
               )}
             </>
           )}

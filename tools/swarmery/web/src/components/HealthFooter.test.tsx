@@ -122,14 +122,31 @@ describe('HealthFooter', () => {
       await Promise.resolve();
     });
     expect(screen.queryByText('$12.40 today')).toBeNull();
-    expect(screen.queryByText('v0.2.2')).toBeNull();
+    expect(screen.queryByText('daemon v0.2.2')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Subscription limits' }));
     expect(screen.getByRole('dialog', { name: 'limits panel' })).toBeTruthy();
   });
 
-  it('keeps the daemon version on the line', async () => {
+  it('names the daemon beside its version', async () => {
     await renderFooter();
-    expect(screen.getByText('v0.2.2')).toBeTruthy();
+    expect(screen.getByText('daemon v0.2.2')).toBeTruthy();
+  });
+
+  it('shows the app version too inside the desktop app', async () => {
+    const invoke = vi.fn(async () => ({ app: { version: '0.1.1' } }));
+    vi.stubGlobal('__TAURI__', { core: { invoke }, event: { listen: vi.fn() } });
+    await renderFooter();
+    expect(await screen.findByText('app 0.1.1')).toBeTruthy();
+    expect(screen.getByText('daemon v0.2.2')).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the daemon alone in an app too old to say its version', async () => {
+    const invoke = vi.fn(async () => Promise.reject(new Error('unknown command')));
+    vi.stubGlobal('__TAURI__', { core: { invoke }, event: { listen: vi.fn() } });
+    await renderFooter();
+    expect(screen.getByText('daemon v0.2.2')).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 
   it('goes red when the daemon is unreachable', async () => {
