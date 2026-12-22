@@ -18,6 +18,7 @@ cat > "$work/bin/gh" << 'FAKE'
 echo "$*" >> "$GH_LOG"
 case "$1 $2" in
   "secret list") echo TAURI_SIGNING_PRIVATE_KEY ;;
+  "secret set") cat > /dev/null ;;
   "pr create") echo https://example.test/pr/1 ;;
   "pr checks") [ -z "${FAIL_CHECKS:-}" ] ;;
   "pr view") case "$*" in *mergeCommit*) echo abc ;; *) echo 3 ;; esac ;;
