@@ -28,9 +28,9 @@ Windows on ARM is not built; the x64 installer under emulation is untested.
 
 The builds are **not signed or notarized**, so each OS warns once:
 
-- **macOS** — open the dmg and drag Swarmery to Applications. The first time,
-  right-click (or Control-click) Swarmery in Applications → **Open** → **Open**.
-  Or remove the quarantine flag once:
+- **macOS** — open the dmg and drag Swarmery to Applications. Open it, press
+  **Done** on the warning, then choose **Open Anyway** in **System Settings →
+  Privacy & Security**. (Up to macOS 14, right-click → **Open** also works.) Or remove the quarantine flag once:
   `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
 - **Windows** — SmartScreen shows "Windows protected your PC": click
   **More info** → **Run anyway**. The installer is per-user (no admin prompt) and
