@@ -34,6 +34,10 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
+- **Phase guard lets a run read.** A Bash command that only reads (`ls`, `cat`,
+  `grep`, `sed -n`, `git diff`, joined by pipes) may name a protected path.
+  Writes, and commands the guard does not recognise, are still refused
+  (`core` 4.3.0).
 - **The daemon's background calls cost less.** Triage, handoff notes, trajectory
   scores, lessons, plan retellings and the other calls that only return text now
   run without tools and without prompt caching. Cache writes nobody read were 82%
@@ -87,17 +91,23 @@ Two things ship from this repository on separate clocks:
   `.claude/project.json` the operating system lets a run's commands write only
   inside its worktree and the listed caches and reach only the listed hosts; the
   file tools are held in too. A block that cannot be read stops the run instead of
-  running it without the sandbox. Off by default (`core` 4.2.4).
+  running it without the sandbox. Off by default (`core` 4.3.0).
 - **A finished plan is tried in a browser, once.** When every phase of a plan is
   done, a session starts the app with all of them in it, uses what the plan was
   meant to deliver and keeps screenshots; the result waits in the Inbox under
   "Can wait" and never blocks or re-runs a phase. It runs only for a project whose
   `.claude/project.json` has a `liveCheck` block, and only when the plan touched
-  the paths named there (`core` 4.2.4).
+  the paths named there (`core` 4.3.0).
 - **`core` 4.2.2: two contradictory rules are gone.** `tech-lead` delegates work
   that is parallel, large or would flood its context and does the small rest
   itself; review stays independent. `run-plan` lets an executor commit on its own
   run branch when the phase doc or the run asks for it.
+
+### Removed
+
+- **Two hooks that only wrote a log.** `bash-shape-guard` and
+  `agent-routing-guard` stopped nothing, and Claude never saw their warnings
+  (`core` 4.3.0). The counts are in `docs/GATE-HARDENING.md`.
 
 ### Fixed
 

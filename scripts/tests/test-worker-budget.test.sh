@@ -2,7 +2,7 @@
 # Behavioral tests for plugins/core/hooks/lib/test-runner-detect.sh — the
 # test-command detector behind the test-worker-budget hook.
 #
-# Framework-free, same style as bash-shape-guard.test.sh: source the library,
+# Framework-free, same style as search-scope-guard.test.sh: source the library,
 # feed trd_decide a command, a fixture cwd and the budget, and assert the exact
 # record it prints (REWRITE commands byte for byte). Run it with /bin/bash: on
 # macOS that is bash 3.2, the interpreter the hook runs under.

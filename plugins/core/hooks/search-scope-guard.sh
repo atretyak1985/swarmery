@@ -16,10 +16,9 @@
 # not configurable from this repo) — the only lever here is pre-empting the
 # bad call shape before the timeout happens.
 #
-# WARN-MODE BURN-IN (same convention as bash-shape-guard.sh, see
-# docs/GATE-HARDENING.md): every rule is new, starts in `warn`, logs its
-# decision, and never blocks until a filled row argues the flip. Unlike
-# bash-shape-guard.sh, warn mode here also emits `additionalContext` on
+# WARN-MODE BURN-IN (see docs/GATE-HARDENING.md): every rule is new, starts in `warn`, logs its
+# decision, and never blocks until a filled row argues the flip. Warn
+# mode here also emits `additionalContext` on
 # stdout (see warn() below) — this hook's whole point is pre-call guidance
 # the model needs *before* the built-in tool's internal timeout, not just an
 # audit trail.
@@ -88,10 +87,9 @@ log_decision() {
   return 0
 }
 
-# warn <rule-id> <headline> [extra lines…] — same contract as
-# bash-shape-guard.sh's refuse(): exit 2 only once a rule is flipped to
-# `block`; every rule here ships in `warn`, so this always exits 0. Unlike
-# bash-shape-guard.sh's refuse(), warn mode here ALSO emits the message on
+# warn <rule-id> <headline> [extra lines…] — exit 2 only once a rule is flipped to
+# `block`; every rule here ships in `warn`, so this always exits 0. Warn mode
+# ALSO emits the message on
 # stdout as `hookSpecificOutput.additionalContext` — a warn-mode exit 0 never
 # surfaces its stderr to the model, only to the log file, which defeats the
 # point of pre-call guidance.

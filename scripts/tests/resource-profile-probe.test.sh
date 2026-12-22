@@ -1,7 +1,7 @@
 #!/bin/bash
 # Behavioral tests for scripts/tests/resource-profile-probe.sh.
 #
-# Framework-free, same style as bash-shape-guard.test.sh. `sample` is fed a
+# Framework-free, same style as search-scope-guard.test.sh. `sample` is fed a
 # recorded ps snapshot (--ps-file), never the live process table, so the suite
 # is deterministic and runs the same on macOS and Linux.
 set -uo pipefail
