@@ -480,7 +480,8 @@ def page_home():
         bento.append(f'''<a class="card rv {sp}" href="{p}features/{f["slug"]}/"><div class="media"><video data-clip muted loop playsinline preload="none" poster="{media(rel, "clips", b[4] + ".jpg")}" data-src="{media(rel, "clips", b[4] + ".mp4")}" aria-hidden="true"></video></div><div class="body"><span class="k">0{f["n"]} · {f["name"]}</span><h3>{E(f["kicker"])}</h3><p>{E(f["menu"])}.</p><span class="go">{T("explore", name=f["name"])} {ARROW}</span></div></a>''')
     # the last bento card (knowledge) gets the side-by-side layout on wide screens via span-6; keep it simple
     eps = "".join(ep_card(rel, f) for f in F[:3])
-    posts = "".join(post_card(rel, p) for p in CTX.posts[:3])
+    by_url = {p[3]: p for p in CTX.posts}
+    posts = "".join(post_card(rel, by_url[u]) for u in HOME_POSTS)
     principles = "".join(f'<div class="tile rv"><span class="k">{k}</span><h3>{t}</h3><p>{d}</p></div>' for k, t, d in CTX.principles)
     body = f'''
 <section class="hero"><div class="hexbg"></div>
