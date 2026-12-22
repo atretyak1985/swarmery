@@ -43,7 +43,7 @@ write_config() { # <file> <opus-tier model> <effort> <suite...>
     echo "    config: { model: $model, effort: $effort }"
     echo "  - id: file://$evals/providers/claude-cli.js"
     echo "    label: haiku-tier"
-    echo "    config: { model: claude-haiku-4-5-20251001 }"
+    echo "    config: { model: claude-haiku-5-5 }"
     echo "defaultTest:"
     echo "  options:"
     echo "    provider:"

@@ -12,6 +12,32 @@ npx promptfoo@latest eval             # run the suite (spends tokens)
 npx promptfoo@latest view             # inspect results in the browser
 ```
 
+No API key? Run the same suite on a Claude subscription, before merging a change
+to an agent, a skill or a model:
+
+```bash
+bash evals/local/run.sh                       # whole suite, then the gate CI would apply
+bash evals/local/run.sh tech-lead planner     # only these suites
+```
+
+CI runs the suite only when the repository has an `ANTHROPIC_API_KEY` secret;
+without it the `agent-evals` job passes without running a case.
+
+## The daemon's own prompts
+
+The executor, reviewer and verifier contracts live in Go, not in an agent file, so
+the suites here never see them. Their eval runs the real prompt builders and tool
+rules against a tiny repository and checks the outcome:
+
+```bash
+go -C tools/swarmery test -tags prompteval -count=1 -v -timeout 60m -run PromptEval ./internal/phaserun/
+```
+
+It covers a reviewer that finds a bug the tests miss and passes a correct change, a
+verifier that does the same for a ticked criterion, an executor that finishes a
+phase and leaves the operator's criteria alone, and one that stops on a false premise.
+It spends tokens and never runs in CI.
+
 ## Provider tiers
 
 Each suite runs on the tier matching the `model:` frontmatter of the agent it
@@ -20,7 +46,7 @@ exercises — an opus-tier output contract only measured on Haiku is not measure
 | Label        | Model                       | Settings                                                 | Suites                                                                                                              |
 | ------------ | --------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `opus-tier`  | `claude-opus-5-5`           | `max_tokens: 16000`, `effort: high`, no `thinking` block | tech-lead, planner, implementation-agent, code-reviewer, security-auditor, jira-task-runner, no-reasoning-in-output |
-| `haiku-tier` | `claude-haiku-4-5-20251001` | `max_tokens: 1024`                                       | verification-agent, git-commit, guardrails                                                                          |
+| `haiku-tier` | `claude-haiku-5-5`          | `max_tokens: 8000`                                       | verification-agent, git-commit, guardrails                                                                          |
 
 Every test case declares its tier with `providers: [<label>]`. A case that
 declares none runs on **both** — costly, never silently wrong — and an unknown
@@ -28,7 +54,7 @@ label aborts the run at load time. Skills (git-commit, guardrails) carry no
 `model:` of their own and stay on the cheap tier.
 
 Opus 5.5 runs adaptive thinking when `thinking` is omitted, and thinking tokens
-come out of `max_tokens` — hence 16000, not the 1024 that serves Haiku. `effort`
+come out of `max_tokens` — hence 16000 (Haiku 5.5 thinks too, hence 8000). `effort`
 reaches the API as `output_config.effort`; `high` mirrors the provisional value
 those agents carry in frontmatter today and is **not** a swept result.
 
@@ -133,6 +159,7 @@ Every real routing bug or contract regression should become a test case here
 
 ## CI
 
-Not wired into CI yet — the suite needs an API key and costs tokens. Wire it as a
-manual/nightly job once the corpus stabilizes; the structural checks in
-`.github/workflows/ci.yml` (JSON, bash -n, frontmatter, neutrality scan) stay on every push.
+The `agent-evals` job always compiles the suites' regexes; it runs the suite and
+applies `scripts/eval-gate.sh` when the repository has an `ANTHROPIC_API_KEY`
+secret. The structural checks (JSON, bash -n, frontmatter, neutrality scan) run on
+every push.

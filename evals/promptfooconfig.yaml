@@ -1,5 +1,6 @@
 # swarmery eval harness — golden regression tests for critical core agents.
-# Run: cd evals && npx promptfoo@latest eval   (needs ANTHROPIC_API_KEY)
+# Run: bash evals/local/run.sh                  (a Claude subscription, no key)
+#      cd evals && npx promptfoo@latest eval   (needs ANTHROPIC_API_KEY)
 # Purpose: editing plugins/core/agents/*.md must not silently break routing,
 # output contracts, or vendor-neutrality. Grow this corpus from real incidents.
 
@@ -15,15 +16,17 @@ prompts:
 # never silently wrong). Unknown labels fail the run at load time.
 providers:
   # Haiku tier — agents with `model: haiku` (verification-agent) and the skills,
-  # which carry no `model:` of their own. No `effort` (Haiku 4.5 rejects it).
-  - id: anthropic:messages:claude-haiku-4-5-20251001
+  # which carry no `model:` of their own. Haiku 5.5 thinks unless told not to, and
+  # thinking tokens come out of `max_tokens`.
+  - id: anthropic:messages:claude-haiku-5-5
     label: haiku-tier
     config:
-      max_tokens: 1024
+      max_tokens: 8000
+      showThinking: false
 
   # Opus tier — agents with `model: opus`. No `thinking` block: Opus 5.5 runs
   # adaptive thinking when `thinking` is omitted, and thinking tokens are drawn
-  # from `max_tokens`, so the 1024 ceiling above would truncate every answer.
+  # from `max_tokens`, so a small ceiling would truncate every answer.
   # `effort` maps to `output_config.effort` on the wire.
   #
   # `effort: high` is the ceiling of the fleet's efforts: the step-7.2 sweep
