@@ -195,7 +195,7 @@ type ClaudeRunner struct {
 
 // ProjectStackOnly reports whether a plan run by agent can do without the user
 // settings tier. Only the default agent can: it ships with core, which
-// runsettings.Sources checks for, while an agent picked by the operator may be
+// runsettings.ProjectStack checks for, while an agent picked by the operator may be
 // defined in their own ~/.claude or in a plugin only they enable, and --agent
 // fails on a name the session cannot see.
 func ProjectStackOnly(agent string) bool {
@@ -232,9 +232,9 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		tailBytes = runcore.StderrTailBytes
 	}
 
-	sources := ""
+	stack := runsettings.Stack{SettingsFile: settingsFile}
 	if ProjectStackOnly(spec.Agent) {
-		sources = runsettings.Sources(resolution, spec.Cwd, spec.SettingsFile)
+		stack = runsettings.ProjectStack(resolution, spec.Cwd, settingsFile)
 	}
 
 	res, err := runcore.ClaudeRunner{Engine: "planrun"}.Start(ctx, runcore.Spec{
@@ -252,9 +252,10 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		// turn of an 8-hour window. Resolved through internal/claudeflags:
 		// SWARMERY_PLANRUN_EFFORT → SWARMERY_EFFORT → DefaultEffort.
 		Effort:       claudeflags.Effort(effortEnv, DefaultEffort),
-		SettingsFile: settingsFile,
+		SettingsFile: stack.SettingsFile,
 		// --setting-sources as in phaserun: the project's stack without the operator's personal one.
-		SettingSources: sources,
+		SettingSources: stack.Sources,
+		PromptFile:     stack.PromptFile,
 		ExtraEnv:       runcore.NoConnectorsEnv(),
 		// The resolution comes from spec.ProjectPath, never from Cwd: Cwd is the
 		// plan's acquired worktree. An empty path resolves nothing and an unbound,

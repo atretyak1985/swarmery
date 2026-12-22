@@ -239,6 +239,8 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		tailBytes = runcore.StderrTailBytes
 	}
 
+	stack := runsettings.ProjectStack(resolution, spec.Cwd, settingsFile)
+
 	extraEnv := runcore.NoConnectorsEnv()
 	if d := strings.TrimSpace(spec.PhaseDocRel); d != "" {
 		extraEnv = append(extraEnv, phaseDocEnv+"="+d)
@@ -261,10 +263,11 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		Model: spec.Model,
 		// Also already resolved by the service (request → doc → env → DefaultEffort).
 		Effort:       spec.Effort,
-		SettingsFile: settingsFile,
+		SettingsFile: stack.SettingsFile,
 		// --setting-sources: the project's stack, without the operator's personal one when nothing
 		// the run depends on lives there.
-		SettingSources: runsettings.Sources(resolution, spec.Cwd, spec.SettingsFile),
+		SettingSources: stack.Sources,
+		PromptFile:     stack.PromptFile,
 		// The resolution comes from spec.ProjectPath, never from Cwd: Cwd is the
 		// phase's acquired worktree. An empty path resolves nothing and an
 		// unbound, estate-less project adds nothing, so cmd.Env then stays a

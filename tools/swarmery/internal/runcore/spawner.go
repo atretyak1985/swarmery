@@ -37,7 +37,8 @@ const drainGrace = 5 * time.Second
 // Args builds the canonical argv, pinned per engine in spawner_test.go:
 //
 //	-p --session-id <uuid> [--setting-sources S] [--permission-mode P]
-//	[--agent A] [--model M] [--effort E] [--settings F] [extra…] -- <prompt>
+//	[--agent A] [--model M] [--effort E] [--settings F]
+//	[--append-system-prompt-file P] [extra…] -- <prompt>
 //
 // The prompt is LAST, after the end-of-options marker, and that is a
 // constraint, not a choice: -p is the boolean --print and the prompt is the
@@ -91,6 +92,9 @@ func Args(spec Spec) []string {
 	// agent ships in, and planrun emitted it last for that reason.
 	if f := strings.TrimSpace(spec.SettingsFile); f != "" {
 		args = append(args, "--settings", f)
+	}
+	if f := strings.TrimSpace(spec.PromptFile); f != "" {
+		args = append(args, "--append-system-prompt-file", f)
 	}
 	args = append(args, spec.ExtraArgs...)
 	return append(args, "--", spec.Prompt)
@@ -154,7 +158,7 @@ func (r ClaudeRunner) Start(ctx context.Context, spec Spec) (*Result, error) {
 	// three setting sources it expands only under `user`, which is account-keyed,
 	// and the seams that pass --setting-sources project,local shut that tier off
 	// entirely. (planning, planrun and phaserun pass it only when nothing they
-	// depend on lives there — runsettings.Sources — so the user tier can be live
+	// depend on lives there — runsettings.ProjectStack — so the user tier can be live
 	// for them; never a channel to rely on; a --settings file's env block also expands, but only where a seam
 	// passes one.) It also removes
 	// an inherited CLAUDE_CONFIG_DIR for a project EXPLICITLY bound to the default

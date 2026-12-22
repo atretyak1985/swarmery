@@ -105,9 +105,15 @@ func TestResumeSettingSources(t *testing.T) {
 	}
 	lent := filepath.Join(t.TempDir(), "lent.json")
 	writeJSONFile(t, lent, map[string]any{"enabledPlugins": map[string]any{"guard-pack@swarmery": true}})
+	md := filepath.Join(home, ".claude", "CLAUDE.md")
+	if err := os.WriteFile(md, []byte("rules"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	o.SettingsFile = lent
 	if _, got := resumeSettings(t.TempDir(), "", o); got.SettingSources != swarmerySettingSources {
 		t.Errorf("setting sources = %q, want %q: the lent file enables the guard", got.SettingSources, swarmerySettingSources)
+	} else if args := strings.Join(resumeArgs("u", "go", got), " "); !strings.Contains(args, "--append-system-prompt-file "+md+" ") {
+		t.Errorf("resume argv = %q, want the user CLAUDE.md handed over", args)
 	}
 }
 

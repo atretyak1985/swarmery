@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
@@ -21,13 +23,28 @@ const ProjectSources = "project,local"
 // one because it was enabled for the user and not for the project.
 var guardPlugins = [...]string{"core", "guard-pack"}
 
-// Sources returns the setting sources a phase, plan or planner run in cwd should
-// load: ProjectSources, or "" (all tiers) when the user tier of res's account
-// holds something the run depends on — authentication or env, deny rules,
-// PreToolUse hooks, or a guard plugin (or its options) that neither the
-// checkout nor the lent settings file states. A user file that exists and
-// cannot be read keeps the tier: unknown is not evidence that nothing is there.
-func Sources(res claudeacct.Resolution, cwd, lent string) string {
+// carriedOptions are the plugins whose user-level options still reach a run that
+// skips the user tier: Claude Code reads pluginConfigs only there and from
+// --settings, and these hold the operator's guard and dashboard choices.
+var carriedOptions = [...]string{"core", "guard-pack", "swarmery-link"}
+
+// Stack is which part of the operator's settings a run loads.
+type Stack struct {
+	Sources      string // --setting-sources; "" loads every tier
+	SettingsFile string // --settings
+	PromptFile   string // --append-system-prompt-file: the user CLAUDE.md, which leaves with the user tier
+}
+
+// ProjectStack decides the stack of a phase, plan or planner run in cwd, whose
+// composed settings file is settingsFile ("" for none). The user tier of res's
+// account is skipped, and its CLAUDE.md and carriedOptions are handed over
+// explicitly, unless the run depends on something else there: authentication or
+// env, deny rules, PreToolUse hooks, a guard plugin that neither the checkout
+// nor settingsFile states, or instructions a single file cannot carry (rules,
+// imports). A user file that exists and cannot be read keeps the tier: unknown
+// is not evidence that nothing is there.
+func ProjectStack(res claudeacct.Resolution, cwd, settingsFile string) Stack {
+	all := Stack{SettingsFile: settingsFile}
 	dir := res.ConfigDir
 	if dir == "" && res.Account == "" {
 		dir = os.Getenv("CLAUDE_CONFIG_DIR")
@@ -35,21 +52,114 @@ func Sources(res claudeacct.Resolution, cwd, lent string) string {
 	if dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return ""
+			return all
 		}
 		dir = filepath.Join(home, ".claude")
 	}
+	prompt, ok := userInstructions(dir)
+	if !ok {
+		return all
+	}
 	user, err := readTier(filepath.Join(dir, "settings.json"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return ProjectSources
+		return Stack{Sources: ProjectSources, SettingsFile: settingsFile, PromptFile: prompt}
 	}
-	if err != nil || user.runDependsOn(cwd, lent) {
-		return ""
+	if err != nil || user.runDependsOn(cwd, settingsFile) {
+		return all
 	}
-	return ProjectSources
+	file, ok := user.carryOptions(settingsFile)
+	if !ok {
+		return all
+	}
+	return Stack{Sources: ProjectSources, SettingsFile: file, PromptFile: prompt}
 }
 
-// tier is the part of a settings file Sources reads. It never logs a value.
+// importRef matches an @path import of a CLAUDE.md, which Claude Code expands
+// there and not in an appended system prompt.
+var importRef = regexp.MustCompile(`(?m)(?:^|\s)@([^\s` + "`" + `]+)`)
+
+// userInstructions returns the user CLAUDE.md in dir ("" when there is none or
+// it is empty). ok is false when the instructions cannot travel as that one file.
+func userInstructions(dir string) (path string, ok bool) {
+	if rules, err := os.ReadDir(filepath.Join(dir, "rules")); len(rules) > 0 ||
+		(err != nil && !errors.Is(err, fs.ErrNotExist)) {
+		return "", false
+	}
+	path = filepath.Join(dir, "CLAUDE.md")
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", true
+	}
+	if err != nil {
+		return "", false
+	}
+	for _, m := range importRef.FindAllStringSubmatch(string(b), -1) {
+		ref := m[1]
+		if rest, home := strings.CutPrefix(ref, "~/"); home {
+			h, err := os.UserHomeDir()
+			if err != nil {
+				return "", false
+			}
+			ref = filepath.Join(h, rest)
+		} else if !filepath.IsAbs(ref) {
+			ref = filepath.Join(dir, ref)
+		}
+		if _, err := os.Stat(ref); err == nil {
+			return "", false
+		}
+	}
+	if strings.TrimSpace(string(b)) == "" {
+		return "", true
+	}
+	return path, true
+}
+
+// carryOptions returns settingsFile with the user's carriedOptions added where
+// it states none for that plugin, or settingsFile itself when there is nothing
+// to add. ok is false when the file cannot be read or written.
+func (user tier) carryOptions(settingsFile string) (path string, ok bool) {
+	out := map[string]any{}
+	if settingsFile != "" {
+		root, reason := claudeacct.ReadTrustedSettings(settingsFile)
+		if reason != "" {
+			return "", false
+		}
+		for k, v := range root {
+			out[k] = v
+		}
+	}
+	stated, isObject := out["pluginConfigs"].(map[string]any)
+	if _, has := out["pluginConfigs"]; has && !isObject {
+		return "", false
+	}
+	configs := make(map[string]any, len(stated)+len(carriedOptions))
+	for id, v := range stated {
+		configs[id] = v
+	}
+	for id, v := range user.PluginConfigs {
+		if _, has := configs[id]; !has && isPlugin(id, carriedOptions[:]) {
+			configs[id] = v
+		}
+	}
+	if len(configs) == len(stated) {
+		return settingsFile, true
+	}
+	out["pluginConfigs"] = configs
+	b, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return "", false
+	}
+	path = write(append(b, '\n'))
+	return path, path != ""
+}
+
+// isPlugin reports whether id ("<plugin>@<marketplace>") names one of plugins.
+func isPlugin(id string, plugins []string) bool {
+	name, _, _ := strings.Cut(id, "@")
+	return slices.Contains(plugins, name)
+}
+
+// tier is the part of a settings file ProjectStack reads. It never logs a value.
 type tier struct {
 	EnabledPlugins map[string]json.RawMessage `json:"enabledPlugins"`
 	PluginConfigs  map[string]json.RawMessage `json:"pluginConfigs"`
@@ -73,7 +183,7 @@ func readTier(path string) (tier, error) {
 	return t, json.Unmarshal(b, &t)
 }
 
-func (user tier) runDependsOn(cwd, lent string) bool {
+func (user tier) runDependsOn(cwd, settingsFile string) bool {
 	if user.APIKeyHelper != "" || user.AWSAuthRefresh != "" || user.AWSCredentialExport != "" ||
 		user.GCPAuthRefresh != "" || len(user.Env) > 0 || len(user.Permissions.Deny) > 0 {
 		return true
@@ -86,8 +196,8 @@ func (user tier) runDependsOn(cwd, lent string) bool {
 		filepath.Join(cwd, ".claude", "settings.json"),
 		filepath.Join(cwd, ".claude", "settings.local.json"),
 	}
-	if lent != "" {
-		files = append(files, lent)
+	if settingsFile != "" {
+		files = append(files, settingsFile)
 	}
 	for _, f := range files {
 		if p, err := readTier(f); err == nil {
@@ -96,16 +206,9 @@ func (user tier) runDependsOn(cwd, lent string) bool {
 			}
 		}
 	}
-	for _, guard := range guardPlugins {
-		for id := range user.PluginConfigs {
-			if strings.HasPrefix(id, guard+"@") {
-				return true
-			}
-		}
-		for id, on := range user.EnabledPlugins {
-			if strings.HasPrefix(id, guard+"@") && string(on) != "false" && !stated[id] {
-				return true
-			}
+	for id, on := range user.EnabledPlugins {
+		if isPlugin(id, guardPlugins[:]) && string(on) != "false" && !stated[id] {
+			return true
 		}
 	}
 	return false

@@ -67,7 +67,7 @@ func session(t *testing.T, db *sql.DB, uuid, cwd string) {
 
 // A phase run is the most common swarmery session of all. It passes no --agent
 // (phaserun.RunSpec has none), lends its worktree the project's settings file,
-// and leaves its setting sources to runsettings.Sources — so that is exactly
+// and leaves its setting sources to runsettings.ProjectStack — so that is exactly
 // what its resume must carry, and nothing else.
 func TestLookupResumeOrigin_PhaseRun(t *testing.T) {
 	t.Setenv(resumeEffortEnv, "")
