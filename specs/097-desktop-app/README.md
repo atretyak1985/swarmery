@@ -1,6 +1,6 @@
 # Swarmery як десктопний застосунок для macOS і Windows
 
-**Started:** 2026-12-19 · **Status:** active
+**Started:** 2026-12-19 · **Status:** archived
 
 ## In plain words
 
