@@ -4,11 +4,13 @@ import (
 	"database/sql"
 	"strings"
 
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/dispatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 )
 
@@ -45,6 +47,13 @@ type resumeOrigin struct {
 	Agent string
 	// SettingSources reaches --setting-sources. "" omits the flag.
 	SettingSources string
+	// ProjectStackOnly asks resumeSettings to work SettingSources out the way the
+	// phase, plan and planner runners do (runsettings.Sources): it depends on the
+	// account's settings, which only the resume site has resolved.
+	ProjectStackOnly bool
+	// NoConnectors keeps the account's claude.ai connectors out, as the original
+	// spawn did (runcore.NoConnectorsEnv).
+	NoConnectors bool
 	// SettingsFile reaches --settings. "" omits the flag.
 	//
 	// Not the same decision as SettingSources, and not interchangeable with it:
@@ -84,6 +93,15 @@ func withPlannerWritable(o resumeOrigin, writable []string) resumeOrigin {
 	o.Site = claudeflags.SitePlanner
 	o.PermEnv = "SWARMERY_PLANNING_PERMISSION_MODE"
 	o.AllowedTools = planning.AllowedTools(writable)
+	o.ProjectStackOnly, o.NoConnectors = true, true
+	return o
+}
+
+// withSettingSources fills SettingSources for an origin whose runner derives it.
+func (o resumeOrigin) withSettingSources(res claudeacct.Resolution, cwd string) resumeOrigin {
+	if o.ProjectStackOnly {
+		o.SettingSources = runsettings.Sources(res, cwd, o.SettingsFile)
+	}
 	return o
 }
 
@@ -170,8 +188,7 @@ func lookupResumeOrigin(db *sql.DB, sessionUUID string) resumeOrigin {
 		`SELECT agent FROM plan_runs WHERE run_session_uuid = ?`, sessionUUID,
 	).Scan(&agent) == nil:
 		// planrun: the orchestrating agent, plus the settings file that makes the
-		// agent RESOLVABLE. It passes no --setting-sources of its own, so neither
-		// does its resume.
+		// agent RESOLVABLE.
 		//
 		// The two travel together or not at all. A multi-repo plan run's worktree
 		// discovers no .claude/settings.json, so without --settings the session has
@@ -180,6 +197,7 @@ func lookupResumeOrigin(db *sql.DB, sessionUUID string) resumeOrigin {
 		// recovered the honest resume is the one every resume made before origin
 		// flags existed: model only.
 		o.Site, o.PermEnv = claudeflags.SiteExecutor, "SWARMERY_PLANRUN_PERMISSION_MODE"
+		o.ProjectStackOnly, o.NoConnectors = planrun.ProjectStackOnly(agent.String), true
 		o.DenyArgs = claudeflags.AgentDenyArgs(0)
 		file, ok := planrun.ResumeSettingsFile(db, sessionUUID, cwd.String)
 		if !ok {
@@ -190,10 +208,11 @@ func lookupResumeOrigin(db *sql.DB, sessionUUID string) resumeOrigin {
 	case db.QueryRow(
 		`SELECT 1 FROM epic_phases WHERE run_session_uuid = ?`, sessionUUID,
 	).Scan(&one) == nil:
-		// phaserun: no --agent and no --setting-sources (phaserun.RunSpec carries
-		// neither), but the same lent settings file as a plan run. Nothing here
-		// depends on the recovery succeeding, so a miss simply omits the flag.
+		// phaserun: no --agent (phaserun.RunSpec has none), but the same lent
+		// settings file as a plan run. Nothing here depends on the recovery
+		// succeeding, so a miss simply omits the flag.
 		o.Site, o.PermEnv = claudeflags.SiteExecutor, "SWARMERY_PHASERUN_PERMISSION_MODE"
+		o.ProjectStackOnly, o.NoConnectors = true, true
 		o.DenyArgs = claudeflags.AgentDenyArgs(0)
 		o.SettingsFile, _ = phaserun.ResumeSettingsFile(db, sessionUUID, cwd.String)
 	case db.QueryRow(
@@ -202,7 +221,7 @@ func lookupResumeOrigin(db *sql.DB, sessionUUID string) resumeOrigin {
 		// verify: the read-only judge. Like dispatch it pins the setting sources
 		// and lends no settings file; unlike dispatch it runs as no named agent
 		// (verify.RunSpec has no Agent field — the contract is the prompt).
-		o.SettingSources = swarmerySettingSources
+		o.SettingSources, o.NoConnectors = swarmerySettingSources, true
 		o.Site, o.PermEnv = claudeflags.SiteReadOnly, "SWARMERY_VERIFY_PERMISSION_MODE"
 		o.DenyArgs = verify.ToolDenyArgs(verify.DaemonDenyPatterns(0))
 		o.AllowedTools = []string{"Read", "Grep", "Glob"}

@@ -299,6 +299,7 @@ func (r ClaudeRunner) Run(ctx context.Context, spec RunSpec) (*Run, error) {
 		// stack) — headless runs don't need them; project plugins and OAuth are
 		// unaffected.
 		SettingSources: "project,local",
+		ExtraEnv:       runcore.NoConnectorsEnv(),
 		// The resolution comes from the SPEC, not from Cwd: Cwd is the task's
 		// worktree. The service resolves the project path once per run.
 		Resolution:   spec.Resolution,

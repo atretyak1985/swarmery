@@ -12,6 +12,7 @@ import (
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runsettings"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/spawncount"
 )
@@ -86,8 +87,10 @@ func resumeArgs(sessionUUID, text string, o resumeOrigin) []string {
 // daemon worktree cwd from its source checkout (claudeacct/worktreesrc.go), so
 // a worktree never composes an estate-less file. It is returned for the env as
 // well, so D5's git probe runs once per resume.
-func resumeSettings(cwd string, o resumeOrigin) (claudeacct.Resolution, resumeOrigin) {
+func resumeSettings(cwd, account string, o resumeOrigin) (claudeacct.Resolution, resumeOrigin) {
 	res := claudeacct.Resolve(cwd)
+	// Before Compose replaces the lent file, and on the session's own account.
+	o = o.withSettingSources(res.WithAccount(account), cwd)
 	o.SettingsFile = runsettings.Compose("resume", res, runsettings.Inputs{Fallback: o.SettingsFile})
 	return res, o
 }
@@ -170,7 +173,7 @@ func runSessionMessage(ctx context.Context, cancel context.CancelFunc, id int64,
 	}()
 	publishSessionUpdated(id) // resumeInFlight is now true → composer shows Stop
 
-	res, o := resumeSettings(cwd, o)
+	res, o := resumeSettings(cwd, account, o)
 	cmd := spawncount.CommandContext(ctx, "api.resume-claude", bin, resumeArgs(sessionUUID, text, o)...)
 	cmd.Dir = cwd
 	// The two axes come from two different places, and this is the one seam
@@ -196,6 +199,9 @@ func runSessionMessage(ctx context.Context, cancel context.CancelFunc, id int64,
 	// unlocks that account's credentials by being resumed. The estate still
 	// comes from the cwd, admitted by its own store's roots.
 	cmd.Env = claudeacct.SpawnEnvResolved(os.Environ(), res.WithAccount(account))
+	if o.NoConnectors {
+		cmd.Env = append(cmd.Env, runcore.NoConnectorsEnv()...)
+	}
 	// Own process group: a daemon restart (make install / launchd job stop)
 	// SIGKILLs the daemon's process group — without this, every in-flight
 	// dashboard-driven session dies mid-turn. Detached children survive as

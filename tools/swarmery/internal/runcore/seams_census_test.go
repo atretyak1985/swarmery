@@ -40,12 +40,17 @@ package runcore
 // words" retelling, a stdout-only twin of handoff/runner.go. Set A went
 // 11 -> 12, so A ∪ B went 14 -> 15.
 //
+// 2026-12-22: phaserun, planrun and planning joined set B (issue #794). They
+// set the field to runsettings.Sources, which is "" — all tiers — when the user
+// tier holds something the run depends on. Set B went 3 -> 6.
+//
 // It pins TWO sets, not one, because "files containing the flag" is measurably
 // the wrong census — it counts fifteen files, three of which are not seams:
 //
 //	A  files carrying the flag as a Go STRING LITERAL, outside internal/runcore
 //	   (where Args emits it from Spec.SettingSources): the nine raw-argv runners.
-//	B  files assigning Spec.SettingSources: dispatch, verify and resume-origin.
+//	B  files assigning Spec.SettingSources: dispatch, verify, resume-origin,
+//	   phaserun, planrun and planning.
 //
 // A ∪ B is G7's twelve. A third assertion pins every file that MENTIONS the flag
 // at all — A, B, and the three that only document or emit it — so a new seam
@@ -96,6 +101,9 @@ var censusRawArgv = []string{
 var censusSpecField = []string{
 	"internal/api/resume_origin.go",
 	"internal/dispatch/runner.go",
+	"internal/phaserun/runner.go",
+	"internal/planning/runner.go",
+	"internal/planrun/runner.go",
 	"internal/verify/runner.go",
 }
 
@@ -161,8 +169,8 @@ func TestSettingSourceSeamCensus(t *testing.T) {
 	all = append(all, censusMentionOnly...)
 	censusAssert(t, "of files mentioning "+censusFlag+" at all", mentions, all)
 
-	if n := len(censusRawArgv) + len(censusSpecField); n != 16 {
-		t.Fatalf("G7 is sixteen seams (twelve, plus replyextract, the triage judge, plainsum and the proposal-probe judge); the census lists %d", n)
+	if n := len(censusRawArgv) + len(censusSpecField); n != 19 {
+		t.Fatalf("G7 is nineteen seams (twelve, plus replyextract, the triage judge, plainsum, the proposal-probe judge, phaserun, planrun and planning); the census lists %d", n)
 	}
 }
 

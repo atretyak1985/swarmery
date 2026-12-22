@@ -29,6 +29,17 @@ Two things ship from this repository on separate clocks:
   plane or the desktop app releases it; pushing a tag still works.
   `scripts/release.sh app|daemon` does the whole release in one command.
 
+### Changed
+
+- **Phase, plan and planning runs start with less context.** They no longer load
+  your personal plugins and skills from `~/.claude/settings.json`, nor your
+  claude.ai connectors (mail, chat, documents); verification runs drop the
+  connectors too. The first prompt of a run measured 44,429 tokens instead of
+  62,758. The personal settings stay when a run depends on them: an API key
+  helper, `env`, deny rules, `PreToolUse` hooks, `core` or `guard-pack` enabled
+  only there, options of those two, or a plan handed to an agent you picked. Set
+  `ENABLE_CLAUDEAI_MCP_SERVERS=true` for the daemon to keep the connectors.
+
 ### Fixed
 
 - **Costs of the newer models.** The pricing table now has Opus 5.6, Sonnet 5.5
