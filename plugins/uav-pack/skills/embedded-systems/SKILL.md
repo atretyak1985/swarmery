@@ -111,21 +111,21 @@ fails twice for the same reason, stop and escalate with the logs rather than ite
 
    **Checkpoint:** `mypy` passes, and the module can be imported without hardware attached.
 
-# Self-check
+# What the result must satisfy
 
-<self-check>
-- [ ] All Python code has type hints on parameters and return types
-- [ ] `logger` is explicitly created via `logging.getLogger(__name__)`, not used as an undefined name
-- [ ] `serial` module is imported before referencing `serial.EIGHTBITS`, `serial.SerialException`, etc. -- `serial_asyncio` does NOT bring these into scope
-- [ ] Every `except` block catches a specific exception, not bare `Exception`
-- [ ] Every streaming loop has an exit condition (e.g., `stop_event.is_set()`)
-- [ ] Hardware resources are released in `finally` blocks
-- [ ] `MOCK_MODE` support is present for CI compatibility -- the check reads `os.environ`, never hardcoded
-- [ ] No hardcoded paths like `/home/pi/` -- use environment variables or systemd specifiers
-- [ ] `mypy` would pass on the generated code
-- [ ] Systemd service templates use `MOCK_MODE=${MOCK_MODE:-false}`, not a hardcoded literal
-- [ ] Before/after diff was shown for every Edit applied to existing files
-</self-check>
+<result-requirements>
+- All Python code has type hints on parameters and return types
+- `logger` is explicitly created via `logging.getLogger(__name__)`, not used as an undefined name
+- `serial` module is imported before referencing `serial.EIGHTBITS`, `serial.SerialException`, etc. -- `serial_asyncio` does NOT bring these into scope
+- Every `except` block catches a specific exception, not bare `Exception`
+- Every streaming loop has an exit condition (e.g., `stop_event.is_set()`)
+- Hardware resources are released in `finally` blocks
+- `MOCK_MODE` support is present for CI compatibility -- the check reads `os.environ`, never hardcoded
+- No hardcoded paths like `/home/pi/` -- use environment variables or systemd specifiers
+- `mypy` would pass on the generated code
+- Systemd service templates use `MOCK_MODE=${MOCK_MODE:-false}`, not a hardcoded literal
+- Before/after diff was shown for every Edit applied to existing files
+</result-requirements>
 
 # Common mistakes
 

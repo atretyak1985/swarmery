@@ -128,18 +128,17 @@ The boundary: in Wave A, CI directly mutates the cluster. In Wave B, CI only mut
 - Use the staging alias (`project.json → cloud.envAlias`) in CI/CD, promotion, and operational documentation
 - Terraform or infrastructure paths may still refer to the same environment as `dev` -- explicitly note this when encountered, do not create separate environment records for the two names
 
-# Self-check before returning (anti-hallucination, confidence labels, format match)
+# What the result must satisfy
 
-- [ ] All digest values in `<versions-repo>` are immutable SHA256 digests, not mutable tags (`:latest`, `:main`)
-- [ ] Promotion only occurs after verification passes (never before)
-- [ ] `helm diff` or `--dry-run` was executed before controller reconciliation
-- [ ] `previous` digest preserved alongside `current` for rollback
-- [ ] No direct `kubectl apply` or `helm upgrade` commands in the flow after GitOps adoption (all changes go through Git)
-- [ ] The staging alias and any legacy `dev` naming are not documented as separate environments
-- [ ] No hardcoded cluster context, namespace, or endpoint in desired-state files
-- [ ] User confirmation was obtained before any Edit to `<versions-repo>` for promote or rollback actions
-- [ ] Output matches the promotion report template
-- [ ] Confidence label attached -- label LOW when controller reconciliation status cannot be verified from available data
+- All digest values in `<versions-repo>` are immutable SHA256 digests, not mutable tags (`:latest`, `:main`)
+- Promotion only occurs after verification passes (never before)
+- `helm diff` or `--dry-run` was executed before controller reconciliation
+- `previous` digest preserved alongside `current` for rollback
+- No direct `kubectl apply` or `helm upgrade` commands in the flow after GitOps adoption (all changes go through Git)
+- The staging alias and any legacy `dev` naming are not documented as separate environments
+- No hardcoded cluster context, namespace, or endpoint in desired-state files
+- User confirmation was obtained before any Edit to `<versions-repo>` for promote or rollback actions
+- Confidence label attached -- label LOW when controller reconciliation status cannot be verified from available data
 
 # Common mistakes to avoid (DO NOT patterns)
 

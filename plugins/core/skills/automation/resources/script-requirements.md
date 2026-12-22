@@ -58,20 +58,20 @@
    **Checkpoint:** Dry-run completes without errors and shows what would happen.
 
 8. **Final acceptance check** — Script is parameterized, has safety gates, has rollback, and dry-run passes.
-   **Checkpoint:** All self-check items pass.
+   **Checkpoint:** The result requirements hold.
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Zero hardcoded namespaces — all namespace values come from parameters or environment variables
-- [ ] Zero hardcoded deployment names — all deployment names come from parameters
-- [ ] Every destructive command has a preceding `--dry-run=client` step or equivalent
-- [ ] Script accepts a `--dry-run` flag that prevents all destructive operations
-- [ ] Chaos experiments check `ALLOW_CHAOS=true` environment variable before executing
-- [ ] Chaos experiments reject production namespaces (any namespace containing "prod")
-- [ ] Script uses `set -euo pipefail` or equivalent error handling
-- [ ] Every operation is logged with a timestamp
-- [ ] Rollback procedure is documented or scripted for every destructive step
-- [ ] Script is saved to `devops/scripts/` using the Write tool
+- Zero hardcoded namespaces — all namespace values come from parameters or environment variables
+- Zero hardcoded deployment names — all deployment names come from parameters
+- Every destructive command has a preceding `--dry-run=client` step or equivalent
+- Script accepts a `--dry-run` flag that prevents all destructive operations
+- Chaos experiments check `ALLOW_CHAOS=true` environment variable before executing
+- Chaos experiments reject production namespaces (any namespace containing "prod")
+- Script uses `set -euo pipefail` or equivalent error handling
+- Every operation is logged with a timestamp
+- Rollback procedure is documented or scripted for every destructive step
+- Script is saved to `devops/scripts/` using the Write tool
 
 ## Common mistakes to avoid
 

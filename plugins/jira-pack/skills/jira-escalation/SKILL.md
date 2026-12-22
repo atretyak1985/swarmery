@@ -165,23 +165,23 @@ out of the run") has to hold for this skill too:
   rather than executing, matching `jira-delivery`'s own dry-run treatment of
   git operations.
 
-# Self-check before returning
+# What the result must satisfy
 
-- [ ] Exactly one of the five triggers is cited as the reason for escalating
-- [ ] The plan's scale (compact vs multi-phase) is justified against the
+- Exactly one of the five triggers is cited as the reason for escalating
+- The plan's scale (compact vs multi-phase) is justified against the
       ticket's scope in the brief handed to the `planner` skill, not
       defaulted blindly
-- [ ] The plan was written under `specs/NNN-<slug>/` of the plans repository —
+- The plan was written under `specs/NNN-<slug>/` of the plans repository —
       never under `docs/`, a repo root, or the frozen `working/` tree
-- [ ] The Jira comment contains the plan's **full text** — no bare plan
+- The Jira comment contains the plan's **full text** — no bare plan
       path or link substituted for it
-- [ ] Plans over ~15,000 characters used the capped form (full phase
+- Plans over ~15,000 characters used the capped form (full phase
       structure + one full sample phase + plan id), not a raw
       dump or a silent truncation
-- [ ] The ticket's status was not changed
-- [ ] If a branch/worktree existed (the `jira-delivery` path), both were
+- The ticket's status was not changed
+- If a branch/worktree existed (the `jira-delivery` path), both were
       removed together
-- [ ] The board card landed at `in_review` with the specific stop reason in
+- The board card landed at `in_review` with the specific stop reason in
       its `prompt`
 
 # Common mistakes to avoid

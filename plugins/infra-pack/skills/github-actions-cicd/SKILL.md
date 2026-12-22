@@ -283,19 +283,19 @@ Stability is defined as: the `PRIMARY` deployment has `runningCount == desiredCo
 
 **Checkpoint:** Lint clean; verification evidence captured; ready to return.
 
-# Self-check
+# What the result must satisfy
 
-- [ ] Editing a member of the standardized set, not duplicating an existing concern into a new file.
-- [ ] `ci.yml` has all six jobs; `summary` `needs:` all five and `exit 1`s on any failure.
-- [ ] Every `setup-node@v4` uses `node-version: ${{ env.NODE_VERSION }}` (20) and `cache: 'npm'`; install is `npm ci`.
-- [ ] `test` job has `mongo:6.0` + `redis:7-alpine` with healthchecks; `--maxWorkers=1`; coverage uploaded `if: always()`.
-- [ ] `deploy-prod.yml` has `permissions: id-token: write`; the `workflow_run` job guards on `conclusion == 'success'`.
-- [ ] Checkout in deploy pins `github.event.workflow_run.head_sha || github.sha`.
-- [ ] Image pushed with both `${GITHUB_SHA}` and `latest`; registry/repo from `secrets.*`, not literals.
-- [ ] Deploy uses `aws ecs update-service --force-new-deployment` + the 80×15s custom stability poll; DRAINING ignored.
-- [ ] All five deploy secrets referenced: `AWS_ROLE_ARN`, `AWS_REGION`, `ECR_REPOSITORY`, `ECS_CLUSTER`, `ECS_SERVICE`.
-- [ ] `concurrency` set with `cancel-in-progress` (per-ref for CI, per-repo group for deploy).
-- [ ] No secret value hardcoded; only test-only literals inline in the `test` job.
+- Editing a member of the standardized set, not duplicating an existing concern into a new file.
+- `ci.yml` has all six jobs; `summary` `needs:` all five and `exit 1`s on any failure.
+- Every `setup-node@v4` uses `node-version: ${{ env.NODE_VERSION }}` (20) and `cache: 'npm'`; install is `npm ci`.
+- `test` job has `mongo:6.0` + `redis:7-alpine` with healthchecks; `--maxWorkers=1`; coverage uploaded `if: always()`.
+- `deploy-prod.yml` has `permissions: id-token: write`; the `workflow_run` job guards on `conclusion == 'success'`.
+- Checkout in deploy pins `github.event.workflow_run.head_sha || github.sha`.
+- Image pushed with both `${GITHUB_SHA}` and `latest`; registry/repo from `secrets.*`, not literals.
+- Deploy uses `aws ecs update-service --force-new-deployment` + the 80×15s custom stability poll; DRAINING ignored.
+- All five deploy secrets referenced: `AWS_ROLE_ARN`, `AWS_REGION`, `ECR_REPOSITORY`, `ECS_CLUSTER`, `ECS_SERVICE`.
+- `concurrency` set with `cancel-in-progress` (per-ref for CI, per-repo group for deploy).
+- No secret value hardcoded; only test-only literals inline in the `test` job.
 
 # Common mistakes
 

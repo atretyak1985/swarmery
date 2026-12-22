@@ -59,15 +59,15 @@
 7. **Verify** -- Confirm type, scope, subject, body, and footer all follow the rules in `format-reference.md`.
    **Checkpoint:** All rules pass.
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Type correctly reflects the nature of the change (feat = new capability, fix = bug fix, refactor = no behavior change)
-- [ ] Scope matches the project's current scope list (no deprecated scopes)
-- [ ] Subject is imperative mood, lowercase, no period, under 72 characters
-- [ ] Subject describes the user-visible change, not just the file name
-- [ ] Body bullets (if present) each start with `-` and describe a specific change
-- [ ] `BREAKING CHANGE:` footer present if the change breaks existing behavior
-- [ ] No secret files staged (`.env`, `*.populated.yaml`, `credentials.json`, key/pem files)
+- Type correctly reflects the nature of the change (feat = new capability, fix = bug fix, refactor = no behavior change)
+- Scope matches the project's current scope list (no deprecated scopes)
+- Subject is imperative mood, lowercase, no period, under 72 characters
+- Subject describes the user-visible change, not just the file name
+- Body bullets (if present) each start with `-` and describe a specific change
+- `BREAKING CHANGE:` footer present if the change breaks existing behavior
+- No secret files staged (`.env`, `*.populated.yaml`, `credentials.json`, key/pem files)
 
 ## What to surface to the user
 

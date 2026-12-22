@@ -101,16 +101,16 @@ summary within the project's compression conventions.
 | Deployment | `C4Deployment` | — | Per-environment infra topology |
 | Code (L4) | — (IDE/ERD) | — | Almost never |
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Chosen levels are the *minimum* that carries the argument (L1+L2 always; L3 only per touched container; Dynamic only if the flow is non-obvious).
-- [ ] Every box maps to a real system/container from the project's inventory (`.claude/project.json`, `CLAUDE.md`) — no invented boxes or protocols.
-- [ ] Every element is typed + described; every container/component has a technology; every relationship is directed, labelled, and protocol-labelled for inter-container wires.
-- [ ] Every view is under the step-4 complexity gate (~10 elements / ~12 relationships / ~10 dynamic steps) or was split / rewritten as a styled `flowchart`.
-- [ ] Each `.mmd` passes the `notation-and-review-checklist.md` review checklist, renders without console errors, **and its screenshot passed visual review** (no crossing lines, no overlapping labels).
-- [ ] Narrative doc <= 200 lines and references every diagram; cross-tier section cites the project's contract doc where one exists.
-- [ ] Do-not-touch overlaps flagged with required reviews; decisions captured in linked ADR(s).
-- [ ] Artifacts inside the task dir; `SUMMARY.md` written; promotion (if any) is durable + cross-team (contract touch = ASK).
+- Chosen levels are the *minimum* that carries the argument (L1+L2 always; L3 only per touched container; Dynamic only if the flow is non-obvious).
+- Every box maps to a real system/container from the project's inventory (`.claude/project.json`, `CLAUDE.md`) — no invented boxes or protocols.
+- Every element is typed + described; every container/component has a technology; every relationship is directed, labelled, and protocol-labelled for inter-container wires.
+- Every view is under the step-4 complexity gate (~10 elements / ~12 relationships / ~10 dynamic steps) or was split / rewritten as a styled `flowchart`.
+- Each `.mmd` passes the `notation-and-review-checklist.md` review checklist, renders without console errors, **and its screenshot passed visual review** (no crossing lines, no overlapping labels).
+- Narrative doc <= 200 lines and references every diagram; cross-tier section cites the project's contract doc where one exists.
+- Do-not-touch overlaps flagged with required reviews; decisions captured in linked ADR(s).
+- Artifacts inside the task dir; `SUMMARY.md` written; promotion (if any) is durable + cross-team (contract touch = ASK).
 
 ## Common mistakes to avoid
 

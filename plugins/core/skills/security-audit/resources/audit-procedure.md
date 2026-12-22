@@ -133,17 +133,16 @@ Assemble findings into the output template. Sort findings by severity (Critical 
 
 Checkpoint: Report complete with all sections populated.
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] `resources/owasp-checklist.md` was loaded and every item was checked
-- [ ] Every finding has a file:line citation
-- [ ] Every finding has a severity classification (Critical/High/Medium/Low)
-- [ ] Every finding maps to an OWASP category (A01-A10)
-- [ ] The report lists which files/modules were checked and which were skipped
-- [ ] No secrets found during the audit are printed in plain text in the report -- redact with `***`
-- [ ] False positives are excluded or marked with LOW confidence
-- [ ] Action plan items are ordered by severity then effort
-- [ ] Report stays within the length budget
+- `resources/owasp-checklist.md` was loaded and every item was checked
+- Every finding has a file:line citation
+- Every finding has a severity classification (Critical/High/Medium/Low)
+- Every finding maps to an OWASP category (A01-A10)
+- The report lists which files/modules were checked and which were skipped
+- No secrets found during the audit are printed in plain text in the report -- redact with `***`
+- False positives are excluded or marked with LOW confidence
+- Action plan items are ordered by severity then effort
 
 ## Common mistakes to avoid
 

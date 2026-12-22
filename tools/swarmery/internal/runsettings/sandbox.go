@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
@@ -97,6 +99,14 @@ func WithSandbox(settingsFile string, sb Sandbox) (string, error) {
 	}
 	permissions["blockWritesOutsideWorkingDirectories"] = true
 	out["permissions"] = permissions
+	allowWrite := append([]string{}, sb.AllowWrite...)
+	if runtime.GOOS == "darwin" {
+		// Claude Code gives a command its own $TMPDIR; Apple's git and compiler
+		// wrappers still write a cache to the user's temp folder and fail without it.
+		if tmp, err := filepath.EvalSymlinks(os.TempDir()); err == nil {
+			allowWrite = append(allowWrite, tmp)
+		}
+	}
 	out["sandbox"] = map[string]any{
 		"enabled":                      true,
 		"failIfUnavailable":            true,
@@ -108,7 +118,7 @@ func WithSandbox(settingsFile string, sb Sandbox) (string, error) {
 			"allowLocalBinding": sb.AllowLocalBinding,
 		},
 		"filesystem": map[string]any{
-			"allowWrite": append([]string{}, sb.AllowWrite...),
+			"allowWrite": allowWrite,
 		},
 	}
 	b, err := json.MarshalIndent(out, "", "  ")

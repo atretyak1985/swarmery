@@ -25,7 +25,7 @@ Plan and sequence changes that span multiple repositories (or multiple monorepo 
 # Resources
 
 - Read `resources/phase-model-and-procedure.md` when building the plan — repo-shape detection, when (not) to use, inputs/outputs, the output template, and the six-step procedure with MR and CI-probe boilerplate.
-- Read `resources/checks-and-examples.md` before returning — self-check, common mistakes, escalation triggers, worked scenarios, failure modes, related skills.
+- Read `resources/checks-and-examples.md` before returning — result requirements, common mistakes, escalation triggers, worked scenarios, failure modes, related skills.
 
 # How to use
 

@@ -37,7 +37,7 @@ and `npm run typecheck` passes.
 # Resources
 
 - Read `resources/refactor-procedure.md` before editing: the 7-step procedure,
-  the route-handler boundary rule, the self-check, common mistakes, escalation
+  the route-handler boundary rule, the result requirements, common mistakes, escalation
   triggers, two worked examples, and the failure-mode table.
 
 # How to use

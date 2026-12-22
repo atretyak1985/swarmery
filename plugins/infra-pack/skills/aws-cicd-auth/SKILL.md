@@ -206,16 +206,16 @@ Expect an `Arn` of the form `arn:aws:sts::<ACCOUNT_ID>:assumed-role/api-deploy-r
 
 **Checkpoint:** `get-caller-identity` returns the expected assumed-role ARN. ECR push and `ecs update-service` succeed end-to-end.
 
-# Self-check
+# What the result must satisfy
 
-- [ ] Job grants `id-token: write` (and `contents: read` for checkout).
-- [ ] No `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` anywhere — auth is OIDC-only.
-- [ ] `configure-aws-credentials@v4` and `amazon-ecr-login@v2` are version-pinned.
-- [ ] Trust policy `aud` = `sts.amazonaws.com`; `sub` names exact `repo:OWNER/REPO` + a specific ref/environment (no cross-repo or all-branch wildcard).
-- [ ] Permission policy is least-privilege: ECR push actions + `ecs:UpdateService`/`ecs:DescribeServices` only; `ecr:GetAuthorizationToken` the sole `Resource:"*"`.
-- [ ] No managed Admin/FullAccess policy attached to the CI role.
-- [ ] `AWS_REGION` secret matches the region embedded in the ECR + ECS ARNs.
-- [ ] `aws sts get-caller-identity` confirms the assumed-role ARN.
+- Job grants `id-token: write` (and `contents: read` for checkout).
+- No `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` anywhere — auth is OIDC-only.
+- `configure-aws-credentials@v4` and `amazon-ecr-login@v2` are version-pinned.
+- Trust policy `aud` = `sts.amazonaws.com`; `sub` names exact `repo:OWNER/REPO` + a specific ref/environment (no cross-repo or all-branch wildcard).
+- Permission policy is least-privilege: ECR push actions + `ecs:UpdateService`/`ecs:DescribeServices` only; `ecr:GetAuthorizationToken` the sole `Resource:"*"`.
+- No managed Admin/FullAccess policy attached to the CI role.
+- `AWS_REGION` secret matches the region embedded in the ECR + ECS ARNs.
+- `aws sts get-caller-identity` confirms the assumed-role ARN.
 
 # Common mistakes
 

@@ -101,16 +101,15 @@ Files loaded: {N} / Files to edit: {M} (ratio: {N}:{M})
 Confidence: {HIGH|MEDIUM|LOW} -- {rationale}
 ```
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] `codebase-retrieval` ran before any full-file read.
-- [ ] No file loaded whole when one function was enough (offset/limit used).
-- [ ] Files loaded ≤ 3× files actually edited.
-- [ ] `/clear` suggested at every repo switch.
-- [ ] Window usage stayed under 50% of the model's limit throughout.
-- [ ] The plan follows the template — not free-form reasoning.
-- [ ] The confidence gate was applied after discovery.
-- [ ] At ≥40%, every isolatable read was delegated to a leaf at depth-1.
+- `codebase-retrieval` ran before any full-file read.
+- No file loaded whole when one function was enough (offset/limit used).
+- Files loaded ≤ 3× files actually edited.
+- `/clear` suggested at every repo switch.
+- Window usage stayed under 50% of the model's limit throughout.
+- The plan follows the template — not free-form reasoning.
+- At ≥40%, every isolatable read was delegated to a leaf at depth-1.
 
 ## Common mistakes to avoid
 

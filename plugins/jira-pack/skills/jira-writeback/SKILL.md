@@ -187,23 +187,23 @@ Any example this skill's own report prints uses only `<jira-base-url>`-style
 hosts, `<KEY>`, and `<PROJECT-KEY>` — `scripts/scan-flavor.sh` must stay
 `✓ clean` for `plugins/**`.
 
-# Self-check before returning
+# What the result must satisfy
 
-- [ ] `getTransitionsForJiraIssue` ran before the comment body was finalized,
+- `getTransitionsForJiraIssue` ran before the comment body was finalized,
       whenever a transition might be attempted
-- [ ] The rendered comment ends with the hidden marker as its literal last
+- The rendered comment ends with the hidden marker as its literal last
       line, carrying both `verdict=` and `class=`
-- [ ] The template was selected by verdict **and** class — `needs-fix` on a
+- The template was selected by verdict **and** class — `needs-fix` on a
       `change` ticket rendered `comment-change-summary.md`, never the
       root-cause-shaped `comment-fix-summary.md`
-- [ ] No `cannot-reproduce` comment was rendered for a `class: change` ticket
-- [ ] The idempotency check read the verdict off the most recent marker's
+- No `cannot-reproduce` comment was rendered for a `class: change` ticket
+- The idempotency check read the verdict off the most recent marker's
       `verdict` field — never skipped on marker presence alone, and never
       guessed the prior verdict from the comment's rendered prose
-- [ ] `addCommentToJiraIssue` was called (or explicitly skipped, with a
+- `addCommentToJiraIssue` was called (or explicitly skipped, with a
       recorded reason) before any `transitionJiraIssue` call in the same run
-- [ ] `needs-info` calls never resulted in a `transitionJiraIssue` call
-- [ ] Dry-run made zero calls to `addCommentToJiraIssue`/`transitionJiraIssue`
+- `needs-info` calls never resulted in a `transitionJiraIssue` call
+- Dry-run made zero calls to `addCommentToJiraIssue`/`transitionJiraIssue`
 
 # Common mistakes to avoid
 

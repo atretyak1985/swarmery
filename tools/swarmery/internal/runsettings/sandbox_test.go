@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -60,6 +61,10 @@ func TestWithSandboxKeepsTheRestOfTheFile(t *testing.T) {
 			"network":{"strictAllowlist":true,"allowedDomains":["proxy.golang.org"],"allowLocalBinding":true},
 			"filesystem":{"allowWrite":["~/c"]}}}`), &want); err != nil {
 		t.Fatal(err)
+	}
+	if runtime.GOOS == "darwin" { // the user's temp folder is added there
+		fs := got["sandbox"].(map[string]any)["filesystem"].(map[string]any)
+		fs["allowWrite"] = fs["allowWrite"].([]any)[:1]
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %s", b)

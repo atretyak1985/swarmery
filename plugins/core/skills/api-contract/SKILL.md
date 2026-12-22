@@ -26,7 +26,7 @@ Detects field-name, type, and nullable/optional mismatches across the layers def
 
 # Resources
 
-- Read `resources/verification-procedure.md` when running a check — the 7-step procedure, output template, severity criteria, self-check, escalation, and failure modes.
+- Read `resources/verification-procedure.md` when running a check — the 7-step procedure, output template, severity criteria, result requirements, escalation, and failure modes.
 - Read `resources/worked-example-device.md` when you need a full end-to-end example with real code across all four layers.
 
 # How to use

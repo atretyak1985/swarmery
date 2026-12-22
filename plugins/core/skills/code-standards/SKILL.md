@@ -34,7 +34,7 @@ build-once/deploy-anywhere rules.
 # Resources
 
 - Read `resources/review-procedure.md` before reviewing: the 8-step procedure,
-  severity criteria, output template, self-check, escalation triggers, failure
+  severity criteria, output template, result requirements, escalation triggers, failure
   modes, and a worked example.
 - Read `resources/checklists.md` for the rule set matching `repo_type` — web app,
   device/edge, service config, and the 12-factor build rules.

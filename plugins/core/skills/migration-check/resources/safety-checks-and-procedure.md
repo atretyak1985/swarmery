@@ -63,14 +63,14 @@ Examples use Flyway-style migrations and Drizzle ORM -- adapt to the project's a
 - [ ] **Ordering**: Version numbers are sequential with no duplicate or conflicting versions across branches
 - [ ] **Indexes**: Columns used in frequent queries (per ORM query usage in the main app) have indexes -- flag missing indexes as a recommendation
 
-## Self-check
+## What the result must satisfy
 
-- [ ] I discovered migration files from disk (`ls`), not from a hardcoded table
-- [ ] I read the actual ORM schema file, not assumed its contents
-- [ ] The report uses "Zod/DTO" column, NOT "Java Entity" (unless the project has Java services)
-- [ ] I used the full path `apps/<mainApp>/src/lib/db/schema.ts` for the ORM schema
-- [ ] I flagged any migration that modifies an already-applied migration file
-- [ ] I checked for `CONCURRENTLY` on index creation for tables with existing data
+- I discovered migration files from disk (`ls`), not from a hardcoded table
+- I read the actual ORM schema file, not assumed its contents
+- The report uses "Zod/DTO" column, NOT "Java Entity" (unless the project has Java services)
+- I used the full path `apps/<mainApp>/src/lib/db/schema.ts` for the ORM schema
+- I flagged any migration that modifies an already-applied migration file
+- I checked for `CONCURRENTLY` on index creation for tables with existing data
 
 ## Common mistakes
 

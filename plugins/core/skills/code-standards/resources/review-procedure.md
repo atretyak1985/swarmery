@@ -71,17 +71,17 @@ summarize Medium and Low as counts.
 STANDARDS-VIOLATIONS: {count} | CRITICAL: {n} | HIGH: {n} | MEDIUM: {n} | LOW: {n}
 ```
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Every violation cites `file:line`.
-- [ ] Every violation carries a severity from the criteria above.
-- [ ] Critical and High findings include before/after code.
-- [ ] Findings below 80% confidence are marked `[LOW-CONFIDENCE]`.
-- [ ] The `NEXT_PUBLIC_*` rule is applied consistently — allowed in source,
+- Every violation cites `file:line`.
+- Every violation carries a severity from the criteria above.
+- Critical and High findings include before/after code.
+- Findings below 80% confidence are marked `[LOW-CONFIDENCE]`.
+- The `NEXT_PUBLIC_*` rule is applied consistently — allowed in source,
       prohibited as a `--build-arg`.
-- [ ] Generated files, vendored code, and `node_modules` are excluded.
-- [ ] No placeholder text; the `STANDARDS-VIOLATIONS:` trailer is populated.
-- [ ] No function-length or complexity findings — those belong to `code-quality`.
+- Generated files, vendored code, and `node_modules` are excluded.
+- No placeholder text; the `STANDARDS-VIOLATIONS:` trailer is populated.
+- No function-length or complexity findings — those belong to `code-quality`.
 
 ## Common mistakes to avoid
 

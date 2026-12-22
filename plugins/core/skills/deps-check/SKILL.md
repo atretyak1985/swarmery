@@ -27,7 +27,7 @@ Audit dependency versions across the project's repositories (`.claude/project.js
 
 # Resources
 
-- Read `resources/scan-procedure.md` when running an audit — the procedure with scan commands, self-check, mistakes, escalation, failure modes.
+- Read `resources/scan-procedure.md` when running an audit — the procedure with scan commands, result requirements, mistakes, escalation, failure modes.
 - Read `resources/output-template.md` when compiling results — the report template and a complete worked-example audit.
 
 # How to use

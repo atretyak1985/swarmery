@@ -25,7 +25,7 @@ Generate conventional commit messages for staged changes: a `<type>(<scope>): <s
 
 # Resources
 
-- Read `resources/procedure.md` when generating a message — the step-by-step procedure, inputs/outputs, security gate, self-check, and escalation rules.
+- Read `resources/procedure.md` when generating a message — the step-by-step procedure, inputs/outputs, security gate, result requirements, and escalation rules.
 - Read `resources/format-reference.md` when picking type or scope — type/scope tables, subject rules, multi-scope handling, examples, failure modes.
 - Read `examples/commit-examples.md` for additional worked examples (it may contain deprecated legacy scopes such as `be`/`fe`/`helm` — always use current `commitScopes`).
 

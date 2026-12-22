@@ -76,15 +76,15 @@ Naming rules: camelCase for keys; group by section/feature as top-level namespac
 (`pricing.plan1.price` not `p1p`); suffix with context (`submitButton`, `errorMessage`,
 `placeholder`); keep consistent across languages.
 
-# Self-check
+# What the result must satisfy
 
-- [ ] All user-facing strings use `t()` — no hardcoded text
-- [ ] en.ts and uk.ts have identical key structures
-- [ ] No unused translation keys remain
-- [ ] Interpolation variables match between languages
-- [ ] Keys follow naming conventions
-- [ ] `<html lang>` syncs on language change
-- [ ] Language switcher works correctly
+- All user-facing strings use `t()` — no hardcoded text
+- en.ts and uk.ts have identical key structures
+- No unused translation keys remain
+- Interpolation variables match between languages
+- Keys follow naming conventions
+- `<html lang>` syncs on language change
+- Language switcher works correctly
 
 # Related skills
 

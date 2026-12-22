@@ -25,7 +25,7 @@ Instrument the project's services with structured logging and OpenTelemetry dist
 # Resources
 
 - Read `resources/logging-and-tracing-patterns.md` when instrumenting — the log format, Python/TypeScript logger wrappers, OTel span code, context propagation, the five-step correlation path, inputs/outputs and length budgets.
-- Read `resources/checks-and-failure-modes.md` before returning or when something misbehaves — self-check list, common mistakes, escalation triggers, worked examples, failure modes, related skills.
+- Read `resources/checks-and-failure-modes.md` before returning or when something misbehaves — result requirements, common mistakes, escalation triggers, worked examples, failure modes, related skills.
 
 # How to use
 

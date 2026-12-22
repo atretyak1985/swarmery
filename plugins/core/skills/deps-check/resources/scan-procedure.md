@@ -61,15 +61,14 @@
 
    Checkpoint: Top 3 recommendations prioritized by severity and fix availability.
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Every repo in the input list was scanned or its scan failure was reported
-- [ ] `helm repo update` side effect was explicitly noted (it modifies the local chart repo cache)
-- [ ] No `npm audit fix`, `npm update`, or `pip install --upgrade` was executed (this skill is read-only)
-- [ ] Vulnerability severity is reported using the registry's severity level, not a custom scale
-- [ ] Cross-repo version mismatches section is populated (even if empty with "None found")
-- [ ] Scan failures (command not found, no network, missing lockfile) are listed in the report header
-- [ ] Report stays within the 200-line length budget
+- Every repo in the input list was scanned or its scan failure was reported
+- `helm repo update` side effect was explicitly noted (it modifies the local chart repo cache)
+- No `npm audit fix`, `npm update`, or `pip install --upgrade` was executed (this skill is read-only)
+- Vulnerability severity is reported using the registry's severity level, not a custom scale
+- Cross-repo version mismatches section is populated (even if empty with "None found")
+- Scan failures (command not found, no network, missing lockfile) are listed in the report header
 
 ## Common mistakes to avoid
 

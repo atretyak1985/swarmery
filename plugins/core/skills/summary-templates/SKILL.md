@@ -27,7 +27,7 @@ Provide standardized templates for structured summaries of technical work across
 # Resources
 
 - Read `resources/template-structures.md` when selecting or filling a template: the four structures, `.claude/templates/` references and fallback rule, HTML mapping, domain-terminology guidance, worked examples.
-- Read `resources/authoring-procedure.md` when producing the summary: the 6-step procedure with checkpoints, self-check, mistakes, escalation, failure modes.
+- Read `resources/authoring-procedure.md` when producing the summary: the 6-step procedure with checkpoints, result requirements, mistakes, escalation, failure modes.
 
 # How to use
 

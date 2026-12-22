@@ -56,19 +56,19 @@ Count the output lines. If the output exceeds the length budget (200 lines markd
 
 Checkpoint: Output within length budget.
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Correct template selected for the work type (with reasoning documented in Step 1)
-- [ ] All sections filled out or marked N/A
-- [ ] Metrics are quantified with numbers, not vague descriptions
-- [ ] "How to Use" section exists with role-specific instructions
-- [ ] Next steps are actionable with owners assigned
-- [ ] Known issues documented (or explicitly stated as none)
-- [ ] No metrics were fabricated -- all numbers come from actual data
-- [ ] No sensitive data (credentials, PII) included
-- [ ] Date is current
-- [ ] Template file existence was verified before loading (if using external template files)
-- [ ] Output stays within length budget (200 lines markdown / 300 lines HTML)
+- Correct template selected for the work type (with reasoning documented in Step 1)
+- All sections filled out or marked N/A
+- Metrics are quantified with numbers, not vague descriptions
+- "How to Use" section exists with role-specific instructions
+- Next steps are actionable with owners assigned
+- Known issues documented (or explicitly stated as none)
+- No metrics were fabricated -- all numbers come from actual data
+- No sensitive data (credentials, PII) included
+- Date is current
+- Template file existence was verified before loading (if using external template files)
+- Output stays within length budget (200 lines markdown / 300 lines HTML)
 
 ## Common mistakes to avoid
 

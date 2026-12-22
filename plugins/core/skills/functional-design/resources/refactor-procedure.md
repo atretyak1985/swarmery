@@ -35,20 +35,20 @@ after snippet (3–5 lines).
 7. **Verify** — re-read the file to confirm it still parses; flag anything needing
    manual testing as `[VERIFY]`. *Checkpoint: parses; `[VERIFY]` items flagged.*
 
-## Self-check
+## What the result must satisfy
 
-- [ ] Every refactored function is pure — no side effects, same input, same output.
-- [ ] No refactor landed in a route handler, server action, or ORM call site
+- Every refactored function is pure — no side effects, same input, same output.
+- No refactor landed in a route handler, server action, or ORM call site
       (beyond the single import-only Edit).
-- [ ] Every Edit target is in the main app's `src/lib/`.
-- [ ] Interface properties carry `readonly` wherever immutability was applied.
-- [ ] No new dependency introduced (no immer, ramda, lodash-fp unless already in
+- Every Edit target is in the main app's `src/lib/`.
+- Interface properties carry `readonly` wherever immutability was applied.
+- No new dependency introduced (no immer, ramda, lodash-fp unless already in
       `package.json`).
-- [ ] Every change has a before/after diff in the summary.
-- [ ] No I/O function (database, fetch, WebSocket) got wrapped in a synchronous pipeline.
-- [ ] No `pipe()` used — TypeScript has none built in; chain methods or use
+- Every change has a before/after diff in the summary.
+- No I/O function (database, fetch, WebSocket) got wrapped in a synchronous pipeline.
+- No `pipe()` used — TypeScript has none built in; chain methods or use
       sequential `const` assignments.
-- [ ] Nothing was applied to Python — this skill is TypeScript-only.
+- Nothing was applied to Python — this skill is TypeScript-only.
 
 ## Common mistakes
 

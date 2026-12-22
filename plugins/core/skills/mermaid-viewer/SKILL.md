@@ -27,7 +27,7 @@ Materialise any Mermaid diagram source (`.mmd`) into a themed, interactive HTML 
 
 # Resources
 
-- Read `resources/build-procedure.md` when running the pipeline — inputs/outputs, the four-step procedure, script reference, self-check, escalation, examples, file layout.
+- Read `resources/build-procedure.md` when running the pipeline — inputs/outputs, the four-step procedure, script reference, result requirements, escalation, examples, file layout.
 - Read `resources/gotchas-and-pinned-deps.md` when debugging rendering or touching the template — the five baked-in gotchas, OKLCH→sRGB conversion table, pinned-dependency rules, CDN supply-chain note, failure modes.
 - Existing subdirs: `templates/viewer.html.tpl` (sentinel skeleton), `scripts/` (`stats.sh`, `build.sh`, `verify.sh`, `test.sh`), `examples/` (`sample.mmd` fixture + `sample.html` golden).
 

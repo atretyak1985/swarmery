@@ -26,7 +26,7 @@ Generate a structured refactoring plan for a proposed code change: current state
 
 # Resources
 
-- Read `resources/planning-procedure.md` when building the plan: the 7-step procedure with checkpoints, self-check, mistakes, escalation triggers, and what to surface.
+- Read `resources/planning-procedure.md` when building the plan: the 7-step procedure with checkpoints, result requirements, mistakes, escalation triggers, and what to surface.
 - Read `resources/plan-template.md` when writing the output: the template, save-location contract, length budget, a full worked rename example, and failure modes.
 
 # How to use

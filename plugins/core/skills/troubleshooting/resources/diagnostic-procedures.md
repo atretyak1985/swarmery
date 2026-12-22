@@ -198,17 +198,17 @@ Save postmortem to the project's incident documentation directory. Do not save t
 
 **Checkpoint:** Postmortem written and saved. Action items assigned.
 
-## Self-check
+## What the result must satisfy
 
-- [ ] `resources/common-issues.md` was grep-searched for symptom keywords before fresh diagnosis.
-- [ ] Severity level was assigned (P0-P3).
-- [ ] Root cause was identified with evidence (log excerpts, command output).
-- [ ] Inferred root causes are marked with `[SUSPECTED]` prefix.
-- [ ] Recovery commands were confirmed with the operator before executing destructive actions.
-- [ ] `/<envAlias>-health` snapshot was taken before any recovery action.
-- [ ] For P0/P1: postmortem document was created using the Step 5 template.
-- [ ] No source code, deployment values, or manifests were modified.
-- [ ] Environment-specific values use variables from the Environment Variables section, not hardcoded strings.
+- `resources/common-issues.md` was grep-searched for symptom keywords before fresh diagnosis.
+- Severity level was assigned (P0-P3).
+- Root cause was identified with evidence (log excerpts, command output).
+- Inferred root causes are marked with `[SUSPECTED]` prefix.
+- Recovery commands were confirmed with the operator before executing destructive actions.
+- `/<envAlias>-health` snapshot was taken before any recovery action.
+- For P0/P1: postmortem document was created using the Step 5 template.
+- No source code, deployment values, or manifests were modified.
+- Environment-specific values use variables from the Environment Variables section, not hardcoded strings.
 
 ## Common mistakes
 

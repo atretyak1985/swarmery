@@ -27,7 +27,7 @@ Analyze test coverage gaps across the project's repositories (`project.json → 
 
 # Resources
 
-- Read `resources/gap-analysis-procedure.md` when running the analysis: the 6-step procedure (scope, inventory, mapping, gaps, suggested cases, target comparison) with checkpoints, the report template, the authoritative coverage-target table, self-check, mistakes, escalation, and failure modes.
+- Read `resources/gap-analysis-procedure.md` when running the analysis: the 6-step procedure (scope, inventory, mapping, gaps, suggested cases, target comparison) with checkpoints, the report template, the authoritative coverage-target table, result requirements, mistakes, escalation, and failure modes.
 
 # How to use
 

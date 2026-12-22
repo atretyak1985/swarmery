@@ -130,16 +130,16 @@ const defaultRules: AlertRule[] = [
 ];
 ```
 
-# Self-check
+# What the result must satisfy
 
-- [ ] Data models support all planned sensor types
-- [ ] BLE protocol is battery-efficient (minimal packet size)
-- [ ] Offline buffering strategy defined
-- [ ] Time-series storage plan appropriate for scale
-- [ ] Alert thresholds are species/breed-aware
-- [ ] Data encryption at rest and in transit
-- [ ] Privacy compliance (GDPR, pet data ownership)
-- [ ] API contracts defined for mobile-to-backend sync
+- Data models support all planned sensor types
+- BLE protocol is battery-efficient (minimal packet size)
+- Offline buffering strategy defined
+- Time-series storage plan appropriate for scale
+- Alert thresholds are species/breed-aware
+- Data encryption at rest and in transit
+- Privacy compliance (GDPR, pet data ownership)
+- API contracts defined for mobile-to-backend sync
 
 # Related skills
 

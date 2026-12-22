@@ -61,17 +61,17 @@ Apply the fix, then run the test again. Also run the full suite to check for reg
 
 **Checkpoint:** Test passes. Full suite passes.
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Test file is in the correct location following repo naming conventions
-- [ ] Test uses AAA pattern (Arrange, Act, Assert)
-- [ ] Test assertions verify behavior, not implementation details
-- [ ] Test runs successfully (executed after writing)
-- [ ] No vacuous assertions (`expect(true).toBe(true)`)
-- [ ] Test does not depend on execution order (can run independently)
-- [ ] Mock/fixture data is realistic (uses the project's domain types -- see the consumer project's `CLAUDE.md` and schema)
-- [ ] For integration tests: prerequisite services are documented in test comments
-- [ ] For E2E tests: `data-testid` attributes are used for selectors (not CSS classes)
+- Test file is in the correct location following repo naming conventions
+- Test uses AAA pattern (Arrange, Act, Assert)
+- Test assertions verify behavior, not implementation details
+- Test runs successfully (executed after writing)
+- No vacuous assertions (`expect(true).toBe(true)`)
+- Test does not depend on execution order (can run independently)
+- Mock/fixture data is realistic (uses the project's domain types -- see the consumer project's `CLAUDE.md` and schema)
+- For integration tests: prerequisite services are documented in test comments
+- For E2E tests: `data-testid` attributes are used for selectors (not CSS classes)
 
 ## Common mistakes to avoid
 

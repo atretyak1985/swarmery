@@ -79,14 +79,14 @@ Four steps -- two LLM (read + orchestrate), three deterministic shell scripts:
 | `verify.sh` | HTTP server (Playwright cannot reach `file://`) | `verify.sh {start <dir>\|stop <port>}` |
 | `test.sh` | Pipeline smoke test vs golden | `test.sh` or `test.sh --update` |
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] The generated HTML opens in a browser without console errors
-- [ ] All seven template sentinels (`{%%%PAGE_TITLE%%%}`, `{%%%HEADING%%%}`, `{%%%SUBTITLE%%%}`, `{%%%META_BADGES%%%}`, `{%%%FOOTER_HTML%%%}`, `{%%%DOWNLOAD_BASENAME%%%}`, `{%%%MERMAID_BODY%%%}`) were substituted (build.sh bails if any remain)
-- [ ] The Download `.mmd` button returns the original Mermaid source, not SVG markup
-- [ ] Entity search (ER diagrams) dims whole entities, not individual rows
-- [ ] `scripts/test.sh` passes (diff against golden matches)
-- [ ] If `verify.sh` was used, `verify.sh stop <port>` was called to clean up the HTTP server
+- The generated HTML opens in a browser without console errors
+- All seven template sentinels (`{%%%PAGE_TITLE%%%}`, `{%%%HEADING%%%}`, `{%%%SUBTITLE%%%}`, `{%%%META_BADGES%%%}`, `{%%%FOOTER_HTML%%%}`, `{%%%DOWNLOAD_BASENAME%%%}`, `{%%%MERMAID_BODY%%%}`) were substituted (build.sh bails if any remain)
+- The Download `.mmd` button returns the original Mermaid source, not SVG markup
+- Entity search (ER diagrams) dims whole entities, not individual rows
+- `scripts/test.sh` passes (diff against golden matches)
+- If `verify.sh` was used, `verify.sh stop <port>` was called to clean up the HTTP server
 
 ## What to surface to the user
 

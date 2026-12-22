@@ -76,6 +76,13 @@ Two things ship from this repository on separate clocks:
 - **Subagents of phase and plan runs default to Sonnet 5.6.** Only the ones whose
   definition and caller name no model, in practice the general-purpose agent.
   Set `CLAUDE_CODE_SUBAGENT_MODEL` for the daemon to choose another.
+- **Skills state what the result must satisfy instead of asking for a re-check.**
+  The "Self-check before returning" lists of 45 skills are now plain requirements;
+  lines that only repeated the output format or the length budget are gone.
+- **Phase and plan runs start without Claude Code's bundled skills, page
+  publishing and session schedules.** Project and plugin skills stay. Setting
+  `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS`, `CLAUDE_CODE_DISABLE_ARTIFACT` or
+  `CLAUDE_CODE_DISABLE_CRON` for the daemon overrides it.
 - **Phase runs can be sandboxed, per project.** With a `sandbox` block in
   `.claude/project.json` the operating system lets a run's commands write only
   inside its worktree and the listed caches and reach only the listed hosts; the

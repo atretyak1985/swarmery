@@ -128,16 +128,15 @@ terraform plan  # Any non-empty plan = drift
 | GCP IAM, service accounts | Terraform `.tf` files | `terraform apply` | this skill |
 | TLS certificates | cert-manager CRDs in Helm templates | `helm upgrade` | this skill |
 
-# Self-check before returning (anti-hallucination, confidence labels, format match)
+# What the result must satisfy
 
-- [ ] I never suggested editing a `.populated.yaml` file -- only the template `values.$ENV.yaml`
-- [ ] I confirmed the env var is set before instructing the user to re-run `mapEnvValuesFromEnv.sh`
-- [ ] I used `$NAMESPACE` or `<namespace>` placeholder, not a hardcoded namespace name
-- [ ] I used `$ENV` placeholder for environment-specific paths, not a hardcoded environment name
-- [ ] I cited which file and key produced the drift evidence, using `file:key` format
-- [ ] I cross-referenced the bootstrap-secret pattern (from `kubernetes-deployment` skill) if the drift involves a missing secret -- distinguished from wrong-valued secrets (which stay in this skill)
-- [ ] Output matches the drift report template format
-- [ ] Confidence label (HIGH / MEDIUM / LOW) is attached -- label LOW when diff may produce false positives due to YAML key ordering differences
+- I never suggested editing a `.populated.yaml` file -- only the template `values.$ENV.yaml`
+- I confirmed the env var is set before instructing the user to re-run `mapEnvValuesFromEnv.sh`
+- I used `$NAMESPACE` or `<namespace>` placeholder, not a hardcoded namespace name
+- I used `$ENV` placeholder for environment-specific paths, not a hardcoded environment name
+- I cited which file and key produced the drift evidence, using `file:key` format
+- I cross-referenced the bootstrap-secret pattern (from `kubernetes-deployment` skill) if the drift involves a missing secret -- distinguished from wrong-valued secrets (which stay in this skill)
+- Confidence label (HIGH / MEDIUM / LOW) is attached -- label LOW when diff may produce false positives due to YAML key ordering differences
 
 # Common mistakes to avoid (DO NOT patterns)
 

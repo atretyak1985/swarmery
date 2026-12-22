@@ -9,16 +9,16 @@
 | Errors | `rate(http_server_requests_seconds_count{status=~"5.."}[5m]) / rate(http_server_requests_seconds_count[5m])` |
 | Saturation (CPU) | `100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)` |
 
-## Self-check
+## What the result must satisfy
 
-- [ ] Metric names follow `<project>_{subsystem}_{unit}_{suffix}` convention.
-- [ ] No hardcoded `device_id` values in metric labels -- all use runtime variables.
-- [ ] Every alert rule includes a `for:` duration.
-- [ ] Label cardinality is bounded -- no unbounded label values (e.g., request path, user ID).
-- [ ] ServiceMonitor or scrape config connects the metric endpoint to Prometheus.
-- [ ] `helm lint` passes for any modified chart.
-- [ ] Dashboard JSON or panel definitions are syntactically valid.
-- [ ] Combined code output does not exceed 150 lines per service.
+- Metric names follow `<project>_{subsystem}_{unit}_{suffix}` convention.
+- No hardcoded `device_id` values in metric labels -- all use runtime variables.
+- Every alert rule includes a `for:` duration.
+- Label cardinality is bounded -- no unbounded label values (e.g., request path, user ID).
+- ServiceMonitor or scrape config connects the metric endpoint to Prometheus.
+- `helm lint` passes for any modified chart.
+- Dashboard JSON or panel definitions are syntactically valid.
+- Combined code output does not exceed 150 lines per service.
 
 ## Common mistakes
 

@@ -28,7 +28,7 @@ Selects the most efficient search tool — Grep for exact symbol lookup, Glob fo
 
 # Resources
 
-- Read `resources/search-procedure.md` when running a search — tool selection table, procedure, scope defaults, self-check, mistakes, escalation, failure modes.
+- Read `resources/search-procedure.md` when running a search — tool selection table, procedure, scope defaults, result requirements, mistakes, escalation, failure modes.
 - Read `resources/query-patterns.md` when composing queries — per-repo Grep/Glob patterns and two worked examples.
 
 # How to use

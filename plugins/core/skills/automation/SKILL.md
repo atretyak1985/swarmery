@@ -24,7 +24,7 @@ Convert manual runbooks into parameterized, idempotent scripts with safety gates
 
 # Resources
 
-- Read `resources/script-requirements.md` when producing a script — procedure, safety rules, self-check, common mistakes, escalation, failure modes, toil measurement.
+- Read `resources/script-requirements.md` when producing a script — procedure, safety rules, result requirements, common mistakes, escalation, failure modes, toil measurement.
 - Read `resources/example-scripts.md` for full reference scripts — a gated restart runbook and a guarded chaos pod-kill.
 
 # How to use
