@@ -599,7 +599,7 @@ export function ExpandableSection({
   return (
     <div
       ref={boxRef}
-      className={expanded ? 'fixed inset-0 z-[45] flex flex-col bg-bg p-3 desk:p-4' : collapsedClass}
+      className={expanded ? 'titlebar-inset fixed inset-0 z-[45] flex flex-col bg-bg p-3 desk:p-4' : collapsedClass}
       role={expanded ? 'dialog' : undefined}
       aria-modal={expanded ? true : undefined}
       aria-label={expanded ? label : undefined}

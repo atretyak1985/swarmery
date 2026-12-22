@@ -154,6 +154,25 @@ export function onDesktopUpdates(onChange: () => void): () => void {
   return follow(UPDATES_EVENT, onChange);
 }
 
+/** Class on <html> while the page runs under the window's title bar; index.css
+ * keeps the room for the window buttons on it. */
+export const TITLEBAR_CLASS = 'desktop-titlebar';
+
+/** Ask the shell to let the page under the window's title bar (macOS). Only a
+ * shell that did it answers true; a browser, Windows and an older app keep the
+ * layout as it is. */
+export async function desktopOverlayTitlebar(): Promise<void> {
+  const g = shell();
+  if (g === null) return;
+  try {
+    if ((await g.core.invoke('overlay_titlebar')) === true) {
+      document.documentElement.classList.add(TITLEBAR_CLASS);
+    }
+  } catch {
+    // An app without this command: the system title bar stays.
+  }
+}
+
 /** Follow the shell's `navigate` events (a tray or notification click).
  * Returns the unsubscribe function; a no-op in a browser. */
 export function onDesktopNavigate(go: (route: string) => void): () => void {

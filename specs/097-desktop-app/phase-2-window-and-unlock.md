@@ -57,7 +57,7 @@ Report back: the verify output and the Completion Report.
 - [x] `cd tools/desktop && cargo test --manifest-path core/Cargo.toml --test window_and_unlock` passes: `unlock_url_is_accepted_only_on_the_daemon_origin`, `unlock_url_keeps_the_route_and_swaps_the_fragment`, `unlock_url_never_prints_its_ticket`, `navigation_stays_on_the_daemon_origin`, `same_origin_compares_scheme_host_and_port`, `route_of_keeps_path_and_query_but_drops_the_fragment`, `one_unlock_at_a_time_and_signals_merge`, `three_failures_inside_a_minute_give_up`
 - [x] Every page command in `src-tauri/src/lib.rs` checks the caller: `notify`, `close_notification`, `dashboard_locked`, `set_locale` answer only the daemon origin (`from_daemon`), `ui_*` only the app's own pages (`from_app`) — `grep -c "from_daemon(&webview" tools/desktop/src-tauri/src/lib.rs` → 4
 - [x] `cargo clippy --workspace --all-targets -- -D warnings` clean
-- [ ] [MANUAL] quickstart A1.1, A1.2, A1.4, A1.5 on a Mac (SC-1, SC-2, SC-4, SC-6)
+- [x] [MANUAL] quickstart A1.1, A1.2, A1.4, A1.5 on a Mac (SC-1, SC-2, SC-4, SC-6)
 - [x] [LAND] phase PR merged into main
 
 ## Risks

@@ -257,6 +257,10 @@ fn dashboard_capability(origin: &str) -> CapabilityBuilder {
         .window(MAIN)
         .permission("core:event:allow-listen")
         .permission("core:event:allow-unlisten")
+        // The page's own title-bar strip (data-tauri-drag-region) moves the
+        // window and zooms it on a double click.
+        .permission("core:window:allow-start-dragging")
+        .permission("core:window:allow-internal-toggle-maximize")
 }
 
 /// A `dashboard_locked` signal: one re-unlock at a time, extra signals merged,
@@ -631,6 +635,18 @@ fn start_daemon_update(app: AppHandle) {
     });
 }
 
+/// The page draws its own background up to the window's top edge and leaves room
+/// for the traffic lights: let it under the title bar. Asked for by the page, so
+/// a dashboard that does not know this command keeps the system title bar.
+/// Returns whether the title bar is now an overlay (macOS only).
+#[tauri::command]
+fn overlay_titlebar(webview: tauri::Webview, app: AppHandle) -> bool {
+    if !cfg!(target_os = "macos") || !from_daemon(&webview, &shell(&app)) {
+        return false;
+    }
+    main_window(&app).is_some_and(|w| w.set_title_bar_style(tauri::TitleBarStyle::Overlay).is_ok())
+}
+
 // ───────────────────────── commands from the bundled screens ─────────────────────────
 
 #[derive(Serialize)]
@@ -929,6 +945,7 @@ pub fn run() {
             update_check,
             update_app,
             update_daemon,
+            overlay_titlebar,
             ui_state,
             ui_retry,
             ui_install,
@@ -975,7 +992,11 @@ pub fn run() {
             let nav_origin = origin.clone();
             let nav_app = handle.clone();
             let popup_app = handle.clone();
-            WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
+            let window = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()));
+            // The title would be drawn over the page once the bar is an overlay.
+            #[cfg(target_os = "macos")]
+            let window = window.hidden_title(true);
+            window
                 .title("Swarmery")
                 .inner_size(1360.0, 880.0)
                 .min_inner_size(900.0, 600.0)

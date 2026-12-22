@@ -3,5 +3,10 @@
   "identifier": "ui",
   "description": "The bundled first-run and status screens (local pages only). The dashboard's own capability is added at run time for exactly http://127.0.0.1:<port> (src/lib.rs, dashboard_capability).",
   "windows": ["main"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize"
+  ]
 }
