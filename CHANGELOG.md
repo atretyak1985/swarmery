@@ -25,6 +25,9 @@ Two things ship from this repository on separate clocks:
   app checks the update's signature and restarts, the daemon goes through the
   built-in `install.sh` and `swarmery install`. A daemon built from source is
   never offered a release.
+- **Update a daemon built from source.** Settings → Updates, in a browser too,
+  shows the new commits in `main` and rebuilds and restarts the daemon after a
+  confirmation. It builds in `~/.swarmery/source`, not in your checkout.
 - **Releases from a merge.** Merging a PR that raises the version of the control
   plane or the desktop app releases it; pushing a tag still works.
   `scripts/release.sh app|daemon` does the whole release in one command.

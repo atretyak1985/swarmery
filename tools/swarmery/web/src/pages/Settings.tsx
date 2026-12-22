@@ -18,7 +18,7 @@
 //   Resources     — the shared resource pool: usage, reservations, refusals,
 //                    its settings and their change log (ResourcePoolPanel).
 //   Updates       — the desktop app's and the daemon's versions and their update
-//                    buttons; listed only inside the desktop app (UpdatesDetail).
+//                    buttons (UpdatesDetail).
 //   Keyboard      — the global keys.
 //
 // Project settings stay at /p/:slug/settings (pages/ProjectSettings.tsx), which
@@ -32,7 +32,6 @@ import { ExplainPair } from '../components/Explain';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { PageDetail, PagePlace, type PageToggle, usePlaceParams } from '../components/place/PageDetail';
 import { DaemonSettings } from '../components/settings/DaemonSettings';
-import { isDesktop } from '../lib/desktopBridge';
 import { useAppVersion } from '../lib/appVersion';
 import { useHealth, versionLabel } from '../lib/health';
 import {
@@ -304,7 +303,7 @@ export function useSettingsRows(): { key: SettingsTab; glyph: string; title: str
     row('projects', t`Projects`, t`attach · archive · plugins`),
     row('machine', t`This machine`, t`daemon · worktrees · connectors · settings`),
     row('resources', t`Resources`, t`pool · reservations · limits`),
-    ...(isDesktop() ? [row('updates', t`Updates`, t`desktop app · daemon`)] : []),
+    row('updates', t`Updates`, t`desktop app · daemon`),
     row('keyboard', t`Keyboard`, t`j/k · e/x · 1–5 · t · ⌘K`),
   ];
 }
