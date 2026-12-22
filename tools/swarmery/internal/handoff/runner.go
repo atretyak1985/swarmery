@@ -16,8 +16,10 @@ const claudeTimeout = 10 * time.Minute
 // DefaultModel pins handoff runs that carry no override. It used to live in
 // cmd/swarmery/main.go beside the SWARMERY_HANDOFF_MODEL read, where the
 // defaults table test could not see it — and a default no test can name is a
-// default that drifts. Full ID, not an alias: aliases re-resolve over time.
-const DefaultModel = "claude-sonnet-5"
+// default that drifts. Haiku: a blind read of 15 pairs preferred its note over
+// Sonnet 5's in 14, with fewer invented facts. Full ID, not an alias: aliases
+// re-resolve over time.
+const DefaultModel = "claude-haiku-5-5"
 
 // DefaultEffort pins how hard a handoff run thinks. Writing a handoff note is
 // summarisation over material the prompt already carries — the cheapest shape

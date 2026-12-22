@@ -224,6 +224,10 @@ func persist(db *sql.DB, sessionID int64, agent, model string, j judgment, now t
 // cmd/swarmery/main.go beside the SWARMERY_TRAJJUDGE_MODEL read, where the
 // defaults table test could not see it — and a default no test can name is a
 // default that drifts. Full ID, not an alias: aliases re-resolve over time.
+//
+// Sonnet on purpose: on 40 stored prompts Haiku 5.5's scores did not correlate
+// with Sonnet's (r about 0, against 0.63 for Sonnet with itself), and scores from
+// two scales would break the trend per agent.
 const DefaultModel = "claude-sonnet-5"
 
 // DefaultEffort pins how hard the trajectory judge thinks. It scores a finished

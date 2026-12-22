@@ -35,6 +35,12 @@ Two things ship from this repository on separate clocks:
   scores, lessons, plan retellings and the other calls that only return text now
   run without tools and without prompt caching. Cache writes nobody read were 82%
   of their cost. Set `DISABLE_PROMPT_CACHING=0` for the daemon to keep caching.
+- **Triage, lessons, handoff notes and plan retellings run on Haiku 5.5.** On the
+  same stored prompts it did about as well as Sonnet 5 for 3% to 7% of the
+  price. Triage and lessons now use medium effort. Triage leaves more items for
+  you: Haiku skips about one part in ten. Trajectory scores stay on Sonnet 5. Set
+  `SWARMERY_TRIAGE_MODEL`, `SWARMERY_LESSON_MODEL`, `SWARMERY_HANDOFF_MODEL` or
+  `SWARMERY_PLAIN_MODEL` to go back.
 - **Phase, plan and planning runs start with less context.** They no longer load
   your personal plugins and skills from `~/.claude/settings.json`, nor your
   claude.ai connectors (mail, chat, documents); verification runs drop the

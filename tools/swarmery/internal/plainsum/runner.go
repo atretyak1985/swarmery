@@ -18,7 +18,7 @@ const claudeTimeout = 5 * time.Minute
 // plain words is summarisation over material the prompt already carries — the
 // same shape of work as a handoff note — so it takes the handoff's model.
 // Full ID, not an alias: aliases re-resolve over time.
-const DefaultModel = "claude-sonnet-5"
+const DefaultModel = "claude-haiku-5-5"
 
 // DefaultEffort pins how hard a retelling run thinks; see handoff.DefaultEffort.
 const DefaultEffort = "low"

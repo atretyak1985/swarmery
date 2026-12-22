@@ -80,7 +80,7 @@ var machine = []Spec{
 	// read per spawn: internal/handoff/runner.go:77 (claudeflags.EffortArgsWith(r.Effort, effortEnv, DefaultEffort) on every handoff run)
 	{Env: "SWARMERY_HANDOFF_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "low", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to handoff brief runs; off omits the flag."},
 	// read once at startup: cmd/swarmery/main.go:2298 (model handed to handoff.ClaudeRunner once, after the store opens)
-	{Env: "SWARMERY_HANDOFF_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-sonnet-5", Reload: ReloadRestart, Editable: true, Description: "Model pinned for handoff brief generation."},
+	{Env: "SWARMERY_HANDOFF_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-haiku-5-5", Reload: ReloadRestart, Editable: true, Description: "Model pinned for handoff brief generation."},
 	// read per spawn: internal/improve/runner.go:90 (claudeflags.EffortArgsWith(r.Effort, effortEnv, DefaultEffort) on every improve run)
 	{Env: "SWARMERY_IMPROVE_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "high", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to the retro improvement loop's agent-rewriter runs; off omits the flag."},
 	// read once at startup: cmd/swarmery/main.go:2355 (envInboxTTL at main.go:3404 decides whether the hourly sweeper starts, after the store opens)
@@ -102,9 +102,9 @@ var machine = []Spec{
 	// read once at startup: cmd/swarmery/main.go:3020 (lessons.VerifyConfigFromEnv, internal/lessons/effectiveness.go:115)
 	{Env: "SWARMERY_LESSON_EFFECT_EPSILON", Kind: KindDaemon, Group: GroupLearning, Type: TypeFloat, Default: "0.05", Reload: ReloadRestart, Editable: true, Description: "Smallest median surprise drop (either sign, in [0, 1)) that counts as a lesson effect; a smaller drop is no_effect."},
 	// read per generation spawn: internal/lessons/runner.go:63 (EffortArgsWith with an empty runner Effort re-reads the env each run)
-	{Env: "SWARMERY_LESSON_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "low", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to lesson-generation runs; off omits the flag."},
+	{Env: "SWARMERY_LESSON_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "medium", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to lesson-generation runs; off omits the flag."},
 	// read once at startup: cmd/swarmery/main.go:2940 (lessons.ConfigFromEnv, internal/lessons/lessons.go:84; the resolved model is frozen into ClaudeRunner{Model} at internal/lessons/generate.go:40)
-	{Env: "SWARMERY_LESSON_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-sonnet-5", Reload: ReloadRestart, Editable: true, Description: "Model passed as --model to lesson-generation runs."},
+	{Env: "SWARMERY_LESSON_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-haiku-5-5", Reload: ReloadRestart, Editable: true, Description: "Model passed as --model to lesson-generation runs."},
 	// read once at startup: cmd/swarmery/main.go:3020 (lessons.VerifyConfigFromEnv, internal/lessons/effectiveness.go:122)
 	{Env: "SWARMERY_LESSON_MODEL_SHARE", Kind: KindDaemon, Group: GroupModels, Type: TypeFloat, Default: "0.6", Reload: ReloadRestart, Editable: true, Description: "Share of a side's runs (in (0.5, 1]) one model must reach to be that side's dominant model for the lesson-verification model_switch confounder."},
 	// read once at startup: cmd/swarmery/main.go:3020 (lessons.VerifyConfigFromEnv, internal/lessons/effectiveness.go:99)
@@ -156,7 +156,7 @@ var machine = []Spec{
 	// read once at startup: cmd/swarmery/main.go:2132
 	{Env: "SWARMERY_PLAIN_FILL", Kind: KindDaemon, Group: GroupLearning, Type: TypeBool, Default: "on", Reload: ReloadRestart, Editable: true, Description: "Whether the daemon writes an `## In plain words` section into new plan docs once they are quiet; off disables the filler."},
 	// read per retelling spawn: internal/plainsum/runner.go:63 (ResolveModel, since the runners at cmd/swarmery/main.go:2134 and internal/api/server.go:139 carry no Model)
-	{Env: "SWARMERY_PLAIN_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-sonnet-5", Reload: ReloadLive, Editable: true, Description: "Model passed as --model to the runs that retell plan docs in plain words."},
+	{Env: "SWARMERY_PLAIN_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-haiku-5-5", Reload: ReloadLive, Editable: true, Description: "Model passed as --model to the runs that retell plan docs in plain words."},
 	// read per planner run: internal/planning/runner.go:207 and per request at runner.go:109 (claudeflags.Effort)
 	{Env: "SWARMERY_PLANNING_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "high", Reload: ReloadLive, Editable: true, Description: "Fallback reasoning effort passed as --effort to planner runs whose request names none; off omits the flag."},
 	// read per planner run: internal/planning/runner.go:222 (claudeflags.ModeFor(SitePlanner, permEnv))
@@ -309,9 +309,9 @@ var machine = []Spec{
 	// read per triage collect: internal/api/triage_agents.go:90 (agentErrorRate at triage_agents.go:36)
 	{Env: "SWARMERY_TRIAGE_AGENT_ERROR_RATE", Kind: KindDaemon, Group: GroupLearning, Type: TypeFloat, Default: "0.5", Reload: ReloadLive, Editable: true, Description: "Failing-run share in (0, 1] at or above which an agent with enough runs is collected as a triage item."},
 	// read per spawn: internal/triage/judge.go:85 (claudeflags.EffortArgs in ClaudeJudge.spawn)
-	{Env: "SWARMERY_TRIAGE_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "low", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to triage judge runs; off omits the flag."},
+	{Env: "SWARMERY_TRIAGE_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "medium", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to triage judge runs; off omits the flag."},
 	// read per spawn: internal/triage/judge.go:69 (ClaudeJudge.model)
-	{Env: "SWARMERY_TRIAGE_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-sonnet-5", Reload: ReloadLive, Editable: true, Description: "Model the triage judge runs with."},
+	{Env: "SWARMERY_TRIAGE_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-haiku-5-5", Reload: ReloadLive, Editable: true, Description: "Model the triage judge runs with."},
 	// read per triage run: internal/triage/policy.go:91 (sampleMax called from internal/triage/service.go:234)
 	{Env: "SWARMERY_TRIAGE_SAMPLE", Kind: KindDaemon, Group: GroupLearning, Type: TypeInt, Default: "5", Reload: ReloadLive, Editable: true, Description: "Number of classifier items a triage run holds back as samples for the operator."},
 	// read once at startup: cmd/swarmery/main.go:2428 (trustedOrigins at main.go:1586 → api.AttachTrustedOrigins in cmdServe)

@@ -38,10 +38,12 @@ const (
 )
 
 // DefaultModel / DefaultEffort pin the generation run: a mechanical pass over
-// material the prompt already carries, so the cheap tier at low depth.
+// material the prompt already carries, so the cheapest tier. Medium effort: in a
+// blind read of 75 lessons from the same prompts, Haiku at medium wrote a
+// specific, supported and useful one 83% of the time, at low 73%, Sonnet 5 70%.
 const (
-	DefaultModel  = "claude-sonnet-5"
-	DefaultEffort = "low"
+	DefaultModel  = "claude-haiku-5-5"
+	DefaultEffort = "medium"
 )
 
 // MaxLessons caps one generation (Harness² D6: the reflector writes at most one

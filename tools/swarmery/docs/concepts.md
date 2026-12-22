@@ -26,7 +26,7 @@ This is a parachute, not an alarm. Nothing is broken; the daemon has simply made
 | Liveness | only sessions whose newest turn ended within the last 2 hours are candidates |
 | Regeneration | not until the context grows another 75k past the last brief's footprint |
 | Per-tick cap | 3 briefs per 30-minute tick; overflow is counted and logged, never silently dropped |
-| Model | `SWARMERY_HANDOFF_MODEL`, default `claude-sonnet-5` |
+| Model | `SWARMERY_HANDOFF_MODEL`, default `claude-haiku-5-5` |
 | Off switch | `SWARMERY_HANDOFF=off` |
 
 The regeneration gate matters: without it, a still-open fat session would pay for a new brief every tick forever.
