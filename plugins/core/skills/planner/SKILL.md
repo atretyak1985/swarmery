@@ -275,10 +275,12 @@ In a project without `tdd.suites`, leave the row out: nothing could check it
 
 Every phase doc's header also carries `**Effort:**` (low | medium | high |
 xhigh) on its own line beside them — the reasoning depth the phase's executor
-runs at, chosen together with the model that phase needs: `low` or `medium`
-for mechanical edits and config, `high` for ordinary implementation, `xhigh`
-for design-heavy or cross-cutting work. The daemon passes it to the run's
-`--effort`; a doc without it runs at the daemon's default and the dashboard
+runs at, chosen together with the model that phase needs: `low` for mechanical
+edits and config, `medium` for ordinary implementation, `high` for
+design-heavy, cross-cutting or hard-to-verify work, `xhigh` only when a phase
+already failed at `high`. The daemon raises a re-run after a failed check to
+`high` by itself, so do not pay for depth up front. It passes the row to the
+run's `--effort`; a doc without it runs at the daemon's default and the dashboard
 lints it `phase_effort_missing`.
 
 The executor prompt's TICK CONTRACT paragraph must state that criteria

@@ -122,7 +122,7 @@ func TestPinnedDefaultsAreTheAgreedValues(t *testing.T) {
 		{"verify", verify.DefaultEffort, "medium"},
 		{"routines", routines.DefaultEffort, "medium"},
 		{"planning", planning.DefaultEffort, "high"},
-		{"phaserun", phaserun.DefaultEffort, "high"},
+		{"phaserun", phaserun.DefaultEffort, "medium"},
 		{"planrun", planrun.DefaultEffort, "high"},
 		{"provision", provision.DefaultEffort, "high"},
 		{"improve", improve.DefaultEffort, "high"},

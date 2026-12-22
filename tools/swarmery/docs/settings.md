@@ -17,13 +17,13 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (174)
+## Machine — `SWARMERY_*` (176)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 163 |
+| daemon | 165 |
 | child | 7 |
 | family | 3 |
 | dev | 1 |
@@ -39,6 +39,7 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_KILL_ESCALATION` | daemon | duration | `5s` | live | yes | How long a graceful SIGTERM to a session process is given before it is escalated to SIGKILL, as a Go duration; 0 disables escalation. |
 | `SWARMERY_LANDPOLL_INTERVAL` | daemon | duration | `3m` | restart | yes | Tick of the land poller that reads the PR/MR status of each landed phase branch, as a Go duration; 0 disables the poller and an invalid value falls back to the default. |
 | `SWARMERY_MICRO_PLANS` | daemon | bool | `on` | live | yes | Whether dispatched board cards materialize a micro-plan dir and doc in the workspace; 0/false/off/no restores the pre-micro-plan behaviour. |
+| `SWARMERY_PHASERUN_MAX_USD` | daemon | float | `30` | live | yes | Cost cap in USD for one phase run with its continuations; a run that reaches it stops and asks in the Inbox. 0 disables the cap. |
 | `SWARMERY_PHASERUN_TIMEOUT` | daemon | duration | `4h` | live | yes | Wall-clock bound on one phase run, as a Go duration; an invalid value falls back to the default. |
 | `SWARMERY_PHASE_DOC` | child | string | — | live | no | Workspace-relative path of the phase doc a phase run was lent, set on the spawned claude process so the core plugin's phase-guard hook scopes its checks to that one doc; empty when the run has no lent doc. |
 | `SWARMERY_PLANNING_STAGES` | daemon | bool | `true` | live | yes | Makes the planning wizard write the plan in three reviewed stages (spec, plan, phases), stopping after each for the operator to approve or return it; off keeps the one-shot plan. |
@@ -68,8 +69,9 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_LESSON_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to lesson-generation runs; off omits the flag. |
 | `SWARMERY_LESSON_MODEL` | daemon | string | `claude-haiku-5-5` | restart | yes | Model passed as --model to lesson-generation runs. |
 | `SWARMERY_LESSON_MODEL_SHARE` | daemon | float | `0.6` | restart | yes | Share of a side's runs (in (0.5, 1]) one model must reach to be that side's dominant model for the lesson-verification model_switch confounder. |
-| `SWARMERY_PHASERUN_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Fallback reasoning effort passed as --effort to phase runs whose request and phase doc name none; off omits the flag. |
+| `SWARMERY_PHASERUN_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Fallback reasoning effort passed as --effort to phase runs whose request and phase doc name none; off omits the flag. |
 | `SWARMERY_PHASERUN_MODEL` | daemon | string | `claude-opus-5-5` | live | yes | Fallback model passed verbatim as --model to phase runs whose request, phase doc and router name none. |
+| `SWARMERY_PHASERUN_RETRY_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Least reasoning effort of a phase re-run after a failed check, a return or an unfinished run; off keeps the first attempt's effort. |
 | `SWARMERY_PLAIN_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `low` | live | yes | Reasoning effort passed as --effort to the runs that retell plan docs in plain words; off omits the flag. |
 | `SWARMERY_PLAIN_MODEL` | daemon | string | `claude-haiku-5-5` | live | yes | Model passed as --model to the runs that retell plan docs in plain words. |
 | `SWARMERY_PLANNING_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Fallback reasoning effort passed as --effort to planner runs whose request names none; off omits the flag. |

@@ -116,6 +116,7 @@ var autopilotVerdicts = map[string]string{
 	QualityOptionRaise:             refusalRaise,
 	DocConflictOptionTakeRun:       refusalDocConflict,
 	DocConflictOptionKeepWorkspace: refusalDocConflict,
+	BudgetOptionContinue:           refusalOperatorOnly,
 }
 
 // autopilotTriggers are the stop triggers an autopilot may answer at all.

@@ -29,6 +29,7 @@ const (
 	HeadlineKeyOutOfScope          = "decision.headline.outOfScope"
 	HeadlineKeyProtectedPath       = "decision.headline.protectedPath"
 	HeadlineKeyAccessError         = "decision.headline.accessError"
+	HeadlineKeyBudget              = "decision.headline.budget"
 	HeadlineKeyReview              = "decision.headline.review"
 	HeadlineKeyPlan                = "decision.headline.plan"
 	// HeadlineKeyGeneric is every decision the table below has no template
@@ -53,6 +54,8 @@ func headline(d *Decision) (text, key string) {
 		return "Зміна виходить за межі фази — дозволити?", HeadlineKeyOutOfScope
 	case d.Trigger == mdfence.StopTriggerProtectedPath:
 		return "Потрібно чіпати захищений шлях — дозволити?", HeadlineKeyProtectedPath
+	case d.Trigger == mdfence.StopTriggerBudget:
+		return "Запуск дійшов до межі витрат — продовжити?", HeadlineKeyBudget
 	case d.Source == DecisionSourceReview:
 		return "Рев'ю саме не дійшло згоди — повторити чи прийняти?", HeadlineKeyReview
 	case d.Source == DecisionSourcePlan:

@@ -137,8 +137,10 @@ var oldFallback = map[string]string{
 	"SWARMERY_ONBOARD_ROOTS":             "",                                                       // cmd/swarmery/main.go:1568 endpoints off
 	"SWARMERY_PERMISSION_MODE":           "",                                                       // claudeflags/permission.go:215 each site's default
 	"SWARMERY_PHASERUN_EFFORT":           phaserun.DefaultEffort,                                   // phaserun/runner.go:154
+	"SWARMERY_PHASERUN_MAX_USD":          "30",                                                     // phaserun/budget_usd.go DefaultMaxRunUSD
 	"SWARMERY_PHASERUN_MODEL":            planning.DefaultModel,                                    // phaserun/service.go:680
 	"SWARMERY_PHASERUN_PERMISSION_MODE":  claudeflags.DefaultMode,                                  // claudeflags/permission.go:99 executor site
+	"SWARMERY_PHASERUN_RETRY_EFFORT":     phaserun.DefaultRetryEffort,                              // phaserun/retry_effort.go
 	"SWARMERY_PHASERUN_TIMEOUT":          "4h",                                                     // phaserun/runner.go:136 phaseRunTimeout
 	"SWARMERY_PLAIN_EFFORT":              plainsum.DefaultEffort,                                   // plainsum/runner.go:24
 	"SWARMERY_PLAIN_FILL":                "on",                                                     // cmd/swarmery/main.go:2132 only "off" disables

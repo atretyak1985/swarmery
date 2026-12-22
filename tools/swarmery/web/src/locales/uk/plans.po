@@ -2173,8 +2173,8 @@ msgid "hide {id}"
 msgstr "сховати {id}"
 
 #: src/pages/plans/PhaseRunPickers.tsx
-msgid "high — implementation"
-msgstr "high — реалізація"
+msgid "high — hard or cross-cutting work"
+msgstr "high — складна або наскрізна робота"
 
 #: src/pages/PlanningMode.tsx
 msgid "high — planning"
@@ -2540,8 +2540,11 @@ msgstr "max — без стелі"
 msgid "measured {0}"
 msgstr "виміряно {0}"
 
-#: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
+msgid "medium — implementation"
+msgstr "medium — реалізація"
+
+#: src/pages/PlanningMode.tsx
 msgid "medium — scoped work"
 msgstr "medium — окреслена робота"
 
@@ -3230,16 +3233,16 @@ msgid "per phase doc, else {PHASE_RUN_DEFAULT_MODEL_LABEL}"
 msgstr "за документом фази, інакше {PHASE_RUN_DEFAULT_MODEL_LABEL}"
 
 #: src/pages/plans/PhaseRunPickers.tsx
-msgid "per phase doc, else high"
-msgstr "за документом фази, інакше high"
+msgid "per phase doc, else medium"
+msgstr "за документом фази, інакше medium"
 
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "per-doc, else {PHASE_RUN_DEFAULT_MODEL_LABEL} (no model sent)"
 msgstr "за документом, інакше {PHASE_RUN_DEFAULT_MODEL_LABEL} (модель не передається)"
 
 #: src/pages/plans/PhaseRunPickers.tsx
-msgid "per-doc, else high (no effort sent)"
-msgstr "за документом, інакше high (effort не передається)"
+msgid "per-doc, else medium (no effort sent)"
+msgstr "за документом, інакше medium (effort не передається)"
 
 #: src/pages/Playbooks.tsx
 msgid "perm {permissionMode}"

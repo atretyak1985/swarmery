@@ -42,6 +42,9 @@ const (
 	StopTriggerProtectedPath       = "protected-path"
 	StopTriggerAccessError         = "access-error"
 	StopTriggerCriterionImpossible = "criterion-impossible"
+	// StopTriggerBudget is the daemon's own: a run it stopped at its dollar cap.
+	// Not in StopTriggers, so an agent cannot declare it.
+	StopTriggerBudget = "budget"
 )
 
 // StopTriggers is the closed vocabulary, in the order the prompt lists it.

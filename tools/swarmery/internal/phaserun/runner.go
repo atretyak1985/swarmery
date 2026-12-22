@@ -127,6 +127,11 @@ type RunSpec struct {
 	// reads only the run's own doc). "" (a lend failure, or any RunSpec that
 	// never sets it) omits the flag — see phaseDocEnv below.
 	PhaseDocRel string
+
+	// MaxUSD caps what this spawn may spend, passed as --max-budget-usd; 0 = no
+	// cap. The service sets the run's whole cap on the first spawn and what is
+	// left of it on each continuation (budget_usd.go).
+	MaxUSD float64
 }
 
 // Run is the outcome of a completed phase-run process.
@@ -139,6 +144,8 @@ type Run struct {
 	// Signal names the signal that killed the child ("SIGTERM"), "" for an exit
 	// of its own (runcore.Result.Signal). runEndError reads it.
 	Signal string
+	// BudgetHit: the CLI ended the run because it reached RunSpec.MaxUSD.
+	BudgetHit bool
 }
 
 // phaseRunTimeout bounds one phase execution when SWARMERY_PHASERUN_TIMEOUT is
@@ -153,8 +160,12 @@ const phaseRunTimeout = 4 * time.Hour
 // here: the ladder has one resolution site, so it stays testable without a
 // t.Setenv reaching into the spawn.
 const (
-	modelEnv   = "SWARMERY_PHASERUN_MODEL"
-	effortEnv  = "SWARMERY_PHASERUN_EFFORT"
+	modelEnv  = "SWARMERY_PHASERUN_MODEL"
+	effortEnv = "SWARMERY_PHASERUN_EFFORT"
+	// retryEffortEnv is the floor of a re-run after a failed check (retryEffort).
+	retryEffortEnv = "SWARMERY_PHASERUN_RETRY_EFFORT"
+	// maxUSDEnv caps one phase run's spend (budget_usd.go).
+	maxUSDEnv  = "SWARMERY_PHASERUN_MAX_USD"
 	timeoutEnv = "SWARMERY_PHASERUN_TIMEOUT"
 	permEnv    = "SWARMERY_PHASERUN_PERMISSION_MODE"
 )
@@ -166,12 +177,18 @@ const (
 const phaseDocEnv = "SWARMERY_PHASE_DOC"
 
 // DefaultEffort pins how hard a phase run thinks when neither the request nor
-// the phase doc nor SWARMERY_PHASERUN_EFFORT says otherwise. A phase is real
-// implementation work — read the code, edit it, run the checks, commit — so it
-// is pinned high rather than down; the point of pinning it at all is that the
-// CLI's unpinned default is xhigh, and four hours at maximum depth is this
-// daemon's most expensive run shape. Phase 7 re-measures this value.
-const DefaultEffort = "high"
+// the phase doc nor SWARMERY_PHASERUN_EFFORT says otherwise. Medium, measured on
+// two months of runs (2026-10-23 to 2026-12-22, Opus 5.5, tier XL): medium cost
+// 2.4 times less than high per run that did work ($1.97 against $4.76 median)
+// and its finished work passed verification and review as often (13 of 13 and 9
+// of 9). It finished fewer runs (62% against 73%), which is what
+// DefaultRetryEffort is for. Pinning it at all matters because the CLI's
+// unpinned default is xhigh.
+const DefaultEffort = "medium"
+
+// DefaultRetryEffort is the least depth a re-run after a failed check gets
+// (retryEffort): cheap first, deep when cheap did not do.
+const DefaultRetryEffort = "high"
 
 // timeoutFromEnv reads SWARMERY_PHASERUN_TIMEOUT, falling back to the default on
 // an unset or unusable value (an operator typo must not mean "no timeout").
@@ -231,17 +248,18 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 	// with one, the estate's EstateKeys are added to what the lent file lacks.
 	settingsFile := runsettings.Compose("phaserun", resolution, runsettings.Inputs{Fallback: spec.SettingsFile})
 
-	// A bounded stdout tail is kept ONLY when a verdict hook wants the exit
-	// classified (the CLI prints its account failures on stdout). With no hook
-	// stdout stays discarded at the OS level, as it always was.
+	// A bounded stdout tail is kept ONLY when someone reads it: a verdict hook
+	// that wants the exit classified (the CLI prints its account failures on
+	// stdout), or a dollar cap. Otherwise stdout stays discarded at the OS level.
 	tailBytes := 0
-	if r.AccountVerdict != nil {
+	if r.AccountVerdict != nil || spec.MaxUSD > 0 {
+		// A capped run says that it reached its cap on stdout.
 		tailBytes = runcore.StderrTailBytes
 	}
 
 	stack := runsettings.ProjectStack(resolution, spec.Cwd, settingsFile)
 
-	extraEnv := runcore.NoConnectorsEnv()
+	extraEnv := runcore.AgentRunEnv()
 	if d := strings.TrimSpace(spec.PhaseDocRel); d != "" {
 		extraEnv = append(extraEnv, phaseDocEnv+"="+d)
 	}
@@ -258,7 +276,7 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		// bypassPermissions honours deny rules, and these are the executor's: no
 		// remote writes, no PR/MR, no daemon API (claudeflags.AgentDenyArgs). The
 		// daemon lands the phase itself. A resume copies this Spec.
-		ExtraArgs: claudeflags.AgentDenyArgs(0),
+		ExtraArgs: append(maxUSDArgs(spec.MaxUSD), claudeflags.AgentDenyArgs(0)...),
 		// Already resolved by the service (request → doc → env → planning.DefaultModel).
 		Model: spec.Model,
 		// Also already resolved by the service (request → doc → env → DefaultEffort).
@@ -285,7 +303,9 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 	})
 	// A clean exit and a nonzero one both say something about the account; a
 	// timeout and a failed start are not exits, so they say nothing.
-	if r.AccountVerdict != nil && err == nil && !res.TimedOut {
+	// Nor does a run that reached its dollar cap: that is this run's limit.
+	budgetHit := spec.MaxUSD > 0 && err == nil && !res.TimedOut && budgetExceeded(res.ExitCode, res.StdoutTail)
+	if r.AccountVerdict != nil && err == nil && !res.TimedOut && !budgetHit {
 		r.AccountVerdict(resolution.Account, claudeprobe.ClassifyRun(res.ExitCode, res.StdoutTail, res.Stderr))
 	}
 	return &Run{
@@ -295,5 +315,6 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		Stderr:      res.Stderr,
 		Duration:    res.Duration,
 		Signal:      res.Signal,
+		BudgetHit:   budgetHit,
 	}, err
 }

@@ -289,9 +289,11 @@ func TestRouteOffGolden(t *testing.T) {
 	//
 	// And again when a doc without a guard gained the stop block's shape: prompt
 	// text only.
-	const golden = "116e3a162e688555a2465eb1dfe5d90673aeb098fc89cea8f3aa992bef9eb656"
-	const legacyGolden = "1caaee1c1a96a8af6518f26f281d263b040b077da07a391b42e55cfb20bfe345"
-	wantTail := []string{"--session-id", "uuid-1", "--model", "claude-opus-5-5", "--effort", "high"}
+	//
+	// And again when DefaultEffort became medium: the flag tail only.
+	const golden = "15c3724d0447aa78c1f0b1752c78de02bd128252b60079ecffde85898b99d4b3"
+	const legacyGolden = "f1331d8e754953a956c9f37822e0c716bf57eb86e56c996036f5f98acc65bd0d"
+	wantTail := []string{"--session-id", "uuid-1", "--model", "claude-opus-5-5", "--effort", "medium"}
 	specs, db, _ := startOnce(t, "off", "", "")
 	if len(specs) != 1 {
 		t.Fatalf("spawned %d times, want 1", len(specs))

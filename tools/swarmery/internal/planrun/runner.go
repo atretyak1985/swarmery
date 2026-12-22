@@ -256,7 +256,7 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		// --setting-sources as in phaserun: the project's stack without the operator's personal one.
 		SettingSources: stack.Sources,
 		PromptFile:     stack.PromptFile,
-		ExtraEnv:       runcore.NoConnectorsEnv(),
+		ExtraEnv:       runcore.AgentRunEnv(),
 		// The resolution comes from spec.ProjectPath, never from Cwd: Cwd is the
 		// plan's acquired worktree. An empty path resolves nothing and an unbound,
 		// estate-less project adds nothing, so cmd.Env then stays a byte-identical
