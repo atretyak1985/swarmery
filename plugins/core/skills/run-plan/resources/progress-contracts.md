@@ -68,8 +68,9 @@ block's format is in `workspace-plans/resources/plan-format.md`.
 ## Invariants (all routes)
 
 - ASK gates are the controller's: commits, pushes, MRs, migrations, and deploys
-  are surfaced to the user with the plan's own rollback notes. Executors never
-  commit.
+  are surfaced to the user with the plan's own rollback notes. The exception is
+  an executor's commits on its own run branch, when the phase doc or the run's
+  prompt asks for them (SKILL.md rule 4).
 - The plan is authority for WHAT; this skill is authority for HOW-to-run. An
   executor deviating from the plan's design must say so in its report; a plan step
   that turns out wrong goes back to the user (or the planner), never silently

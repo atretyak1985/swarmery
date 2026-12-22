@@ -91,10 +91,15 @@ Route modifiers, any route:
    - the report contract: write a full report to
      `<task-dir>/reports/phase-<N>-report.md`; final message ≤2k tokens (status:
      DONE / DONE_WITH_CONCERNS / NEEDS_CONTEXT / BLOCKED, files+LOC, test counts,
-     deviations). **Do not commit** — implement, test, leave the tree dirty; the
-     controller owns commits, which are ASK-gated. That `reports/` file is the
-     long form for you, NOT the operator's summary — see the Summary contract in
-     `resources/progress-contracts.md`.
+     deviations);
+   - the commit rule (SKILL.md rule 4), one of two: when the phase doc says
+     `**TDD:** on` or this run's prompt asks for commits, "commit in this
+     worktree, on its branch, and never push"; otherwise "do not commit —
+     implement, test, leave the tree dirty", and you commit after the review,
+     ASK-gated.
+
+   The `reports/` file is the long form for you, NOT the operator's summary —
+   see the Summary contract in `resources/progress-contracts.md`.
 3. Review: produce a diff file (`git -C <worktree> diff BASE` plus `--stat` into
    `<task-dir>/reports/phase-<N>-diff.txt`) and dispatch a fresh reviewer subagent
    (spec compliance against the phase's §5 Acceptance criteria + code quality; two

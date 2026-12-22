@@ -23,7 +23,7 @@ const implicitDoc = "# Phase 2 — Export\n**Covers:** SC-1\n\n## Goal\n\nExport
 	"- [x] `go test ./internal/export/...` passes\n\n## Completion Report\n\nShipped.\n"
 
 func implicitReviewPrompt(level quality.Level) string {
-	return reviewPromptAt(level, "", "Phase 2 — Export", implicitDoc, "DIFF: none", "", 7777, 1, workaround.PhaseHits{}, "")
+	return reviewPromptAt(level, "", "Phase 2 — Export", implicitDoc, "DIFF: none", "", 7777, 1, 0, workaround.PhaseHits{}, "")
 }
 
 func TestReviewPromptOffIsGolden(t *testing.T) {

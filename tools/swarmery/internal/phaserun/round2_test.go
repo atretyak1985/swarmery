@@ -66,7 +66,7 @@ func TestRound2BriefIsFindingsScopeAndNewDiff(t *testing.T) {
 	if brief.fullDiff {
 		t.Fatal("the brief fell back to the whole diff although round 1's tree is known")
 	}
-	prompt := round2Prompt("", info.Name, brief, 0, 2)
+	prompt := round2Prompt("", info.Name, brief, 0, 2, 0)
 	for _, want := range []string{"REVIEW ROUND: 2\n", "id: R1-1", "id: R1-2", "rows are written before the header",
 		"- web/src/export", "fix.go", "// the review fix", "write round: 2"} {
 		if !strings.Contains(prompt, want) {

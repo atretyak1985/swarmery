@@ -27,6 +27,8 @@ const MODEL_SHORT_NAMES: Record<string, string> = {
   // Kept past the 5.5 cutover: sessions recorded before it still carry this id,
   // and a historical row must keep rendering as "opus".
   'claude-opus-5': 'opus',
+  'claude-sonnet-5-6': 'sonnet',
+  // Kept past the 5.6 cutover: sessions recorded before it still carry this id.
   'claude-sonnet-5': 'sonnet',
   'claude-fable-5-2': 'fable',
   // Kept past the 5.2 cutover: sessions recorded before it still carry this id.

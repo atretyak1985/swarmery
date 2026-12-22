@@ -314,7 +314,8 @@ func TestStart_Model(t *testing.T) {
 		name, choice, want string
 	}{
 		{"default", "", DefaultModel},
-		{"short name", "sonnet", "claude-sonnet-5"},
+		{"short name", "sonnet", "claude-sonnet-5-6"},
+		{"previous full ID keeps its model", "claude-sonnet-5", "claude-sonnet-5"},
 		{"full id", "claude-fable-5-2", "claude-fable-5-2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

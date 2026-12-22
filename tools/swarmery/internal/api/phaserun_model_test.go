@@ -77,7 +77,7 @@ func TestPhaseRun_BodyModel_ReachesTheSpawn(t *testing.T) {
 		t.Fatalf("status = %d, want 202", resp.StatusCode)
 	}
 	specs := r.dispatchedSpecs()
-	if len(specs) != 1 || specs[0].Model != "claude-sonnet-5" {
+	if len(specs) != 1 || specs[0].Model != "claude-sonnet-5-6" {
 		t.Fatalf("dispatched specs = %+v, want one with the resolved full ID", specs)
 	}
 }

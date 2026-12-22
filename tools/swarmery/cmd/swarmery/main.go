@@ -2337,7 +2337,7 @@ func cmdServe(args []string) error {
 	// handoff.Threshold, generate ~/.swarmery/handoffs/<uuid>.md from the DB via a
 	// pinned cheap-model headless run so the user can /clear and resume cheaply.
 	// Off switch: SWARMERY_HANDOFF=off. Model pin: SWARMERY_HANDOFF_MODEL (default
-	// claude-sonnet-5, the same house-rule full-ID pin as trajjudge). Best-effort
+	// handoff.DefaultModel). Best-effort
 	// off the DB — failures are logged, never fatal; each generation publishes
 	// NoteSessionUpdated so open dashboards pick up the new brief.
 	if !handoffEnabled() {
@@ -3007,6 +3007,7 @@ func cmdServe(args []string) error {
 		reviewTimeout = time.Duration(v) * time.Minute
 	}
 	phaserunSvc.Review = verify.ClaudeRunner{AccountVerdict: runTruth.Record, Timeout: reviewTimeout}
+	phaserunSvc.ReviewTimeout = reviewTimeout
 	// The strict test-writer stage (strict + `**TDD:** on`): an independent session
 	// through the same runner that writes the phase's failing tests BEFORE the
 	// executor, on its own writable allow-list. Its bound is the stage's context

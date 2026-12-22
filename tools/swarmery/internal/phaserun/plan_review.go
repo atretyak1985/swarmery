@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
@@ -479,7 +480,7 @@ func (s *Service) planReview(taskID, phaseID int64, key string, branches []planB
 	o.sessionUUID = s.UUID()
 	resolution := claudeacct.Resolve(info.ProjectPath)
 	spec := verify.RunSpec{
-		Prompt:          planReviewPrompt(title, planReadme(info.DocPath), s.planDecisionTable(taskID), sections, s.DaemonPort),
+		Prompt:          planReviewPrompt(title, planReadme(info.DocPath), s.planDecisionTable(taskID), sections, s.DaemonPort, s.ReviewTimeout),
 		SessionUUID:     o.sessionUUID,
 		Cwd:             acq.Path,
 		Model:           reviewModel,
@@ -681,9 +682,10 @@ func planRoundBlock(output string) *mdfence.Review {
 // role, contract and daemon-API rule, the seam focus, the plan round's ids/drift
 // contract, the plan README, the decisions-and-criteria table (decisions; "" when
 // the plan declares none) and the per-phase diffs.
-func planReviewPrompt(title, readme, decisions, sections string, daemonPort int) string {
+func planReviewPrompt(title, readme, decisions, sections string, daemonPort int, budget time.Duration) string {
 	var b strings.Builder
 	b.WriteString(reviewerPreamble(daemonPort))
+	b.WriteString(reviewBudgetLine(budget))
 	b.WriteString("\n\n")
 	b.WriteString(planSeamFocus)
 	b.WriteString("\n\n")

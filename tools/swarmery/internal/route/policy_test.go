@@ -198,6 +198,7 @@ func TestModelID(t *testing.T) {
 		"haiku":                   ModelHaiku,
 		" Haiku ":                 ModelHaiku,
 		ModelHaiku:                ModelHaiku,
+		previousModelHaiku:        previousModelHaiku,
 		"opus":                    planning.Models["opus"],
 		"sonnet":                  planning.Models["sonnet"],
 		planning.Models["sonnet"]: planning.Models["sonnet"],

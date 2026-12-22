@@ -4098,7 +4098,7 @@ export const mockApi = {
       currentQuestion: mockPlanQuestion,
       runningPlan: mockPlanSummary,
       mode: 'plan',
-      model: model === 'sonnet' ? 'claude-sonnet-5' : model === 'fable' ? 'claude-fable-5-1' : 'claude-opus-5-5',
+      model: model === 'sonnet' ? 'claude-sonnet-5-6' : model === 'fable' ? 'claude-fable-5-1' : 'claude-opus-5-5',
       // Mirrors the daemon: an un-picked effort is STORED as the resolved engine
       // default, never as '' (which would mean "send no --effort" → xhigh).
       effort: effort !== undefined && effort !== '' ? effort : 'high',

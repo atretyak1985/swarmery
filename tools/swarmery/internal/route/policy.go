@@ -251,7 +251,11 @@ const modelAliasHaiku = "haiku"
 // ModelHaiku is the full ID the haiku alias spawns with. A full ID, not the
 // alias, for the reason every engine pins one: an alias re-resolves over time,
 // so the same route decision would silently change model between releases.
-const ModelHaiku = "claude-haiku-4-5-20251001"
+const ModelHaiku = "claude-haiku-5-5"
+
+// previousModelHaiku is the ID ModelHaiku held before: a policy file that names
+// it still loads, and runs on the model it names.
+const previousModelHaiku = "claude-haiku-4-5-20251001"
 
 // ModelID maps a pick's model alias onto the full ID a spawn is handed.
 //
@@ -270,6 +274,9 @@ func ModelID(alias string) (string, error) {
 	}
 	if a == modelAliasHaiku || a == ModelHaiku {
 		return ModelHaiku, nil
+	}
+	if a == previousModelHaiku {
+		return previousModelHaiku, nil
 	}
 	return planning.ResolveModel(a) // already wraps planning.ErrUnknownModel
 }

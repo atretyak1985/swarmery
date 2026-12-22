@@ -228,7 +228,7 @@ func TestClaude_UncalibratedSelfReport(t *testing.T) {
 	if err != nil || a.Value != D1Question || a.Calibrated || a.Confidence != 0.97 {
 		t.Fatalf("answer = %+v err=%v", a, err)
 	}
-	if ClaudeModel != "claude-haiku-4-5" || ClaudeEffort != "low" {
+	if ClaudeModel != "claude-haiku-5-5" || ClaudeEffort != "low" {
 		t.Error("the claude backend is pinned to haiku at low effort")
 	}
 	if _, err := (&Claude{Run: func(context.Context, string) (string, error) { return "", errors.New("down") }}).Ask(context.Background(), d1Question()); err == nil {

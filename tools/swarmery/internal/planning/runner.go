@@ -120,8 +120,15 @@ var ErrUnknownEffort = errors.New("unknown effort")
 // of the same wizard runs on the same model as its first turn.
 var Models = map[string]string{
 	"opus":   DefaultModel,
-	"sonnet": "claude-sonnet-5",
+	"sonnet": "claude-sonnet-5-6",
 	"fable":  "claude-fable-5-2",
+}
+
+// previousModels are full IDs Models held before and the API still serves. A
+// phase doc, a stored session or an env knob may still name one, and it keeps
+// running on exactly that model instead of being refused as unknown.
+var previousModels = map[string]bool{
+	"claude-sonnet-5": true,
 }
 
 // ErrUnknownModel: the requested model is neither a short name nor a full ID
@@ -129,7 +136,7 @@ var Models = map[string]string{
 var ErrUnknownModel = errors.New("unknown planning model")
 
 // ResolveModel maps an operator's choice to the full ID: "" is the default, a
-// short name or a full ID from Models passes, anything else is ErrUnknownModel.
+// short name or a full ID from Models or previousModels passes, anything else is ErrUnknownModel.
 func ResolveModel(choice string) (string, error) {
 	// Case-insensitive: the value is authored text (a `**Model:** Opus` header,
 	// a picker, an env knob) and its case carries no meaning. Every short name
@@ -145,6 +152,9 @@ func ResolveModel(choice string) (string, error) {
 		if id == c {
 			return id, nil
 		}
+	}
+	if previousModels[c] {
+		return c, nil
 	}
 	return "", fmt.Errorf("%w: %q", ErrUnknownModel, choice)
 }

@@ -184,7 +184,7 @@ const (
 	PingPrompt = "Reply with exactly: OK"
 	// PingModel is the cheapest tier. A full ID, not an alias — aliases
 	// re-resolve over time.
-	PingModel = "claude-haiku-4-5"
+	PingModel = "claude-haiku-5-5"
 	// PingEffort is pinned because an omitted --effort is the CLI's xhigh.
 	PingEffort = "low"
 )

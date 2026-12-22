@@ -39,7 +39,7 @@ const DefaultEffort = "medium"
 // Before this, such a step passed NO --model — which does not mean "a house
 // default" but the ACCOUNT default, Fable here, at roughly twice the Opus
 // price. Scheduled work is exactly where that silently compounds.
-const DefaultModel = "claude-sonnet-5"
+const DefaultModel = "claude-sonnet-5-6"
 
 // Runner is the ai-prompt boundary: it spawns one headless `claude -p` run in
 // the given cwd and returns raw stdout. Mocked in every test — no real claude

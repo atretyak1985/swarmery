@@ -31,8 +31,11 @@ never be delegated.
    **Delegation cost**, and the one-sentence **What would have made this
    cheaper** — omitting one is not the same as having nothing to report. Exact
    wording: `workspace-plans/resources/plan-format.md`.
-4. **Executors never commit** — commits, pushes, MRs, migrations, and deploys are
-   ASK-gated controller business.
+4. **Executors commit only on their own run branch, and only when told to** — by
+   the phase doc (`**TDD:** on`: the first commit is the failing tests) or by the
+   run's prompt. Otherwise they leave the tree dirty and the controller commits.
+   Commits to any other branch, pushes, MRs, migrations, and deploys are
+   ASK-gated controller business, never an executor's.
 5. **Never skip the re-review** after a fix dispatch; review the reconciled tree,
    never the agent's own worktree.
 6. One worktree per concurrent implementer on route P — parallel edits to one

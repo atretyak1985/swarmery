@@ -300,15 +300,15 @@ func TestStartPlanning_Model(t *testing.T) {
 	if ok.StatusCode != http.StatusAccepted {
 		t.Fatalf("sonnet = %d, want 202", ok.StatusCode)
 	}
-	if got := svc.Model("uuid-api"); got != "claude-sonnet-5" {
-		t.Errorf("stored model = %q, want claude-sonnet-5", got)
+	if got := svc.Model("uuid-api"); got != "claude-sonnet-5-6" {
+		t.Errorf("stored model = %q, want claude-sonnet-5-6", got)
 	}
 	st, err := svc.WizardSnapshot(1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Model != "claude-sonnet-5" {
-		t.Errorf("status model = %q, want claude-sonnet-5", st.Model)
+	if st.Model != "claude-sonnet-5-6" {
+		t.Errorf("status model = %q, want claude-sonnet-5-6", st.Model)
 	}
 }
 

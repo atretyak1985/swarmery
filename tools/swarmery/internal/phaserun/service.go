@@ -240,6 +240,10 @@ type Service struct {
 	// reviewRun). nil ⇒ the review stage is not wired: every unit test's state, and
 	// a valid production state. Runs BEFORE verifyRun, both before removeWorktree.
 	Review verify.Runner
+	// ReviewTimeout is the hard timeout Review runs under, named in every review
+	// prompt so the reviewer can finish in time. The runner enforces its own; this
+	// is only what the reviewer is told, and 0 tells it nothing.
+	ReviewTimeout time.Duration
 	// TDD is the DETERMINISTIC test-first check of a finished run whose doc opted
 	// in (`**TDD:** on`) — git and the project's own test suites, no agent
 	// (internal/tddcheck). Runs BEFORE the review and the verifier — see tdd.go
