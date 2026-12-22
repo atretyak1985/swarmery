@@ -209,7 +209,9 @@ func NewServer(db *sql.DB, watching bool) (http.Handler, error) {
 }
 
 // spaHandler serves static files from the embedded dist, falling back to
-// index.html for client-side routes (never for /api/*, which the mux owns).
+// index.html for client-side routes (never for /api/*, which the mux owns, and
+// never for a missing /assets/ file: a window still running the previous build
+// asks for chunks this one does not have, and must get a 404, not HTML).
 // Every response carries spaCSP: the policy only bites on the HTML documents,
 // and stamping all of them keeps a non-index entry point from slipping out
 // without one.
@@ -226,6 +228,11 @@ func spaHandler(dist fs.FS) http.Handler {
 					w.Header().Set("Cache-Control", cacheControlNoCache)
 				}
 				fileServer.ServeHTTP(w, r)
+				return
+			}
+			if strings.HasPrefix(path, "/assets/") {
+				w.Header().Set("Cache-Control", cacheControlNoCache)
+				http.NotFound(w, r)
 				return
 			}
 		}

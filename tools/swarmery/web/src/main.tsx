@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { I18nProvider } from '@lingui/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { lazy, StrictMode, Suspense, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   createBrowserRouter,
@@ -37,6 +37,7 @@ import {
   watchUnlockFragment,
 } from './lib/dashboardSession';
 import { desktopOverlayTitlebar, desktopSetLocale } from './lib/desktopBridge';
+import { reloadForStaleBuild } from './lib/staleBuild';
 import './index.css';
 
 // An unlock ticket in the fragment (`swarmery open`, the notch menu) is read
@@ -213,9 +214,15 @@ function ProjectTabRedirect({ place, tab }: { place: 'plans' | 'knowledge'; tab:
  * with its default error screen — recoverable only by pressing Back — for any
  * unmatched path. That is reachable from ordinary content: lib/markdown.tsx
  * renders model-written text (chat, handoff briefs, plan docs, memory), and a
- * model can emit a link to a path this app does not route. Keep the shell. */
+ * model can emit a link to a path this app does not route. Keep the shell.
+ *
+ * A lazy page whose chunk is gone (the daemon was upgraded under an open
+ * window) lands here too, and only a full reload cures it. */
 function RouteError(): JSX.Element {
   const error = useRouteError();
+  useEffect(() => {
+    reloadForStaleBuild(error);
+  }, [error]);
   const status = isRouteErrorResponse(error) ? error.status : null;
   return (
     <div className="px-6 py-16 text-center">
