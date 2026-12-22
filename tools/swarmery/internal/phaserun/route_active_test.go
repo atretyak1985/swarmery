@@ -289,8 +289,8 @@ func TestRouteOffGolden(t *testing.T) {
 	//
 	// And again when a doc without a guard gained the stop block's shape: prompt
 	// text only.
-	const golden = "38421df773077c245e959037311eab8e06adaf745176b6013b17e1633d64bc3b"
-	const legacyGolden = "1bfca2f599928615c822aeba341300eea54a2f9a3550e07c76d835d20296ace5"
+	const golden = "116e3a162e688555a2465eb1dfe5d90673aeb098fc89cea8f3aa992bef9eb656"
+	const legacyGolden = "1caaee1c1a96a8af6518f26f281d263b040b077da07a391b42e55cfb20bfe345"
 	wantTail := []string{"--session-id", "uuid-1", "--model", "claude-opus-5-5", "--effort", "high"}
 	specs, db, _ := startOnce(t, "off", "", "")
 	if len(specs) != 1 {
