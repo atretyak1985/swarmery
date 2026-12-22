@@ -73,7 +73,7 @@ Two authoring constraints worth knowing before adding assertions:
 
 - **tech-lead** — routing sanity (schema work → architect, bug → debugger first),
   the reviewer-before-commit gate, read-only investigation mode, consulting
-  `project.json`/CLAUDE.md instead of assuming a stack, and the 7-cell ledger row.
+  `project.json`/CLAUDE.md instead of assuming a stack, and grading the ledger row its hook wrote.
 - **planner** — plan-format contract: `phase-N-<slug>.md` naming, the parseable
   sequencing table, the `## Completion Report` stub, ask-user-first discipline.
 - **verification-agent / security-auditor** — the machine verdict grammar

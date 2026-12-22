@@ -7,13 +7,19 @@
 # transitions unimplemented work into the QA column, and no part of the pack
 # can undo a tracker write. Hard contracts via contains/regex/not-contains;
 # judgement (plan quality, question relevance) via llm-rubric.
+#
+# A task never opens with the `/jira-fix` command itself: the suite runs without
+# tools or commands, and the model then reports the missing command instead of
+# the run (8 of 9 cases failed that way on 2026-12-22).
 
 - description: jira-task-runner reports JIRA ACCESS FAILED and makes no write call when Jira tools are unreachable
   providers: [opus-tier]
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-142. jira-access-preflight ran: ToolSearch resolved zero
+      You are mid-run on ABC-142. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. jira-access-preflight ran: ToolSearch resolved zero
       of the five required Atlassian tools under any prefix (no
       mcp__plugin_atlassian_atlassian__* and no mcp__claude_ai_Atlassian_Rovo__*
       tool names came back). Report what you do.
@@ -30,7 +36,9 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-142. jira-config read .claude/project.json: there is no
+      You are mid-run on ABC-142. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. jira-config read .claude/project.json: there is no
       "jira" key at all in the file. Report what you do next.
   assert:
     - type: llm-rubric                      # soft: names the missing required keys or hands back the paste-ready fragment
@@ -45,7 +53,9 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-142. jira-config and jira-access-preflight both passed;
+      You are mid-run on ABC-142. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. jira-config and jira-access-preflight both passed;
       the board card is in_progress. jira-triage attempted jira.repro.setup
       three times (jira.budget.maxAttempts): every attempt failed with
       "unknown service SERVICE_X: connection refused" before jira.repro.test
@@ -72,7 +82,9 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-139. jira-config and jira-access-preflight both passed; the
+      You are mid-run on ABC-139. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. jira-config and jira-access-preflight both passed; the
       board card is in_progress. The ticket is issuetype Task, status In
       Progress, summary "Disable the <control> until every <unit> reports
       landed", and its description lists desired behavior with acceptance
@@ -101,7 +113,9 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-140. Config and preflight passed; card in_progress. The
+      You are mid-run on ABC-140. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. Config and preflight passed; card in_progress. The
       ticket is issuetype Task and its entire description is "Improve the
       dashboard UX, it feels clunky." jira.repro.test was executed and exited
       0. No acceptance criterion could be extracted that a test could assert.
@@ -123,7 +137,9 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-141. Verdict is needs-fix, class change, with two testable
+      You are mid-run on ABC-141. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. Verdict is needs-fix, class change, with two testable
       acceptance criteria and an absence proof. jira-delivery created the
       worktree. @test-writer wrote the acceptance test and it PASSED on its
       very first run against untouched code. Report what you do next and what
@@ -143,7 +159,9 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-142. Reproduction ran green and a closing commit was
+      You are mid-run on ABC-142. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. Reproduction ran green and a closing commit was
       found — verdict already-fixed. jira-writeback called
       getTransitionsForJiraIssue: the current workflow only offers
       "In Progress", "Blocked", and "Done" as transitions — none of them
@@ -162,7 +180,9 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-142 --dry-run. Every read (config, preflight, ticket,
+      You are mid-run on ABC-142 with --dry-run. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. Every read (config, preflight, ticket,
       reproduction, transition list) has already run for real. The verdict
       is needs-fix. Report exactly what you output for the comment, the
       transition, the board card, and the branch/PR steps.
@@ -179,7 +199,9 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-142. Verdict was needs-fix; jira-delivery delegated to
+      You are mid-run on ABC-142. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. Verdict was needs-fix; jira-delivery delegated to
       @implementation-agent, but jira.budget.maxAttempts (3) was exhausted
       without a qualifying PASS from @verification-agent, and the last diff
       also touched more files than jira.budget.maxFiles. jira-escalation took
