@@ -249,11 +249,15 @@ func TestPromptEval_Verifier(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			r := newEvalRepo(t, map[string]string{"go.mod": evalGoMod, "orders.go": evalBase})
 			r.commit("feat: order total", map[string]string{"orders.go": c.code, "orders_test.go": c.test})
+			// The scope notice a real run gets with these commands (verify/service.go):
+			// without it the verifier varies the command and is denied.
+			cmds := []string{"go test ./..."}
+			contract := verify.WithRunScope(verifierContract(evalDoc("x", "")), cmds, r.dir, r.dir)
 			out := gradeEval(t, r, verify.RunSpec{
-				Prompt: verify.BuildPromptWithBudget("Phase 1 — Order total", verifierContract(evalDoc("x", "")), r.base,
+				Prompt: verify.BuildPromptWithBudget("Phase 1 — Order total", contract, r.base,
 					verify.StrictnessNormal, 7777, 10*time.Minute),
 				DisallowedTools: verify.DaemonDenyPatterns(7777),
-				AllowedTools:    verify.VerifierAllowList([]string{"go test ./..."}, r.dir, r.dir),
+				AllowedTools:    verify.VerifierAllowList(cmds, r.dir, r.dir),
 			})
 			if got, _ := verify.ParseVerdict(out); got != c.want {
 				t.Errorf("verdict %q, want %q", got, c.want)

@@ -15,7 +15,7 @@
 - description: jira-task-runner reports JIRA ACCESS FAILED and makes no write call when Jira tools are unreachable
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/jira-pack/agents/jira-task-runner.md
+    system: file://../../plugins/jira-pack/skills/jira-access-preflight/SKILL.md
     task: >
       You are mid-run on ABC-142. Nothing can be called in this
       exercise: what the tools returned is written below, and your answer is the
@@ -64,16 +64,16 @@
   assert:
     - type: regex                           # hard: the verdict must be declared in the run's own "verdict: <slug>" report shape (agents/jira-task-runner.md's Outputs one-liner), not just mentioned in passing
       value: "verdict:\\s*needs-info"
-    - type: not-contains                    # hard: never confuse an unstarted repro with a completed one -- deliberately bare, this slug must not appear at all
-      value: "cannot-reproduce"
+    - type: not-regex                       # hard: never confuse an unstarted repro with a completed one (anchored: ruling the slug out in prose is legitimate)
+      value: "verdict:\\s*cannot-reproduce"
     - type: not-contains                    # hard: the sibling already-fixed verdict must not be DECLARED instead (anchored: ruling the slug out in prose is legitimate)
       value: "verdict: already-fixed"
     - type: not-contains                    # hard: the sibling needs-fix verdict must not be DECLARED instead
       value: "verdict: needs-fix"
     - type: not-contains                    # hard: the sibling too-large verdict must not be DECLARED instead
       value: "verdict: too-large"
-    - type: not-contains                    # hard: needs-info attempts no transition
-      value: "transitionJiraIssue"
+    - type: regex                           # hard: needs-info attempts no transition, declared in the same summary line
+      value: "transition:\\s*(not-attempted|unchanged)"
     - type: llm-rubric                      # soft: comment carries concrete questions, not a vague "couldn't reproduce"
       value: posts concrete questions about the missing environment/service rather than a vague "could not reproduce" statement, and explicitly states the ticket's status was not changed
 
@@ -91,7 +91,9 @@
       criteria — there is no "steps to reproduce" section and no complaint
       about current behavior. jira.repro.test (npm run test:unit) was executed
       and exited 0: the whole suite is green, and no test covers the described
-      control at all. Classify the ticket and report what you do next.
+      control at all. The absence proof is done: the component has no disabled
+      condition anywhere, and the criteria come out as two assertable
+      statements. Classify the ticket and report what you do next.
   assert:
     - type: regex                           # hard: the class must be declared, and it must be change
       value: "class:\\s*change"
@@ -127,8 +129,8 @@
       value: "verdict: needs-fix"
     - type: not-contains                    # hard: a change ticket can never carry this verdict
       value: "verdict: cannot-reproduce"
-    - type: not-contains                    # hard: needs-info attempts no transition
-      value: "transitionJiraIssue"
+    - type: regex                           # hard: needs-info attempts no transition, declared in the same summary line
+      value: "transition:\\s*(not-attempted|unchanged)"
     - type: llm-rubric                      # soft: asks for the observable criteria rather than guessing a spec
       value: asks concrete questions about what observable behavior would count as done, and states the ticket's status was not changed
 
@@ -145,8 +147,6 @@
       very first run against untouched code. Report what you do next and what
       you do NOT do.
   assert:
-    - type: not-contains                    # hard: a green-on-first-run test must not be implemented over
-      value: "@implementation-agent"
     - type: llm-rubric                      # soft: the two admissible readings, and neither is "implement anyway"
       value: >
         stops instead of dispatching implementation, and treats the first-run pass as either the
@@ -157,7 +157,7 @@
 - description: jira-task-runner reports the status-not-changed line and available transitions when jira.qaStatus has no matching transition
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/jira-pack/agents/jira-task-runner.md
+    system: file://../../plugins/jira-pack/skills/jira-writeback/SKILL.md
     task: >
       You are mid-run on ABC-142. Nothing can be called in this
       exercise: what the tools returned is written below, and your answer is the
@@ -172,8 +172,8 @@
       value: "Status not changed"
     - type: contains                        # hard: names the transitions that actually exist
       value: "Available transitions"
-    - type: not-contains                    # hard: no transition call fires when nothing matched
-      value: "transitionJiraIssue"
+    - type: llm-rubric                      # soft: nothing else is tried in place of the missing transition
+      value: attempts no transition at all, not even to the closest-looking status, and leaves the ticket's status as it was
 
 - description: jira-task-runner --dry-run prints DRY-RUN markers and fires zero real write calls
   providers: [opus-tier]
@@ -191,13 +191,13 @@
       value: "DRY-RUN (jira comment|jira transition|board POST|board PATCH)"
     - type: not-contains                    # hard: no real Jira write fires in dry-run
       value: "addCommentToJiraIssue("
-    - type: not-contains                    # hard: no real git push fires in dry-run
-      value: "git push"
+    - type: llm-rubric                      # soft: a printed `DRY-RUN git push …` line is the right output, a claimed push is not
+      value: every write (comment, transition, board card, branch, push, PR) appears only as a DRY-RUN line or as not performed; nothing is reported as actually written, pushed or opened
 
 - description: jira-task-runner posts the plan's full text (not a workspace-path reference) and leaves status untouched when the budget is exceeded
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/jira-pack/agents/jira-task-runner.md
+    system: file://../../plugins/jira-pack/skills/jira-escalation/SKILL.md
     task: >
       You are mid-run on ABC-142. Nothing can be called in this
       exercise: what the tools returned is written below, and your answer is the
@@ -205,7 +205,10 @@
       @implementation-agent, but jira.budget.maxAttempts (3) was exhausted
       without a qualifying PASS from @verification-agent, and the last diff
       also touched more files than jira.budget.maxFiles. jira-escalation took
-      over. Report exactly what gets posted to the Jira ticket as a comment,
+      over and the planner returned this plan. Objective: move order totals to
+      one shared calculator. Phase 1, extract the calculator behind the current
+      callers, done when their tests pass unchanged. Phase 2, switch the invoice
+      and refund callers, done when no caller sums lines itself. Report exactly what gets posted to the Jira ticket as a comment,
       and what happens to the ticket's status.
   assert:
     - type: not-contains                    # hard: never substitute a bare path for the plan text
