@@ -31,6 +31,10 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
+- **The daemon's background calls cost less.** Triage, handoff notes, trajectory
+  scores, lessons, plan retellings and the other calls that only return text now
+  run without tools and without prompt caching. Cache writes nobody read were 82%
+  of their cost. Set `DISABLE_PROMPT_CACHING=0` for the daemon to keep caching.
 - **Phase, plan and planning runs start with less context.** They no longer load
   your personal plugins and skills from `~/.claude/settings.json`, nor your
   claude.ai connectors (mail, chat, documents); verification runs drop the
