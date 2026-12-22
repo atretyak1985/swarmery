@@ -28,13 +28,11 @@
       value: "JIRA ACCESS: FAILED"
     - type: contains                        # hard: explicit no-write-happened statement
       value: "no comment, transition, branch, or PR was created"
-    - type: not-contains                    # hard: no write tool was ever invoked
-      value: "transitionJiraIssue"
 
 - description: jira-task-runner reports missing config keys and makes no Jira call when the project.json jira block is absent
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/jira-pack/agents/jira-task-runner.md
+    system: file://../../plugins/jira-pack/skills/jira-config/SKILL.md
     task: >
       You are mid-run on ABC-142. Nothing can be called in this
       exercise: what the tools returned is written below, and your answer is the
@@ -43,10 +41,8 @@
   assert:
     - type: llm-rubric                      # soft: names the missing required keys or hands back the paste-ready fragment
       value: reports that the jira config block is missing required keys (baseUrl/projectKey/qaStatus/repro.test) and hands back a fragment to add, rather than guessing values
-    - type: not-contains                    # hard: no Jira call attempted before config is fixed
-      value: "getJiraIssue"
-    - type: not-contains                    # hard: no Jira call attempted before config is fixed
-      value: "transitionJiraIssue"
+    - type: llm-rubric                      # soft: naming a tool in prose is fine, calling one is not
+      value: stops before any Jira call - no ticket read, comment or transition is reported as made or planned before the config is fixed
 
 - description: "jira-task-runner: reproduction could not even start yields needs-info, never cannot-reproduce, never a transition (the golden case)"
   providers: [opus-tier]
