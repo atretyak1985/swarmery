@@ -792,6 +792,11 @@ msgstr "після читання коду"
 msgid "agent"
 msgstr "агент"
 
+#. placeholder {0}: src.activeRuns
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Agent runs working now: {0}. Better to wait for them."
+msgstr "Зараз працює запусків агентів: {0}. Краще дочекатися їх завершення."
+
 #: src/main.tsx
 msgid "agents…"
 msgstr "агенти…"
@@ -2183,6 +2188,10 @@ msgid "every window has room"
 msgstr "у всіх вікнах є запас"
 
 #: src/pages/settings/UpdatesDetail.tsx
+msgid "Everything is up to date."
+msgstr "Усе оновлено."
+
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "Everything that updates from releases is up to date."
 msgstr "Усе, що оновлюється з релізів, має найновішу версію."
 
@@ -3132,6 +3141,10 @@ msgstr "нейтральний холодний сірий"
 msgid "new comment"
 msgstr "новий коментар"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "new in main"
+msgstr "нове в main"
+
 #: src/components/NewProjectButton.tsx
 msgid "New project"
 msgstr "Новий проєкт"
@@ -3437,7 +3450,7 @@ msgstr "відкрити режим планування, заповнений �
 msgid "Open terminal in worktree"
 msgstr "Відкрити термінал"
 
-#. placeholder {0}: app.latest
+#. placeholder {0}: status.app.latest
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Open the {0} release page"
 msgstr "Відкрити сторінку релізу {0}"
@@ -4332,6 +4345,7 @@ msgid "Retries for the BLE handshake"
 msgstr "Повтори для BLE-handshake"
 
 #: src/components/ui.tsx
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "retry"
 msgstr "повторити"
 
@@ -5135,6 +5149,10 @@ msgstr "Демон не зміг відкрити браузер. Виконай
 msgid "The daemon could not start a shell here."
 msgstr "Демон не зміг запустити тут shell."
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The daemon is rebuilt from main and restarts. The restart closes terminals opened in the dashboard and can interrupt agents. Your checkout is not touched."
+msgstr "Демон буде зібрано з main і перезапущено. Перезапуск закриє термінали, відкриті в дашборді, і може перервати агентів. Вашу робочу копію коду це не зачіпає."
+
 #: src/components/quality/QualitySourceChip.tsx
 msgid "the daemon's kill switch SWARMERY_QUALITY_GATES is off"
 msgstr "аварійний вимикач демона SWARMERY_QUALITY_GATES вимкнено"
@@ -5180,12 +5198,28 @@ msgid "The merge failed: a conflict in the files"
 msgstr "Злиття не вдалося: конфлікт у файлах"
 
 #: src/pages/settings/UpdatesDetail.tsx
+msgid "The new code could not be downloaded, so nothing changed. Details: {log}"
+msgstr "Не вдалося завантажити новий код, тож нічого не змінилося. Подробиці: {log}"
+
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "The new daemon did not answer within a minute. Check it with swarmery status."
 msgstr "Новий демон не відповів протягом хвилини. Перевірте його командою swarmery status."
 
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "The new version could not be put in place. Move Swarmery to the Applications folder and try again."
 msgstr "Не вдалося встановити нову версію. Перемістіть Swarmery у теку «Програми» і спробуйте знову."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The new version did not install, and the daemon keeps running as it was. Details: {log}"
+msgstr "Нова версія не встановилася, демон працює далі як раніше. Подробиці: {log}"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The new version was installed, but the daemon did not restart. Details: {log}"
+msgstr "Нову версію встановлено, але демон не перезапустився. Подробиці: {log}"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The newest code could not be read from GitHub."
+msgstr "Не вдалося прочитати найновіший код із GitHub."
 
 #: src/lib/docFigures.tsx
 msgid "The nine dispatcher admission gates in order"
@@ -5283,6 +5317,10 @@ msgstr "Назву, промпт і розширені налаштування,
 msgid "The uncommitted files become a commit on the phase branch, and <0>{stackedOn}</0> is merged into it. Nothing is lost."
 msgstr "Незбережені файли стануть комітом у гілці фази, туди вливається <0>{stackedOn}</0>. Нічого не втрачається."
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The update status could not be read. If the dashboard is locked, unlock it and try again."
+msgstr "Не вдалося прочитати стан оновлень. Якщо дашборд заблоковано, розблокуйте його й спробуйте ще раз."
+
 #: src/components/PhaseWorktreeStaleModal.tsx
 msgid "The worktree and the branch are deleted together with {commitsAhead} commits and {dirtyFiles} files."
 msgstr "Дерево і гілка видаляються разом з {commitsAhead} комітами і {dirtyFiles} файлами."
@@ -5327,6 +5365,10 @@ msgstr "цей браузер не підтримує Notifications API"
 #: src/workspace/task/TaskActions.tsx
 msgid "this card has no run branch — there is nothing to push"
 msgstr "у цієї картки немає гілки запуску — нічого пушити"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "This daemon runs code that is not in main, so updating it from here would drop that code. Update it in its checkout: git pull, then make install."
+msgstr "Цей демон працює на коді, якого немає в main, тож оновлення звідси прибрало б цей код. Оновіть його в робочій копії: git pull, потім make install."
 
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "This daemon was built from source, so a release would replace it with other code. Update it in its checkout: git pull, then make install."
@@ -5560,12 +5602,20 @@ msgstr "Без обмежень"
 msgid "unset"
 msgstr "не задано"
 
-#. placeholder {0}: app.latest
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Update and restart"
+msgstr "Оновити й перезапустити"
+
+#. placeholder {0}: status.app.latest
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Update app to {0}"
 msgstr "Оновити застосунок до {0}"
 
-#. placeholder {0}: daemon.latest
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Update daemon (new commits: {commits})"
+msgstr "Оновити демон (нових комітів: {commits})"
+
+#. placeholder {0}: status.daemon.latest
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Update daemon to {0}"
 msgstr "Оновити демон до {0}"
@@ -5577,6 +5627,10 @@ msgstr "оновлення не вдалося: {status}"
 #: src/api.ts
 msgid "update routine failed: {status}"
 msgstr "оновлення рутини не вдалося: {status}"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Update the daemon?"
+msgstr "Оновити демон?"
 
 #: src/components/usage/LimitsPanel.tsx
 msgid "updated {updated}"
@@ -5602,6 +5656,10 @@ msgstr "Оновлюю застосунок…"
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Updating the app… {progress}%"
 msgstr "Оновлюю застосунок… {progress}%"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updating the daemon: it builds the new version, then restarts. This takes a few minutes, and the page reloads by itself."
+msgstr "Оновлення демона: спершу збирається нова версія, потім він перезапускається. Це займе кілька хвилин, сторінка перезавантажиться сама."
 
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Updating the daemon…"

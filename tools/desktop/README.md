@@ -62,7 +62,7 @@ press the button and confirm the system dialog.
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The app (`desktop-v*`)                                      | Downloads the update, checks its signature against the key built into the app, replaces itself, restarts.                                                                              |
 | The daemon (`swarmery-v*`), which also serves the dashboard | Runs the built-in `install.sh` (checksum-verified) and `swarmery install`, waits for the new version to answer, loads the dashboard again. The service keeps its port and environment. |
-| A daemon built from source                                  | Not offered: a release would replace it with other code. Update it in its checkout: `git pull`, then `make install`.                                                                   |
+| A daemon built from source                                  | From `main`, not from releases: the daemon rebuilds itself. Works in a browser too; see [the daemon's README](../swarmery/README.md#updating-from-settings).                             |
 
 Restarting the daemon can interrupt agents working at that moment, and closes
 terminals opened in the dashboard. On Windows updating the app does the same,

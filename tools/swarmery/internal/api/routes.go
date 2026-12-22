@@ -786,6 +786,12 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("POST /api/lease/acquire", requireLocalOrigin(h.leaseAcquire))
 	mux.HandleFunc("POST /api/lease/release", requireLocalOrigin(h.leaseRelease))
 
+	// updating a source-built daemon from main (daemon_update.go). It runs new
+	// code on this machine: the operator's dashboard only, reads included.
+	mux.HandleFunc("GET /api/daemon/update", requireDashboardSession(h.getDaemonUpdate))
+	mux.HandleFunc("POST /api/daemon/update/check", requireDashboardSession(h.checkDaemonUpdate))
+	mux.HandleFunc("POST /api/daemon/update", requireDashboardSession(h.startDaemonUpdate))
+
 	// host metrics (phase-2-host-metrics-api): how much of the machine
 	// Swarmery itself uses right now, and how much is free. Same fence as
 	// the pool routes above — the operator's dashboard only.

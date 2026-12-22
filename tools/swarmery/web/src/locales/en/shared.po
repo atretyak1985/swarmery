@@ -792,6 +792,11 @@ msgstr "after reading the code"
 msgid "agent"
 msgstr "agent"
 
+#. placeholder {0}: src.activeRuns
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Agent runs working now: {0}. Better to wait for them."
+msgstr "Agent runs working now: {0}. Better to wait for them."
+
 #: src/main.tsx
 msgid "agents…"
 msgstr "agents…"
@@ -2183,6 +2188,10 @@ msgid "every window has room"
 msgstr "every window has room"
 
 #: src/pages/settings/UpdatesDetail.tsx
+msgid "Everything is up to date."
+msgstr "Everything is up to date."
+
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "Everything that updates from releases is up to date."
 msgstr "Everything that updates from releases is up to date."
 
@@ -3132,6 +3141,10 @@ msgstr "neutral cool gray"
 msgid "new comment"
 msgstr "new comment"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "new in main"
+msgstr "new in main"
+
 #: src/components/NewProjectButton.tsx
 msgid "New project"
 msgstr "New project"
@@ -3437,7 +3450,7 @@ msgstr "open Planning Mode prefilled with this card"
 msgid "Open terminal in worktree"
 msgstr "Open terminal in worktree"
 
-#. placeholder {0}: app.latest
+#. placeholder {0}: status.app.latest
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Open the {0} release page"
 msgstr "Open the {0} release page"
@@ -4332,6 +4345,7 @@ msgid "Retries for the BLE handshake"
 msgstr "Retries for the BLE handshake"
 
 #: src/components/ui.tsx
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "retry"
 msgstr "retry"
 
@@ -5135,6 +5149,10 @@ msgstr "The daemon could not open a browser. Run <0>swarmery open</0> yourself."
 msgid "The daemon could not start a shell here."
 msgstr "The daemon could not start a shell here."
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The daemon is rebuilt from main and restarts. The restart closes terminals opened in the dashboard and can interrupt agents. Your checkout is not touched."
+msgstr "The daemon is rebuilt from main and restarts. The restart closes terminals opened in the dashboard and can interrupt agents. Your checkout is not touched."
+
 #: src/components/quality/QualitySourceChip.tsx
 msgid "the daemon's kill switch SWARMERY_QUALITY_GATES is off"
 msgstr "the daemon's kill switch SWARMERY_QUALITY_GATES is off"
@@ -5180,12 +5198,28 @@ msgid "The merge failed: a conflict in the files"
 msgstr "The merge failed: a conflict in the files"
 
 #: src/pages/settings/UpdatesDetail.tsx
+msgid "The new code could not be downloaded, so nothing changed. Details: {log}"
+msgstr "The new code could not be downloaded, so nothing changed. Details: {log}"
+
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "The new daemon did not answer within a minute. Check it with swarmery status."
 msgstr "The new daemon did not answer within a minute. Check it with swarmery status."
 
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "The new version could not be put in place. Move Swarmery to the Applications folder and try again."
 msgstr "The new version could not be put in place. Move Swarmery to the Applications folder and try again."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The new version did not install, and the daemon keeps running as it was. Details: {log}"
+msgstr "The new version did not install, and the daemon keeps running as it was. Details: {log}"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The new version was installed, but the daemon did not restart. Details: {log}"
+msgstr "The new version was installed, but the daemon did not restart. Details: {log}"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The newest code could not be read from GitHub."
+msgstr "The newest code could not be read from GitHub."
 
 #: src/lib/docFigures.tsx
 msgid "The nine dispatcher admission gates in order"
@@ -5283,6 +5317,10 @@ msgstr "The title, prompt, and any advanced settings you've entered will be lost
 msgid "The uncommitted files become a commit on the phase branch, and <0>{stackedOn}</0> is merged into it. Nothing is lost."
 msgstr "The uncommitted files become a commit on the phase branch, and <0>{stackedOn}</0> is merged into it. Nothing is lost."
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The update status could not be read. If the dashboard is locked, unlock it and try again."
+msgstr "The update status could not be read. If the dashboard is locked, unlock it and try again."
+
 #: src/components/PhaseWorktreeStaleModal.tsx
 msgid "The worktree and the branch are deleted together with {commitsAhead} commits and {dirtyFiles} files."
 msgstr "The worktree and the branch are deleted together with {commitsAhead} commits and {dirtyFiles} files."
@@ -5327,6 +5365,10 @@ msgstr "this browser does not support the Notifications API"
 #: src/workspace/task/TaskActions.tsx
 msgid "this card has no run branch — there is nothing to push"
 msgstr "this card has no run branch — there is nothing to push"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "This daemon runs code that is not in main, so updating it from here would drop that code. Update it in its checkout: git pull, then make install."
+msgstr "This daemon runs code that is not in main, so updating it from here would drop that code. Update it in its checkout: git pull, then make install."
 
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "This daemon was built from source, so a release would replace it with other code. Update it in its checkout: git pull, then make install."
@@ -5560,12 +5602,20 @@ msgstr "Unrestricted"
 msgid "unset"
 msgstr "unset"
 
-#. placeholder {0}: app.latest
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Update and restart"
+msgstr "Update and restart"
+
+#. placeholder {0}: status.app.latest
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Update app to {0}"
 msgstr "Update app to {0}"
 
-#. placeholder {0}: daemon.latest
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Update daemon (new commits: {commits})"
+msgstr "Update daemon (new commits: {commits})"
+
+#. placeholder {0}: status.daemon.latest
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Update daemon to {0}"
 msgstr "Update daemon to {0}"
@@ -5577,6 +5627,10 @@ msgstr "update failed: {status}"
 #: src/api.ts
 msgid "update routine failed: {status}"
 msgstr "update routine failed: {status}"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Update the daemon?"
+msgstr "Update the daemon?"
 
 #: src/components/usage/LimitsPanel.tsx
 msgid "updated {updated}"
@@ -5602,6 +5656,10 @@ msgstr "Updating the app…"
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Updating the app… {progress}%"
 msgstr "Updating the app… {progress}%"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updating the daemon: it builds the new version, then restarts. This takes a few minutes, and the page reloads by itself."
+msgstr "Updating the daemon: it builds the new version, then restarts. This takes a few minutes, and the page reloads by itself."
 
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Updating the daemon…"

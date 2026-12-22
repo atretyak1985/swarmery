@@ -80,6 +80,22 @@ the complexity router: with `SWARMERY_ROUTE_PHASERUN` and/or
 `swarmery install --route-phaserun=… --route-policy=…` instead of the restart
 (see [docs/routing-active.md](docs/routing-active.md)).
 
+### Updating from Settings
+
+A daemon built from source can also update itself: **Settings → Updates** shows
+how many new commits in `main` change the daemon, and a button that, after a
+confirmation, builds `main` and runs `make install`. It needs the same tools as a
+build by hand (git, make, Go, Node) on the service's `PATH`.
+
+- It builds in a clone of its own, `~/.swarmery/source` (about 500 MB after the
+  first build), and never touches your checkout.
+- A failed build changes nothing. The output is in `~/.swarmery/logs/update.log`.
+- No button when the running build has uncommitted changes or a commit `main` does
+  not have: the update would drop that code.
+- The restart closes dashboard terminals and can interrupt agents.
+- Only the dashboard can start it. `swarmery api`, which agents may use, is
+  refused (`internal/api/daemon_update.go`).
+
 ## Security model
 
 The daemon binds loopback (`--bind 127.0.0.1`). There, reads are open to

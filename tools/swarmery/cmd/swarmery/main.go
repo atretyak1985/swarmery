@@ -1999,6 +1999,7 @@ func cmdServe(args []string) error {
 	log.SetOutput(logbuf.NewWriter(ring, "daemon", os.Stderr))
 	api.AttachLogRing(ring)
 	api.AttachUptime(bootStart)
+	attachSelfUpdate()
 
 	// Opt-in profiling listener (internal/pprofopt): off unless SWARMERY_PPROF
 	// names a loopback address. Started before the store opens so a daemon that
