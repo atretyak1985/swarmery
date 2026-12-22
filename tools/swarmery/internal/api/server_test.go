@@ -240,3 +240,28 @@ func TestSPACacheHeaders(t *testing.T) {
 		}
 	}
 }
+
+// A window opened before a daemon upgrade asks for chunks the new build no
+// longer has. Those must be a 404: index.html with a 200 reaches the browser
+// as a module script of the wrong type.
+func TestSPAMissingAssetIsNotFound(t *testing.T) {
+	dist := fstest.MapFS{
+		"index.html":             {Data: []byte("<html>shell</html>")},
+		"assets/index-abc123.js": {Data: []byte("js")},
+	}
+	h := spaHandler(dist)
+	for path, want := range map[string]int{
+		"/assets/Sessions-old.js": http.StatusNotFound,
+		"/assets/index-abc123.js": http.StatusOK,
+		"/sessions/42":            http.StatusOK,
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != want {
+			t.Errorf("GET %s = %d, want %d", path, rec.Code, want)
+		}
+		if want == http.StatusNotFound && rec.Header().Get("Cache-Control") != cacheControlNoCache {
+			t.Errorf("GET %s: Cache-Control = %q, want %q", path, rec.Header().Get("Cache-Control"), cacheControlNoCache)
+		}
+	}
+}
