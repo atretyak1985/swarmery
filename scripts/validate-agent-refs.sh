@@ -150,10 +150,12 @@ for path in sorted(glob.glob(os.path.join(root, 'plugins/*/agents/*.md'))):
             skill_md = os.path.join(root, 'plugins', plugin, 'skills', skill, 'SKILL.md')
             core_md = os.path.join(root, 'plugins', 'core', 'skills', skill, 'SKILL.md')
             key = f'{plugin}:{skill}'
-            if os.path.isfile(skill_md):
+            found = next((p for p in (skill_md, core_md) if os.path.isfile(p)), None)
+            if found:  # packs layer on core
+                head = open(found, encoding='utf-8').read().split('\n---', 1)[0]
+                if re.search(r'^disable-model-invocation:[ \t]*true', head, re.M):
+                    report(rel, f'skills entry "{skill}" sets disable-model-invocation: true, so Claude Code does not preload it')
                 continue
-            if plugin != 'core' and os.path.isfile(core_md):
-                continue  # packs layer on core
             if key in allow:
                 used_allow.add(key)
                 continue

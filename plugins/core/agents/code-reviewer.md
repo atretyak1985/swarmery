@@ -8,7 +8,6 @@ tools: Read, Glob, Grep, TodoWrite
 maxTurns: 30
 skills:
   - code-standards
-  - code-quality
 docs:
   status: draft
   updated: 2026-10-22

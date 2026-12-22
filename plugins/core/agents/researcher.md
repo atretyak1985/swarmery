@@ -8,7 +8,6 @@ tools: Read, Glob, Grep, Bash, TodoWrite, Task, Agent, WebFetch, WebSearch
 maxTurns: 30
 skills:
   - code-search
-  - context-optimization
 docs:
   status: draft
   updated: 2026-09-01

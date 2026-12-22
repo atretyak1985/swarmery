@@ -170,15 +170,15 @@ head -n15 "$agent" | grep -q '^name:' || { bad "check7: ${agent#"$ROOT"/} missin
 head -n15 "$agent" | grep -q '^description:' || { bad "check7: ${agent#"$ROOT"/} missing description: in first 15 lines"; check7_bad=1; }
 [ "$check7_bad" -eq 0 ] && ok "check7: jira-task-runner.md frontmatter is well-formed"
 
-# ── 8. No instruction anywhere in the pack to write a plan into this repo ──
+# ── 8. Plans go to specs/NNN-<slug>/, never to docs/plan or the frozen tree ──
 check8_bad=0
 if grep -rq 'docs/plan' "$PACK" 2>/dev/null; then
   bad "check8: the pack references docs/plan (an in-repo plan location) somewhere"
   check8_bad=1
 fi
-grep -rqF '<workspace>/<project>/workspace/working/{YYYY}/{MM}/{DD}/{slug}/plan/' "$PACK" \
-  || { bad "check8: the pack is missing the private-workspace plan path escalation should point at"; check8_bad=1; }
-[ "$check8_bad" -eq 0 ] && ok "check8: no in-repo plan location is ever proposed"
+grep -qF 'specs/NNN-<slug>/' "$PACK/skills/jira-escalation/SKILL.md" \
+  || { bad "check8: jira-escalation is missing the specs/NNN-<slug>/ plan path"; check8_bad=1; }
+[ "$check8_bad" -eq 0 ] && ok "check8: escalation plans go to specs/NNN-<slug>/"
 
 # ── 9. No real Atlassian host -- placeholders only ──────────────────────────
 # Note: this check covers the syntactically-detectable half of Design check 9

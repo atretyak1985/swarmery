@@ -8,7 +8,6 @@ isolation: worktree
 maxTurns: 40
 skills:
   - testing
-  - test-coverage
   - code-standards
 docs:
   status: draft

@@ -8,7 +8,6 @@ tools: Read, Glob, Grep, TodoWrite, WebFetch, WebSearch
 maxTurns: 30
 skills:
   - security-audit
-  - deps-check
 docs:
   status: draft
   source_sha: 5f2b8c11aaaa

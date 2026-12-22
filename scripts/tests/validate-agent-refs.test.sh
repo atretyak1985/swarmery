@@ -72,6 +72,12 @@ expect_pass "pack resolves core skill" "$R"
 make_agent "$R" some-pack gamma 'model: haiku' 'skills:' '  - phantom'
 expect_fail "pack dead skill ref" "$R" 'skills entry "phantom"'
 
+# 3b. a preloaded skill that disables model invocation fails: Claude Code skips it
+R="$TMP/nopreload"; make_skill "$R" core manual-only
+sed -i.bak 's/^description: .*/&\ndisable-model-invocation: true/' "$R/plugins/core/skills/manual-only/SKILL.md"
+make_agent "$R" core alpha 'model: sonnet' 'skills:' '  - manual-only'
+expect_fail "skill that is never preloaded" "$R" 'Claude Code does not preload it'
+
 # 4. non-alias model fails
 R="$TMP/badmodel"
 make_agent "$R" core alpha 'model: claude-sonnet-9'

@@ -4,7 +4,6 @@ description: "Select the right search tool (Grep, Glob, codebase-retrieval) to l
 version: "1.0.0"
 owner: "swarmery-core"
 allowed-tools: Grep, Glob, Read
-disable-model-invocation: true
 docs:
   status: reviewed
   source_sha: ccc8c6baa5c1

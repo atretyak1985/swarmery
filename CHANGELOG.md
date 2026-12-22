@@ -29,6 +29,15 @@ Two things ship from this repository on separate clocks:
   plane or the desktop app releases it; pushing a tag still works.
   `scripts/release.sh app|daemon` does the whole release in one command.
 
+### Fixed
+
+- **Costs of the newer models.** The pricing table now has Opus 5.6, Sonnet 5.5
+  and 5.6, Haiku 5.5 (with its higher rates for prompts over 100,000 tokens), and
+  Fable and Mythos 5.1 and 5.2. They were billed at an older model's rates or not
+  at all; run `swarmery recost` once after updating to correct stored costs.
+- **Every phase run sees how to stop and ask.** The prompt demanded a
+  `kind: stop` block but showed its shape only for phases with a guard.
+
 ## [0.2.3] - 2026-12-21
 
 ### Added
