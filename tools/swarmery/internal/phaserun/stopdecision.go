@@ -205,6 +205,10 @@ func (s *Service) stopStage(phaseID int64, info phaseInfo, end runEnd, sessionUU
 	text := runcore.LastAssistantText(s.DB, sessionUUID)
 	st, err := mdfence.ParseStop(text)
 	switch {
+	case isBudgetStop(end.Detail):
+		// The daemon cut the run off, so whatever it was saying at that moment is
+		// not why it stopped.
+		st = budgetStop(end.Detail)
 	case err != nil:
 		log.Printf("warning: phaserun: phase=%d the run's stop block is unreadable, raising an unstructured stop: %v", phaseID, err)
 		st = synthesizeStop(text, end.State, end.Detail)

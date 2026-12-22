@@ -64,6 +64,18 @@ Two things ship from this repository on separate clocks:
 - **Reviewers and the test-writer know their time limit.** Their prompts now name
   the minutes they have, so a review that runs out of time reports what it covered
   instead of losing everything.
+- **Phases run at medium effort, and think harder only when that was not enough.**
+  A phase whose doc and request name no effort now runs at `medium` instead of
+  `high`; a re-run after a failed check, a return or an unfinished run gets at
+  least `high` (`SWARMERY_PHASERUN_RETRY_EFFORT`). The planner writes `medium`
+  for ordinary phases too (`core` 4.2.3).
+- **A phase run stops at $30 and asks.** `SWARMERY_PHASERUN_MAX_USD` caps one run
+  with its continuations. A run that reaches it waits in the Inbox with the
+  amount spent; the answer continues the same branch. The autopilot never gives
+  that answer. `0` turns the cap off.
+- **Subagents of phase and plan runs default to Sonnet 5.6.** Only the ones whose
+  definition and caller name no model, in practice the general-purpose agent.
+  Set `CLAUDE_CODE_SUBAGENT_MODEL` for the daemon to choose another.
 - **`core` 4.2.2: two contradictory rules are gone.** `tech-lead` delegates work
   that is parallel, large or would flood its context and does the small rest
   itself; review stays independent. `run-plan` lets an executor commit on its own

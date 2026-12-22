@@ -76,10 +76,10 @@ export function phaseRunModelLine(value: PhaseRunModel): string {
 // this rung, every un-picked phase run paid maximum reasoning tokens for up to
 // four hours. The labels below say which end is which for that reason.
 const PHASE_RUN_EFFORTS = [
-  { value: 'default', label: msg`per-doc, else high (no effort sent)` },
+  { value: 'default', label: msg`per-doc, else medium (no effort sent)` },
   { value: 'low', label: msg`low — mechanical work` },
-  { value: 'medium', label: msg`medium — scoped work` },
-  { value: 'high', label: msg`high — implementation` },
+  { value: 'medium', label: msg`medium — implementation` },
+  { value: 'high', label: msg`high — hard or cross-cutting work` },
   { value: 'xhigh', label: msg`xhigh — deepest, slowest` },
   { value: 'max', label: msg`max — no ceiling` },
 ] as const;
@@ -91,7 +91,7 @@ export const PHASE_RUN_EFFORT_KEY = 'swarmery.phaserun.effort';
 
 /** The effort half of that line. */
 export function phaseRunEffortLine(value: PhaseRunEffort): string {
-  return value === 'default' ? t`per phase doc, else high` : value;
+  return value === 'default' ? t`per phase doc, else medium` : value;
 }
 
 function isPhaseRunEffort(v: string | null): v is PhaseRunEffort {

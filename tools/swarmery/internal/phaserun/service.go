@@ -1048,6 +1048,15 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	if err != nil {
 		return "", err
 	}
+	// A re-run after a failed check thinks at least as hard as the retry floor,
+	// whatever the doc or the router picked for the first attempt. The operator's
+	// own choice on this request stands.
+	if effort == "" && isRetry(info.RunState, opts) {
+		if raised := retryEffort(runEffort); raised != runEffort {
+			log.Printf("phaserun: phase=%d re-run after a failed check: effort %s raised to %s", phaseID, runEffort, raised)
+			runEffort = raised
+		}
+	}
 	// The doc's `**Resources:**` request, judged beside effort for the same
 	// reason: it reads the body, and a bad row must cost nothing — no account
 	// probe, no slot, no worktree, no stamp. nil = the kind's profile applies.
@@ -1483,6 +1492,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		// this run's own doc (phase 2). "" when the lend failed — the runner
 		// then omits the flag and the hook falls back to its pre-phase-2 scan.
 		PhaseDocRel: docRel,
+		MaxUSD:      maxRunUSD(),
 	}
 	if spec.SettingsFile != "" {
 		log.Printf("phaserun: phase=%d inheriting project settings %s (worktree is a checkout of %s)",
@@ -1760,6 +1770,13 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		log.Printf("warning: phaserun: phase=%d uuid=%s timed out", phaseID, spec.SessionUUID)
 		endState = "failed"
 		stampRun("failed", "timeout")
+	case res.BudgetHit:
+		// Waits on the operator like any other stop: the defer's stop stage raises
+		// the decision (budget_usd.go).
+		endState, endDetail = "blocked", s.budgetStopDetail(spec.SessionUUID, spec.MaxUSD)
+		s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, 0, endDetail)
+		log.Printf("warning: phaserun: phase=%d uuid=%s %s", phaseID, spec.SessionUUID, endDetail)
+		stampRun(endState, endDetail)
 	case res.ExitCode != 0:
 		// The log keeps the full stderr; the stored detail is the real cause
 		// (runend.go), without the CLI's unrelated plugin warnings.
@@ -2026,7 +2043,7 @@ const blockedSentinel = "PHASE BLOCKED"
 // not be settled away as `done`.
 func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func() bool) (state, detail string, asked bool) {
 	state, detail, asked = s.settleLoop(ctx, phaseID, info, spec, budget, returnDocNow)
-	if asked || (state != "blocked" && state != "partial") {
+	if asked || (state != "blocked" && state != "partial") || isBudgetStop(detail) {
 		return state, detail, asked
 	}
 	if why, owned := s.endingOwnedByAgent(spec.SessionUUID); owned {
@@ -2162,6 +2179,16 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 			return "partial", detail, false
 		}
 
+		// The dollar cap is the run's, not the spawn's: a continuation gets what
+		// the session has left of it.
+		left, capped := s.remainingUSD(spec)
+		if capped && left < minContinuationUSD {
+			detail := s.budgetStopDetail(spec.SessionUUID, spec.MaxUSD)
+			s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, attempt, detail)
+			log.Printf("warning: phaserun: phase=%d uuid=%s %s", phaseID, spec.SessionUUID, detail)
+			return "blocked", detail, false
+		}
+
 		msg := runcore.ContinuationMessage(c.Unticked, blockedSentinel, elapsed, budget.Timeout)
 		s.event(phaseID, spec.SessionUUID, runcore.EventContinuation, attempt+1, msg)
 		log.Printf("phaserun: phase=%d uuid=%s continuation %d/%d (%d/%d criteria ticked)",
@@ -2175,6 +2202,7 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 		cont := spec
 		cont.Resume = true
 		cont.Prompt = msg
+		cont.MaxUSD = left
 
 		// The deadline is the ORIGINAL run's, not a fresh window per continuation:
 		// the runner applies its own per-spawn timeout on top, and without this the
@@ -2192,6 +2220,11 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 			return "partial", "continuation returned no result", false
 		case res.TimedOut:
 			return "partial", "continuation timed out", false
+		case res.BudgetHit:
+			detail := s.budgetStopDetail(spec.SessionUUID, spec.MaxUSD)
+			s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, attempt+1, detail)
+			log.Printf("warning: phaserun: phase=%d uuid=%s %s", phaseID, spec.SessionUUID, detail)
+			return "blocked", detail, false
 		case res.ExitCode != 0:
 			return "partial", fmt.Sprintf("continuation exited %d: %s", res.ExitCode, runcore.Tail(res.Stderr, 512)), false
 		}

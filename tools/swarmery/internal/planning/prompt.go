@@ -37,7 +37,7 @@ PHASE A — INTERVIEW (every turn until you receive the PROCEED instruction):
 // what was missing is a planner that writes it, so an unpinned phase ran at
 // the daemon's default whatever its work needed. wsingest lints a doc without
 // one as phase_effort_missing.
-const effortRule = "Every phase doc's header block must carry an `**Effort:**` line (low | medium | high | xhigh) on its own line beside `**Verify:**` and `**Review:**` — the reasoning depth the phase's executor runs at, chosen together with the model that phase needs: low or medium for mechanical edits and config, high for ordinary implementation, xhigh for design-heavy or cross-cutting work. A phase doc without it is linted `phase_effort_missing`."
+const effortRule = "Every phase doc's header block must carry an `**Effort:**` line (low | medium | high | xhigh) on its own line beside `**Verify:**` and `**Review:**` — the reasoning depth the phase's executor runs at, chosen together with the model that phase needs: low for mechanical edits and config, medium for ordinary implementation, high for design-heavy, cross-cutting or hard-to-verify work, xhigh only when a phase already failed at high. The daemon raises a re-run after a failed check to high by itself, so do not pay for depth up front. A phase doc without it is linted `phase_effort_missing`."
 
 // blastRadiusStep is the planner's blast-radius step (core workspace-plans skill,
 // resources/blast-radius.md): before a phase doc's `## Risks`, find who calls

@@ -2173,8 +2173,8 @@ msgid "hide {id}"
 msgstr "hide {id}"
 
 #: src/pages/plans/PhaseRunPickers.tsx
-msgid "high — implementation"
-msgstr "high — implementation"
+msgid "high — hard or cross-cutting work"
+msgstr "high — hard or cross-cutting work"
 
 #: src/pages/PlanningMode.tsx
 msgid "high — planning"
@@ -2540,8 +2540,11 @@ msgstr "max — no ceiling"
 msgid "measured {0}"
 msgstr "measured {0}"
 
-#: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
+msgid "medium — implementation"
+msgstr "medium — implementation"
+
+#: src/pages/PlanningMode.tsx
 msgid "medium — scoped work"
 msgstr "medium — scoped work"
 
@@ -3230,16 +3233,16 @@ msgid "per phase doc, else {PHASE_RUN_DEFAULT_MODEL_LABEL}"
 msgstr "per phase doc, else {PHASE_RUN_DEFAULT_MODEL_LABEL}"
 
 #: src/pages/plans/PhaseRunPickers.tsx
-msgid "per phase doc, else high"
-msgstr "per phase doc, else high"
+msgid "per phase doc, else medium"
+msgstr "per phase doc, else medium"
 
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "per-doc, else {PHASE_RUN_DEFAULT_MODEL_LABEL} (no model sent)"
 msgstr "per-doc, else {PHASE_RUN_DEFAULT_MODEL_LABEL} (no model sent)"
 
 #: src/pages/plans/PhaseRunPickers.tsx
-msgid "per-doc, else high (no effort sent)"
-msgstr "per-doc, else high (no effort sent)"
+msgid "per-doc, else medium (no effort sent)"
+msgstr "per-doc, else medium (no effort sent)"
 
 #: src/pages/Playbooks.tsx
 msgid "perm {permissionMode}"
