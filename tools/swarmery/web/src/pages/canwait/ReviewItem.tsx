@@ -10,7 +10,7 @@
 
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from 'react-router-dom';
-import type { Review, ReviewVerdict } from '../../api/reviews';
+import { type Review, type ReviewVerdict, reviewShotUrl } from '../../api/reviews';
 import { plansTaskHref } from '../plans/plansUrl';
 import { ageLabel, findingsLabel, REVIEW_VERDICT_UI } from './laterModel';
 
@@ -57,11 +57,18 @@ export function ReviewDetail({ review, now }: { review: Review; now: number }): 
         )}
       </div>
       <p className="mt-3 text-[13px] leading-[1.6] text-ink-3">
-        <Trans>
-          Every phase of this plan finished. A read-only reviewer read all of their run branches together, looking
-          at the seams between phases — what one phase hands over and another expects. Nothing was blocked or
-          re-run.
-        </Trans>
+        {review.scope === 'live' ? (
+          <Trans>
+            Every phase of this plan finished. An agent started the app with all of them in it, used it in a browser and
+            kept screenshots. Nothing was blocked or re-run.
+          </Trans>
+        ) : (
+          <Trans>
+            Every phase of this plan finished. A read-only reviewer read all of their run branches together, looking
+            at the seams between phases — what one phase hands over and another expects. Nothing was blocked or
+            re-run.
+          </Trans>
+        )}
       </p>
       {review.verdict === 'inconclusive' && review.detail !== '' && (
         <div className="mt-2 font-mono text-[11px] text-amber">{review.detail}</div>
@@ -75,6 +82,21 @@ export function ReviewDetail({ review, now }: { review: Review; now: number }): 
       >
         {findings === '' ? t`The reviewer left no findings text.` : findings}
       </pre>
+      {(review.shots?.length ?? 0) > 0 && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {review.shots?.map((name) => (
+            <a key={name} href={reviewShotUrl(review.id, name)} target="_blank" rel="noreferrer" className="min-w-0">
+              <img
+                src={reviewShotUrl(review.id, name)}
+                alt={name}
+                loading="lazy"
+                className="w-full rounded-[8px] border border-line"
+              />
+              <span className="mt-1 block truncate font-mono text-[10px] text-ink-faint">{name}</span>
+            </a>
+          ))}
+        </div>
+      )}
     </>
   );
 }

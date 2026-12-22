@@ -244,6 +244,11 @@ type Service struct {
 	// prompt so the reviewer can finish in time. The runner enforces its own; this
 	// is only what the reviewer is told, and 0 tells it nothing.
 	ReviewTimeout time.Duration
+	// LiveCheck runs the live check of a finished plan (live_check.go); nil turns
+	// the stage off. LiveShotsDir is where its screenshots live, one folder per
+	// check session.
+	LiveCheck    verify.Runner
+	LiveShotsDir string
 	// TDD is the DETERMINISTIC test-first check of a finished run whose doc opted
 	// in (`**TDD:** on`) — git and the project's own test suites, no agent
 	// (internal/tddcheck). Runs BEFORE the review and the verifier — see tdd.go

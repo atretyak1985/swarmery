@@ -1153,6 +1153,10 @@ msgstr "Розбивка · {pivotWord}"
 msgid "breakdown…"
 msgstr "розбивка…"
 
+#: src/pages/canwait/laterModel.ts
+msgid "Browser check: {plan}"
+msgstr "Перевірка в браузері: {plan}"
+
 #: src/pages/Architecture.tsx
 msgid "build map"
 msgstr "побудувати карту"
@@ -1876,6 +1880,10 @@ msgstr "усі моди на цій машині"
 #: src/pages/canwait/ReviewItem.tsx
 msgid "Every phase of this plan finished. A read-only reviewer read all of their run branches together, looking at the seams between phases — what one phase hands over and another expects. Nothing was blocked or re-run."
 msgstr "Усі фази цього плану завершені. Рев’юер без права на запис прочитав усі їхні гілки запусків разом, дивлячись на шви між фазами — що одна фаза передає, а інша очікує. Нічого не заблоковано і не перезапущено."
+
+#: src/pages/canwait/ReviewItem.tsx
+msgid "Every phase of this plan finished. An agent started the app with all of them in it, used it in a browser and kept screenshots. Nothing was blocked or re-run."
+msgstr "Усі фази плану завершено. Агент запустив застосунок з усіма фазами, попрацював у ньому в браузері й зберіг скриншоти. Нічого не заблоковано й не перезапущено."
 
 #: src/pages/system/InsightsTab.tsx
 msgid "every project"

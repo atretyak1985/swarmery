@@ -87,7 +87,10 @@ runs. These rows block work, and only they count towards the number in the sideb
 
 Below them, never mixed in, are two quieter sections. **Can wait** holds advisor
 recommendations, agent-change proposals, alerts and lessons proposed for retirement, each
-with the consequence of every button and the agent's suggestion where it left one. **Closed
+with the consequence of every button and the agent's suggestion where it left one. The review
+of a finished plan lands here too, and so does its browser check: a project with a `liveCheck`
+block in `.claude/project.json` (`start`, `url`, `paths`, `notes`) has every finished plan
+started and used in a browser once, with the screenshots shown beside the verdict. **Closed
 by the agent** lists what a triage run settled in the last seven days, each with an **undo**.
 
 The list is on the left, the selected item on the right, and the keyboard does the work:

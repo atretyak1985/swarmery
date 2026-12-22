@@ -1153,6 +1153,10 @@ msgstr "Breakdown · {pivotWord}"
 msgid "breakdown…"
 msgstr "breakdown…"
 
+#: src/pages/canwait/laterModel.ts
+msgid "Browser check: {plan}"
+msgstr "Browser check: {plan}"
+
 #: src/pages/Architecture.tsx
 msgid "build map"
 msgstr "build map"
@@ -1876,6 +1880,10 @@ msgstr "every mod on this machine"
 #: src/pages/canwait/ReviewItem.tsx
 msgid "Every phase of this plan finished. A read-only reviewer read all of their run branches together, looking at the seams between phases — what one phase hands over and another expects. Nothing was blocked or re-run."
 msgstr "Every phase of this plan finished. A read-only reviewer read all of their run branches together, looking at the seams between phases — what one phase hands over and another expects. Nothing was blocked or re-run."
+
+#: src/pages/canwait/ReviewItem.tsx
+msgid "Every phase of this plan finished. An agent started the app with all of them in it, used it in a browser and kept screenshots. Nothing was blocked or re-run."
+msgstr "Every phase of this plan finished. An agent started the app with all of them in it, used it in a browser and kept screenshots. Nothing was blocked or re-run."
 
 #: src/pages/system/InsightsTab.tsx
 msgid "every project"

@@ -108,6 +108,38 @@
           }
         }
       }
+    },
+    {
+      "key": "liveCheck",
+      "title": "Live check in a browser",
+      "why": "After a plan with a user interface is finished, one agent starts the app, uses it in a browser and leaves screenshots with its verdict in the Inbox. Catches what tests and code review cannot see. Leave empty for a project without a UI.",
+      "docs": "skills/workspace-plans/SKILL.md",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Live check of a finished plan, read by the swarmery daemon. Once every phase of a plan is done and its branches were reviewed together, one agent starts the app with this command, walks the plan's main scenarios in a browser and leaves screenshots with its verdict in the Inbox. It runs once per plan, blocks nothing, and only when both `start` and `url` are set. This fragment is mirrored in plugins/core/requirements.json, which the dashboard renders the config form from; scripts/check-plugin-requirements.sh fails CI when the two drift, so change both in one commit.",
+        "properties": {
+          "start": {
+            "type": "string",
+            "description": "Shell command that installs what is needed and serves the app from a fresh checkout, run at the repository root: `cd apps/<mainApp> && npm ci && npm run dev -- --port 4173`."
+          },
+          "url": {
+            "type": "string",
+            "description": "Address the app answers on once started: `http://127.0.0.1:4173`."
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Repo-relative globs of the user interface. A plan that changed none of these files is not checked. Empty or absent: every plan is."
+          },
+          "notes": {
+            "type": "string",
+            "description": "What the agent needs to know to use the app: a test login, how to seed data. Never a real credential."
+          }
+        }
+      }
     }
   ]
 }

@@ -333,7 +333,7 @@ function reviewItem(r: Review): InboxItem {
   return {
     key: `review:${String(r.id)}`,
     kind: 'review',
-    title: t`Plan review: ${plan}`,
+    title: r.scope === 'live' ? t`Browser check: ${plan}` : t`Plan review: ${plan}`,
     context: `${REVIEW_VERDICT_UI[r.verdict] ?? r.verdict} · ${findingsLabel(r.findings)}`,
     ageIso: r.startedAt,
     urgent: false,

@@ -591,6 +591,7 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// Review handovers by cause — spec | executor | incomplete — overall, per
 	// project and per plan (reviews_handovers.go, migration 0145).
 	mux.HandleFunc("GET /api/reviews/handovers", h.reviewHandovers)
+	mux.HandleFunc("GET /api/reviews/{id}/shots/{name}", h.liveShot)
 	mux.HandleFunc("POST /api/reviews/{id}/ack", requireLocalOrigin(h.ackReview))
 	// Read the phase's change-request status now (phase_landing_refresh.go) — the
 	// manual twin of the daemon's landpoll ticker.

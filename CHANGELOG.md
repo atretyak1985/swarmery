@@ -76,6 +76,12 @@ Two things ship from this repository on separate clocks:
 - **Subagents of phase and plan runs default to Sonnet 5.6.** Only the ones whose
   definition and caller name no model, in practice the general-purpose agent.
   Set `CLAUDE_CODE_SUBAGENT_MODEL` for the daemon to choose another.
+- **A finished plan is tried in a browser, once.** When every phase of a plan is
+  done, a session starts the app with all of them in it, uses what the plan was
+  meant to deliver and keeps screenshots; the result waits in the Inbox under
+  "Can wait" and never blocks or re-runs a phase. It runs only for a project whose
+  `.claude/project.json` has a `liveCheck` block, and only when the plan touched
+  the paths named there (`core` 4.2.4).
 - **`core` 4.2.2: two contradictory rules are gone.** `tech-lead` delegates work
   that is parallel, large or would flood its context and does the small rest
   itself; review stays independent. `run-plan` lets an executor commit on its own
