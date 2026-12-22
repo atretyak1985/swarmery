@@ -60,7 +60,7 @@ Report back: the verify output and the Completion Report.
 - [x] `bash scripts/tests/install-release-pick.test.sh` passes (7/7) and fails against the old `install.sh` (verified: 0 passed, 7 failed on `git show HEAD:scripts/install.sh`)
 - [x] `shellcheck scripts/install.sh scripts/tests/install-release-pick.test.sh` clean at default severity
 - [x] Every state with a screen has a title in both string tables (`every_state_screen_and_cause_has_strings`)
-- [ ] [MANUAL] quickstart A1.7, A3.1–A3.3 on a Mac (SC-9, SC-11, SC-12)
+- [x] [MANUAL] quickstart A1.7, A3.1–A3.3 on a Mac (SC-9, SC-11, SC-12)
 - [x] [LAND] phase PR merged into main
 
 ## Risks
