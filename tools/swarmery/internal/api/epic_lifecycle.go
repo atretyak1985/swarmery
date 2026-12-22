@@ -341,6 +341,9 @@ func (h *Handler) resolveEpicDirs(taskID int64) (planDir, taskDir string, err er
 	if err != nil {
 		return "", "", err
 	}
+	if err := planhome.CheckPlanDir(raw); err != nil {
+		return "", "", err
+	}
 	if _, err := filepath.EvalSymlinks(raw); err != nil {
 		return "", "", fmt.Errorf("plan dir unresolvable: %w", err)
 	}

@@ -162,6 +162,38 @@ func ParseDirName(name string) (num int, slug string, ok bool) {
 	return n, m[2], true
 }
 
+// ErrLinkedPlan: a plan dir of specs/ is reached through a symlink.
+var ErrLinkedPlan = errors.New("plan dir is a symlink")
+
+// CheckPlanDir refuses, with ErrLinkedPlan, a specs/NNN-slug plan dir that is
+// itself a symlink or sits in a symlinked specs/. A repository can commit
+// either link, and every path check below a plan dir takes that dir as its
+// root, so a link here would make a dir outside the repository the root the
+// daemon reads and writes in. Links above specs/ are the machine's or the
+// operator's (a symlinked home, macOS /var) and stay allowed, as does any dir
+// not laid out as specs/NNN-slug. A missing dir is no error: it is the caller's
+// question.
+func CheckPlanDir(dir string) error {
+	dir = filepath.Clean(dir)
+	specs := filepath.Dir(dir)
+	if _, _, ok := ParseDirName(filepath.Base(dir)); !ok || filepath.Base(specs) != "specs" {
+		return nil
+	}
+	for _, p := range []string{specs, dir} {
+		fi, err := os.Lstat(p)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%w: %s", ErrLinkedPlan, p)
+		}
+	}
+	return nil
+}
+
 // DirName is the inverse of ParseDirName: the number zero-padded to three digits.
 func DirName(num int, slug string) string {
 	return fmt.Sprintf("%03d-%s", num, slug)

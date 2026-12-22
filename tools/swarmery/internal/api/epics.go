@@ -42,6 +42,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planfiles"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
@@ -1779,6 +1780,10 @@ func (h *Handler) resolvePlanDoc(taskID int64, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// A plan indexed before the scanner refused linked dirs is still in the DB.
+	if err := planhome.CheckPlanDir(planDir); err != nil {
+		return "", err
+	}
 	path, err := planfiles.Resolve(planDir, rel)
 	if err != nil && path != "" && errors.Is(err, fs.ErrNotExist) {
 		return path, nil
@@ -2226,14 +2231,28 @@ func (h *Handler) markRoutedCriterion(w http.ResponseWriter, taskID int64, rel s
 // a `.backups/<ts>/` dir, then writes content. Returns the backup path ("" when
 // the file did not exist yet). The backup dir is inside plan/, so it stays
 // under the same confinement root and travels with the workspace git repo.
+//
+// The doc and its backup are opened through os.Root on the doc's dir: a symlink
+// the repository planted at either (README.md, .backups) and pointing out of
+// that dir fails the write instead of being followed.
 func writePlanDocFile(path, content string) (string, error) {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	name := filepath.Base(path)
 	backup := ""
-	if cur, err := os.ReadFile(path); err == nil {
-		if backup, err = backupPlanDoc(path, cur); err != nil {
+	cur, err := root.ReadFile(name)
+	switch {
+	case err == nil:
+		if backup, err = backupPlanDocIn(root, path, cur); err != nil {
 			return "", err
 		}
+	case !errors.Is(err, fs.ErrNotExist):
+		return "", err
 	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := root.WriteFile(name, []byte(content), 0o644); err != nil {
 		return "", err
 	}
 	return backup, nil
@@ -2242,16 +2261,26 @@ func writePlanDocFile(path, content string) (string, error) {
 // backupPlanDoc writes cur — the doc's content before a write — to
 // `.backups/<ts>/<name>` beside the doc and returns that path.
 func backupPlanDoc(path string, cur []byte) (string, error) {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	return backupPlanDocIn(root, path, cur)
+}
+
+// backupPlanDocIn is backupPlanDoc with the doc's dir already open as root.
+func backupPlanDocIn(root *os.Root, path string, cur []byte) (string, error) {
 	ts := time.Now().UTC().Format("2006-01-02T15-04-05Z")
-	bdir := filepath.Join(filepath.Dir(path), ".backups", ts)
-	if err := os.MkdirAll(bdir, 0o755); err != nil {
+	bdir := filepath.Join(".backups", ts)
+	if err := root.MkdirAll(bdir, 0o755); err != nil {
 		return "", err
 	}
-	backup := filepath.Join(bdir, filepath.Base(path))
-	if err := os.WriteFile(backup, cur, 0o644); err != nil {
+	rel := filepath.Join(bdir, filepath.Base(path))
+	if err := root.WriteFile(rel, cur, 0o644); err != nil {
 		return "", err
 	}
-	return backup, nil
+	return filepath.Join(filepath.Dir(path), rel), nil
 }
 
 // parseTaskIDParam parses {taskId}; writes a 400 and returns ok=false on failure.
@@ -2267,7 +2296,8 @@ func parseTaskIDParam(w http.ResponseWriter, r *http.Request) (int64, bool) {
 // writePlanDocErr maps confinement/lookup errors to the right status.
 func writePlanDocErr(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, errPathEscape), errors.Is(err, planfiles.ErrAbsolute), errors.Is(err, planfiles.ErrEscape):
+	case errors.Is(err, errPathEscape), errors.Is(err, planfiles.ErrAbsolute), errors.Is(err, planfiles.ErrEscape),
+		errors.Is(err, planhome.ErrLinkedPlan):
 		writeClientErr(w, http.StatusBadRequest, "invalid path")
 	case errors.Is(err, planfiles.ErrKind):
 		writeClientErr(w, http.StatusUnsupportedMediaType, "unsupported file type")
