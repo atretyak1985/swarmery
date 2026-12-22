@@ -171,6 +171,26 @@ apps trust only the key they were built with, so without it every user has to
 download the next version by hand. The release workflow refuses to run until the
 key is set up.
 
+## Apple signing
+
+With an Apple Developer membership the release is signed and notarized, and macOS
+opens it without the "Not Opened" warning. Set it up once:
+
+1. **Certificate.** Keychain Access → Certificate Assistant → **Request a
+   Certificate From a Certificate Authority** → save to disk. On
+   [developer.apple.com → Certificates](https://developer.apple.com/account/resources/certificates/add)
+   choose **Developer ID Application** (only the Account Holder can; the App Store
+   certificate does not work), upload the request, open the downloaded file. In
+   Keychain Access export the certificate with its private key as a `.p12` file
+   with a password.
+2. **Notarization key.** [App Store Connect → Users and Access → Integrations](https://appstoreconnect.apple.com/access/integrations/api)
+   → Team Keys → a new key with the **Developer** role. Download `AuthKey_<ID>.p8`
+   (Apple offers it once) and copy the **Issuer ID** from the same page.
+3. `scripts/release.sh apple <certificate.p12> <AuthKey_ID.p8> <issuer id>`
+
+It checks the certificate and stores five GitHub secrets (`APPLE_*`). Without
+them releases stay unsigned.
+
 ## Releases
 
 ```bash

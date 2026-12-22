@@ -91,5 +91,25 @@ run y app
 nokey() { [ "$rc" != 0 ] && grep -q "no updater key" "$work/out" && ! remote_has refs/tags; }
 check "the app is not released without the updater key" nokey
 
+# A self-signed stand-in for Apple's certificate.
+p12() { # p12 <common name>
+  /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -keyout "$work/k.pem" -out "$work/c.pem" -days 2 -subj "/CN=$1" 2> /dev/null
+  /usr/bin/openssl pkcs12 -export -inkey "$work/k.pem" -in "$work/c.pem" -out "$work/cert.p12" -passout pass:right 2> /dev/null
+}
+echo key > "$work/AuthKey_ABC123.p8"
+issuer="00000000-0000-4000-8000-000000000000"
+: > "$work/gh.log"
+p12 "Developer ID Application: Example (TEAM000000)"
+run wrong apple "$work/cert.p12" "$work/AuthKey_ABC123.p8" "$issuer"
+no_secret() { [ "$rc" != 0 ] && ! grep -q "^secret set" "$work/gh.log"; }
+check "a wrong certificate password sets no secret" no_secret
+p12 "Apple Distribution: Example (TEAM000000)"
+run right apple "$work/cert.p12" "$work/AuthKey_ABC123.p8" "$issuer"
+check "an App Store certificate is refused" no_secret
+p12 "Developer ID Application: Example (TEAM000000)"
+run right apple "$work/cert.p12" "$work/AuthKey_ABC123.p8" "$issuer"
+five() { [ "$rc" = 0 ] && [ "$(grep -c "^secret set APPLE_" "$work/gh.log")" -eq 5 ]; }
+check "a Developer ID certificate sets the five secrets" five
+
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
