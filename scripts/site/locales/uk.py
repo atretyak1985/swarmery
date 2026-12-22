@@ -498,6 +498,13 @@ CONTENT = {
     },
     # post titles stay English (D6): the cards lead to English articles
     "posts": {
+        "https://swarmery.substack.com/p/everyone-wants-an-agent-swarm-nobody": "рої агентів",
+        "https://swarmery.substack.com/p/people-complain-about-agents-the": "робота з агентами",
+        "https://swarmery.substack.com/p/you-can-stop-reading-the-code-you": "перевірка",
+        "https://swarmery.substack.com/p/almost-nobody-is-hiring-newcomers": "професія",
+        "https://swarmery.substack.com/p/software-development-isnt-dead-code": "професія",
+        "https://swarmery.substack.com/p/claude-code-started-compacting-my": "сесії",
+        "https://swarmery.substack.com/p/why-the-agent-does-the-wrong-thing": "планування",
         "https://swarmery.substack.com/p/why-my-weekly-limit-ran-out-in-the": "вартість",
         "https://swarmery.substack.com/p/why-i-dont-believe-an-agent-when": "перевірка",
         "https://swarmery.substack.com/p/how-swarmery-came-to-be-part-3-how": "історія · частина 3",
