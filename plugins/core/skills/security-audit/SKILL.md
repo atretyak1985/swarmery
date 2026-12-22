@@ -3,7 +3,6 @@ name: security-audit
 version: "1.0.0"
 owner: "swarmery-core"
 description: "Scan application code for security vulnerabilities, OWASP Top 10 compliance, or hardcoded secrets across the project's repos. NOT for CI/CD hardening or SBOM generation (use supply-chain-security)."
-disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Bash
 color: teal
 docs:

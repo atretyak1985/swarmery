@@ -42,8 +42,8 @@ downgrade() {
 }
 
 # The happy path that used to log on every dispatch.
-downgrade "opus"   "claude-opus-5-5"        no
-downgrade "sonnet" "claude-sonnet-5"        no
+downgrade "opus"   "claude-opus-5-6"        no
+downgrade "sonnet" "claude-sonnet-5-6"      no
 downgrade "haiku"  "claude-haiku-4-5"       no
 # Same model, different context window / SKU — not a change at all.
 downgrade "claude-opus-5-5" "claude-opus-5-5[1m]"  no
@@ -56,6 +56,7 @@ downgrade "opus"    "gpt-4o"          no
 downgrade "unknown" "claude-opus-5-5" no
 downgrade ""        "claude-opus-5-5" no
 # The real thing, on both axes.
+downgrade "opus"            "claude-opus-5-5"   yes
 downgrade "opus"            "claude-opus-4-1"   yes
 downgrade "opus"            "claude-sonnet-5"   yes
 downgrade "opus"            "sonnet"            yes
@@ -161,7 +162,7 @@ if [ -r "$PRICING" ] && command -v jq >/dev/null 2>&1; then
 fi
 
 # ── 3. post-tool-observe: the acceptance criterion ────────────────
-# "`opus` → `claude-opus-5-5` logs nothing; `opus` → an older generation logs
+# "`opus` → `claude-opus-5-6` logs nothing; `opus` → an older generation logs
 # ModelFallback."
 observe_dispatch() { # observe_dispatch <requested> <observed> -> echoes the log file
   local log="$TESTDIR/log-$RANDOM.jsonl" out rc
@@ -174,9 +175,9 @@ observe_dispatch() { # observe_dispatch <requested> <observed> -> echoes the log
   printf '%s' "$log"
 }
 
-log=$(observe_dispatch "opus" "claude-opus-5-5")
+log=$(observe_dispatch "opus" "claude-opus-5-6")
 if jq -e 'select(.tool=="ModelFallback")' "$log" >/dev/null 2>&1; then
-  bad "opus → claude-opus-5-5 logged a ModelFallback — that is the bug, not the feature"
+  bad "opus → claude-opus-5-6 logged a ModelFallback — that is the bug, not the feature"
 else ok; fi
 # …and the dispatch itself is still recorded.
 if jq -e 'select(.tool=="Agent")' "$log" >/dev/null 2>&1; then ok

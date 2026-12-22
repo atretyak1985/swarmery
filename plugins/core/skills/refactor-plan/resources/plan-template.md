@@ -3,7 +3,7 @@
 ## Output contract
 
 - Format: markdown refactoring plan document with the sections shown in the template below.
-- Save location: `<service-root>/working/{YYYY}/{MM}/{DD}/{slug}/plan/README.md` (`<service-root>` = the output of core's `bin/service-root.sh`) (workspace plan standard; date = task start, leaf folder = kebab slug). NEVER save the plan inside a code repo (`docs/`, repo root, legacy `.claude-workspace/`).
+- Save location: `specs/NNN-<slug>/README.md` in the project's plans repository (`NNN` = the next free number, slug without a date; the `workspace-plans` skill has the rule). Not in `docs/`, the repo root or the frozen `working/` tree.
 - Length budget: max 200 lines for plans under 20 files affected; request phase breakdown for larger blast radii.
 
 ## Template

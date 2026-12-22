@@ -255,3 +255,64 @@ func TestOpus55NotMispricedAsOpus5(t *testing.T) {
 		}
 	}
 }
+
+// Every model id that extends an older key bills at its own rates, with or
+// without a date suffix or a context-window marker — never at the older key's.
+func TestDecember2026ModelRates(t *testing.T) {
+	tbl, err := Load(config.PricingJSON)
+	if err != nil {
+		t.Fatalf("embedded pricing.json invalid: %v", err)
+	}
+	for id, want := range map[string]ModelPrice{
+		"claude-fable-5-2":  {Input: 8, Output: 40, CacheRead: 0.2, CacheWrite: 10, CacheWrite1h: 16},
+		"claude-mythos-5-2": {Input: 8, Output: 40, CacheRead: 0.2, CacheWrite: 10, CacheWrite1h: 16},
+		"claude-fable-5-1":  {Input: 10, Output: 50, CacheRead: 0.25, CacheWrite: 12.5, CacheWrite1h: 20},
+		"claude-mythos-5-1": {Input: 10, Output: 50, CacheRead: 0.25, CacheWrite: 12.5, CacheWrite1h: 20},
+		"claude-opus-5-6":   {Input: 4, Output: 20, CacheRead: 0.2, CacheWrite: 5, CacheWrite1h: 8},
+		"claude-sonnet-5-6": {Input: 2, Output: 10, CacheRead: 0.1, CacheWrite: 2.5, CacheWrite1h: 4},
+		"claude-sonnet-5-5": {Input: 2, Output: 10, CacheRead: 0.1, CacheWrite: 2.5, CacheWrite1h: 4},
+		"claude-haiku-5-5":  {Input: 0.1, Output: 0.5, CacheRead: 0.01, CacheWrite: 0.125, CacheWrite1h: 0.2},
+	} {
+		for _, suffix := range []string{"", "[1m]", "-20261201"} {
+			if got, ok := tbl.PriceFor(id + suffix); !ok || got != want {
+				t.Errorf("%s = %+v (ok=%v), want %+v", id+suffix, got, ok, want)
+			}
+		}
+	}
+	for id, wantInput := range map[string]float64{"claude-fable-5-2": 16, "claude-opus-5-6": 8} {
+		if got, ok := tbl.PriceForSpeed(id, "fast"); !ok || got.Input != wantInput {
+			t.Errorf("%s (fast) = %+v (ok=%v), want input %v", id, got, ok, wantInput)
+		}
+	}
+}
+
+// Haiku 5.5 bills the whole request at the higher rates once its prompt, cache
+// reads and writes included, is over 100,000 tokens.
+func TestHaiku55LongPrompt(t *testing.T) {
+	tbl, err := Load(config.PricingJSON)
+	if err != nil {
+		t.Fatalf("embedded pricing.json invalid: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		cacheRead int64
+		want      float64
+	}{
+		"at the threshold":   {80_000, (10_000*0.1 + 80_000*0.01 + 10_000*0.2 + 1_000*0.5) / 1e6},
+		"over the threshold": {80_001, (10_000*0.5 + 80_001*0.05 + 10_000*1.0 + 1_000*2.5) / 1e6},
+	} {
+		got := tbl.EnrichTurn(Turn{Model: "claude-haiku-5-5-20261201", TokensIn: i64(10_000), TokensOut: i64(1_000),
+			TokensCacheRead: i64(tc.cacheRead), TokensCacheWrite: i64(10_000),
+			TokensCacheWrite5m: i64(0), TokensCacheWrite1h: i64(10_000)})
+		if got == nil || math.Abs(*got-tc.want) > 1e-12 {
+			t.Errorf("%s: cost = %v, want %v", name, got, tc.want)
+		}
+	}
+	for _, bad := range []string{
+		`{"models":{"a":{"input":1}},"long_prompt":{"b":{"over_tokens":1}}}`,
+		`{"models":{"a":{"input":1}},"long_prompt":{"a":{"input":1}}}`,
+	} {
+		if _, err := Load([]byte(bad)); err == nil {
+			t.Errorf("Load accepted %s", bad)
+		}
+	}
+}

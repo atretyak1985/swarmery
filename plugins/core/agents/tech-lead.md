@@ -8,8 +8,6 @@ planExecutor: true
 color: purple
 maxTurns: 200
 skills:
-  - context-optimization
-  - summary-templates
   - session-closeout
   - guardrails
 docs:

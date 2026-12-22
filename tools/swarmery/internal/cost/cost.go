@@ -35,6 +35,15 @@ type ModelPrice struct {
 type Table struct {
 	Models           map[string]ModelPrice `json:"models"`
 	FallbackPrefixes map[string]string     `json:"fallback_prefixes"`
+	// LongPrompt holds the rates of models priced by prompt length, by Models key.
+	LongPrompt map[string]LongPromptPrice `json:"long_prompt"`
+}
+
+// LongPromptPrice is what every bucket of a request bills at once its whole
+// prompt (input + cache reads + cache writes) is over OverTokens.
+type LongPromptPrice struct {
+	OverTokens int64 `json:"over_tokens"`
+	ModelPrice
 }
 
 // Load parses a pricing table from JSON and validates its internal references.
@@ -49,6 +58,14 @@ func Load(raw []byte) (*Table, error) {
 	for prefix, target := range t.FallbackPrefixes {
 		if _, ok := t.Models[target]; !ok {
 			return nil, fmt.Errorf("pricing table: fallback_prefixes[%q] points at unknown model %q", prefix, target)
+		}
+	}
+	for id, lp := range t.LongPrompt {
+		if _, ok := t.Models[id]; !ok {
+			return nil, fmt.Errorf("pricing table: long_prompt[%q] is not a known model", id)
+		}
+		if lp.OverTokens <= 0 {
+			return nil, fmt.Errorf("pricing table: long_prompt[%q] has no over_tokens", id)
 		}
 	}
 	// A model row with no cache_write_1h would price every 1h write at $0 —
@@ -226,6 +243,12 @@ func (t *Table) EnrichTurn(turn Turn) *float64 {
 		return nil
 	}
 	write5m, write1h := turn.cacheWriteBuckets()
+	if key, _ := t.resolveKey(turn.Model); key != "" {
+		prompt := deref(turn.TokensIn) + deref(turn.TokensCacheRead) + write5m + write1h
+		if lp, ok := t.LongPrompt[key]; ok && prompt > lp.OverTokens {
+			p = lp.ModelPrice
+		}
+	}
 	c := float64(deref(turn.TokensIn))/1e6*p.Input +
 		float64(deref(turn.TokensOut))/1e6*p.Output +
 		float64(deref(turn.TokensCacheRead))/1e6*p.CacheRead +
