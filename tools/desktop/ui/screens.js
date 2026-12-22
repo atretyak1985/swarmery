@@ -77,6 +77,13 @@
       case 'daemon_outdated':
         add(el('h1', t('screen.daemon_outdated.title')));
         add(el('p', t('screen.daemon_outdated.body', { version: st.version || '?', build: st.build || '?' })));
+        if (ui.updating) {
+          add(el('div', null, 'spinner'));
+          break;
+        }
+        if (ui.daemonUpdate) {
+          add(button(t('screen.daemon_outdated.update', { version: ui.daemonUpdate }), 'ui_update_daemon'));
+        }
         add(button(t('screen.daemon_outdated.action'), 'ui_retry'));
         break;
       case 'wsl_missing':

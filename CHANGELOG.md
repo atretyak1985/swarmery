@@ -5,8 +5,8 @@ All notable changes to this repository are recorded here, in
 
 Two things ship from this repository on separate clocks:
 
-- **The control plane** (`tools/swarmery/`) is released by pushing a `swarmery-v*`
-  tag. The version headings below are its releases.
+- **The control plane** (`tools/swarmery/`) is released by raising its version in
+  `main` or pushing a `swarmery-v*` tag. The version headings below are its releases.
 - **Marketplace plugins** each carry their own semver in
   `plugins/<name>/.claude-plugin/plugin.json` and reach consumers through
   `/plugin update`, not through these tags. Current: `core` 3.12.0,
@@ -17,6 +17,17 @@ Two things ship from this repository on separate clocks:
   marketplace's `metadata.version` tracks `core`.
 
 ## [Unreleased]
+
+### Added
+
+- **Update buttons in the desktop app.** Settings → Updates and the tray menu
+  show a newer app or daemon release and install it after a confirmation: the
+  app checks the update's signature and restarts, the daemon goes through the
+  built-in `install.sh` and `swarmery install`. A daemon built from source is
+  never offered a release.
+- **Releases from a merge.** Merging a PR that raises the version of the control
+  plane or the desktop app releases it; pushing a tag still works.
+  `scripts/release.sh app|daemon` does the whole release in one command.
 
 ## [0.2.3] - 2026-12-21
 

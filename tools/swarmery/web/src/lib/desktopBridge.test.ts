@@ -12,10 +12,14 @@ import {
   desktopNotify,
   desktopOverlayTitlebar,
   desktopSetLocale,
+  desktopUpdate,
+  desktopUpdateStatus,
   isAppRoute,
   isDesktop,
   NAVIGATE_EVENT,
   onDesktopNavigate,
+  onDesktopUpdates,
+  UPDATES_EVENT,
   TITLEBAR_CLASS,
 } from './desktopBridge';
 
@@ -38,6 +42,14 @@ afterEach(() => {
 });
 
 describe('in a browser', () => {
+  it('has no update status', async () => {
+    expect(await desktopUpdateStatus()).toBeNull();
+    expect(() => {
+      desktopUpdate('app');
+      onDesktopUpdates(() => {})();
+    }).not.toThrow();
+  });
+
   it('is not the desktop app and every call is a no-op', () => {
     expect(isDesktop()).toBe(false);
     expect(desktopNotify({ tag: 'approval:1', title: 't', body: '', route: '/needs-you' })).toBe(false);
@@ -101,6 +113,35 @@ describe('inside the app', () => {
       const text = JSON.stringify(call);
       expect(text).not.toMatch(/swarmery-unlock|ticket|session|token/i);
     }
+  });
+
+  it('asks for updates without passing the shell any argument', async () => {
+    await desktopUpdateStatus();
+    await desktopUpdateStatus(true);
+    desktopUpdate('app');
+    desktopUpdate('daemon');
+    expect(shell.invoke.mock.calls.map((c) => c.filter((a) => a !== undefined))).toEqual([
+      ['update_status'],
+      ['update_check'],
+      ['update_app'],
+      ['update_daemon'],
+    ]);
+  });
+
+  it('reads an app that does not know the update commands as "no status"', async () => {
+    shell.invoke.mockRejectedValueOnce(new Error('command update_status not found'));
+    expect(await desktopUpdateStatus()).toBeNull();
+  });
+
+  it('reports update changes until unsubscribed', async () => {
+    const onChange = vi.fn();
+    const stop = onDesktopUpdates(onChange);
+    await vi.waitFor(() => expect(shell.listeners.has(UPDATES_EVENT)).toBe(true));
+    shell.listeners.get(UPDATES_EVENT)!({ payload: null });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    stop();
+    expect(shell.unlisten).toHaveBeenCalled();
   });
 
   it('follows navigate events to in-app routes only', async () => {

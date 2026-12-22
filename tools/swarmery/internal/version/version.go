@@ -15,11 +15,13 @@ import (
 	"sync"
 )
 
-// Version is the semantic version of the swarmery CLI/daemon. A var rather
+// Version is the semantic version of the swarmery CLI/daemon. Raising it here
+// and merging into main cuts that release (.github/workflows/swarmery-release.yml),
+// so it is the version of the latest release between two of them. A var rather
 // than a const so a release build can stamp the tag it was cut from:
 //
 //	go build -ldflags "-X <pkg>/internal/version.Version=0.3.0"
-var Version = "0.2.0"
+var Version = "0.2.3"
 
 // Build is the raw build identity stamped at link time by the Makefile and the
 // release workflow — `git describe --tags --match 'swarmery-v*' --always

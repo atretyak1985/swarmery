@@ -13,6 +13,15 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhEQTBCNjI4OEUxOEFBNzcKUldSM3FoaU9LTGFnallIc1BNQVpzTkRubERScXlzU0pXU0l4aXFRanhHYjllckdXVGtlc2ovVVcK",
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

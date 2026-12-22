@@ -62,8 +62,12 @@ neutral placeholders (`apps/<mainApp>`, `<device>`) or neutral example domains
 Any change under `plugins/<name>/` bumps that plugin's `version` in
 `plugins/<name>/.claude-plugin/plugin.json`; consumers adopt through `/plugin update`,
 so an unbumped change is an invisible one. The marketplace's `metadata.version` tracks
-the `core` version. Control-plane releases are cut separately, by pushing a
-`swarmery-v*` tag.
+the `core` version. Control-plane and desktop-app releases are cut
+separately: merging a PR that raises `Version` in
+`tools/swarmery/internal/version/version.go` or `version` in
+`tools/desktop/src-tauri/tauri.conf.json` releases it, and any other merge does not.
+Pushing the matching `swarmery-v*` / `desktop-v*` tag works too.
+`scripts/release.sh app|daemon` does all of it for the operator.
 
 ## The gates your PR must pass
 

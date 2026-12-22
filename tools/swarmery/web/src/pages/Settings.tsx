@@ -17,6 +17,8 @@
 //                    and the read-only project/phase catalogue).
 //   Resources     — the shared resource pool: usage, reservations, refusals,
 //                    its settings and their change log (ResourcePoolPanel).
+//   Updates       — the desktop app's and the daemon's versions and their update
+//                    buttons; listed only inside the desktop app (UpdatesDetail).
 //   Keyboard      — the global keys.
 //
 // Project settings stay at /p/:slug/settings (pages/ProjectSettings.tsx), which
@@ -30,6 +32,7 @@ import { ExplainPair } from '../components/Explain';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { PageDetail, PagePlace, type PageToggle, usePlaceParams } from '../components/place/PageDetail';
 import { DaemonSettings } from '../components/settings/DaemonSettings';
+import { isDesktop } from '../lib/desktopBridge';
 import { useHealth, versionLabel } from '../lib/health';
 import {
   type NotifyPrefs,
@@ -44,6 +47,7 @@ import type { Mode } from '../theme/palettes';
 import { ThemePickerPanel } from '../theme/ThemePicker';
 import { Projects } from './Projects';
 import { ResourcePoolPanel } from './settings/ResourcePoolPanel';
+import { UpdatesDetail } from './settings/UpdatesDetail';
 import { WorktreesPanel } from './settings/WorktreesPanel';
 
 export const SETTINGS_TABS = [
@@ -55,6 +59,7 @@ export const SETTINGS_TABS = [
   'projects',
   'machine',
   'resources',
+  'updates',
   'keyboard',
 ] as const;
 
@@ -257,6 +262,8 @@ export function SettingsDetail({ tab }: { tab: SettingsTab }): JSX.Element {
           <ResourcePoolPanel />
         </PageDetail>
       );
+    case 'updates':
+      return <UpdatesDetail />;
     case 'keyboard':
       return (
         <PageDetail
@@ -294,6 +301,7 @@ export function useSettingsRows(): { key: SettingsTab; glyph: string; title: str
     row('projects', t`Projects`, t`attach · archive · plugins`),
     row('machine', t`This machine`, t`daemon · worktrees · connectors · settings`),
     row('resources', t`Resources`, t`pool · reservations · limits`),
+    ...(isDesktop() ? [row('updates', t`Updates`, t`desktop app · daemon`)] : []),
     row('keyboard', t`Keyboard`, t`j/k · e/x · 1–5 · t · ⌘K`),
   ];
 }

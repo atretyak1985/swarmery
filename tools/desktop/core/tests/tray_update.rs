@@ -129,13 +129,15 @@ fn hint_only_for_a_newer_release() {
 
 #[test]
 fn check_is_silent_on_errors_and_reads_only_the_releases_list() {
-    let http = FakeHttp::default().on("releases?per_page=30", Ok((200, RELEASES)));
-    assert_eq!(check("0.1.0", &http).map(|i| i.latest), Some("0.1.10".into()));
+    let http = FakeHttp::default().on("releases?per_page=100", Ok((200, RELEASES)));
+    let found = fetch(&http).unwrap();
+    assert_eq!(found.desktop.map(|i| i.latest), Some("0.1.10".into()));
+    assert_eq!(found.daemon.map(|i| i.latest), Some("9.9.9".into()));
     assert_eq!(http.urls.lock().unwrap().as_slice(), [releases_url()]);
     assert!(releases_url().starts_with("https://api.github.com/repos/"));
     for answer in [Ok((403, "rate limited")), Ok((200, "{}")), Err("offline")] {
-        let http = FakeHttp::default().on("releases?per_page=30", answer);
-        assert_eq!(check("0.1.0", &http), None);
+        let http = FakeHttp::default().on("releases?per_page=100", answer);
+        assert_eq!(fetch(&http), None);
     }
 }
 

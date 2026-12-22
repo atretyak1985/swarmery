@@ -14,3 +14,8 @@ import { configure } from '@testing-library/react';
 // max 2909 ms) — late, not lost. 5 s covers that with headroom; vitest.config.ts raises
 // testTimeout to 15 s so a 5 s wait cannot run into vitest's own 5 s default.
 configure({ asyncUtilTimeout: 5000 });
+
+// jsdom 31.3 ships its own matchMedia, which answers for a 1024px window and
+// switches components to the wide layout. Tests start without it, on the narrow
+// one; a test that needs a match installs its own.
+if (typeof window !== 'undefined') Reflect.deleteProperty(window, 'matchMedia');

@@ -592,6 +592,10 @@ msgstr "Життя картки: фіксація → черга → запус�
 msgid "A decision waits for your answer"
 msgstr "Рішення чекає на вашу відповідь"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "A new version is available."
+msgstr "Доступна нова версія."
+
 #: src/lib/docFigures.tsx
 msgid "A pause on this specific project"
 msgstr "Пауза саме для цього проєкту"
@@ -1279,6 +1283,10 @@ msgstr "перевірити"
 msgid "check now"
 msgstr "перевірити зараз"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Check now"
+msgstr "Перевірити зараз"
+
 #: src/components/AccountsSection.tsx
 msgid "checked {ago}"
 msgstr "перевірено {ago}"
@@ -1294,6 +1302,7 @@ msgstr "Перевіряємо токен…"
 #: src/components/AccountReadyBanner.tsx
 #: src/components/AccountsSection.tsx
 #: src/components/usage/UsageConnect.tsx
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "checking…"
 msgstr "перевіряємо…"
 
@@ -1709,6 +1718,7 @@ msgid "cwd <0>{cwd}</0>"
 msgstr "cwd <0>{cwd}</0>"
 
 #: src/pages/Settings.tsx
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "daemon"
 msgstr "демон"
 
@@ -1862,6 +1872,14 @@ msgstr "виведено з транскрипту"
 #: src/components/settings/DaemonSettings.tsx
 msgid "description"
 msgstr "опис"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "desktop app"
+msgstr "десктопний застосунок"
+
+#: src/pages/Settings.tsx
+msgid "desktop app · daemon"
+msgstr "застосунок · демон"
 
 #: src/components/place/DecisionCard.tsx
 msgid "destructive"
@@ -2151,6 +2169,10 @@ msgstr "усі значення вже збігаються з пресетом"
 msgid "every window has room"
 msgstr "у всіх вікнах є запас"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Everything that updates from releases is up to date."
+msgstr "Усе, що оновлюється з релізів, має найновішу версію."
+
 #: src/workspace/task/TaskActions.tsx
 msgid "evidence"
 msgstr "докази"
@@ -2416,6 +2438,10 @@ msgstr "Git push ніколи не погоджується автоматичн
 #: src/components/PermissionPresets.tsx
 msgid "Git writes (add, commit, checkout, worktree)"
 msgstr "Записи git (add, commit, checkout, worktree)"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "GitHub is limiting requests. Wait a few minutes and try again."
+msgstr "GitHub обмежує кількість запитів. Зачекайте кілька хвилин і спробуйте знову."
 
 #: src/components/place/StateGlyph.tsx
 msgid "guard stop"
@@ -2741,6 +2767,10 @@ msgstr "мова"
 #: src/pages/Settings.tsx
 msgid "Language"
 msgstr "Мова"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "last checked"
+msgstr "остання перевірка"
 
 #: src/components/usage/UsageModal.tsx
 msgid "Last updated: {updatedAt}"
@@ -3394,6 +3424,11 @@ msgstr "відкрити режим планування, заповнений �
 msgid "Open terminal in worktree"
 msgstr "Відкрити термінал"
 
+#. placeholder {0}: app.latest
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Open the {0} release page"
+msgstr "Відкрити сторінку релізу {0}"
+
 #: src/components/RetroImproveCard.tsx
 msgid "open the active session →"
 msgstr "відкрити активну сесію →"
@@ -4013,6 +4048,10 @@ msgstr "читання акаунтів…"
 msgid "reading mcp config…"
 msgstr "читання конфігурації mcp…"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "reading versions…"
+msgstr "читаю версії…"
+
 #: src/components/RetroImproveCard.tsx
 msgid "Reads this whole window, has an agent write what hurts and what to change — every claim citing the evidence it came from. Nothing is written anywhere until you accept it; only then can it become a plan."
 msgstr "Читає все це вікно й доручає агенту написати, що болить і що змінити — кожне твердження з посиланням на докази, з яких воно випливає. Нічого нікуди не записується, доки ви це не приймете; лише тоді воно може стати планом."
@@ -4618,6 +4657,7 @@ msgstr "налаштування відхилено"
 
 #: src/pages/Settings.tsx
 #: src/pages/settings/ResourcePoolPanel.tsx
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "settings"
 msgstr "налаштування"
 
@@ -5086,9 +5126,17 @@ msgstr "Демон не зміг запустити тут shell."
 msgid "the daemon's kill switch SWARMERY_QUALITY_GATES is off"
 msgstr "аварійний вимикач демона SWARMERY_QUALITY_GATES вимкнено"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The daemon's service could not be registered. Run swarmery install in a terminal to see the error."
+msgstr "Не вдалося зареєструвати сервіс демона. Виконайте swarmery install у терміналі, щоб побачити помилку."
+
 #: src/workspace/boardModel.ts
 msgid "The dispatcher picks cards up from here in priority order."
 msgstr "Звідси диспетчер бере картки за пріоритетом."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The downloaded file failed verification, so nothing was installed."
+msgstr "Завантажений файл не пройшов перевірку, тож нічого не встановлено."
 
 #: src/workspace/NewTaskModal.tsx
 msgid "the full request (empty = use the title)"
@@ -5117,6 +5165,14 @@ msgstr "прибиральник вимкнено через SWARMERY_WTJANITOR 
 #: src/components/PhaseWorktreeStaleModal.tsx
 msgid "The merge failed: a conflict in the files"
 msgstr "Злиття не вдалося: конфлікт у файлах"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The new daemon did not answer within a minute. Check it with swarmery status."
+msgstr "Новий демон не відповів протягом хвилини. Перевірте його командою swarmery status."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The new version could not be put in place. Move Swarmery to the Applications folder and try again."
+msgstr "Не вдалося встановити нову версію. Перемістіть Swarmery у теку «Програми» і спробуйте знову."
 
 #: src/lib/docFigures.tsx
 msgid "The nine dispatcher admission gates in order"
@@ -5161,6 +5217,14 @@ msgstr "спершу заповніть більше полів для пере�
 #: src/components/quality/QualitySourceChip.tsx
 msgid "the project's quality level is a floor no phase goes below"
 msgstr "рівень якості проєкту — мінімум, нижче якого жодна фаза не опускається"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The release could not be downloaded. Check the internet connection and try again."
+msgstr "Не вдалося завантажити реліз. Перевірте з'єднання з інтернетом і спробуйте знову."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The releases list could not be read from GitHub."
+msgstr "Не вдалося прочитати список релізів із GitHub."
 
 #: src/components/DiffView.tsx
 msgid "the run branch carries no commits ahead of its start point — the agent changed nothing"
@@ -5251,6 +5315,10 @@ msgstr "цей браузер не підтримує Notifications API"
 msgid "this card has no run branch — there is nothing to push"
 msgstr "у цієї картки немає гілки запуску — нічого пушити"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "This daemon was built from source, so a release would replace it with other code. Update it in its checkout: git pull, then make install."
+msgstr "Цей демон зібрано з вихідників, тож реліз замінив би його іншим кодом. Оновіть його в робочій копії: git pull, потім make install."
+
 #: src/workspace/TaskModal.tsx
 msgid "This edit was not saved: {saveError}"
 msgstr "Цю зміну не збережено: {saveError}"
@@ -5320,9 +5388,17 @@ msgstr "Термінал закрито з дашборду."
 msgid "This terminal was reattached from another tab or window."
 msgstr "До цього термінала підключилися з іншої вкладки чи вікна."
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "This version of the desktop app cannot update itself. Download the latest one from the releases page."
+msgstr "Ця версія застосунку не вміє оновлювати себе. Завантажте найновішу зі сторінки релізів."
+
 #: src/main.tsx
 msgid "This view failed to render."
 msgstr "Не вдалося відобразити цей екран."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "This WSL distribution runs without systemd, which the daemon's service needs."
+msgstr "Цей дистрибутив WSL працює без systemd, а сервіс демона його потребує."
 
 #: src/pages/Settings.tsx
 msgid "Tighter rows in every list"
@@ -5467,6 +5543,16 @@ msgstr "Без обмежень"
 msgid "unset"
 msgstr "не задано"
 
+#. placeholder {0}: app.latest
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Update app to {0}"
+msgstr "Оновити застосунок до {0}"
+
+#. placeholder {0}: daemon.latest
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Update daemon to {0}"
+msgstr "Оновити демон до {0}"
+
 #: src/api.ts
 msgid "update failed: {status}"
 msgstr "оновлення не вдалося: {status}"
@@ -5478,6 +5564,31 @@ msgstr "оновлення рутини не вдалося: {status}"
 #: src/components/usage/LimitsPanel.tsx
 msgid "updated {updated}"
 msgstr "оновлено {updated}"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "updates"
+msgstr "оновлення"
+
+#: src/pages/Settings.tsx
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updates"
+msgstr "Оновлення"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updates are installed from the Swarmery desktop app."
+msgstr "Оновлення встановлюються з десктопного застосунку Swarmery."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updating the app…"
+msgstr "Оновлюю застосунок…"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updating the app… {progress}%"
+msgstr "Оновлюю застосунок… {progress}%"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updating the daemon…"
+msgstr "Оновлюю демон…"
 
 #: src/components/usage/UsageChip.tsx
 #: src/components/usage/UsageModal.tsx

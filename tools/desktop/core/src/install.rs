@@ -7,6 +7,7 @@ use crate::http::Http;
 use crate::probe::{is_installed, probe_health};
 use crate::state::InstallCause;
 use crate::target::{DaemonTarget, Runner};
+use crate::update::parse_semver;
 use std::time::{Duration, Instant};
 
 /// `scripts/install.sh`, byte for byte (a test compares the SHA256 of these
@@ -43,7 +44,8 @@ pub fn tail(text: &str, lines: usize) -> String {
 /// Why the install did not run or did not finish.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InstallError {
-    /// The daemon is already installed: the app never replaces it (FR-11).
+    /// The daemon is already installed: the first-run install never replaces it
+    /// (FR-11); `run_daemon_update` does, on a confirmed click.
     AlreadyInstalled,
     Failed(InstallCause, String),
 }
@@ -61,6 +63,33 @@ pub fn run_install(
     if is_installed(target, runner) {
         return Err(InstallError::AlreadyInstalled);
     }
+    install_release(target, runner, on_line)?;
+    wait_for(health_wait, || probe_health(target, http).0)
+}
+
+/// Replace an installed release build with the latest release: the same script
+/// and `swarmery install` (which keeps the service's port and environment),
+/// then wait until the daemon answers as `version` or newer — the old one keeps
+/// answering until the service restarts. The caller has checked that the
+/// running daemon is a release build (update::daemon_side).
+pub fn run_daemon_update(
+    target: &DaemonTarget,
+    runner: &dyn Runner,
+    http: &dyn Http,
+    version: &str,
+    on_line: &mut dyn FnMut(&str),
+    health_wait: Duration,
+) -> Result<(), InstallError> {
+    install_release(target, runner, on_line)?;
+    let want = parse_semver(version);
+    wait_for(health_wait, || {
+        let (up, _, build, _) = probe_health(target, http);
+        up && parse_semver(&build) >= want
+    })
+}
+
+/// `install.sh`, the systemd check on WSL, `swarmery install`.
+fn install_release(target: &DaemonTarget, runner: &dyn Runner, on_line: &mut dyn FnMut(&str)) -> Result<(), InstallError> {
     let script = runner.run_streaming(&target.install_script_cmd(INSTALL_SH), on_line);
     if !script.ok() {
         return Err(InstallError::Failed(classify_script_failure(&script.stderr), tail(&script.stderr, 6)));
@@ -74,9 +103,13 @@ pub fn run_install(
     if !service.ok() {
         return Err(InstallError::Failed(InstallCause::Service, tail(&service.stderr, 6)));
     }
+    Ok(())
+}
+
+fn wait_for(health_wait: Duration, ready: impl Fn() -> bool) -> Result<(), InstallError> {
     let deadline = Instant::now() + health_wait;
     loop {
-        if probe_health(target, http).0 {
+        if ready() {
             return Ok(());
         }
         if Instant::now() >= deadline {

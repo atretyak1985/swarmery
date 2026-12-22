@@ -8,7 +8,10 @@
 //
 // What crosses the bridge: notifications (show / take down), the "dashboard
 // locked" signal, the UI language, and one event back — `navigate` to an
-// in-app route. Never a ticket, a session token or the link token: the shell
+// in-app route. Updates add one question (`update_status`), three requests
+// without arguments (check now, update the app, update the daemon) and an event
+// that says "ask again"; the shell confirms every update in its own dialog.
+// Never a ticket, a session token or the link token: the shell
 // hands a fresh ticket to the page only as an URL fragment, which
 // dashboardSession.ts redeems the usual way.
 
@@ -19,6 +22,9 @@ export const DESKTOP_BRIDGE_VERSION = 1;
 
 /** The event the shell sends to move the page to a route. */
 export const NAVIGATE_EVENT = 'swarmery://navigate';
+
+/** The event that says the update status changed; it carries no data. */
+export const UPDATES_EVENT = 'swarmery://updates';
 
 interface ShellGlobal {
   core: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
@@ -96,6 +102,58 @@ export function desktopSetLocale(locale: string): void {
   if (locale === 'en' || locale === 'uk') send('set_locale', { locale });
 }
 
+export type UpdatePart = 'app' | 'daemon';
+
+export type UpdateCause =
+  | 'network'
+  | 'rate_limited'
+  | 'verification'
+  | 'no_systemd'
+  | 'service'
+  | 'timeout'
+  | 'replace';
+
+/** Rust: UpdateStatus (tools/desktop/core/src/update.rs; a test there pins
+ * this shape). */
+export interface DesktopUpdateStatus {
+  app: { version: string; latest: string | null; action: 'none' | 'install' | 'open' };
+  daemon: {
+    version: string;
+    latest: string | null;
+    state: 'unknown' | 'source' | 'up_to_date' | 'available';
+  };
+  checkedAt: string | null;
+  checkFailed: boolean;
+  busy: UpdatePart | null;
+  /** Download percentage of the app update. */
+  progress: number | null;
+  error: { part: UpdatePart; cause: UpdateCause } | null;
+}
+
+/** The versions and what can be updated; `refresh` reads the releases list
+ * first. Null in a browser and in an app too old to update itself. */
+export async function desktopUpdateStatus(refresh = false): Promise<DesktopUpdateStatus | null> {
+  const g = shell();
+  if (g === null) return null;
+  try {
+    const status = await g.core.invoke(refresh ? 'update_check' : 'update_status');
+    return (status as DesktopUpdateStatus | null | undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Ask the shell to update the app or the daemon; it confirms in its own dialog. */
+export function desktopUpdate(part: UpdatePart): void {
+  send(part === 'app' ? 'update_app' : 'update_daemon');
+}
+
+/** Call `onChange` whenever the update status changed. Returns the unsubscribe
+ * function; a no-op in a browser. */
+export function onDesktopUpdates(onChange: () => void): () => void {
+  return follow(UPDATES_EVENT, onChange);
+}
+
 /** Class on <html> while the page runs under the window's title bar; index.css
  * keeps the room for the window buttons on it. */
 export const TITLEBAR_CLASS = 'desktop-titlebar';
@@ -118,15 +176,19 @@ export async function desktopOverlayTitlebar(): Promise<void> {
 /** Follow the shell's `navigate` events (a tray or notification click).
  * Returns the unsubscribe function; a no-op in a browser. */
 export function onDesktopNavigate(go: (route: string) => void): () => void {
+  return follow(NAVIGATE_EVENT, (payload) => {
+    const route = (payload as { route?: unknown } | null)?.route;
+    if (typeof route === 'string' && isAppRoute(route)) go(route);
+  });
+}
+
+function follow(event: string, cb: (payload: unknown) => void): () => void {
   const g = shell();
   if (g === null) return () => {};
   let unlisten: (() => void) | null = null;
   let stopped = false;
   void g.event
-    .listen(NAVIGATE_EVENT, (e) => {
-      const route = (e.payload as { route?: unknown } | null)?.route;
-      if (typeof route === 'string' && isAppRoute(route)) go(route);
-    })
+    .listen(event, (e) => cb(e.payload))
     .then((u) => {
       if (stopped) u();
       else unlisten = u;
