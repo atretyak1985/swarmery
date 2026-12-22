@@ -440,3 +440,20 @@ svg{flex-shrink:0}
 .step > div,.core-card > div,.split > *,.reel > *,.pack,.tile{min-width:0}
 .codeblock,.cmd{max-width:100%}
 .cmd{overflow:hidden}
+
+/* downloads: the app for each system, and the note about unsigned builds */
+.dls{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.dl{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:var(--r);border:1px solid var(--line-2);background:var(--panel);color:var(--ink);text-decoration:none;transition:border-color .2s}
+.dl:hover,.dl:focus-visible{border-color:var(--accent)}
+.dl .ic{flex:0 0 40px;height:40px;display:grid;place-items:center;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
+.dl .ic svg{width:22px;height:22px}
+.dl .t{flex:1;min-width:0;display:grid;gap:2px}
+.dl .t b{font:600 16px/1.3 var(--sans)}
+.dl .t > span{font-size:13.5px;line-height:1.4;color:var(--dim)}
+.dl .go{display:flex;align-items:center;gap:6px;font:500 12.5px/1 var(--mono);color:var(--accent);white-space:nowrap}
+.dl .go svg{width:14px;height:14px}
+.dl-note,.hero-note{margin:14px 0 0;font-size:14px;color:var(--dim)}
+.dl-note a,.hero-note a{color:var(--ink-2)}
+.btn svg{flex:none}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:900px){.dls,.duo{grid-template-columns:1fr}}

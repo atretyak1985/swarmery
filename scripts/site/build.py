@@ -127,8 +127,18 @@ def merged_features():
             if fld in o: f[fld] = o[fld]
             else: miss(f"{key}.{fld}")
         f["beats"] = merge_list(key + ".beats", f["beats"], o.get("beats"), put_beat)
-        f["chapters"] = merge_list(key + ".chapters", f["chapters"], o.get("chapters"), put_chapter)
+        own_cut(key, f, o, f'swarmery-{f["ep"]}.mp4')
     return feats
+
+def own_cut(key, item, o, name):
+    """A language's own voiced cut brings its own length and (time, title) chapters."""
+    if "dur" not in o:
+        item["chapters"] = merge_list(key + ".chapters", item["chapters"], o.get("chapters"), put_chapter)
+        return
+    if not has_cut(name): die(f"{CTX.lang}: {key}.dur is set but docs/video/{CTX.lang}/{name} is missing")
+    if any(not isinstance(c, (list, tuple)) or len(c) != 2 for c in o.get("chapters") or [None]):
+        die(f"{CTX.lang}: {key} with its own dur needs (time, title) chapters")
+    item["dur"], item["chapters"] = o["dur"], [tuple(c) for c in o["chapters"]]
 
 def merged_promo():
     if CTX.lang == "en": return PROMO
@@ -137,20 +147,14 @@ def merged_promo():
     for fld in ("title", "text"):
         if fld in o: p[fld] = o[fld]
         else: miss("content.promo." + fld)
-    if "dur" in o:  # the language ships its own cut: its own length and (time, title) chapters
-        if not has_cut(p["file"]): die(f"{CTX.lang}: content.promo.dur is set but docs/video/{CTX.lang}/{p['file']} is missing")
-        if any(not isinstance(c, (list, tuple)) or len(c) != 2 for c in o.get("chapters") or [None]):
-            die(f"{CTX.lang}: content.promo with its own dur needs (time, title) chapters")
-        p["dur"], p["chapters"] = o["dur"], [tuple(c) for c in o["chapters"]]
-    else:
-        p["chapters"] = merge_list("content.promo.chapters", p["chapters"], o.get("chapters"), put_chapter)
+    own_cut("content.promo", p, o, p["file"])
     return p
 
 def has_cut(name):
     return CTX.lang != "en" and os.path.isfile(os.path.join(VIDEO_DIR, CTX.lang, name))
 
 def media(rel, kind, name):
-    """URL of a clip or poster: the current language's twin (cut from its voiced video) when there is one."""
+    """URL of a clip, poster or screenshot: the current language's twin when there is one."""
     own = CTX.lang != "en" and os.path.isfile(os.path.join(ASSETS_DIR, kind, CTX.lang, name))
     return f"{rel}assets/{kind}/{CTX.lang}/{name}" if own else f"{rel}assets/{kind}/{name}"
 
@@ -180,7 +184,7 @@ def merged_cp_pages():
     report_unknown("cp_pages", over, {name for name, _ in CP_PAGES})
     out = []
     for name, d in CP_PAGES:
-        if name in over: out.append((name, over[name]))
+        if name in over: out.append(tuple(over[name]))  # (page name in this language, text)
         else:
             miss("content.cp_pages." + name)
             out.append((name, d))
@@ -242,6 +246,11 @@ MENU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=
 CHEV = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
 PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5 3.5v13l11-6.5z"/></svg>'
 ARROW = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>'
+
+DOWN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg>'
+APPLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9h18" stroke="currentColor" stroke-width="1.6"/><g fill="currentColor"><circle cx="6.2" cy="6.8" r=".9"/><circle cx="8.9" cy="6.8" r=".9"/><circle cx="11.6" cy="6.8" r=".9"/></g></svg>'
+WINDOWS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9h18M17.2 6l1.6 1.6M18.8 6l-1.6 1.6M13 6.8h1.8" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
+TERMINAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m7 9.5 3 2.5-3 2.5M12.5 15H17"/></svg>'
 
 def wordmark():
     return '<span>SW<span class="o">&#x2B21;</span>RMERY</span>'
@@ -373,9 +382,9 @@ def footer(rel):
 </html>
 '''
 
-def clip(rel, name, url, cls="", live=True):
+def clip(rel, name, label, cls="", live=True):
     lv = f'<span class="live">{T("clip.live")}</span>' if live else ''
-    return f'''<div class="frame {cls}">{lv}<video data-clip muted loop playsinline preload="none" poster="{media(rel, "clips", name + ".jpg")}" data-src="{media(rel, "clips", name + ".mp4")}" aria-label="{E(url)}"></video></div>'''
+    return f'''<div class="frame {cls}">{lv}<video data-clip muted loop playsinline preload="none" poster="{media(rel, "clips", name + ".jpg")}" data-src="{media(rel, "clips", name + ".mp4")}" aria-label="{E(label)}"></video></div>'''
 
 def ep_attrs(rel, f):
     ch = json.dumps(f["chapters"])
@@ -404,8 +413,21 @@ def shots(rel, names, k):
     out = []
     for n in names:
         cap = caption(n)
-        out.append(f'''<figure class="shot rv"><button type="button" data-zoom="{rel}assets/img/{n}-lg.webp" data-alt="{E(cap)}"><img src="{rel}assets/img/{n}.webp" srcset="{rel}assets/img/{n}-sm.webp 800w, {rel}assets/img/{n}.webp 1600w" sizes="(max-width:760px) 100vw, 600px" alt="{E(cap)}" loading="lazy" width="1600" height="900"></button><figcaption><b>{k}</b>{E(cap)}</figcaption></figure>''')
+        out.append(f'''<figure class="shot rv">{shot_button(rel, n)}<figcaption><b>{k}</b>{E(cap)}</figcaption></figure>''')
     return "\n".join(out)
+
+def shot_button(rel, n):
+    cap, sm, md, lg = caption(n), media(rel, "img", n + "-sm.webp"), media(rel, "img", n + ".webp"), media(rel, "img", n + "-lg.webp")
+    return f'''<button type="button" data-zoom="{lg}" data-alt="{E(cap)}"><img src="{md}" srcset="{sm} 800w, {md} 1600w" sizes="(max-width:760px) 100vw, 600px" alt="{E(cap)}" loading="lazy" width="1600" height="900"></button>'''
+
+def downloads(rel):
+    """The three ways to get Swarmery: the macOS app, the Windows app, the browser dashboard on Linux."""
+    return f'''<div class="dls">
+    <a class="dl rv" href="{DOWNLOAD_MAC}"><span class="ic">{APPLE}</span><span class="t"><b>macOS</b><span>{T('dl.mac')}</span></span><span class="go">.dmg {DOWN}</span></a>
+    <a class="dl rv" href="{DOWNLOAD_WIN}"><span class="ic">{WINDOWS}</span><span class="t"><b>Windows</b><span>{T('dl.win')}</span></span><span class="go">.exe {DOWN}</span></a>
+    <a class="dl rv" href="{pg(rel)}install/#browser"><span class="ic">{TERMINAL}</span><span class="t"><b>Linux</b><span>{T('dl.linux')}</span></span><span class="go">{T('dl.linux.go')} {ARROW}</span></a>
+  </div>
+  <p class="dl-note">{T('dl.note', version=DESKTOP_VERSION)}</p>'''
 
 def cta(rel, title=None, text=None):
     return f'''<section class="cta"><div class="glow"></div><div class="wrap">
@@ -432,8 +454,9 @@ def stats(seed):
     rows.append(f"{ind}<!-- END generated:{name} -->")
     return "\n".join(rows)
 
-INSTALL_1 = "/plugin marketplace add atretyak1985/swarmery\n/plugin install core@swarmery"
-INSTALL_2 = "bash scripts/init.sh"
+INSTALL_1 = "cd /path/to/your/project\nswarmery onboard <project-slug>"
+INSTALL_2 = "/plugin marketplace add atretyak1985/swarmery\n/plugin install core@swarmery"
+INSTALL_QUARANTINE = "xattr -d com.apple.quarantine /Applications/Swarmery.app"
 INSTALL_3 = "curl -fsSL https://raw.githubusercontent.com/atretyak1985/swarmery/main/scripts/install.sh | bash\nswarmery serve"
 
 def codeblock(txt):
@@ -449,12 +472,12 @@ def page_home():
     tabs = []
     for i, (k, f, bi) in enumerate(reel_order):
         b = f["beats"][bi]
-        tabs.append(f'''<button class="reel-tab" type="button" role="tab" data-clip="{media(rel, "clips", b[4] + ".mp4")}" data-poster="{media(rel, "clips", b[4] + ".jpg")}" data-cap="{E(b[1])}" data-url="{E(b[5])}" data-href="{p}features/{f["slug"]}/"><span class="k"><b>0{i+1}</b>{T("home.reel.k." + k)}</span><h3>{f["name"]}</h3><p>{TE("home.reel." + k)}</p><span class="prog"></span></button>''')
+        tabs.append(f'''<button class="reel-tab" type="button" role="tab" data-clip="{media(rel, "clips", b[4] + ".mp4")}" data-poster="{media(rel, "clips", b[4] + ".jpg")}" data-cap="{E(b[1])}" data-href="{p}features/{f["slug"]}/"><span class="k"><b>0{i+1}</b>{T("home.reel.k." + k)}</span><h3>{f["name"]}</h3><p>{TE("home.reel." + k)}</p><span class="prog"></span></button>''')
     bento = []
     spans = ["span-3", "span-3", "span-2", "span-2", "span-2", "span-6 wide"]
     for f, sp in zip(F, spans):
         b = f["beats"][0]
-        bento.append(f'''<a class="card rv {sp}" href="{p}features/{f["slug"]}/"><div class="media"><video data-clip muted loop playsinline preload="none" poster="{media(rel, "clips", b[4] + ".jpg")}" data-src="{media(rel, "clips", b[4] + ".mp4")}" aria-hidden="true"></video></div><div class="body"><span class="k">0{f["n"]} · {f["name"]}</span><h3>{E(f["kicker"])}</h3><p>{E(f["menu"])}.</p><span class="go">{T("explore", name=f["name"].lower())} {ARROW}</span></div></a>''')
+        bento.append(f'''<a class="card rv {sp}" href="{p}features/{f["slug"]}/"><div class="media"><video data-clip muted loop playsinline preload="none" poster="{media(rel, "clips", b[4] + ".jpg")}" data-src="{media(rel, "clips", b[4] + ".mp4")}" aria-hidden="true"></video></div><div class="body"><span class="k">0{f["n"]} · {f["name"]}</span><h3>{E(f["kicker"])}</h3><p>{E(f["menu"])}.</p><span class="go">{T("explore", name=f["name"])} {ARROW}</span></div></a>''')
     # the last bento card (knowledge) gets the side-by-side layout on wide screens via span-6; keep it simple
     eps = "".join(ep_card(rel, f) for f in F[:3])
     posts = "".join(post_card(rel, p) for p in CTX.posts[:3])
@@ -466,13 +489,14 @@ def page_home():
   <h1>{T('home.hero.title')}</h1>
   <p class="lede">{T('home.hero.lede')}</p>
   <div class="row">
-    <a class="btn btn-primary" href="{p}install/">{T('cta.start')} {ARROW}</a>
+    <a class="btn btn-primary" href="{DOWNLOAD_MAC}">{DOWN} {T('home.hero.mac')}</a>
+    <a class="btn" href="{DOWNLOAD_WIN}">{DOWN} {T('home.hero.win')}</a>
     <button class="btn" type="button" {promo_attrs(rel)}>{PLAY} {T('home.hero.tour')}</button>
   </div>
-  <div class="row" style="margin-top:18px"><div class="cmd"><span class="p">&gt;</span><code>/plugin marketplace add atretyak1985/swarmery</code><button class="copy" type="button" data-copy="/plugin marketplace add atretyak1985/swarmery" hidden>{T('code.copy')}</button></div></div>
+  <p class="hero-note">{T('home.hero.note')} <a href="{p}install/">{T('home.hero.note_link')}</a></p>
   <div class="hero-shot" style="margin-top:64px">
     <div class="glow"></div>
-    {clip(rel, "hero", "127.0.0.1:7777/sessions")}
+    {clip(rel, "hero", T("home.hero.clip"))}
     <div class="float-chip fc-1"><span class="ic">3</span><span>{T('home.hero.chip1')}<small>{T('home.hero.chip1_sub')}</small></span></div>
     <div class="float-chip fc-2"><span class="ic">$</span><span>{T('home.hero.chip2')}<small>{T('home.hero.chip2_sub')}</small></span></div>
   </div>
@@ -487,6 +511,15 @@ def page_home():
     <div class="pain rv"><span class="tag">{T('home.pain.tag')}</span><div class="q">{T('home.pain.2.q')}</div><p>{T('home.pain.2.p')}</p></div>
     <div class="pain rv"><span class="tag">{T('home.pain.tag')}</span><div class="q">{T('home.pain.3.q')}</div><p>{T('home.pain.3.p')}</p></div>
   </div>
+</div></section>
+
+<section class="sec divider" id="app"><div class="wrap">
+  <div class="sec-head"><p class="eyebrow">{T('home.app.eyebrow')}</p><h2>{T('home.app.title')}</h2><p>{T('home.app.text')}</p></div>
+  <div class="duo">
+    <figure class="shot rv">{shot_button(rel, "desktop-tray")}<figcaption><b>{T('home.app.tray.k')}</b>{T('home.app.tray')}</figcaption></figure>
+    <figure class="shot rv">{shot_button(rel, "desktop-windows")}<figcaption><b>{T('home.app.win.k')}</b>{T('home.app.win')}</figcaption></figure>
+  </div>
+  <div style="margin-top:28px">{downloads(rel)}</div>
 </div></section>
 
 <section class="sec divider" id="loop"><div class="wrap">
@@ -570,11 +603,11 @@ def page_feature(i):
     nxt = CTX.features[i + 1] if i + 1 < len(CTX.features) else None
     ep = T("ep.label", f["n"])
     beats = []
-    for j, (k, t, d, pts, c, url) in enumerate(f["beats"]):
+    for j, (k, t, d, pts, c) in enumerate(f["beats"]):
         lis = "".join(f"<li>{E(p)}</li>" for p in pts)
         beats.append(f'''<section class="beat"><div class="wrap"><div class="split{' rev' if j % 2 else ''}">
 <div class="txt rv"><span class="k">0{j+1} · {k}</span><h3 class="big">{E(t)}</h3><p>{E(d)}</p><ul>{lis}</ul></div>
-<div class="rv">{clip(rel, c, url)}</div></div></div></section>''')
+<div class="rv">{clip(rel, c, t)}</div></div></div></section>''')
     if f.get("soon"):
         player = f'''<div class="player rv">{clip(rel, "knowledge-arch", f"{ep} · {f['name']} · {T('feature.silent')}", live=False)}<div class="player-meta"><span>{ep} · {f["name"]} · {T('feature.soon_meta')}</span><a href="../../videos/">{T('all_episodes')} &rarr;</a></div></div>'''
     else:
@@ -595,7 +628,7 @@ def page_feature(i):
 </div></section>
 {"".join(beats)}
 <section class="sec divider"><div class="wrap">
-  <div class="sec-head"><p class="eyebrow">{T('feature.shots.eyebrow')}</p><h2>{T('feature.shots.title', name=f["name"].lower())}</h2><p>{T('feature.shots.text')}</p></div>
+  <div class="sec-head"><p class="eyebrow">{T('feature.shots.eyebrow')}</p><h2>{T('feature.shots.title', name=f["name"])}</h2><p>{T('feature.shots.text')}</p></div>
   <div class="gallery">{shots(rel, f["shots"], f["name"])}</div>
 </div></section>
 <section class="sec-tight divider"><div class="wrap">{pager}</div></section>
@@ -610,8 +643,8 @@ def page_features():
     cards = []
     for f in CTX.features:
         b = f["beats"][0]
-        cards.append(f'''<a class="card rv span-3" href="{f["slug"]}/"><div class="media"><video data-clip muted loop playsinline preload="none" poster="{media(rel, "clips", b[4] + ".jpg")}" data-src="{media(rel, "clips", b[4] + ".mp4")}" aria-hidden="true"></video></div><div class="body"><span class="k">0{f["n"]} · {f["name"]} · {T("features.card.episode")} {f["dur"]}</span><h3>{E(f["kicker"])}</h3><p>{E(f["lede"])}</p><span class="go">{T("explore", name=f["name"].lower())} {ARROW}</span></div></a>''')
-    pages = "".join(f'<div><b>{t}</b><p>{E(d)}</p></div>' for t, d in CTX.cp_pages)
+        cards.append(f'''<a class="card rv span-3" href="{f["slug"]}/"><div class="media"><video data-clip muted loop playsinline preload="none" poster="{media(rel, "clips", b[4] + ".jpg")}" data-src="{media(rel, "clips", b[4] + ".mp4")}" aria-hidden="true"></video></div><div class="body"><span class="k">0{f["n"]} · {f["name"]} · {T("features.card.episode")} {f["dur"]}</span><h3>{E(f["kicker"])}</h3><p>{E(f["lede"])}</p><span class="go">{T("explore", name=f["name"])} {ARROW}</span></div></a>''')
+    pages = "".join(f'<div><b>{E(t)}</b><p>{E(d)}</p></div>' for t, d in CTX.cp_pages)
     principles = "".join(f'<div class="tile rv"><span class="k">{k}</span><h3>{t}</h3><p>{d}</p></div>' for k, t, d in CTX.principles)
     body = f'''
 <section class="fhero"><div class="hexbg"></div><div class="wrap">
@@ -623,7 +656,7 @@ def page_features():
 <section class="sec divider"><div class="wrap">
   <div class="sec-head"><p class="eyebrow">{T('features.dash.eyebrow')}</p><h2>{T('features.dash.title')}</h2><p>{T('features.dash.text')}</p></div>
   <div class="pages rv">{pages}</div>
-  <div class="gallery" style="margin-top:28px">{shots(rel, ["00-overview-1-today", "00-overview-2-sessions"], T("features.overview"))}</div>
+  <div class="gallery" style="margin-top:28px">{shots(rel, ["overview-today", "overview-system"], T("features.overview"))}</div>
 </div></section>
 <section class="sec divider"><div class="wrap">
   <div class="sec-head"><p class="eyebrow">{T('rules.eyebrow')}</p><h2>{T('rules.title')}</h2></div>
@@ -730,8 +763,10 @@ def page_plugins(market):
 
 def page_install():
     rel = rel_for(1)
+    first = "".join(f'''
+    <div class="tile rv"><span class="k">{T(f"install.first.{i}.k")}</span><h3>{T(f"install.first.{i}.title")}</h3><p>{T(f"install.first.{i}.text")}</p></div>''' for i in (1, 2, 3))
     steps = "".join(f'''
-  <div class="step rv"><span class="num"></span><div><h3>{T(f"install.s{i}.title")}</h3><p>{T(f"install.s{i}.text")}</p>{codeblock(cmd)}</div></div>''' for i, cmd in ((1, INSTALL_1), (2, INSTALL_2), (3, INSTALL_3)))
+  <div class="step rv"><span class="num"></span><div><h3>{T(f"install.s{i}.title")}</h3><p>{T(f"install.s{i}.text")}</p>{codeblock(cmd)}</div></div>''' for i, cmd in ((1, INSTALL_1), (2, INSTALL_2)))
     extras = "".join(f'''
     <div class="tile rv"><span class="k">{T(f"install.extras.{i}.k")}</span><h3>{T(f"install.extras.{i}.title")}</h3><p>{T(f"install.extras.{i}.text")}</p></div>''' for i in (1, 2, 3))
     body = f'''
@@ -739,17 +774,27 @@ def page_install():
   <p class="eyebrow">{T('install.eyebrow')}</p>
   <h1>{T('install.title')}</h1>
   <p class="lede">{T('install.lede')}</p>
+  <div style="margin-top:32px">{downloads(rel)}</div>
 </div></section>
-<section class="sec-tight"><div class="wrap"><div class="steps">{steps}
-</div></div></section>
-<section class="sec divider"><div class="wrap">
+<section class="sec-tight"><div class="wrap">
+  <div class="sec-head"><p class="eyebrow">{T('install.first.eyebrow')}</p><h2>{T('install.first.title')}</h2></div>
+  <div class="grid-3">{first}
+  </div>
+  <div style="margin-top:20px;max-width:760px">{codeblock(INSTALL_QUARANTINE)}</div>
+</div></section>
+<section class="sec divider" id="browser"><div class="wrap">
   <div class="split">
-    <div class="txt rv"><p class="eyebrow">{T('install.open.eyebrow')}</p><h2>127.0.0.1:7777</h2><p>{T('install.open.text')}</p>
-    <ul><li>{T('install.open.li1')}</li><li>{T('install.open.li2')}</li><li>{T('install.open.li3')}</li></ul>
+    <div class="txt rv"><p class="eyebrow">{T('install.open.eyebrow')}</p><h2>{T('install.open.title')}</h2><p>{T('install.open.text')}</p>
+    {codeblock(INSTALL_3)}
+    <ul><li><span>{T('install.open.li1')}</span></li><li><span>{T('install.open.li2')}</span></li><li><span>{T('install.open.li3')}</span></li></ul>
     <div class="row" style="margin-top:22px"><a class="btn" href="{REPO}/tree/main/docs">{T('install.open.docs')} {ARROW}</a><a class="btn" href="../videos/">{T('install.open.watch')}</a></div></div>
-    <div class="rv">{clip(rel, "sessions-list", "127.0.0.1:7777/sessions")}</div>
+    <div class="rv">{clip(rel, "sessions-list", T("home.hero.clip"))}</div>
   </div>
 </div></section>
+<section class="sec divider"><div class="wrap">
+  <div class="sec-head"><p class="eyebrow">{T('install.project.eyebrow')}</p><h2>{T('install.project.title')}</h2><p>{T('install.project.text')}</p></div>
+  <div class="steps">{steps}
+</div></div></section>
 <section class="sec divider"><div class="wrap">
   <div class="sec-head"><p class="eyebrow">{T('install.extras.eyebrow')}</p><h2>{T('install.extras.title')}</h2></div>
   <div class="grid-3">{extras}
@@ -764,6 +809,16 @@ def page_install():
 {cta(rel, T("install.cta.title"), T("install.cta.text"))}
 '''
     return head(f"{T('nav.install')} · Swarmery", T("install.meta.desc"), rel, "install/") + nav(rel, "install", "install/") + body + footer(rel)
+
+def page_moved(path, to):
+    """A page that moved: the old address keeps answering and sends the reader on."""
+    rel = rel_for(path.count("/"))
+    title = CTX.features[[f["slug"] for f in CTX.features].index(to)]["name"]
+    h = head(f"{title} · Swarmery", T("moved.text"), rel, path).replace(
+        "</title>", f'</title>\n<meta http-equiv="refresh" content="0; url=../{to}/">', 1)
+    h = h.replace(f'<link rel="canonical" href="{BASE}{CTX.prefix}{path}">', f'<link rel="canonical" href="{BASE}{CTX.prefix}features/{to}/">')
+    body = f'''<section class="fhero" style="min-height:60vh"><div class="hexbg"></div><div class="wrap"><h1>{title}</h1><p class="lede">{T('moved.text')}</p><div class="row"><a class="btn btn-primary" href="../{to}/">{title} {ARROW}</a></div></div></section>'''
+    return h + nav(rel, "features", path) + body + footer(rel)
 
 def page_404():
     # English only (GitHub Pages serves one root 404.html); its language switch and the
@@ -798,6 +853,7 @@ if __name__ == "__main__":
         write(CTX.prefix + "index.html", page_home())
         write(CTX.prefix + "features/index.html", page_features())
         for i, f in enumerate(CTX.features): write(CTX.prefix + f"features/{f['slug']}/index.html", page_feature(i))
+        write(CTX.prefix + "features/inbox/index.html", page_moved("features/inbox/", "needs-you"))
         write(CTX.prefix + "videos/index.html", page_videos())
         write(CTX.prefix + "blog/index.html", page_blog())
         write(CTX.prefix + "plugins/index.html", page_plugins(market))

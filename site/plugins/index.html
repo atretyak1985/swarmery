@@ -39,11 +39,11 @@
     <a class="brand" href="../" aria-label="Swarmery home"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M16 2.4 4.22 9.2v13.6L16 29.6l11.78-6.8V9.2ZM16 6.9 8.12 11.45v9.1L16 25.1l7.88-4.55v-9.1Z"/><path fill="currentColor" d="M16 11.5 12.1 13.75v4.5L16 20.5l3.9-2.25v-4.5Z"/></svg><span>SW<span class="o">&#x2B21;</span>RMERY</span></a>
     <nav class="menu" aria-label="Main">
       <div class="dd"><button type="button" aria-expanded="false" aria-haspopup="true">Features <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
-        <div class="dd-panel"><a href="../features/planning/"><span class="n">01</span><span><b>Planning</b><span>An interview that ends in a phased plan</span></span></a><a href="../features/inbox/"><span class="n">02</span><span><b>Inbox</b><span>Approvals, questions and proposals in one queue</span></span></a><a href="../features/health/"><span class="n">03</span><span><b>Health</b><span>Scorecards, friction, cost and an advisor</span></span></a><a href="../features/sessions/"><span class="n">04</span><span><b>Sessions</b><span>Every session live: chat, timeline, diffs</span></span></a><a href="../features/learning/"><span class="n">05</span><span><b>Learning</b><span>Lessons, a local classifier, forecast honesty</span></span></a><a href="../features/knowledge/"><span class="n">06</span><span><b>Knowledge</b><span>Memory, architecture map and code graph</span></span></a><a class="all" href="../features/">All features and the six rules behind them &rarr;</a></div>
+        <div class="dd-panel"><a href="../features/planning/"><span class="n">01</span><span><b>Planning</b><span>An interview that ends in a phased plan</span></span></a><a href="../features/needs-you/"><span class="n">02</span><span><b>Needs you</b><span>Permissions, questions and merges in one list</span></span></a><a href="../features/health/"><span class="n">03</span><span><b>Health</b><span>Scorecards, friction, cost and an advisor</span></span></a><a href="../features/sessions/"><span class="n">04</span><span><b>Sessions</b><span>Every session live: chat, steps, diff</span></span></a><a href="../features/learning/"><span class="n">05</span><span><b>Learning</b><span>Lessons, a local classifier, forecast honesty</span></span></a><a href="../features/knowledge/"><span class="n">06</span><span><b>Knowledge</b><span>Memory, architecture map and code graph</span></span></a><a class="all" href="../features/">All features and the six rules behind them &rarr;</a></div>
       </div>
       <a href="../videos/">Videos</a>
       <a href="../plugins/" aria-current="page">Plugins</a>
-      <a href="../install/">Get started</a>
+      <a href="../install/">Download</a>
       <a href="../blog/">Blog</a>
       <a href="https://github.com/atretyak1985/swarmery/tree/main/docs">Docs</a>
     </nav>
@@ -66,7 +66,7 @@
 <section class="sec-tight"><div class="wrap">
   <div class="core-card rv">
     <div><p class="eyebrow">core@swarmery</p><h2>The vendor-neutral core.</h2><p>Vendor-neutral agent-development core: generic agents, skills, commands, hooks, and the project-aware agent-work CLI.</p><div class="codeblock"><pre><code>/plugin install core@swarmery</code></pre><button class="copy" type="button" data-copy="/plugin install core@swarmery" hidden>Copy</button></div></div>
-    <div class="tile" style="align-self:center"><span class="k">what is inside</span><ul class="chapters" style="margin:0"><li><button type="button" disabled><span class="t">agents</span><span>orchestration, planning, design, execution, review</span></button></li><li><button type="button" disabled><span class="t">skills</span><span>progressively disclosed, loaded when a task needs them</span></button></li><li><button type="button" disabled><span class="t">hooks</span><span>guard rails such as protecting sensitive files</span></button></li><li><button type="button" disabled><span class="t">cli</span><span>agent-work: the project-aware workspace for plans, sessions and tasks</span></button></li></ul></div>
+    <div class="tile" style="align-self:center"><span class="k">what is inside</span><ul class="chapters" style="margin:0"><li><button type="button" disabled><span class="t">agents</span><span>orchestration, planning, design, execution, review</span></button></li><li><button type="button" disabled><span class="t">skills</span><span>progressively disclosed, loaded when a task needs them</span></button></li><li><button type="button" disabled><span class="t">hooks</span><span>guard rails such as protecting sensitive files</span></button></li><li><button type="button" disabled><span class="t">cli</span><span>agent-work: the project-aware store for tasks, sessions and logs</span></button></li></ul></div>
   </div>
 </div></section>
 <section class="sec-tight"><div class="wrap">
@@ -83,8 +83,8 @@
   </div>
 </div></section>
 <section class="cta"><div class="glow"></div><div class="wrap">
-<h2>Run your agents like a fleet.</h2><p>Free on GitHub. One binary on your machine, no cloud, no account. Your sessions show up the moment it starts.</p>
-<div class="row"><a class="btn btn-primary" href="../install/">Get started <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a><a class="btn" href="https://github.com/atretyak1985/swarmery"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Star on GitHub</a></div>
+<h2>Run your agents like a fleet.</h2><p>A free app for macOS and Windows, no cloud, no account. The sessions you already ran show up the moment it starts.</p>
+<div class="row"><a class="btn btn-primary" href="../install/">Download Swarmery <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a><a class="btn" href="https://github.com/atretyak1985/swarmery"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Star on GitHub</a></div>
 </div></section>
 </main>
 <footer>
@@ -92,11 +92,11 @@
     <div class="foot">
       <div>
         <a class="brand" href="../" aria-label="Swarmery home"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M16 2.4 4.22 9.2v13.6L16 29.6l11.78-6.8V9.2ZM16 6.9 8.12 11.45v9.1L16 25.1l7.88-4.55v-9.1Z"/><path fill="currentColor" d="M16 11.5 12.1 13.75v4.5L16 20.5l3.9-2.25v-4.5Z"/></svg><span>SW<span class="o">&#x2B21;</span>RMERY</span></a>
-        <p>A local-first control plane and plugin marketplace for Claude Code. Built in public from Lviv.</p>
+        <p>A local-first desktop app and plugin marketplace for Claude Code. Built in public from Lviv.</p>
       </div>
-      <div><h4>Product</h4><ul><li><a href="../features/planning/">Planning</a></li><li><a href="../features/inbox/">Inbox</a></li><li><a href="../features/health/">Health</a></li><li><a href="../features/sessions/">Sessions</a></li><li><a href="../features/learning/">Learning</a></li><li><a href="../features/knowledge/">Knowledge</a></li></ul></div>
+      <div><h4>Product</h4><ul><li><a href="../features/planning/">Planning</a></li><li><a href="../features/needs-you/">Needs you</a></li><li><a href="../features/health/">Health</a></li><li><a href="../features/sessions/">Sessions</a></li><li><a href="../features/learning/">Learning</a></li><li><a href="../features/knowledge/">Knowledge</a></li></ul></div>
       <div><h4>Learn</h4><ul>
-        <li><a href="../install/">Get started</a></li>
+        <li><a href="../install/">Download</a></li>
         <li><a href="../videos/">Videos</a></li>
         <li><a href="../plugins/">Plugins</a></li>
         <li><a href="https://github.com/atretyak1985/swarmery/tree/main/docs">Docs</a></li>

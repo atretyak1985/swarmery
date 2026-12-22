@@ -7,8 +7,8 @@ Writes:
   site/og.png         1200x630 — og:image / twitter:image (link previews)
   site/og-social.png  1280x640 — GitHub Settings -> Social preview
 
-Both are composed from docs/screenshots/overview.png, the same command-deck
-screenshot the README uses, so the card and the repo show the same product.
+Both are composed from docs/screenshots/readme/today.webp, the same Today
+screenshot the README opens with, so the card and the repo show the same product.
 Regenerate after replacing that screenshot; do not hand-edit the PNGs.
 
 Requires Pillow (pip install pillow) and the macOS system fonts; on other
@@ -20,7 +20,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "docs", "screenshots", "overview.png")
+SRC = os.path.join(ROOT, "docs", "screenshots", "readme", "today.webp")
 
 BG = (15, 16, 19)
 PANEL = (22, 24, 29)
@@ -66,12 +66,12 @@ def card(width, height, band, shot):
 
     d.text((pad, 140), "Run your Claude Code agents like a fleet.",
            font=font(BOLD, 34), fill=INK)
-    d.text((pad, 186), "Local control plane for Claude Code sessions · "
-                       "one Go binary · no cloud, no account",
+    d.text((pad, 186), "The desktop app for Claude Code · "
+                       "macOS and Windows · no cloud, no account",
            font=font(REG, 25), fill=DIM)
 
-    # Command deck, cropped to the headline + metrics + timeline band.
-    crop = shot.crop((0, 40, shot.width, 40 + int(shot.width * 0.375)))
+    # The Today page from its top edge: the sidebar, the headline and the loop.
+    crop = shot.crop((0, 0, shot.width, int(shot.width * 0.375)))
     crop = crop.resize((width, int(crop.height * width / crop.width)), Image.LANCZOS)
     im.paste(crop.crop((0, 0, width, height - band)), (0, band))
 
