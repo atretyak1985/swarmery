@@ -24,17 +24,18 @@ Download from the [releases page](https://github.com/atretyak1985/swarmery/relea
 
 Windows on ARM is not built; the x64 installer under emulation is untested.
 
-### First launch of an unsigned build
+### First launch
 
-The builds are **not signed or notarized**, so each OS warns once:
-
-- **macOS** — open the dmg and drag Swarmery to Applications. Open it, press
-  **Done** on the warning, then choose **Open Anyway** in **System Settings →
-  Privacy & Security**. (Up to macOS 14, right-click → **Open** also works.) Or remove the quarantine flag once:
-  `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
-- **Windows** — SmartScreen shows "Windows protected your PC": click
-  **More info** → **Run anyway**. The installer is per-user (no admin prompt) and
-  installs Microsoft Edge WebView2 itself if the machine lacks it.
+- **macOS** — open the dmg, drag Swarmery to Applications and open it. Since
+  0.1.1 the app is signed and notarized by Apple; the system may ask once whether
+  to open an app downloaded from the internet. If it says "Not Opened", you have
+  0.1.0 or a build made without the Apple certificate: download the current
+  version, or press **Done** and choose **Open Anyway** in **System Settings →
+  Privacy & Security**.
+- **Windows** — the installer is not signed, so SmartScreen shows "Windows
+  protected your PC": click **More info** → **Run anyway**. The installer is
+  per-user (no admin prompt) and installs Microsoft Edge WebView2 itself if the
+  machine lacks it.
 
 ### What happens on first launch
 

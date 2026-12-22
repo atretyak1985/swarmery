@@ -153,7 +153,7 @@ PROMO = dict(title="Swarmery in one minute", dur="1:00", file="swarmery-promo.mp
   chapters=[("0:00","Which agent is stuck right now?"),("0:12","So we built Swarmery"),("0:14","A desktop app"),("0:19","Every agent, live"),("0:23","Answer in the app"),("0:28","From an idea to a plan"),("0:34","Tested, reviewed, merged"),("0:40","Know the cost before the bill"),("0:44","One set of agents, every project"),("0:49","Nothing leaves your laptop")])
 
 # The desktop app release the download links point at; raise it after a desktop-v* release.
-DESKTOP_VERSION = "0.1.0"
+DESKTOP_VERSION = "0.1.1"
 DESKTOP_URL = f"{REPO}/releases/download/desktop-v{DESKTOP_VERSION}/Swarmery-{DESKTOP_VERSION}-"
 DOWNLOAD_MAC = DESKTOP_URL + "macos-universal.dmg"
 DOWNLOAD_WIN = DESKTOP_URL + "windows-x64-setup.exe"

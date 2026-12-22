@@ -456,7 +456,6 @@ def stats(seed):
 
 INSTALL_1 = "cd /path/to/your/project\nswarmery onboard <project-slug>"
 INSTALL_2 = "/plugin marketplace add atretyak1985/swarmery\n/plugin install core@swarmery"
-INSTALL_QUARANTINE = "xattr -d com.apple.quarantine /Applications/Swarmery.app"
 INSTALL_3 = "curl -fsSL https://raw.githubusercontent.com/atretyak1985/swarmery/main/scripts/install.sh | bash\nswarmery serve"
 
 def codeblock(txt):
@@ -781,7 +780,6 @@ def page_install():
   <div class="sec-head"><p class="eyebrow">{T('install.first.eyebrow')}</p><h2>{T('install.first.title')}</h2></div>
   <div class="grid-3">{first}
   </div>
-  <div style="margin-top:20px;max-width:760px">{codeblock(INSTALL_QUARANTINE)}</div>
 </div></section>
 <section class="sec divider" id="browser"><div class="wrap">
   <div class="split">
