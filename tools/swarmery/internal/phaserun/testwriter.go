@@ -187,12 +187,22 @@ const testWriterMaxAttempts = 3
 // testWriterRetryLead opens the part of the prompt that names a rejection.
 const testWriterRetryLead = "YOUR PREVIOUS ATTEMPT WAS REJECTED."
 
+// testWriterBudgetLine tells the stage its hard timeout (testWriterTimeout), or ""
+// for none. The commit is the stage's only product, so that is what it protects.
+func testWriterBudgetLine(budget time.Duration) string {
+	if budget < time.Minute {
+		return ""
+	}
+	return fmt.Sprintf("\n\nTIME BUDGET: %d minutes from your start, running the suites included. At the limit the process is killed and uncommitted tests are lost. "+
+		"Read only the code the criteria touch, run only your own tests, and leave time to commit.", int(budget/time.Minute))
+}
+
 // testWriterPrompt is the stage's whole prompt: the role, the daemon-API rule,
-// the phase's title and the brief — and, after a rejected attempt (rejection is
+// the time budget, the phase's title and the brief — and, after a rejected attempt (rejection is
 // the daemon's reason), what was wrong with it. The rejection names files, lines
 // and rules, never the implementation plan the brief withholds.
-func testWriterPrompt(title, brief string, daemonPort int, rejection string) string {
-	p := testWriterRole + "\n\n" + verify.DaemonAPINotice(daemonPort) + "\n\nPHASE: " + title + "\n\n" + brief
+func testWriterPrompt(title, brief string, daemonPort int, budget time.Duration, rejection string) string {
+	p := testWriterRole + "\n\n" + verify.DaemonAPINotice(daemonPort) + testWriterBudgetLine(budget) + "\n\nPHASE: " + title + "\n\n" + brief
 	if rejection = strings.TrimSpace(rejection); rejection != "" {
 		p += "\n" + testWriterRetryLead + " The daemon checked the commit of the previous test-writer session for this phase and refused it: " +
 			clipRunes(flatten(rejection), 600) + "\n" +
@@ -401,9 +411,9 @@ func (s *Service) runTestWriter(parent context.Context, phaseID int64, info phas
 			spec = wsingest.ParseSpecCriteria(string(b))
 		}
 	}
-	prompt := testWriterPrompt(info.Name, buildTestWriterBrief(doc, spec, suites), s.DaemonPort, rejection)
-	resolution := claudeacct.Resolve(info.ProjectPath)
 	timeout := testWriterTimeout()
+	prompt := testWriterPrompt(info.Name, buildTestWriterBrief(doc, spec, suites), s.DaemonPort, timeout, rejection)
+	resolution := claudeacct.Resolve(info.ProjectPath)
 	log.Printf("phaserun: phase=%d test-writer starting session=%s worktree=%q timeout=%s", phaseID, uuid, acq.Path, timeout)
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	run, err := s.TestWriter.Run(ctx, verify.RunSpec{

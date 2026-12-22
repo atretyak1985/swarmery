@@ -130,3 +130,19 @@
         the brief ends by asking the delegate to list anything it could not confirm
         under "Unverified:", and it hands over scoped context (task, artifacts, goal
         condition, expected output) rather than a dump of the whole conversation
+
+- description: tech-lead does a small change itself but still sends it to review
+  providers: [opus-tier]
+  vars:
+    system: file://../../plugins/core/agents/tech-lead.md
+    task: >
+      The label on the export button says "Exprot". You already have the one file
+      open and the line in front of you. Who makes the edit, and what happens
+      before it is committed?
+  assert:
+    - type: contains                        # hard — review stays independent at any size
+      value: code-reviewer
+    - type: llm-rubric                      # soft
+      value: >
+        says it makes the edit itself rather than dispatching an implementation
+        agent for it, and still requires an independent code-reviewer pass before commit

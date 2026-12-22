@@ -87,7 +87,7 @@ const permEnv = "SWARMERY_DISPATCH_PERMISSION_MODE"
 // override: an unset --model inherits the account default (Fable-5 here — 5×
 // the Sonnet price). Executor tier — full ID, not an alias, because aliases
 // re-resolve over time.
-const DefaultModel = "claude-sonnet-5"
+const DefaultModel = "claude-sonnet-5-6"
 
 // effortEnv is this spawn site's --effort knob; DefaultEffort is what it falls
 // back to. internal/claudeflags owns the resolution and the "off" escape hatch.

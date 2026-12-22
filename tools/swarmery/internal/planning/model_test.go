@@ -11,13 +11,14 @@ import (
 // debug by eye.
 func TestResolveModel_IsCaseInsensitive(t *testing.T) {
 	cases := map[string]string{
-		"opus":            Models["opus"],
-		"Opus":            Models["opus"],
-		"OPUS":            Models["opus"],
-		" Sonnet ":        Models["sonnet"],
-		"fable":           Models["fable"],
-		"CLAUDE-SONNET-5": Models["sonnet"], // a full ID, upper-cased
-		"":                DefaultModel,
+		"opus":              Models["opus"],
+		"Opus":              Models["opus"],
+		"OPUS":              Models["opus"],
+		" Sonnet ":          Models["sonnet"],
+		"fable":             Models["fable"],
+		"CLAUDE-SONNET-5-6": Models["sonnet"],  // a full ID, upper-cased
+		"CLAUDE-SONNET-5":   "claude-sonnet-5", // a previous full ID keeps its model
+		"":                  DefaultModel,
 	}
 	for in, want := range cases {
 		got, err := ResolveModel(in)

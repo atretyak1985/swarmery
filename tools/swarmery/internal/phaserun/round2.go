@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -53,13 +54,14 @@ In your kind: review block write round: 2. List in resolves the ids of the previ
 // round, the phase title and the brief — no phase document, no whole-run diff.
 // guardSummary opens it when the run's guard check found anything, as in
 // reviewPrompt.
-func round2Prompt(guardSummary, title string, b round2Brief, daemonPort, round int) string {
+func round2Prompt(guardSummary, title string, b round2Brief, daemonPort, round int, budget time.Duration) string {
 	var s strings.Builder
 	if g := strings.TrimSpace(guardSummary); g != "" {
 		s.WriteString(g)
 		s.WriteString("\n\n")
 	}
 	s.WriteString(reviewerPreamble(daemonPort))
+	s.WriteString(reviewBudgetLine(budget))
 	s.WriteString("\n\nREVIEW ROUND: ")
 	s.WriteString(strconv.Itoa(round))
 	s.WriteString("\n\nPHASE: ")

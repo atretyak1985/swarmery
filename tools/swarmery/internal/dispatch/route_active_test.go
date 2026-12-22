@@ -109,8 +109,8 @@ func TestRouteActive_RouteBeatsDefault(t *testing.T) {
 		setTaskPrompt(t, db, id, strings.Repeat("x", 5000)) // M tier: sonnet / medium / standard
 	})
 	for i, sp := range specs {
-		if sp.Model != "claude-sonnet-5" || sp.Effort != "medium" {
-			t.Errorf("stage %d = %s/%s, want the route's claude-sonnet-5/medium", i+1, sp.Model, sp.Effort)
+		if sp.Model != "claude-sonnet-5-6" || sp.Effort != "medium" {
+			t.Errorf("stage %d = %s/%s, want the route's claude-sonnet-5-6/medium", i+1, sp.Model, sp.Effort)
 		}
 	}
 	row := readRouteRow(t, db)
@@ -310,7 +310,11 @@ func legacyArgv(t *testing.T, argv string) string {
 // must be byte-for-byte pre-router behaviour; this is the rollback guarantee.
 func TestRouteOffGolden(t *testing.T) {
 	quietKnobs(t)
-	const tail = " --setting-sources project,local --permission-mode bypassPermissions --model claude-sonnet-5 --effort medium -- "
+	const tail = " --setting-sources project,local --permission-mode bypassPermissions --model claude-sonnet-5-6 --effort medium -- "
+	// The hashes were captured while DefaultModel was claude-sonnet-5. The default
+	// moved since and tail pins the new one, so the argv is hashed with the old
+	// name put back: everything else must still match byte for byte.
+	asCaptured := strings.NewReplacer("--model "+DefaultModel+" ", "--model claude-sonnet-5 ")
 	for _, tc := range []struct {
 		name     string
 		prep     func(db *sql.DB, id int64)
@@ -342,11 +346,11 @@ func TestRouteOffGolden(t *testing.T) {
 			}
 			for i, sp := range specs {
 				argv := spawnArgs(t, sp)
-				sum := sha256.Sum256([]byte(argv))
+				sum := sha256.Sum256([]byte(asCaptured.Replace(argv)))
 				if got := hex.EncodeToString(sum[:]); got != tc.golden[i] {
 					t.Errorf("stage %d argv drifted from the pre-router golden\n got sha %s\n argv tail %q", i+1, got, argv[strings.Index(argv, " --session-id"):])
 				}
-				legacySum := sha256.Sum256([]byte(legacyArgv(t, argv)))
+				legacySum := sha256.Sum256([]byte(asCaptured.Replace(legacyArgv(t, argv))))
 				if got := hex.EncodeToString(legacySum[:]); got != tc.legacy[i] {
 					t.Errorf("stage %d argv in the old prompt order no longer matches the eec509c0 golden (sha %s)", i+1, got)
 				}

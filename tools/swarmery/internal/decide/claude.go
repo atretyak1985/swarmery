@@ -19,7 +19,7 @@ const ClaudeTimeout = 60 * time.Second
 // unless SWARMERY_DECIDE_CLAUDE is set, and even then only for questions that
 // set AllowRemote — it is the one path by which evidence leaves the machine.
 const (
-	ClaudeModel  = "claude-haiku-4-5"
+	ClaudeModel  = "claude-haiku-5-5"
 	ClaudeEffort = "low"
 )
 

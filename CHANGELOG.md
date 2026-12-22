@@ -52,6 +52,20 @@ Two things ship from this repository on separate clocks:
   picked. Set `ENABLE_CLAUDEAI_MCP_SERVERS=true` for the daemon to keep the
   connectors.
 
+- **Board tasks and routines run on Sonnet 5.6.** It costs the same per token as
+  Sonnet 5 and half as much for cached text. Choosing `sonnet` for a plan or a
+  phase now means 5.6 too; a phase doc that names `claude-sonnet-5` keeps it.
+  Haiku calls (the account check, the optional classifier and reply extractor,
+  the router's smallest tier) moved to Haiku 5.5. Phases, plans and
+  verification stay on Opus 5.5.
+- **Reviewers and the test-writer know their time limit.** Their prompts now name
+  the minutes they have, so a review that runs out of time reports what it covered
+  instead of losing everything.
+- **`core` 4.2.2: two contradictory rules are gone.** `tech-lead` delegates work
+  that is parallel, large or would flood its context and does the small rest
+  itself; review stays independent. `run-plan` lets an executor commit on its own
+  run branch when the phase doc or the run asks for it.
+
 ### Fixed
 
 - **Costs of the newer models.** The pricing table now has Opus 5.6, Sonnet 5.5

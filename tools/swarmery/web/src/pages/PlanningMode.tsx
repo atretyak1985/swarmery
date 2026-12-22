@@ -69,7 +69,7 @@ const STATUS_POLL_MS = 4_000;
  * accepts (planning.Models); the value is the short name the API resolves. */
 const PLANNING_MODELS = [
   { value: 'opus', label: msg`opus 5.5 — default`, id: 'claude-opus-5-5' },
-  { value: 'sonnet', label: msg`sonnet 5 — faster, cheaper`, id: 'claude-sonnet-5' },
+  { value: 'sonnet', label: msg`sonnet 5.6 — faster, cheaper`, id: 'claude-sonnet-5-6' },
   { value: 'fable', label: msg`fable 5.2 — most capable, ~2.5× cost`, id: 'claude-fable-5-2' },
 ] as const;
 type PlanningModel = (typeof PLANNING_MODELS)[number]['value'];

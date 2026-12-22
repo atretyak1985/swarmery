@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
@@ -77,6 +78,19 @@ func (s *Service) reviewDenials(docPath string) []string {
 // opening of both the phase and the plan branch review prompt.
 func reviewerPreamble(daemonPort int) string {
 	return reviewerRole + "\n\n" + verify.DaemonAPINotice(daemonPort)
+}
+
+// reviewBudgetLine tells a reviewer the hard timeout it runs under, or "" when the
+// service was given none. Whole minutes, rounded DOWN, as the verifier's
+// budgetLine: the process is killed at the exact budget, and a killed review
+// leaves nothing behind.
+func reviewBudgetLine(budget time.Duration) string {
+	if budget < time.Minute {
+		return ""
+	}
+	return fmt.Sprintf("\n\nTIME BUDGET: %d minutes from your start. At the limit the process is killed and everything unwritten is lost. "+
+		"Read the riskiest changes first. If you cannot cover the whole scope in time, stop reading while you can still write: "+
+		"finish with the kind: review block (complete: false, the rest in scope_left) and the VERDICT line.", int(budget/time.Minute))
 }
 
 // reviewModel is the reviewer's model: code-reviewer's own (opus), pinned to the
@@ -191,13 +205,14 @@ func reviewPrompt(guardSummary, title, doc, diff string, daemonPort, round int, 
 // reviewPromptWithDecisions is reviewPrompt with the plan's decided D-n
 // (planDecisionsBrief; "" for none) between the blast radius and the phase doc.
 func reviewPromptWithDecisions(guardSummary, title, doc, diff, decisions string, daemonPort, round int, lookFirst workaround.PhaseHits, checkFirst string) string {
-	return reviewPromptAt(quality.Off, guardSummary, title, doc, diff, decisions, daemonPort, round, lookFirst, checkFirst)
+	return reviewPromptAt(quality.Off, guardSummary, title, doc, diff, decisions, daemonPort, round, 0, lookFirst, checkFirst)
 }
 
 // reviewPromptAt is reviewPromptWithDecisions at the phase's effective quality
-// level: the role is reviewerRoleAt(level). At off it renders
+// level: the role is reviewerRoleAt(level), and budget is the reviewer's hard
+// timeout (reviewBudgetLine). At off with no budget it renders
 // reviewPromptWithDecisions' prompt byte for byte (testdata/review_prompt_off.golden).
-func reviewPromptAt(level quality.Level, guardSummary, title, doc, diff, decisions string, daemonPort, round int, lookFirst workaround.PhaseHits, checkFirst string) string {
+func reviewPromptAt(level quality.Level, guardSummary, title, doc, diff, decisions string, daemonPort, round int, budget time.Duration, lookFirst workaround.PhaseHits, checkFirst string) string {
 	// The doc a grader sees: no Completion Report, no posterior, no earlier review
 	// rounds (grader_doc.go) — the reviewer judges the diff against the criteria,
 	// not against anyone's account of it.
@@ -208,6 +223,7 @@ func reviewPromptAt(level quality.Level, guardSummary, title, doc, diff, decisio
 		b.WriteString("\n\n")
 	}
 	b.WriteString(reviewerRoleAt(level) + "\n\n" + verify.DaemonAPINotice(daemonPort))
+	b.WriteString(reviewBudgetLine(budget))
 	b.WriteString("\n\n")
 	b.WriteString(reviewerInputNote)
 	b.WriteString("\n\nREVIEW ROUND: ")
@@ -781,7 +797,7 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 	if second {
 		brief := s.buildRound2Brief(phaseID, info, acq, reviewRound-1, o.treeBefore)
 		o.prior, o.fullDiff = brief.findings, brief.fullDiff
-		prompt = round2Prompt(summary, info.Name, brief, s.DaemonPort, reviewRound)
+		prompt = round2Prompt(summary, info.Name, brief, s.DaemonPort, reviewRound, s.ReviewTimeout)
 		// The brief replaces the phase doc: nothing of it was shown, so nothing
 		// of it was stripped.
 		in.DocStripped, in.DiffBase = []string{}, brief.diffBase
@@ -809,7 +825,7 @@ func (s *Service) review(phaseID int64, info phaseInfo, acq worktree.Acquired, r
 			checkFirst += preexistingTestsSection(s.stampedChurn(phaseID))
 		}
 		prompt = reviewPromptAt(level, summary, info.Name, string(doc), s.reviewDiff(acq.Path, acq.StartPoint),
-			planDecisionsBrief(info.planDocPath()), s.DaemonPort, reviewRound, lookFirst, checkFirst)
+			planDecisionsBrief(info.planDocPath()), s.DaemonPort, reviewRound, s.ReviewTimeout, lookFirst, checkFirst)
 	}
 	in.Hints, in.PromptSHA256 = hints.list(), runcore.SHA256Hex(prompt)
 	// Recorded from here on: the prompt exists, so whatever the reviewer does

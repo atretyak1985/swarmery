@@ -581,10 +581,10 @@ func TestTestWriter_Retry_StartsFromACleanWorktree(t *testing.T) {
 // The prompt of a later attempt, and of a relaunched run's first one, names the
 // rejection; a first attempt with nothing before it carries none.
 func TestTestWriterPrompt_Rejection(t *testing.T) {
-	if p := testWriterPrompt("Phase 1", "BRIEF", 7777, ""); strings.Contains(p, testWriterRetryLead) {
+	if p := testWriterPrompt("Phase 1", "BRIEF", 7777, 0, ""); strings.Contains(p, testWriterRetryLead) {
 		t.Errorf("a prompt with no rejection carries the lead:\n%s", p)
 	}
-	p := testWriterPrompt("Phase 1", "BRIEF", 7777, "the suites pass at the commit")
+	p := testWriterPrompt("Phase 1", "BRIEF", 7777, 0, "the suites pass at the commit")
 	if !strings.Contains(p, testWriterRetryLead) || !strings.Contains(p, "the suites pass at the commit") {
 		t.Errorf("the prompt does not carry the rejection:\n%s", p)
 	}

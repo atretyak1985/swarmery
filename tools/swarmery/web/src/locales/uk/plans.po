@@ -4395,8 +4395,8 @@ msgstr "пропускаємо…"
 
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
-msgid "sonnet 5 — faster, cheaper"
-msgstr "sonnet 5 — швидша, дешевша"
+msgid "sonnet 5.6 — faster, cheaper"
+msgstr "sonnet 5.6 — швидша, дешевша"
 
 #: src/pages/plans/StaleWorktreeBlocker.tsx
 msgid "Sort it out"

@@ -45,7 +45,7 @@ const PHASE_RUN_MODELS = [
   // operator ends up overriding every doc on the plan by picking what they read
   // as "leave it alone".
   { value: 'opus', label: msg`opus 5.5` },
-  { value: 'sonnet', label: msg`sonnet 5 — faster, cheaper` },
+  { value: 'sonnet', label: msg`sonnet 5.6 — faster, cheaper` },
   // ~2.5x, not ~2x: fable 5 is $10/$50 per MTok against opus 5.5's $4/$20
   // (tools/swarmery/config/pricing.json). The old figure was measured against
   // opus 5, which cost $5/$25 — opus 5.5 got cheaper and the comparison moved.
@@ -137,6 +137,8 @@ const MODEL_SHORT_NAMES: Record<string, string> = {
   // Kept past the 5.5 cutover: runs recorded before it still carry this id in
   // sessions.model, and a historical row must keep rendering as "opus".
   'claude-opus-5': 'opus',
+  'claude-sonnet-5-6': 'sonnet',
+  // Kept past the 5.6 cutover: runs recorded before it still carry this id.
   'claude-sonnet-5': 'sonnet',
   'claude-fable-5-2': 'fable',
   // Kept past the 5.2 cutover: runs recorded before it still carry this id.

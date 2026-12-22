@@ -34,8 +34,8 @@ func TestPhaseRun_DocModel_ReachesTheSpawn(t *testing.T) {
 	if len(specs) != 1 {
 		t.Fatalf("dispatched %d runs, want 1", len(specs))
 	}
-	if got := specs[0].Model; got != "claude-sonnet-5" {
-		t.Errorf("RunSpec.Model = %q, want the doc's declaration resolved to claude-sonnet-5", got)
+	if got := specs[0].Model; got != "claude-sonnet-5-6" {
+		t.Errorf("RunSpec.Model = %q, want the doc's declaration resolved to claude-sonnet-5-6", got)
 	}
 }
 

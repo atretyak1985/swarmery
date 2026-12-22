@@ -84,9 +84,10 @@ report, not a prediction, and the platform drops it from calibration.
 Keep going between steps: the phase docs and `logs/agents.md` are the status,
 so a progress note travels with the next dispatch rather than in a message of
 its own. Stop and ask only when a step cannot continue without the user,
-before anything destructive, or at an ASK-gated action — commits, pushes,
-MRs, migrations and deploys are the user's call, not yours, and "keep going"
-never converts one into your own.
+before anything destructive, or at an ASK-gated action — commits (other than
+the ones `**TDD:** on` or your brief asks for on your run branch), pushes, MRs,
+migrations and deploys are the user's call, not yours, and "keep going" never
+converts one into your own.
 
 **Progress contract (hard gate).** A step is complete only when its satisfied
 acceptance checkboxes are flipped `- [ ]` → `- [x]` in the phase doc, ticked
