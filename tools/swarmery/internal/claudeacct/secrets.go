@@ -22,11 +22,10 @@ package claudeacct
 //     seam passes one.)
 //     Note what this does NOT say: it is NOT true that every daemon spawn
 //     closes the user tier. Twelve seams pass --setting-sources project,local
-//     and there the block is inert; but planning, planrun and phaserun pass NO
-//     --setting-sources at all (they build a runcore.Spec with SettingSources
-//     empty, and runcore.Args emits the flag only when it is non-empty), so on
-//     those three the user tier is live and the account's env block DOES reach
-//     the child;
+//     and there the block is inert; but planning, planrun and phaserun pass
+//     it only when nothing they depend on lives in the user tier
+//     (runsettings.Sources), and a non-empty env block there is such a thing,
+//     so on those three the account's env block DOES reach the child;
 //  3. a daemon-cut worktree inherits nothing from the checkout by any CLI rule —
 //     it lives under ~/.swarmery/worktrees/, outside the project tree. What it
 //     carries is what internal/worktree/configsync.go COPIED in at Acquire

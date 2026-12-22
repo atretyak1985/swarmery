@@ -232,7 +232,10 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		// SAME resolution (spec.Cwd IS the project path here, see above). No
 		// admitted estate ⇒ "" ⇒ no flag, argv byte-identical to before.
 		SettingsFile: runsettings.Compose("planning", resolution, runsettings.Inputs{}),
-		Timeout:      timeout,
+		// --setting-sources as in phaserun: the project's stack without the operator's personal one.
+		SettingSources: runsettings.Sources(resolution, spec.Cwd, ""),
+		ExtraEnv:       runcore.NoConnectorsEnv(),
+		Timeout:        timeout,
 		// The session budget (env + watchdog) the unpooled grant fixed.
 		Grant: spec.Grant,
 		// Bin left nil: runcore resolves through claudebin by default (launchd's

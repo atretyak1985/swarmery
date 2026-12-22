@@ -141,6 +141,8 @@ func TestClaudeRunner_Start_BinMissing(t *testing.T) {
 // default, which is the flag that stops the run inheriting the account default
 // (Fable-5 here, several times the price of the pinned tier).
 func TestClaudeRunner_Start_ArgvPin(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the operator's own settings pick the setting sources
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	t.Setenv(claudeflags.ModeEnv, "")
 	t.Setenv(permEnv, "")
 
@@ -157,9 +159,9 @@ func TestClaudeRunner_Start_ArgvPin(t *testing.T) {
 		model string
 		want  []string
 	}{
-		{"default model", "", []string{"-p", "--session-id", "u-argv",
+		{"default model", "", []string{"-p", "--session-id", "u-argv", "--setting-sources", "project,local",
 			"--permission-mode", "dontAsk", "--model", DefaultModel, "--effort", DefaultEffort, "--allowedTools", "Read,Grep,Glob,Bash(git log*),Bash(git show*)", "--", "plan it"}},
-		{"model override", "claude-sonnet-5", []string{"-p", "--session-id", "u-argv",
+		{"model override", "claude-sonnet-5", []string{"-p", "--session-id", "u-argv", "--setting-sources", "project,local",
 			"--permission-mode", "dontAsk", "--model", "claude-sonnet-5", "--effort", DefaultEffort, "--allowedTools", "Read,Grep,Glob,Bash(git log*),Bash(git show*)", "--", "plan it"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

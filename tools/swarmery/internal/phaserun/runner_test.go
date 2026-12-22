@@ -32,6 +32,8 @@ func fakeClaude(t *testing.T, argFile, stderr string, code int) {
 }
 
 func TestClaudeRunner_Start_DefaultNoModelFlag(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the operator's own settings pick the setting sources
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	argFile := filepath.Join(t.TempDir(), "args")
 	fakeClaude(t, argFile, "", 0)
 	// Deliberately SET: the runner no longer reads the environment (the service
@@ -63,7 +65,7 @@ func TestClaudeRunner_Start_DefaultNoModelFlag(t *testing.T) {
 	// Edit and un-allowlisted Bash call in the run is auto-denied (no approver
 	// exists in a headless run) and the process still exits 0 — a phase recorded
 	// as a clean success that landed nothing (internal/claudeflags).
-	want := []string{"-p", "--session-id", "u1", "--permission-mode", "bypassPermissions", "--", "execute phase"}
+	want := []string{"-p", "--session-id", "u1", "--setting-sources", "project,local", "--permission-mode", "bypassPermissions", "--", "execute phase"}
 	if len(args) != len(want) {
 		t.Fatalf("args = %q, want %q", args, want)
 	}
@@ -262,6 +264,8 @@ func r0() ClaudeRunner { return ClaudeRunner{Timeout: 30 * time.Second} }
 // cover one flag; this is the only assertion that pins --settings' position, and
 // position is exactly what a shared builder can silently change.
 func TestClaudeRunner_Start_FullArgvPin(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the operator's own settings pick the setting sources
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	argFile := filepath.Join(t.TempDir(), "args")
 	fakeClaude(t, argFile, "", 0)
 	t.Setenv(claudeflags.ModeEnv, "")
@@ -282,7 +286,7 @@ func TestClaudeRunner_Start_FullArgvPin(t *testing.T) {
 	}
 	got := strings.Split(strings.TrimSpace(string(raw)), "\n")
 	want := []string{
-		"-p", "--session-id", "u-full",
+		"-p", "--session-id", "u-full", "--setting-sources", "project,local",
 		"--permission-mode", "acceptEdits", "--model", "claude-opus-5", "--settings", settings, "--", "execute phase",
 	}
 	if !reflect.DeepEqual(got, want) {

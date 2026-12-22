@@ -66,9 +66,9 @@ func session(t *testing.T, db *sql.DB, uuid, cwd string) {
 }
 
 // A phase run is the most common swarmery session of all. It passes no --agent
-// and no --setting-sources (phaserun.RunSpec has neither field), but it DOES lend
-// its worktree the project's settings file — so that is exactly what its resume
-// must carry, and nothing else.
+// (phaserun.RunSpec has none), lends its worktree the project's settings file,
+// and leaves its setting sources to runsettings.Sources — so that is exactly
+// what its resume must carry, and nothing else.
 func TestLookupResumeOrigin_PhaseRun(t *testing.T) {
 	t.Setenv(resumeEffortEnv, "")
 	t.Setenv(claudeflags.EffortEnv, "")
@@ -87,8 +87,8 @@ func TestLookupResumeOrigin_PhaseRun(t *testing.T) {
 	if o.SettingsFile != settingsFile {
 		t.Errorf("settings file = %q, want %q — a phase-run worktree cannot discover the project's settings on its own", o.SettingsFile, settingsFile)
 	}
-	if o.Agent != "" || o.SettingSources != "" {
-		t.Errorf("origin = %+v, want no agent and no setting-sources: a phase run passes neither", o)
+	if o.Agent != "" || !o.ProjectStackOnly || !o.NoConnectors {
+		t.Errorf("origin = %+v, want no agent, the project stack and no connectors", o)
 	}
 	if o.Effort != ResumeEffort {
 		t.Errorf("effort = %q, want %q", o.Effort, ResumeEffort)
@@ -131,7 +131,7 @@ func TestLookupResumeOrigin_UnknownSessionStaysBare(t *testing.T) {
 	session(t, db, "u-terminal", t.TempDir())
 
 	o := lookupResumeOrigin(db, "u-terminal")
-	if o.Agent != "" || o.SettingSources != "" || o.SettingsFile != "" {
+	if o.Agent != "" || o.SettingSources != "" || o.SettingsFile != "" || o.ProjectStackOnly || o.NoConnectors {
 		t.Errorf("origin = %+v, want model+effort only for a session no engine spawned", o)
 	}
 	if o.Model != "claude-opus-5-5" || o.Effort != ResumeEffort {
@@ -161,8 +161,14 @@ func TestLookupResumeOrigin_PlanRunCarriesAgentWithItsSettings(t *testing.T) {
 	if o.Agent != "tech-lead" || o.SettingsFile != settingsFile {
 		t.Errorf("origin = %+v, want agent tech-lead WITH settings %q", o, settingsFile)
 	}
-	if o.SettingSources != "" {
-		t.Errorf("setting sources = %q, want none: a plan run lends a settings file instead", o.SettingSources)
+	if !o.ProjectStackOnly || !o.NoConnectors {
+		t.Errorf("origin = %+v, want the project stack and no connectors", o)
+	}
+
+	// An agent the operator picked may live in the user tier: it stays loaded.
+	mustExecT(t, db, `UPDATE plan_runs SET agent = 'my-agent' WHERE run_session_uuid = 'u-plan'`)
+	if o := lookupResumeOrigin(db, "u-plan"); o.ProjectStackOnly {
+		t.Errorf("origin = %+v, want all setting tiers for a picked agent", o)
 	}
 }
 
