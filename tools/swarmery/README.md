@@ -565,9 +565,10 @@ swarmery install            # or restart `swarmery serve`
 
 ## Rollback
 
-Releases are cut by pushing a `swarmery-v*` tag (see
-[`.github/workflows/swarmery-release.yml`](../../.github/workflows/swarmery-release.yml)),
-which publishes versioned binaries + `SHA256SUMS` on a GitHub Release. To roll a
+Releases are cut by merging a PR that raises `Version` in
+`internal/version/version.go`, or by pushing the matching `swarmery-v*` tag (see
+[`.github/workflows/swarmery-release.yml`](../../.github/workflows/swarmery-release.yml)).
+Either publishes versioned binaries + `SHA256SUMS` on a GitHub Release. To roll a
 local build back to a known-good version:
 
 ```bash

@@ -592,6 +592,10 @@ msgstr "A card's life: capture → queue → run → review → land"
 msgid "A decision waits for your answer"
 msgstr "A decision waits for your answer"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "A new version is available."
+msgstr "A new version is available."
+
 #: src/lib/docFigures.tsx
 msgid "A pause on this specific project"
 msgstr "A pause on this specific project"
@@ -1279,6 +1283,10 @@ msgstr "check"
 msgid "check now"
 msgstr "check now"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Check now"
+msgstr "Check now"
+
 #: src/components/AccountsSection.tsx
 msgid "checked {ago}"
 msgstr "checked {ago}"
@@ -1294,6 +1302,7 @@ msgstr "Checking the token…"
 #: src/components/AccountReadyBanner.tsx
 #: src/components/AccountsSection.tsx
 #: src/components/usage/UsageConnect.tsx
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "checking…"
 msgstr "checking…"
 
@@ -1709,6 +1718,7 @@ msgid "cwd <0>{cwd}</0>"
 msgstr "cwd <0>{cwd}</0>"
 
 #: src/pages/Settings.tsx
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "daemon"
 msgstr "daemon"
 
@@ -1862,6 +1872,14 @@ msgstr "derived from transcript"
 #: src/components/settings/DaemonSettings.tsx
 msgid "description"
 msgstr "description"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "desktop app"
+msgstr "desktop app"
+
+#: src/pages/Settings.tsx
+msgid "desktop app · daemon"
+msgstr "desktop app · daemon"
 
 #: src/components/place/DecisionCard.tsx
 msgid "destructive"
@@ -2151,6 +2169,10 @@ msgstr "every value already matches the preset"
 msgid "every window has room"
 msgstr "every window has room"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Everything that updates from releases is up to date."
+msgstr "Everything that updates from releases is up to date."
+
 #: src/workspace/task/TaskActions.tsx
 msgid "evidence"
 msgstr "evidence"
@@ -2416,6 +2438,10 @@ msgstr "Git push is never auto-approved unless you enable it explicitly."
 #: src/components/PermissionPresets.tsx
 msgid "Git writes (add, commit, checkout, worktree)"
 msgstr "Git writes (add, commit, checkout, worktree)"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "GitHub is limiting requests. Wait a few minutes and try again."
+msgstr "GitHub is limiting requests. Wait a few minutes and try again."
 
 #: src/components/place/StateGlyph.tsx
 msgid "guard stop"
@@ -2741,6 +2767,10 @@ msgstr "language"
 #: src/pages/Settings.tsx
 msgid "Language"
 msgstr "Language"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "last checked"
+msgstr "last checked"
 
 #: src/components/usage/UsageModal.tsx
 msgid "Last updated: {updatedAt}"
@@ -3394,6 +3424,11 @@ msgstr "open Planning Mode prefilled with this card"
 msgid "Open terminal in worktree"
 msgstr "Open terminal in worktree"
 
+#. placeholder {0}: app.latest
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Open the {0} release page"
+msgstr "Open the {0} release page"
+
 #: src/components/RetroImproveCard.tsx
 msgid "open the active session →"
 msgstr "open the active session →"
@@ -4013,6 +4048,10 @@ msgstr "reading accounts…"
 msgid "reading mcp config…"
 msgstr "reading mcp config…"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "reading versions…"
+msgstr "reading versions…"
+
 #: src/components/RetroImproveCard.tsx
 msgid "Reads this whole window, has an agent write what hurts and what to change — every claim citing the evidence it came from. Nothing is written anywhere until you accept it; only then can it become a plan."
 msgstr "Reads this whole window, has an agent write what hurts and what to change — every claim citing the evidence it came from. Nothing is written anywhere until you accept it; only then can it become a plan."
@@ -4618,6 +4657,7 @@ msgstr "setting refused"
 
 #: src/pages/Settings.tsx
 #: src/pages/settings/ResourcePoolPanel.tsx
+#: src/pages/settings/UpdatesDetail.tsx
 msgid "settings"
 msgstr "settings"
 
@@ -5086,9 +5126,17 @@ msgstr "The daemon could not start a shell here."
 msgid "the daemon's kill switch SWARMERY_QUALITY_GATES is off"
 msgstr "the daemon's kill switch SWARMERY_QUALITY_GATES is off"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The daemon's service could not be registered. Run swarmery install in a terminal to see the error."
+msgstr "The daemon's service could not be registered. Run swarmery install in a terminal to see the error."
+
 #: src/workspace/boardModel.ts
 msgid "The dispatcher picks cards up from here in priority order."
 msgstr "The dispatcher picks cards up from here in priority order."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The downloaded file failed verification, so nothing was installed."
+msgstr "The downloaded file failed verification, so nothing was installed."
 
 #: src/workspace/NewTaskModal.tsx
 msgid "the full request (empty = use the title)"
@@ -5117,6 +5165,14 @@ msgstr "the janitor is disabled by SWARMERY_WTJANITOR — the history below is h
 #: src/components/PhaseWorktreeStaleModal.tsx
 msgid "The merge failed: a conflict in the files"
 msgstr "The merge failed: a conflict in the files"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The new daemon did not answer within a minute. Check it with swarmery status."
+msgstr "The new daemon did not answer within a minute. Check it with swarmery status."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The new version could not be put in place. Move Swarmery to the Applications folder and try again."
+msgstr "The new version could not be put in place. Move Swarmery to the Applications folder and try again."
 
 #: src/lib/docFigures.tsx
 msgid "The nine dispatcher admission gates in order"
@@ -5161,6 +5217,14 @@ msgstr "the probe needs more fields filled in first"
 #: src/components/quality/QualitySourceChip.tsx
 msgid "the project's quality level is a floor no phase goes below"
 msgstr "the project's quality level is a floor no phase goes below"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The release could not be downloaded. Check the internet connection and try again."
+msgstr "The release could not be downloaded. Check the internet connection and try again."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "The releases list could not be read from GitHub."
+msgstr "The releases list could not be read from GitHub."
 
 #: src/components/DiffView.tsx
 msgid "the run branch carries no commits ahead of its start point — the agent changed nothing"
@@ -5251,6 +5315,10 @@ msgstr "this browser does not support the Notifications API"
 msgid "this card has no run branch — there is nothing to push"
 msgstr "this card has no run branch — there is nothing to push"
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "This daemon was built from source, so a release would replace it with other code. Update it in its checkout: git pull, then make install."
+msgstr "This daemon was built from source, so a release would replace it with other code. Update it in its checkout: git pull, then make install."
+
 #: src/workspace/TaskModal.tsx
 msgid "This edit was not saved: {saveError}"
 msgstr "This edit was not saved: {saveError}"
@@ -5320,9 +5388,17 @@ msgstr "This terminal was closed from the dashboard."
 msgid "This terminal was reattached from another tab or window."
 msgstr "This terminal was reattached from another tab or window."
 
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "This version of the desktop app cannot update itself. Download the latest one from the releases page."
+msgstr "This version of the desktop app cannot update itself. Download the latest one from the releases page."
+
 #: src/main.tsx
 msgid "This view failed to render."
 msgstr "This view failed to render."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "This WSL distribution runs without systemd, which the daemon's service needs."
+msgstr "This WSL distribution runs without systemd, which the daemon's service needs."
 
 #: src/pages/Settings.tsx
 msgid "Tighter rows in every list"
@@ -5467,6 +5543,16 @@ msgstr "Unrestricted"
 msgid "unset"
 msgstr "unset"
 
+#. placeholder {0}: app.latest
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Update app to {0}"
+msgstr "Update app to {0}"
+
+#. placeholder {0}: daemon.latest
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Update daemon to {0}"
+msgstr "Update daemon to {0}"
+
 #: src/api.ts
 msgid "update failed: {status}"
 msgstr "update failed: {status}"
@@ -5478,6 +5564,31 @@ msgstr "update routine failed: {status}"
 #: src/components/usage/LimitsPanel.tsx
 msgid "updated {updated}"
 msgstr "updated {updated}"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "updates"
+msgstr "updates"
+
+#: src/pages/Settings.tsx
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updates"
+msgstr "Updates"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updates are installed from the Swarmery desktop app."
+msgstr "Updates are installed from the Swarmery desktop app."
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updating the app…"
+msgstr "Updating the app…"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updating the app… {progress}%"
+msgstr "Updating the app… {progress}%"
+
+#: src/pages/settings/UpdatesDetail.tsx
+msgid "Updating the daemon…"
+msgstr "Updating the daemon…"
 
 #: src/components/usage/UsageChip.tsx
 #: src/components/usage/UsageModal.tsx

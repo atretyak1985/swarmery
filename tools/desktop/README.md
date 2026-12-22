@@ -17,10 +17,10 @@ browser.
 Download from the [releases page](https://github.com/atretyak1985/swarmery/releases?q=desktop-v)
 (tags `desktop-vX.Y.Z`) and check the file against `SHA256SUMS` from the same release:
 
-| OS | File | Check |
-|---|---|---|
-| macOS 12 Monterey or newer, Apple Silicon or Intel | `Swarmery-<version>-macos-universal.dmg` | `shasum -a 256 Swarmery-*.dmg` |
-| Windows 10 (1809+) or 11, x64, with WSL2 | `Swarmery-<version>-windows-x64-setup.exe` | `Get-FileHash -Algorithm SHA256 Swarmery-*.exe` |
+| OS                                                 | File                                       | Check                                           |
+| -------------------------------------------------- | ------------------------------------------ | ----------------------------------------------- |
+| macOS 12 Monterey or newer, Apple Silicon or Intel | `Swarmery-<version>-macos-universal.dmg`   | `shasum -a 256 Swarmery-*.dmg`                  |
+| Windows 10 (1809+) or 11, x64, with WSL2           | `Swarmery-<version>-windows-x64-setup.exe` | `Get-FileHash -Algorithm SHA256 Swarmery-*.exe` |
 
 Windows on ARM is not built; the x64 installer under emulation is untested.
 
@@ -38,17 +38,37 @@ The builds are **not signed or notarized**, so each OS warns once:
 
 ### What happens on first launch
 
-| Situation | What you see |
-|---|---|
-| The daemon runs | The dashboard, unlocked. Nothing is installed or replaced. |
-| No daemon on this machine (`~/.swarmery/bin/swarmery` missing) | A first-run screen with one **Install** button: it runs the copy of `scripts/install.sh` built into the app (the latest `swarmery-v*` release, checksum-verified), then `swarmery install` (launchd / `systemd --user`), shows the output, and opens the dashboard. |
-| The daemon is installed but does not answer | What failed, `swarmery status` to check, **Try again**. |
-| The daemon is too old (its `/api/health` lacks `desktopBridge`) | Its version and how to update it (`make install` from source, or reinstall the release). |
-| Windows without WSL2 | How to install WSL2 (`wsl --install`). |
-| Windows with several WSL2 distributions that have the daemon | A one-time choice; change it later from the tray menu. |
+| Situation                                                       | What you see                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The daemon runs                                                 | The dashboard, unlocked. Nothing is installed or replaced.                                                                                                                                                                                                          |
+| No daemon on this machine (`~/.swarmery/bin/swarmery` missing)  | A first-run screen with one **Install** button: it runs the copy of `scripts/install.sh` built into the app (the latest `swarmery-v*` release, checksum-verified), then `swarmery install` (launchd / `systemd --user`), shows the output, and opens the dashboard. |
+| The daemon is installed but does not answer                     | What failed, `swarmery status` to check, **Try again**.                                                                                                                                                                                                             |
+| The daemon is too old (its `/api/health` lacks `desktopBridge`) | Its version and how to update it (`make install` from source, or reinstall the release).                                                                                                                                                                            |
+| Windows without WSL2                                            | How to install WSL2 (`wsl --install`).                                                                                                                                                                                                                              |
+| Windows with several WSL2 distributions that have the daemon    | A one-time choice; change it later from the tray menu.                                                                                                                                                                                                              |
 
-The app never replaces an installed daemon and never updates itself. When a
-newer `desktop-v*` release exists, the tray menu shows a link to it.
+On first launch the app never replaces an installed daemon. Later it replaces
+one only through the update button, after you confirm (next section).
+
+## Updates
+
+The app reads the public list of GitHub **releases** (not commits) at start-up,
+once a day, and when you press **Check now**. A newer version shows up in
+**Settings → Updates** and in the tray menu. Nothing is downloaded until you
+press the button and confirm the system dialog.
+
+| What                                                        | How it updates                                                                                                                                                                         |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app (`desktop-v*`)                                      | Downloads the update, checks its signature against the key built into the app, replaces itself, restarts.                                                                              |
+| The daemon (`swarmery-v*`), which also serves the dashboard | Runs the built-in `install.sh` (checksum-verified) and `swarmery install`, waits for the new version to answer, loads the dashboard again. The service keeps its port and environment. |
+| A daemon built from source                                  | Not offered: a release would replace it with other code. Update it in its checkout: `git pull`, then `make install`.                                                                   |
+
+Restarting the daemon can interrupt agents working at that moment, and closes
+terminals opened in the dashboard. On Windows updating the app does the same,
+because the daemon in WSL2 runs only while the app runs.
+
+When the app cannot install a release itself (a build without the updater key,
+or a release without `latest.json`), the button opens the release page.
 
 ### Windows: the daemon lives in WSL2
 
@@ -118,9 +138,50 @@ refused. Native commands answer only the daemon's exact origin
 unlock URL lives in memory only; no ticket, session or link token crosses the
 bridge.
 
+### Bridge commands for updates
+
+Additive to bridge version 1; none takes an argument, and all answer only the
+daemon's origin.
+
+| Command                       | Effect                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| `update_status`               | Returns `UpdateStatus` (`core/src/update.rs`): versions, what is available, progress, last error. |
+| `update_check`                | Reads the releases list, then the same answer.                                                    |
+| `update_app`, `update_daemon` | Ask for the update. The shell shows its own confirmation, so the page alone cannot start one.     |
+
+The event `swarmery://updates` carries no data and means "read `update_status`
+again".
+
+## Update signing key
+
+Updates are signed with a key of our own (minisign, free; it is not an Apple or
+Microsoft certificate). Set it up once, before the first release:
+
+```bash
+scripts/release.sh setup   # on a branch, not on main
+```
+
+It asks for a password, writes `~/.tauri/swarmery-updater.key`, sets the GitHub
+secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and
+commits and pushes the public key in `tauri.conf.json`. **Back up the key and its password**: installed
+apps trust only the key they were built with, so without it every user has to
+download the next version by hand. The release workflow refuses to run until the
+key is set up.
+
 ## Releases
 
-Pushing a `desktop-vX.Y.Z` tag (equal to `src-tauri/tauri.conf.json`'s
-`version`) runs `.github/workflows/desktop-release.yml`: a universal dmg, the
-Windows installer and `SHA256SUMS`. Tags are the operator's call. CI for every
+```bash
+scripts/release.sh app            # the next patch version; or: app 0.2.0
+scripts/release.sh daemon         # the same for the daemon and its dashboard
+```
+
+After one confirmation it raises the version in a PR, waits for the checks,
+merges with your admin rights and waits for the release. By hand:
+
+Merging a PR that raises `version` in `src-tauri/tauri.conf.json` releases that
+version; any other merge releases nothing (`scripts/release-version.sh`). Pushing
+a `desktop-vX.Y.Z` tag equal to that `version` does the same by hand. Either way
+it runs `.github/workflows/desktop-release.yml`: a universal dmg, the
+Windows installer, their signed update files, `SHA256SUMS` and, last,
+`latest.json`, which makes installed apps offer the version. Raising the version is the operator's call. CI for every
 change: `.github/workflows/desktop-ci.yml` (macOS and Windows).

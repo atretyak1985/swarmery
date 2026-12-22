@@ -3,10 +3,14 @@
 #   make test        core logic tests (any OS, no webview needed)
 #   make build       the app for this machine (macOS: .app + .dmg; Windows: NSIS installer)
 #   make universal   macOS only: one dmg for Apple Silicon and Intel
+#   make universal-release   the same plus the signed update (CI; needs the updater key)
+#   make updater-key         once: create the key that signs updates (README.md)
 #   make dev         run the shell against the local daemon
 #   make lint        cargo clippy on both crates
 
-.PHONY: test build universal dev lint clean deps
+.PHONY: test build universal universal-release updater-key dev lint clean deps
+
+UPDATER_KEY ?= $(HOME)/.tauri/swarmery-updater.key
 
 deps:
 	npm ci --no-audit --no-fund
@@ -23,6 +27,21 @@ build: deps
 universal: deps
 	rustup target add aarch64-apple-darwin x86_64-apple-darwin
 	npx tauri build --target universal-apple-darwin --bundles dmg
+
+universal-release: deps
+	rustup target add aarch64-apple-darwin x86_64-apple-darwin
+	npx tauri build --target universal-apple-darwin --bundles app,dmg --config src-tauri/tauri.release.conf.json
+
+# Never overwrites a key: apps already installed trust only the one they were
+# built with.
+updater-key: deps
+	@if [ -e "$(UPDATER_KEY)" ]; then echo "$(UPDATER_KEY) already exists; keeping it" >&2; exit 1; fi
+	npx tauri signer generate -w "$(UPDATER_KEY)"
+	node scripts/set-updater-pubkey.mjs "$(UPDATER_KEY).pub"
+	@echo "Next: back up $(UPDATER_KEY) and its password, then"
+	@echo "  gh secret set TAURI_SIGNING_PRIVATE_KEY < $(UPDATER_KEY)"
+	@echo "  gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+	@echo "and commit src-tauri/tauri.conf.json."
 
 dev: deps
 	npx tauri dev

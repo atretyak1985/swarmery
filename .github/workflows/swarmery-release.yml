@@ -1,7 +1,11 @@
 name: swarmery-release
 
-# Cut a versioned swarmery build by pushing a tag:
-#   git tag swarmery-v0.1.0 && git push origin swarmery-v0.1.0
+# Cut a versioned swarmery build. Two ways in, both the operator's call
+# (scripts/release-version.sh decides):
+#   - merge a PR that raises Version in tools/swarmery/internal/version/version.go;
+#     any other merge into main releases nothing;
+#   - push a tag equal to that version:
+#     git tag swarmery-v0.1.0 && git push origin swarmery-v0.1.0
 # The job builds the daemon for the common host targets and publishes them on a
 # GitHub Release, giving `tools/swarmery` a fixed rollback point (see the
 # "Rollback" section of tools/swarmery/README.md).
@@ -9,16 +13,45 @@ name: swarmery-release
 on:
   push:
     tags: ['swarmery-v*']
+    branches: [main]
+    paths: ['tools/swarmery/internal/version/version.go']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 defaults:
   run:
     working-directory: tools/swarmery
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the version before this push
+
+      - name: Release this commit?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: bash ../../scripts/release-version.sh daemon
+
   release:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the GitHub Release + upload binaries
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -36,13 +69,13 @@ jobs:
       - name: Cross-compile binaries
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#swarmery-}"
+          version="${TAG#swarmery-}"
           # Stamp the tag into the binary (internal/version): the release build
           # reports the tag it was cut from, not whatever semver happens to sit
           # in version.go. The checkout is shallow, so the tag comes from the
-          # ref rather than `git describe`.
+          # plan job rather than `git describe`.
           pkg="github.com/atretyak1985/swarmery/tools/swarmery/internal/version"
-          ldflags="-s -w -X ${pkg}.Version=${version#v} -X ${pkg}.Build=${GITHUB_REF_NAME}"
+          ldflags="-s -w -X ${pkg}.Version=${version#v} -X ${pkg}.Build=${TAG}"
           mkdir -p dist
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             os="${target%/*}"; arch="${target#*/}"
@@ -73,8 +106,10 @@ jobs:
         run: |
           set -euo pipefail
           # --notes-file lands ABOVE the auto-generated changelog; both stay.
-          gh release create "$GITHUB_REF_NAME" \
-            --title "$GITHUB_REF_NAME" \
+          # --target creates the tag when the run came from a merge.
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             --generate-notes \
             dist/swarmery-* dist/SHA256SUMS

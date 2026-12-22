@@ -18,9 +18,10 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::UpdaterExt;
 
 use core::bridge::{self, NotifyRequest};
 use core::locale::{self, Locale};
@@ -29,11 +30,16 @@ use core::state::{AppState, Event, Machine};
 use core::target::{DaemonTarget, Runner, SystemRunner};
 use core::tray::TrayTracker;
 use core::unlock::{decide_navigation, GateNext, GateStart, NavDecision, UnlockGate, UnlockUrl};
+use core::update::{AppAction, DaemonUpdateState, Part, Releases, UpdateCause, UpdateError, UpdateStatus};
 
 const MAIN: &str = "main";
 const TRAY_ID: &str = "swarmery";
 /// The event the bundled screens listen to.
 const UI_STATE_EVENT: &str = "swarmery://ui-state";
+/// Tells the dashboard to read `update_status` again; carries no data.
+const UPDATES_EVENT: &str = "swarmery://updates";
+/// Upper bound for downloading one app update.
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
 struct Inner {
     machine: Machine,
@@ -43,7 +49,15 @@ struct Inner {
     system_locale: Option<String>,
     gate: UnlockGate,
     tray: TrayTracker,
-    update: Option<core::update::UpdateInfo>,
+    /// The newest releases, from the last check that succeeded.
+    releases: Releases,
+    check_failed: bool,
+    /// The last probe of the daemon: which build runs.
+    probe: core::probe::DaemonProbe,
+    /// The update in progress (its confirmation dialog included).
+    busy: Option<Part>,
+    progress: Option<u8>,
+    update_error: Option<UpdateError>,
     install_log: Vec<String>,
     /// Notification id → route its click opens.
     notification_routes: HashMap<i32, String>,
@@ -57,6 +71,8 @@ struct Shell {
     runner: SystemRunner,
     http: core::http::UreqHttp,
     version: String,
+    /// This build can replace itself (`can_self_update`).
+    self_update: bool,
     port: u16,
 }
 
@@ -138,6 +154,8 @@ fn start(app: AppHandle) {
         }
         let Some(target) = sh.target() else { return };
         let probe = core::probe::probe(&target, &sh.runner, &sh.http);
+        sh.inner.lock().unwrap().probe = probe.clone();
+        refresh_tray(&app);
         if let AppState::Unlocking = sh.apply(&app, Event::Probed(probe)) {
             unlock(&app, "/", true);
         }
@@ -338,6 +356,281 @@ fn set_locale(webview: tauri::Webview, app: AppHandle, locale: String) {
     refresh_tray(&app);
 }
 
+/// The versions and what can be updated; asks the daemon which build it is.
+#[tauri::command(async)]
+fn update_status(webview: tauri::Webview, app: AppHandle) -> Option<UpdateStatus> {
+    let sh = shell(&app);
+    if !from_daemon(&webview, &sh) {
+        return None;
+    }
+    probe_daemon(&app);
+    Some(current_status(&sh))
+}
+
+/// Read the releases list now.
+#[tauri::command(async)]
+fn update_check(webview: tauri::Webview, app: AppHandle) -> Option<UpdateStatus> {
+    let sh = shell(&app);
+    if !from_daemon(&webview, &sh) {
+        return None;
+    }
+    check_releases(&app);
+    probe_daemon(&app);
+    Some(current_status(&sh))
+}
+
+/// Ask for an update. The page only asks: the native dialog decides.
+#[tauri::command]
+fn update_app(webview: tauri::Webview, app: AppHandle) {
+    if from_daemon(&webview, &shell(&app)) {
+        start_app_update(app);
+    }
+}
+
+#[tauri::command]
+fn update_daemon(webview: tauri::Webview, app: AppHandle) {
+    if from_daemon(&webview, &shell(&app)) {
+        start_daemon_update(app);
+    }
+}
+
+// ───────────────────────── updates ─────────────────────────
+
+/// Only a release build with the updater's public key can replace itself
+/// (tauri.conf.json, plugins.updater.pubkey; README.md, "Updates").
+fn can_self_update(app: &AppHandle) -> bool {
+    let key = app.config().plugins.0.get("updater").and_then(|u| u.get("pubkey")).and_then(|k| k.as_str());
+    !cfg!(debug_assertions) && key.is_some_and(|k| !k.trim().is_empty())
+}
+
+fn current_status(sh: &Shell) -> UpdateStatus {
+    let inner = sh.inner.lock().unwrap();
+    UpdateStatus {
+        app: core::update::app_side(&sh.version, inner.releases.desktop.as_ref(), sh.self_update),
+        daemon: core::update::daemon_side(&inner.probe, inner.releases.daemon.as_ref()),
+        checked_at: inner.settings.last_update_check.clone(),
+        check_failed: inner.check_failed,
+        busy: inner.busy,
+        progress: inner.progress,
+        error: inner.update_error.clone(),
+    }
+}
+
+/// Refresh which build of the daemon runs.
+fn probe_daemon(app: &AppHandle) {
+    let sh = shell(app);
+    let Some(target) = sh.target() else { return };
+    let probe = core::probe::probe(&target, &sh.runner, &sh.http);
+    let changed = std::mem::replace(&mut sh.inner.lock().unwrap().probe, probe.clone()) != probe;
+    if changed {
+        refresh_tray(app);
+    }
+}
+
+fn check_releases(app: &AppHandle) {
+    let sh = shell(app);
+    let found = core::update::fetch(&sh.http);
+    {
+        let mut inner = sh.inner.lock().unwrap();
+        inner.check_failed = found.is_none();
+        if let Some(releases) = found {
+            inner.releases = releases;
+            inner.settings.last_update_check = Some(core::time::format_rfc3339(now_secs()));
+        }
+    }
+    sh.save_settings();
+    updates_changed(app);
+    refresh_tray(app);
+}
+
+fn updates_changed(app: &AppHandle) {
+    let _ = app.emit_to(MAIN, UPDATES_EVENT, ());
+    let _ = app.emit_to(MAIN, UI_STATE_EVENT, ());
+}
+
+/// One update at a time, its dialog included.
+fn begin_update(app: &AppHandle, part: Part) -> bool {
+    {
+        let sh = shell(app);
+        let mut inner = sh.inner.lock().unwrap();
+        if inner.busy.is_some() {
+            return false;
+        }
+        inner.busy = Some(part);
+        inner.progress = None;
+        inner.update_error = None;
+    }
+    updates_changed(app);
+    true
+}
+
+fn end_update(app: &AppHandle, error: Option<UpdateError>) {
+    {
+        let sh = shell(app);
+        let mut inner = sh.inner.lock().unwrap();
+        inner.busy = None;
+        inner.progress = None;
+        inner.update_error = error;
+    }
+    updates_changed(app);
+}
+
+fn confirm_update(app: &AppHandle, title: String, body: String) -> bool {
+    let loc = shell(app).locale();
+    show_window(app);
+    app.dialog()
+        .message(body)
+        .title(title)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            locale::t(loc, "update.confirm"),
+            locale::t(loc, "update.cancel"),
+        ))
+        .blocking_show()
+}
+
+fn update_failed(app: &AppHandle, part: Part, cause: UpdateCause, detail: &str) {
+    end_update(app, Some(UpdateError { part, cause }));
+    let loc = shell(app).locale();
+    let mut body = locale::t(loc, cause.string_key());
+    if !detail.is_empty() {
+        body.push_str("\n\n");
+        body.push_str(detail);
+    }
+    app.dialog()
+        .message(body)
+        .title(locale::t(loc, "update.failed.title"))
+        .kind(MessageDialogKind::Error)
+        .blocking_show();
+}
+
+/// Update the app, or open the release page when this build or that release
+/// cannot self-update. Off the main thread: the dialogs block.
+fn start_app_update(app: AppHandle) {
+    std::thread::spawn(move || {
+        let sh = shell(&app);
+        let side = current_status(&sh).app;
+        let Some(info) = sh.inner.lock().unwrap().releases.desktop.clone() else { return };
+        let manifest = match (side.action, info.manifest) {
+            (AppAction::Install, Some(m)) => m,
+            (AppAction::Open, _) => {
+                let _ = app.opener().open_url(info.url, None::<&str>);
+                return;
+            }
+            _ => return,
+        };
+        if !begin_update(&app, Part::App) {
+            return;
+        }
+        let loc = sh.locale();
+        let body = if cfg!(windows) { "update.app.body.windows" } else { "update.app.body" };
+        let title = locale::tf(loc, "update.app.title", &[("version", &info.latest)]);
+        if !confirm_update(&app, title, locale::t(loc, body)) {
+            end_update(&app, None);
+            return;
+        }
+        match tauri::async_runtime::block_on(install_app_update(&app, &manifest)) {
+            Ok(()) => app.restart(),
+            Err(e) => update_failed(&app, Part::App, update_cause(&e), &e.to_string()),
+        }
+    });
+}
+
+/// Download, verify the signature against the built-in key, replace the app.
+/// On Windows the installer takes over and this process ends inside `install`.
+async fn install_app_update(app: &AppHandle, manifest: &str) -> Result<(), tauri_plugin_updater::Error> {
+    let on_exit = app.clone();
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![Url::parse(manifest)?])?
+        .timeout(Duration::from_secs(30))
+        .on_before_exit(move || {
+            stop_keepalive(&on_exit);
+            on_exit.cleanup_before_exit();
+        })
+        .build()?;
+    let mut update = updater.check().await?.ok_or(tauri_plugin_updater::Error::ReleaseNotFound)?;
+    update.timeout = Some(DOWNLOAD_TIMEOUT);
+    let mut received: u64 = 0;
+    let bytes = update
+        .download(
+            |chunk, total| {
+                received += chunk as u64;
+                let percent = total.filter(|t| *t > 0).map(|t| (received * 100 / t).min(100) as u8);
+                let changed = {
+                    let sh = shell(app);
+                    let mut inner = sh.inner.lock().unwrap();
+                    std::mem::replace(&mut inner.progress, percent) != percent
+                };
+                if changed {
+                    updates_changed(app);
+                }
+            },
+            || {},
+        )
+        .await?;
+    update.install(bytes)
+}
+
+fn update_cause(e: &tauri_plugin_updater::Error) -> UpdateCause {
+    use tauri_plugin_updater::Error as E;
+    match e {
+        E::Minisign(_) | E::Base64(_) | E::SignatureUtf8(_) | E::SignedVersionMismatch { .. } | E::MissingSignedVersion => {
+            UpdateCause::Verification
+        }
+        E::Reqwest(_)
+        | E::Network(_)
+        | E::ReleaseNotFound
+        | E::Serialization(_)
+        | E::TargetNotFound(_)
+        | E::TargetsNotFound(_) => UpdateCause::Network,
+        _ => UpdateCause::Replace,
+    }
+}
+
+/// Replace a release build of the daemon with the latest release, then load
+/// the dashboard again: the new daemon serves a new page.
+fn start_daemon_update(app: AppHandle) {
+    std::thread::spawn(move || {
+        probe_daemon(&app);
+        let sh = shell(&app);
+        let side = current_status(&sh).daemon;
+        let (DaemonUpdateState::Available, Some(version), Some(target)) = (side.state, side.latest, sh.target()) else {
+            return;
+        };
+        if !begin_update(&app, Part::Daemon) {
+            return;
+        }
+        let loc = sh.locale();
+        let title = locale::tf(loc, "update.daemon.title", &[("version", &version)]);
+        if !confirm_update(&app, title, locale::t(loc, "update.daemon.body")) {
+            end_update(&app, None);
+            return;
+        }
+        let result = core::install::run_daemon_update(
+            &target,
+            &sh.runner,
+            &sh.http,
+            &version,
+            &mut |_| {},
+            core::install::HEALTH_WAIT,
+        );
+        match result {
+            Ok(()) => {
+                end_update(&app, None);
+                start(app.clone());
+            }
+            Err(core::install::InstallError::Failed(cause, detail)) => {
+                update_failed(&app, Part::Daemon, cause.into(), &detail);
+                probe_daemon(&app);
+                if !sh.inner.lock().unwrap().probe.reachable {
+                    start(app.clone());
+                }
+            }
+            Err(core::install::InstallError::AlreadyInstalled) => end_update(&app, None),
+        }
+    });
+}
+
 // ───────────────────────── commands from the bundled screens ─────────────────────────
 
 #[derive(Serialize)]
@@ -349,6 +642,9 @@ struct UiState {
     strings: &'static std::collections::BTreeMap<String, String>,
     log: Vec<String>,
     origin: String,
+    /// The daemon release the "too old" screen can install.
+    daemon_update: Option<String>,
+    updating: bool,
 }
 
 #[tauri::command]
@@ -358,6 +654,7 @@ fn ui_state(webview: tauri::Webview, app: AppHandle) -> Option<UiState> {
     }
     let sh = shell(&app);
     let loc = sh.locale();
+    let updates = current_status(&sh);
     let inner = sh.inner.lock().unwrap();
     let state = inner.machine.state().clone();
     Some(UiState {
@@ -367,7 +664,16 @@ fn ui_state(webview: tauri::Webview, app: AppHandle) -> Option<UiState> {
         strings: locale::all(loc),
         log: inner.install_log.clone(),
         origin: format!("http://127.0.0.1:{}", sh.port),
+        daemon_update: updates.daemon.latest,
+        updating: updates.busy == Some(Part::Daemon),
     })
+}
+
+#[tauri::command]
+fn ui_update_daemon(webview: tauri::Webview, app: AppHandle) {
+    if from_app(&webview) {
+        start_daemon_update(app);
+    }
 }
 
 #[tauri::command]
@@ -443,10 +749,8 @@ fn ui_choose_distro(webview: tauri::Webview, app: AppHandle, name: String) {
 fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let sh = shell(app);
     let loc = sh.locale();
-    let (state, update) = {
-        let inner = sh.inner.lock().unwrap();
-        (inner.tray.state().clone(), inner.update.clone())
-    };
+    let state = sh.inner.lock().unwrap().tray.state().clone();
+    let updates = current_status(&sh);
     let status = match state.daemon {
         core::tray::DaemonHealth::Down => locale::t(loc, "tray.daemonDown"),
         _ if state.count == 0 => locale::t(loc, "tray.needsYouNone"),
@@ -455,9 +759,13 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
     menu.append(&MenuItem::with_id(app, "status", status, true, None::<&str>)?)?;
     menu.append(&MenuItem::with_id(app, "open", locale::t(loc, "tray.open"), true, None::<&str>)?)?;
-    if let Some(info) = update {
-        let text = locale::tf(loc, "tray.update", &[("version", &info.latest)]);
+    if let Some(version) = updates.app.latest {
+        let text = locale::tf(loc, "tray.update", &[("version", &version)]);
         menu.append(&MenuItem::with_id(app, "update", text, true, None::<&str>)?)?;
+    }
+    if let Some(version) = updates.daemon.latest {
+        let text = locale::tf(loc, "tray.updateDaemon", &[("version", &version)]);
+        menu.append(&MenuItem::with_id(app, "update_daemon", text, true, None::<&str>)?)?;
     }
     if cfg!(windows) {
         menu.append(&MenuItem::with_id(app, "distro", locale::t(loc, "tray.chooseDistro"), true, None::<&str>)?)?;
@@ -514,11 +822,16 @@ fn quit(app: &AppHandle) {
         }
     }
     let _ = sh.apply(app, Event::Quit);
-    if let Some(mut child) = sh.inner.lock().unwrap().keepalive.take() {
+    stop_keepalive(app);
+    app.exit(0);
+}
+
+fn stop_keepalive(app: &AppHandle) {
+    let child = shell(app).inner.lock().unwrap().keepalive.take();
+    if let Some(mut child) = child {
         let _ = child.kill();
         let _ = child.wait();
     }
-    app.exit(0);
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -530,12 +843,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => open_route(app, "/"),
             "status" => open_route(app, "/needs-you"),
-            "update" => {
-                let url = shell(app).inner.lock().unwrap().update.as_ref().map(|u| u.url.clone());
-                if let Some(url) = url {
-                    let _ = app.opener().open_url(url, None::<&str>);
-                }
-            }
+            "update" => start_app_update(app.clone()),
+            "update_daemon" => start_daemon_update(app.clone()),
             "distro" => {
                 let app = app.clone();
                 std::thread::spawn(move || {
@@ -594,14 +903,7 @@ fn move_update_checker(app: AppHandle) -> impl FnOnce() + Send + 'static {
                 core::update::check_due(inner.settings.last_update_check.as_deref(), now_secs())
             };
             if due {
-                let hint = core::update::check(&sh.version, &sh.http);
-                {
-                    let mut inner = sh.inner.lock().unwrap();
-                    inner.update = hint;
-                    inner.settings.last_update_check = Some(core::time::format_rfc3339(now_secs()));
-                }
-                sh.save_settings();
-                refresh_tray(&app);
+                check_releases(&app);
             }
             first = false;
             std::thread::sleep(Duration::from_secs(3600));
@@ -617,14 +919,20 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             notify,
             close_notification,
             dashboard_locked,
             set_locale,
+            update_status,
+            update_check,
+            update_app,
+            update_daemon,
             ui_state,
             ui_retry,
             ui_install,
+            ui_update_daemon,
             ui_choose_distro
         ])
         .setup(move |app| {
@@ -646,7 +954,12 @@ pub fn run() {
                     system_locale: sys_locale::get_locale(),
                     gate: UnlockGate::default(),
                     tray: TrayTracker::default(),
-                    update: None,
+                    releases: Releases::default(),
+                    check_failed: false,
+                    probe: core::probe::DaemonProbe::default(),
+                    busy: None,
+                    progress: None,
+                    update_error: None,
                     install_log: Vec::new(),
                     notification_routes: HashMap::new(),
                     keepalive: None,
@@ -655,6 +968,7 @@ pub fn run() {
                 runner: SystemRunner,
                 http: core::http::UreqHttp::new(&version),
                 version,
+                self_update: can_self_update(&handle),
                 port,
             });
 

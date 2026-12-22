@@ -1,20 +1,33 @@
 name: desktop-release
 
-# Cut a release of the swarmery desktop app by pushing a tag (the operator's
-# call; no plan phase creates one):
-#   git tag desktop-v0.1.0 && git push origin desktop-v0.1.0
-# The tag's version must equal tools/desktop/src-tauri/tauri.conf.json's.
+# Cut a release of the swarmery desktop app. Two ways in, both the operator's
+# call (scripts/release-version.sh decides):
+#   - merge a PR that raises "version" in tools/desktop/src-tauri/tauri.conf.json;
+#     any other merge into main releases nothing;
+#   - push a tag equal to that version:
+#     git tag desktop-v0.1.0 && git push origin desktop-v0.1.0
 # macOS builds one universal dmg (Apple Silicon + Intel) and creates the
 # release with it and SHA256SUMS; Windows then adds its x64 NSIS installer
-# (which bootstraps WebView2 when missing) and its line in SHA256SUMS. Nothing
-# is signed or notarized: see tools/desktop/README.md for the first launch.
-# Like swarmery-release.yml, the release is created without marking it
-# "latest"; scripts/install.sh picks the newest swarmery-v* tag anyway.
-# Contract: specs/097-desktop-app/contracts/release-artifacts.md.
+# (which bootstraps WebView2 when missing) and its line in SHA256SUMS; last,
+# `manifest` adds latest.json, which is what makes installed apps offer the
+# release as an update — so nobody is offered a half-uploaded one.
+# The update files are signed with the updater key (tools/desktop/README.md,
+# "Update signing key"). Nothing is signed or notarized for the OS itself: see
+# the same README for the first launch.
+# The release is created without marking it "latest"; scripts/install.sh picks
+# the newest swarmery-v* tag anyway.
 
 on:
   push:
     tags: ['desktop-v*']
+    branches: [main]
+    paths: ['tools/desktop/src-tauri/tauri.conf.json']
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -22,10 +35,48 @@ defaults:
     shell: bash
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the version before this push
+
+      - name: Release this commit?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: bash ../../scripts/release-version.sh desktop
+
+      - name: The updater key is set up
+        if: steps.version.outputs.release == 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          pubkey="$(node -p "require('./src-tauri/tauri.conf.json').plugins.updater.pubkey")"
+          if [ -z "$pubkey" ] || [ -z "$SIGNING_KEY" ]; then
+            echo "The updater key is missing, so apps from this release could never update themselves." >&2
+            echo "Set it up once: tools/desktop/README.md, \"Update signing key\"." >&2
+            exit 1
+          fi
+
   macos:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     runs-on: macos-latest
     permissions:
       contents: write # create the GitHub Release + upload the dmg
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -35,44 +86,43 @@ jobs:
           cache: npm
           cache-dependency-path: tools/desktop/package-lock.json
 
-      - name: Tag matches tauri.conf.json
-        run: |
-          set -euo pipefail
-          want="${GITHUB_REF_NAME#desktop-v}"
-          have="$(node -p "require('./src-tauri/tauri.conf.json').version")"
-          if [ "$want" != "$have" ]; then
-            echo "tag ${GITHUB_REF_NAME} does not match tauri.conf.json version ${have}" >&2
-            exit 1
-          fi
-
       - name: core tests
         run: cargo test --manifest-path core/Cargo.toml
 
-      - name: Build the universal dmg
-        run: make universal
+      - name: Build the universal dmg and the signed update
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: make universal-release
 
       - name: SHA256SUMS and release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#desktop-v}"
           mkdir -p dist-release
-          src="$(ls target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -n1)"
-          name="Swarmery-${version}-macos-universal.dmg"
-          cp "$src" "dist-release/${name}"
-          ( cd dist-release && shasum -a 256 "$name" > SHA256SUMS )
-          gh release create "$GITHUB_REF_NAME" \
-            --title "Swarmery desktop ${version}" \
+          bundle="target/universal-apple-darwin/release/bundle"
+          name="Swarmery-${VERSION}-macos-universal"
+          cp "$(ls "$bundle"/dmg/*.dmg | head -n1)" "dist-release/${name}.dmg"
+          cp "$bundle/macos/Swarmery.app.tar.gz" "dist-release/${name}.app.tar.gz"
+          cp "$bundle/macos/Swarmery.app.tar.gz.sig" "dist-release/${name}.app.tar.gz.sig"
+          ( cd dist-release && shasum -a 256 "${name}.dmg" "${name}.app.tar.gz" > SHA256SUMS )
+          # Creates the tag at this commit when the run came from a merge.
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "Swarmery desktop ${VERSION}" \
             --generate-notes \
             --latest=false \
-            "dist-release/${name}" dist-release/SHA256SUMS
+            dist-release/*
 
   windows:
-    needs: macos
+    needs: [plan, macos]
     runs-on: windows-latest
     permissions:
       contents: write # upload the installer to the release macOS created
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -85,21 +135,44 @@ jobs:
       - name: core tests
         run: cargo test --manifest-path core/Cargo.toml
 
-      - name: Build the NSIS installer
+      - name: Build the signed NSIS installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           npm ci --no-audit --no-fund
-          npx tauri build --bundles nsis
+          npx tauri build --bundles nsis --config src-tauri/tauri.release.conf.json
 
       - name: Add the installer and its checksum to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#desktop-v}"
           mkdir -p dist-release
           src="$(ls target/release/bundle/nsis/*-setup.exe | head -n1)"
-          name="Swarmery-${version}-windows-x64-setup.exe"
+          name="Swarmery-${VERSION}-windows-x64-setup.exe"
           cp "$src" "dist-release/${name}"
-          gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS --dir dist-release --clobber
+          cp "${src}.sig" "dist-release/${name}.sig"
+          gh release download "$TAG" --pattern SHA256SUMS --dir dist-release --clobber
           ( cd dist-release && sha256sum "$name" >> SHA256SUMS )
-          gh release upload "$GITHUB_REF_NAME" "dist-release/${name}" dist-release/SHA256SUMS --clobber
+          gh release upload "$TAG" "dist-release/${name}" "dist-release/${name}.sig" dist-release/SHA256SUMS --clobber
+
+  manifest:
+    needs: [plan, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # upload latest.json
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Publish latest.json
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release
+          gh release download "$TAG" --pattern '*.sig' --dir dist-release
+          node scripts/update-manifest.mjs "$GITHUB_REPOSITORY" "$TAG" "$VERSION" dist-release > dist-release/latest.json
+          gh release upload "$TAG" dist-release/latest.json --clobber
