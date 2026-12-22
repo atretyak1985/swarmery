@@ -339,6 +339,42 @@
         }
       }
     },
+    "sandbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Sandbox for phase runs, read by the swarmery daemon. With `enabled`, the operating system lets a run's shell commands write only inside its worktree, the temp folder and `allowWrite`, and reach only `allowedDomains`; the file tools refuse to write outside the worktree too. It guards against mistakes and stray instructions and is not a hard boundary: hooks, MCP servers and WebFetch run outside it. A block that cannot be read stops the run from starting. macOS needs nothing installed; Linux needs bubblewrap and socat. This fragment is mirrored in plugins/core/requirements.json, which the dashboard renders the config form from; scripts/check-plugin-requirements.sh fails CI when the two drift, so change both in one commit.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Turn the sandbox on for this project's phase runs."
+        },
+        "allowedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The only hosts a command can reach, such as `registry.npmjs.org` or `*.example.com`. Empty: none."
+        },
+        "allowWrite": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Directories outside the worktree a command may write to, as `/path` or `~/path`: build and package caches such as `~/.npm`. Never one on $PATH."
+        },
+        "allowLocalBinding": {
+          "type": "boolean",
+          "default": false,
+          "description": "macOS: let commands listen on a port and reach localhost. Tests that start a local server need it."
+        },
+        "enableWeakerNetworkIsolation": {
+          "type": "boolean",
+          "default": false,
+          "description": "macOS: let Go tools verify TLS certificates, which `go mod download` needs. It opens a system service that could carry data out."
+        }
+      }
+    },
     "quality": {
       "type": "object",
       "additionalProperties": false,

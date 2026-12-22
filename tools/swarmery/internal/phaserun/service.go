@@ -1090,6 +1090,10 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	if err != nil {
 		return "", err
 	}
+	sandbox, err := sandboxFor(projectJSONPaths(info))
+	if err != nil {
+		return "", err
+	}
 	// How the run holds its document (doc_mode.go): lent, or edited in the
 	// branch for a merged plan whose phase runs in the plans home's repository.
 	// Read-only, like every admission read here; with the setting off it reads
@@ -1466,6 +1470,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 	if info.DocMode == DocBranch {
 		prompt = branchDocPrompt(prompt, info)
 	}
+	prompt += sandboxNote(sandbox)
 	// After run_session_uuid is stamped (so every lesson_uses row names a run the
 	// pending-session registry already answers for) and before the spawn.
 	if s.InjectLessons != nil {
@@ -1498,6 +1503,7 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		// then omits the flag and the hook falls back to its pre-phase-2 scan.
 		PhaseDocRel: docRel,
 		MaxUSD:      maxRunUSD(),
+		Sandbox:     sandbox,
 	}
 	if spec.SettingsFile != "" {
 		log.Printf("phaserun: phase=%d inheriting project settings %s (worktree is a checkout of %s)",

@@ -59,6 +59,9 @@ const (
 	// daemon default — is the bug internal/dispatch/service.go:979 records for
 	// playbook `model:` chips, where the UI showed a model no run ever used.
 	codeDocModelUnknown = "doc-model-unknown"
+	// codeSandboxInvalid: the `sandbox` block of .claude/project.json cannot be
+	// read, so the run is refused instead of started without the sandbox.
+	codeSandboxInvalid = "sandbox-invalid"
 	// codeDocEffortUnknown: the phase doc's `**Effort:**` header names a value
 	// outside the CLI's closed set (low, medium, high, xhigh, max). The exact twin
 	// of codeDocModelUnknown — a 409 rather than a 400 because the operator did not

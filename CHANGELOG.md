@@ -76,6 +76,11 @@ Two things ship from this repository on separate clocks:
 - **Subagents of phase and plan runs default to Sonnet 5.6.** Only the ones whose
   definition and caller name no model, in practice the general-purpose agent.
   Set `CLAUDE_CODE_SUBAGENT_MODEL` for the daemon to choose another.
+- **Phase runs can be sandboxed, per project.** With a `sandbox` block in
+  `.claude/project.json` the operating system lets a run's commands write only
+  inside its worktree and the listed caches and reach only the listed hosts; the
+  file tools are held in too. A block that cannot be read stops the run instead of
+  running it without the sandbox. Off by default (`core` 4.2.4).
 - **A finished plan is tried in a browser, once.** When every phase of a plan is
   done, a session starts the app with all of them in it, uses what the plan was
   meant to deliver and keeps screenshots; the result waits in the Inbox under
