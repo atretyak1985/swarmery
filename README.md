@@ -26,8 +26,8 @@ it out phase by phase, each in its own git worktree, and you see what it cost. Y
 
 | System | Installer |
 |---|---|
-| **macOS** (Apple Silicon and Intel) | [Swarmery-0.1.0-macos-universal.dmg](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.0/Swarmery-0.1.0-macos-universal.dmg) |
-| **Windows** 10/11, x64 (needs WSL2) | [Swarmery-0.1.0-windows-x64-setup.exe](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.0/Swarmery-0.1.0-windows-x64-setup.exe) |
+| **macOS** (Apple Silicon and Intel) | [Swarmery-0.1.1-macos-universal.dmg](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.1/Swarmery-0.1.1-macos-universal.dmg) |
+| **Windows** 10/11, x64 (needs WSL2) | [Swarmery-0.1.1-windows-x64-setup.exe](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.1/Swarmery-0.1.1-windows-x64-setup.exe) |
 | **Linux**, or no app on macOS | [one command](#quick-start) in the terminal |
 
 On first launch the app offers to install the background service it needs. After that it tells you when a new version
@@ -35,10 +35,10 @@ is out and updates itself when you agree. All versions: [desktop app](https://gi
 [service](https://github.com/atretyak1985/swarmery/releases?q=swarmery-v).
 
 > [!NOTE]
-> The app is not signed by Apple or Microsoft yet, so the system warns you once. **macOS:** drag Swarmery to
-> Applications, open it, press **Done**, then choose **Open Anyway** in **System Settings → Privacy & Security**.
-> Or run `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
-> **Windows:** **More info** → **Run anyway**. Details: [tools/desktop/README.md](tools/desktop/README.md).
+> **macOS:** the app is signed and notarized by Apple. Drag Swarmery to Applications and open it; the system may ask
+> once whether to open an app downloaded from the internet.
+> **Windows:** the installer is not signed yet, so press **More info** → **Run anyway**.
+> Details: [tools/desktop/README.md](tools/desktop/README.md).
 
 ## Quick start
 

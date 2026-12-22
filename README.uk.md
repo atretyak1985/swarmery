@@ -26,8 +26,8 @@ Swarmery — це застосунок і дашборд для Claude Code. В�
 
 | Система | Інсталятор |
 |---|---|
-| **macOS** (Apple Silicon та Intel) | [Swarmery-0.1.0-macos-universal.dmg](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.0/Swarmery-0.1.0-macos-universal.dmg) |
-| **Windows** 10/11, x64 (потрібен WSL2) | [Swarmery-0.1.0-windows-x64-setup.exe](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.0/Swarmery-0.1.0-windows-x64-setup.exe) |
+| **macOS** (Apple Silicon та Intel) | [Swarmery-0.1.1-macos-universal.dmg](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.1/Swarmery-0.1.1-macos-universal.dmg) |
+| **Windows** 10/11, x64 (потрібен WSL2) | [Swarmery-0.1.1-windows-x64-setup.exe](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.1/Swarmery-0.1.1-windows-x64-setup.exe) |
 | **Linux** або macOS без застосунку | [одна команда](#швидкий-старт) в терміналі |
 
 Під час першого запуску застосунок запропонує встановити потрібну йому фонову службу. Далі він сам повідомляє про нову
@@ -35,10 +35,10 @@ Swarmery — це застосунок і дашборд для Claude Code. В�
 [служба](https://github.com/atretyak1985/swarmery/releases?q=swarmery-v).
 
 > [!NOTE]
-> Застосунок ще не підписаний Apple чи Microsoft, тому система один раз попередить. **macOS:** перетягніть
-> Swarmery в Applications, відкрийте, натисніть **Done**, а потім **Open Anyway** у **System Settings → Privacy & Security**.
-> Або виконайте `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
-> **Windows:** **More info** → **Run anyway**. Докладніше: [tools/desktop/README.md](tools/desktop/README.md).
+> **macOS:** застосунок підписаний і перевірений Apple. Перетягніть Swarmery в Applications і відкрийте; система може
+> один раз запитати, чи відкрити застосунок, завантажений з інтернету.
+> **Windows:** інсталятор ще не підписаний, тому натисніть **More info** → **Run anyway**.
+> Докладніше: [tools/desktop/README.md](tools/desktop/README.md).
 
 ## Швидкий старт
 
