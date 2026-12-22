@@ -67,8 +67,10 @@ export function WorkspaceShell(): JSX.Element {
       </header>
       {/* Same component, same placement as the fleet shell (App.tsx), so a
           route change between shells never loses the readiness signal. */}
-      <DashboardLockedBanner />
-      <AccountReadyBanner />
+      <div className="shell-banners shrink-0">
+        <DashboardLockedBanner />
+        <AccountReadyBanner />
+      </div>
       <ProjectWorkspaceLayout />
     </div>
   );

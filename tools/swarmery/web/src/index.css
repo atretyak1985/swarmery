@@ -620,6 +620,36 @@
   }
 }
 
+/* Desktop app on macOS (lib/desktopBridge.ts, TITLEBAR_CLASS): the page runs
+ * under the window's title bar, so the shell wash reaches the top edge and only
+ * the content keeps clear of the window buttons. Unlayered on purpose — these
+ * must win over the shells' own padding utilities. */
+.titlebar-strip {
+  display: none;
+}
+:root.desktop-titlebar {
+  --titlebar-h: 32px;
+}
+:root.desktop-titlebar .titlebar-strip {
+  display: block;
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30; /* over the shell, under modals and drawers */
+  height: var(--titlebar-h);
+}
+:root.desktop-titlebar :is(.app-shell, .titlebar-inset) {
+  padding-top: var(--titlebar-h);
+}
+/* The workspace shell draws its banners above .app-shell: with one on screen,
+ * the banner block keeps the room instead. */
+:root.desktop-titlebar .shell-banners:not(:empty) {
+  padding-top: var(--titlebar-h);
+  background-color: var(--color-base);
+}
+:root.desktop-titlebar .shell-banners:not(:empty) ~ .app-shell {
+  padding-top: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse-dot,
   .animate-blink-dot,
