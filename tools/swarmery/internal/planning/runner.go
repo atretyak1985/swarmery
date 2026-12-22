@@ -208,6 +208,9 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 	}
 
 	resolution := claudeacct.Resolve(spec.Cwd)
+	stack := runsettings.ProjectStack(resolution, spec.Cwd,
+		runsettings.Compose("planning", resolution, runsettings.Inputs{}))
+
 	res, err := runcore.ClaudeRunner{Engine: "planning"}.Start(ctx, runcore.Spec{
 		Prompt:      spec.Prompt,
 		SessionUUID: spec.SessionUUID,
@@ -231,9 +234,10 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		// The admitted estate's EstateKeys through --settings, composed from the
 		// SAME resolution (spec.Cwd IS the project path here, see above). No
 		// admitted estate ⇒ "" ⇒ no flag, argv byte-identical to before.
-		SettingsFile: runsettings.Compose("planning", resolution, runsettings.Inputs{}),
+		SettingsFile: stack.SettingsFile,
 		// --setting-sources as in phaserun: the project's stack without the operator's personal one.
-		SettingSources: runsettings.Sources(resolution, spec.Cwd, ""),
+		SettingSources: stack.Sources,
+		PromptFile:     stack.PromptFile,
 		ExtraEnv:       runcore.NoConnectorsEnv(),
 		Timeout:        timeout,
 		// The session budget (env + watchdog) the unpooled grant fixed.

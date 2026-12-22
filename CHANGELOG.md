@@ -34,11 +34,13 @@ Two things ship from this repository on separate clocks:
 - **Phase, plan and planning runs start with less context.** They no longer load
   your personal plugins and skills from `~/.claude/settings.json`, nor your
   claude.ai connectors (mail, chat, documents); verification runs drop the
-  connectors too. The first prompt of a run measured 44,429 tokens instead of
-  62,758. The personal settings stay when a run depends on them: an API key
-  helper, `env`, deny rules, `PreToolUse` hooks, `core` or `guard-pack` enabled
-  only there, options of those two, or a plan handed to an agent you picked. Set
-  `ENABLE_CLAUDEAI_MCP_SERVERS=true` for the daemon to keep the connectors.
+  connectors too. Your `~/.claude/CLAUDE.md` and your options for `core`,
+  `guard-pack` and `swarmery-link` still reach the run. The personal settings
+  stay when a run depends on something else there: an API key helper, `env`, deny
+  rules, `PreToolUse` hooks, `core` or `guard-pack` enabled only there, files in
+  `~/.claude/rules`, imports in that `CLAUDE.md`, or a plan handed to an agent you
+  picked. Set `ENABLE_CLAUDEAI_MCP_SERVERS=true` for the daemon to keep the
+  connectors.
 
 ### Fixed
 

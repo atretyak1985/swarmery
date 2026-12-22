@@ -70,7 +70,10 @@ type Spec struct {
 	Agent          string // --agent; the "@name: " prompt mention is the CALLER's job, not this
 	PermissionMode string // --permission-mode; "" omits the flag (see internal/claudeflags)
 	SettingsFile   string // --settings; runsettings.Compose's result — the admitted estate's EstateKeys, the lent project file (Fallback), or both
-	SettingSources string // --setting-sources; dispatch/verify pass "project,local" to skip user-level settings, phaserun/planrun/planning what runsettings.Sources returns
+	SettingSources string // --setting-sources; dispatch/verify pass "project,local" to skip user-level settings, phaserun/planrun/planning what runsettings.ProjectStack returns
+	// PromptFile is --append-system-prompt-file; "" omits the flag. It carries the
+	// user CLAUDE.md into a run whose SettingSources skip it.
+	PromptFile string
 
 	// Resolution is what this run executes under — the ACCOUNT (config dir) and
 	// the ESTATE (credential store) — resolved by the CALLER from the run's

@@ -48,9 +48,11 @@ type resumeOrigin struct {
 	// SettingSources reaches --setting-sources. "" omits the flag.
 	SettingSources string
 	// ProjectStackOnly asks resumeSettings to work SettingSources out the way the
-	// phase, plan and planner runners do (runsettings.Sources): it depends on the
+	// phase, plan and planner runners do (runsettings.ProjectStack): it depends on the
 	// account's settings, which only the resume site has resolved.
 	ProjectStackOnly bool
+	// PromptFile reaches --append-system-prompt-file; withStack sets it.
+	PromptFile string
 	// NoConnectors keeps the account's claude.ai connectors out, as the original
 	// spawn did (runcore.NoConnectorsEnv).
 	NoConnectors bool
@@ -97,10 +99,12 @@ func withPlannerWritable(o resumeOrigin, writable []string) resumeOrigin {
 	return o
 }
 
-// withSettingSources fills SettingSources for an origin whose runner derives it.
-func (o resumeOrigin) withSettingSources(res claudeacct.Resolution, cwd string) resumeOrigin {
+// withStack fills what an origin's runner derives from the operator's settings;
+// o.SettingsFile is the composed file by now.
+func (o resumeOrigin) withStack(res claudeacct.Resolution, cwd string) resumeOrigin {
 	if o.ProjectStackOnly {
-		o.SettingSources = runsettings.Sources(res, cwd, o.SettingsFile)
+		stack := runsettings.ProjectStack(res, cwd, o.SettingsFile)
+		o.SettingSources, o.SettingsFile, o.PromptFile = stack.Sources, stack.SettingsFile, stack.PromptFile
 	}
 	return o
 }

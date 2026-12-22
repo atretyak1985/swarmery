@@ -63,6 +63,9 @@ func resumeArgs(sessionUUID, text string, o resumeOrigin) []string {
 	if f := strings.TrimSpace(o.SettingsFile); f != "" {
 		args = append(args, "--settings", f)
 	}
+	if f := strings.TrimSpace(o.PromptFile); f != "" {
+		args = append(args, "--append-system-prompt-file", f)
+	}
 	// The mode and lists of the run being continued (resumeOrigin.Site): an
 	// executor keeps bypass plus its deny list, a reader or the planner gets
 	// dontAsk plus its allow-list, a foreign session gets no flag.
@@ -89,10 +92,9 @@ func resumeArgs(sessionUUID, text string, o resumeOrigin) []string {
 // well, so D5's git probe runs once per resume.
 func resumeSettings(cwd, account string, o resumeOrigin) (claudeacct.Resolution, resumeOrigin) {
 	res := claudeacct.Resolve(cwd)
-	// Before Compose replaces the lent file, and on the session's own account.
-	o = o.withSettingSources(res.WithAccount(account), cwd)
 	o.SettingsFile = runsettings.Compose("resume", res, runsettings.Inputs{Fallback: o.SettingsFile})
-	return res, o
+	// The user tier is the session's own account's.
+	return res, o.withStack(res.WithAccount(account), cwd)
 }
 
 // errResumeCwdGone reports that the directory a session recorded as its cwd no

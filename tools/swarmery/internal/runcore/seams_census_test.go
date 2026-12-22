@@ -41,7 +41,7 @@ package runcore
 // 11 -> 12, so A ∪ B went 14 -> 15.
 //
 // 2026-12-22: phaserun, planrun and planning joined set B (issue #794). They
-// set the field to runsettings.Sources, which is "" — all tiers — when the user
+// set the field to runsettings.ProjectStack, which is "" — all tiers — when the user
 // tier holds something the run depends on. Set B went 3 -> 6.
 //
 // It pins TWO sets, not one, because "files containing the flag" is measurably
@@ -108,11 +108,12 @@ var censusSpecField = []string{
 }
 
 // censusMentionOnly mention the flag without being a seam: the emitter, the
-// field's declaration, and the secret store's rationale.
+// field's declaration, the secret store's rationale and ProjectStack's own.
 var censusMentionOnly = []string{
 	"internal/claudeacct/secrets.go",
 	"internal/runcore/spawner.go",
 	"internal/runcore/spec.go",
+	"internal/runsettings/sources.go",
 }
 
 func TestSettingSourceSeamCensus(t *testing.T) {

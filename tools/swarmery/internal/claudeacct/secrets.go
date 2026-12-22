@@ -24,7 +24,7 @@ package claudeacct
 //     closes the user tier. Twelve seams pass --setting-sources project,local
 //     and there the block is inert; but planning, planrun and phaserun pass
 //     it only when nothing they depend on lives in the user tier
-//     (runsettings.Sources), and a non-empty env block there is such a thing,
+//     (runsettings.ProjectStack), and a non-empty env block there is such a thing,
 //     so on those three the account's env block DOES reach the child;
 //  3. a daemon-cut worktree inherits nothing from the checkout by any CLI rule —
 //     it lives under ~/.swarmery/worktrees/, outside the project tree. What it
