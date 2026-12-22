@@ -143,3 +143,23 @@ func TestRunReportsATimeoutAsSuch(t *testing.T) {
 		t.Errorf("error %q should carry what the child printed before the deadline", msg)
 	}
 }
+
+// Every System run is one text-in, text-out request: no tools, and no cache
+// write that nothing reads. An operator's own caching value is left alone.
+func TestRunSpawnsAOneShot(t *testing.T) {
+	bin := stub(t, `for a in "$@"; do printf '<%s>' "$a"; done; printf '|%s' "${DISABLE_PROMPT_CACHING-unset}"`)
+	t.Setenv(cachingEnv, "")
+	os.Unsetenv(cachingEnv) // t.Setenv restores it
+	for _, tc := range []struct{ set, want string }{{"", "1"}, {"0", "0"}} {
+		if tc.set != "" {
+			os.Setenv(cachingEnv, tc.set)
+		}
+		out, err := Run(context.Background(), exec.Command(bin, "-p"), "x")
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		if want := "<-p><--tools><>|" + tc.want; out != want {
+			t.Errorf("child saw %q, want %q", out, want)
+		}
+	}
+}
