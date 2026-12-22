@@ -35,8 +35,9 @@ is out and updates itself when you agree. All versions: [desktop app](https://gi
 [service](https://github.com/atretyak1985/swarmery/releases?q=swarmery-v).
 
 > [!NOTE]
-> The app is not signed by Apple or Microsoft yet, so the system warns you once. **macOS:** right-click Swarmery in
-> Applications → **Open** → **Open**; if macOS still refuses, run `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
+> The app is not signed by Apple or Microsoft yet, so the system warns you once. **macOS:** drag Swarmery to
+> Applications, open it, press **Done**, then choose **Open Anyway** in **System Settings → Privacy & Security**.
+> Or run `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
 > **Windows:** **More info** → **Run anyway**. Details: [tools/desktop/README.md](tools/desktop/README.md).
 
 ## Quick start
