@@ -8,35 +8,48 @@
 
 [English](README.md) · **Українська**
 
-Центр керування сесіями Claude Code, де все локально. План складається через інтерв’ю, виконується в ізольованих
-worktree, кожен агент, що чекає, отримує відповідь з однієї черги, і видно, скільки це коштувало. Один бінарник на Go, без хмари
-й без акаунта. Плюс версійований маркетплейс плагінів: агенти живуть в одному місці, а кожен проєкт підтягує їх через `/plugin update`.
+Swarmery — це застосунок і дашборд для Claude Code. Він показує всі сесії на вашій машині в одному вікні, підказує, які
+з них чекають на вас, і дає відповісти просто там. Більша робота починається з плану: агенти виконують його фаза за фазою,
+кожну в окремому git worktree, а ви бачите, скільки це коштувало. Сесії, плани й історія лишаються на вашій машині. Акаунт не потрібен.
 
-**[Сайт](https://atretyak1985.github.io/swarmery/uk/)** · **[Можливості](https://atretyak1985.github.io/swarmery/uk/features/)** · **[Відео](https://atretyak1985.github.io/swarmery/uk/videos/)** · **[Плагіни](https://atretyak1985.github.io/swarmery/uk/plugins/)** · **[Почати](https://atretyak1985.github.io/swarmery/uk/install/)** · **[Документація](docs/TOUR.md)** · **[Блог](https://swarmery.substack.com)** · **[X @SwarmeryDev](https://x.com/SwarmeryDev)**
+**[Завантажити](#завантажити)** · **[Сайт](https://atretyak1985.github.io/swarmery/uk/)** · **[Можливості](https://atretyak1985.github.io/swarmery/uk/features/)** · **[Відео](https://atretyak1985.github.io/swarmery/uk/videos/)** · **[Плагіни](https://atretyak1985.github.io/swarmery/uk/plugins/)** · **[Почати](https://atretyak1985.github.io/swarmery/uk/install/)** · **[Документація](docs/TOUR.md)** · **[Блог](https://swarmery.substack.com)** · **[X @SwarmeryDev](https://x.com/SwarmeryDev)**
 
 [![Фреймворк: Apache-2.0](https://img.shields.io/badge/framework-Apache--2.0-blue)](LICENSE) [![Центр керування: PolyForm NC](https://img.shields.io/badge/control%20plane-PolyForm%20NC%201.0.0-blue)](tools/swarmery/LICENSE) [![CI маркетплейсу](https://github.com/atretyak1985/swarmery/actions/workflows/ci.yml/badge.svg)](https://github.com/atretyak1985/swarmery/actions/workflows/ci.yml) [![CI центру керування](https://github.com/atretyak1985/swarmery/actions/workflows/swarmery-ci.yml/badge.svg)](https://github.com/atretyak1985/swarmery/actions/workflows/swarmery-ci.yml) ![Лише локально](https://img.shields.io/badge/data-100%25%20local-brightgreen) ![Go](https://img.shields.io/badge/Go-1.25-00ADD8) ![React](https://img.shields.io/badge/React-19-61DAFB)
 
-<a href="https://atretyak1985.github.io/swarmery/uk/videos/"><img src="docs/screenshots/hero-loop.gif" width="800" alt="Цикл дашборду Swarmery: кожна сесія наживо, Inbox із рішеннями, що чекають на вас, план, розбитий на фази й переданий у роботу, і вартість ще до рахунку"></a>
+<img src="docs/screenshots/readme/today.webp" width="900" alt="Сторінка Today: що чекає на вас, що працює зараз і скільки коштували останні сім днів">
 
-<sub>Кожна сесія. Кожне рішення. Кожен план. Кожен долар. — <a href="https://atretyak1985.github.io/swarmery/uk/videos/">75-секундний тур і шість епізодів про можливості</a> дивіться на сайті.</sub>
+<sub>На скриншотах вигадані проєкти. Краще подивитися? <a href="https://atretyak1985.github.io/swarmery/uk/videos/">75-секундний тур і шість епізодів</a> є на сайті; вони показують попередній вигляд дашборду.</sub>
 
 </div>
 
+## Завантажити
+
+| Система | Інсталятор |
+|---|---|
+| **macOS** (Apple Silicon та Intel) | [Swarmery-0.1.0-macos-universal.dmg](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.0/Swarmery-0.1.0-macos-universal.dmg) |
+| **Windows** 10/11, x64 (потрібен WSL2) | [Swarmery-0.1.0-windows-x64-setup.exe](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.0/Swarmery-0.1.0-windows-x64-setup.exe) |
+| **Linux** або macOS без застосунку | [одна команда](#швидкий-старт) в терміналі |
+
+Під час першого запуску застосунок запропонує встановити потрібну йому фонову службу. Далі він сам повідомляє про нову
+версію й оновлюється, коли ви погодитеся. Усі версії: [застосунок](https://github.com/atretyak1985/swarmery/releases?q=desktop-v) ·
+[служба](https://github.com/atretyak1985/swarmery/releases?q=swarmery-v).
+
+> [!NOTE]
+> Застосунок ще не підписаний Apple чи Microsoft, тому система один раз попередить. **macOS:** клацніть Swarmery
+> правою кнопкою в Applications → **Open** → **Open**; якщо macOS усе одно відмовляє, виконайте `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
+> **Windows:** **More info** → **Run anyway**. Докладніше: [tools/desktop/README.md](tools/desktop/README.md).
+
 ## Швидкий старт
+
+Встановили застосунок? Відкрийте його: сесії, які ви вже запускали, будуть там. Якщо хочете дашборд у браузері:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/atretyak1985/swarmery/main/scripts/install.sh | bash
-swarmery serve                            # слухає :7777
+swarmery serve                            # далі відкрийте http://localhost:7777
 ```
 
-```bash
-curl -s http://localhost:7777/api/health  # → {"status":"ok",…}
-open http://localhost:7777
-```
-
-Сесії, які ви вже запускали, з’являються одразу: демон підтягує їх із JSONL-транскриптів, які Claude Code і так пише
-в `~/.claude/projects/`. Нічого не треба інструментувати, нічого не покидає машину. Якщо хочете спершу прочитати
-скрипт (у конвеєрі виконається все, що поверне сервер):
+Swarmery читає транскрипти, які Claude Code і так пише в `~/.claude/projects/`, тож нічого додатково налаштовувати
+не треба. Щоб прочитати скрипт перед запуском:
 
 ```bash
 url=https://raw.githubusercontent.com/atretyak1985/swarmery/main/scripts/install.sh
@@ -47,50 +60,41 @@ curl -fsSL "$url" -o install.sh && less install.sh && bash install.sh
 
 ## Що він робить
 
-- **Видно все** — кожна сесія в кожному проєкті наживо: виклики інструментів, диффи, вартість, субагенти, помилки.
-- **Ви більше не вузьке місце** — погоджуйте чи відхиляйте запити дозволу з одного Inbox (черга вхідних); повторюваний запит перетворіть на правило автопогодження; агент сам розбирає те, що ніколи не потребувало вас.
-- **Делегуйте, а не наглядайте** — запустіть фазу або весь план із Plans (сторінка планів); фоновий агент (headless) виконує її у власному git worktree, по ходу відмічає критерії приймання, а перевіряльник оцінює результат.
-- **Покращуйте систему, а не промпт** — табелі для кожного агента, радник (Advisor) на правилах із доказами, уроки із запусків, що розійшлися з прогнозом, і пропозиції переписати агента, які ви переглядаєте як дифф.
-- **Публікуйте агентів один раз** — справжній маркетплейс плагінів Claude Code: `core` і доменні пакети на вибір, із semver, оновлення через `/plugin update`.
+- **Видно все.** Кожна сесія в кожному проєкті наживо: що робить агент, що він змінив і скільки це коштувало.
+- **Відповіді в одному місці.** Запити дозволу й питання агентів чекають в одній черзі; запит, що повторюється, можна перетворити на правило.
+- **Передавайте роботу цілими частинами.** Запустіть одну фазу плану або весь план. Кожна фаза працює у власному git worktree, а результат оцінює окрема перевірка.
+- **Покращуйте агентів.** Swarmery порівнює кожен запуск із прогнозом і пропонує уроки та зміни; без вашої згоди нічого не застосується.
+- **Спільні агенти для всіх проєктів.** Маркетплейс плагінів Claude Code: `core` і пакети на вибір, оновлення через `/plugin update`.
 
-Кожне місце нижче має свою сторінку й епізод на [сайті](https://atretyak1985.github.io/swarmery/uk/features/); повний тур місце за місцем —
-у [docs/TOUR.md](docs/TOUR.md). На скриншотах вигадані проєкти (TrailMap, Ledgerly API).
+Тур місце за місцем — у [docs/TOUR.md](docs/TOUR.md).
 
-### Планування — [епізод 1](https://atretyak1985.github.io/swarmery/uk/features/planning/)
+### Needs you — [епізод 2](https://atretyak1985.github.io/swarmery/uk/features/inbox/)
 
-Опишіть звичайним текстом, що потрібно. Планувальник ставить по одному питанню, а план тим часом перебудовується поруч. Результат — документи фаз із критеріями приймання, прогнозами й залежностями. Запускайте одну фазу або весь граф. Якщо фаза далеко розійшлася з прогнозом, ви отримаєте запропоноване виправлення й переглянете його як дифф.
+Усе, що чекає на ваше рішення, в одному списку. Дайте відповідь агентові, вибравши варіант, або дозвольте команду один раз чи для всього проєкту. Можна працювати з клавіатури.
 
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/01-planning-1-interview1-pros-lg.webp"><img src="site/assets/img/01-planning-1-interview1-pros.webp" alt="Планувальник розпитує вас: варіанти з плюсами, мінусами й рекомендованим вибором"></a><br><sub>Планувальник розпитує вас: варіанти з плюсами, мінусами й рекомендованим вибором</sub></td><td width="50%" valign="top"><a href="site/assets/img/01-planning-3-readme-lg.webp"><img src="site/assets/img/01-planning-3-readme.webp" alt="План стає документами: мета, рішення з інтерв’ю, фази й залежності"></a><br><sub>План стає документами: мета, рішення з інтерв’ю, фази й залежності</sub></td></tr></table>
-
-### Вхідні — [епізод 2](https://atretyak1985.github.io/swarmery/uk/features/inbox/)
-
-Запити дозволу, питання агентів, кандидати в уроки, знахідки радника, пропозиції змін агентів і перевірки класифікатора — одна черга, яку розбирають із клавіатури (`j`/`k`, `e`, `x`, `s`). Агент-сортувальник позначає й закриває все, що може, а на решті лишає підказку. Погодження, зміни агентів і сповіщення завжди чекають на вас.
-
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/02-inbox-1-all-lg.webp"><img src="site/assets/img/02-inbox-1-all.webp" alt="Кожне рішення, що чекає на вас, в одній черзі"></a><br><sub>Кожне рішення, що чекає на вас, в одній черзі</sub></td><td width="50%" valign="top"><a href="site/assets/img/02-inbox-2-askq-lg.webp"><img src="site/assets/img/02-inbox-2-askq.webp" alt="Питання агентів як справжній вибір, а не «так» чи «ні»"></a><br><sub>Питання агентів як справжній вибір, а не «так» чи «ні»</sub></td></tr></table>
-
-### Здоров’я — [епізод 3](https://atretyak1985.github.io/swarmery/uk/features/health/)
-
-Один діапазон дат, зведений до одного речення про флот і агентів, які на нього вплинули. Табелі порівняно з попереднім вікном. Тертя, яке можна прибрати сьогодні: заборонені інструменти, повторювані помилки, час, коли агенти чекали на вас. Радник, кожна рекомендація якого спирається на докази. Вартість і токени можна розбити за проєктом, моделлю чи агентом.
-
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/03-health-1-overview-lg.webp"><img src="site/assets/img/03-health-1-overview.webp" alt="Одне речення про флот і тертя, яке можна прибрати сьогодні"></a><br><sub>Одне речення про флот і тертя, яке можна прибрати сьогодні</sub></td><td width="50%" valign="top"><a href="site/assets/img/03-health-4-advisor-lg.webp"><img src="site/assets/img/03-health-4-advisor.webp" alt="Рекомендації радника з доказами та пропозиції щодо агентів"></a><br><sub>Рекомендації радника з доказами та пропозиції щодо агентів</sub></td></tr></table>
+<table><tr><td width="50%" valign="top"><a href="docs/screenshots/readme/question.webp"><img src="docs/screenshots/readme/question.webp" alt="Агент питає, а не вгадує; ваш вибір стає відповіддю"></a><br><sub>Агент питає, а не вгадує; ваш вибір стає відповіддю</sub></td><td width="50%" valign="top"><a href="docs/screenshots/readme/permission.webp"><img src="docs/screenshots/readme/permission.webp" alt="Команда чекає, доки ви її дозволите"></a><br><sub>Команда чекає, доки ви її дозволите</sub></td></tr></table>
 
 ### Сесії — [епізод 4](https://atretyak1985.github.io/swarmery/uk/features/sessions/)
 
-Кожна сесія, яку індексує демон, від найновішої. Рядок `now:` каже, що агент робить цієї секунди, а позначка відрізняє роботу від застрягання. Відкрийте сесію як Chat, Timeline і Diffs, відповідайте прямо з дашборду й дивіться бічну панель: моделі, дерево викликів, змінені файли й вартість.
+Сесії згруповано за тим, що їм потрібно: чекають на вас, працюють, завершені. Відкрийте сесію, щоб прочитати чат, пройти її кроки, переглянути дифф і відповісти.
 
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/04-sessions-2-chattop-lg.webp"><img src="site/assets/img/04-sessions-2-chattop.webp" alt="Одна сесія: статус, вартість, чат і бічна панель"></a><br><sub>Одна сесія: статус, вартість, чат і бічна панель</sub></td><td width="50%" valign="top"><a href="site/assets/img/04-sessions-4-diffs-lg.webp"><img src="site/assets/img/04-sessions-4-diffs.webp" alt="Diffs: кожен змінений файл, зміни поза планом позначені"></a><br><sub>Diffs: кожен змінений файл, зміни поза планом позначені</sub></td></tr></table>
+<table><tr><td width="50%" valign="top"><a href="docs/screenshots/readme/session.webp"><img src="docs/screenshots/readme/session.webp" alt="Одна сесія: чат, вартість і що вона змінила"></a><br><sub>Одна сесія: чат, вартість і що вона змінила</sub></td><td width="50%" valign="top"><a href="docs/screenshots/readme/steps.webp"><img src="docs/screenshots/readme/steps.webp" alt="Кожен крок, разом із помилкою, яку агент виправив"></a><br><sub>Кожен крок, разом із помилкою, яку агент виправив</sub></td></tr></table>
 
-### Навчання — [епізод 5](https://atretyak1985.github.io/swarmery/uk/features/learning/)
+### Плани — [епізод 1](https://atretyak1985.github.io/swarmery/uk/features/planning/)
 
-Запуск, що далеко розійшовся з прогнозом, може стати уроком з доданими доказами. Без вашого схвалення нічого не стає активним, а активні уроки переміряються й списуються, коли перестають себе виправдовувати. Локальний класифікатор спостерігає, доки його відповіді не почнуть збігатися з вашими, а чесність прогнозів показує, хто обіцяє забагато.
+Опишіть, що потрібно. Планувальник ставить по одному питанню й пише план: фази, залежності між ними й ознаки, за якими видно, що фазу завершено. План лежить у вашому репозиторії звичайним Markdown.
 
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/05-learning-1-lessons-lg.webp"><img src="site/assets/img/05-learning-1-lessons.webp" alt="Кандидати в уроки з причиною й доказами та пропозиція списати урок"></a><br><sub>Кандидати в уроки з причиною й доказами та пропозиція списати урок</sub></td><td width="50%" valign="top"><a href="site/assets/img/05-learning-2-classifier-lg.webp"><img src="site/assets/img/05-learning-2-classifier.webp" alt="Локальний класифікатор і як часто він збігається з вами"></a><br><sub>Локальний класифікатор і як часто він збігається з вами</sub></td></tr></table>
+<table><tr><td width="50%" valign="top"><a href="docs/screenshots/readme/plan.webp"><img src="docs/screenshots/readme/plan.webp" alt="План: що вже готово, що можна запускати й що чекає"></a><br><sub>План: що вже готово, що можна запускати й що чекає</sub></td><td width="50%" valign="top"><a href="docs/screenshots/readme/phase.webp"><img src="docs/screenshots/readme/phase.webp" alt="Одна фаза та її критерії приймання"></a><br><sub>Одна фаза та її критерії приймання</sub></td></tr></table>
 
-### Знання — [епізод 6](https://atretyak1985.github.io/swarmery/uk/features/knowledge/)
+### Здоров’я — [епізод 3](https://atretyak1985.github.io/swarmery/uk/features/health/)
 
-Що проєкт знає про себе. Інструкції, автопам’ять і нотатки Serena — в одному редакторі із захистом від конфліктів і лінтом застарілих фактів. Карта архітектури вбудована з позначкою свіжості й перебудовою в один клік. А коли ввімкнені відповідні пакети, тут же дашборди Serena і Graphify.
+Куди пішли гроші й токени за проєктом, моделлю чи агентом, і що сповільнювало агентів: заборонені інструменти, повторювані помилки, час очікування на вас.
 
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/06-knowledge-1-memory-preview-lg.webp"><img src="site/assets/img/06-knowledge-1-memory-preview.webp" alt="Memory: інструкції проєкту, автопам’ять і нотатки Serena в одному редакторі"></a><br><sub>Memory: інструкції проєкту, автопам’ять і нотатки Serena в одному редакторі</sub></td><td width="50%" valign="top"><a href="site/assets/img/06-knowledge-2-arch-flow-lg.webp"><img src="site/assets/img/06-knowledge-2-arch-flow.webp" alt="Карта архітектури з потоком, простеженим крок за кроком"></a><br><sub>Карта архітектури з потоком, простеженим крок за кроком</sub></td></tr></table>
+<a href="docs/screenshots/readme/health.webp"><img src="docs/screenshots/readme/health.webp" width="900" alt="Витрати за два тижні одним реченням і проєкт, на який пішло найбільше"></a>
+
+### Навчання і знання — [епізоди 5](https://atretyak1985.github.io/swarmery/uk/features/learning/) і [6](https://atretyak1985.github.io/swarmery/uk/features/knowledge/)
+
+**Learning** збирає уроки із запусків, що розійшлися з прогнозом, разом із доказами. **Knowledge** тримає в одному редакторі те, що проєкт знає про себе: інструкції, нотатки пам’яті й карту архітектури.
 
 ## Навіщо
 
@@ -158,7 +162,7 @@ swarmery onboard <project-slug> [pack ...]
 swarmery hooks install       # встановлює шим хуків PreToolUse / Stop
 ```
 
-Тепер кожен запит дозволу й `AskUserQuestion` з’являється в **Inbox** дашборду з повним
+Тепер кожен запит дозволу й `AskUserQuestion` з’являється в **Needs you** дашборду з повним
 контекстом, де б ви не були. Шим працює за принципом **fail-open**: якщо демон не запущений, шим тихо
 завершується, і Claude Code, як завжди, питає вас у терміналі.
 

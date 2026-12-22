@@ -8,94 +8,93 @@
 
 **English** · [Українська](README.uk.md)
 
-A local-first control plane for Claude Code sessions: plan the work through an interview, run it in isolated
-worktrees, answer every waiting agent from one queue, and see what it cost. One Go binary, no cloud, no account —
-plus a versioned plugin marketplace so your agents live in one place and every project pulls them with `/plugin update`.
+Swarmery is a desktop app and dashboard for Claude Code. It shows every session on your machine in one window,
+tells you which ones are waiting for you, and lets you answer them there. Bigger work starts as a plan: agents carry
+it out phase by phase, each in its own git worktree, and you see what it cost. Your sessions, plans and history stay on your machine. No account needed.
 
-**[Website](https://atretyak1985.github.io/swarmery/)** · **[Features](https://atretyak1985.github.io/swarmery/features/)** · **[Videos](https://atretyak1985.github.io/swarmery/videos/)** · **[Plugins](https://atretyak1985.github.io/swarmery/plugins/)** · **[Get started](https://atretyak1985.github.io/swarmery/install/)** · **[Docs](docs/TOUR.md)** · **[Blog](https://swarmery.substack.com)** · **[X @SwarmeryDev](https://x.com/SwarmeryDev)**
+**[Download](#download)** · **[Website](https://atretyak1985.github.io/swarmery/)** · **[Features](https://atretyak1985.github.io/swarmery/features/)** · **[Videos](https://atretyak1985.github.io/swarmery/videos/)** · **[Plugins](https://atretyak1985.github.io/swarmery/plugins/)** · **[Get started](https://atretyak1985.github.io/swarmery/install/)** · **[Docs](docs/TOUR.md)** · **[Blog](https://swarmery.substack.com)** · **[X @SwarmeryDev](https://x.com/SwarmeryDev)**
 
 [![Framework: Apache-2.0](https://img.shields.io/badge/framework-Apache--2.0-blue)](LICENSE) [![Control plane: PolyForm NC](https://img.shields.io/badge/control%20plane-PolyForm%20NC%201.0.0-blue)](tools/swarmery/LICENSE) [![Marketplace CI](https://github.com/atretyak1985/swarmery/actions/workflows/ci.yml/badge.svg)](https://github.com/atretyak1985/swarmery/actions/workflows/ci.yml) [![Control plane CI](https://github.com/atretyak1985/swarmery/actions/workflows/swarmery-ci.yml/badge.svg)](https://github.com/atretyak1985/swarmery/actions/workflows/swarmery-ci.yml) ![Local only](https://img.shields.io/badge/data-100%25%20local-brightgreen) ![Go](https://img.shields.io/badge/Go-1.25-00ADD8) ![React](https://img.shields.io/badge/React-19-61DAFB)
 
-<a href="https://atretyak1985.github.io/swarmery/videos/"><img src="docs/screenshots/hero-loop.gif" width="800" alt="Swarmery dashboard loop: every session live, the Inbox of decisions waiting on you, a plan phased and handed off, and the cost before the bill"></a>
+<img src="docs/screenshots/readme/today.webp" width="900" alt="The Today page: what waits on you, what runs now and what the last seven days cost">
 
-<sub>Every session. Every decision. Every plan. Every dollar. — the <a href="https://atretyak1985.github.io/swarmery/videos/">75-second tour and six feature episodes</a> play on the website.</sub>
+<sub>Screenshots use fictional projects. Prefer to watch? The <a href="https://atretyak1985.github.io/swarmery/videos/">75-second tour and six episodes</a> are on the website; they show an earlier look of the dashboard.</sub>
 
 </div>
 
+## Download
+
+| System | Installer |
+|---|---|
+| **macOS** (Apple Silicon and Intel) | [Swarmery-0.1.0-macos-universal.dmg](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.0/Swarmery-0.1.0-macos-universal.dmg) |
+| **Windows** 10/11, x64 (needs WSL2) | [Swarmery-0.1.0-windows-x64-setup.exe](https://github.com/atretyak1985/swarmery/releases/download/desktop-v0.1.0/Swarmery-0.1.0-windows-x64-setup.exe) |
+| **Linux**, or no app on macOS | [one command](#quick-start) in the terminal |
+
+On first launch the app offers to install the background service it needs. After that it tells you when a new version
+is out and updates itself when you agree. All versions: [desktop app](https://github.com/atretyak1985/swarmery/releases?q=desktop-v) ·
+[service](https://github.com/atretyak1985/swarmery/releases?q=swarmery-v).
+
+> [!NOTE]
+> The app is not signed by Apple or Microsoft yet, so the system warns you once. **macOS:** right-click Swarmery in
+> Applications → **Open** → **Open**; if macOS still refuses, run `xattr -d com.apple.quarantine /Applications/Swarmery.app`.
+> **Windows:** **More info** → **Run anyway**. Details: [tools/desktop/README.md](tools/desktop/README.md).
+
 ## Quick start
+
+Installed the app? Open it: the sessions you have already run are there. To use the dashboard in a browser instead:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/atretyak1985/swarmery/main/scripts/install.sh | bash
-swarmery serve                            # listens on :7777
+swarmery serve                            # then open http://localhost:7777
 ```
 
-```bash
-curl -s http://localhost:7777/api/health  # → {"status":"ok",…}
-open http://localhost:7777
-```
-
-Sessions you have already run show up immediately — the daemon backfills from the JSONL transcripts Claude Code
-already writes under `~/.claude/projects/`. Nothing to instrument, nothing leaves the machine. Prefer to read what
-you run (a piped script executes whatever the server returns):
+Swarmery reads the transcripts Claude Code already writes under `~/.claude/projects/`, so there is nothing to
+instrument. To read the script before you run it:
 
 ```bash
 url=https://raw.githubusercontent.com/atretyak1985/swarmery/main/scripts/install.sh
 curl -fsSL "$url" -o install.sh && less install.sh && bash install.sh
 ```
 
-**Desktop app (macOS, Windows).** The same dashboard in its own window, unlocked, with a tray badge and system
-notifications — and on Windows the only way in: it installs and drives the daemon inside WSL2. Download it from the
-[`desktop-v*` releases](https://github.com/atretyak1985/swarmery/releases?q=desktop-v); see
-[tools/desktop/README.md](tools/desktop/README.md).
-
-Then [set up a project](#set-up-a-project) — one command writes its `.claude/` config.
+Then [set up a project](#set-up-a-project): one command writes its `.claude/` config.
 
 ## What it does
 
-- **See everything** — every session across every project, live: tool calls, diffs, cost, sub-agents, errors.
-- **Stop being the bottleneck** — approve or deny permission prompts from one Inbox; turn a recurring prompt into an auto-approve rule; an agent clears the part that never needed you.
-- **Delegate, don't babysit** — run a phase, or the whole plan, from Plans; a headless agent executes it in its own git worktree, ticks the acceptance criteria as it goes, and a verifier grades the result.
-- **Improve the system, not the prompt** — per-agent scorecards, a rule-based advisor with evidence, lessons drawn from runs that missed their forecast, and agent-rewrite proposals you review as a diff.
-- **Ship agents once** — a real Claude Code plugin marketplace: `core` + opt-in domain packs, semver'd, adopted with `/plugin update`.
+- **See everything.** Every session in every project, live: what the agent is doing, what it changed, what it cost.
+- **Answer in one place.** Permission prompts and agent questions wait in one queue; a prompt that keeps coming back can become a rule.
+- **Hand over whole pieces of work.** Run one phase of a plan or all of it. Each phase works in its own git worktree and a separate check grades the result.
+- **Improve the agents.** Swarmery compares each run with its forecast and proposes lessons and changes; nothing applies until you accept it.
+- **Share agents between projects.** A Claude Code plugin marketplace: `core` plus optional packs, updated with `/plugin update`.
 
-Each place below has its own page and episode on the [website](https://atretyak1985.github.io/swarmery/features/); the full place-by-place tour
-is [docs/TOUR.md](docs/TOUR.md). Screenshots use fictional projects (TrailMap, Ledgerly API).
+A place-by-place tour is in [docs/TOUR.md](docs/TOUR.md).
 
-### Planning — [episode 1](https://atretyak1985.github.io/swarmery/features/planning/)
+### Needs you — [episode 2](https://atretyak1985.github.io/swarmery/features/inbox/)
 
-Describe what you want in prose. A planner interviews you one question at a time while the plan rebuilds beside it, then lands as phase documents with acceptance criteria, forecasts and dependencies. Run one phase or the whole graph; a phase that lands far from its forecast gets a proposed fix you review as a diff.
+Everything that waits for your decision, in one list. Answer an agent's question by picking an option, or allow a command once or for the whole project. Works from the keyboard.
 
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/01-planning-1-interview1-pros-lg.webp"><img src="site/assets/img/01-planning-1-interview1-pros.webp" alt="The planner interviews you: options with pros, cons and a recommended pick"></a><br><sub>The planner interviews you: options with pros, cons and a recommended pick</sub></td><td width="50%" valign="top"><a href="site/assets/img/01-planning-3-readme-lg.webp"><img src="site/assets/img/01-planning-3-readme.webp" alt="The plan lands as docs: goal, decisions from the interview, phases and dependencies"></a><br><sub>The plan lands as docs: goal, decisions from the interview, phases and dependencies</sub></td></tr></table>
-
-### Inbox — [episode 2](https://atretyak1985.github.io/swarmery/features/inbox/)
-
-Permission prompts, agent questions, lesson candidates, advisor findings, agent-change proposals and classifier checks — one queue worked from the keyboard (`j`/`k`, `e`, `x`, `s`). A triage agent labels and closes what it can and leaves a suggestion on the rest; approvals, agent changes and alerts always wait for you.
-
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/02-inbox-1-all-lg.webp"><img src="site/assets/img/02-inbox-1-all.webp" alt="Every decision that waits on you, in one queue"></a><br><sub>Every decision that waits on you, in one queue</sub></td><td width="50%" valign="top"><a href="site/assets/img/02-inbox-2-askq-lg.webp"><img src="site/assets/img/02-inbox-2-askq.webp" alt="Agent questions as real choices, not a yes or no"></a><br><sub>Agent questions as real choices, not a yes or no</sub></td></tr></table>
-
-### Health — [episode 3](https://atretyak1985.github.io/swarmery/features/health/)
-
-One date range reduced to one sentence about the fleet and the agents that moved it. Scorecards against the previous window, the friction you can remove today — denied tools, repeated errors, time agents waited on you — and an advisor whose every recommendation carries its evidence. Cost and tokens pivot by project, model or agent.
-
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/03-health-1-overview-lg.webp"><img src="site/assets/img/03-health-1-overview.webp" alt="One sentence about the fleet, and friction you can remove today"></a><br><sub>One sentence about the fleet, and friction you can remove today</sub></td><td width="50%" valign="top"><a href="site/assets/img/03-health-4-advisor-lg.webp"><img src="site/assets/img/03-health-4-advisor.webp" alt="Advisor recommendations with evidence, and agent proposals"></a><br><sub>Advisor recommendations with evidence, and agent proposals</sub></td></tr></table>
+<table><tr><td width="50%" valign="top"><a href="docs/screenshots/readme/question.webp"><img src="docs/screenshots/readme/question.webp" alt="An agent asks instead of guessing; your pick is its answer"></a><br><sub>An agent asks instead of guessing; your pick is its answer</sub></td><td width="50%" valign="top"><a href="docs/screenshots/readme/permission.webp"><img src="docs/screenshots/readme/permission.webp" alt="A command waits until you allow it"></a><br><sub>A command waits until you allow it</sub></td></tr></table>
 
 ### Sessions — [episode 4](https://atretyak1985.github.io/swarmery/features/sessions/)
 
-Every session the daemon indexes, newest first, with a `now:` line that says what the agent is doing this second and a chip that tells working from stuck. Open one as Chat, Timeline and Diffs, reply from the dashboard, and read the rail of models, call tree, files changed and cost.
+Sessions are grouped by what they need: waiting for you, working, done. Open one to read the chat, go through its steps, see the diff and reply.
 
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/04-sessions-2-chattop-lg.webp"><img src="site/assets/img/04-sessions-2-chattop.webp" alt="One session: status, cost, chat and the side panel"></a><br><sub>One session: status, cost, chat and the side panel</sub></td><td width="50%" valign="top"><a href="site/assets/img/04-sessions-4-diffs-lg.webp"><img src="site/assets/img/04-sessions-4-diffs.webp" alt="Diffs: every file changed, changes outside the plan flagged"></a><br><sub>Diffs: every file changed, changes outside the plan flagged</sub></td></tr></table>
+<table><tr><td width="50%" valign="top"><a href="docs/screenshots/readme/session.webp"><img src="docs/screenshots/readme/session.webp" alt="One session: the chat, its cost and what it touched"></a><br><sub>One session: the chat, its cost and what it touched</sub></td><td width="50%" valign="top"><a href="docs/screenshots/readme/steps.webp"><img src="docs/screenshots/readme/steps.webp" alt="Every step, with the error it hit and recovered from"></a><br><sub>Every step, with the error it hit and recovered from</sub></td></tr></table>
 
-### Learning — [episode 5](https://atretyak1985.github.io/swarmery/features/learning/)
+### Plans — [episode 1](https://atretyak1985.github.io/swarmery/features/planning/)
 
-A run that lands far from its forecast becomes a lesson candidate with the evidence attached; nothing becomes active without your accept, and active lessons are re-measured and retired when they stop earning their place. A local classifier watches until its answers match yours, and forecast honesty shows who over-promises.
+Describe what you want. A planner asks questions one at a time and writes a plan: phases, what each depends on, and how to tell it is done. The plan lives in your repository as plain Markdown.
 
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/05-learning-1-lessons-lg.webp"><img src="site/assets/img/05-learning-1-lessons.webp" alt="Lesson candidates with cause and evidence, and a retirement proposal"></a><br><sub>Lesson candidates with cause and evidence, and a retirement proposal</sub></td><td width="50%" valign="top"><a href="site/assets/img/05-learning-2-classifier-lg.webp"><img src="site/assets/img/05-learning-2-classifier.webp" alt="The local classifier and how often it matches you"></a><br><sub>The local classifier and how often it matches you</sub></td></tr></table>
+<table><tr><td width="50%" valign="top"><a href="docs/screenshots/readme/plan.webp"><img src="docs/screenshots/readme/plan.webp" alt="A plan: what has landed, what can run and what waits"></a><br><sub>A plan: what has landed, what can run and what waits</sub></td><td width="50%" valign="top"><a href="docs/screenshots/readme/phase.webp"><img src="docs/screenshots/readme/phase.webp" alt="One phase and its acceptance criteria"></a><br><sub>One phase and its acceptance criteria</sub></td></tr></table>
 
-### Knowledge — [episode 6](https://atretyak1985.github.io/swarmery/features/knowledge/)
+### Health — [episode 3](https://atretyak1985.github.io/swarmery/features/health/)
 
-What one project knows about itself: its instructions, auto-memory and Serena notes in one editor with a conflict guard and a stale-fact lint, and the architecture map embedded with a staleness badge and a one-click rebuild — plus the Serena and Graphify dashboards when their packs are enabled.
+Where the money and tokens went, by project, model or agent, and what slowed the agents down: refused tools, repeated errors, time spent waiting for you.
 
-<table><tr><td width="50%" valign="top"><a href="site/assets/img/06-knowledge-1-memory-preview-lg.webp"><img src="site/assets/img/06-knowledge-1-memory-preview.webp" alt="Memory: project instructions, auto-memory and Serena notes in one editor"></a><br><sub>Memory: project instructions, auto-memory and Serena notes in one editor</sub></td><td width="50%" valign="top"><a href="site/assets/img/06-knowledge-2-arch-flow-lg.webp"><img src="site/assets/img/06-knowledge-2-arch-flow.webp" alt="Architecture map with a flow traced step by step"></a><br><sub>Architecture map with a flow traced step by step</sub></td></tr></table>
+<a href="docs/screenshots/readme/health.webp"><img src="docs/screenshots/readme/health.webp" width="900" alt="Two weeks of spending in one sentence, with the project that drove it"></a>
+
+### Learning and Knowledge — [episodes 5](https://atretyak1985.github.io/swarmery/features/learning/) and [6](https://atretyak1985.github.io/swarmery/features/knowledge/)
+
+**Learning** collects lessons from runs that missed their forecast, with the evidence. **Knowledge** keeps what a project knows about itself in one editor: its instructions, memory notes and an architecture map.
 
 ## Why
 
@@ -169,7 +168,7 @@ moves them into each project.
 swarmery hooks install       # installs the PreToolUse / Stop hook shim
 ```
 
-Now every permission request and `AskUserQuestion` appears in the dashboard's **Inbox** with the
+Now every permission request and `AskUserQuestion` appears in the dashboard under **Needs you** with the
 full context, wherever you are. The shim is **fail-open**: if the daemon is down it exits
 silently and Claude Code prompts you in the terminal as usual.
 
