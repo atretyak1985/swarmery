@@ -16,14 +16,18 @@ import (
 )
 
 // DefaultModel pins judge runs that carry no override (SWARMERY_TRIAGE_MODEL
-// wins when set). Same value as routines.DefaultModel; full ID, not an alias:
-// aliases re-resolve over time.
-const DefaultModel = "claude-sonnet-5"
+// wins when set). Haiku, measured on 60 stored prompts: at medium effort it
+// matched the operator's own labels on 72% of 71 parts, Sonnet 5 at low on 75%,
+// for a thirtieth of the cost. It answers "skip" on about a tenth of the parts,
+// and those stay for the operator. Full ID, not an alias: aliases re-resolve
+// over time.
+const DefaultModel = "claude-haiku-5-5"
 
 // DefaultEffort pins how hard the triage judge thinks: it picks one allowed
 // value per part from evidence the prompt already carries — bounded,
-// per-item classification, run over many items, so depth multiplies.
-const DefaultEffort = "low"
+// per-item classification. Medium rather than low: on DefaultModel it agrees
+// with the operator more often and costs about the same.
+const DefaultEffort = "medium"
 
 // effortEnv is this spawn site's --effort knob; internal/claudeflags owns the
 // resolution, the validation and the "off" escape hatch.

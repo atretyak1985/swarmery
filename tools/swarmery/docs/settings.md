@@ -63,15 +63,15 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | — | live | yes | Cross-site --effort override consulted when a spawn site's own effort knob is unset; unset uses each engine's default and off omits the flag. |
 | `SWARMERY_EXTRACT_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to the runs that turn one session into suggested Triage cards; off omits the flag. |
 | `SWARMERY_HANDOFF_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `low` | live | yes | Reasoning effort passed as --effort to handoff brief runs; off omits the flag. |
-| `SWARMERY_HANDOFF_MODEL` | daemon | string | `claude-sonnet-5` | restart | yes | Model pinned for handoff brief generation. |
+| `SWARMERY_HANDOFF_MODEL` | daemon | string | `claude-haiku-5-5` | restart | yes | Model pinned for handoff brief generation. |
 | `SWARMERY_IMPROVE_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Reasoning effort passed as --effort to the retro improvement loop's agent-rewriter runs; off omits the flag. |
-| `SWARMERY_LESSON_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `low` | live | yes | Reasoning effort passed as --effort to lesson-generation runs; off omits the flag. |
-| `SWARMERY_LESSON_MODEL` | daemon | string | `claude-sonnet-5` | restart | yes | Model passed as --model to lesson-generation runs. |
+| `SWARMERY_LESSON_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to lesson-generation runs; off omits the flag. |
+| `SWARMERY_LESSON_MODEL` | daemon | string | `claude-haiku-5-5` | restart | yes | Model passed as --model to lesson-generation runs. |
 | `SWARMERY_LESSON_MODEL_SHARE` | daemon | float | `0.6` | restart | yes | Share of a side's runs (in (0.5, 1]) one model must reach to be that side's dominant model for the lesson-verification model_switch confounder. |
 | `SWARMERY_PHASERUN_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Fallback reasoning effort passed as --effort to phase runs whose request and phase doc name none; off omits the flag. |
 | `SWARMERY_PHASERUN_MODEL` | daemon | string | `claude-opus-5-5` | live | yes | Fallback model passed verbatim as --model to phase runs whose request, phase doc and router name none. |
 | `SWARMERY_PLAIN_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `low` | live | yes | Reasoning effort passed as --effort to the runs that retell plan docs in plain words; off omits the flag. |
-| `SWARMERY_PLAIN_MODEL` | daemon | string | `claude-sonnet-5` | live | yes | Model passed as --model to the runs that retell plan docs in plain words. |
+| `SWARMERY_PLAIN_MODEL` | daemon | string | `claude-haiku-5-5` | live | yes | Model passed as --model to the runs that retell plan docs in plain words. |
 | `SWARMERY_PLANNING_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Fallback reasoning effort passed as --effort to planner runs whose request names none; off omits the flag. |
 | `SWARMERY_PLANRUN_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Reasoning effort passed as --effort to plan runs; off omits the flag. |
 | `SWARMERY_PLANRUN_MODEL` | daemon | string | `claude-opus-5-5` | live | yes | Model passed verbatim as --model to plan runs. |
@@ -90,8 +90,8 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_ROUTINES_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort for routine ai-prompt steps that name no depth of their own. |
 | `SWARMERY_TRAJJUDGE_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `low` | live | yes | Reasoning effort passed as --effort to trajectory-judge runs; off omits the flag. |
 | `SWARMERY_TRAJJUDGE_MODEL` | daemon | string | `claude-sonnet-5` | restart | no | Model the advisory trajectory judge runs with. |
-| `SWARMERY_TRIAGE_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `low` | live | yes | Reasoning effort passed as --effort to triage judge runs; off omits the flag. |
-| `SWARMERY_TRIAGE_MODEL` | daemon | string | `claude-sonnet-5` | live | yes | Model the triage judge runs with. |
+| `SWARMERY_TRIAGE_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to triage judge runs; off omits the flag. |
+| `SWARMERY_TRIAGE_MODEL` | daemon | string | `claude-haiku-5-5` | live | yes | Model the triage judge runs with. |
 | `SWARMERY_VERIFY_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to verifier runs; off omits the flag. |
 
 ### Permissions

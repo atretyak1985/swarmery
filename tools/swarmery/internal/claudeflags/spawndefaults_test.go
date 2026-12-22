@@ -11,6 +11,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/improve"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plainsum"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/probe"
@@ -114,8 +115,8 @@ func TestPinnedDefaultsAreTheAgreedValues(t *testing.T) {
 		{"proposal-probe judge", probe.DefaultJudgeEffort, "low"},
 		{"handoff", handoff.DefaultEffort, "low"},
 		{"trajjudge", trajjudge.DefaultEffort, "low"},
-		{"lessons", lessons.DefaultEffort, "low"},
-		{"triage", triage.DefaultEffort, "low"},
+		{"lessons", lessons.DefaultEffort, "medium"},
+		{"triage", triage.DefaultEffort, "medium"},
 		{"extract", extract.DefaultEffort, "medium"},
 		{"dispatch", dispatch.DefaultEffort, "medium"},
 		{"verify", verify.DefaultEffort, "medium"},
@@ -131,6 +132,24 @@ func TestPinnedDefaultsAreTheAgreedValues(t *testing.T) {
 		if tc.got != tc.want {
 			t.Errorf("%s default effort = %q, want %q — if this retune is deliberate, change the want and say why in the commit",
 				tc.site, tc.got, tc.want)
+		}
+	}
+}
+
+// TestPinnedTextCallModels pins the model of the calls that only return text.
+// Each value was chosen by comparing answers on stored prompts, so a change needs
+// a new comparison: trajjudge stays on Sonnet because Haiku's scores did not
+// follow it.
+func TestPinnedTextCallModels(t *testing.T) {
+	for _, tc := range []struct{ site, got, want string }{
+		{"triage", triage.DefaultModel, "claude-haiku-5-5"},
+		{"lessons", lessons.DefaultModel, "claude-haiku-5-5"},
+		{"handoff", handoff.DefaultModel, "claude-haiku-5-5"},
+		{"plainsum", plainsum.DefaultModel, "claude-haiku-5-5"},
+		{"trajjudge", trajjudge.DefaultModel, "claude-sonnet-5"},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("%s default model = %q, want %q", tc.site, tc.got, tc.want)
 		}
 	}
 }
