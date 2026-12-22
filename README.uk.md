@@ -18,7 +18,7 @@ Swarmery — це застосунок і дашборд для Claude Code. В�
 
 <img src="docs/screenshots/readme/today.webp" width="900" alt="Сторінка Today: що чекає на вас, що працює зараз і скільки коштували останні сім днів">
 
-<sub>На скриншотах вигадані проєкти. Краще подивитися? <a href="https://atretyak1985.github.io/swarmery/uk/videos/">75-секундний тур і шість епізодів</a> є на сайті; вони показують попередній вигляд дашборду.</sub>
+<sub>На скриншотах вигадані проєкти. Краще подивитися? <a href="https://atretyak1985.github.io/swarmery/uk/videos/">Хвилинний тур і шість епізодів</a> є на сайті.</sub>
 
 </div>
 
@@ -69,7 +69,7 @@ curl -fsSL "$url" -o install.sh && less install.sh && bash install.sh
 
 Тур місце за місцем — у [docs/TOUR.md](docs/TOUR.md).
 
-### Needs you — [епізод 2](https://atretyak1985.github.io/swarmery/uk/features/inbox/)
+### Needs you — [епізод 2](https://atretyak1985.github.io/swarmery/uk/features/needs-you/)
 
 Усе, що чекає на ваше рішення, в одному списку. Дайте відповідь агентові, вибравши варіант, або дозвольте команду один раз чи для всього проєкту. Можна працювати з клавіатури.
 

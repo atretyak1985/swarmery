@@ -25,7 +25,7 @@
   function themeMedia(theme) {
     var light = theme === 'light';
     document.querySelectorAll('video, img, source, a[download], [data-play], [data-zoom], [data-clip]').forEach(function (el) {
-      var changed = false;
+      var changed = false, playing = el.tagName === 'VIDEO' && !el.paused;  /* a new src pauses the clip */
       MEDIA_ATTRS.forEach(function (a) {
         var v = el.getAttribute(a);
         if (!v || !/assets\/(clips|posters|img)\/|video\/([a-z]{2}\/)?(light\/)?swarmery-/.test(v)) return;
@@ -33,7 +33,7 @@
         if (n !== v) { el.setAttribute(a, n); changed = true; }
       });
       if (changed && el.tagName === 'SOURCE' && el.parentNode && el.parentNode.load) el.parentNode.load();
-      if (changed && el.tagName === 'VIDEO' && !el.paused) { var p = el.play(); if (p && p.catch) p.catch(function () {}); }
+      if (changed && playing) { var p = el.play(); if (p && p.catch) p.catch(function () {}); }
     });
   }
   if (root.getAttribute('data-theme') === 'light') themeMedia('light');

@@ -18,7 +18,7 @@ it out phase by phase, each in its own git worktree, and you see what it cost. Y
 
 <img src="docs/screenshots/readme/today.webp" width="900" alt="The Today page: what waits on you, what runs now and what the last seven days cost">
 
-<sub>Screenshots use fictional projects. Prefer to watch? The <a href="https://atretyak1985.github.io/swarmery/videos/">75-second tour and six episodes</a> are on the website; they show an earlier look of the dashboard.</sub>
+<sub>Screenshots use fictional projects. Prefer to watch? The <a href="https://atretyak1985.github.io/swarmery/videos/">one-minute tour and six episodes</a> are on the website.</sub>
 
 </div>
 
@@ -69,7 +69,7 @@ Then [set up a project](#set-up-a-project): one command writes its `.claude/` co
 
 A place-by-place tour is in [docs/TOUR.md](docs/TOUR.md).
 
-### Needs you — [episode 2](https://atretyak1985.github.io/swarmery/features/inbox/)
+### Needs you — [episode 2](https://atretyak1985.github.io/swarmery/features/needs-you/)
 
 Everything that waits for your decision, in one list. Answer an agent's question by picking an option, or allow a command once or for the whole project. Works from the keyboard.
 
