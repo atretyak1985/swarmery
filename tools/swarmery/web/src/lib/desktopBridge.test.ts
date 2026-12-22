@@ -10,11 +10,13 @@ import {
   desktopCloseNotification,
   desktopDashboardLocked,
   desktopNotify,
+  desktopOverlayTitlebar,
   desktopSetLocale,
   isAppRoute,
   isDesktop,
   NAVIGATE_EVENT,
   onDesktopNavigate,
+  TITLEBAR_CLASS,
 } from './desktopBridge';
 
 type Listener = (e: { payload: unknown }) => void;
@@ -114,6 +116,30 @@ describe('inside the app', () => {
     await Promise.resolve();
     stop();
     expect(shell.unlisten).toHaveBeenCalled();
+  });
+});
+
+describe('title bar', () => {
+  const root = document.documentElement;
+  afterEach(() => root.classList.remove(TITLEBAR_CLASS));
+
+  it('keeps the layout in a browser', async () => {
+    await desktopOverlayTitlebar();
+    expect(root.classList.contains(TITLEBAR_CLASS)).toBe(false);
+  });
+
+  it('makes room for the window buttons only when the shell overlaid the bar', async () => {
+    const { invoke } = installShell();
+    invoke.mockResolvedValueOnce(false as never);
+    await desktopOverlayTitlebar();
+    expect(root.classList.contains(TITLEBAR_CLASS)).toBe(false);
+    invoke.mockRejectedValueOnce(new Error('command overlay_titlebar not found'));
+    await desktopOverlayTitlebar();
+    expect(root.classList.contains(TITLEBAR_CLASS)).toBe(false);
+    invoke.mockResolvedValueOnce(true as never);
+    await desktopOverlayTitlebar();
+    expect(invoke).toHaveBeenLastCalledWith('overlay_titlebar');
+    expect(root.classList.contains(TITLEBAR_CLASS)).toBe(true);
   });
 });
 

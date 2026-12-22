@@ -2,6 +2,7 @@
 @media (prefers-color-scheme: light) { :root { --bg:#f6f5fb; --card:#fff; --ink:#1b172e; --dim:#5d5878; } }
 * { box-sizing: border-box; }
 body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+.titlebar { position:fixed; inset:0 0 auto; height:32px; }
 main { width:min(640px, 92vw); background:var(--card); border-radius:14px; padding:32px; box-shadow:0 10px 40px rgba(0,0,0,.25); }
 h1 { font-size:20px; margin:0 0 12px; }
 p { color:var(--dim); margin:0 0 16px; }

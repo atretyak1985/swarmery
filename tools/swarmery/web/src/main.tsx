@@ -36,7 +36,7 @@ import {
   watchSessionStorage,
   watchUnlockFragment,
 } from './lib/dashboardSession';
-import { desktopSetLocale } from './lib/desktopBridge';
+import { desktopOverlayTitlebar, desktopSetLocale } from './lib/desktopBridge';
 import './index.css';
 
 // An unlock ticket in the fragment (`swarmery open`, the notch menu) is read
@@ -55,6 +55,8 @@ watchSessionStorage();
 // Inside the desktop app, its tray menu and own screens speak the dashboard's
 // language from the first render on (plan 097-desktop-app, FR-19).
 desktopSetLocale(readLocale());
+// On macOS the shell's background then runs up to the window's top edge.
+void desktopOverlayTitlebar();
 
 // Fleet pages are lazy: only the shell (App) and Today are in the entry chunk,
 // so first load stays inside the budget. Each route element is wrapped in a
@@ -141,6 +143,9 @@ function RootProviders(): JSX.Element {
         {/* One themed tooltip layer for the whole app — every `data-tip=` in
             any route draws through this node (see components/Tooltip.tsx). */}
         <TooltipLayer />
+        {/* Desktop app on macOS: the strip under the window buttons that moves
+            the window (index.css shows it only there). */}
+        <div className="titlebar-strip" data-tauri-drag-region="" aria-hidden="true" />
       </PageSearchProvider>
     </ScopeProvider>
   );
