@@ -207,7 +207,7 @@ flowchart LR
     AGENT --> VER[Verify]
     VER --> DB
     DB --> ADV[Health advisor]
-    ADV -->|agent-rewrite proposal| REVIEW["you review the diff"]
+    ADV -->|recommendation with evidence| REVIEW["you review the change"]
     REVIEW --> PLUGINS["plugins/** → /plugin update"]
     PLUGINS --> CC
 ```

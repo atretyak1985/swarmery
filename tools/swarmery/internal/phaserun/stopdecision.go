@@ -164,21 +164,16 @@ type runEnd struct {
 	// State is the run_state the run was stamped with ("" when it never settled).
 	State string
 	// Detail is the reason it was stamped with (epic_phases.run_error): the
-	// sentinel's reason, a safeguard refusal (runcore.RefusalDetail) or D1's
-	// verdict.
+	// sentinel's reason, or a safeguard refusal (runcore.RefusalDetail).
 	Detail string
-	// Asked: D1 handed the run to the operator because it asked a question
-	// (decide.D1Outcome.Asked) — a `partial` run that still waits on an answer.
-	Asked bool
 	// StartPoint is the commit the run's worktree started from ("" unknown).
 	StartPoint string
 }
 
-// raisesStop reports whether the run ended waiting on the operator: blocked
-// (by its own sentinel, a refusal or D1), or partial with a question D1 read
-// as one.
+// raisesStop reports whether the run ended waiting on the operator: blocked, by
+// its own sentinel or a refusal.
 func (e runEnd) raisesStop() bool {
-	return e.State == "blocked" || (e.State == "partial" && e.Asked)
+	return e.State == "blocked"
 }
 
 // stopStage turns a stopped run into its decision. Called from runAndHandle's
@@ -187,9 +182,8 @@ func (e runEnd) raisesStop() bool {
 // row the guard check may just have raised, keeping the guard result beside it.
 //
 // Every stop is a decision (SC-4): the run's `kind: stop` block when it wrote a
-// readable one; otherwise — a bare `PHASE BLOCKED:` line, a safeguard refusal, a
-// D1 blocked verdict, a block that does not parse, or a `partial` run D1 read as
-// asking the operator a question — a stop synthesizeStop builds, with the
+// readable one; otherwise — a bare `PHASE BLOCKED:` line, a safeguard refusal,
+// a block that does not parse — a stop synthesizeStop builds, with the
 // daemon's own answers only. Nothing happens for a run that ended any other way.
 // A panic is logged and swallowed: the review, the verifier and the worktree
 // removal after it still run.
@@ -249,8 +243,7 @@ const (
 //
 // Its reason is, in order: the sentinel's reason (the `PHASE BLOCKED:` line's
 // first line); for a refused run, that the model refused, with the refusal's
-// detail; else the start of the run's last message — the question it asked, or
-// what it said before D1 read it as blocked; else the stamped reason; else a
+// detail; else the start of the run's last message; else the stamped reason; else a
 // sentence naming the state. Every reason is one line of at most maxSynthReason
 // runes: it becomes the decision's question, the doc's D-n line and the next
 // run's prompt.

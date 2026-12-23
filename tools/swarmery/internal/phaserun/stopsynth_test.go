@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/decide"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mdfence"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
@@ -183,43 +182,5 @@ func TestUnstructuredStopOnUnreadableBlock(t *testing.T) {
 	if !reflect.DeepEqual(st.Flags, []string{mdfence.LintStopUnstructured}) || !reflect.DeepEqual(d.OptionIDs,
 		[]string{mdfence.StopOptionHandOver, mdfence.StopOptionSplitOff}) {
 		t.Errorf("stop flags %q options %q", st.Flags, d.OptionIDs)
-	}
-}
-
-// A partial run D1 read as asking the operator a question raises the stop (the
-// run stays partial); one D1 was merely unsure about raises nothing.
-func TestUnstructuredStopOnAskedPartial(t *testing.T) {
-	for _, c := range []struct {
-		name  string
-		a     decide.Answer
-		raise bool
-	}{
-		{"question", decide.Answer{Value: decide.D1Question, Confidence: 0.95, Calibrated: true}, true},
-		{"unsure", decide.Answer{Value: decide.D1Report, Confidence: 0.4, Calibrated: true}, false},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			db, p1, _ := runWithD1(t, d1Engine(decide.ModeActive, c.a, nil))
-			if state, _, _, runErr := phaseRow(t, db, p1); state != "partial" {
-				t.Fatalf("run_state = %q (%q), want partial (premise)", state, runErr.String)
-			}
-			var taskID int64
-			if err := db.QueryRow(`SELECT workspace_task_id FROM epic_phases WHERE id=?`, p1).Scan(&taskID); err != nil {
-				t.Fatal(err)
-			}
-			if !c.raise {
-				if ds, _ := store.ListTaskDecisions(db, taskID); len(ds) != 0 {
-					t.Fatalf("decisions = %+v, want none for an unsure classifier", ds)
-				}
-				return
-			}
-			d, st := onlyStopDecision(t, db, taskID, p1)
-			if d.Question != "I finished the first criterion. Should I continue with the second?" {
-				t.Errorf("question = %q, want the run's question", d.Question)
-			}
-			if !reflect.DeepEqual(st.Criteria, []string{"b"}) ||
-				!reflect.DeepEqual(d.OptionIDs, []string{mdfence.StopOptionHandOver, mdfence.StopOptionSplitOff}) {
-				t.Errorf("stop criteria %q options %q", st.Criteria, d.OptionIDs)
-			}
-		})
 	}
 }

@@ -17,10 +17,10 @@ The daemon loses the shadow classifier, the nightly triage, the Improve proposal
 
 ## Acceptance criteria
 
-- [ ] **SC-1** — Phases, plan runs, the board, routines, the Inbox, lessons and recommendations behave as before: the whole Go and web suites pass, and a phase that stops, asks, continues or finishes takes the same path as before the removal.
-- [ ] **SC-2** — The non-test Go code of `tools/swarmery` is at least 14,000 lines smaller than at `debb5b9`.
-- [ ] **SC-3** — The daemon starts no model call for triage, classification, Improve proposals, trial runs or retro analysis.
-- [ ] **SC-4** — A daemon whose service still sets a variable of a removed function, or passes a removed flag, starts normally and logs one line that names it.
-- [ ] **SC-5** — No removed page, button or command is reachable from the dashboard, and no page calls a removed route.
-- [ ] **SC-6** — Tables that hold rows of removed functions stay in the database unchanged, so a revert restores the function with its history.
-- [ ] **SC-7** — The daemon counts dashboard page openings by route pattern and day, in the local database only, with no identifiers, query strings or content.
+- [x] **SC-1** — Phases, plan runs, the board, routines, the Inbox, lessons and recommendations behave as before: the whole Go and web suites pass, and a phase that stops, asks, continues or finishes takes the same path as before the removal.
+- [x] **SC-2** — The non-test Go code of `tools/swarmery` is at least 14,000 lines smaller than at `debb5b9`.
+- [x] **SC-3** — The daemon starts no model call for triage, classification, Improve proposals, trial runs or retro analysis.
+- [x] **SC-4** — A daemon whose service still sets a variable of a removed function, or passes a removed flag, starts normally and logs one line that names it.
+- [x] **SC-5** — No removed page, button or command is reachable from the dashboard, and no page calls a removed route.
+- [x] **SC-6** — Tables that hold rows of removed functions stay in the database unchanged, so a revert restores the function with its history.
+- [x] **SC-7** — The daemon counts dashboard page openings by route pattern and day, in the local database only, with no identifiers, query strings or content.

@@ -39,8 +39,10 @@ func TestWithDefaultsEvents(t *testing.T) {
 		events []string
 		want   []string
 	}{
-		{"nil → default", nil, []string{EventApprovalRequested, EventRunNeedsOperator}},
-		{"whitespace-only → default", []string{" ", "\t", ""}, []string{EventApprovalRequested, EventRunNeedsOperator}},
+		{"nil → default", nil, []string{EventApprovalRequested}},
+		{"whitespace-only → default", []string{" ", "\t", ""}, []string{EventApprovalRequested}},
+		{"a retired event is dropped", []string{"run_needs_operator", "session_error"}, []string{EventSessionError}},
+		{"only a retired event → default", []string{"run_needs_operator"}, []string{EventApprovalRequested}},
 		{"entries trimmed, empties dropped",
 			[]string{" session_error ", "", "approval_expired"},
 			[]string{EventSessionError, EventApprovalExpired}},
@@ -62,7 +64,7 @@ func TestEventsSetting(t *testing.T) {
 			return ""
 		}
 	}
-	if got, want := EventsSetting(env("")), "approval_requested,run_needs_operator"; got != want {
+	if got, want := EventsSetting(env("")), "approval_requested"; got != want {
 		t.Errorf("unset env: EventsSetting = %q, want exactly %q", got, want)
 	}
 	if got, want := EventsSetting(env("session_error")), "session_error"; got != want {
@@ -73,7 +75,7 @@ func TestEventsSetting(t *testing.T) {
 	if err := cfg.validate(); err != nil {
 		t.Fatalf("default events do not validate: %v", err)
 	}
-	if strings.Join(cfg.Events, ",") != "approval_requested,run_needs_operator" {
+	if strings.Join(cfg.Events, ",") != "approval_requested" {
 		t.Errorf("default Config.Events = %v", cfg.Events)
 	}
 }

@@ -1087,14 +1087,6 @@ func r9FatSessions(db *sql.DB, win window) ([]finding, error) {
 		return nil, err
 	}
 	rows.Close()
-	// D2 labels (phase 9), only when the classifier has labelled the session.
-	// Read AFTER the result set is closed: the store runs on one connection, and
-	// a query issued while rows are open would wait on itself forever.
-	for i := range out {
-		if lb := sessionLabels(db, out[i].target); lb != nil {
-			out[i].evidence["labels"] = lb
-		}
-	}
 	if total > len(out) {
 		log.Printf("advisor R9: %d fat sessions in-window, surfacing the %d most expensive (%d not shown)",
 			total, len(out), total-len(out))

@@ -20,6 +20,9 @@ Two things ship from this repository on separate clocks:
 
 ### Added
 
+- **A count of opened pages.** The daemon counts how often each dashboard page is
+  opened, per day, in the local database only: a route pattern and a number, no
+  project, address or content. `GET /api/page-views?days=30` returns the counts.
 - **Update buttons in the desktop app.** Settings → Updates and the tray menu
   show a newer app or daemon release and install it after a confirmation: the
   app checks the update's signature and restarts, the daemon goes through the
@@ -76,8 +79,8 @@ Two things ship from this repository on separate clocks:
 - **Board tasks and routines run on Sonnet 5.6.** It costs the same per token as
   Sonnet 5 and half as much for cached text. Choosing `sonnet` for a plan or a
   phase now means 5.6 too; a phase doc that names `claude-sonnet-5` keeps it.
-  Haiku calls (the account check, the optional classifier and reply extractor,
-  the router's smallest tier) moved to Haiku 5.5. Phases, plans and
+  Haiku calls (the account check, the reply extractor, the router's
+  smallest tier) moved to Haiku 5.5. Phases, plans and
   verification stay on Opus 5.5.
 - **Reviewers and the test-writer know their time limit.** Their prompts now name
   the minutes they have, so a review that runs out of time reports what it covered
@@ -121,6 +124,12 @@ Two things ship from this repository on separate clocks:
 
 ### Removed
 
+- **The local classifier.** All its questions only ever watched: 18,353 answers in
+  two months changed nothing. Gone with it: `internal/decide`, `swarmery decide
+  eval`, `GET /api/decisions/labels/{uuid}`, the label chips on a session, the
+  Advisor hints built on them, every `SWARMERY_DECIDE_*` setting and the
+  `run_needs_operator` notification, which only it could send (a saved event list
+  that names it still works). Runs end exactly as before, and the stored rows stay.
 - **Improve, its trial runs and the whole-system analysis.** Nothing new had come
   out of them since October 7 and no trial run was ever started. Gone with them:
   the **Improve** buttons, agent-change proposals in Needs you and on Health →

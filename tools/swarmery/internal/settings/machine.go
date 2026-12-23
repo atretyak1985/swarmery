@@ -35,24 +35,6 @@ var machine = []Spec{
 	{Env: "SWARMERY_CPU_CAP", Kind: KindChild, Group: GroupResources, Type: TypeInt, Default: "", Reload: ReloadLive, Description: "CPU count the cpu-cap.cjs preload caps os.cpus() and os.availableParallelism() to inside a session, set to the test-worker budget + 1."},
 	// read per call: internal/usage/store.go:72 (storeBaseDir, called on every credential store access at store.go:93); AD-3 list, not editable
 	{Env: "SWARMERY_CREDENTIALS_DIR", Kind: KindDaemon, Group: GroupPaths, Type: TypeString, Default: "~/.swarmery/credentials", Reload: ReloadLive, Description: "Base directory of the usage credential store."},
-	// read once at startup: internal/decide/decide.go:562 (ConfigFromEnv builds SWARMERY_DECIDE_<D1|D2|D3> and _THRESHOLD keys; called at cmd/swarmery/main.go:2962)
-	{Env: "SWARMERY_DECIDE_", Kind: KindFamily, Group: GroupLearning, Type: TypeString, Default: "", Reload: ReloadRestart, Description: "Per-family local-classifier knobs: SWARMERY_DECIDE_D1/D2/D3 set the mode (off, shadow or active; default shadow) and SWARMERY_DECIDE_D1/D2/D3_THRESHOLD the active-mode confidence floor in (0,1]."},
-	// read once at startup: internal/decide/decide.go:554 (ConfigFromEnv, called at cmd/swarmery/main.go:2962 after the store opens)
-	{Env: "SWARMERY_DECIDE_CLAUDE", Kind: KindDaemon, Group: GroupLearning, Type: TypeBool, Default: "off", Reload: ReloadRestart, Editable: true, Description: "Turns on the headless claude backend of the decision classifier, used only for questions that allow evidence to leave the machine."},
-	// read once at startup: internal/decide/decide.go:531 (ConfigFromEnv, called at cmd/swarmery/main.go:2962 after the store opens)
-	{Env: "SWARMERY_DECIDE_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "local-model", Reload: ReloadRestart, Editable: true, Description: "Model name sent to the local OpenAI-compatible decision server."},
-	// read once at startup: internal/decide/decide.go:579 (ConfigFromEnv, called at cmd/swarmery/main.go:2962 after the store opens)
-	{Env: "SWARMERY_DECIDE_R5", Kind: KindDaemon, Group: GroupLearning, Type: TypeBool, Default: "off", Reload: ReloadRestart, Editable: true, Description: "Switches on D2 rule R5, which labels a phase or plan run as task type feature."},
-	// read once at startup: internal/decide/decide.go:540 (ConfigFromEnv, called at cmd/swarmery/main.go:2962 after the store opens)
-	{Env: "SWARMERY_DECIDE_SCHEMA", Kind: KindDaemon, Group: GroupLearning, Type: TypeBool, Default: "on", Reload: ReloadRestart, Editable: true, Description: "Sends response_format with local decision requests; off drops it for servers that mishandle a json_schema enum."},
-	// read once at startup: internal/decide/decide.go:587 (ConfigFromEnv, called at cmd/swarmery/main.go:2962 after the store opens)
-	{Env: "SWARMERY_DECIDE_THRESHOLDS", Kind: KindDaemon, Group: GroupLearning, Type: TypeList, Default: "", Reload: ReloadRestart, Editable: true, Description: "Comma-separated per-question confidence floors (e.g. d2.outcome=0.95,d2.task_type=0.8), each winning over its family's floor."},
-	// read once at startup: internal/decide/decide.go:547 (ConfigFromEnv, called at cmd/swarmery/main.go:2962 after the store opens)
-	{Env: "SWARMERY_DECIDE_TIMEOUT", Kind: KindDaemon, Group: GroupLearning, Type: TypeDuration, Default: "5s", Reload: ReloadRestart, Editable: true, Description: "Bound on one local decision-model call, a duration in (0, 5m]."},
-	// read once at startup: internal/decide/decide.go:530 (ConfigFromEnv, called at cmd/swarmery/main.go:2962 after the store opens); AD-3 list, not editable
-	{Env: "SWARMERY_DECIDE_URL", Kind: KindDaemon, Group: GroupLearning, Type: TypeString, Default: "", Reload: ReloadRestart, Description: "URL of the local OpenAI-compatible model server for the decision classifier; unset leaves the engine inert."},
-	// read once at startup: internal/decide/decide.go:532 (ConfigFromEnv, called at cmd/swarmery/main.go:2962 after the store opens)
-	{Env: "SWARMERY_DECIDE_USER_SUFFIX", Kind: KindDaemon, Group: GroupLearning, Type: TypeString, Default: "", Reload: ReloadRestart, Editable: true, Description: "Text appended to every local decision question, e.g. a model's /no_think soft switch."},
 	// read once at startup: internal/dispatch/config.go:87 (dispatchEnabled via dispatch.ConfigFromEnv at cmd/swarmery/main.go:2606; read once at construction)
 	{Env: "SWARMERY_DISPATCH", Kind: KindDaemon, Group: GroupRuns, Type: TypeBool, Default: "on", Reload: ReloadRestart, Editable: true, Description: "Master kill switch of the task dispatcher; 0, false or off disables all admission."},
 	// read per spawn: internal/dispatch/runner.go:208 (runEffort → claudeflags.Effort for every dispatched run)
@@ -128,7 +110,7 @@ var machine = []Spec{
 	// read once at startup: cmd/swarmery/main.go:1986 (pinSessionNode, cmd/swarmery/nodepin.go:20); env-only: read before the store opens
 	{Env: "SWARMERY_NODE_DIR", Kind: KindDaemon, Group: GroupPaths, Type: TypeString, Default: "", Reload: ReloadRestart, Description: "Directory whose `node` every daemon-spawned session gets first on its PATH; unset pins the first `node` on the daemon's widened PATH."},
 	// read once at startup as a flag default: cmd/swarmery/main.go:1886 (notify.EventsSetting, internal/notify/notify.go:66); env-only: read before the store opens
-	{Env: "SWARMERY_NOTIFY_EVENTS", Kind: KindDaemon, Group: GroupNotifications, Type: TypeList, Default: "approval_requested,run_needs_operator", Reload: ReloadRestart, Description: "Comma-separated notification events to send to the webhook; when set it replaces the default set rather than extending it."},
+	{Env: "SWARMERY_NOTIFY_EVENTS", Kind: KindDaemon, Group: GroupNotifications, Type: TypeList, Default: "approval_requested", Reload: ReloadRestart, Description: "Comma-separated notification events to send to the webhook; when set it replaces the default set rather than extending it."},
 	// read once at startup as a flag default: cmd/swarmery/main.go:1890 (--notify-telegram-chat); env-only: read before the store opens
 	{Env: "SWARMERY_NOTIFY_TELEGRAM_CHAT", Kind: KindDaemon, Group: GroupNotifications, Type: TypeString, Default: "", Reload: ReloadRestart, Secret: true, Description: "Telegram chat_id the notifications go to, required with the telegram notify template."},
 	// read once at startup as a flag default: cmd/swarmery/main.go:1888 (--notify-template via envOr); env-only: read before the store opens

@@ -2,7 +2,7 @@ package claudeacct
 
 // The ONE place that composes the environment a swarmery-launched `claude` runs
 // under. Every spawn site — the five runcore engines, routines, provision, the
-// System-project runners behind internal/systemspawn (decide, extract,
+// System-project runners behind internal/systemspawn (extract,
 // handoff, lessons, plainsum, trajjudge), the dashboard's resume
 // and terminal dock, and `swarmery account exec` — hands its base environment and
 // a Resolution (resolve.go) here and uses the result verbatim.

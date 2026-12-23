@@ -78,10 +78,8 @@ type Counts struct {
 // no parser change. It rides idx_events_type (type, ts): the lower bound is what
 // keeps the payload scan small, so callers always pass a recent since.
 //
-// A row counts when its RESULT is the refusal — claudeprobe.IsAutoModeNoVerdict
-// in SQL: after leading whitespace and an optional "Error: ", the result opens
-// with claudeprobe.AutoModeNoVerdictOpening (instr(...) = 1 is case-sensitive,
-// as HasPrefix is). A call whose input names the sentence, or whose output only
+// A row counts when its RESULT is the refusal: after leading whitespace and an optional "Error: ", the result opens
+// with claudeprobe.AutoModeNoVerdictOpening (instr(...) = 1 is case-sensitive). A call whose input names the sentence, or whose output only
 // quotes it, is not a refusal. A payload that is not JSON is skipped (CASE keeps
 // json_extract off it).
 func Count(db *sql.DB, since time.Time) (Counts, error) {

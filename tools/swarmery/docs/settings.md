@@ -17,15 +17,15 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (163)
+## Machine — `SWARMERY_*` (154)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 152 |
+| daemon | 144 |
 | child | 7 |
-| family | 3 |
+| family | 2 |
 | dev | 1 |
 
 ### Runs
@@ -59,7 +59,6 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 
 | Variable | Kind | Type | Default | Reload | Editable | Description |
 |---|---|---|---|---|---|---|
-| `SWARMERY_DECIDE_MODEL` | daemon | string | `local-model` | restart | yes | Model name sent to the local OpenAI-compatible decision server. |
 | `SWARMERY_DISPATCH_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to dispatched task runs; off omits the flag. |
 | `SWARMERY_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | — | live | yes | Cross-site --effort override consulted when a spawn site's own effort knob is unset; unset uses each engine's default and off omits the flag. |
 | `SWARMERY_EXTRACT_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to the runs that turn one session into suggested Triage cards; off omits the flag. |
@@ -136,14 +135,6 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 
 | Variable | Kind | Type | Default | Reload | Editable | Description |
 |---|---|---|---|---|---|---|
-| `SWARMERY_DECIDE_` | family | string | — | restart | no | Per-family local-classifier knobs: SWARMERY_DECIDE_D1/D2/D3 set the mode (off, shadow or active; default shadow) and SWARMERY_DECIDE_D1/D2/D3_THRESHOLD the active-mode confidence floor in (0,1]. |
-| `SWARMERY_DECIDE_CLAUDE` | daemon | bool | `off` | restart | yes | Turns on the headless claude backend of the decision classifier, used only for questions that allow evidence to leave the machine. |
-| `SWARMERY_DECIDE_R5` | daemon | bool | `off` | restart | yes | Switches on D2 rule R5, which labels a phase or plan run as task type feature. |
-| `SWARMERY_DECIDE_SCHEMA` | daemon | bool | `on` | restart | yes | Sends response_format with local decision requests; off drops it for servers that mishandle a json_schema enum. |
-| `SWARMERY_DECIDE_THRESHOLDS` | daemon | list | — | restart | yes | Comma-separated per-question confidence floors (e.g. d2.outcome=0.95,d2.task_type=0.8), each winning over its family's floor. |
-| `SWARMERY_DECIDE_TIMEOUT` | daemon | duration | `5s` | restart | yes | Bound on one local decision-model call, a duration in (0, 5m]. |
-| `SWARMERY_DECIDE_URL` | daemon | string | — | restart | no | URL of the local OpenAI-compatible model server for the decision classifier; unset leaves the engine inert. |
-| `SWARMERY_DECIDE_USER_SUFFIX` | daemon | string | — | restart | yes | Text appended to every local decision question, e.g. a model's /no_think soft switch. |
 | `SWARMERY_HANDOFF` | daemon | bool | `on` | restart | yes | Generates continuation briefs for sessions whose context crosses the handoff threshold; off disables it. |
 | `SWARMERY_LESSONS` | daemon | bool | `on` | restart | yes | Switches lesson-candidate generation from surprising runs and review findings; off (or 0/false/no) disables it. |
 | `SWARMERY_LESSON_AUTO_RETIRE_DAYS` | daemon | int | `14` | restart | yes | Days a lesson retirement proposal waits for the operator before the daemon retires the lesson itself; off or 0 disables auto-retirement. |
@@ -159,7 +150,7 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | Variable | Kind | Type | Default | Reload | Editable | Description |
 |---|---|---|---|---|---|---|
 | `SWARMERY_AUTOMODE_ALERT_MIN` | daemon | int | `3` | live | yes | Number of auto-mode classifier no-verdict refusals inside the 10-minute window that raises the outage alert (a whole number of at least 1). |
-| `SWARMERY_NOTIFY_EVENTS` | daemon | list | `approval_requested,run_needs_operator` | restart | no | Comma-separated notification events to send to the webhook; when set it replaces the default set rather than extending it. |
+| `SWARMERY_NOTIFY_EVENTS` | daemon | list | `approval_requested` | restart | no | Comma-separated notification events to send to the webhook; when set it replaces the default set rather than extending it. |
 | `SWARMERY_NOTIFY_TELEGRAM_CHAT` | daemon | string | secret | restart | no | Telegram chat_id the notifications go to, required with the telegram notify template. |
 | `SWARMERY_NOTIFY_TEMPLATE` | daemon | `generic` \| `ntfy` \| `telegram` | `generic` | restart | no | Webhook body template: generic (raw event JSON), ntfy (text body plus Title/Priority/Tags headers) or telegram (Bot API sendMessage JSON). |
 | `SWARMERY_NOTIFY_URL` | daemon | string | secret | restart | no | Webhook URL notifications are POSTed to (may embed a bot token, e.g. the Telegram Bot API URL); empty disables notifications. |

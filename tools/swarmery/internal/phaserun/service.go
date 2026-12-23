@@ -28,7 +28,6 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/decide"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
@@ -187,13 +186,6 @@ func (e *DepsUnmetError) Is(target error) bool { return target == ErrDepsUnmet }
 // plan_updated publisher) is keyed by the WORKSPACE task id so the Plans page
 // refetches on run edges.
 type Service struct {
-	// Decide is the local decision classifier (learning-loop phase 9, D1). It is
-	// consulted ONLY on the ambiguous branch of settle — a clean exit, criteria
-	// unticked, no blocked line, stop_reason end_turn — AFTER the rules ran, and
-	// only an ACTIVE answer changes anything. nil, no SWARMERY_DECIDE_URL, or
-	// shadow mode ⇒ settle behaves exactly as it did without it.
-	Decide *decide.Engine
-
 	DB  *sql.DB
 	Wt  runcore.WorktreeManager // shared worktree mechanics (runcore's seam)
 	Run Runner
@@ -1528,10 +1520,9 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 	// worth grading: a cancelled or crashed executor may have left the tree mid-edit,
 	// and a verdict on that measures the interruption, not the work.
 	endState := ""
-	// How the run settled, beyond its state: the stamped reason and whether D1
-	// read a `partial` run as asking the operator a question. The stop stage
-	// turns every run that ends waiting on the operator into a decision.
-	endDetail, endAsked := "", false
+	// The reason the run was stamped with. The stop stage turns every run that
+	// ends waiting on the operator into a decision.
+	endDetail := ""
 	// The executor ticks and writes its report in the LENT copy inside the
 	// worktree; returnDoc copies that back over the workspace document. It runs
 	// once, as early as the run's exit allows, because two readers downstream
@@ -1639,7 +1630,7 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// An agent-declared stop (a blocked run's `kind: stop` block) becomes its
 		// decision right after the guard check, so a protected-path stop and the
 		// guard's own finding on the same run share one open decision.
-		s.stopStage(phaseID, info, runEnd{State: endState, Detail: endDetail, Asked: endAsked, StartPoint: acq.StartPoint}, spec.SessionUUID, acq.Path, guard)
+		s.stopStage(phaseID, info, runEnd{State: endState, Detail: endDetail, StartPoint: acq.StartPoint}, spec.SessionUUID, acq.Path, guard)
 		// The deterministic test-first check BEFORE the two agent stages: a phase
 		// whose history is not test-first already has its answer from git, and
 		// grading it first would spend two sessions on a verdict the operator is
@@ -1799,8 +1790,8 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// reads the doc and the transcript, may resume the session, and hands back
 		// the state that is actually true: done, blocked, or partial.
 		log.Printf("phaserun: phase=%d uuid=%s exited 0 in %s, settling", phaseID, spec.SessionUUID, res.Duration)
-		state, detail, asked := s.settle(ctx, phaseID, info, spec, budget, returnDocNow)
-		endState, endDetail, endAsked = state, detail, asked
+		state, detail := s.settle(ctx, phaseID, info, spec, budget, returnDocNow)
+		endState, endDetail = state, detail
 		stampRun(state, detail)
 	}
 }
@@ -2039,46 +2030,38 @@ const blockedSentinel = "PHASE BLOCKED"
 //  3. Classify, and either settle or resume.
 //
 // Returns the run_state to stamp; the caller stamps it, because stamping is also
-// what every other exit path does and the two must stay in one place. asked is
-// true only for a `partial` run D1 handed to the operator because it asked a
-// question (decide.D1Outcome.Asked): the stop stage raises it as a decision so
-// the question is not lost.
+// what every other exit path does and the two must stay in one place.
 //
 // A run that ends `blocked` or `partial` gets one more look (decision D-4,
 // autoland.go): when every criterion it left open and unmarked is worded as a
 // landing step it could never take, those criteria are marked `[LAND]` with an
 // `(auto: land)` D-n and the run settles `done`. The doc is copied back once more
 // first — a continuation that failed to start or timed out returns here without
-// the loop's own copy-back, and the pass must judge what the executor wrote. A
-// run that asked a question skips the pass: the question must reach the operator,
-// not be settled away as `done`.
-func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func() bool) (state, detail string, asked bool) {
-	state, detail, asked = s.settleLoop(ctx, phaseID, info, spec, budget, returnDocNow)
-	if asked || (state != "blocked" && state != "partial") || isBudgetStop(detail) {
-		return state, detail, asked
+// the loop's own copy-back, and the pass must judge what the executor wrote.
+func (s *Service) settle(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func() bool) (state, detail string) {
+	state, detail = s.settleLoop(ctx, phaseID, info, spec, budget, returnDocNow)
+	if (state != "blocked" && state != "partial") || isBudgetStop(detail) {
+		return state, detail
 	}
 	if why, owned := s.endingOwnedByAgent(spec.SessionUUID); owned {
 		log.Printf("phaserun: phase=%d uuid=%s auto-[LAND] skipped: %s", phaseID, spec.SessionUUID, why)
-		return state, detail, false
+		return state, detail
 	}
 	if returnDocNow() {
 		// The doc did not come back (a doc conflict): the pass would judge — and
 		// rewrite — a workspace doc the operator has yet to reconcile.
-		return state, detail, false
+		return state, detail
 	}
 	if st, d, ok := s.settleAutoLand(phaseID, info, spec.SessionUUID); ok {
 		log.Printf("phaserun: phase=%d uuid=%s %s → done after the auto-[LAND] pass (was: %s)",
 			phaseID, spec.SessionUUID, state, detail)
-		return st, d, false
+		return st, d
 	}
-	return state, detail, false
+	return state, detail
 }
 
 // settleLoop is settle's completion loop proper (see settle).
-func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func() bool) (state, detail string, asked bool) {
-	// D1 ground truth (phase 9.3): what a continuation achieved, recorded
-	// against the decision taken just before it. No-op without a classifier.
-	d1 := s.Decide.Tracker()
+func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo, spec RunSpec, budget runcore.Budget, returnDocNow func() bool) (state, detail string) {
 	for attempt := 0; ; attempt++ {
 		docConflict := returnDocNow()
 
@@ -2105,7 +2088,7 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 				s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, 0, reason)
 				log.Printf("phaserun: phase=%d uuid=%s blocked (doc %q unreadable): %s",
 					phaseID, spec.SessionUUID, info.DocPath, reason)
-				return "blocked", reason, false
+				return "blocked", reason
 			}
 			// No doc and no blocked line: the tick count is UNKNOWN, and an unknown
 			// tick count is not evidence of completion. Continuing is impossible too
@@ -2115,18 +2098,17 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 			detail := fmt.Sprintf("phase doc unreadable at exit: %s", info.DocPath)
 			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, detail)
 			log.Printf("warning: phaserun: phase=%d uuid=%s partial: %s", phaseID, spec.SessionUUID, detail)
-			return "partial", detail, false
+			return "partial", detail
 		}
 
 		// The EFFECTIVE total: open [LAND] / [MANUAL] criteria are not the run's to
 		// close (decision D3), so a run that ticked everything else is done.
 		end, reason := runcore.ClassifyRunEnd(text, stop, refusalCat, c.Done, c.Executable())
-		d1.Observe(string(end), c.Done)
 		switch end {
 		case runcore.EndBlocked:
 			s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, 0, reason)
 			log.Printf("phaserun: phase=%d uuid=%s blocked: %s", phaseID, spec.SessionUUID, reason)
-			return "blocked", reason, false
+			return "blocked", reason
 		case runcore.EndDone:
 			// Recorded only when the loop actually intervened. A run that finished
 			// on its first turn has no timeline worth showing, and writing one event
@@ -2135,7 +2117,7 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 			if attempt > 0 {
 				s.event(phaseID, spec.SessionUUID, runcore.EventDone, attempt, fmt.Sprintf("%d/%d criteria ticked after %d continuations", c.Done, c.Total, attempt))
 			}
-			return "done", c.classDetail(), false
+			return "done", c.classDetail()
 		}
 
 		// The copy-back conflicted with edits made to the workspace doc during
@@ -2147,29 +2129,10 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 				"nothing was copied back — answer the doc-conflict decision"
 			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, detail)
 			log.Printf("warning: phaserun: phase=%d uuid=%s partial: %s", phaseID, spec.SessionUUID, detail)
-			return "partial", detail, false
+			return "partial", detail
 		}
 
-		// Measured BEFORE the classifier: its latency (up to the local backend's
-		// timeout) must never count against the time-left guard below, or a shadow
-		// call could turn a continuation into `partial`.
 		elapsed := budget.Elapsed(s.clock())
-
-		// D1 (phase 9): the rules reached `continue` — the one branch they leave
-		// ambiguous. The classifier may hand the run to the operator or stamp it
-		// blocked; any other answer (and every shadow/unconfigured call) lets the
-		// rules' continuation stand.
-		switch o := d1.Decide(ctx, decide.D1Input{Engine: Engine, SubjectID: phaseID, SessionUUID: spec.SessionUUID,
-			LastText: text, StopReason: stop, Done: c.Done, Total: c.Executable(), Attempt: attempt}); o.Action {
-		case decide.StampBlocked:
-			s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, 0, o.Detail)
-			log.Printf("phaserun: phase=%d uuid=%s blocked by classifier: %s", phaseID, spec.SessionUUID, o.Detail)
-			return "blocked", o.Detail, false
-		case decide.NotifyOperator:
-			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, o.Detail)
-			log.Printf("phaserun: phase=%d uuid=%s handed to operator by classifier: %s", phaseID, spec.SessionUUID, o.Detail)
-			return "partial", o.Detail, o.Asked
-		}
 
 		// From here the run stopped with work left. Three things can stop us
 		// continuing, and each is a different honest answer.
@@ -2178,7 +2141,7 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 			detail := fmt.Sprintf("%d of %d criteria ticked after %d continuations", c.Done, c.Total, attempt)
 			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, detail)
 			log.Printf("phaserun: phase=%d uuid=%s partial: %s", phaseID, spec.SessionUUID, detail)
-			return "partial", detail, false
+			return "partial", detail
 		case budget.Timeout > 0 && budget.Timeout-elapsed < runcore.MinContinuationWindow:
 			// Not enough wall clock left to be worth a billed turn. The guard used to
 			// be `elapsed >= budget.Timeout`, which let a run with seconds left spawn
@@ -2187,7 +2150,7 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 			detail := fmt.Sprintf("%d of %d criteria ticked with less than %s left of the %s budget",
 				c.Done, c.Total, runcore.MinContinuationWindow, budget.Timeout)
 			s.event(phaseID, spec.SessionUUID, runcore.EventPartial, attempt, detail)
-			return "partial", detail, false
+			return "partial", detail
 		}
 
 		// The dollar cap is the run's, not the spawn's: a continuation gets what
@@ -2197,7 +2160,7 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 			detail := s.budgetStopDetail(spec.SessionUUID, spec.MaxUSD)
 			s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, attempt, detail)
 			log.Printf("warning: phaserun: phase=%d uuid=%s %s", phaseID, spec.SessionUUID, detail)
-			return "blocked", detail, false
+			return "blocked", detail
 		}
 
 		msg := runcore.ContinuationMessage(c.Unticked, blockedSentinel, elapsed, budget.Timeout)
@@ -2223,21 +2186,21 @@ func (s *Service) settleLoop(ctx context.Context, phaseID int64, info phaseInfo,
 		ccancel()
 		switch {
 		case errors.Is(ctx.Err(), context.Canceled):
-			return "failed", "cancelled", false
+			return "failed", "cancelled"
 		case err != nil:
 			log.Printf("error: phaserun: phase=%d uuid=%s continuation could not start: %v", phaseID, spec.SessionUUID, err)
-			return "partial", "continuation could not start: " + err.Error(), false
+			return "partial", "continuation could not start: " + err.Error()
 		case res == nil:
-			return "partial", "continuation returned no result", false
+			return "partial", "continuation returned no result"
 		case res.TimedOut:
-			return "partial", "continuation timed out", false
+			return "partial", "continuation timed out"
 		case res.BudgetHit:
 			detail := s.budgetStopDetail(spec.SessionUUID, spec.MaxUSD)
 			s.event(phaseID, spec.SessionUUID, runcore.EventBlocked, attempt+1, detail)
 			log.Printf("warning: phaserun: phase=%d uuid=%s %s", phaseID, spec.SessionUUID, detail)
-			return "blocked", detail, false
+			return "blocked", detail
 		case res.ExitCode != 0:
-			return "partial", fmt.Sprintf("continuation exited %d: %s", res.ExitCode, runcore.Tail(res.Stderr, 512)), false
+			return "partial", fmt.Sprintf("continuation exited %d: %s", res.ExitCode, runcore.Tail(res.Stderr, 512))
 		}
 	}
 }

@@ -1229,10 +1229,6 @@ msgstr "cards the dispatcher has in flight right now"
 msgid "Categories"
 msgstr "Categories"
 
-#: src/components/SessionLabelChips.tsx
-msgid "cause"
-msgstr "cause"
-
 #: src/pages/settings/PoolChangeLog.tsx
 msgid "change log"
 msgstr "change log"
@@ -2660,10 +2656,6 @@ msgstr "Knowledge"
 msgid "labels"
 msgstr "labels"
 
-#: src/components/SessionLabelChips.tsx
-msgid "labels from the local classifier (advisory)"
-msgstr "labels from the local classifier (advisory)"
-
 #: src/workspace/task/RunConfig.tsx
 msgid "ladder"
 msgstr "ladder"
@@ -3397,10 +3389,6 @@ msgstr "orphan branch delete failed ({status})"
 #: src/components/ProjectDropdown.tsx
 msgid "other"
 msgstr "other"
-
-#: src/components/SessionLabelChips.tsx
-msgid "outcome"
-msgstr "outcome"
 
 #: src/api.ts
 msgid "outcome failed: {status}"
@@ -5411,7 +5399,6 @@ msgstr "Try again"
 msgid "turns every quality gate off for all projects"
 msgstr "turns every quality gate off for all projects"
 
-#: src/components/SessionLabelChips.tsx
 #: src/components/settings/DaemonSettings.tsx
 msgid "type"
 msgstr "type"

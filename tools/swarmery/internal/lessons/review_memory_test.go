@@ -23,7 +23,7 @@ func TestGenerateRemembersADismissal(t *testing.T) {
 	if _, err := newGen(db, &fakeRunner{out: lessonJSON(p1)}).Generate(context.Background(), p1, runUUID); err != nil {
 		t.Fatal(err)
 	}
-	ls, _ := List(db, StatusCandidate)
+	ls, _ := ListProject(db, StatusCandidate, "")
 	if len(ls) != 1 {
 		t.Fatalf("candidates = %d, want 1", len(ls))
 	}
@@ -50,7 +50,7 @@ func TestGenerateFollowsAMerge(t *testing.T) {
 	if _, err := newGen(db, &fakeRunner{out: lessonJSON(p1)}).Generate(context.Background(), p1, runUUID); err != nil {
 		t.Fatal(err)
 	}
-	ls, _ := List(db, StatusCandidate)
+	ls, _ := ListProject(db, StatusCandidate, "")
 	target := insertLesson(t, db, "run-target", "A different lesson entirely", `["run-target"]`, 1)
 	if _, err := Merge(db, ls[0].ID, MergeTarget{LessonID: target}, time.Now()); err != nil {
 		t.Fatal(err)

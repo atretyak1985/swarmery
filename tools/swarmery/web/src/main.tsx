@@ -36,6 +36,7 @@ import {
   watchSessionStorage,
   watchUnlockFragment,
 } from './lib/dashboardSession';
+import { watchPageViews } from './lib/pageViews';
 import { desktopOverlayTitlebar, desktopSetLocale } from './lib/desktopBridge';
 import { reloadForStaleBuild } from './lib/staleBuild';
 import './index.css';
@@ -463,4 +464,8 @@ const i18nReady = activate(initialLocale)
   })
   .catch((err: unknown) => console.error('i18n: failed to load the English catalogs', err));
 // consumeUnlockFragment never rejects; allSettled keeps the render unconditional.
-void Promise.allSettled([i18nReady, unlocked]).then(() => renderApp(rootEl));
+void Promise.allSettled([i18nReady, unlocked]).then(() => {
+  renderApp(rootEl);
+  // After the unlock, so the first page is counted too.
+  watchPageViews(router);
+});

@@ -1229,10 +1229,6 @@ msgstr "картки, які диспетчер виконує зараз"
 msgid "Categories"
 msgstr "Категорії"
 
-#: src/components/SessionLabelChips.tsx
-msgid "cause"
-msgstr "причина"
-
 #: src/pages/settings/PoolChangeLog.tsx
 msgid "change log"
 msgstr "журнал змін"
@@ -2660,10 +2656,6 @@ msgstr "Знання"
 msgid "labels"
 msgstr "мітки"
 
-#: src/components/SessionLabelChips.tsx
-msgid "labels from the local classifier (advisory)"
-msgstr "мітки від локального класифікатора (довідково)"
-
 #: src/workspace/task/RunConfig.tsx
 msgid "ladder"
 msgstr "драбини"
@@ -3397,10 +3389,6 @@ msgstr "видалення осиротілої гілки не вдалося (
 #: src/components/ProjectDropdown.tsx
 msgid "other"
 msgstr "інші"
-
-#: src/components/SessionLabelChips.tsx
-msgid "outcome"
-msgstr "результат"
 
 #: src/api.ts
 msgid "outcome failed: {status}"
@@ -5411,7 +5399,6 @@ msgstr "Спробувати ще"
 msgid "turns every quality gate off for all projects"
 msgstr "вимикає всі гейти якості для всіх проєктів"
 
-#: src/components/SessionLabelChips.tsx
 #: src/components/settings/DaemonSettings.tsx
 msgid "type"
 msgstr "тип"

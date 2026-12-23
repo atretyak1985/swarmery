@@ -13,6 +13,7 @@ import (
 
 // retiredCommands maps a removed subcommand to what its caller should know.
 var retiredCommands = map[string]string{
+	"decide":       "the classifier it replayed is gone",
 	"evals-import": "eval results are read from promptfoo itself (npx promptfoo view)",
 	"triage":       "nothing replaces it; delete the routine that calls it",
 }
@@ -33,6 +34,7 @@ func retiredServeFlags(fs *flag.FlagSet) {
 // retiredEnvPrefixes are the environment names, or the starts of
 // them, that nothing reads any more.
 var retiredEnvPrefixes = []string{
+	"SWARMERY_DECIDE_",
 	"SWARMERY_IMPROVE_",
 	"SWARMERY_PROBE_BENCH_",
 	"SWARMERY_PROBE_JUDGE_",

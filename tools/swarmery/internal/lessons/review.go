@@ -175,12 +175,9 @@ func splitGlobs(s string) []string {
 	return out
 }
 
-// List returns lessons, newest first; status "" means every status. Candidates
-// carry their merge suggestions.
-func List(db *sql.DB, status string) ([]Lesson, error) { return ListProject(db, status, "") }
-
-// ListProject is List narrowed to the lessons learned in one project, by slug: where
-// the lesson's phase ran. "" is every project. A lesson whose phase is gone belongs to
+// ListProject returns lessons, newest first; status "" means every status. Candidates
+// carry their merge suggestions. project narrows it to the lessons learned in one
+// project, by slug: where the lesson's phase ran. "" is every project. A lesson whose phase is gone belongs to
 // none, so it shows only in the whole list.
 func ListProject(db *sql.DB, status, project string) ([]Lesson, error) {
 	var where []string

@@ -69,7 +69,6 @@ import { OUTCOME_GLYPH, OutcomePicker } from '../../components/OutcomePicker';
 import { DetailHeader } from '../../components/place/DetailHeader';
 import { NumbersStrip, type NumberItem } from '../../components/place/NumbersStrip';
 import { OverflowMenu, type OverflowMenuItem } from '../../components/OverflowMenu';
-import { SessionLabelChips } from '../../components/SessionLabelChips';
 import { SessionControls } from '../../components/SessionControls';
 import { StopButton } from '../../components/StopButton';
 import { TaskChip } from '../../components/TaskChip';
@@ -1106,7 +1105,6 @@ export function SessionPane({
                 confidence={detail.taskConfidence}
               />
             )}
-            <SessionLabelChips uuid={detail.sessionUuid} />
           </div>
 
           <TitleEditor title={detail.title} onRename={rename} editing={renaming} setEditing={setRenaming} />

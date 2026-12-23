@@ -448,7 +448,7 @@ func TestLessonCarriesSourceAndFindingLinks(t *testing.T) {
 	if _, err := p.Tick(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	ls, err := List(db, StatusCandidate)
+	ls, err := ListProject(db, StatusCandidate, "")
 	if err != nil {
 		t.Fatal(err)
 	}
