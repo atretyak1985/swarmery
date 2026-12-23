@@ -64,6 +64,12 @@ jobs:
       - name: core tests
         run: cargo test --manifest-path core/Cargo.toml
 
+      # Which page may call which command. macOS only: the rules are the same on
+      # every OS, and a Tauri test binary on Windows lacks the app's manifest.
+      - name: page access tests
+        if: runner.os == 'macOS'
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
       - name: clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
