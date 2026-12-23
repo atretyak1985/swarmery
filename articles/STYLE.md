@@ -26,7 +26,9 @@ author edits a draft or comments on one.
 - Opens on one line that is also the caption of the first image.
 - The key sentence of a section comes back once as a line of its own. On
   Substack these are image captions and pull quotes. Keep them to a handful.
-- Recent posts carry no section headings; images break the text.
+- Posts since October carry section headings, a short "In short" list near the
+  top, a question to the reader at the end and a list of sources (seen on
+  Substack 2026-12-23). Images break the text.
 - Says how the post follows from the previous one.
 - Ends with what the next post will be about, a line that the code is open on
   GitHub, and "Previous post: <title>".
@@ -57,8 +59,18 @@ author edits a draft or comments on one.
 
 ## Published so far
 
-- 2026-07-24 — Swarmery: How I Stopped Copy-Pasting Agents Between Projects — and Started Driving Them
-- 2026-08-31 — Retro: The Agent System That Improves Itself
-- 2026-09-23 — What a Book from 2004 Taught Me About My Agents
-- 2026-09-28 — How Swarmery Came to Be, parts 1 to 3
-- 2026-09-29 — Why I Don't Believe an Agent When It Says "Done"
+Titles as they stand on Substack on 2026-12-23.
+
+- 2026-07-24: I Was Copy-Pasting 15 Agents Between Projects. So I Built Swarmery
+- 2026-08-31: My Agent System Now Fixes Its Own Mistakes. Mostly
+- 2026-09-23: A 2004 Book About the Brain Changed How My Agents Learn
+- 2026-09-28: How Swarmery came to be, parts 1 to 3 (ChatGPT and copy-paste; the Kanban board; the black box)
+- 2026-09-29: When My Agent Says "Done", the Checks Only Start
+- 2026-10-07: My Agents Weren't Eating My Tokens. I Was
+- 2026-10-14: The Agent Wasn't Wrong. My Task Was
+- 2026-10-22: Claude Code Now Rewrites My Sessions While I'm Away. Here's What It Loses
+- 2026-10-29: I Haven't Read My Own Code in a Year. Software Development Isn't Dead
+- 2026-11-03: We Stopped Hiring Juniors. In Five Years We'll Run Out of Seniors
+- 2026-11-11: You Can Stop Reading the Code. You Can't Stop Knowing What It Should Do
+- 2026-11-23: People complain about agents the same way they used to complain about juniors
+- 2026-12-03: Everyone Wants an Agent Swarm. Nobody Counts What It Costs
