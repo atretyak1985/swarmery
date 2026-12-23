@@ -966,18 +966,6 @@ msgstr "в архів при наступному обході"
 msgid "archived in {days}d"
 msgstr "в архів через {days} д"
 
-#: src/components/SessionControls.tsx
-msgid "Arrives as a message from the swarmery link mod, not from you."
-msgstr "Надійде як повідомлення від мода swarmery link, не від вас."
-
-#: src/components/SessionControls.tsx
-msgid "Arrives in the session as if you typed it."
-msgstr "Надійде в сесію так, ніби ви ввели його самі."
-
-#: src/components/SessionControls.tsx
-msgid "as user"
-msgstr "як користувач"
-
 #: src/components/PermissionPresets.tsx
 msgid "ask"
 msgstr "питати"
@@ -3790,17 +3778,9 @@ msgstr "проєкти під акаунтом {account}"
 msgid "prompt"
 msgstr "промпт"
 
-#: src/components/SessionControls.tsx
-msgid "Prompt"
-msgstr "Промпт"
-
 #: src/components/BulkPromptBar.tsx
 msgid "Prompt for the selected sessions"
 msgstr "Промпт для вибраних сесій"
-
-#: src/components/SessionControls.tsx
-msgid "Prompt to send into the session"
-msgstr "Промпт для надсилання в сесію"
 
 #: src/pages/docsRail.ts
 msgid "Protocols"
@@ -3863,10 +3843,6 @@ msgstr "У черзі"
 #: src/lib/docFigures.tsx
 msgid "Queued — waiting for a slot"
 msgstr "У черзі — чекає на слот"
-
-#: src/components/SessionControls.tsx
-msgid "queued — waits for the running turn to end"
-msgstr "у черзі — чекає, доки завершиться поточний хід"
 
 #: src/components/SessionControls.tsx
 msgid "queued, waiting for the mod to pick it up"
@@ -4423,17 +4399,9 @@ msgstr "вибрати всі"
 msgid "Select at most {max} sessions ({n} selected)"
 msgstr "Виберіть щонайбільше {max} сесій (вибрано {n})"
 
-#: src/components/SessionControls.tsx
-msgid "Send"
-msgstr "Надіслати"
-
 #: src/api.ts
 msgid "send failed: {status}"
 msgstr "надсилання не вдалося: {status}"
-
-#: src/components/SessionControls.tsx
-msgid "Send prompt"
-msgstr "Надіслати промпт"
 
 #: src/api.ts
 msgid "sending the plan edits failed ({status})"
@@ -5682,10 +5650,6 @@ msgstr "Що працює тут для всіх проєктів: демон, �
 #: src/workspace/NewTaskModal.tsx
 msgid "what should happen"
 msgstr "що має статися"
-
-#: src/components/SessionControls.tsx
-msgid "What should the session do next?"
-msgstr "Що сесія має зробити далі?"
 
 #: src/workspace/task/TaskActions.tsx
 msgid "what shows no change is needed — the fixing commit, the duplicate card, the reasoning"
