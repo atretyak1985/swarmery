@@ -202,8 +202,8 @@ export function healthGroups({ agents, friction, recs, days }: HealthPlaceInput)
         {
           key: 'all',
           glyph: '▤',
-          title: t`Findings and rewrites`,
-          summary: t`the review digest · recommendations · agent rewrites`,
+          title: t`Findings`,
+          summary: t`the review digest · recommendations`,
         },
         ...openRecs.map((rec): PlaceItem => {
           const rule = rec.rule;

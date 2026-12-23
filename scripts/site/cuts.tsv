@@ -6,8 +6,8 @@ clip	en	plan-interview	ep1-planning	11.8	17.6
 clip	en	plan-stages	ep1-planning	29.9	15.3
 clip	en	plan-run	ep1-planning	51.4	18.0
 clip	en	needs-list	ep2-needs-you	13.7	20.3
-clip	en	needs-later	ep2-needs-you	39.7	10.0
-clip	en	needs-app	ep2-needs-you	58.8	5.9
+clip	en	needs-later	ep2-needs-you	39.7	4.2
+clip	en	needs-app	ep2-needs-you	44.6	5.9
 clip	en	health-overview	ep3-health	12.4	12.9
 clip	en	health-friction	ep3-health	26.0	9.3
 clip	en	health-cost	ep3-health	45.1	12.6
@@ -15,7 +15,7 @@ clip	en	sessions-list	ep4-sessions	14.8	19.5
 clip	en	sessions-steps	ep4-sessions	34.9	15.2
 clip	en	sessions-diff	ep4-sessions	50.6	9.9
 clip	en	learning-lessons	ep5-learning	13.2	21.4
-clip	en	learning-honesty	ep5-learning	49.4	9.4
+clip	en	learning-honesty	ep5-learning	38.7	9.4
 clip	en	knowledge-memory	ep6-knowledge	13.6	16.7
 clip	en	knowledge-arch	ep6-knowledge	30.9	11.9
 clip	en	knowledge-graph	ep6-knowledge	43.3	6.6
@@ -32,8 +32,8 @@ clip	uk	plan-interview	ep1-planning	12.2	16.1
 clip	uk	plan-stages	ep1-planning	29.0	17.2
 clip	uk	plan-run	ep1-planning	50.4	18.0
 clip	uk	needs-list	ep2-needs-you	13.9	19.1
-clip	uk	needs-later	ep2-needs-you	38.9	10.8
-clip	uk	needs-app	ep2-needs-you	57.2	6.6
+clip	uk	needs-later	ep2-needs-you	38.9	3.8
+clip	uk	needs-app	ep2-needs-you	43.3	6.6
 clip	uk	health-overview	ep3-health	12.4	15.3
 clip	uk	health-friction	ep3-health	28.3	8.2
 clip	uk	health-cost	ep3-health	42.5	13.4
@@ -41,7 +41,7 @@ clip	uk	sessions-list	ep4-sessions	13.8	17.9
 clip	uk	sessions-steps	ep4-sessions	32.3	14.3
 clip	uk	sessions-diff	ep4-sessions	47.2	12.3
 clip	uk	learning-lessons	ep5-learning	12.0	20.9
-clip	uk	learning-honesty	ep5-learning	49.7	8.4
+clip	uk	learning-honesty	ep5-learning	37.0	8.4
 clip	uk	knowledge-memory	ep6-knowledge	14.3	21.2
 clip	uk	knowledge-arch	ep6-knowledge	36.1	13.5
 clip	uk	knowledge-graph	ep6-knowledge	50.2	7.3

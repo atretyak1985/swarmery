@@ -10,4 +10,4 @@ The daemon lost 17,912 lines of non-test Go that no decision depended on, and ph
 
 Every table of a removed function keeps its rows, so a revert restores it with its history. Settings left in a service are named once in the log and ignored.
 
-Still open: the Learning video on the site shows the classifier for about ten seconds, and the page counts are worth reading after a month.
+Still open: the page counts are worth reading after a month, and the Health video on the site still shows two small traces of the removed parts (an "Improve" button and a "triage running" note). The Learning and Needs you videos were redone without them.

@@ -1739,8 +1739,8 @@ msgid "findings"
 msgstr "findings"
 
 #: src/pages/health/healthPlace.ts
-msgid "Findings and rewrites"
-msgstr "Findings and rewrites"
+msgid "Findings"
+msgstr "Findings"
 
 #: src/pages/Analytics.tsx
 msgid "First-pass success rate"
@@ -4118,8 +4118,8 @@ msgid "the report is gone from the workspace"
 msgstr "the report is gone from the workspace"
 
 #: src/pages/health/healthPlace.ts
-msgid "the review digest · recommendations · agent rewrites"
-msgstr "the review digest · recommendations · agent rewrites"
+msgid "the review digest · recommendations"
+msgstr "the review digest · recommendations"
 
 #: src/pages/canwait/InboxDetail.tsx
 msgid "The review leaves this list. It stays on record; nothing else changes."
