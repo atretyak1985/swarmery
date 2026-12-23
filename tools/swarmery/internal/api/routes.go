@@ -198,39 +198,9 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /api/retro/tasks", h.retroTasks)
 	// phase 3: internal/advisor recommendations. The writes carry the same D4
 	// origin hardening as every other mutating endpoint.
-	// One consistent snapshot of the whole window + its deterministic digest —
-	// the evidence the improver loop reads (retro_report.go). A read, like its
-	// per-section neighbours, so no requireLocalOrigin.
-	mux.HandleFunc("GET /api/retro/report", h.retroReport)
-	// Page-level improver (retro_analysis.go): one saved, human-gated analysis
-	// of the whole system per window. The writes go through requireLocalOrigin
-	// like every other mutation here; the poll is a plain read.
-	mux.HandleFunc("POST /api/retro/analysis", requireLocalOrigin(h.startRetroAnalysis))
-	mux.HandleFunc("GET /api/retro/analysis", h.latestRetroAnalysis)
-	mux.HandleFunc("PATCH /api/retro/analysis/{id}", requireLocalOrigin(h.patchRetroAnalysis))
-	// The handoff into the EXISTING Planning Mode. Gated on status='accepted'.
-	mux.HandleFunc("POST /api/retro/analysis/{id}/plan", requireLocalOrigin(h.planFromRetroAnalysis))
 	mux.HandleFunc("GET /api/retro/recommendations", h.retroRecommendations)
 	mux.HandleFunc("PATCH /api/retro/recommendations/{id}", requireLocalOrigin(h.patchRecommendation))
 	mux.HandleFunc("POST /api/retro/advise", requireLocalOrigin(h.retroAdvise))
-	// self-improvement phase 3: internal/improve agent-rewriter proposals
-	// (improve.go). Validation is synchronous, generation async (202).
-	mux.HandleFunc("POST /api/retro/recommendations/{id}/improve", requireLocalOrigin(h.improveRecommendation))
-	mux.HandleFunc("POST /api/retro/agents/{agent}/improve", requireLocalOrigin(h.improveAgent))
-	// read-only preview of the evidence bundle the rewriter would send the model
-	// — no origin fence, it mutates nothing.
-	mux.HandleFunc("GET /api/retro/agents/{agent}/evidence", h.agentEvidence)
-	mux.HandleFunc("GET /api/retro/proposals", h.listProposals)
-	mux.HandleFunc("POST /api/retro/proposals/{id}/retry", requireLocalOrigin(h.retryProposal))
-	// self-improvement phase 4: human gate + apply/PR pipeline (apply.go).
-	// PATCH decides (approved fires Apply async); the manual apply re-runs a
-	// stuck-approved proposal after a gh outage. Same D4 origin hardening.
-	mux.HandleFunc("PATCH /api/retro/proposals/{id}", requireLocalOrigin(h.patchProposal))
-	mux.HandleFunc("POST /api/retro/proposals/{id}/apply", requireLocalOrigin(h.applyProposal))
-	// harness² phase 4: advisory probe of a proposal against its promptfoo
-	// suite (improve_probe.go) — a background job; never changes the proposal.
-	mux.HandleFunc("POST /api/improve/proposals/{id}/probe", requireLocalOrigin(h.startProposalProbe))
-	mux.HandleFunc("GET /api/improve/proposals/{id}/probes", h.listProposalProbes)
 
 	// phase 3.5: workspaces
 	mux.HandleFunc("GET /api/tasks", h.listTasks)

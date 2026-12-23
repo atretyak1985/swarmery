@@ -17,7 +17,7 @@
 import { t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
-import { patchProposal, patchRecommendation } from '../../api';
+import { patchRecommendation } from '../../api';
 import { AUTO_MODE_NO_VERDICT_RULE, resumeAccount } from '../../api/alerts';
 import { confirmRetirement, keepLesson } from '../../api/lessons';
 import { ackReview } from '../../api/reviews';
@@ -41,8 +41,6 @@ export function primaryAction(item: InboxItem): Action | null {
       return null;
     case 'advisor':
       return () => patchRecommendation(item.raw.id, 'accepted');
-    case 'proposal':
-      return () => patchProposal(item.raw.id, 'approved');
     case 'retire':
       return () => confirmRetirement(item.raw.id);
     case 'alert': {
@@ -62,8 +60,6 @@ export function denyAction(item: InboxItem): Action | null {
       return null;
     case 'advisor':
       return () => patchRecommendation(item.raw.id, 'dismissed');
-    case 'proposal':
-      return () => patchProposal(item.raw.id, 'rejected');
     case 'retire':
       return () => keepLesson(item.raw.id);
     case 'alert':
@@ -118,25 +114,6 @@ function Code({ children }: { children: ReactNode }): JSX.Element {
   return (
     <div className="mt-[10px] overflow-x-auto rounded-[6px] border border-line bg-bg px-[10px] py-2 font-mono text-[12px] leading-[normal] whitespace-pre-wrap text-ink-2">
       {children}
-    </div>
-  );
-}
-
-/** A change to an agent, added lines tinted. */
-function Diff({ text }: { text: string }): JSX.Element {
-  const lines = text.split('\n').map((line, n) => ({ id: String(n), line }));
-  return (
-    <div className="mt-3 max-h-[260px] overflow-auto rounded-[8px] border border-line bg-bg py-2 font-mono text-[11px] leading-[1.6]">
-      {lines.map(({ id, line }) => (
-        <div
-          key={id}
-          className={`px-3 whitespace-pre ${
-            line.startsWith('+') ? 'bg-green-bg text-green' : line.startsWith('-') ? 'bg-red-bg text-red' : 'text-ink-3'
-          }`}
-        >
-          {line === '' ? ' ' : line}
-        </div>
-      ))}
     </div>
   );
 }
@@ -200,34 +177,6 @@ export function InboxDetail({
           </button>
           <button type="button" className={SECONDARY} disabled={busy} onClick={act(deny)}>
             <Trans>dismiss</Trans>
-            <KeyHint k="x" />
-          </button>
-        </>
-      );
-      break;
-    }
-    case 'proposal': {
-      const p = item.raw;
-      const agent = p.agent;
-      title = t`A change to ${agent}, drafted from its evidence`;
-      body = (
-        <>
-          <Body>{p.rationale}</Body>
-          <Diff text={p.diff} />
-          <Consequences
-            yes={[t`if you approve`, t`The proposal is marked approved; applying it opens a pull request you review.`]}
-            no={[t`if you reject`, t`The draft is closed. Nothing in the agent changes.`]}
-          />
-        </>
-      );
-      buttons = (
-        <>
-          <button type="button" data-primary="" className={PRIMARY} disabled={busy} onClick={act(primary)}>
-            <Trans>approve</Trans>
-            <KeyHint k="e" />
-          </button>
-          <button type="button" className={SECONDARY} disabled={busy} onClick={act(deny)}>
-            <Trans>reject</Trans>
             <KeyHint k="x" />
           </button>
         </>

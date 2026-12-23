@@ -43,13 +43,12 @@ Read-only agents carry `tools:` allowlists without Edit/Write. Verdict-emitting 
 end with the machine grammar `VERDICT: PASS | FAIL | INCONCLUSIVE` — the same line the
 control plane's verify engine parses.
 
-## The six skills that used to be agents
+## The five skills that used to be agents
 
 | Skill | Mode | What it does |
 |---|---|---|
 | `planner` | forked (`context: fork`) | workspace plans: phase docs, criteria, executor prompts |
 | `architect` | forked (`context: fork`) | system/API/data design, migration safety, rollout |
-| `system-improver` | forked (`context: fork`) | evidence-cited diagnosis of the whole system from a retro digest |
 | `debugger` | inline | root cause first, minimal proven fix — loaded by whoever is already editing the code |
 | `ui-developer` | inline | frontend with type/token/a11y/state gates — loaded by whoever is already building the UI |
 | `testing` (absorbed `test-runner`) | inline | run suites, report faithfully, `VERDICT:` line |

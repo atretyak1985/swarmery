@@ -9,8 +9,7 @@ heuristics-only improvement recommendations with a tracked lifecycle
 (`proposed → accepted → adopted → verified`).
 
 No LLM is involved in the numbers or the recommendations: every one is a deterministic fold
-over SQLite. Models are called only by the explicit **Improve** actions (an agent rewrite,
-or the whole-system analysis) and by the daily trajectory judge — see the Concepts doc.
+over SQLite. The only model on the page is the daily trajectory judge — see the Concepts doc.
 
 ---
 
@@ -47,11 +46,11 @@ for all of them.
 | **Agents** | The **health strip** — orchestrator (`main`) cost, total subagent runs, total errors, each with a vs-previous-window arrow — and the **agent scorecards**: one card per agent, sorted by runs: runs (+prev delta), error rate, success rate, cost, p95 duration, re-dispatch chip |
 | **Friction** | The **friction board** — most-denied tools with a one-click `+ rule` (creates an auto-approve rule), recurring error groups (expandable, with sample sessions), approval-wait stats |
 | **Estimates** | **Estimation accuracy** — per task: estimated vs actual hours, variance badge (green ≤ ±20 %, amber ≤ ±50 %, red beyond), loop count, delegation verdict split — and the **lessons feed**: every parsed lesson across all tasks, newest first, with a client-side filter and the **Group by lesson** view (§7). The `action` chip is the point: it is the reusable instruction |
-| **Advisor** | The **recommendations** — the advisor's output (§4–5) — and the agent/skill change **proposals** awaiting a decision |
+| **Advisor** | The **recommendations** — the advisor's output (§4–5) |
 | **Cost & tokens** | Cost, tokens, runs and cache over time |
 
 Range presets (7/14/30/90 d) and the project scope (the sidebar's project switcher)
-apply to everything. Open recommendations and proposals also land in **Needs you**,
+apply to everything. Open recommendations also land in **Needs you**,
 under *Can wait*: nothing there blocks a session, so they do not count towards the
 sidebar badge.
 
@@ -192,8 +191,7 @@ the most recent `**Action**:` line; the baseline metric is `lesson_task_count` (
 
 `target_kind` is **`skill`** (migration `0072`), not `process` like R5: R5 points at one retro's
 improvement row and asks a human to do it, R11 points at a procedure that should have carried the
-lesson and never did — and the improve loop's skill proposals route on that kind, so it is
-load-bearing, not decoration. Unlike R7/R8/R9/R10, R11 is **not** self-checking: it reads stored
+lesson and never did. Unlike R7/R8/R9/R10, R11 is **not** self-checking: it reads stored
 rows over a trailing window, so a fortnight with no retrospectives looks exactly like a fortnight
 in which the lesson was finally absorbed, and closing an `accepted` row on that would be guessing.
 A `proposed` row is still swept when the rule goes quiet, and re-proposed if the lesson returns.
@@ -229,51 +227,12 @@ thought, not a pattern. `detail` reads `"<sample>" was corrected N times across 
 the evidence carries `counts{corrections, refs}`, `refs`, `sources`, `norm_key`; the baseline
 metric is `correction_count` (lower is better, zero rows is "no data", not zero).
 
-`target_kind` is **`skill`** and the target is the `norm_key`, exactly like R11, so the improve
-loop's skill proposals route it unchanged and the recommendation is the human gate before anything
-is rewritten. Like R11 it is **not** self-checking: a fortnight in which nobody corrected anything
+`target_kind` is **`skill`** and the target is the `norm_key`, exactly like R11. Changing
+the procedure is yours: the recommendation says what recurs, it rewrites nothing. Like R11 it is **not** self-checking: a fortnight in which nobody corrected anything
 looks identical to a fortnight in which the mistake stopped being made.
 
 `GET /api/corrections?window=14d&limit=200` returns the window as `{groups, rows}` — the same fold
 R14 reads, for a later page; there is no POST, a correction is something the operator *did*.
-
-### Skill proposals — what R11 turns into
-
-Accepting an R11 recommendation routes it into the **same** human-gated diff pipeline agent
-rewrites use (`internal/improve`), pointed at a `SKILL.md` instead of an agent definition. The
-proposal row says which kind of file it targets: `agent_change_proposals.target_kind` is `agent`
-or `skill`, and `target_path` holds the repo-relative `plugins/<pack>/skills/<name>/SKILL.md`
-(migration `0074`). Nothing else about the pipeline changes — the diff still needs a human
-Approve, and it still has to pass the neutrality scan, the frontmatter check, the hard path-scope
-gate and the ≤120-line cap before a PR exists.
-
-**Resolving the target.** A recommendation's `target` is the lesson identity (`norm_title`), not a
-file. The file comes from the lesson's most recent `**Action**:` line when it names a skill —
-the literal token `skills/<name>` — resolved against `origin/main` of the apply repo. Two things
-can go wrong, and both end in a row you can see rather than in silence:
-
-| Action line | Outcome |
-|---|---|
-| names `skills/<name>` that a pack ships | proposal `proposed`, `target_path` set, diff generated |
-| names no skill, or one no pack ships | proposal **`needs_target`**, `target_path` empty, no model run |
-
-A `needs_target` row is real evidence with an unknown file: Health → Advisor shows it with the
-reason on the card, the target cell reading `no target file — dismissing is the only transition`,
-and a **Dismiss** button. Dismissing is the only transition it has — approving
-is refused, because there is nothing to apply. There is no target picker in this phase; if one is
-added, that cell's copy and this paragraph change together. It counts as OPEN for the one-open invariant, so a
-lesson nobody can place cannot accumulate duplicate rows; dismissing frees the slot and the rule
-re-proposes if the lesson recurs.
-
-**What the loop may NOT do.** The path-scope gate still permits exactly one changed path, and for
-a skill proposal that path is the `SKILL.md`. A skill's sibling `resources/*.md` files are
-off-limits in this phase — a diff touching one is rejected whole with gate `path scope`, not
-trimmed. The model is told so in its prompt, and the gate enforces it regardless.
-
-**One open proposal per TARGET**, not per name (migration `0074` replaces `0022`'s index). An
-agent and a skill may share a name without colliding; two lessons routed at the same `SKILL.md`
-collide, and the second is refused. The semver bump follows whichever pack owns the edited file,
-with `plugins/core` additionally mirroring the marketplace `metadata.version`.
 
 ## 5. Recommendation lifecycle
 
@@ -402,7 +361,8 @@ is the same threshold R11 fires on.
 - Migration **0074** — `agent_change_proposals.target_kind` + `target_path`, the `needs_target`
   status, and a one-open partial unique index keyed on
   `(target_kind, COALESCE(NULLIF(target_path,''), agent))` instead of `0022`'s `(agent)`. Numbered
-  **above 0073** for the same filename-order reason as 0072.
+  **above 0073** for the same filename-order reason as 0072. The rows are history: the function that
+  wrote them is gone.
 
 ## 9. Cadences
 

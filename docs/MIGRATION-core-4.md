@@ -21,7 +21,7 @@ persona to delegate to.
 |---|---|---|
 | `planner` | `planner` skill | `context: fork` — forks into an isolated, self-contained planning task |
 | `architect` | `architect` skill | `context: fork` — forks into an isolated, self-contained design task |
-| `system-improver` | `system-improver` skill | `context: fork` — forks into an isolated, self-contained diagnosis task |
+| `system-improver` | `system-improver` skill until 4.3, removed in 4.4 | its input was a digest only the control plane built, and the control plane no longer builds it |
 | `debugger` | `debugger` skill | inline — loaded by whoever is already editing the code |
 | `ui-developer` | `ui-developer` skill | inline — loaded by whoever is already building the UI |
 | `test-runner` | folded into the `testing` skill | inline — the skill's run/report contract, including the `VERDICT:` line |
@@ -32,10 +32,10 @@ project-local components override plugin ones by design.
 
 ## Invoking a fork-mode skill vs. an agent
 
-`planner`, `architect`, and `system-improver` declare `context: fork` in
+`planner` and `architect` declare `context: fork` in
 their `SKILL.md` frontmatter: invoking the skill runs it in an isolated
-subagent context automatically, the same way `@planner`/`@architect`/
-`@system-improver` used to. The brief you give it must be self-contained —
+subagent context automatically, the same way `@planner`/`@architect`
+used to. The brief you give it must be self-contained —
 the fork starts with nothing else, the same as before. The only capability
 lost is pinning `model:`/`effort:` directly on the dispatch; each skill's
 `SKILL.md` names the model/effort it reasons best at, for when you need to

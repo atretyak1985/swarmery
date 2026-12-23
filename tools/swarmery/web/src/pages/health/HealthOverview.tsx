@@ -17,7 +17,6 @@ import type {
   RetroErrorGroup,
   RetroFrictionResp,
 } from '../../api/types';
-import { ImproveModal } from '../../components/ImproveModal';
 import {
   PageDetail,
   type PageAction,
@@ -383,7 +382,6 @@ export function AgentDetail({
   onAll: () => void;
 }): JSX.Element {
   const { t } = useLingui();
-  const [improving, setImproving] = useState(false);
   const { now, prev, drop } = agentMove(row);
   const hot = now >= HOT_FAILED_PCT;
   const agent = row.agent;
@@ -428,11 +426,9 @@ export function AgentDetail({
         kv={kv}
         actions={[
           { label: t`open in System`, to: systemHref },
-          { label: t`propose a change`, tone: 'brand', onClick: () => setImproving(true) },
         ]}
         link={{ label: t`all agents →`, onClick: onAll }}
       />
-      {improving && <ImproveModal row={row} onClose={() => setImproving(false)} onGenerated={() => undefined} />}
     </>
   );
 }

@@ -37,7 +37,6 @@ function row(name: string, over: Partial<AgentRosterRow> & { role?: AgentRole } 
     description: null,
     role: 'domain',
     enabledInProject: true,
-    improvable: true,
     runs30d: 0,
     successRate: null,
     failedShare: 0,

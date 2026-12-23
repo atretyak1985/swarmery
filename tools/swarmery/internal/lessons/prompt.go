@@ -2,7 +2,7 @@ package lessons
 
 // The generation input: what the model is allowed to see, and — the same set —
 // what it is allowed to cite. Every fact is rendered next to its evidence id as
-// an [E:kind:id] marker (retroanalysis's vocabulary), and Allowed collects
+// an [E:kind:id] marker, and Allowed collects
 // exactly those ids, so validation can reject any id the input never offered.
 
 import (

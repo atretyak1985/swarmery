@@ -43,7 +43,6 @@ do not fall back to anything else. If `swarmery` is not on `PATH`, try
 Read-only here, never decided by this command:
 
 - **Approvals** (`GET /api/approvals`) — they block a live session; the operator answers them in Needs you.
-- **Agent-change proposals** (`GET /api/retro/proposals`) — approving one fires an apply/PR pipeline.
 - **Alerts** (`GET /api/alerts`) — they are resolved by fixing the cause, not by a click.
 
 List them in the report so the operator sees the whole Inbox.
@@ -119,7 +118,7 @@ After:  lessons 1 · retirements 0 · advisor 0 · reviews 0
 - lesson 418 — low confidence (accept answered 409)
 
 ## Not decided here
-- approvals 2, agent-change proposals 1, alerts 0
+- approvals 2, alerts 0
 ```
 
 ---
@@ -143,7 +142,6 @@ the Inbox, listed with the reason.
 ## When not to use it
 
 - Answering a pending approval — do that in Needs you; this command never touches them.
-- Approving an agent-change proposal — that starts an apply/PR pipeline and stays your call.
 - When the daemon is not running — the command needs `swarmery api` to reach it.
 
 ## How to invoke
@@ -166,7 +164,7 @@ Run `--dry-run` first: it prints the decision table and writes nothing.
 
 A markdown report with before/after counts read back from the daemon, one table
 row per decision with a one-line reason, the items left for you and why, and the
-items the command does not decide (approvals, agent-change proposals, alerts).
+items the command does not decide (approvals, alerts).
 
 ## Worked example
 

@@ -54,7 +54,6 @@ func TestOversizedBodiesAre413(t *testing.T) {
 		{"system hook update", "PUT", "PUT /api/system/hooks/{id}", "/api/system/hooks/1", h.updateSystemHook},
 		{"session message", "POST", "POST /api/sessions/{id}/message", "/api/sessions/1/message", h.PostSessionMessage},
 		{"retro recommendation", "PATCH", "PATCH /api/retro/recommendations/{id}", "/api/retro/recommendations/1", h.patchRecommendation},
-		{"retro proposal", "PATCH", "PATCH /api/retro/proposals/{id}", "/api/retro/proposals/1", h.patchProposal},
 		{"project patch", "PATCH", "PATCH /api/projects/{id}", "/api/projects/1", h.patchProject},
 	}
 	for _, c := range cases {

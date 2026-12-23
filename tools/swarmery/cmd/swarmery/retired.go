@@ -30,8 +30,17 @@ func retiredServeFlags(fs *flag.FlagSet) {
 	fs.Func("reply-extract-daily-cap", usage, ignored("reply-extract-daily-cap"))
 }
 
-// retiredEnvPrefixes are the environment families nothing reads any more.
-var retiredEnvPrefixes = []string{"SWARMERY_TRIAGE_"}
+// retiredEnvPrefixes are the environment names, or the starts of
+// them, that nothing reads any more.
+var retiredEnvPrefixes = []string{
+	"SWARMERY_IMPROVE_",
+	"SWARMERY_PROBE_BENCH_",
+	"SWARMERY_PROBE_JUDGE_",
+	"SWARMERY_PROBE_MAX_USD",
+	"SWARMERY_PROBE_PROMPTFOO_BIN",
+	"SWARMERY_RETROANALYSIS_",
+	"SWARMERY_TRIAGE_",
+}
 
 // logRetiredEnv names the leftover variables in one line. Only the names: a
 // value may be private.

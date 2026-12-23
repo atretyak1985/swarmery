@@ -1286,27 +1286,7 @@ export interface RetroAgentRow {
   success_rate: number | null;
   /** redispatch ledger rows / total ledger rows in range; null without rows. */
   re_dispatch_rate: number | null;
-  /**
-   * True when the agent resolves to a live registry row with an editable
-   * definition file — the agents the rewriter can act on. Built-in agents
-   * (Explore, general-purpose, debugger) are false, so the UI hides their
-   * "Improve" button. Optional for forward-compat with older daemons.
-   */
-  improvable?: boolean;
   prev: RetroPrev;
-}
-
-/**
- * GET /api/retro/agents/{agent}/evidence — read-only preview of the evidence
- * bundle the rewriter would feed the model. A built-in agent answers
- * in_registry:false with no bundle.
- */
-export interface AgentEvidence {
-  agent: string;
-  in_registry: boolean;
-  agent_path?: string;
-  base_sha256?: string;
-  bundle?: string;
 }
 
 /** The orchestrator ("main" fold key) — excluded from agents[]. */
@@ -1499,117 +1479,6 @@ export interface RecommendationsResp {
   recommendations: Recommendation[];
 }
 
-// --- Retro report + digest (GET /api/retro/report) ---------------------------
-
-/**
- * The whole /retro window in one consistent snapshot. The five sections are
- * the SAME payloads the per-section endpoints serve — the report exists so the
- * improver loop reads one moment in time instead of five.
- */
-export interface RetroReport {
-  from: string;
-  to: string;
-  /** Project scope as requested; '' = whole fleet. */
-  scope: string;
-  approx: boolean;
-  agents: RetroAgentsResp;
-  friction: RetroFrictionResp;
-  lessons: RetroLessonsResp;
-  tasks: RetroTasksResp;
-  recommendations: RecommendationsResp;
-  /** The window's most surprising phase runs (learning loop phase 13). */
-  surprises: { surprises: RetroSurprise[] };
-  /**
-   * True when at least one section's query failed. Those sections come back
-   * EMPTY, not zero — `partialSections` names them so the UI can say so.
-   */
-  partial: boolean;
-  partialSections: string[];
-}
-
-/** One scored phase run in a retro window — mirrors retroSurpriseDTO. */
-export interface RetroSurprise {
-  phaseId: number;
-  plan: string;
-  phase: string;
-  index: number;
-  top: string;
-  summary: string;
-  sessionUuid: string;
-  computedAt: string;
-}
-
-/** Lifecycle of a saved system analysis (migration 0061). */
-export type RetroAnalysisStatus =
-  | 'running'
-  | 'proposed'
-  | 'accepted'
-  | 'dismissed'
-  | 'planned'
-  | 'failed';
-
-/**
- * One saved analysis of a retro window, written by the system-improver agent
- * and gated by the operator. Nothing downstream — no workspace write, no
- * planning session — happens before `accepted`.
- */
-export interface RetroAnalysis {
-  id: number;
-  windowFrom: string;
-  windowTo: string;
-  /** Project slug; '' = the whole fleet. */
-  scope: string;
-  /** sha256 of the digest this analysis was written from. */
-  digestSha256: string;
-  markdown: string;
-  /** Distinct [E:kind:id] citations the analysis carries. */
-  citations: number;
-  status: RetroAnalysisStatus;
-  /** Verbatim failure reason; '' unless status is 'failed'. */
-  error: string;
-  /** Set when status is 'planned'. */
-  planningSessionUuid: string;
-  createdAt: string;
-  decidedAt: string | null;
-}
-
-export interface RetroAnalysisResp {
-  analysis: RetroAnalysis | null;
-}
-
-/** 202 body of POST /api/retro/analysis/{id}/plan. */
-export interface RetroPlanStarted {
-  sessionUuid: string;
-  /** DB path slug, for the /p/<slug>/planning deep link. */
-  projectSlug: string;
-  analysis: RetroAnalysis | null;
-}
-
-/**
- * 409 body when the target project already has a planning run in flight. It
- * carries the ACTIVE session so the UI can link there instead of showing a
- * bare status code.
- */
-export interface RetroPlanConflict {
-  error: string;
-  sessionUuid: string;
-  projectSlug: string;
-}
-
-export interface RetroReportResp {
-  report: RetroReport;
-  /**
-   * Deterministic markdown rendering of the report: the evidence text the
-   * system-improver agent reads, every line ending in `[E:kind:id]` citation
-   * markers. The same report always renders byte-identically.
-   */
-  digest: string;
-  /** True when sections were dropped to fit the digest budget. */
-  digestTruncated: boolean;
-  /** sha256 of `digest` — what an analysis row is pinned to. */
-  digestSha256: string;
-}
-
 /** POST /api/retro/advise outcome tally. */
 export interface AdviseStats {
   proposed: number;
@@ -1735,151 +1604,6 @@ export interface MemoryConflict {
   error: string;
   disk_hash: string;
   base_hash: string;
-}
-
-// --- self-improvement phase 4 — agent change proposals -----------------------
-
-/**
- * agent_change_proposals.status lifecycle (migrations 0021 + 0074).
- * `needs_target` is a routed skill recommendation whose SKILL.md could not be
- * resolved from the lesson's action line — real evidence, unknown file, waiting
- * for an operator to point it somewhere (or dismiss it).
- */
-export type ProposalStatus =
-  | 'proposed'
-  | 'approved'
-  | 'applied'
-  | 'rejected'
-  | 'failed'
-  | 'needs_target';
-
-/** agent_change_proposals.target_kind (migration 0074) — which file is edited. */
-export type ProposalTargetKind = 'agent' | 'skill';
-
-/**
- * One agent-rewrite proposal (internal/improve): a unified diff against an
- * agent definition file, generated from advisor evidence and gated behind a
- * human Approve → apply/PR pipeline.
- */
-export interface AgentChangeProposal {
-  id: number;
-  /** Links back to the accepted recommendation, or null for the ad-hoc trigger. */
-  recommendation_id: number | null;
-  /** Registry key (normalized) for an agent target; the lesson identity for a skill target. */
-  agent: string;
-  /** Repo-relative agent file path; '' on a skill proposal. */
-  agent_path: string;
-  /** Which kind of file this proposal edits (migration 0074). */
-  target_kind: ProposalTargetKind;
-  /** Repo-relative SKILL.md path; '' on an agent proposal or an unresolved one. */
-  target_path: string;
-  /** sha256 of the agent content the diff was generated against. */
-  base_sha256: string;
-  /** Unified diff. */
-  diff: string;
-  /** Model's per-hunk rationale. */
-  rationale: string;
-  status: ProposalStatus;
-  /** Populated when status is 'failed' or a recoverable apply error occurred. */
-  error: string | null;
-  /** Populated once the PR is opened (status 'applied'). */
-  pr_url: string | null;
-  created_at: string;
-  decided_at: string | null;
-  /**
-   * Harness² phase 3 (migration 0135). Optional so a payload from an older
-   * daemon still type-checks; the current daemon always sends them.
-   * `outcome: 'kept_base'` is the model's KEEP_BASE answer on a 'rejected'
-   * row — not an operator rejection.
-   */
-  outcome?: ProposalOutcome;
-  /** The single hunk lens, or 'mixed'; '' on KEEP_BASE and older rows. */
-  lens?: ProposalLens;
-  /** The FORM line: where on the form ladder the change belongs. */
-  form?: ProposalForm;
-  /** Changes in a form the one-file rewriter cannot make. */
-  suggested_followups?: ProposalFollowup[];
-  /** Non-blocking warnings (always-on net growth). */
-  warnings?: string[];
-}
-
-/** agent_change_proposals.outcome (migration 0135). */
-export type ProposalOutcome = '' | 'kept_base';
-
-/** agent_change_proposals.lens (migration 0135). */
-export type ProposalLens = '' | 'procedure' | 'knowledge' | 'mixed';
-
-/** agent_change_proposals.form (migration 0135) — the form ladder rung, or keep_base. */
-export type ProposalForm = '' | 'skill' | 'script' | 'subagent' | 'hook' | 'always-on' | 'keep_base';
-
-/** One follow-up the rewriter could not make itself; form '' when unrecognised. */
-export interface ProposalFollowup {
-  form: '' | 'skill' | 'script' | 'subagent' | 'hook' | 'always-on';
-  text: string;
-}
-
-export interface ProposalsResp {
-  proposals: AgentChangeProposal[];
-}
-
-// --- Harness² phase 4 — proposal probes (migration 0136) ---------------------
-
-/**
- * proposal_probes.blind_choice. base/variant/tie — the blind judge's pick on a
- * case where both sides agree on the hard assertions; skipped — they disagree
- * (the deterministic result decides) or the judge failed; capped — the USD cap
- * stopped the job; no_suite — the target has no promptfoo suite.
- */
-export type ProbeChoice = 'base' | 'variant' | 'tie' | 'skipped' | 'capped' | 'no_suite';
-
-/**
- * Which step wrote a probe row: promptfoo — the agent's eval suite, one turn
- * per case; bench — the frozen bench (evals/bench), a whole session per task
- * graded by its check.sh.
- */
-export type ProbeSource = 'promptfoo' | 'bench';
-
-/** One proposal_probes row — one suite case or bench task, base vs variant. */
-export interface ProposalProbe {
-  id: number;
-  proposal_id: number;
-  job_id: string;
-  source: ProbeSource;
-  /** The suite case's description or the bench task id ('' on a no_suite row). */
-  task_id: string;
-  /** Every hard assertion (bench: check.sh) passed on that side; null when it did not run. */
-  base_pass: boolean | null;
-  variant_pass: boolean | null;
-  blind_choice: ProbeChoice;
-  /** Judge reason (≤6 lines, with the A/B key) or why the case was skipped. */
-  reason: string;
-  usd: number;
-  created_at: string;
-}
-
-/** The daemon's in-memory state of one probe job (lost on restart). */
-export interface ProbeJob {
-  id: string;
-  proposal_id: number;
-  source: ProbeSource;
-  status: 'running' | 'done' | 'failed';
-  error?: string;
-  usd: number;
-  max_usd: number;
-  started_at: string;
-  finished_at?: string;
-}
-
-/** GET /api/improve/proposals/{id}/probes. */
-export interface ProposalProbesResp {
-  proposal_id: number;
-  /** The promptfoo step's cap (SWARMERY_PROBE_MAX_USD). */
-  max_usd: number;
-  /** The bench step's own cap (SWARMERY_PROBE_BENCH_MAX_USD). */
-  bench_max_usd: number;
-  jobs: ProbeJob[];
-  /** Newest job first, cases in run order. */
-  probes: ProposalProbe[];
 }
 
 // --- Phase 2 — approvals + hooks (frozen at gate 2.2) ------------------------
@@ -5659,7 +5383,7 @@ export interface PlanFilesList {
 
 // --- fusion phase 17: agent hub ----------------------------------------------
 // Agent-centric READ-ONLY aggregation. Go DTOs live in internal/api/agent_hub.go.
-// Reuses Recommendation / AgentChangeProposal / RetroLesson for the Insights tab
+// Reuses Recommendation / RetroLesson for the Insights tab
 // (same shapes the Retro page renders) — no forked contracts.
 
 /** An agent's picker group (fixed vocabulary; scripts/tests/agent-roles.test.sh
@@ -5685,8 +5409,6 @@ export interface AgentRosterRow {
   /** False for a plugin agent whose pack the scoped project does not enable;
    * local agents and the unscoped fleet view are always true. */
   enabledInProject: boolean;
-  /** The agent resolves to a live registry row the rewriter can act on. */
-  improvable: boolean;
   runs30d: number;
   /** success/(success+fail) over judged sessions; null when none in range. */
   successRate: number | null;
@@ -5753,10 +5475,9 @@ export interface AgentTask {
   startedAt: string | null;
 }
 
-/** Insights tab — the retro/improve rows filtered to the agent. */
+/** Insights tab — the retro rows filtered to the agent. */
 export interface AgentInsights {
   recommendations: Recommendation[];
-  proposals: AgentChangeProposal[];
   lessons: RetroLesson[];
 }
 

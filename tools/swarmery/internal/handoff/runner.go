@@ -34,8 +34,7 @@ const effortEnv = "SWARMERY_HANDOFF_EFFORT"
 
 // ClaudeRunner runs `claude -p --model <id> --effort <e> --output-format text`
 // with the prompt on stdin. Binary resolution is a plain PATH lookup (same as
-// internal/improve.ClaudeRunner and internal/trajjudge.ClaudeRunner). Twin —
-// keep in lockstep with those two.
+// internal/trajjudge.ClaudeRunner). Twin — keep in lockstep with it.
 type ClaudeRunner struct {
 	// Timeout overrides claudeTimeout when > 0 (tests shrink it).
 	Timeout time.Duration

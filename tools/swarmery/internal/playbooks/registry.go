@@ -10,7 +10,7 @@
 //
 // The registry is a pure in-memory parser over an embedded FS + the project
 // directory — no process spawn, no DB, no heavy deps (frontmatter parsing is
-// hand-rolled in Go, mirroring internal/improve's frontmatterOK; the daemon
+// hand-rolled in Go; the daemon
 // never shells to yq/python). It is safe for concurrent use: reads take a
 // read-lock; a lazy mtime-checked rescan of a project dir takes the write-lock.
 package playbooks

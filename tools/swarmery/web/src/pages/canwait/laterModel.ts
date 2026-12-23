@@ -2,11 +2,11 @@
 // React. Born as the Inbox page's; the page is retired and Needs you's lower
 // section and Today's Learn stage read it now.
 //
-// Five sources each hold something that waits on the operator: pending
-// approvals, advisor recommendations, agent-change proposals, lesson
+// Four sources each hold something that waits on the operator: pending
+// approvals, advisor recommendations, lesson
 // retirements, and alerts — the findings that mean work is stopped right now (an
 // account the daemon has paused, or Claude Code's auto mode permission check not
-// answering) — plus, sixth, the plan branch reviews not yet acknowledged. Lesson
+// answering) — plus, fifth, the plan branch reviews not yet acknowledged. Lesson
 // candidates are decided on Learning → Lessons. There is no endpoint for it: useLaterItems fetches the lists and this module normalises
 // them into one InboxItem shape, one sort order and one set of groups. An
 // approval can still be normalised here, but nothing fetches one for this model
@@ -19,12 +19,12 @@ import { plural, t } from '@lingui/core/macro';
 import { ACCOUNT_BREAKER_RULE, AUTO_MODE_NO_VERDICT_RULE, type Alert } from '../../api/alerts';
 import type { RetireReason, RetirementProposal } from '../../api/lessons';
 import { countFindings, type Review, type ReviewVerdict } from '../../api/reviews';
-import type { AgentChangeProposal, PermissionRequest, Recommendation } from '../../api/types';
+import type { PermissionRequest, Recommendation } from '../../api/types';
 import { questionsOf, requestSummary } from '../../lib/approvals';
 
-export type InboxKind = 'approval' | 'advisor' | 'proposal' | 'retire' | 'alert' | 'review';
+export type InboxKind = 'approval' | 'advisor' | 'retire' | 'alert' | 'review';
 
-export const INBOX_KINDS: readonly InboxKind[] = ['approval', 'advisor', 'proposal', 'retire', 'alert', 'review'];
+export const INBOX_KINDS: readonly InboxKind[] = ['approval', 'advisor', 'retire', 'alert', 'review'];
 
 interface InboxItemBase {
   /** Stable across refetches: `<kind>:<source id>`. */
@@ -45,7 +45,6 @@ export type InboxItem = InboxItemBase &
   (
     | { kind: 'approval'; raw: PermissionRequest }
     | { kind: 'advisor'; raw: Recommendation }
-    | { kind: 'proposal'; raw: AgentChangeProposal }
     | { kind: 'retire'; raw: RetirementProposal }
     | { kind: 'alert'; raw: Alert }
     | { kind: 'review'; raw: Review }
@@ -57,7 +56,6 @@ export type InboxTabId =
   | 'all'
   | 'approvals'
   | 'advisor'
-  | 'proposals'
   | 'retire'
   | 'alerts'
   | 'reviews';
@@ -84,13 +82,6 @@ export const INBOX_TABS: readonly { id: InboxTabId; label: string; kind?: InboxK
       return t`advisor`;
     },
     kind: 'advisor',
-  },
-  {
-    id: 'proposals',
-    get label() {
-      return t`agent changes`;
-    },
-    kind: 'proposal',
   },
   {
     id: 'retire',
@@ -131,13 +122,6 @@ export const KIND_META: Record<InboxKind, { label: string; dot: string; text: st
     },
     dot: 'bg-blue',
     text: 'text-blue',
-  },
-  proposal: {
-    get label() {
-      return t`agent change`;
-    },
-    dot: 'bg-ink-dim',
-    text: 'text-ink-3',
   },
   retire: {
     get label() {
@@ -181,7 +165,6 @@ export const RETIRE_REASON_UI: Record<RetireReason, string> = {
 export interface InboxSources {
   approvals?: readonly PermissionRequest[] | undefined;
   recommendations?: readonly Recommendation[] | undefined;
-  proposals?: readonly AgentChangeProposal[] | undefined;
   retirements?: readonly RetirementProposal[] | undefined;
   alerts?: readonly Alert[] | undefined;
   reviews?: readonly Review[] | undefined;
@@ -215,20 +198,6 @@ function advisorItem(r: Recommendation): InboxItem {
     ageIso: r.created_at,
     urgent: false,
     raw: r,
-  };
-}
-
-function proposalItem(p: AgentChangeProposal): InboxItem {
-  const path = p.target_path !== '' ? p.target_path : p.agent_path;
-  const agent = p.agent;
-  return {
-    key: `proposal:${String(p.id)}`,
-    kind: 'proposal',
-    title: t`Change to ${agent}`,
-    context: path === '' ? p.target_kind : path,
-    ageIso: p.created_at,
-    urgent: false,
-    raw: p,
   };
 }
 
@@ -323,7 +292,6 @@ export function toItems(src: InboxSources): InboxItem[] {
   return [
     ...(src.approvals ?? []).map(approvalItem),
     ...(src.recommendations ?? []).map(advisorItem),
-    ...(src.proposals ?? []).map(proposalItem),
     ...(src.retirements ?? []).map(retireItem),
     ...(src.alerts ?? []).map(alertItem),
     ...(src.reviews ?? []).map(reviewItem),
@@ -343,7 +311,7 @@ export function sortItems(items: readonly InboxItem[]): InboxItem[] {
 }
 
 /** The kinds of what can wait, in list order: an alert stops work, so it leads. */
-const GROUP_ORDER: readonly InboxKind[] = ['alert', 'advisor', 'proposal', 'retire', 'review'];
+const GROUP_ORDER: readonly InboxKind[] = ['alert', 'advisor', 'retire', 'review'];
 
 export interface InboxGroup {
   kind: InboxKind;

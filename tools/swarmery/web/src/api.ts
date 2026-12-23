@@ -6,7 +6,6 @@ import type {
   AccountBinding,
   AccountsResponse,
   AdviseStats,
-  AgentEvidence,
   AnalyticsDimension,
   AnalyticsMetric,
   ApprovalRule,
@@ -98,10 +97,6 @@ import type {
   ProjectPluginToggleResponse,
   ProjectsHealthResponse,
   ProjectsResponse,
-  ProbeJob,
-  ProbeSource,
-  ProposalProbesResp,
-  ProposalsResp,
   ProvisionResponse,
   Recommendation,
   RecommendationsResp,
@@ -111,11 +106,6 @@ import type {
   RetroFrictionResp,
   RetroLessonGroupsResp,
   RetroLessonsResp,
-  RetroAnalysis,
-  RetroAnalysisResp,
-  RetroPlanConflict,
-  RetroPlanStarted,
-  RetroReportResp,
   RetroTasksResp,
   Routine,
   RoutineInput,
@@ -804,97 +794,13 @@ export function fetchRetroTasks(range: AnalyticsRange = {}): Promise<RetroTasksR
 }
 
 /**
- * GET /api/retro/report — every /retro section for one window plus the
- * deterministic markdown digest built from it. One call, one consistent
- * snapshot: the five per-section fetchers above can straddle an ingest tick
- * and disagree with each other, which is fine for a page and not for evidence.
- */
-export function fetchRetroReport(range: AnalyticsRange = {}): Promise<RetroReportResp> {
-  if (MOCK) return mockApi.retroReport();
-  return get(`/api/retro/report?${rangeQuery(range, {})}`);
-}
-
-/**
  * The server's own `{"error": "…"}` sentence, falling back to the status code.
- * The improver card shows this text verbatim: an operator who is told "409"
+ * The UI shows this text verbatim: an operator who is told "409"
  * learns nothing, and one who is told "accept it first" knows what to press.
  */
 async function errText(res: Response): Promise<string> {
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   return data.error ?? t`request failed: ${{ status: res.status }}`;
-}
-
-/**
- * POST /api/retro/analysis — start the page-level improver over this window.
- * 202 with a `running` row; 409 when one is already in flight.
- */
-export async function startRetroAnalysis(range: AnalyticsRange = {}): Promise<RetroAnalysis> {
-  const res = await apiFetch(`/api/retro/analysis?${rangeQuery(range, {})}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{}',
-  });
-  if (!res.ok) throw new Error(await errText(res));
-  return (await res.json()) as RetroAnalysis;
-}
-
-/** GET /api/retro/analysis — the newest analysis for the scope, or null. */
-export function fetchRetroAnalysis(project?: string): Promise<RetroAnalysisResp> {
-  if (MOCK) return Promise.resolve({ analysis: null });
-  const qs = project !== undefined && project !== '' ? `?project=${encodeURIComponent(project)}` : '';
-  return get(`/api/retro/analysis${qs}`);
-}
-
-/** PATCH /api/retro/analysis/{id} — the operator's gate. */
-export async function decideRetroAnalysis(
-  id: number,
-  status: 'accepted' | 'dismissed',
-): Promise<RetroAnalysis> {
-  const res = await apiFetch(`/api/retro/analysis/${String(id)}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status }),
-  });
-  if (!res.ok) throw new Error(await errText(res));
-  return (await res.json()) as RetroAnalysis;
-}
-
-/**
- * POST /api/retro/analysis/{id}/plan — hand an accepted analysis to Planning
- * Mode. A 409 carries the ACTIVE session, so the caller rethrows a typed
- * conflict rather than a string the UI would have to parse.
- */
-export async function planFromRetroAnalysis(
-  id: number,
-  projectId: number,
-): Promise<RetroPlanStarted> {
-  const res = await apiFetch(`/api/retro/analysis/${String(id)}/plan`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ projectId }),
-  });
-  if (res.status === 409) {
-    const body = (await res.json().catch(() => ({}))) as Partial<RetroPlanConflict>;
-    throw new RetroPlanConflictError(
-      body.error ?? t`a planning run is already active for this project`,
-      body.sessionUuid ?? '',
-      body.projectSlug ?? '',
-    );
-  }
-  if (!res.ok) throw new Error(await errText(res));
-  return (await res.json()) as RetroPlanStarted;
-}
-
-/** Typed 409 from planFromRetroAnalysis, carrying the active session to link to. */
-export class RetroPlanConflictError extends Error {
-  readonly sessionUuid: string;
-  readonly projectSlug: string;
-  constructor(message: string, sessionUuid: string, projectSlug: string) {
-    super(message);
-    this.name = 'RetroPlanConflictError';
-    this.sessionUuid = sessionUuid;
-    this.projectSlug = projectSlug;
-  }
 }
 
 /**
@@ -1048,86 +954,10 @@ export function fetchMemoryLint(project: string | number): Promise<MemoryLintRep
   return get(`/api/projects/${encodeURIComponent(String(project))}/memory/lint`);
 }
 
-// --- self-improvement phase 4 — agent change proposals -----------------------
-
 /** Extracts an {error} message from a failed response body, else a default. */
 async function errBody(res: Response, fallback: string): Promise<string> {
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   return data.error ?? `${fallback}: ${String(res.status)}`;
-}
-
-/** GET /api/retro/proposals — newest first; optional CSV status filter. */
-export function fetchProposals(status?: string): Promise<ProposalsResp> {
-  if (MOCK) return mockApi.proposals();
-  const qs = status !== undefined ? `?status=${encodeURIComponent(status)}` : '';
-  return get(`/api/retro/proposals${qs}`);
-}
-
-/**
- * GET /api/retro/agents/{agent}/evidence — read-only preview of the evidence
- * bundle the rewriter would feed the model. A built-in agent answers
- * in_registry:false with no bundle.
- */
-export function fetchAgentEvidence(agent: string): Promise<AgentEvidence> {
-  return get(`/api/retro/agents/${encodeURIComponent(agent)}/evidence`);
-}
-
-/**
- * POST /api/retro/agents/{agent}/improve — generate a proposal for one agent.
- * 202 while the model runs; 404 unknown agent; 409 an open proposal exists.
- */
-export async function improveAgent(agent: string): Promise<void> {
-  const res = await apiFetch(`/api/retro/agents/${encodeURIComponent(agent)}/improve`, {
-    method: 'POST',
-  });
-  if (!res.ok) throw new Error(await errBody(res, t`improve agent failed`));
-}
-
-/**
- * PATCH /api/retro/proposals/{id} — approve or reject one proposal. Approving
- * fires the apply/PR pipeline async; illegal transitions come back 422.
- */
-export async function patchProposal(
-  id: number,
-  status: 'approved' | 'rejected',
-): Promise<void> {
-  const res = await apiFetch(`/api/retro/proposals/${String(id)}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status }),
-  });
-  if (!res.ok) throw new Error(await errBody(res, t`decide proposal failed`));
-}
-
-/** POST /api/retro/proposals/{id}/retry — re-run generation for a failed row. */
-export async function retryProposal(id: number): Promise<void> {
-  const res = await apiFetch(`/api/retro/proposals/${String(id)}/retry`, { method: 'POST' });
-  if (!res.ok) throw new Error(await errBody(res, t`retry proposal failed`));
-}
-
-/** GET /api/improve/proposals/{id}/probes — stored probe rows + this daemon's jobs. */
-export function fetchProposalProbes(id: number): Promise<ProposalProbesResp> {
-  return get(`/api/improve/proposals/${String(id)}/probes`);
-}
-
-/**
- * POST /api/improve/proposals/{id}/probe — run the agent's promptfoo suite
- * (source 'promptfoo') or the frozen bench (source 'bench', its own cap) on
- * base vs proposal as a background job (202). Advisory: never changes the
- * proposal. 422 unless proposed/approved; 409 a probe is already running.
- */
-export async function startProposalProbe(id: number, source: ProbeSource = 'promptfoo'): Promise<ProbeJob> {
-  const query = source === 'promptfoo' ? '' : `?source=${source}`;
-  const res = await apiFetch(`/api/improve/proposals/${String(id)}/probe${query}`, { method: 'POST' });
-  if (!res.ok) throw new Error(await errBody(res, t`probe proposal failed`));
-  const body = (await res.json()) as { job: ProbeJob };
-  return body.job;
-}
-
-/** POST /api/retro/proposals/{id}/apply — manual re-run of a stuck approved row. */
-export async function applyProposal(id: number): Promise<void> {
-  const res = await apiFetch(`/api/retro/proposals/${String(id)}/apply`, { method: 'POST' });
-  if (!res.ok) throw new Error(await errBody(res, t`apply proposal failed`));
 }
 
 /** The `?lang=` the docs endpoints serve the active UI language in: the

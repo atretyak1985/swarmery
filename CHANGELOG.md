@@ -121,10 +121,17 @@ Two things ship from this repository on separate clocks:
 
 ### Removed
 
+- **Improve, its trial runs and the whole-system analysis.** Nothing new had come
+  out of them since October 7 and no trial run was ever started. Gone with them:
+  the **Improve** buttons, agent-change proposals in Needs you and on Health →
+  Advisor, `/api/retro/report`, `/api/retro/analysis` and `/api/retro/proposals`,
+  the `SWARMERY_IMPROVE_*`, `SWARMERY_RETROANALYSIS_*` and proposal-probe
+  settings, and the `system-improver` skill (`core` 4.4.0). Scorecards, friction,
+  lessons and Advisor recommendations stay, and so do the stored rows.
 - **The nightly triage and the classifier's checking page.** In two months the
   triage did almost nothing but grade a classifier nobody acted on. Gone with it:
   `swarmery triage`, the `inbox-triage` routine, *Closed by the agent* on Needs
-  you, **run triage** and *noise* on Health → Friction, Learning → The classifier
+  you, **run triage** and *noise* on Health → Friction, Learning → The classifier,
   the `SWARMERY_TRIAGE_*` settings, and the classifier labels in `/inbox-tidy`
   (`core` 4.3.1). A leftover variable is named in the log
   and ignored. If you seeded the routine, delete it on the Routines page.

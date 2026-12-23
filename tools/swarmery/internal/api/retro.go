@@ -91,13 +91,8 @@ type retroAgentDTO struct {
 	SuccessRate *float64 `json:"success_rate"`
 	// redispatch-classified ledger rows / total ledger rows (task_delegations
 	// via tasks in range); nil when the agent has no ledger row there.
-	ReDispatchRate *float64 `json:"re_dispatch_rate"`
-	// Improvable is true when the agent resolves to a live registry row with an
-	// editable definition file — the agents the rewriter (internal/improve) can
-	// act on. Built-in agents (Explore, general-purpose, debugger) are false, so
-	// the UI hides their "Improve" button.
-	Improvable bool         `json:"improvable"`
-	Prev       retroPrevDTO `json:"prev"`
+	ReDispatchRate *float64     `json:"re_dispatch_rate"`
+	Prev           retroPrevDTO `json:"prev"`
 }
 
 type retroAgentsDTO struct {
@@ -410,8 +405,7 @@ func (h *Handler) retroAgents(w http.ResponseWriter, r *http.Request) {
 }
 
 // buildRetroAgents computes the scorecard payload for one resolved window and
-// scope. Split out of the handler so /api/retro/report (retro_report.go) can
-// reuse it verbatim instead of re-deriving the same aggregates.
+// scope.
 func (h *Handler) buildRetroAgents(dr dateRange, pf string, pargs []any) (retroAgentsDTO, error) {
 	cur, err := h.retroAgentWindow(dr, pf, pargs)
 	if err != nil {
@@ -429,17 +423,6 @@ func (h *Handler) buildRetroAgents(dr dateRange, pf string, pargs []any) (retroA
 	if err != nil {
 		return retroAgentsDTO{}, err
 	}
-	// One registry lookup for the whole table: the set of agents the rewriter
-	// can act on, keyed by the same normalized name as the scorecard rows. A nil
-	// Improve service (generation disabled) leaves every row improvable=false.
-	var registrySet map[string]struct{}
-	if h.Improve != nil {
-		registrySet, err = h.Improve.RegistryAgentSet()
-		if err != nil {
-			return retroAgentsDTO{}, err
-		}
-	}
-
 	out := retroAgentsDTO{
 		From: dr.days[0], To: dr.days[len(dr.days)-1],
 		Main:   retroMainDTO{ErrorsByClass: map[string]int64{}},
@@ -478,12 +461,6 @@ func (h *Handler) buildRetroAgents(dr dateRange, pf string, pargs []any) (retroA
 		if c, ok := delRates[key]; ok && c[1] >= 1 {
 			rr := float64(c[0]) / float64(c[1])
 			row.ReDispatchRate = &rr
-		}
-		// Gate the Improve button: fold the scorecard key the same way
-		// RegistryAgentSet folds registry names (advisor.NormAgent lowercases;
-		// the scorecard key is only prefix-stripped) so the lookup lines up.
-		if _, ok := registrySet[advisor.NormAgent(key)]; ok {
-			row.Improvable = true
 		}
 		if p, ok := prev[key]; ok {
 			row.Prev = retroPrevDTO{Runs: p.runs, Errors: p.errors, ErrorRate: errRate(p.behaviorFailedRuns(), p.runs), CostUSD: p.cost}
@@ -590,7 +567,6 @@ func (h *Handler) retroFriction(w http.ResponseWriter, r *http.Request) {
 // buildRetroFriction computes the friction board for one resolved window and
 // scope. project is the RAW ?project= value: the approval-rule lookup resolves
 // it itself (enabledRulePatterns) rather than through the SQL scope predicate.
-// Split out of the handler so /api/retro/report can reuse it.
 func (h *Handler) buildRetroFriction(dr dateRange, pf string, pargs []any, project string) (frictionDTO, error) {
 	out := frictionDTO{
 		DeniedTools: []frictionDeniedDTO{},
@@ -892,7 +868,7 @@ func (h *Handler) buildRetroLessonGroups(dr dateRange, pf string, pargs []any) (
 }
 
 // buildRetroLessons computes the lessons feed for one resolved window and
-// scope. Split out of the handler so /api/retro/report can reuse it.
+// scope.
 func (h *Handler) buildRetroLessons(dr dateRange, pf string, pargs []any) (retroLessonsDTO, error) {
 
 	// COALESCE for the same reason as the grouped twin above: tasks.external_id
@@ -1008,7 +984,7 @@ func (h *Handler) retroTasks(w http.ResponseWriter, r *http.Request) {
 }
 
 // buildRetroTasks computes the estimation table for one resolved window and
-// scope. Split out of the handler so /api/retro/report can reuse it.
+// scope.
 func (h *Handler) buildRetroTasks(dr dateRange, pf string, pargs []any) (retroTasksDTO, error) {
 	// Before the cursor: single-connection pool, so a nested query on an open
 	// cursor deadlocks.
@@ -1239,8 +1215,7 @@ const defaultRecStatusFilter = "proposed,accepted,adopted"
 
 // buildRetroRecommendations lists advisor recommendations, newest activity
 // first. A nil statuses slice means "every status" (?status=all); a non-empty
-// projectID post-filters on evidence attribution. Split out of the handler so
-// /api/retro/report can reuse it — the status vocabulary is validated by the
+// projectID post-filters on evidence attribution. The status vocabulary is validated by the
 // caller, because only an HTTP request can answer a bad one with a 400.
 func (h *Handler) buildRetroRecommendations(statuses []string, projectID string) (recommendationsDTO, error) {
 	q := `SELECT id, rule, target_kind, target, title, detail, evidence, baseline,

@@ -13,13 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/improve"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plainsum"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/probe"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/projectscan"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/provision"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/retroanalysis"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wtcleanup"
 )
@@ -44,25 +41,11 @@ type Handler struct {
 	// check and its guarded status write — a test seam for a card the
 	// dispatcher picks up in that gap (nil in production).
 	closeNoChangeHook func()
-	// Improve is the agent-rewriter service behind the /api/retro/proposals
-	// endpoints (self-improvement phase 3).
-	Improve *improve.Service
-	// ProposalProbe runs a proposal's promptfoo suite on base vs variant
-	// (harness² phase 4) behind /api/improve/proposals/{id}/probe. Advisory;
-	// nil answers the POST with 503.
-	ProposalProbe *probe.Service
-	// RetroAnalysis owns the page-level "analyse the whole system" runs behind
-	// /api/retro/analysis. Attached in NewServer next to Improve; nil disables
-	// the endpoints with a 503 rather than a panic.
-	RetroAnalysis *retroanalysis.Service
-	// improveGo, when non-nil, replaces the `go fn()` dispatch of the async
-	// generation pipeline — a test seam for deterministic httptest runs.
-	improveGo func(func())
 	// Provision owns "enable pack → install + generate" jobs behind the plugin
-	// toggle (auto-provision phase 3). Attached at startup next to Improve.
+	// toggle (auto-provision phase 3).
 	Provision *provision.Service
 	// provisionGo, when non-nil, replaces the `go fn()` dispatch of the async
-	// provision pipeline — a test seam mirroring improveGo.
+	// provision pipeline — a test seam for deterministic httptest runs.
 	provisionGo func(func())
 	// probes single-flights the account readiness probe (accounts.go) — one
 	// `claude` per account at a time; concurrent re-checks share the result.

@@ -104,7 +104,7 @@ type Run struct {
 
 // Runner is the headless-claude boundary for verification. ClaudeRunner is
 // production; tests substitute a stub that returns a canned Run without spawning
-// a process (mirroring dispatch.Runner / improve.Runner / provision.Runner).
+// a process (mirroring dispatch.Runner / provision.Runner).
 // Run BLOCKS until the process exits — the service calls it inside its own
 // goroutine, keeping parse + stamp in one place and the whole flow
 // stub-testable. A timeout is an OUTCOME (TimedOut=true), not an error — the

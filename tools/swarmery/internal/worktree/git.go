@@ -1,17 +1,14 @@
-// Package worktree is a reusable git-worktree lifecycle manager, generalizing
-// the ad-hoc worktree usage in internal/improve/apply.go with Fusion's
+// Package worktree is a reusable git-worktree lifecycle manager with Fusion's
 // hard-won invariants baked in (see the phase doc / DESIGN.md §4.5): explicit
 // startPoint pinning, a repo-root guard as a runtime invariant, stale-lock and
 // orphan recovery, deterministic branch naming (swarm/<taskID>), and the
 // Swarm-Task-Id commit-trailer convention for deterministic task↔commit
 // attribution.
 //
-// The dispatcher (Phase 3) and auto-verification (Phase 6) consume it;
-// internal/improve migrates to it opportunistically (not in this phase).
+// The dispatcher (Phase 3) and auto-verification (Phase 6) consume it.
 //
 // All git invocation goes through the Git interface so unit tests run against a
-// scripted stub with no process spawned — mirroring the improve.Runner /
-// improve.Exec idiom.
+// scripted stub with no process spawned.
 package worktree
 
 import (
@@ -47,7 +44,7 @@ const checkoutTimeout = 5 * time.Minute
 const outputTailBytes = 2048
 
 // ExecGit is the production Git: it shells out to the `git` binary (resolved via
-// PATH, like improve.ClaudeRunner resolves `claude`).
+// PATH).
 type ExecGit struct {
 	// Timeout overrides gitTimeout when > 0 (tests shrink it; unused by the
 	// stub-based unit tests).

@@ -483,10 +483,6 @@ msgstr "Радник помітив: {title}"
 msgid "agent"
 msgstr "агент"
 
-#: src/pages/today/feedModel.ts
-msgid "Agent change proposed: {title}"
-msgstr "Запропоновано зміну агента: {title}"
-
 #: src/pages/detail/DetailRail.tsx
 #: src/pages/detail/SummaryChips.tsx
 #: src/pages/ProjectDetail.tsx

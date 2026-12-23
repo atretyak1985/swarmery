@@ -86,7 +86,7 @@ it), a **production deploy** that can only be confirmed in the session's termina
 runs. These rows block work, and only they count towards the number in the sidebar.
 
 Below them, never mixed in, is a quieter section. **Can wait** holds advisor
-recommendations, agent-change proposals, alerts and lessons proposed for retirement, each
+recommendations, alerts and lessons proposed for retirement, each
 with the consequence of every button. The review
 of a finished plan lands here too, and so does its browser check: a project with a `liveCheck`
 block in `.claude/project.json` (`start`, `url`, `paths`, `notes`) has every finished plan

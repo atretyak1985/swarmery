@@ -8,7 +8,7 @@
 // "System" project (internal/ingest) instead of the launchd cwd "/"; and
 // ~/.swarmery is itself a registered project, so that same directory is what
 // an account binding resolves FROM. Before this package five runners
-// (improve, retroanalysis, trajjudge, handoff, extract) each carried a private
+// (trajjudge, handoff, extract and two since removed) each carried a private
 // copy of the block and a private isDir, and the copies drifted: three of them
 // were left behind when claudeacct.SpawnEnvFor became the single spawn-env
 // composition, so the daemon's background engines silently ran under a

@@ -6,7 +6,7 @@
 //   1. /inbox (no tab, `all`, or a tab that never existed) → Needs you, on the
 //      section of what can wait.
 //   2. tab=approvals → Needs you on a permission (the always-allow control).
-//   3. tab=advisor|proposals|alerts|reviews|retire → Needs you's lower section,
+//   3. tab=advisor|alerts|reviews|retire → Needs you's lower section,
 //      on that kind; tab=handled → what the agent closed.
 //   4. tab=classifier|lessons → Learning's Lessons tab.
 //   5. The same map under /p/:slug, which first waits for the scope to settle on
@@ -54,7 +54,7 @@ const D9: readonly [string, string][] = [
   ['?tab=nonsense', 'needs-you?section=later'],
   ['?tab=approvals', 'needs-you?tab=approvals'],
   ['?tab=advisor', 'needs-you?section=later&kind=advisor'],
-  ['?tab=proposals', 'needs-you?section=later&kind=proposals'],
+  ['?tab=proposals', 'needs-you?section=later'],
   ['?tab=alerts', 'needs-you?section=later&kind=alerts'],
   ['?tab=reviews', 'needs-you?section=later&kind=reviews'],
   ['?tab=retire', 'needs-you?section=later&kind=retire'],

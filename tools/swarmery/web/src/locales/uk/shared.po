@@ -38,10 +38,6 @@ msgstr " · оновлення не вдалося"
 msgid " · removed"
 msgstr " · видалено"
 
-#: src/components/RetroImproveCard.tsx
-msgid " · whole fleet"
-msgstr " · увесь флот"
-
 #: src/workspace/AgentPicker.tsx
 msgid " (project override)"
 msgstr " (перевизначено проєктом)"
@@ -107,11 +103,6 @@ msgstr "{0, plural, one {# зміна} few {# зміни} many {# змін} othe
 #: src/pages/settings/WorktreesPanel.tsx
 msgid "{0, plural, one {# dirty} few {# dirty} many {# dirty} other {# dirty}}"
 msgstr "{0, plural, one {# незакомічений} few {# незакомічені} many {# незакомічених} other {# незакомічених}}"
-
-#. placeholder {0}: analysis.citations
-#: src/components/RetroImproveCard.tsx
-msgid "{0, plural, one {# evidence citation} few {# evidence citations} many {# evidence citations} other {# evidence citations}}"
-msgstr "{0, plural, one {# посилання на докази} few {# посилання на докази} many {# посилань на докази} other {# посилання на докази}}"
 
 #. placeholder {0}: files.length
 #: src/components/PlanUncommittedModal.tsx
@@ -604,10 +595,6 @@ msgstr "Пауза саме для цього проєкту"
 msgid "A plan is a README plus a phase DAG"
 msgstr "План — це README плюс DAG фаз"
 
-#: src/api.ts
-msgid "a planning run is already active for this project"
-msgstr "для цього проєкту вже триває запуск планування"
-
 #: src/components/NotifySettings.tsx
 msgid "a request needs a decision"
 msgstr "запит потребує рішення"
@@ -643,10 +630,6 @@ msgstr "Перерве поточний хід сесії через її мод
 #: src/components/NewProjectButton.tsx
 msgid "absolute path"
 msgstr "абсолютний шлях"
-
-#: src/components/RetroImproveCard.tsx
-msgid "Accept"
-msgstr "Прийняти"
 
 #: src/workspace/task/TaskActions.tsx
 #: src/workspace/TaskCard.tsx
@@ -874,10 +857,6 @@ msgstr "подія помилки в сесії #{sessionId}"
 msgid "An unlocked dashboard opened in a new tab of your default browser."
 msgstr "Розблокований дашборд відкрито в новій вкладці типового браузера."
 
-#: src/components/RetroImproveCard.tsx
-msgid "analysing…"
-msgstr "аналізуємо…"
-
 #: src/components/CommandPalette.tsx
 msgid "Analytics"
 msgstr "Аналітика"
@@ -930,10 +909,6 @@ msgstr "Застосувати"
 #: src/api.ts
 msgid "apply conflicts"
 msgstr "конфлікти застосування"
-
-#: src/api.ts
-msgid "apply proposal failed"
-msgstr "застосувати пропозицію не вдалося"
 
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "Apply recommended preset"
@@ -1121,10 +1096,6 @@ msgstr "фонові термінали"
 msgid "backup: {backupPath}"
 msgstr "резервна копія: {backupPath}"
 
-#: src/components/ImproveModal.tsx
-msgid "behavior {behavior} · harness {harness} · infra {infra}"
-msgstr "поведінка {behavior} · обв’язка {harness} · інфра {infra}"
-
 #: src/components/ProjectActions.tsx
 msgid "billing, infra"
 msgstr "білінг, інфра"
@@ -1201,10 +1172,6 @@ msgstr "бюджет"
 msgid "budget: test workers {workerBudget}, memory {memBudget} ({enforced}) · sampled {ago}"
 msgstr "бюджет: тестові воркери — {workerBudget}, пам’ять — {memBudget} ({enforced}) · знімок {ago}"
 
-#: src/components/ImproveModal.tsx
-msgid "Built-in agent — no editable definition file to improve."
-msgstr "Вбудований агент — немає файлу визначення, який можна покращити."
-
 #: src/api.ts
 msgid "bulk archive failed: {status}"
 msgstr "масова архівація не вдалася: {status}"
@@ -1212,7 +1179,6 @@ msgstr "масова архівація не вдалася: {status}"
 #: src/components/AttachModal.tsx
 #: src/components/CreateAccountModal.tsx
 #: src/components/DetachModal.tsx
-#: src/components/ImproveModal.tsx
 #: src/components/NewProjectButton.tsx
 #: src/components/PluginConfigModal.tsx
 #: src/components/ProjectActions.tsx
@@ -1315,18 +1281,6 @@ msgstr "Перевіряємо токен…"
 msgid "checking…"
 msgstr "перевіряємо…"
 
-#: src/components/RetroImproveCard.tsx
-msgid "choose a project — the changes land in the agent system’s repository, not necessarily the one that produced the evidence"
-msgstr "виберіть проєкт — зміни лягають у репозиторій системи агентів, не обов’язково той, що дав докази"
-
-#: src/components/RetroImproveCard.tsx
-msgid "choose a project to plan in"
-msgstr "виберіть проєкт для планування"
-
-#: src/components/RetroImproveCard.tsx
-msgid "choose a project…"
-msgstr "виберіть проєкт…"
-
 #: src/pages/Settings.tsx
 msgid "claude accounts"
 msgstr "акаунти claude"
@@ -1371,7 +1325,6 @@ msgstr "потрібен вхід у CLI"
 #: src/components/AttachModal.tsx
 #: src/components/DetachModal.tsx
 #: src/components/Drawer.tsx
-#: src/components/ImproveModal.tsx
 #: src/components/PluginConfigModal.tsx
 #: src/components/usage/UsageModal.tsx
 #: src/pages/Settings.tsx
@@ -1690,10 +1643,6 @@ msgstr "не вдалося почати під’єднання"
 msgid "create"
 msgstr "створити"
 
-#: src/components/RetroImproveCard.tsx
-msgid "Create a plan"
-msgstr "Створити план"
-
 #: src/api.ts
 msgid "create account failed: {status}"
 msgstr "створити акаунт не вдалося: {status}"
@@ -1780,10 +1729,6 @@ msgstr "Дашборд"
 #: src/components/DashboardLockedBanner.tsx
 msgid "dashboard locked"
 msgstr "дашборд заблоковано"
-
-#: src/api.ts
-msgid "decide proposal failed"
-msgstr "рішення щодо пропозиції не вдалося"
 
 #: src/theme/palettes.ts
 msgid "deep forge orange"
@@ -2023,7 +1968,6 @@ msgstr "від’єднуємо…"
 msgid "dismiss"
 msgstr "прибрати"
 
-#: src/components/RetroImproveCard.tsx
 #: src/workspace/TaskCard.tsx
 msgid "Dismiss"
 msgstr "Прибрати"
@@ -2167,14 +2111,6 @@ msgstr "змінна {0}"
 msgid "error"
 msgstr "помилка"
 
-#: src/components/ImproveModal.tsx
-msgid "error rate"
-msgstr "частка помилок"
-
-#: src/components/ImproveModal.tsx
-msgid "errors"
-msgstr "помилки"
-
 #: src/components/PermissionPresets.tsx
 msgid "Every tool call waits for you. The safe default — nothing runs unattended."
 msgstr "Кожен виклик інструмента чекає на вас. Безпечний типовий режим — нічого не виконується без нагляду."
@@ -2261,10 +2197,6 @@ msgstr "відгук обов’язковий — перезапуск без �
 #: src/lib/sessionsView.ts
 msgid "fifth"
 msgstr "п’ята"
-
-#: src/components/ImproveModal.tsx
-msgid "file"
-msgstr "файл"
 
 #: src/workspace/NewTaskModal.tsx
 #: src/workspace/task/RunConfig.tsx
@@ -2428,14 +2360,6 @@ msgstr "повне відключення — також видалити <0>pro
 #: src/terminal/TerminalDock.tsx
 msgid "full screen"
 msgstr "на весь екран"
-
-#: src/components/ImproveModal.tsx
-msgid "Generate proposal"
-msgstr "Згенерувати пропозицію"
-
-#: src/components/ImproveModal.tsx
-msgid "generating…"
-msgstr "генеруємо…"
 
 #: src/components/VcsSignInDialog.tsx
 msgid "Get a code"
@@ -2604,26 +2528,9 @@ msgstr "проігноровані прив’язки ({count}) — не зар
 msgid "Important"
 msgstr "Важливо"
 
-#: src/components/RetroImproveCard.tsx
 #: src/components/Sidebar.tsx
 msgid "Improve"
 msgstr "Покращити"
-
-#: src/components/ImproveModal.tsx
-msgid "Improve {agent}"
-msgstr "Покращити {agent}"
-
-#: src/components/ImproveModal.tsx
-msgid "Improve <0>{agent}</0>"
-msgstr "Покращити <0>{agent}</0>"
-
-#: src/api.ts
-msgid "improve agent failed"
-msgstr "покращити агента не вдалося"
-
-#: src/components/RetroImproveCard.tsx
-msgid "Improve the system"
-msgstr "Покращити систему"
 
 #: src/lib/sessionsView.ts
 msgid "in {elapsed} · {intent}."
@@ -2883,10 +2790,6 @@ msgstr "живі worktree"
 #: src/workspace/TaskDiff.tsx
 msgid "loading diff…"
 msgstr "завантаження диффа…"
-
-#: src/components/ImproveModal.tsx
-msgid "loading evidence…"
-msgstr "завантаження доказів…"
 
 #: src/components/usage/UsageConnect.tsx
 msgid "loading terminal…"
@@ -3455,17 +3358,9 @@ msgstr "Відкрити термінал"
 msgid "Open the {0} release page"
 msgstr "Відкрити сторінку релізу {0}"
 
-#: src/components/RetroImproveCard.tsx
-msgid "open the active session →"
-msgstr "відкрити активну сесію →"
-
 #: src/workspace/TaskCard.tsx
 msgid "open the full card"
 msgstr "відкрити повну картку"
-
-#: src/components/RetroImproveCard.tsx
-msgid "open the planning session →"
-msgstr "відкрити сесію планування →"
 
 #: src/components/usage/UsageChip.tsx
 msgid "open usage"
@@ -3714,10 +3609,6 @@ msgstr "план {used} % · скидання {reset}"
 msgid "plan controller"
 msgstr "контролер плану"
 
-#: src/components/RetroImproveCard.tsx
-msgid "plan in"
-msgstr "план у проєкті"
-
 #: src/components/PlanRunCard.tsx
 #: src/components/SessionRow.tsx
 #: src/lib/sessionRail.ts
@@ -3831,10 +3722,6 @@ msgstr "перевірити"
 #: src/api.ts
 msgid "probe failed: {status}"
 msgstr "перевірка не вдалася: {status}"
-
-#: src/api.ts
-msgid "probe proposal failed"
-msgstr "не вдалося запустити пробу пропозиції"
 
 #: src/components/PluginConfigModal.tsx
 msgid "probe: {reason}"
@@ -4077,10 +3964,6 @@ msgstr "читання конфігурації mcp…"
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "reading versions…"
 msgstr "читаю версії…"
-
-#: src/components/RetroImproveCard.tsx
-msgid "Reads this whole window, has an agent write what hurts and what to change — every claim citing the evidence it came from. Nothing is written anywhere until you accept it; only then can it become a plan."
-msgstr "Читає все це вікно й доручає агенту написати, що болить і що змінити — кожне твердження з посиланням на докази, з яких воно випливає. Нічого нікуди не записується, доки ви це не приймете; лише тоді воно може стати планом."
 
 #: src/components/AccountSelector.tsx
 #: src/components/AccountsSection.tsx
@@ -4349,10 +4232,6 @@ msgstr "Повтори для BLE-handshake"
 msgid "retry"
 msgstr "повторити"
 
-#: src/api.ts
-msgid "retry proposal failed"
-msgstr "повтор пропозиції не вдався"
-
 #: src/workspace/task/TaskActions.tsx
 msgid "review"
 msgstr "рев’ю"
@@ -4454,7 +4333,6 @@ msgstr "Виконуються {running}"
 msgid "running as"
 msgstr "працює як"
 
-#: src/components/ImproveModal.tsx
 #: src/components/settings/DaemonSettings.tsx
 msgid "runs"
 msgstr "запуски"
@@ -4719,10 +4597,6 @@ msgstr "Показати {label}"
 msgid "show change log ({0})"
 msgstr "показати журнал змін ({0})"
 
-#: src/components/ImproveModal.tsx
-msgid "Show full evidence sent to the model"
-msgstr "Показати всі докази, надіслані моделі"
-
 #: src/components/usage/UsageProviderCard.tsx
 msgid "show hidden ({hiddenCount})"
 msgstr "показати приховані ({hiddenCount})"
@@ -4883,7 +4757,6 @@ msgstr "початок ревізії не вдався: {status}"
 msgid "start the plan run again"
 msgstr "запустити план ще раз"
 
-#: src/components/RetroImproveCard.tsx
 #: src/components/usage/UsageConnect.tsx
 msgid "starting…"
 msgstr "запуск…"
@@ -5121,10 +4994,6 @@ msgstr "акаунт, під яким працюють сесії цього п�
 msgid "the Advisor noticed…"
 msgstr "Радник помітив…"
 
-#: src/components/RetroImproveCard.tsx
-msgid "the analysis failed without a recorded reason"
-msgstr "аналіз впав без записаної причини"
-
 #: src/lib/docFigures.tsx
 msgid "The board's three lanes"
 msgstr "Три доріжки дошки"
@@ -5176,10 +5045,6 @@ msgstr "повний запит (порожньо = взяти назву)"
 #: src/lib/docFigures.tsx
 msgid "The global dispatch switch, and the dispatcher pause"
 msgstr "Глобальний перемикач відправлення й пауза диспетчера"
-
-#: src/components/RetroImproveCard.tsx
-msgid "the improver is reading the report · {runningFor}"
-msgstr "покращувач читає звіт · {runningFor}"
 
 #: src/workspace/TaskCard.tsx
 msgid "the inbox sweeper retires captured cards left untriaged"
@@ -5419,10 +5284,6 @@ msgstr "Цю фазу стримує рядок Earliest: у її докумен
 msgid "this project's .claude/agents/ definition replaces the inherited one"
 msgstr "визначення з .claude/agents/ цього проєкту замінює успадковане"
 
-#: src/components/ImproveModal.tsx
-msgid "This runs the model on the evidence above and creates a diff proposal you approve before any PR."
-msgstr "Це запускає модель на доказах вище і створює пропозицію-дифф, яку ви погоджуєте перед будь-яким PR."
-
 #: src/workspace/task/TaskBrief.tsx
 msgid "this session had touched the file when the card was captured"
 msgstr "ця сесія торкалася файлу на момент захоплення картки"
@@ -5542,7 +5403,6 @@ msgstr "перекладає сам дашборд; текст, який пиш�
 msgid "Triage"
 msgstr "Сортування"
 
-#: src/components/RetroImproveCard.tsx
 #: src/terminal/TerminalDock.tsx
 msgid "Try again"
 msgstr "Спробувати ще"

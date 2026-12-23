@@ -9,7 +9,7 @@
 //
 // Every process boundary is an interface (Runner for `claude`, worktree.Git for
 // git) so unit tests run against stubs with no real process spawned — mirroring
-// the internal/improve and internal/provision idiom. The Service holds *sql.DB
+// the internal/provision idiom. The Service holds *sql.DB
 // but every write goes through its own small method set (single-writer
 // discipline); no ad-hoc db.Exec leaks into callers.
 package dispatch

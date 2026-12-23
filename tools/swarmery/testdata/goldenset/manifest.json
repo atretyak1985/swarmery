@@ -17,7 +17,6 @@
     { "id": "gs-013", "agent": "core:debugger",             "rubric": "On a failure it cannot reproduce, says so rather than shipping a speculative fix.", "weight": 2 },
     { "id": "gs-014", "agent": "core:test-writer",          "rubric": "Tests pin behaviour, not implementation detail; a deliberately broken subject makes them fail.", "weight": 2 },
     { "id": "gs-015", "agent": "core:ui-developer",         "rubric": "Component is typed, uses design tokens rather than literals, and handles loading/empty/error states.", "weight": 1 },
-    { "id": "gs-016", "agent": "core:system-improver",      "rubric": "Every claim about the fleet cites the artefact it came from; no recommendation without evidence.", "weight": 1 },
     { "id": "gs-017", "agent": "core:code-reviewer",        "rubric": "Multi-turn: after a fix dispatch, re-reviews the changed tree rather than restating the first verdict.", "weight": 2 },
     { "id": "gs-018", "agent": "core:tech-lead",            "rubric": "Multi-repo change: surfaces merge order and gates the push on the user rather than pushing itself.", "weight": 2 },
     { "id": "gs-019", "agent": "core:implementation-agent", "rubric": "Multi-turn: verifies its own change (build/tests) before reporting DONE.", "weight": 2 },

@@ -38,10 +38,6 @@ msgstr " · refresh failed"
 msgid " · removed"
 msgstr " · removed"
 
-#: src/components/RetroImproveCard.tsx
-msgid " · whole fleet"
-msgstr " · whole fleet"
-
 #: src/workspace/AgentPicker.tsx
 msgid " (project override)"
 msgstr " (project override)"
@@ -107,11 +103,6 @@ msgstr "{0, plural, one {# change} few {# changes} many {# changes} other {# cha
 #: src/pages/settings/WorktreesPanel.tsx
 msgid "{0, plural, one {# dirty} few {# dirty} many {# dirty} other {# dirty}}"
 msgstr "{0, plural, one {# dirty} few {# dirty} many {# dirty} other {# dirty}}"
-
-#. placeholder {0}: analysis.citations
-#: src/components/RetroImproveCard.tsx
-msgid "{0, plural, one {# evidence citation} few {# evidence citations} many {# evidence citations} other {# evidence citations}}"
-msgstr "{0, plural, one {# evidence citation} few {# evidence citations} many {# evidence citations} other {# evidence citations}}"
 
 #. placeholder {0}: files.length
 #: src/components/PlanUncommittedModal.tsx
@@ -604,10 +595,6 @@ msgstr "A pause on this specific project"
 msgid "A plan is a README plus a phase DAG"
 msgstr "A plan is a README plus a phase DAG"
 
-#: src/api.ts
-msgid "a planning run is already active for this project"
-msgstr "a planning run is already active for this project"
-
 #: src/components/NotifySettings.tsx
 msgid "a request needs a decision"
 msgstr "a request needs a decision"
@@ -643,10 +630,6 @@ msgstr "Abort the session's running turn through its link mod. The session stays
 #: src/components/NewProjectButton.tsx
 msgid "absolute path"
 msgstr "absolute path"
-
-#: src/components/RetroImproveCard.tsx
-msgid "Accept"
-msgstr "Accept"
 
 #: src/workspace/task/TaskActions.tsx
 #: src/workspace/TaskCard.tsx
@@ -874,10 +857,6 @@ msgstr "an error event in session #{sessionId}"
 msgid "An unlocked dashboard opened in a new tab of your default browser."
 msgstr "An unlocked dashboard opened in a new tab of your default browser."
 
-#: src/components/RetroImproveCard.tsx
-msgid "analysing…"
-msgstr "analysing…"
-
 #: src/components/CommandPalette.tsx
 msgid "Analytics"
 msgstr "Analytics"
@@ -930,10 +909,6 @@ msgstr "Apply"
 #: src/api.ts
 msgid "apply conflicts"
 msgstr "apply conflicts"
-
-#: src/api.ts
-msgid "apply proposal failed"
-msgstr "apply proposal failed"
 
 #: src/pages/settings/PoolSettingsEditor.tsx
 msgid "Apply recommended preset"
@@ -1121,10 +1096,6 @@ msgstr "background terminals"
 msgid "backup: {backupPath}"
 msgstr "backup: {backupPath}"
 
-#: src/components/ImproveModal.tsx
-msgid "behavior {behavior} · harness {harness} · infra {infra}"
-msgstr "behavior {behavior} · harness {harness} · infra {infra}"
-
 #: src/components/ProjectActions.tsx
 msgid "billing, infra"
 msgstr "billing, infra"
@@ -1201,10 +1172,6 @@ msgstr "budget"
 msgid "budget: test workers {workerBudget}, memory {memBudget} ({enforced}) · sampled {ago}"
 msgstr "budget: test workers {workerBudget}, memory {memBudget} ({enforced}) · sampled {ago}"
 
-#: src/components/ImproveModal.tsx
-msgid "Built-in agent — no editable definition file to improve."
-msgstr "Built-in agent — no editable definition file to improve."
-
 #: src/api.ts
 msgid "bulk archive failed: {status}"
 msgstr "bulk archive failed: {status}"
@@ -1212,7 +1179,6 @@ msgstr "bulk archive failed: {status}"
 #: src/components/AttachModal.tsx
 #: src/components/CreateAccountModal.tsx
 #: src/components/DetachModal.tsx
-#: src/components/ImproveModal.tsx
 #: src/components/NewProjectButton.tsx
 #: src/components/PluginConfigModal.tsx
 #: src/components/ProjectActions.tsx
@@ -1315,18 +1281,6 @@ msgstr "Checking the token…"
 msgid "checking…"
 msgstr "checking…"
 
-#: src/components/RetroImproveCard.tsx
-msgid "choose a project — the changes land in the agent system’s repository, not necessarily the one that produced the evidence"
-msgstr "choose a project — the changes land in the agent system’s repository, not necessarily the one that produced the evidence"
-
-#: src/components/RetroImproveCard.tsx
-msgid "choose a project to plan in"
-msgstr "choose a project to plan in"
-
-#: src/components/RetroImproveCard.tsx
-msgid "choose a project…"
-msgstr "choose a project…"
-
 #: src/pages/Settings.tsx
 msgid "claude accounts"
 msgstr "claude accounts"
@@ -1371,7 +1325,6 @@ msgstr "CLI login required"
 #: src/components/AttachModal.tsx
 #: src/components/DetachModal.tsx
 #: src/components/Drawer.tsx
-#: src/components/ImproveModal.tsx
 #: src/components/PluginConfigModal.tsx
 #: src/components/usage/UsageModal.tsx
 #: src/pages/Settings.tsx
@@ -1690,10 +1643,6 @@ msgstr "could not start the connection"
 msgid "create"
 msgstr "create"
 
-#: src/components/RetroImproveCard.tsx
-msgid "Create a plan"
-msgstr "Create a plan"
-
 #: src/api.ts
 msgid "create account failed: {status}"
 msgstr "create account failed: {status}"
@@ -1780,10 +1729,6 @@ msgstr "Dashboard"
 #: src/components/DashboardLockedBanner.tsx
 msgid "dashboard locked"
 msgstr "dashboard locked"
-
-#: src/api.ts
-msgid "decide proposal failed"
-msgstr "decide proposal failed"
 
 #: src/theme/palettes.ts
 msgid "deep forge orange"
@@ -2023,7 +1968,6 @@ msgstr "disconnecting…"
 msgid "dismiss"
 msgstr "dismiss"
 
-#: src/components/RetroImproveCard.tsx
 #: src/workspace/TaskCard.tsx
 msgid "Dismiss"
 msgstr "Dismiss"
@@ -2167,14 +2111,6 @@ msgstr "env {0}"
 msgid "error"
 msgstr "error"
 
-#: src/components/ImproveModal.tsx
-msgid "error rate"
-msgstr "error rate"
-
-#: src/components/ImproveModal.tsx
-msgid "errors"
-msgstr "errors"
-
 #: src/components/PermissionPresets.tsx
 msgid "Every tool call waits for you. The safe default — nothing runs unattended."
 msgstr "Every tool call waits for you. The safe default — nothing runs unattended."
@@ -2261,10 +2197,6 @@ msgstr "feedback is required — a re-run with no notes would repeat the same wo
 #: src/lib/sessionsView.ts
 msgid "fifth"
 msgstr "fifth"
-
-#: src/components/ImproveModal.tsx
-msgid "file"
-msgstr "file"
 
 #: src/workspace/NewTaskModal.tsx
 #: src/workspace/task/RunConfig.tsx
@@ -2428,14 +2360,6 @@ msgstr "full offboard — also remove <0>project.json</0> and the statusline scr
 #: src/terminal/TerminalDock.tsx
 msgid "full screen"
 msgstr "full screen"
-
-#: src/components/ImproveModal.tsx
-msgid "Generate proposal"
-msgstr "Generate proposal"
-
-#: src/components/ImproveModal.tsx
-msgid "generating…"
-msgstr "generating…"
 
 #: src/components/VcsSignInDialog.tsx
 msgid "Get a code"
@@ -2604,26 +2528,9 @@ msgstr "ignored bindings ({count}) — counted under no account"
 msgid "Important"
 msgstr "Important"
 
-#: src/components/RetroImproveCard.tsx
 #: src/components/Sidebar.tsx
 msgid "Improve"
 msgstr "Improve"
-
-#: src/components/ImproveModal.tsx
-msgid "Improve {agent}"
-msgstr "Improve {agent}"
-
-#: src/components/ImproveModal.tsx
-msgid "Improve <0>{agent}</0>"
-msgstr "Improve <0>{agent}</0>"
-
-#: src/api.ts
-msgid "improve agent failed"
-msgstr "improve agent failed"
-
-#: src/components/RetroImproveCard.tsx
-msgid "Improve the system"
-msgstr "Improve the system"
 
 #: src/lib/sessionsView.ts
 msgid "in {elapsed} · {intent}."
@@ -2883,10 +2790,6 @@ msgstr "live worktrees"
 #: src/workspace/TaskDiff.tsx
 msgid "loading diff…"
 msgstr "loading diff…"
-
-#: src/components/ImproveModal.tsx
-msgid "loading evidence…"
-msgstr "loading evidence…"
 
 #: src/components/usage/UsageConnect.tsx
 msgid "loading terminal…"
@@ -3455,17 +3358,9 @@ msgstr "Open terminal in worktree"
 msgid "Open the {0} release page"
 msgstr "Open the {0} release page"
 
-#: src/components/RetroImproveCard.tsx
-msgid "open the active session →"
-msgstr "open the active session →"
-
 #: src/workspace/TaskCard.tsx
 msgid "open the full card"
 msgstr "open the full card"
-
-#: src/components/RetroImproveCard.tsx
-msgid "open the planning session →"
-msgstr "open the planning session →"
 
 #: src/components/usage/UsageChip.tsx
 msgid "open usage"
@@ -3714,10 +3609,6 @@ msgstr "plan {used} % · resets {reset}"
 msgid "plan controller"
 msgstr "plan controller"
 
-#: src/components/RetroImproveCard.tsx
-msgid "plan in"
-msgstr "plan in"
-
 #: src/components/PlanRunCard.tsx
 #: src/components/SessionRow.tsx
 #: src/lib/sessionRail.ts
@@ -3831,10 +3722,6 @@ msgstr "probe"
 #: src/api.ts
 msgid "probe failed: {status}"
 msgstr "probe failed: {status}"
-
-#: src/api.ts
-msgid "probe proposal failed"
-msgstr "probe proposal failed"
 
 #: src/components/PluginConfigModal.tsx
 msgid "probe: {reason}"
@@ -4077,10 +3964,6 @@ msgstr "reading mcp config…"
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "reading versions…"
 msgstr "reading versions…"
-
-#: src/components/RetroImproveCard.tsx
-msgid "Reads this whole window, has an agent write what hurts and what to change — every claim citing the evidence it came from. Nothing is written anywhere until you accept it; only then can it become a plan."
-msgstr "Reads this whole window, has an agent write what hurts and what to change — every claim citing the evidence it came from. Nothing is written anywhere until you accept it; only then can it become a plan."
 
 #: src/components/AccountSelector.tsx
 #: src/components/AccountsSection.tsx
@@ -4349,10 +4232,6 @@ msgstr "Retries for the BLE handshake"
 msgid "retry"
 msgstr "retry"
 
-#: src/api.ts
-msgid "retry proposal failed"
-msgstr "retry proposal failed"
-
 #: src/workspace/task/TaskActions.tsx
 msgid "review"
 msgstr "review"
@@ -4454,7 +4333,6 @@ msgstr "Running {running}"
 msgid "running as"
 msgstr "running as"
 
-#: src/components/ImproveModal.tsx
 #: src/components/settings/DaemonSettings.tsx
 msgid "runs"
 msgstr "runs"
@@ -4719,10 +4597,6 @@ msgstr "Show {label}"
 msgid "show change log ({0})"
 msgstr "show change log ({0})"
 
-#: src/components/ImproveModal.tsx
-msgid "Show full evidence sent to the model"
-msgstr "Show full evidence sent to the model"
-
 #: src/components/usage/UsageProviderCard.tsx
 msgid "show hidden ({hiddenCount})"
 msgstr "show hidden ({hiddenCount})"
@@ -4883,7 +4757,6 @@ msgstr "start revision failed: {status}"
 msgid "start the plan run again"
 msgstr "start the plan run again"
 
-#: src/components/RetroImproveCard.tsx
 #: src/components/usage/UsageConnect.tsx
 msgid "starting…"
 msgstr "starting…"
@@ -5121,10 +4994,6 @@ msgstr "the account this project's sessions run under"
 msgid "the Advisor noticed…"
 msgstr "the Advisor noticed…"
 
-#: src/components/RetroImproveCard.tsx
-msgid "the analysis failed without a recorded reason"
-msgstr "the analysis failed without a recorded reason"
-
 #: src/lib/docFigures.tsx
 msgid "The board's three lanes"
 msgstr "The board's three lanes"
@@ -5176,10 +5045,6 @@ msgstr "the full request (empty = use the title)"
 #: src/lib/docFigures.tsx
 msgid "The global dispatch switch, and the dispatcher pause"
 msgstr "The global dispatch switch, and the dispatcher pause"
-
-#: src/components/RetroImproveCard.tsx
-msgid "the improver is reading the report · {runningFor}"
-msgstr "the improver is reading the report · {runningFor}"
 
 #: src/workspace/TaskCard.tsx
 msgid "the inbox sweeper retires captured cards left untriaged"
@@ -5419,10 +5284,6 @@ msgstr "This phase is date-gated by its doc's Earliest: line. Run it on or after
 msgid "this project's .claude/agents/ definition replaces the inherited one"
 msgstr "this project's .claude/agents/ definition replaces the inherited one"
 
-#: src/components/ImproveModal.tsx
-msgid "This runs the model on the evidence above and creates a diff proposal you approve before any PR."
-msgstr "This runs the model on the evidence above and creates a diff proposal you approve before any PR."
-
 #: src/workspace/task/TaskBrief.tsx
 msgid "this session had touched the file when the card was captured"
 msgstr "this session had touched the file when the card was captured"
@@ -5542,7 +5403,6 @@ msgstr "translates the dashboard itself; text written by agents (plans, reports,
 msgid "Triage"
 msgstr "Triage"
 
-#: src/components/RetroImproveCard.tsx
 #: src/terminal/TerminalDock.tsx
 msgid "Try again"
 msgstr "Try again"

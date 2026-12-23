@@ -38,7 +38,6 @@ vi.mock('../../api', async (importOriginal) => {
     fetchRetroAgents: vi.fn(),
     fetchRetroFriction: vi.fn(),
     fetchRecommendations: vi.fn(),
-    fetchProposals: vi.fn(),
     fetchHealth: vi.fn(),
   };
 });
@@ -140,9 +139,6 @@ beforeEach(() => {
   vi.mocked(api.fetchRecommendations).mockResolvedValue({
     recommendations: [rec(1, 'proposed'), rec(2, 'verified'), rec(3, 'verified'), rec(4, 'accepted')],
   } as never);
-  vi.mocked(api.fetchProposals).mockResolvedValue({
-    proposals: [{ id: 9, status: 'proposed' }],
-  } as never);
   // The daemon is unreachable unless a test says otherwise: no auto mode row.
   vi.mocked(api.fetchHealth).mockRejectedValue(new Error('offline in test'));
 });
@@ -182,7 +178,7 @@ describe('Health', () => {
     expect(groupHeader('Overview').getAttribute('aria-selected')).toBe('false');
     // The retro advisor section (lazy) renders its recommendations rail.
     expect(await screen.findByText('Recommendations')).toBeTruthy();
-    await waitFor(() => expect(groupHeader('Advisor').textContent).toContain('2'));
+    await waitFor(() => expect(groupHeader('Advisor').textContent).toContain('1'));
     expect(screen.getAllByRole('radiogroup')).toHaveLength(1);
   });
 
@@ -204,7 +200,7 @@ describe('Health', () => {
     renderAt('/health');
     const waiting = await screen.findByRole('link', { name: /waiting on you/i });
     expect(waiting.getAttribute('href')).toBe('/needs-you?section=later');
-    await waitFor(() => expect(waiting.textContent).toContain('1 Advisor finding · 1 agent rewrite to approve'));
+    await waitFor(() => expect(waiting.textContent).toContain('1 Advisor finding to approve'));
     const because = screen.getByRole('link', { name: /because of you/i });
     expect(because.getAttribute('href')).toBe('/learning?tab=proof');
     expect(because.textContent).toContain('2 changes verified · 1 gathering proof');
@@ -242,7 +238,7 @@ describe('Health', () => {
     expect(
       await screen.findByRole('heading', { name: 'implementation-agent: 10 % of 60 runs failed, down from 50 %.' }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'propose a change' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'open in System' })).toBeTruthy();
   });
 
   it('shows the auto mode permission check on the overview, alerting into Needs you [SC-7]', async () => {

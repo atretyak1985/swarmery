@@ -10,9 +10,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/extract"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/handoff"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/improve"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/retroanalysis"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/trajjudge"
 )
 
@@ -43,10 +41,6 @@ type effortSite struct {
 
 func effortSites() []effortSite {
 	return []effortSite{
-		{"improve", "SWARMERY_IMPROVE_EFFORT", improve.DefaultEffort,
-			func(ctx context.Context, o string) (string, error) {
-				return improve.ClaudeRunner{Effort: o}.Run(ctx, "p")
-			}},
 		{"extract", "SWARMERY_EXTRACT_EFFORT", extract.DefaultEffort,
 			func(ctx context.Context, o string) (string, error) {
 				return extract.ClaudeRunner{Effort: o}.Run(ctx, "p")
@@ -54,10 +48,6 @@ func effortSites() []effortSite {
 		{"handoff", "SWARMERY_HANDOFF_EFFORT", handoff.DefaultEffort,
 			func(ctx context.Context, o string) (string, error) {
 				return handoff.ClaudeRunner{Effort: o}.Run(ctx, "p")
-			}},
-		{"retroanalysis", "SWARMERY_RETROANALYSIS_EFFORT", retroanalysis.DefaultEffort,
-			func(ctx context.Context, o string) (string, error) {
-				return retroanalysis.ClaudeRunner{Effort: o}.Run(ctx, "p")
 			}},
 		{"trajjudge", "SWARMERY_TRAJJUDGE_EFFORT", trajjudge.DefaultEffort,
 			func(ctx context.Context, o string) (string, error) {

@@ -1,6 +1,6 @@
 package lessons
 
-// Output validation — the lesson twin of internal/retroanalysis/validate.go.
+// Output validation.
 //
 // The rule that matters: a lesson with no cited cause is not a weaker lesson,
 // it is no lesson. Advice about "how this codebase works" is easy to generate

@@ -30,7 +30,6 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/dispatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/extract"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/handoff"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/improve"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/notify"
@@ -39,12 +38,10 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/poolcfg"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/probe"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/provision"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/prune"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quota"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/redact"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/retroanalysis"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/route"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/routines"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
@@ -107,7 +104,6 @@ var oldFallback = map[string]string{
 	"SWARMERY_HANDOFF":                   "on",                                                     // cmd/swarmery/main.go:2295 only "off" disables
 	"SWARMERY_HANDOFF_EFFORT":            handoff.DefaultEffort,                                    // handoff/runner.go:27
 	"SWARMERY_HANDOFF_MODEL":             handoff.DefaultModel,                                     // cmd/swarmery/main.go:2302
-	"SWARMERY_IMPROVE_EFFORT":            improve.DefaultEffort,                                    // improve/runner.go:31
 	"SWARMERY_INBOX_TTL":                 dtoa(taskcap.DefaultInboxTTL),                            // cmd/swarmery/main.go:3406
 	"SWARMERY_KILL_ESCALATION":           "5s",                                                     // api/prockill.go:30
 	"SWARMERY_LANDPOLL_INTERVAL":         "3m",                                                     // cmd/swarmery/landpoll.go:29 landpollDefaultInterval
@@ -164,14 +160,7 @@ var oldFallback = map[string]string{
 	"SWARMERY_PRESSURE_MIN_FREE_MB":      itoa(poolcfg.DefaultPressureMinFreeMB),                   // poolcfg/resolver.go
 	"SWARMERY_PRICING":                   "",                                                       // cost/cost.go:93 embedded table
 	"SWARMERY_PROBES_DIR":                "~/.swarmery/probes",                                     // channelprobe/channelprobe.go:103
-	"SWARMERY_PROBE_BENCH_EFFORT":        "medium",                                                 // probe/suite.go:92 opusTierEffort
-	"SWARMERY_PROBE_BENCH_MAX_USD":       ftoa(probe.DefaultBenchMaxUSD),                           // probe/bench.go:50
-	"SWARMERY_PROBE_BENCH_MODEL":         "claude-opus-5-5",                                        // probe/suite.go:91 opusTierModel
 	"SWARMERY_PROBE_EFFORT":              "low",                                                    // api/project_config_probe.go:250 ProbeEffort
-	"SWARMERY_PROBE_JUDGE_EFFORT":        probe.DefaultJudgeEffort,                                 // probe/judge.go:45
-	"SWARMERY_PROBE_JUDGE_MODEL":         probe.DefaultJudgeModel,                                  // probe/judge.go:28
-	"SWARMERY_PROBE_MAX_USD":             ftoa(probe.DefaultMaxUSD),                                // probe/probe.go:73
-	"SWARMERY_PROBE_PROMPTFOO_BIN":       "",                                                       // probe/suite.go:182 npx at the pinned version
 	"SWARMERY_PROBE_SCRIPT":              "",                                                       // accountdoctor/probe.go:176 embedded harness
 	"SWARMERY_PROD_DEPLOY_PATTERNS":      "",                                                       // cmd/swarmery/main.go:1882 built-ins only
 	"SWARMERY_PROJECTS_ROOT":             "~/.claude/projects",                                     // cmd/swarmery/main.go:494 defaultClaudeProjectsRoot
@@ -187,7 +176,6 @@ var oldFallback = map[string]string{
 	"SWARMERY_RESUME_EFFORT":             "high",                                                   // api/resume_origin.go:97 ResumeEffort
 	"SWARMERY_RESUME_PERMISSION_MODE":    "",                                                       // api/resume.go:70 the original site's default
 	"SWARMERY_RETENTION_DAYS":            itoa(prune.DefaultRetentionDays),                         // prune/schedule.go:25
-	"SWARMERY_RETROANALYSIS_EFFORT":      retroanalysis.DefaultEffort,                              // retroanalysis/runner.go:36
 	"SWARMERY_REVIEW_PERMISSION_MODE":    "dontAsk",                                                // claudeflags/permission.go:132 read-only site
 	"SWARMERY_REVIEW_TIMEOUT_MIN":        minutes(verify.DefaultRunTimeout),                        // cmd/swarmery/main.go:2894 the verifier's timeout
 	"SWARMERY_ROUTE_DISPATCH":            string(route.ModeShadow),                                 // route/policy.go:43

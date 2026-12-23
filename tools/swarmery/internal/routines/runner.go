@@ -43,7 +43,7 @@ const DefaultModel = "claude-sonnet-5-6"
 
 // Runner is the ai-prompt boundary: it spawns one headless `claude -p` run in
 // the given cwd and returns raw stdout. Mocked in every test — no real claude
-// invocation outside production (mirrors improve.Runner / dispatch.Runner).
+// invocation outside production (mirrors dispatch.Runner).
 type Runner interface {
 	Run(ctx context.Context, cwd, prompt, model string) (string, error)
 }
@@ -81,7 +81,7 @@ const stderrTailBytes = 4096
 // ClaudeRunner runs `claude -p --output-format text` with the prompt on stdin,
 // cwd set to the routine's project path (global → daemon cwd), optionally
 // pinning --model. Binary resolution is a plain PATH lookup — identical to
-// improve.ClaudeRunner / dispatch.ClaudeRunner (the daemon's launchd/service
+// dispatch.ClaudeRunner (the daemon's launchd/service
 // PATH must contain the claude binary).
 type ClaudeRunner struct {
 	// Timeout overrides aiPromptTimeout when > 0 (tests shrink it; the executor

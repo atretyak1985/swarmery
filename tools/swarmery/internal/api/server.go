@@ -11,12 +11,9 @@ import (
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/docsfs"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/improve"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plainsum"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/probe"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/proflabel"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/provision"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/retroanalysis"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/taskcap"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/web"
@@ -137,27 +134,7 @@ func NewServer(db *sql.DB, watching bool) (http.Handler, error) {
 		return nil, fmt.Errorf("embedded docs: %w", err)
 	}
 	mux := http.NewServeMux()
-	h := &Handler{DB: db, RO: readPool, Watching: watching, Docs: docs, InboxTTL: inboxTTL,
-		Improve: &improve.Service{
-			DB:     db,
-			Runner: improve.ClaudeRunner{},
-			// Repo/Exec drive the phase-4 apply/PR pipeline. Repo is the
-			// marketplace clone attached via AttachImproveRepo (empty until then —
-			// generation works regardless; apply's git ops need it).
-			Repo: improveRepoRoot,
-			Exec: improve.OSExec{},
-		}}
-	// The proposal probe exports from the same marketplace clone generation
-	// reads (git archive of origin/main — read-only, no worktree).
-	h.ProposalProbe = probe.NewService(db, improveRepoRoot)
-	// The page-level improver: one system analysis at a time, gated by a human
-	// before anything downstream runs. Heal rows a previous daemon left
-	// 'running' — the process that owned them is gone, so they can never
-	// finish (the same startup contract as Provision.HealStale below).
-	h.RetroAnalysis = &retroanalysis.Service{DB: db, Runner: retroanalysis.ClaudeRunner{}}
-	if err := h.RetroAnalysis.HealStale(); err != nil {
-		log.Printf("warning: retro analysis heal on startup: %v", err)
-	}
+	h := &Handler{DB: db, RO: readPool, Watching: watching, Docs: docs, InboxTTL: inboxTTL}
 	// Provision runs "enable pack → install + generate" jobs behind the plugin
 	// toggle. Heal in-flight rows a prior daemon left behind (restart/crash) to
 	// 'failed' so they don't dangle — best-effort, never blocks startup.

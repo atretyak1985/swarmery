@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Alert } from '../../api/alerts';
 import type { RetirementProposal } from '../../api/lessons';
-import type { AgentChangeProposal, PermissionRequest, Recommendation } from '../../api/types';
+import type { PermissionRequest, Recommendation } from '../../api/types';
 import {
   INBOX_KINDS,
   INBOX_TABS,
@@ -52,25 +52,6 @@ function rec(id: number, created: string): Recommendation {
   } as Recommendation;
 }
 
-function proposal(id: number, created: string): AgentChangeProposal {
-  return {
-    id,
-    recommendation_id: null,
-    agent: 'implementation-agent',
-    agent_path: 'agents/implementation-agent.md',
-    target_kind: 'agent',
-    target_path: '',
-    base_sha256: '',
-    diff: '+ a line',
-    rationale: 'tool hygiene',
-    status: 'proposed',
-    error: null,
-    pr_url: null,
-    created_at: created,
-    decided_at: null,
-  } as AgentChangeProposal;
-}
-
 function retirement(id: number, proposedAt: string): RetirementProposal {
   return {
     id,
@@ -94,15 +75,14 @@ describe('toItems', () => {
     const items = toItems({
       approvals: [approval(1, '2026-09-27T10:00:00Z', '2026-09-27T10:05:00Z')],
       recommendations: [rec(3, '2026-09-25T10:00:00Z')],
-      proposals: [proposal(4, '2026-09-24T10:00:00Z')],
       retirements: [retirement(6, '2026-09-22T10:00:00Z')],
     });
-    expect(items.map((i) => i.kind)).toEqual(['approval', 'advisor', 'proposal', 'retire']);
-    expect(items.map((i) => i.key)).toEqual(['approval:1', 'advisor:3', 'proposal:4', 'retire:6']);
+    expect(items.map((i) => i.kind)).toEqual(['approval', 'advisor', 'retire']);
+    expect(items.map((i) => i.key)).toEqual(['approval:1', 'advisor:3', 'retire:6']);
     expect(items[0]?.urgent).toBe(true);
     expect(items.slice(1).every((i) => !i.urgent)).toBe(true);
     // Code → UI dictionary: the retirement reason is plain language.
-    expect(items[3]?.context).toBe('not helping');
+    expect(items[2]?.context).toBe('not helping');
   });
 
   it('has no lesson kind or tab: those are decided on Learning (SC-1, SC-3)', () => {

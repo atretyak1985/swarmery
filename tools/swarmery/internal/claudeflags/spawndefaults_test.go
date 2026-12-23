@@ -8,15 +8,12 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/dispatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/extract"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/handoff"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/improve"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plainsum"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/probe"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/provision"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/retroanalysis"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/routines"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/trajjudge"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
@@ -58,8 +55,6 @@ func TestEverySpawnSiteDeclaresAModelAndAnEffort(t *testing.T) {
 		{"phaserun", phaserun.DefaultEffort, planning.DefaultModel},
 		{"planrun", planrun.DefaultEffort, planrun.DefaultModel()},
 		{"provision", provision.DefaultEffort, provision.DefaultModel},
-		{"improve", improve.DefaultEffort, improve.DefaultModel},
-		{"retroanalysis", retroanalysis.DefaultEffort, retroanalysis.DefaultModel},
 		{"resume", api.ResumeEffort, ""}, // model is the session's own; see below
 
 		// Scoped work against a contract the prompt already carries.
@@ -73,7 +68,6 @@ func TestEverySpawnSiteDeclaresAModelAndAnEffort(t *testing.T) {
 		{"trajjudge", trajjudge.DefaultEffort, trajjudge.DefaultModel},
 		{"lessons", lessons.DefaultEffort, lessons.DefaultModel},
 		{"probe", api.ProbeEffort, api.ProbeModel},
-		{"proposal-probe judge", probe.DefaultJudgeEffort, probe.DefaultJudgeModel},
 	} {
 		t.Run(tc.site, func(t *testing.T) {
 			if tc.effort == "" {
@@ -110,7 +104,6 @@ func TestPinnedDefaultsAreTheAgreedValues(t *testing.T) {
 		want string
 	}{
 		{"probe", api.ProbeEffort, "low"},
-		{"proposal-probe judge", probe.DefaultJudgeEffort, "low"},
 		{"handoff", handoff.DefaultEffort, "low"},
 		{"trajjudge", trajjudge.DefaultEffort, "low"},
 		{"lessons", lessons.DefaultEffort, "medium"},
@@ -122,8 +115,6 @@ func TestPinnedDefaultsAreTheAgreedValues(t *testing.T) {
 		{"phaserun", phaserun.DefaultEffort, "medium"},
 		{"planrun", planrun.DefaultEffort, "high"},
 		{"provision", provision.DefaultEffort, "high"},
-		{"improve", improve.DefaultEffort, "high"},
-		{"retroanalysis", retroanalysis.DefaultEffort, "high"},
 		{"resume", api.ResumeEffort, "high"},
 	} {
 		if tc.got != tc.want {

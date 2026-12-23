@@ -68,7 +68,7 @@ type Run struct {
 
 // Runner is the headless-claude boundary. ClaudeRunner is production; tests
 // substitute a stub that returns a canned Run without spawning a process
-// (mirroring improve.Runner / provision.Runner). Start BLOCKS until the process
+// (mirroring provision.Runner). Start BLOCKS until the process
 // exits — the dispatcher calls it inside its own goroutine (the async seam is
 // the goroutine, not the Runner), which keeps exit + sentinel handling in one
 // place and makes the whole flow stub-testable.
@@ -106,7 +106,7 @@ const (
 
 // ClaudeRunner spawns `claude -p <prompt> --session-id <uuid> [--model <m>]`
 // with cwd set to the worktree. Binary resolution is a plain PATH lookup — the
-// same pattern as improve.ClaudeRunner and internal/toolproc (the daemon's
+// same pattern as internal/toolproc (the daemon's
 // launchd/service PATH must contain the claude binary). The prompt is passed as
 // an argument (not stdin) so --session-id positioning is unambiguous.
 type ClaudeRunner struct {

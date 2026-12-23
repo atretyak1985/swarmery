@@ -1,7 +1,7 @@
 package lessons
 
 // The headless runner behind candidate generation. Shaped after
-// internal/retroanalysis/runner.go: same binary resolution, same flag order,
+// internal/trajjudge: same binary resolution, same flag order,
 // same account/cwd attachment, same stderr+stdout error contract.
 
 import (

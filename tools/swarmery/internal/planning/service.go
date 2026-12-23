@@ -81,7 +81,7 @@ type Service struct {
 	Run  Runner
 	UUID func() string    // session-uuid generator (test seam; default runcore.NewUUID)
 	now  func() time.Time // clock (test seam; default time.Now)
-	Go   func(func())     // async-spawn seam (nil ⇒ real `go`); mirrors improveGo
+	Go   func(func())     // async-spawn seam (nil ⇒ real `go`)
 	// Notify emits a session_updated for a project's in-flight change. The api
 	// layer has no session id at spawn time (the row is minted later by ingest),
 	// so this is keyed by PROJECT id; the api adapter republishes the project's
@@ -166,7 +166,7 @@ func (s *Service) clock() time.Time {
 func (s *Service) spawn(fn func()) {
 	wrapped := func() {
 		// A panic in a planner goroutine must never take the daemon down —
-		// recover + log (mirrors spawnImprove / dispatch.spawn).
+		// recover + log (mirrors dispatch.spawn).
 		defer func() {
 			if r := recover(); r != nil {
 				log.Printf("error: planning: goroutine panic recovered: %v", r)

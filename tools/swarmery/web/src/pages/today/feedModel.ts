@@ -174,8 +174,6 @@ function laterTitle(item: InboxItem): string | null {
   switch (item.kind) {
     case 'advisor':
       return t`Advisor noticed: ${title}`;
-    case 'proposal':
-      return t`Agent change proposed: ${title}`;
     case 'retire':
       return t`Lesson may have stopped helping: ${title}`;
     case 'alert':

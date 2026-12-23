@@ -4,8 +4,7 @@ package api
 // successful plugin ENABLE, enqueue a single-flight provision job and run its
 // install→freshness→generate pipeline asynchronously. Best-effort — the toggle
 // response never waits on or fails for provisioning; failures land on the
-// provision_jobs row and surface on the /api/tools architecture feed. Mirrors
-// the improve seam (spawnImprove / improveGo).
+// provision_jobs row and surface on the /api/tools architecture feed.
 
 import (
 	"context"
@@ -29,7 +28,7 @@ func autoProvisionEnabled() bool {
 // long-running install→generate pipeline (40-min `claude -p`, external process,
 // Runner) must never take the daemon down — recover, log with the label, and
 // leave the row wherever it reached (HealStale sweeps a wedged in-flight row on
-// the next restart). Mirrors spawnImprove.
+// the next restart).
 func (h *Handler) spawnProvision(label string, fn func()) {
 	wrapped := func() {
 		defer func() {
