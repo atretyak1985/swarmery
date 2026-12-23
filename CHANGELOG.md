@@ -128,6 +128,9 @@ Two things ship from this repository on separate clocks:
   does not index or serve a `specs/NNN-slug` plan that is a symlink (or sits in a
   symlinked `specs/`), plan reports skip linked phase docs, and a plan doc or its
   `.backups/` linked out of the plan dir fails the write instead of being followed.
+- **The source browser and the planning wizard check links the same way.** The diff
+  of a deleted file behind a symlink out of the project is refused instead of being
+  read from the other repository, and the wizard's plan dir may not be a symlink.
 
 ## [0.2.3] - 2026-12-21
 

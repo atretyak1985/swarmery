@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -74,14 +75,32 @@ func (h *Handler) wizardPlanDir(projectID int64) (string, error) {
 		return "", sql.ErrNoRows
 	}
 	if filepath.Base(filepath.Clean(planDir)) != "plan" {
-		if fi, err := os.Stat(filepath.Join(planDir, "plan")); err == nil && fi.IsDir() {
+		// Lstat: a plan/ leaf that is a symlink is not taken.
+		if fi, err := os.Lstat(filepath.Join(planDir, "plan")); err == nil && fi.IsDir() {
 			planDir = filepath.Join(planDir, "plan")
 		}
+	}
+	if err := checkWizardPlanDir(planDir); err != nil {
+		return "", err
 	}
 	if fi, err := os.Stat(planDir); err != nil || !fi.IsDir() {
 		return "", sql.ErrNoRows
 	}
 	return planDir, nil
+}
+
+// checkWizardPlanDir refuses, with planhome.ErrLinkedPlan, a wizard plan dir
+// reached through a symlink the repository can commit: a linked specs/NNN-slug
+// (planhome.CheckPlanDir) or a linked plan/ leaf.
+func checkWizardPlanDir(planDir string) error {
+	planDir = filepath.Clean(planDir)
+	if filepath.Base(planDir) != "plan" {
+		return planhome.CheckPlanDir(planDir)
+	}
+	if fi, err := os.Lstat(planDir); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("%w: %s", planhome.ErrLinkedPlan, planDir)
+	}
+	return planhome.CheckPlanDir(filepath.Dir(planDir))
 }
 
 func parseProjectIDParam(w http.ResponseWriter, r *http.Request) (int64, bool) {
@@ -200,6 +219,10 @@ func (h *Handler) putPlanningDoc(w http.ResponseWriter, r *http.Request) {
 func writePlanningPlanErr(w http.ResponseWriter, err error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		writeClientErr(w, http.StatusNotFound, "no planning session with a plan directory for this project")
+		return
+	}
+	if errors.Is(err, planhome.ErrLinkedPlan) {
+		writeClientErr(w, http.StatusBadRequest, "invalid path")
 		return
 	}
 	writeErr(w, err)

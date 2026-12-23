@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -110,5 +111,47 @@ func TestLinkedPlanDirIsNotServed(t *testing.T) {
 		if resp.StatusCode != http.StatusBadRequest {
 			t.Errorf("GET %s = %d, want 400", p, resp.StatusCode)
 		}
+	}
+}
+
+// The planning wizard's plan dir passes the same check, its plan/ leaf included.
+func TestWizardPlanDirRefusesLinks(t *testing.T) {
+	srv, db, _, _ := epicFixture(t)
+	outside := t.TempDir()
+	mustWrite(t, filepath.Join(outside, "README.md"), "secret")
+	specs := filepath.Join(t.TempDir(), "specs")
+	mustWrite(t, filepath.Join(specs, "001-real", "README.md"), "mine")
+	mustLink(t, outside, filepath.Join(specs, "001-real", "plan"))
+	mustLink(t, outside, filepath.Join(specs, "002-linked"))
+	if _, err := db.Exec(`INSERT INTO planning_sessions (project_id, session_uuid, status, idea, plan_dir, created_at, updated_at)
+		VALUES (1, 'u1', 'awaiting_review', 'x', '', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	get := func(planDir, path string) (int, string) {
+		t.Helper()
+		if _, err := db.Exec(`UPDATE planning_sessions SET plan_dir = ?`, planDir); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.Get(srv.URL + "/api/projects/1/planning/" + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, string(b)
+	}
+	for _, dir := range []string{filepath.Join(specs, "002-linked"), filepath.Join(specs, "001-real", "plan")} {
+		for _, p := range []string{"files", "doc?path=README.md"} {
+			if code, body := get(dir, p); code != http.StatusBadRequest {
+				t.Errorf("GET %s of %s = %d %s, want 400", p, dir, code, body)
+			}
+		}
+	}
+	// A linked plan/ leaf is skipped: the plan's own README answers.
+	if code, body := get(filepath.Join(specs, "001-real"), "doc?path=README.md"); code != http.StatusOK || !strings.Contains(body, "mine") {
+		t.Errorf("real plan = %d %s, want its own README", code, body)
 	}
 }

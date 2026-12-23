@@ -3,6 +3,7 @@ package srctree
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 )
@@ -90,6 +91,31 @@ func Resolve(rootPath, rel string) (string, error) {
 		return "", ErrEscape
 	}
 	return real, nil
+}
+
+// ResolveDeleted is Resolve for a path that may be gone from disk: its nearest
+// existing ancestor is resolved and confined, and the missing rest is joined
+// onto it. Without this a path through a symlink out of the root, naming a file
+// that is missing there, would look merely deleted (fs.ErrNotExist).
+func ResolveDeleted(rootPath, rel string) (string, error) {
+	clean, err := cleanRel(rel)
+	if err != nil {
+		return "", err
+	}
+	missing := ""
+	for {
+		abs, err := Resolve(rootPath, clean)
+		if err == nil {
+			return filepath.Join(abs, missing), nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) || clean == "" {
+			return "", err
+		}
+		missing = filepath.Join(filepath.Base(clean), missing)
+		if clean = filepath.Dir(clean); clean == "." {
+			clean = ""
+		}
+	}
 }
 
 // within reports whether p is root or below it, and p's path relative to root
