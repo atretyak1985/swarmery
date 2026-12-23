@@ -8,6 +8,11 @@
 #                                         notarized by Apple (GitHub secrets)
 #   scripts/release.sh app    [X.Y.Z]     release the desktop app
 #   scripts/release.sh daemon [X.Y.Z]     release the daemon and its dashboard
+#   scripts/release.sh app-local <certificate.p12> <AuthKey_ID.p8> <issuer id>
+#                                         when GitHub has no free macOS runner:
+#                                         build the app version that is in main
+#                                         on this Mac and publish it; GitHub then
+#                                         adds the Windows installer
 #
 # Without X.Y.Z: the version in main when it was never released, otherwise the
 # next patch version. After one confirmation it raises the version in a PR,
@@ -18,7 +23,7 @@
 set -euo pipefail
 
 die() { echo "release: $*" >&2; exit 1; }
-usage() { echo "usage: release.sh setup | apple <certificate.p12> <AuthKey_ID.p8> <issuer id> | app [X.Y.Z] | daemon [X.Y.Z]" >&2; exit 2; }
+usage() { echo "usage: release.sh setup | apple <certificate.p12> <AuthKey_ID.p8> <issuer id> | app [X.Y.Z] | daemon [X.Y.Z] | app-local <certificate.p12> <AuthKey_ID.p8> <issuer id>" >&2; exit 2; }
 
 cd "$(git rev-parse --show-toplevel)"
 APP_FILE="tools/desktop/src-tauri/tauri.conf.json"
@@ -32,8 +37,18 @@ confirm() {
 
 pubkey_of() { sed -n 's/.*"pubkey": "\([^"]*\)".*/\1/p'; }
 
+key_opens() { # key_opens <desktop dir> <password>: does the password open $KEY?
+  local probe rc=0
+  probe="$(mktemp -d)"
+  echo probe > "$probe/file"
+  (cd "$1" && TAURI_SIGNING_PRIVATE_KEY="$(cat "$KEY")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$2" \
+    npx tauri signer sign "$probe/file") > /dev/null 2>&1 || rc=1
+  rm -rf "$probe"
+  return "$rc"
+}
+
 setup() {
-  local branch password probe
+  local branch password
   branch="$(git symbolic-ref --short HEAD)" || die "check out a branch first"
   [ "$branch" != main ] || die "run setup on a branch, not on main: it commits the public key"
   git diff --cached --quiet || die "there are staged changes; commit or unstage them first"
@@ -50,14 +65,7 @@ setup() {
   read -r -s -p "The key's password, once more (for GitHub): " password
   echo
   # A wrong password would only show up in the release build.
-  probe="$(mktemp -d)"
-  echo probe > "$probe/file"
-  if ! (cd tools/desktop && TAURI_SIGNING_PRIVATE_KEY="$(cat "$KEY")" \
-    TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$password" npx tauri signer sign "$probe/file") > /dev/null 2>&1; then
-    rm -rf "$probe"
-    die "this password does not open $KEY; run setup again"
-  fi
-  rm -rf "$probe"
+  key_opens tools/desktop "$password" || die "this password does not open $KEY; run setup again"
 
   gh secret set TAURI_SIGNING_PRIVATE_KEY < "$KEY"
   printf '%s' "$password" | gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
@@ -70,8 +78,11 @@ setup() {
   echo "Done. Back up $KEY and its password: without them installed apps cannot update."
 }
 
-apple() {
-  local p12="$1" p8="$2" issuer="$3" id password subject
+# Checks the three Apple credentials and asks for the certificate's password.
+# Sets p12, p8, issuer, id and password.
+read_apple() {
+  local subject
+  p12="$1"; p8="$2"; issuer="$3"
   [ -f "$p12" ] || die "no such file: $p12"
   [ -f "$p8" ] || die "no such file: $p8"
   id="$(basename "$p8" | sed -n 's/^AuthKey_\([A-Z0-9]*\)\.p8$/\1/p')"
@@ -87,7 +98,11 @@ apple() {
     *"Developer ID Application"*) ;;
     *) die "this is not a 'Developer ID Application' certificate: $subject" ;;
   esac
+}
 
+apple() {
+  local p12 p8 issuer id password
+  read_apple "$@"
   base64 < "$p12" | tr -d '\n' | gh secret set APPLE_CERTIFICATE
   printf '%s' "$password" | gh secret set APPLE_CERTIFICATE_PASSWORD
   printf '%s' "$issuer" | gh secret set APPLE_API_ISSUER
@@ -122,6 +137,7 @@ watch_release() { # watch_release <branch or tag> <commit>
 }
 
 work=""
+branch=""
 cleanup() {
   [ -n "$work" ] || return 0
   git worktree remove --force "$work/tree" 2> /dev/null || true
@@ -187,8 +203,64 @@ release() {
   watch_release main "$(gh pr view "$pr" --json mergeCommit --jq .mergeCommit.oid)"
 }
 
+# Two builds of one version would race for the same release.
+no_active_run() {
+  local ids
+  ids="$(gh run list --workflow "$workflow" --limit 20 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId')"
+  [ -z "$ids" ] || die "GitHub is already running a release; wait for it, or cancel it first: gh run cancel $(echo "$ids" | head -n1)"
+}
+
+app_local() {
+  local p12 p8 issuer id password updater_password sha version desktop app tool
+  [ "$(uname -s)" = Darwin ] || die "app-local needs a Mac"
+  for tool in cargo rustup node npm xcrun; do
+    command -v "$tool" > /dev/null || die "$tool is not installed"
+  done
+  [ -f "$KEY" ] || die "no updater key at $KEY"
+
+  git fetch --quiet origin main
+  sha="$(git rev-parse FETCH_HEAD)"
+  version="$(git show "$sha:$file" | sed -n "s/$pattern/\\2/p")"
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "no X.Y.Z version in $file on main"
+  # Installed apps would refuse an update signed with any other key.
+  [ "$(git show "$sha:$APP_FILE" | pubkey_of)" = "$(cat "$KEY.pub")" ] || die "$KEY is not the key main's app trusts"
+  tag="$prefix$version"
+  if tag_exists "$tag"; then die "the tag $tag already exists: re-run its workflow, or raise the version first"; fi
+  no_active_run
+
+  confirm "Build $tag from main (${sha:0:8}) on this Mac and publish it?"
+  read_apple "$@"
+  p8="$(cd "$(dirname "$p8")" && pwd)/$(basename "$p8")"
+  read -r -s -p "The updater key's password: " updater_password
+  echo
+
+  work="$(mktemp -d)"
+  trap cleanup EXIT
+  git worktree add --quiet --detach "$work/tree" "$sha"
+  desktop="$work/tree/tools/desktop"
+  make -C "$desktop" deps
+  key_opens "$desktop" "$updater_password" || die "this password does not open $KEY"
+  (cd "$desktop" && cargo test --manifest-path core/Cargo.toml)
+  # Tauri imports the certificate, signs, notarizes and staples the app.
+  TAURI_SIGNING_PRIVATE_KEY="$(cat "$KEY")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$updater_password" \
+    APPLE_CERTIFICATE="$(base64 < "$p12" | tr -d '\n')" APPLE_CERTIFICATE_PASSWORD="$password" \
+    APPLE_API_ISSUER="$issuer" APPLE_API_KEY="$id" APPLE_API_KEY_PATH="$p8" \
+    make -C "$desktop" universal-release
+  # A build Gatekeeper would refuse must not be published.
+  app="$desktop/target/universal-apple-darwin/release/bundle/macos/Swarmery.app"
+  xcrun stapler validate "$app"
+  spctl --assess --type execute --verbose=2 "$app"
+
+  # The build takes minutes; somebody may have released meanwhile.
+  if tag_exists "$tag"; then die "$tag was released while this Mac was building"; fi
+  no_active_run
+  (cd "$desktop" && bash scripts/publish-macos.sh "$tag" "$version" "$sha")
+  echo "The macOS files are published; GitHub now adds the Windows installer and latest.json."
+  watch_release "$tag" "$sha"
+}
+
 [ $# -ge 1 ] || usage
-[ "$1" = apple ] || [ $# -le 2 ] || usage
+[ "$1" = apple ] || [ "$1" = app-local ] || [ $# -le 2 ] || usage
 case "$1" in
   apple) [ $# -eq 4 ] || usage; apple "$2" "$3" "$4" ;;
   setup) [ $# -eq 1 ] || usage; setup ;;
@@ -196,6 +268,11 @@ case "$1" in
     prefix="desktop-v"; workflow="desktop-release.yml"; file="$APP_FILE"
     pattern='^\(  "version": "\)\([^"]*\)\(".*\)'
     release "${2:-}" ;;
+  app-local)
+    [ $# -eq 4 ] || usage
+    prefix="desktop-v"; workflow="desktop-release.yml"; file="$APP_FILE"
+    pattern='^\(  "version": "\)\([^"]*\)\(".*\)'
+    app_local "$2" "$3" "$4" ;;
   daemon)
     prefix="swarmery-v"; workflow="swarmery-release.yml"; file="tools/swarmery/internal/version/version.go"
     pattern='^\(var Version = "\)\([^"]*\)\(".*\)'

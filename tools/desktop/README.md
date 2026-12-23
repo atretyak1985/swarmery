@@ -62,7 +62,7 @@ press the button and confirm the system dialog.
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The app (`desktop-v*`)                                      | Downloads the update, checks its signature against the key built into the app, replaces itself, restarts.                                                                              |
 | The daemon (`swarmery-v*`), which also serves the dashboard | Runs the built-in `install.sh` (checksum-verified) and `swarmery install`, waits for the new version to answer, loads the dashboard again. The service keeps its port and environment. |
-| A daemon built from source                                  | From `main`, not from releases: the daemon rebuilds itself. Works in a browser too; see [the daemon's README](../swarmery/README.md#updating-from-settings).                             |
+| A daemon built from source                                  | From `main`, not from releases: the daemon rebuilds itself. Works in a browser too; see [the daemon's README](../swarmery/README.md#updating-from-settings).                           |
 
 Restarting the daemon can interrupt agents working at that moment, and closes
 terminals opened in the dashboard. On Windows updating the app does the same,
@@ -195,6 +195,24 @@ It checks the certificate and stores five GitHub secrets (`APPLE_*`). Without
 them releases stay unsigned.
 
 ## Releases
+
+### Building on your own Mac
+
+When GitHub has no free macOS runner, the release can be built here instead:
+
+```bash
+scripts/release.sh app-local <certificate.p12> <AuthKey_ID.p8> <issuer id>
+```
+
+It builds the version that is in `main` and not released yet, from a clean
+temporary worktree, signs and notarizes it, and publishes the release with the
+macOS files. The new tag starts the release workflow, which skips macOS and adds
+the Windows installer and `latest.json`. It needs the same Apple files as
+`release.sh apple`, `~/.tauri/swarmery-updater.key` and both passwords (GitHub
+does not give secrets back). A release run still waiting on GitHub has to be
+cancelled first, and an existing tag is refused.
+
+### On GitHub
 
 ```bash
 scripts/release.sh app            # the next patch version; or: app 0.2.0

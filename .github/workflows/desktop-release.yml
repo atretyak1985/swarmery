@@ -11,6 +11,9 @@ name: desktop-release
 # (which bootstraps WebView2 when missing) and its line in SHA256SUMS; last,
 # `manifest` adds latest.json, which is what makes installed apps offer the
 # release as an update — so nobody is offered a half-uploaded one.
+# When GitHub has no free macOS runner, `scripts/release.sh app-local` builds and
+# publishes the macOS files from a Mac; the tag that creates starts this
+# workflow, which then skips macOS and adds the rest.
 # The update files are signed with the updater key (tools/desktop/README.md,
 # "Update signing key"). The macOS app is signed and notarized by Apple when
 # the APPLE_* secrets are set (same README, "Apple signing"); Windows is unsigned.
@@ -43,6 +46,7 @@ jobs:
       release: ${{ steps.version.outputs.release }}
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
+      macos_published: ${{ steps.macos.outputs.published }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,9 +72,28 @@ jobs:
             exit 1
           fi
 
+      - name: Are the macOS files already published?
+        id: macos
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # A failed lookup fails the job; no such release is an empty list.
+          assets="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.TAG) | .assets[].name')"
+          published=true
+          name="Swarmery-${VERSION}-macos-universal"
+          for asset in "$name.dmg" "$name.app.tar.gz" "$name.app.tar.gz.sig" SHA256SUMS; do
+            grep -qxF "$asset" <<< "$assets" || published=false
+          done
+          echo "published=$published" | tee -a "$GITHUB_OUTPUT"
+
   macos:
     needs: plan
-    if: needs.plan.outputs.release == 'true'
+    if: needs.plan.outputs.release == 'true' && needs.plan.outputs.macos_published != 'true'
     runs-on: macos-latest
     permissions:
       contents: write # create the GitHub Release + upload the dmg
@@ -123,23 +146,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p dist-release
-          bundle="target/universal-apple-darwin/release/bundle"
-          name="Swarmery-${VERSION}-macos-universal"
-          cp "$(ls "$bundle"/dmg/*.dmg | head -n1)" "dist-release/${name}.dmg"
-          cp "$bundle/macos/Swarmery.app.tar.gz" "dist-release/${name}.app.tar.gz"
-          cp "$bundle/macos/Swarmery.app.tar.gz.sig" "dist-release/${name}.app.tar.gz.sig"
-          ( cd dist-release && shasum -a 256 "${name}.dmg" "${name}.app.tar.gz" > SHA256SUMS )
           # Creates the tag at this commit when the run came from a merge.
-          gh release create "$TAG" \
-            --target "$GITHUB_SHA" \
-            --title "Swarmery desktop ${VERSION}" \
-            --generate-notes \
-            --latest=false \
-            dist-release/*
+          bash scripts/publish-macos.sh "$TAG" "$VERSION" "$GITHUB_SHA"
 
   windows:
     needs: [plan, macos]
+    # A skipped macos job is fine only when its files are already published.
+    if: >-
+      !cancelled() && needs.plan.outputs.release == 'true' &&
+      (needs.macos.result == 'success' || needs.plan.outputs.macos_published == 'true')
     runs-on: windows-latest
     permissions:
       contents: write # upload the installer to the release macOS created
@@ -182,6 +197,8 @@ jobs:
 
   manifest:
     needs: [plan, macos, windows]
+    # Without this, a skipped macos job would skip this one too.
+    if: "!cancelled() && needs.windows.result == 'success'"
     runs-on: ubuntu-latest
     permissions:
       contents: write # upload latest.json
