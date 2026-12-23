@@ -7,7 +7,7 @@
 // rather than a page within the fleet frame. Shared providers (ScopeProvider) live
 // one level up in RootProviders so both surfaces read the same project store.
 //
-// The way back to the fleet is the sidebar's project switcher ("All projects")
+// The way back to the fleet is the "+" menu after the project tabs ("All projects →")
 // or the wordmark — the Sessions/Projects mode toggle was retired (Canvas v3).
 
 import { Trans, useLingui } from '@lingui/react/macro';

@@ -165,17 +165,15 @@ describe('Sidebar', () => {
     expect(rail().className).toContain('w-[196px]');
   });
 
-  it('titles the rail with the scope instead of the wordmark, and the title opens the project list', () => {
+  it('titles the rail with the scope instead of the wordmark, and the title is no control', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
     expect(within(rail()).queryByRole('link', { name: /swarmery home|back to all projects/ })).toBeNull();
     expect(within(rail()).queryByText('swarmery')).toBeNull();
-    const title = within(rail()).getAllByRole('button')[0];
-    expect(title.getAttribute('aria-label')).toBe('switch project');
-    expect(title.querySelector('span:last-child')?.textContent).toBe('Shop');
-    expect(within(rail()).getAllByRole('button', { name: 'switch project' })).toHaveLength(1);
+    const title = within(rail()).getByTestId('rail-title');
+    expect(title.textContent).toBe('Shop');
+    expect(title.closest('button, a')).toBeNull();
     fireEvent.click(title);
-    expect(screen.getByRole('textbox', { name: 'search projects' })).toBeTruthy();
-    expect(screen.getByRole('listbox', { name: 'projects' })).toBeTruthy();
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 
   it('dims project-only places under All projects and routes them through the last project', () => {
@@ -194,15 +192,15 @@ describe('Sidebar', () => {
     expect(row('Plans').getAttribute('href')).toBe('/projects');
   });
 
-  it('shows the switcher in its All-projects state in the fleet shell', () => {
+  it('names the scope: All projects in the fleet shell, the project in its own', () => {
     renderSidebar({ slug: null });
-    expect(screen.getByRole('button', { name: 'switch project' }).textContent).toContain('All projects');
+    expect(screen.getByTestId('rail-title').textContent).toBe('All projects');
     cleanup();
     renderSidebar({ slug: 'shop' }, '/p/shop');
     // The title starts with a capital and is set larger than the rows under it.
-    const title = screen.getByRole('button', { name: 'switch project' });
-    expect(title.querySelector('span:last-child')?.textContent).toBe('Shop');
-    expect(title.querySelector('span:last-child')?.className).toContain('text-[16px]');
+    const title = screen.getByTestId('rail-title');
+    expect(title.textContent).toBe('Shop');
+    expect(title.className).toContain('text-[16px]');
   });
 
   it('renders project-only places like any other row, explaining the hop only under All projects', () => {
@@ -297,10 +295,10 @@ describe('collapsing the rail', () => {
     renderSidebar({ slug: null });
     collapse();
     expect(rail().className).toContain('w-[56px]');
-    expect(within(rail()).queryByRole('button', { name: 'switch project' })).toBeNull();
+    expect(within(rail()).queryByTestId('rail-title')).toBeNull();
     fireEvent.keyDown(window, { key: '[' });
     expect(rail().className).toContain('w-[196px]');
-    expect(within(rail()).getByRole('button', { name: 'switch project' })).toBeTruthy();
+    expect(within(rail()).getByTestId('rail-title')).toBeTruthy();
   });
 
   it('shows only the mark when collapsed, and a click on it expands the rail', () => {

@@ -23,9 +23,9 @@ Two things ship from this repository on separate clocks:
 - **A count of opened pages.** The daemon counts how often each dashboard page is
   opened, per day, in the local database only: a route pattern and a number, no
   project, address or content. `GET /api/page-views?days=30` returns the counts.
-- **Open projects as tabs.** With two or more projects open, tabs above the page
-  switch between them and return to the page you left in each. × or a middle click
-  closes a tab.
+- **Open projects as tabs.** Tabs above the page switch between the projects you
+  opened and return to the page you left in each. × or a middle click closes a tab,
+  **+** opens another project; the project name in the sidebar is now a plain title.
 - **Update buttons in the desktop app.** Settings → Updates and the tray menu
   show a newer app or daemon release and install it after a confirmation: the
   app checks the update's signature and restarts, the daemon goes through the
@@ -40,6 +40,9 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
+- **Project tabs and window buttons in the title bar (macOS app).** The tabs sit
+  beside the window buttons, which stay grey until the pointer is over them. The
+  grey buttons need a new version of the app; an older one keeps the system's.
 - **The sidebar shows no versions.** The app and daemon versions stay in the status
   bar and in Settings; the sidebar's footer still turns red when the daemon is
   unreachable.

@@ -17,6 +17,7 @@ import {
 } from 'react-router-dom';
 import { App } from './App';
 import { TooltipLayer } from './components/Tooltip';
+import { WindowButtons } from './components/WindowButtons';
 import { activate, i18n } from './i18n';
 import { readLocale } from './i18n/locale';
 import { PageSearchProvider } from './lib/pageSearch';
@@ -148,6 +149,7 @@ function RootProviders(): JSX.Element {
         {/* Desktop app on macOS: the strip under the window buttons that moves
             the window (index.css shows it only there). */}
         <div className="titlebar-strip" data-tauri-drag-region="" aria-hidden="true" />
+        <WindowButtons />
       </PageSearchProvider>
     </ScopeProvider>
   );

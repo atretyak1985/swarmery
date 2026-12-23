@@ -98,6 +98,9 @@ it to the tray.
 - On macOS the dashboard's background runs up to the top edge of the window,
   behind the traffic lights; drag the window by that top strip. A daemon whose
   dashboard predates this keeps the system title bar.
+- On macOS the project tabs sit in that strip, and the dashboard draws the window
+  buttons itself: grey until the pointer is over them. While no dashboard is
+  loaded the system's own buttons are back.
 - Settings live in `~/Library/Application Support/com.swarmery.desktop/settings.json`
   (macOS) or `%APPDATA%\com.swarmery.desktop\settings.json` (Windows): language,
   chosen WSL distribution, last update check. Nothing secret is stored there.

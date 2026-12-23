@@ -1,10 +1,9 @@
 // The one sidebar (Swarmery v4 handoff §2, 196px), rendered by BOTH shells: the
 // fleet shell (App.tsx, scope = All projects) and the project shell
-// (workspace/ProjectWorkspaceLayout.tsx, scope = the :slug). The project switcher
-// on top IS the scope control and the rail's title (the scope's name where the
-// wordmark was). On desktop there is no top header: that title, the theme and
-// language switches live on this rail's first row, and usage and
-// an unreachable daemon in its footer (HealthFooter). Below `desk` the rail is hidden and
+// (workspace/ProjectWorkspaceLayout.tsx, scope = the :slug). The rail's
+// title is the scope's name, a heading and no control: projects are opened and
+// switched above the page (ProjectTabs). On desktop there is no top header: usage
+// and an unreachable daemon show in the rail's footer (HealthFooter). Below `desk` the rail is hidden and
 // each shell keeps its compact header, so all of that stays reachable.
 //
 // Rows come from lib/nav.ts — ten rows in three groups (main, Improve, the
@@ -30,7 +29,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchSessions } from '../api';
 import type { NeedsYouItem, NeedsYouKind, WSMessage } from '../api/types';
-import { ProjectSwitcher } from '../workspace/ProjectSwitcher';
+import { ProjectTile } from './ProjectTile';
 import { NavIcon } from './NavIcon';
 import { PanelIcon } from './PanelIcon';
 import { projectInitial, projectLabel } from '../lib/format';
@@ -140,7 +139,6 @@ function usePaletteShortcut(toggle: () => void): void {
 
 export function Sidebar({
   slug,
-  subPath = '',
   needsYouCount = 0,
   sessionsNeedCount = 0,
   liveSessions,
@@ -148,8 +146,6 @@ export function Sidebar({
 }: {
   /** The project scope (/p/:slug), or null for All projects (the fleet shell). */
   slug: string | null;
-  /** Current project sub-tab to preserve across a switch (e.g. "/plans"). */
-  subPath?: string;
   needsYouCount?: number;
   sessionsNeedCount?: number;
   liveSessions: boolean;
@@ -226,9 +222,28 @@ export function Sidebar({
             </button>
           ) : (
             <>
-              {/* The scope's name is the rail's title, and the way to another
-                  project: a click opens the project list. */}
-              <ProjectSwitcher projects={projects} currentSlug={slug} subPath={slug === null ? '' : subPath} />
+              {/* The scope's name is the rail's title, no control: projects are
+                  opened from the "+" after the tabs (ProjectTabs). */}
+              <div className="flex min-w-0 flex-1 items-center gap-[7px] whitespace-nowrap">
+                {/* The project's tile; All projects is no project and keeps a grey dot. */}
+                {slug === null ? (
+                  <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-ink-dim" />
+                ) : (
+                  <ProjectTile
+                    slug={currentProject?.slug ?? slug}
+                    label={markSource}
+                    className="h-[22px] w-[22px] rounded-[5px] text-[13px]"
+                  />
+                )}
+                {/* Larger than a row, and it starts with a capital whatever case
+                    the project's slug is written in. */}
+                <span
+                  data-testid="rail-title"
+                  className="min-w-0 truncate font-mono text-[16px] leading-[normal] font-bold tracking-[-0.02em] text-ink"
+                >
+                  {slug === null ? t`All projects` : markSource.charAt(0).toUpperCase() + markSource.slice(1)}
+                </span>
+              </div>
               <span className="flex shrink-0 items-center gap-0.5">
                 <button
                   type="button"

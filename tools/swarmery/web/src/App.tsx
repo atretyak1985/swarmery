@@ -1,5 +1,5 @@
 // App shell: the one Sidebar (components/Sidebar.tsx — Swarmery v4: wordmark and
-// switches, project switcher, eleven places from lib/nav.ts, ⌘K, usage and
+// switches, the scope's name, eleven places from lib/nav.ts, ⌘K, usage and
 // health at the bottom) in its All-projects state, beside <main>, which owns the
 // scroll. There is no top header on desktop. Below `desk` the sidebar is hidden,
 // so a compact header keeps the wordmark, the switches, usage and daemon status,
@@ -71,7 +71,7 @@ function AppShell(): JSX.Element {
         >
           <Wordmark />
         </Link>
-        {/* The project switcher at the sidebar top is the scope control (it
+        {/* The project tabs above the page are the scope control (they
             replaced the Sessions/Projects mode toggle). The page-search box
             lives in each searchable page's body (PageSearchInput); ⌘K is owned
             by the Sidebar; theme + notifications live on /settings. */}

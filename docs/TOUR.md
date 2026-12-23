@@ -27,8 +27,8 @@ and Retro, Needs you took Approvals and the old Inbox, Plans took Planning Mode 
 parked — see Plans).
 The old addresses redirect onto the matching tab, so bookmarks keep working.
 
-The **project switcher** at the top of the sidebar is the scope control. *All projects*
-is the fleet view; picking a project re-scopes the same places to it under
+The **project tabs** above the page are the scope control: **+** after them lists the
+projects. *All projects* is the fleet view; picking a project re-scopes the same places to it under
 `/p/<slug>/…`. **Code**, **Plans** and **Knowledge** need a project — under All projects their
 rows are dimmed and open the project you visited last. **⌘K** opens a global palette
 over sessions, message text, files and projects from anywhere.

@@ -1,8 +1,8 @@
 // A phase's own page, the one true header of its own island (D-15, D-17): a
 // sticky band with the blocker banner over it when one waits on the operator,
 // a breadcrumb back to the plan with ↑/↓, the big name, the state sentence
-// (D-16) and the actions beside it, and the pipeline card under them, all in
-// the band; the five tabs sit under that band, in page flow. The shell
+// (D-16) and the actions beside it, the pipeline card under them, and the five
+// tabs on the band's foot, so they stay put while the body scrolls. The shell
 // only: the body and every handler stay in PhaseDetailPanel, which owns the
 // doc, the checkbox writes and the runs. The way back is the breadcrumb and
 // Escape.
@@ -219,7 +219,7 @@ export function PhasePanel({
 
   return (
     <section ref={panelRef} aria-labelledby={titleId} tabIndex={-1} className="outline-none">
-      <DetailHeader bleed banner={banner}>
+      <DetailHeader bleed flush banner={banner}>
         <div className="flex min-w-0 items-center gap-2 font-mono text-[12px] leading-[normal] text-ink-dim">
           {onBack !== undefined && (
             <>
@@ -309,61 +309,61 @@ export function PhasePanel({
           {actions !== undefined && <div className="flex flex-wrap gap-2">{actions}</div>}
         </div>
         {!collapsed && pipeline !== undefined && <div className="mt-4">{pipeline}</div>}
+        <nav aria-label={t`phase sections`} className="mt-2.5">
+          <div
+            role="tablist"
+            aria-label={t`phase details tabs`}
+            onKeyDown={onTabsKey}
+            className="flex flex-wrap items-center gap-0.5"
+          >
+            {tabs.map((def, i) => {
+              const selected = def.id === tab;
+              const text = i18n._(def.label);
+              const ref = (el: HTMLElement | null): void => {
+                tabRefs.current[def.id] = el;
+              };
+              const className = `-mb-px inline-flex min-h-11 cursor-pointer items-center gap-1.5 border-b-2 bg-transparent px-3.5 text-[14px] leading-[normal] whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
+                selected ? 'border-brand text-ink' : 'border-transparent text-ink-dim hover:text-ink'
+              }`;
+              const tabIndex = selected || (current === -1 && i === 0) ? 0 : -1;
+              const body = (
+                <>
+                  {text}
+                  {tabCounts[def.id] !== undefined && (
+                    <span className="font-mono text-[11px] text-ink-dim">{tabCounts[def.id]}</span>
+                  )}
+                </>
+              );
+              return hrefFor !== undefined ? (
+                <Link
+                  key={def.id}
+                  ref={ref}
+                  to={hrefFor(def.id)}
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={tabIndex}
+                  className={className}
+                >
+                  {body}
+                </Link>
+              ) : (
+                <button
+                  key={def.id}
+                  ref={ref}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={tabIndex}
+                  onClick={() => onTab(def.id)}
+                  className={className}
+                >
+                  {body}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </DetailHeader>
-      <nav aria-label={t`phase sections`} className="border-b border-line">
-        <div
-          role="tablist"
-          aria-label={t`phase details tabs`}
-          onKeyDown={onTabsKey}
-          className="flex flex-wrap items-center gap-0.5"
-        >
-          {tabs.map((def, i) => {
-            const selected = def.id === tab;
-            const text = i18n._(def.label);
-            const ref = (el: HTMLElement | null): void => {
-              tabRefs.current[def.id] = el;
-            };
-            const className = `-mb-px inline-flex min-h-11 cursor-pointer items-center gap-1.5 border-b-2 bg-transparent px-3.5 text-[14px] leading-[normal] whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
-              selected ? 'border-brand text-ink' : 'border-transparent text-ink-dim hover:text-ink'
-            }`;
-            const tabIndex = selected || (current === -1 && i === 0) ? 0 : -1;
-            const body = (
-              <>
-                {text}
-                {tabCounts[def.id] !== undefined && (
-                  <span className="font-mono text-[11px] text-ink-dim">{tabCounts[def.id]}</span>
-                )}
-              </>
-            );
-            return hrefFor !== undefined ? (
-              <Link
-                key={def.id}
-                ref={ref}
-                to={hrefFor(def.id)}
-                role="tab"
-                aria-selected={selected}
-                tabIndex={tabIndex}
-                className={className}
-              >
-                {body}
-              </Link>
-            ) : (
-              <button
-                key={def.id}
-                ref={ref}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                tabIndex={tabIndex}
-                onClick={() => onTab(def.id)}
-                className={className}
-              >
-                {body}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
       <div
         role="tabpanel"
         aria-label={label === undefined ? tab : i18n._(label.label)}

@@ -805,7 +805,7 @@ msgid "all projects"
 msgstr "all projects"
 
 #: src/components/ScopeChip.tsx
-#: src/workspace/ProjectSwitcher.tsx
+#: src/components/Sidebar.tsx
 msgid "All projects"
 msgstr "All projects"
 
@@ -1362,6 +1362,10 @@ msgstr "close the card without a change — already fixed, not a defect, or a du
 #: src/components/usage/UsageModal.tsx
 msgid "Close usage"
 msgstr "Close usage"
+
+#: src/components/WindowButtons.tsx
+msgid "close window"
+msgstr "close window"
 
 #: src/workspace/task/TaskActions.tsx
 msgid "close with no change needed"
@@ -2883,6 +2887,10 @@ msgstr "Migrate routine config to v2"
 msgid "minimize terminal"
 msgstr "minimize terminal"
 
+#: src/components/WindowButtons.tsx
+msgid "minimize window"
+msgstr "minimize window"
+
 #: src/components/PhaseWorktreeStaleModal.tsx
 msgid "missing commit <0>{missing}</0>"
 msgstr "missing commit <0>{missing}</0>"
@@ -3311,6 +3319,10 @@ msgstr "open {ref} on GitHub"
 #: src/components/VcsSignInDialog.tsx
 msgid "Open {verificationUri}"
 msgstr "Open {verificationUri}"
+
+#: src/workspace/ProjectSwitcher.tsx
+msgid "open a project"
+msgstr "open a project"
 
 #: src/workspace/TaskCard.tsx
 msgid "open a terminal in this card's worktree"
@@ -4829,10 +4841,6 @@ msgstr "swarmery home"
 msgid "SWARMERY_QUALITY_GATES is off on this daemon: every phase runs at level off, whatever its project or doc says. Turn it back on in Settings → This machine."
 msgstr "SWARMERY_QUALITY_GATES is off on this daemon: every phase runs at level off, whatever its project or doc says. Turn it back on in Settings → This machine."
 
-#: src/workspace/ProjectSwitcher.tsx
-msgid "switch project"
-msgstr "switch project"
-
 #: src/components/LanguageToggle.tsx
 msgid "switch the interface to English"
 msgstr "switch the interface to English"
@@ -5333,6 +5341,10 @@ msgstr "toggle checkbox failed: {status}"
 #: src/api.ts
 msgid "toggle failed: {status}"
 msgstr "toggle failed: {status}"
+
+#: src/components/WindowButtons.tsx
+msgid "toggle full screen"
+msgstr "toggle full screen"
 
 #: src/api.ts
 msgid "toggle rule failed: {status}"

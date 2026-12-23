@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -16,7 +17,7 @@ use tauri::image::Image;
 use tauri::ipc::CapabilityBuilder;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::webview::NewWindowResponse;
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
@@ -33,6 +34,8 @@ use core::unlock::{decide_navigation, GateNext, GateStart, NavDecision, UnlockGa
 use core::update::{AppAction, DaemonUpdateState, Part, Releases, UpdateCause, UpdateError, UpdateStatus};
 
 mod commands;
+#[cfg(target_os = "macos")]
+mod window_buttons;
 #[cfg(test)]
 mod acl_tests;
 
@@ -78,6 +81,8 @@ struct Shell {
     /// This build can replace itself (`can_self_update`).
     self_update: bool,
     port: u16,
+    /// The page draws the window buttons and the system's are hidden (macOS).
+    own_buttons: AtomicBool,
 }
 
 impl Shell {
@@ -655,6 +660,49 @@ fn overlay_titlebar(webview: tauri::Webview, app: AppHandle) -> bool {
     main_window(&app).is_some_and(|w| w.set_title_bar_style(tauri::TitleBarStyle::Overlay).is_ok())
 }
 
+/// Hides the system's window buttons while the page draws its own, or brings
+/// them back. Returns whether the page's buttons are the ones in use.
+fn set_own_buttons(app: &AppHandle, own: bool) -> bool {
+    let own = own && cfg!(target_os = "macos");
+    shell(app).own_buttons.store(own, Ordering::Relaxed);
+    #[cfg(target_os = "macos")]
+    if let Some(window) = main_window(app) {
+        let _ = app.run_on_main_thread(move || window_buttons::set_hidden(&window, own));
+    }
+    own
+}
+
+/// The dashboard draws the window buttons itself (macOS only): the system greys
+/// its own out only while the window is inactive, the page's are grey until the
+/// pointer is over them.
+#[tauri::command]
+fn own_window_buttons(webview: tauri::Webview, app: AppHandle, own: bool) -> bool {
+    from_daemon(&webview, &shell(&app)) && set_own_buttons(&app, own)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum WindowAction {
+    Close,
+    Minimize,
+    Fullscreen,
+}
+
+/// A click on one of the page's window buttons.
+#[tauri::command]
+fn window_action(webview: tauri::Webview, app: AppHandle, action: WindowAction) {
+    if !from_daemon(&webview, &shell(&app)) {
+        return;
+    }
+    let Some(w) = main_window(&app) else { return };
+    let _ = match action {
+        // Goes through CloseRequested, as the system's button does.
+        WindowAction::Close => w.close(),
+        WindowAction::Minimize => w.minimize(),
+        WindowAction::Fullscreen => w.set_fullscreen(!w.is_fullscreen().unwrap_or(false)),
+    };
+}
+
 // ───────────────────────── commands from the bundled screens ─────────────────────────
 
 #[derive(Serialize)]
@@ -966,6 +1014,8 @@ pub fn run() {
             update_app,
             update_daemon,
             overlay_titlebar,
+            own_window_buttons,
+            window_action,
             ui_state,
             ui_retry,
             ui_install,
@@ -1007,6 +1057,7 @@ pub fn run() {
                 version,
                 self_update: can_self_update(&handle),
                 port,
+                own_buttons: AtomicBool::new(false),
             });
 
             let nav_origin = origin.clone();
@@ -1020,6 +1071,13 @@ pub fn run() {
                 .title("Swarmery")
                 .inner_size(1360.0, 880.0)
                 .min_inner_size(900.0, 600.0)
+                // Every page starts with the system's buttons, so one that draws
+                // none (a bundled screen, a failed load) can still be closed.
+                .on_page_load(|window, load| {
+                    if matches!(load.event(), PageLoadEvent::Started) {
+                        set_own_buttons(window.app_handle(), false);
+                    }
+                })
                 .on_navigation(move |url| {
                     let origin = nav_origin.read().unwrap().clone();
                     match decide_navigation(url.as_str(), &origin) {
@@ -1062,6 +1120,13 @@ pub fn run() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+            }
+            // Going in and out of full screen can bring the system's buttons back.
+            if let WindowEvent::Resized(_) = event {
+                let app = window.app_handle();
+                if shell(app).own_buttons.load(Ordering::Relaxed) {
+                    set_own_buttons(app, true);
+                }
             }
         })
         .build(context())
