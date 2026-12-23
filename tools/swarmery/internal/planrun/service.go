@@ -689,7 +689,7 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		// Cancel() beat the exit — whatever the child reported, the outcome is a
 		// user cancellation.
 		log.Printf("planrun: plan=%d uuid=%s cancelled", info.TaskID, spec.SessionUUID)
-		s.stamp(info.TaskID, "failed", "cancelled")
+		s.stamp(info.TaskID, "failed", cancelledDetail)
 	case err != nil:
 		log.Printf("error: planrun: plan=%d uuid=%s could not start: %v", info.TaskID, spec.SessionUUID, err)
 		s.stamp(info.TaskID, "failed", err.Error())
@@ -712,6 +712,9 @@ func (s *Service) runAndHandle(ctx context.Context, cancel context.CancelFunc, r
 		s.stamp(info.TaskID, state, detail)
 	}
 }
+
+// cancelledDetail is the run_error of a run the operator cancelled.
+const cancelledDetail = "cancelled"
 
 // blockedSentinel is the ending this engine's prompt asks for; a continuation
 // quotes it back rather than inventing a second vocabulary. The `at phase <n>`

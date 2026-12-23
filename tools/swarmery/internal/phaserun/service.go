@@ -309,6 +309,11 @@ type Service struct {
 	// answer pass is owed for once the flow holding the phase's slot ends
 	// (autoanswer.go: autopilotAnswerSoon, fireAutopilotDue). The zero value works.
 	autopilotDue sync.Map
+	// Orchestrate starts an orchestration of one phase, for an open decision the
+	// autopilot may answer while no orchestrator runs (autoresume.go; wired to
+	// planrun.Service.ResumeForDecision). An error means nothing was started.
+	// nil ⇒ such a decision waits for the operator.
+	Orchestrate func(taskID, phaseID int64) error
 	// Actuals records what a finished run actually did — files, lines, cost,
 	// outcome, verdict (internal/actuals, learning-loop phase 12). Called from the
 	// run's exit path AFTER stamp and verifyRun, so the row it reads carries this

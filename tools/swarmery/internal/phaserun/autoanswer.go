@@ -16,6 +16,8 @@ package phaserun
 // repeat-review, nothing else (daemonAnswerFor). Every answer that discards
 // commits, waives a gate, widens a guard or picks among an agent's own options
 // stays with the orchestrator, where the policy allows it, or with the operator.
+// When no orchestrator is running for such a decision, the pass starts one for
+// that phase, once per decision (autoresume.go).
 //
 // A phase that has used its answers gets no more from anyone: its open decision
 // says so in its question, once (markBudgetSpent), and nothing else is opened.
@@ -86,7 +88,8 @@ var budgetSpentRe = regexp.MustCompile(`^Autopilot spent its \d+ answers on this
 // no orchestrated run is needed. Per decision: a phase whose answers are spent
 // gets markBudgetSpent instead; the answer is admitted first and recorded second
 // (the operator's endpoint's order), and a refused admission (a held slot, a
-// plan run, a full pool) leaves the decision for a later pass. answered lists
+// plan run, a full pool) leaves the decision for a later pass. A decision only an
+// orchestrator may answer gets one started (resumeOrchestrator). answered lists
 // the D-n ids answered; err is only a failure to read the open decisions.
 func (s *Service) AutopilotAnswerPass(now time.Time) (answered []string, err error) {
 	ds, err := store.ListAutopilotOpenDecisions(s.DB)
@@ -109,6 +112,8 @@ func (s *Service) AutopilotAnswerPass(now time.Time) (answered []string, err err
 		}
 		option, ok := daemonAnswerFor(AutopilotViewOf(d), d)
 		if !ok {
+			// Not the daemon's to choose, but maybe an orchestrator's.
+			s.resumeOrchestrator(d, now)
 			continue
 		}
 		switch s.daemonAnswer(d, option, now) {

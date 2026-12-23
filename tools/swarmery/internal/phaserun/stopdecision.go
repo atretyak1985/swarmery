@@ -431,6 +431,8 @@ func (s *Service) raiseRunStopDecision(phaseID int64, info phaseInfo, st *mdfenc
 	log.Printf("phaserun: phase=%d stop decision %s %s (%s, flags=%v): %s",
 		phaseID, d.DecisionID, verb, st.Trigger, flags, d.Question)
 	s.notify(info.WorkspaceTaskID)
+	// Under autopilot an orchestrator answers it; one is started if none runs.
+	s.autopilotAnswerSoon(info.WorkspaceTaskID, phaseID)
 }
 
 // stopReleasable is what an allow-add-to-scope answer to rec's stop adds to the

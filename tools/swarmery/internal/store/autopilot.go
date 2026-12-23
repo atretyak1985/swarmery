@@ -67,6 +67,27 @@ func ListAutopilotOpenDecisions(q Querier) ([]Decision, error) {
 		 WHERE a.enabled = 1 AND t.archived_at IS NULL)`, DecisionUndecided)
 }
 
+// ClaimAutopilotResume takes decision decisionRowID's one orchestrator restart
+// (migration 0158). claimed=false: it was already taken.
+func ClaimAutopilotResume(q Querier, decisionRowID, taskID, phaseID int64, now string) (claimed bool, err error) {
+	res, err := q.Exec(`
+		INSERT INTO autopilot_resumes (decision_row_id, workspace_task_id, phase_id, created_at)
+		VALUES (?, ?, ?, ?) ON CONFLICT(decision_row_id) DO NOTHING`,
+		decisionRowID, taskID, phaseID, now)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// ReleaseAutopilotResume gives the claim back: the orchestrator was refused, so
+// the restart was not used.
+func ReleaseAutopilotResume(q Querier, decisionRowID int64) error {
+	_, err := q.Exec(`DELETE FROM autopilot_resumes WHERE decision_row_id = ?`, decisionRowID)
+	return err
+}
+
 // ListAutopilotAnswers lists the plan's autopilot answers, oldest first.
 func ListAutopilotAnswers(q Querier, taskID int64) ([]AutopilotAnswer, error) {
 	rows, err := q.Query(`

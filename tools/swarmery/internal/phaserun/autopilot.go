@@ -27,6 +27,8 @@ package phaserun
 //     orchestrator running, inside the same
 //     AutopilotMaxAnswersPerPhase budget (autoanswer.go); a phase whose budget
 //     is spent keeps its decision open for the operator;
+//   - it starts an orchestration of the phase when a decision the orchestrator
+//     may answer is open and none is running, once per decision (autoresume.go);
 //   - it merges a green phase's change request at the judged head, never forced
 //     (landpoll automerge, automerge.go), and records it as `(auto: merge)`;
 //   - it opens the follow-up phase for a phase merged with a failing

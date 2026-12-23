@@ -165,6 +165,10 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
+- **Autopilot no longer leaves its own decisions to you.** When a phase stops on a
+  decision the autopilot may answer and its orchestrator is gone, the daemon starts
+  an orchestration of that phase to answer it, once per decision. Steps only the
+  operator can take become `[MANUAL]` instead of a question that holds the plan.
 - **Links open from the desktop app.** Clicking a link to another site, such as a
   phase's PR, did nothing; it now opens in your browser.
 - **Costs of the newer models.** The pricing table now has Opus 5.6, Sonnet 5.5
