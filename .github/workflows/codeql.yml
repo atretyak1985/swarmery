@@ -17,6 +17,8 @@ on:
       - 'docs/**'
       - 'articles/**'
       - 'site/**'
+  # By hand: refresh main's alerts right after a fix merges, not on Monday.
+  workflow_dispatch:
   schedule:
     - cron: '23 4 * * 1'
 

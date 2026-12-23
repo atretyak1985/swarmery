@@ -151,6 +151,10 @@ func specsPlanDirs(codePath, label string, seen map[string]bool,
 	sort.Strings(names)
 	for _, name := range names {
 		dir := filepath.Join(home.SpecsDir, name)
+		if err := planhome.CheckPlanDir(dir); err != nil {
+			warn("%s: plan not indexed: %v", label, err)
+			continue
+		}
 		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 			continue
 		}
@@ -284,6 +288,10 @@ func (s *Scanner) planSources(codePath string, dirs []string, warn func(string, 
 	merged := map[string]*mergedPlan{}
 	for _, id := range list {
 		dir := infos[id].Dir
+		if err := planhome.CheckPlanDir(dir); err != nil {
+			warn("plans home %s: plan not indexed: %v", home.RepoRoot, err)
+			continue
+		}
 		if _, err := os.Stat(filepath.Join(dir, "README.md")); err != nil {
 			continue // not held here (a teammate's plan branch), or not a plan yet
 		}

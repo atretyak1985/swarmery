@@ -90,6 +90,13 @@ Two things ship from this repository on separate clocks:
 - **Every phase run sees how to stop and ask.** The prompt demanded a
   `kind: stop` block but showed its shape only for phases with a guard.
 
+### Security
+
+- **Symlinks in a plan can no longer reach outside the repository.** The daemon
+  does not index or serve a `specs/NNN-slug` plan that is a symlink (or sits in a
+  symlinked `specs/`), plan reports skip linked phase docs, and a plan doc or its
+  `.backups/` linked out of the plan dir fails the write instead of being followed.
+
 ## [0.2.3] - 2026-12-21
 
 ### Added

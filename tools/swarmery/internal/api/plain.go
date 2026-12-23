@@ -156,11 +156,13 @@ func (h *Handler) planReportSource(taskID int64) (string, error) {
 	}
 	sort.SliceStable(docs, func(i, j int) bool { return phaseDocSeq(docs[i]) < phaseDocSeq(docs[j]) })
 	for _, p := range docs {
-		body, err := h.planFile(taskID, p)
+		// Glob lists symlinks too: each name goes through the same confinement
+		// as a doc the client asks for.
+		body, err := h.readPlanDoc(taskID, filepath.Base(p))
 		if err != nil {
-			continue // a doc that vanished mid-read just drops out
+			continue // vanished mid-read, or a link out of the plan dir
 		}
-		if rep := wsingest.ParseCompletionReport(string(body)); rep != "" {
+		if rep := wsingest.ParseCompletionReport(body); rep != "" {
 			parts = append(parts, "## "+strings.TrimSuffix(filepath.Base(p), ".md")+"\n\n"+rep)
 		}
 	}

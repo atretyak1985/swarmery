@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planfiles"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 )
 
@@ -33,6 +34,10 @@ func (h *Handler) getPlanFiles(w http.ResponseWriter, r *http.Request) {
 	err := h.DB.QueryRow(
 		`SELECT path FROM task_artifacts WHERE task_id = ? AND kind = 'plan'`, taskID).Scan(&planDir)
 	if err != nil {
+		writePlanDocErr(w, err)
+		return
+	}
+	if err := planhome.CheckPlanDir(planDir); err != nil {
 		writePlanDocErr(w, err)
 		return
 	}
