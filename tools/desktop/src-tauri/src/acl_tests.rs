@@ -6,7 +6,7 @@ use tauri::test::{get_ipc_response, mock_builder, MockRuntime, INVOKE_KEY};
 use tauri::webview::InvokeRequest;
 use tauri::{Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use crate::{commands, context, dashboard_capability, MAIN};
+use crate::{commands, context, dashboard_capability, opener_plugin, MAIN};
 
 const ORIGIN: &str = "http://127.0.0.1:7777";
 const DASHBOARD_PAGE: &str = "http://127.0.0.1:7777/settings/updates";
@@ -63,6 +63,16 @@ fn another_origin_may_call_nothing() {
         assert_eq!(refused(&window, page, commands::DASHBOARD), commands::DASHBOARD, "{page}");
         assert_eq!(refused(&window, page, commands::SCREENS), commands::SCREENS, "{page}");
     }
+}
+
+/// The opener plugin's script would swallow every click on an external link:
+/// it cancels the click, and its own command is refused to the dashboard.
+#[test]
+fn no_script_takes_over_the_clicks_on_links() {
+    use tauri::plugin::Plugin;
+    let (_app, window) = window();
+    assert!(!allowed(&window, DASHBOARD_PAGE, "plugin:opener|open_url"));
+    assert!(opener_plugin::<MockRuntime>().initialization_script_2().is_none());
 }
 
 /// A command added to the handler but not to commands.rs would be refused to

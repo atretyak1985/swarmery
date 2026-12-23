@@ -128,6 +128,8 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
+- **Links open from the desktop app.** Clicking a link to another site, such as a
+  phase's PR, did nothing; it now opens in your browser.
 - **Costs of the newer models.** The pricing table now has Opus 5.6, Sonnet 5.5
   and 5.6, Haiku 5.5 (with its higher rates for prompts over 100,000 tokens), and
   Fable and Mythos 5.1 and 5.2. They were billed at an older model's rates or not
