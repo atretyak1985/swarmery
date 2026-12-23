@@ -11,7 +11,7 @@ name: desktop-release
 # (which bootstraps WebView2 when missing) and its line in SHA256SUMS; last,
 # `manifest` adds latest.json, which is what makes installed apps offer the
 # release as an update — so nobody is offered a half-uploaded one.
-# When GitHub has no free macOS runner, `scripts/release.sh app-local` builds and
+# When GitHub has no free macOS runner, `scripts/release.sh app --local` builds and
 # publishes the macOS files from a Mac; the tag that creates starts this
 # workflow, which then skips macOS and adds the rest.
 # The update files are signed with the updater key (tools/desktop/README.md,

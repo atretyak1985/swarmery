@@ -20,8 +20,10 @@ case "$1 $2" in
   "secret list") echo TAURI_SIGNING_PRIVATE_KEY ;;
   "secret set") cat > /dev/null ;;
   "pr create") echo https://example.test/pr/1 ;;
-  "pr checks") [ -z "${FAIL_CHECKS:-}" ] ;;
-  "pr view") case "$*" in *mergeCommit*) echo abc ;; *) echo 3 ;; esac ;;
+  "pr checks") case "$*" in *bucket*) echo "${BUCKETS:-pass}" ;; *) [ -z "${FAIL_CHECKS:-}" ] ;; esac ;;
+  "pr merge") git push -q origin "$(git branch --list 'release/*' --format '%(refname)'):refs/heads/main" ;;
+  "pr view") case "$*" in *mergeCommit*) git ls-remote origin refs/heads/main | cut -f1 ;; *) echo 3 ;; esac ;;
+  "run view") echo completed ;;
   "run list") case "$*" in *databaseId,status*) echo "${ACTIVE_RUN:-}" ;; *) echo 42 ;; esac ;;
   "release view") echo https://example.test/release ;;
 esac
@@ -112,10 +114,9 @@ run right apple "$work/cert.p12" "$work/AuthKey_ABC123.p8" "$issuer"
 five() { [ "$rc" = 0 ] && [ "$(grep -c "^secret set APPLE_" "$work/gh.log")" -eq 5 ]; }
 check "a Developer ID certificate sets the five secrets" five
 
-# app-local: the build tools are fakes; publish-macos.sh is the real one.
+# --local: the build tools and Keychain are fakes; publish-macos.sh is the real one.
 for tool in cargo rustup node npm xcrun spctl npx uname make; do
   printf '#!/usr/bin/env bash\necho "%s $*" >> "$GH_LOG"\n' "$tool" > "$work/bin/$tool"
-  chmod +x "$work/bin/$tool"
 done
 echo 'echo Darwin' >> "$work/bin/uname"
 echo '[ "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" = updater ]' >> "$work/bin/npx"
@@ -123,60 +124,85 @@ echo '[ -z "${FAIL_STAPLE:-}" ]' >> "$work/bin/xcrun"
 cat >> "$work/bin/make" << 'FAKE'
 [ "$3" = universal-release ] || exit 0
 [ -n "$APPLE_CERTIFICATE" ] && [ "$APPLE_CERTIFICATE_PASSWORD" = right ] && [ -f "$APPLE_API_KEY_PATH" ] || exit 1
+[ "$APPLE_API_KEY" = ABC123 ] || exit 1
 bundle="$2/target/universal-apple-darwin/release/bundle"
 mkdir -p "$bundle/dmg" "$bundle/macos"
 touch "$bundle/dmg/a.dmg" "$bundle/macos/Swarmery.app.tar.gz" "$bundle/macos/Swarmery.app.tar.gz.sig"
 FAKE
-echo private > "$work/updater.key"
-echo KEY > "$work/updater.key.pub"
-export UPDATER_KEY="$work/updater.key"
-fresh_local() { # fresh_local <pubkey>
-  fresh 0.1.2 "$1"
+cat > "$work/bin/security" << 'FAKE'
+#!/usr/bin/env bash
+echo "security $*" >> "$GH_LOG"
+if [ "$1" = -i ]; then read -r _ _ _ _ _ account _ hex; printf '%s' "$hex" | xxd -r -p > "$KEYCHAIN/$account"
+else cat "$KEYCHAIN/$5"; fi
+FAKE
+chmod +x "$work/bin/"*
+mkdir "$work/keychain"
+export KEYCHAIN="$work/keychain" RELEASE_LOCAL_DIR="$work/local" UPDATER_KEY="$work/updater.key"
+echo private > "$UPDATER_KEY"
+echo KEY > "$UPDATER_KEY.pub"
+fresh_local() { # fresh_local <version> <pubkey>
+  fresh "$1" "$2"
   mkdir -p tools/desktop/scripts
   cp "$ROOT/tools/desktop/scripts/publish-macos.sh" tools/desktop/scripts/
   git add -A
   git commit -q -m scripts
   git push -q origin main
 }
-local_run() { run "$1" app-local "$work/cert.p12" "$work/AuthKey_ABC123.p8" "$issuer"; }
-answers=$'y\nright\nupdater'
 unpublished() { [ "$rc" != 0 ] && ! grep -q "^release create" "$work/gh.log"; }
+untouched() { unpublished && no_merge && ! grep -q "^pr create" "$work/gh.log"; }
+created() { grep -q "^release create $1 --target $2 .*SHA256SUMS .*macos-universal.app.tar.gz .*app.tar.gz.sig .*macos-universal.dmg" "$work/gh.log"; }
+main_sha() { git ls-remote origin refs/heads/main | cut -f1; }
 
-fresh_local KEY
-local_run "$answers"
-published() {
-  [ "$rc" = 0 ] && grep -q "^release create desktop-v0.1.2 --target $(git rev-parse HEAD) .*SHA256SUMS .*macos-universal.app.tar.gz .*app.tar.gz.sig .*macos-universal.dmg" "$work/gh.log" &&
-    grep -q "^cargo test" "$work/gh.log" && grep -q "^spctl" "$work/gh.log"
-}
-check "app-local builds main's version and publishes the macOS files" published
-check "app-local leaves the checkout as it was" clean
+fresh_local 0.1.2 KEY
+run y app --local
+not_set_up() { untouched && grep -q "local-setup" "$work/out"; }
+check "--local without the setup says how to set it up" not_set_up
 
-: > "$work/gh.log"
-export ACTIVE_RUN=77
-local_run "$answers"
-unset ACTIVE_RUN
-active() { unpublished && grep -q "gh run cancel 77" "$work/out" && ! grep -q "^make" "$work/gh.log"; }
-check "app-local refuses while GitHub is releasing" active
-
-: > "$work/gh.log"
-local_run $'y\nright\nwrong'
-badpass() { unpublished && ! grep -q "universal-release" "$work/gh.log"; }
-check "a wrong updater password stops before the build" badpass
+setup_args=(local-setup "$work/cert.p12" "$work/AuthKey_ABC123.p8" "$issuer")
+run $'right\nwrong' "${setup_args[@]}"
+nothing_kept() { [ "$rc" != 0 ] && [ -z "$(ls "$KEYCHAIN")" ] && [ ! -e "$RELEASE_LOCAL_DIR" ]; }
+check "local-setup keeps nothing when a password is wrong" nothing_kept
+run $'right\nupdater' "${setup_args[@]}"
+kept() { [ "$rc" = 0 ] && [ "$(cat "$KEYCHAIN/certificate" "$KEYCHAIN/updater")" = rightupdater ] && [ -f "$RELEASE_LOCAL_DIR/AuthKey_ABC123.p8" ]; }
+check "local-setup keeps the files and both passwords" kept
+hidden() { ! grep -qE "updater$|$(printf right | xxd -p)" "$work/gh.log"; }
+check "local-setup passes no password as an argument" hidden
 
 : > "$work/gh.log"
-export FAIL_STAPLE=1
-local_run "$answers"
-unset FAIL_STAPLE
-check "a build that is not notarized is not published" unpublished
+run "" app --local --yes
+unreleased() { [ "$rc" = 0 ] && created desktop-v0.1.2 "$(main_sha)" && ! grep -q "^pr create" "$work/gh.log" && grep -q "^spctl" "$work/gh.log"; }
+check "--local builds a version that is in main and not released" unreleased
+check "--local leaves the checkout as it was" clean
 
 git push -q origin HEAD:refs/tags/desktop-v0.1.2
 : > "$work/gh.log"
-local_run "$answers"
-check "app-local refuses a version that has a tag" unpublished
+run "" app --local --yes
+whole() {
+  [ "$rc" = 0 ] && grep -q "^pr merge .*--squash" "$work/gh.log" && grep -q "^run cancel 42" "$work/gh.log" &&
+    created desktop-v0.1.3 "$(main_sha)" && git fetch -q origin && git show origin/main:tools/desktop/src-tauri/tauri.conf.json | grep -q '"version": "0.1.3"'
+}
+check "--local raises the version, merges, cancels GitHub's build and publishes" whole
+check "the whole --local release leaves the checkout as it was" clean
 
-fresh_local OTHER
-local_run "$answers"
-check "app-local refuses a key the app does not trust" unpublished
+fresh_local 0.1.2 KEY
+git push -q origin HEAD:refs/tags/desktop-v0.1.2
+BUCKETS=$'pass\nfail' run "" app --local --yes
+check "--local merges nothing when a check failed" no_merge
+
+fresh_local 0.1.2 KEY
+ACTIVE_RUN=77 run "" app --local --yes
+active() { untouched && grep -q "gh run cancel 77" "$work/out"; }
+check "--local refuses while GitHub is releasing" active
+
+: > "$work/gh.log"
+FAIL_STAPLE=1 run "" app --local --yes
+check "a build that is not notarized is not published" unpublished
+
+fresh_local 0.1.2 OTHER
+run "" app --local --yes
+check "--local refuses a key the app does not trust" untouched
+run "" daemon --local --yes
+check "the daemon has no local build" untouched
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

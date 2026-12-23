@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # publish-macos.sh <tag> <version> <commit> — create the GitHub release from the
 # finished `make universal-release` build: the dmg, the signed update and
-# SHA256SUMS. Used by desktop-release.yml and by `scripts/release.sh app-local`,
+# SHA256SUMS. Used by desktop-release.yml and by `scripts/release.sh app --local`,
 # so both publish the same files. Creates the tag at <commit> when it is missing.
 set -euo pipefail
 

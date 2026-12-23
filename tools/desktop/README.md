@@ -196,21 +196,31 @@ them releases stay unsigned.
 
 ## Releases
 
+In Claude Code, `/release` does all of it: the version, the PR, the merge, the
+build and the published release.
+
 ### Building on your own Mac
 
-When GitHub has no free macOS runner, the release can be built here instead:
+GitHub's macOS runners can be busy for a long time. Once, in a terminal:
 
 ```bash
-scripts/release.sh app-local <certificate.p12> <AuthKey_ID.p8> <issuer id>
+scripts/release.sh local-setup <certificate.p12> <AuthKey_ID.p8> <issuer id>
 ```
 
-It builds the version that is in `main` and not released yet, from a clean
-temporary worktree, signs and notarizes it, and publishes the release with the
-macOS files. The new tag starts the release workflow, which skips macOS and adds
-the Windows installer and `latest.json`. It needs the same Apple files as
-`release.sh apple`, `~/.tauri/swarmery-updater.key` and both passwords (GitHub
-does not give secrets back). A release run still waiting on GitHub has to be
-cancelled first, and an existing tag is refused.
+It takes the same files as `release.sh apple`, asks for the certificate's and the
+updater key's passwords, checks both, and keeps the files in
+`~/.tauri/swarmery-release` and the passwords in Keychain. Then every release is:
+
+```bash
+scripts/release.sh app --local    # or: app 0.2.0 --local
+```
+
+It raises the version in a PR, waits for every check except the macOS ones (their
+tests run on this Mac first), merges, cancels the build GitHub starts, builds,
+signs and notarizes the app here and publishes the release. The new tag starts
+the release workflow, which skips macOS and adds the Windows installer and
+`latest.json`. If it stops after the merge, run it again: it continues with the
+version already in `main`.
 
 ### On GitHub
 
