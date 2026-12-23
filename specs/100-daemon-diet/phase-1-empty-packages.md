@@ -1,5 +1,5 @@
 # Phase 1 — Remove the two packages whose tables are empty
-Status: Not started
+Status: Done
 **Covers:** SC-1, SC-2, SC-4
 **Repo:** `swarmery` · **Depends on:** —
 **Verify:** normal
@@ -39,8 +39,12 @@ Then tick the criteria below and fill the last section of this doc.
 
 ## Acceptance Criteria
 
-- [ ] No import of either package remains and `go vet ./...` passes.
-- [ ] `swarmery serve --reply-extract` starts and logs one line that names the flag.
-- [ ] The Needs you page and the Retro scorecards render without the removed fields; web tests pass.
+- [x] No import of either package remains and `go vet ./...` passes.
+- [x] `swarmery serve --reply-extract` starts and logs one line that names the flag.
+- [x] The Needs you page and the Retro scorecards render without the removed fields; web tests pass.
 
 ## Completion Report
+
+- Removed `internal/evals`, `internal/replyextract`, the `evals-import` command, the `evals` chip of the Retro scorecards and the suggested options of a waiting reply on the Needs you and session pages. No table was dropped.
+- `cmd/swarmery/retired.go` now holds what was removed: `evals-import` answers with a sentence instead of "unknown command", and `--reply-extract` and `--reply-extract-daily-cap` parse, do nothing and log one line each. The next phases add to it.
+- Checks: `go vet ./...`; tests of `ingest`, `runcore`, `claudeflags`, `trajeval`, `store`, and the Needs you and Retro tests of `api`; the whole web suite (2,883 tests). `TestCorruptFileDoesNotStopScanner` fails only when the tests run as root.

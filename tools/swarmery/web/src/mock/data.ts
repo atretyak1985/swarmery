@@ -2861,7 +2861,6 @@ const mockNeedsYouItems: NeedsYouItem[] = [
     blockingSince: needsYouMinutesAgo(24),
     blockingSeconds: 24 * 60,
     termFocusUrl: null,
-    suggestion: null,
     phase: {
       taskId: 1013,
       planExternalId: '2026-11-20-phase-page-redesign',
@@ -2936,7 +2935,6 @@ const mockNeedsYouItems: NeedsYouItem[] = [
     blockingSince: needsYouMinutesAgo(5),
     blockingSeconds: 5 * 60,
     termFocusUrl: null,
-    suggestion: null,
     phase: {
       taskId: 1012,
       planExternalId: '2026-11-05-sdd-repo-specs',
@@ -2977,7 +2975,6 @@ const mockNeedsYouItems: NeedsYouItem[] = [
     blockingSince: needsYouMinutesAgo(3),
     blockingSeconds: 3 * 60,
     termFocusUrl: null,
-    suggestion: null,
   },
 ];
 

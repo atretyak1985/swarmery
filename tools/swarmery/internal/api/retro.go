@@ -10,12 +10,11 @@ package api
 //   - /api/retro/friction — denied tools, top error groups, approval waits
 //
 // Phase 2 adds the workspace-artifact surfaces (migration 0018, parsed by
-// internal/wsingest/artifacts.go) and the evals importer (internal/evals):
+// internal/wsingest/artifacts.go):
 //
 //   - /api/retro/lessons  — the retro_lessons feed joined through tasks
 //   - /api/retro/tasks    — estimation accuracy + loop/delegation counts
-//   - retroAgents rows gain re_dispatch_rate (task_delegations ledger) and
-//     eval (latest eval_runs row for the registry agent)
+//   - retroAgents rows gain re_dispatch_rate (task_delegations ledger)
 //
 // Phase 3 surfaces the internal/advisor rule engine (migration 0019):
 //
@@ -70,14 +69,6 @@ type retroPrevDTO struct {
 	CostUSD   float64 `json:"cost_usd"`
 }
 
-// retroEvalDTO is the latest imported eval run for a registry agent
-// (swarmery evals-import).
-type retroEvalDTO struct {
-	Passed     int64  `json:"passed"`
-	Failed     int64  `json:"failed"`
-	FinishedAt string `json:"finished_at"`
-}
-
 type retroAgentDTO struct {
 	Agent     string  `json:"agent"`
 	Runs      int64   `json:"runs"`
@@ -101,8 +92,6 @@ type retroAgentDTO struct {
 	// redispatch-classified ledger rows / total ledger rows (task_delegations
 	// via tasks in range); nil when the agent has no ledger row there.
 	ReDispatchRate *float64 `json:"re_dispatch_rate"`
-	// latest imported eval run for the registry agent; nil when none.
-	Eval *retroEvalDTO `json:"eval"`
 	// Improvable is true when the agent resolves to a live registry row with an
 	// editable definition file — the agents the rewriter (internal/improve) can
 	// act on. Built-in agents (Explore, general-purpose, debugger) are false, so
@@ -402,41 +391,6 @@ func (h *Handler) delegationRates(dr dateRange, pf string, pargs []any) (map[str
 	return out, rows.Err()
 }
 
-// latestEvals returns the newest imported eval run per registry agent (folded
-// by normAgentType so registry names line up with scorecard keys). Not
-// range-filtered on purpose: the chip answers "how does the CURRENT prompt
-// score", whatever day the suite last ran.
-func (h *Handler) latestEvals() (map[string]retroEvalDTO, error) {
-	rows, err := h.DB.Query(`
-		SELECT a.name, COALESCE(r.passed, 0), COALESCE(r.failed, 0),
-		       COALESCE(r.finished_at, r.started_at)
-		  FROM eval_runs r
-		  JOIN eval_suites s ON s.id = r.suite_id
-		  JOIN agents a ON a.id = s.agent_id
-		 WHERE a.deleted = 0
-		 ORDER BY r.started_at DESC, r.id DESC`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]retroEvalDTO{}
-	for rows.Next() {
-		var name string
-		var e retroEvalDTO
-		if err := rows.Scan(&name, &e.Passed, &e.Failed, &e.FinishedAt); err != nil {
-			return nil, err
-		}
-		// Same lowercase fold as delegationRates: registry names are free-form,
-		// scorecard keys are lowercase in practice (normAgentType itself stays
-		// case-preserving for its other call sites).
-		key := strings.ToLower(normAgentType(name))
-		if _, seen := out[key]; !seen { // rows are newest-first
-			out[key] = e
-		}
-	}
-	return out, rows.Err()
-}
-
 // GET /api/retro/agents?from&to&project — per-agent health scorecards. The
 // "main" fold key (orchestrator) is excluded from agents[] and surfaced as
 // the top-level main object.
@@ -472,10 +426,6 @@ func (h *Handler) buildRetroAgents(dr dateRange, pf string, pargs []any) (retroA
 		return retroAgentsDTO{}, err
 	}
 	delRates, err := h.delegationRates(dr, pf, pargs)
-	if err != nil {
-		return retroAgentsDTO{}, err
-	}
-	evalByAgent, err := h.latestEvals()
 	if err != nil {
 		return retroAgentsDTO{}, err
 	}
@@ -528,10 +478,6 @@ func (h *Handler) buildRetroAgents(dr dateRange, pf string, pargs []any) (retroA
 		if c, ok := delRates[key]; ok && c[1] >= 1 {
 			rr := float64(c[0]) / float64(c[1])
 			row.ReDispatchRate = &rr
-		}
-		if e, ok := evalByAgent[key]; ok {
-			ee := e
-			row.Eval = &ee
 		}
 		// Gate the Improve button: fold the scorecard key the same way
 		// RegistryAgentSet folds registry names (advisor.NormAgent lowercases;

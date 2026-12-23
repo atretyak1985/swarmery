@@ -22,7 +22,6 @@ Retro merges three layers that used to live in disconnected worlds:
 |---|---|---|---|
 | **Session telemetry** | Claude Code transcripts (`~/.claude/projects/**.jsonl`) | `internal/ingest` (tail-follow) | `sessions`, `turns` (per-agent attribution), `events` (tool calls, errors, subagent start/stop), `file_changes` |
 | **Workspace artifacts** | `$AGENT_WORKSPACE_ROOT/<project>/workspace/{working,archive}/YYYY/MM/DD/<slug>/` | `internal/wsingest` (rescan every 60 s, SHA-256 hash-gated) | `task_retros`, `retro_lessons`, `retro_improvements`, `task_loops`, `task_delegations` |
-| **Eval results** | promptfoo `results.json` from the `evals/` suite | `swarmery evals-import --agent <name> <file>` (manual CLI) | `eval_suites`, `eval_cases`, `eval_runs`, `eval_results` |
 
 Three workspace artifacts are parsed per task (tolerant contract — malformed input is
 warn-and-skip, never a scan failure):
@@ -45,7 +44,7 @@ for all of them.
 | Tab | What it holds |
 |---|---|
 | **Overview** | One sentence about the fleet, the agents that moved it, and the friction removable right now |
-| **Agents** | The **health strip** — orchestrator (`main`) cost, total subagent runs, total errors, each with a vs-previous-window arrow — and the **agent scorecards**: one card per agent, sorted by runs: runs (+prev delta), error rate, success rate, cost, p95 duration, re-dispatch chip, evals chip |
+| **Agents** | The **health strip** — orchestrator (`main`) cost, total subagent runs, total errors, each with a vs-previous-window arrow — and the **agent scorecards**: one card per agent, sorted by runs: runs (+prev delta), error rate, success rate, cost, p95 duration, re-dispatch chip |
 | **Friction** | The **friction board** — most-denied tools with a one-click `+ rule` (creates an auto-approve rule), recurring error groups (expandable, with sample sessions), approval-wait stats |
 | **Estimates** | **Estimation accuracy** — per task: estimated vs actual hours, variance badge (green ≤ ±20 %, amber ≤ ±50 %, red beyond), loop count, delegation verdict split — and the **lessons feed**: every parsed lesson across all tasks, newest first, with a client-side filter and the **Group by lesson** view (§7). The `action` chip is the point: it is the reusable instruction |
 | **Advisor** | The **recommendations** — the advisor's output (§4–5) — and the agent/skill change **proposals** awaiting a decision |
@@ -69,7 +68,6 @@ cited by a recommendation matches what the pages show.
 | **success_rate** | Manual session outcomes: `success / (success + fail)` over outcome-carrying sessions containing the agent's turns. Null until you judge sessions (the ✓/✗/⊘ picker on a session). |
 | **cost / tokens** | Summed from `turns` where `turns.agent_name` folds to the agent (exact per-agent attribution from sidechain turns). |
 | **re-dispatch rate** | Share of the agent's delegation-ledger rows whose verdict matches the bilingual grammar `re-dispatch / fail / reject / повтор / відхил / провал / фейл` (cells over 40 runes are treated as prose, not verdicts). Caveat: for *reviewer* agents a re-dispatch verdict usually means the reviewer did its job. |
-| **evals chip** | `passed/total` from the latest imported eval run for the agent. |
 | **approx flag** | Set when the range (or its comparison window) overlaps pruned days that only exist as daily rollups — counts there are honest but incomplete. |
 
 ## 4. The advisor — rules R1–R6 (plus R10, R11, R13, R14)
@@ -347,16 +345,6 @@ The template lives at
 `plugins/core/templates/working/phases/09-retrospective.template.md`; the tech-lead flow
 writes it via the `session-closeout` skill, and `agent-work.sh complete` warns when a task is
 archived without one.
-
-### Importing eval results
-
-```bash
-cd evals && npx promptfoo@latest eval   # produces results.json
-swarmery evals-import --agent tech-lead path/to/results.json
-```
-
-Idempotent per (suite, started_at); unknown agent names are a hard error listing the
-known ones. The latest run appears as the scorecard's `evals` chip.
 
 ## 7. API reference
 

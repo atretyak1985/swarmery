@@ -40,7 +40,6 @@ function phaseItem(patch: Partial<NeedsYouItem> = {}): NeedsYouItem {
     blockingSince: iso(-60),
     blockingSeconds: 3600,
     termFocusUrl: null,
-    suggestion: null,
     phase: PHASE,
     state: {
       blocker: { code: 'decision-open', params: { decisionId: 'D-1' } },
@@ -142,7 +141,6 @@ describe('impactLine', () => {
       blockingSince: iso(-5),
       blockingSeconds: 300,
       termFocusUrl: null,
-      suggestion: null,
     };
     expect(impactLine(item, [])).toEqual({ text: '', alarm: false });
   });

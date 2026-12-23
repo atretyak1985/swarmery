@@ -250,7 +250,7 @@ func prependPath(env []string, dir string) []string {
 	return out
 }
 
-// ── promptfoo results.json (best-effort shape, like internal/evals) ─────────
+// ── promptfoo results.json (best-effort shape) ─────────
 
 type pfAssertion struct {
 	Type string `json:"type"`

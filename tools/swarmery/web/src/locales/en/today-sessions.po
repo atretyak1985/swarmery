@@ -1933,10 +1933,6 @@ msgstr "outcome ▾"
 msgid "own answer — overrides the selection"
 msgstr "own answer — overrides the selection"
 
-#: src/pages/NeedsYou.tsx
-msgid "own reply — overrides the selection"
-msgstr "own reply — overrides the selection"
-
 #: src/pages/ProjectSettings.tsx
 msgid "path"
 msgstr "path"
@@ -2689,10 +2685,6 @@ msgstr "subscription"
 #: src/pages/detail/headerSentence.ts
 msgid "success"
 msgstr "success"
-
-#: src/pages/NeedsYou.tsx
-msgid "suggested"
-msgstr "suggested"
 
 #: src/pages/detail/SessionPane.tsx
 #: src/pages/detail/SessionRail.tsx

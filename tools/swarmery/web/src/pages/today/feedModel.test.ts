@@ -50,7 +50,6 @@ function blocker(over: Partial<NeedsYouItem>): NeedsYouItem {
     blockingSince: iso(0.2),
     blockingSeconds: 720,
     termFocusUrl: null,
-    suggestion: null,
     ...over,
   };
 }

@@ -23,7 +23,7 @@ import {
   phaseWaits,
   REPLY_QUOTE_MAX,
   replyPrefix,
-  replyWithOption,
+  replyWithText,
   stripPhasePrefix,
   visibleItems,
 } from './needsYou';
@@ -43,7 +43,6 @@ function item(patch: Partial<NeedsYouItem> = {}): NeedsYouItem {
     blockingSince: '2026-10-06T10:00:00Z',
     blockingSeconds: 120,
     termFocusUrl: null,
-    suggestion: null,
     ...patch,
   };
 }
@@ -51,16 +50,6 @@ function item(patch: Partial<NeedsYouItem> = {}): NeedsYouItem {
 describe('replyPrefix', () => {
   it('quotes the question under the session name and leaves a blank line for the reply', () => {
     expect(replyPrefix(item())).toBe('[orders refactor] Re: Should I keep the old endpoint or remove it?\n\n');
-  });
-
-  it('prefers the suggestion question over the raw paragraph', () => {
-    const entry = item({ suggestion: { question: 'Keep the old endpoint?', options: ['keep', 'remove'], recommended: 'keep' } });
-    expect(replyPrefix(entry)).toBe('[orders refactor] Re: Keep the old endpoint?\n\n');
-  });
-
-  it('falls back to the raw question when the suggestion question is empty', () => {
-    const entry = item({ suggestion: { question: '', options: [], recommended: '' } });
-    expect(replyPrefix(entry)).toContain('Re: Should I keep the old endpoint or remove it?');
   });
 
   it('falls back to the preview when there is no question at all', () => {
@@ -74,8 +63,8 @@ describe('replyPrefix', () => {
     expect(out).toBe(`[orders refactor] Re: ${'x'.repeat(300)}\n\n`);
   });
 
-  it('appends an option after the prefix', () => {
-    expect(replyWithOption(item(), 'remove it')).toBe(
+  it('appends the reply after the prefix', () => {
+    expect(replyWithText(item(), 'remove it')).toBe(
       '[orders refactor] Re: Should I keep the old endpoint or remove it?\n\nremove it',
     );
   });

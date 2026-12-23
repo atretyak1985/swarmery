@@ -47,7 +47,6 @@ const ITEM: NeedsYouItem = {
   blockingSince: at,
   blockingSeconds: 300,
   termFocusUrl: null,
-  suggestion: null,
 };
 
 function pending(patch: Partial<PermissionRequest> = {}): PermissionRequest {

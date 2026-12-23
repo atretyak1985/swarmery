@@ -46,7 +46,6 @@ function row(
     p95_ms: null,
     success_rate: null,
     re_dispatch_rate: null,
-    eval: null,
     prev: { runs: prev.runs, errors: 0, error_rate: prev.rate, cost_usd: 0 },
   };
 }

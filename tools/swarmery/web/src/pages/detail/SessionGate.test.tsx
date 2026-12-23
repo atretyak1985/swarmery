@@ -85,12 +85,3 @@ describe('SessionGate, a question with no suggestions', () => {
     expect(screen.getByText(BLOCKED)).toBeTruthy();
   });
 });
-
-describe('SessionGate, suggested replies', () => {
-  it('still sends the pick with no composer to open', () => {
-    const item = { ...ITEM, suggestion: { options: ['yes', 'no'] } } as unknown as NeedsYouItem;
-    renderGate(false, item);
-    fireEvent.click(button(/^reply/));
-    expect(api.sendSessionMessage).toHaveBeenCalledWith(7, 'yes');
-  });
-});

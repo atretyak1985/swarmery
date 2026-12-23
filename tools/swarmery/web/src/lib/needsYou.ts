@@ -13,17 +13,17 @@ export const REPLY_QUOTE_MAX = 300;
 
 /**
  * The head of a copied reply: `[<session name>] Re: <question>` and a blank
- * line, ready for the operator to type the answer under. A phase-4 suggestion
- * question wins over the raw last paragraph; the preview is the last resort.
+ * line, ready for the operator to type the answer under. The
+ * preview is the last resort.
  */
 export function replyPrefix(item: NeedsYouItem): string {
-  const q = (item.suggestion?.question || item.question || item.preview).trim().slice(0, REPLY_QUOTE_MAX);
+  const q = (item.question || item.preview).trim().slice(0, REPLY_QUOTE_MAX);
   return `[${item.sessionName}] Re: ${q}\n\n`;
 }
 
-/** The copied reply with one suggested option already filled in. */
-export function replyWithOption(item: NeedsYouItem, option: string): string {
-  return `${replyPrefix(item)}${option}`;
+/** The copied reply with the operator's words already filled in. */
+export function replyWithText(item: NeedsYouItem, text: string): string {
+  return `${replyPrefix(item)}${text}`;
 }
 
 // The kind as a word (artboard 3b): the row's first line and the pane's eyebrow.

@@ -56,15 +56,6 @@ const (
 	askUserQuestionTool = "AskUserQuestion"
 )
 
-// replySuggestion is the Haiku-extracted reply card (internal/replyextract):
-// the reply_extracts 'ok' row for the session's newest main-thread assistant
-// turn; null when the extractor is off or has nothing for that turn.
-type replySuggestion struct {
-	Question    string   `json:"question"`
-	Options     []string `json:"options"`
-	Recommended string   `json:"recommended"`
-}
-
 // needsYouItem is one blocker. Mirrors NeedsYouItem in web/src/api/types.ts.
 type needsYouItem struct {
 	Kind string `json:"kind"` // approval | stalled_phase | question | prod_deploy_local | awaiting_reply | failed | phase | worktree_cleanup
@@ -91,11 +82,10 @@ type needsYouItem struct {
 	// assistant prose, ≤600 chars.
 	Question string `json:"question"`
 	// AsksQuestion: that paragraph carries a '?' — a display hint only.
-	AsksQuestion    bool             `json:"asksQuestion"`
-	BlockingSince   string           `json:"blockingSince"`
-	BlockingSeconds int64            `json:"blockingSeconds"`
-	TermFocusURL    *string          `json:"termFocusUrl"`
-	Suggestion      *replySuggestion `json:"suggestion"`
+	AsksQuestion    bool    `json:"asksQuestion"`
+	BlockingSince   string  `json:"blockingSince"`
+	BlockingSeconds int64   `json:"blockingSeconds"`
+	TermFocusURL    *string `json:"termFocusUrl"`
 	// Phase names the plan phase of a phase item; absent otherwise. An approval
 	// item carries it too when a permission-pending stall was merged into it
 	// (mergeStallsIntoApprovals): its request is what stalls that phase.
@@ -241,20 +231,16 @@ func queryNeedsYouRequests(db *sql.DB, where string, args []any, scope string, p
 
 // queryNeedsYouSessions reads sessions matching where as items of kind.
 // Soft-hidden sessions are skipped: the operator dismissed them. Only an
-// awaiting_reply item carries the newest main-thread assistant prose and,
-// when the extractor stored one for that same turn, its reply suggestion.
+// awaiting_reply item carries the newest main-thread assistant prose.
 func queryNeedsYouSessions(db *sql.DB, kind, where string, args []any, scope string, projArgs []any) ([]needsYouItem, error) {
-	turnCols, turnJoins := `NULL, NULL, NULL, NULL`, ``
+	turnCols, turnJoins := `NULL`, ``
 	if kind == needsYouAwaitingReply {
-		// The turn choice must match replyextract.latestTurn: that turn id is
-		// the reply_extracts cache key.
-		turnCols = `lt.text, rx.question, rx.options_json, rx.recommended`
+		turnCols = `lt.text`
 		turnJoins = `
 		LEFT JOIN turns lt ON lt.id = (SELECT t.id FROM turns t
 		             WHERE t.session_id = s.id AND t.agent_name IS NULL AND t.role = 'assistant'
 		               AND TRIM(COALESCE(t.text, '')) != ''
-		             ORDER BY t.seq DESC LIMIT 1)
-		LEFT JOIN reply_extracts rx ON rx.session_id = s.id AND rx.turn_id = lt.id AND rx.status = 'ok'`
+		             ORDER BY t.seq DESC LIMIT 1)`
 	}
 	q := `SELECT` + needsYouSessionCols + `, COALESCE(s.ended_at, s.started_at), ` + turnCols + `
 		FROM sessions s
@@ -268,9 +254,9 @@ func queryNeedsYouSessions(db *sql.DB, kind, where string, args []any, scope str
 	out := []needsYouItem{}
 	for rows.Next() {
 		var it needsYouItem
-		var text, sugQuestion, sugOptions, sugRecommended sql.NullString
+		var text sql.NullString
 		if err := rows.Scan(&it.SessionID, &it.SessionUUID, &it.SessionName, &it.ProjectSlug, &it.TermFocusURL,
-			&it.BlockingSince, &text, &sugQuestion, &sugOptions, &sugRecommended); err != nil {
+			&it.BlockingSince, &text); err != nil {
 			return nil, err
 		}
 		it.Kind = kind
@@ -279,27 +265,10 @@ func queryNeedsYouSessions(db *sql.DB, kind, where string, args []any, scope str
 			it.Question = clipTail(para, needsYouQuestionMax)
 			it.Preview = clipHead(para, needsYouPreviewMax)
 		}
-		it.Suggestion = suggestionOf(sugQuestion, sugOptions, sugRecommended)
 		it.at = parseNeedsYouTS(it.BlockingSince)
 		out = append(out, it)
 	}
 	return out, rows.Err()
-}
-
-// suggestionOf builds the reply card from a reply_extracts 'ok' row; nil when
-// there is none. Unreadable options degrade to [] rather than hiding the card.
-func suggestionOf(question, optionsJSON, recommended sql.NullString) *replySuggestion {
-	if !question.Valid || question.String == "" {
-		return nil
-	}
-	s := &replySuggestion{Question: question.String, Options: []string{}, Recommended: recommended.String}
-	if optionsJSON.Valid {
-		var opts []string
-		if json.Unmarshal([]byte(optionsJSON.String), &opts) == nil && opts != nil {
-			s.Options = opts
-		}
-	}
-	return s
 }
 
 // requestKind maps a permission_requests row onto its item kind: a pending

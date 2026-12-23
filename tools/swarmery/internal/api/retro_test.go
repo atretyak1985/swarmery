@@ -124,7 +124,6 @@ func retroAgentsServer(t *testing.T) (*httptest.Server, *sql.DB) {
 
 	// Phase-2 chips. Ledger: tech-lead has 1 OK + 1 RE-DISPATCH on an in-range
 	// task → rate 0.5; the out-of-range task's redispatch row must NOT count.
-	// Evals: two runs for the tech-lead registry agent — the NEWEST (3/1) wins.
 	mustExec(`INSERT INTO tasks (id, project_id, title, prompt, status, created_at, started_at, source, external_id) VALUES
 		(1, 1, 'In-range task',  'goal', 'done', ?, ?, 'workspace', 'task-in-range'),
 		(2, 1, 'Ancient task',   'goal', 'done', '1999-06-01T00:00:00Z', '1999-06-01T00:00:00Z', 'workspace', 'task-ancient')`,
@@ -135,12 +134,8 @@ func retroAgentsServer(t *testing.T) (*httptest.Server, *sql.DB) {
 		(2, 1, 'tech-lead', 'RE-DISPATCH')`)
 	mustExec(`INSERT INTO agents (id, name, scope, file_path, current_version_id) VALUES
 		(1, 'tech-lead', 'global', '/agents/tech-lead.md', NULL)`)
-	mustExec(`INSERT INTO eval_suites (id, agent_id, name, created_at) VALUES (1, 1, 'routing', ?)`, today)
 	mustExec(`INSERT INTO agent_versions (id, agent_id, content_hash, content, created_at) VALUES
 		(1, 1, 'h1', 'v1', ?)`, today)
-	mustExec(`INSERT INTO eval_runs (suite_id, agent_version_id, started_at, finished_at, passed, failed) VALUES
-		(1, 1, '2026-07-01T00:00:00Z', '2026-07-01T00:05:00Z', 1, 3),
-		(1, 1, '2026-07-10T00:00:00Z', '2026-07-10T00:05:00Z', 3, 1)`)
 
 	h, err := NewServer(db, false)
 	if err != nil {
@@ -245,19 +240,15 @@ func TestRetroAgents(t *testing.T) {
 		}
 	})
 
-	t.Run("re-dispatch rate and eval chip", func(t *testing.T) {
+	t.Run("re-dispatch rate", func(t *testing.T) {
 		tl := out.Agents[0]
 		// 2 in-range ledger rows, 1 redispatch — the ancient task's row is out.
 		if tl.ReDispatchRate == nil || !almostEq(*tl.ReDispatchRate, 0.5) {
 			t.Errorf("tech-lead re_dispatch_rate = %v, want 0.5", tl.ReDispatchRate)
 		}
-		// Latest run wins (3/1, started 07-10) over the older 1/3.
-		if tl.Eval == nil || tl.Eval.Passed != 3 || tl.Eval.Failed != 1 {
-			t.Errorf("tech-lead eval = %+v, want passed 3 failed 1 (latest run)", tl.Eval)
-		}
 		dbg := out.Agents[1]
-		if dbg.ReDispatchRate != nil || dbg.Eval != nil {
-			t.Errorf("debugger = rate %v eval %+v, want nil/nil (no ledger rows, no runs)", dbg.ReDispatchRate, dbg.Eval)
+		if dbg.ReDispatchRate != nil {
+			t.Errorf("debugger rate = %v, want nil (no ledger rows)", *dbg.ReDispatchRate)
 		}
 	})
 

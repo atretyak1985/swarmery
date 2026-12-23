@@ -139,7 +139,7 @@ import {
   kindLabel,
   phaseItemHref,
   replyPrefix,
-  replyWithOption,
+  replyWithText,
 } from '../lib/needsYou';
 import {
   impactLine,
@@ -587,14 +587,11 @@ function QuestionDecision({
   );
 }
 
-/* ----- awaiting_reply: reply (a pick or your own words), copy, dismiss ----- */
+/* ----- awaiting_reply: reply in your own words, copy, dismiss ----- */
 
 function ReplyDecision({ ctx }: { ctx: CardContext }): JSX.Element {
   const { t } = useLingui();
   const { item, busy, run } = ctx;
-  const options = item.suggestion?.options ?? [];
-  const recommended = options.indexOf(item.suggestion?.recommended ?? '');
-  const [pick, setPick] = useState(Math.max(recommended, 0));
   const [own, setOwn] = useState('');
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -613,21 +610,18 @@ function ReplyDecision({ ctx }: { ctx: CardContext }): JSX.Element {
     });
   };
 
-  // Your own words override the selection, as on a question card.
   const typed = own.trim();
-  const picked = typed === '' ? (options[pick] ?? null) : null;
-  const answer = typed === '' ? picked : typed;
   const ownHead = typed.length > 40 ? `${typed.slice(0, 40)}…` : typed;
-  const copyPick = (): void => copy(answer === null ? replyPrefix(item) : replyWithOption(item, answer));
+  const copyPick = (): void => copy(typed === '' ? replyPrefix(item) : replyWithText(item, typed));
   // The daemon routes it: a resume for a stopped session, the link mod's queue
   // for one live in a terminal; when neither can take it, its reason is the
   // error line.
   const primary = (): void => {
-    if (answer !== null) run(() => sendSessionMessage(item.sessionId, answer), () => setOwn(''));
+    if (typed !== '') run(() => sendSessionMessage(item.sessionId, typed), () => setOwn(''));
   };
   useCardKeys(ctx, ctx.dismiss);
 
-  const question = item.suggestion?.question || item.question || item.preview;
+  const question = item.question || item.preview;
   return (
     <DecisionCard
       kind={kindLabel(item.kind)}
@@ -635,26 +629,16 @@ function ReplyDecision({ ctx }: { ctx: CardContext }): JSX.Element {
       meta={ctx.meta}
       title={question}
       body={<Trans>The session stopped to ask rather than guess. It does nothing until it hears from you.</Trans>}
-      options={options.map((label, i) =>
-        label === item.suggestion?.recommended
-          ? { id: String(i), label, consequence: t`suggested` }
-          : { id: String(i), label },
-      )}
-      picked={picked === null ? null : String(pick)}
-      onPick={(id) => {
-        setPick(Number(id));
-        setOwn('');
-      }}
       note={{
         value: own,
         onChange: setOwn,
-        placeholder: options.length > 0 ? t`own reply — overrides the selection` : t`your reply to the session`,
+        placeholder: t`your reply to the session`,
       }}
       primaryRef={ctx.primaryRef}
       primary={{
         label: typed === '' ? t`reply` : t`reply: ${ownHead}`,
         onClick: primary,
-        disabled: busy || answer === null,
+        disabled: busy || typed === '',
       }}
       extra={{ label: t`copy reply`, onClick: copyPick }}
       secondary={{ label: t`dismiss`, onClick: ctx.dismiss }}

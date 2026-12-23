@@ -1260,13 +1260,6 @@ export interface RetroPrev {
   cost_usd: number;
 }
 
-/** Latest imported eval run for a registry agent (swarmery evals-import). */
-export interface RetroAgentEval {
-  passed: number;
-  failed: number;
-  finished_at: string;
-}
-
 /** One per-agent scorecard row of GET /api/retro/agents. */
 export interface RetroAgentRow {
   agent: string;
@@ -1293,8 +1286,6 @@ export interface RetroAgentRow {
   success_rate: number | null;
   /** redispatch ledger rows / total ledger rows in range; null without rows. */
   re_dispatch_rate: number | null;
-  /** latest eval run for the agent; null when none imported. */
-  eval: RetroAgentEval | null;
   /**
    * True when the agent resolves to a live registry row with an editable
    * definition file — the agents the rewriter can act on. Built-in agents
@@ -2135,13 +2126,6 @@ export interface WorktreeCleanupApplyResult {
   paths: WorktreeCleanupPathOutcome[];
 }
 
-/** Haiku-extracted reply card for an awaiting_reply item (always null until phase 4). */
-export interface ReplySuggestion {
-  question: string;
-  options: string[];
-  recommended: string;
-}
-
 /** One blocker in the needs-you queue. */
 export interface NeedsYouItem {
   kind: NeedsYouKind;
@@ -2165,7 +2149,6 @@ export interface NeedsYouItem {
   blockingSeconds: number;
   /** The session's terminal deep link (WARP_FOCUS_URL), when known. */
   termFocusUrl: string | null;
-  suggestion: ReplySuggestion | null;
   /** `phase` / `stalled_phase`: the phase to open — and on an approval item a
    *  permission-pending stall was folded into. Absent on every other item. */
   phase?: NeedsYouPhase;

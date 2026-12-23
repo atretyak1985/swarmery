@@ -1168,7 +1168,6 @@ export function SessionPane({
               onChanged={onGateChanged}
               onOpenComposer={redirect === 'link' ? openLinkPrompt : openComposer}
               canCompose={redirect !== null}
-              onSent={onSent}
               actions={actions}
               request={request}
             />

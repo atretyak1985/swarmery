@@ -61,7 +61,6 @@ function held(params: Record<string, unknown>, options: { id: string; label?: st
     blockingSince: iso(-30),
     blockingSeconds: 1800,
     termFocusUrl: null,
-    suggestion: null,
     phase: PHASE,
     state: {
       blocker: { code: 'decision-open', params },
