@@ -34,6 +34,11 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
+- **The sidebar shows no versions.** The app and daemon versions stay in the status
+  bar and in Settings; the sidebar's footer still turns red when the daemon is
+  unreachable.
+- **Projects have a square tile.** In the sidebar's project switcher a colored tile
+  with the project's first letter replaces the dot.
 - **A worktree's `node_modules` is its own directory of links.** `npm ci` and
   `npm install` in a run's worktree no longer touch your checkout. Before, `npm ci`
   there emptied its `node_modules`.
