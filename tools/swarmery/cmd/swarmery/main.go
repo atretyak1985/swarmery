@@ -76,6 +76,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/linksig"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/loadsim"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/logbuf"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/logtrim"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/mcpcfg"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/memconsolidate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/modeleval"
@@ -3271,6 +3272,10 @@ func cmdServe(args []string) error {
 	// one Bash-tool command subtree that keeps a session over its worker, memory
 	// or command-time budget.
 	go proflabel.Run(ctx, "watchdog", watchdog.Run)
+	if home, err := os.UserHomeDir(); err == nil {
+		logsDir := filepath.Join(home, ".swarmery", "logs")
+		go proflabel.Run(ctx, "logtrim", func(ctx context.Context) { logtrim.Run(ctx, logsDir) })
+	}
 	log.Print(watchdog.String())
 
 	// The heavy-command lease's reaper: once per tick, force-release any lease
