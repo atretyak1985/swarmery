@@ -252,8 +252,8 @@ func TestPhaserunPolicyFileLoads(t *testing.T) {
 		model, effort string
 	}{
 		{"M", got.Tiers.M, "sonnet", "medium"},
-		{"L", got.Tiers.L, "opus", "high"},
-		{"XL", got.Tiers.XL, "opus", "xhigh"},
+		{"L", got.Tiers.L, "opus", "medium"},
+		{"XL", got.Tiers.XL, "opus", "high"},
 	} {
 		if tc.pick.Model != tc.model || tc.pick.Effort != tc.effort {
 			t.Errorf("tier %s = %s/%s, want %s/%s", tc.tier, tc.pick.Model, tc.pick.Effort, tc.model, tc.effort)
