@@ -28,6 +28,7 @@ Source: `specs/100-daemon-diet/research.md`, `SUMMARY.md`; PRs #1124 to #1127.
 ## Start context
 
 - 62,348 tokens in the first request of a real phase after #1115, 47,375 after #1120 and #1121, both on 23 December. Two different phases, one measurement each.
+- First attempt, 22 December. Expected 29%: 62,758 to 44,429 tokens in the first prompt, with the flags passed by hand on a real checkout (#1095). Got 13%: 73,240 to about 63,700 through the real runner with one operator's settings, because the change was skipped when `guard-pack` had options. The fix brought the same run to 57,747 (#1097). All on Haiku 5.5.
 - What was cut before that: personal plugins and connectors (#1095, #1097); in #1120 the workflow tool, a second copy of the user's `CLAUDE.md` and four unused tools.
 
 ## Effort
