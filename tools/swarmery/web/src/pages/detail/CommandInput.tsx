@@ -277,7 +277,7 @@ export function CommandInput({
               : (placeholder ?? t`Reply to this session…  (Enter to send · Shift+Enter for a new line)`)
           }
           aria-label={t`Message this session`}
-          className="max-h-40 min-h-[38px] flex-1 resize-y rounded-[8px] border border-line bg-bg px-3 py-[9px] text-[13px] leading-[normal] text-ink placeholder:text-ink-faint focus-visible:border-line-strong focus-visible:outline-none"
+          className="max-h-40 min-h-[38px] flex-1 resize-y rounded-[8px] border border-line bg-bg px-3 py-[9px] text-[13px] leading-[normal] text-ink placeholder:text-ink-faint focus-visible:border-brand focus-visible:outline-none"
         />
         {mode === 'queue' && (
           <button

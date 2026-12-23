@@ -706,31 +706,26 @@ export function SessionPane({
     setTab('diff');
   };
 
-  // `redirect`, `resume with a reply` and `write my own` all land in the composer,
-  // which is mounted only on the Chat tab: the effect finishes what a tab switch
-  // starts.
+  // `send prompt`, `resume with a reply` and `write my own` all land in the composer,
+  // whichever channel it sends through (CommandInput picks it). It sits under the
+  // conversation, so opening it also scrolls there. It is mounted only on the Chat
+  // tab: the effect finishes what a tab switch starts.
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const wantComposer = useRef(false);
+  const landInComposer = useCallback((): void => {
+    if (composerRef.current === null) return;
+    wantComposer.current = false;
+    composerRef.current.focus({ preventScroll: true });
+    scrollToLatest();
+  }, [scrollToLatest]);
   const openComposer = useCallback((): void => {
     wantComposer.current = true;
-    if (tab === 'chat') composerRef.current?.focus();
+    if (tab === 'chat') landInComposer();
     else setTab('chat');
-  }, [tab, setTab]);
+  }, [tab, setTab, landInComposer]);
   useEffect(() => {
-    if (tab !== 'chat' || !wantComposer.current || composerRef.current === null) return;
-    wantComposer.current = false;
-    composerRef.current.focus();
-  }, [tab, loaded]);
-  // With the composer off, `redirect` goes through the link mod's prompt instead.
-  const [linkPrompt, setLinkPrompt] = useState(false);
-  const openLinkPrompt = useCallback((): void => {
-    setLinkPrompt(true);
-    setTab('chat');
-  }, [setTab]);
-  // It opens under the conversation, out of view of the header that asked for it.
-  useEffect(() => {
-    if (linkPrompt && tab === 'chat') scrollToLatest();
-  }, [linkPrompt, tab, scrollToLatest]);
+    if (tab === 'chat' && wantComposer.current) landInComposer();
+  }, [tab, loaded, landInComposer]);
 
   // `e` with no gate is the composer; SessionGate takes both keys while it is up.
   useEffect(() => {
@@ -1164,7 +1159,7 @@ export function SessionPane({
               item={gate}
               session={detail}
               onChanged={onGateChanged}
-              onOpenComposer={redirect === 'link' ? openLinkPrompt : openComposer}
+              onOpenComposer={openComposer}
               canCompose={redirect !== null}
               actions={actions}
               request={request}
@@ -1189,14 +1184,13 @@ export function SessionPane({
                 <>
                   <SessionControls
                     session={detail}
-                    only="stop"
                     compact
                     stopClassName={`${BUTTON_RED} disabled:cursor-not-allowed disabled:opacity-50`}
                   />
                   <button
                     type="button"
                     disabled={redirect === null}
-                    onClick={redirect === 'link' ? openLinkPrompt : openComposer}
+                    onClick={openComposer}
                     className={`${BUTTON} disabled:cursor-not-allowed disabled:opacity-50`}
                   >
                     {t`send prompt`}
@@ -1281,7 +1275,6 @@ export function SessionPane({
                   <Trans>Latest</Trans>
                 </button>
               )}
-              {tab === 'chat' && linkPrompt && redirect === 'link' && <SessionControls session={detail} promptOpen />}
               {tab === 'chat' && (
                 <CommandInput
                   sessionId={detail.id}

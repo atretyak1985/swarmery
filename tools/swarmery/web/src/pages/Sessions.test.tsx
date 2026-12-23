@@ -129,6 +129,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   live.handlers.clear();
   Element.prototype.scrollIntoView = () => undefined; // jsdom has no layout
+  Element.prototype.scrollTo = () => undefined;
   vi.mocked(api.fetchSessions).mockResolvedValue({ sessions: ALL, nextCursor: null });
   vi.mocked(api.getNeedsYou).mockResolvedValue({ items: [GATE], generatedAt: ago(0) });
   vi.mocked(api.fetchSession).mockImplementation(async (id) => {

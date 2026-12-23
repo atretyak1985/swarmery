@@ -2,22 +2,18 @@
 //
 // Link-mod remote control (mods-swarmery-link phase 4, SC-6). The claims:
 //
-//   1. Without `link`, or with link.controllable=false, both Stop turn and
-//      Send prompt are disabled and point at a reason; with controllable=true
-//      both are enabled.
+//   1. Without `link`, or with link.controllable=false, Stop turn is disabled
+//      and points at a reason; with controllable=true it is enabled.
 //   2. Stop turn takes a confirm step: the first click calls no API.
-//   3. Send prompt sends {text, asUser}, and the copy says whose message it is.
-//   4. The command's state follows the link_command WS frames, including a
-//      frame that beats the 202, and a failure shows its message.
-//   5. The bulk bar renders the server's queued and skipped (with reasons),
+//   3. The stop's state follows the link_command WS frames, including a frame
+//      that beats the 202, and a refusal or an expiry shows its message.
+//   4. The bulk bar renders the server's queued and skipped (with reasons),
 //      refuses more than the server's 50 ids, and names hidden and
 //      no-longer-polling selections.
-//   6. An unsettled prompt (bounced by a running turn) never disables Stop
-//      turn; only an unsettled stop does.
-//   7. The WS "frames may have been lost" callback (a reopen, or the 60 s
-//      convergence tick) gives a command up as unknown only once it outlived
-//      its kind's server lifetime (stop 90 s, prompt 12 min); a younger one
-//      stays tracked and its later frames still land.
+//   5. The WS "frames may have been lost" callback (a reopen, or the 60 s
+//      convergence tick) gives a stop up as unknown only once it outlived its
+//      server lifetime (90 s); a younger one stays tracked and its later frames
+//      still land.
 //
 // `npx vitest run src/components/SessionControls.test.tsx`.
 
@@ -25,11 +21,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LinkCommandNote, Session, SessionLink, WSMessage } from '../api/types';
 import { act, cleanup, fireEvent, render, screen } from '../test/render';
 import { BulkPromptBar } from './BulkPromptBar';
-import { PROMPT_MAX_UNSETTLED_MS, STOP_MAX_UNSETTLED_MS, SessionControls } from './SessionControls';
+import { STOP_MAX_UNSETTLED_MS, SessionControls } from './SessionControls';
 
 const api = vi.hoisted(() => ({
   stopLinkTurn: vi.fn(),
-  sendLinkPrompt: vi.fn(),
   bulkLinkPrompt: vi.fn(),
 }));
 vi.mock('../api', () => api);
@@ -61,8 +56,7 @@ function reconnect(): void {
   });
 }
 
-const stateOf = (kind: 'stop' | 'prompt'): string | null | undefined =>
-  screen.getAllByTestId('command-state').find((e) => e.getAttribute('data-kind') === kind)?.textContent;
+const stateText = (): string | null => screen.getByTestId('command-state').textContent;
 
 function emit(note: LinkCommandNote): void {
   act(() => {
@@ -72,7 +66,6 @@ function emit(note: LinkCommandNote): void {
 
 beforeEach(() => {
   api.stopLinkTurn.mockReset();
-  api.sendLinkPrompt.mockReset();
   api.bulkLinkPrompt.mockReset();
   ws.handlers.clear();
   ws.reconnects.clear();
@@ -115,13 +108,18 @@ function makeSession(over: Partial<Session> = {}): Session {
 }
 
 const stopBtn = (): HTMLButtonElement => screen.getByRole('button', { name: 'Stop turn' });
-const promptBtn = (): HTMLButtonElement => screen.getByRole('button', { name: 'Send prompt' });
+
+async function sendStop(): Promise<void> {
+  fireEvent.click(stopBtn());
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm stop' }));
+  });
+}
 
 describe('SessionControls availability', () => {
   it('is disabled with a reason when the session has no link', () => {
     render(<SessionControls session={makeSession({ link: null })} />);
     expect(stopBtn().disabled).toBe(true);
-    expect(promptBtn().disabled).toBe(true);
     const reasonId = stopBtn().getAttribute('aria-describedby');
     expect(reasonId).not.toBeNull();
     expect(document.getElementById(reasonId ?? '')?.textContent).toMatch(/No swarmery link mod/);
@@ -130,15 +128,13 @@ describe('SessionControls availability', () => {
   it('is disabled with a reason when the mod is not polling', () => {
     render(<SessionControls session={makeSession({ link: makeLink({ controllable: false }) })} />);
     expect(stopBtn().disabled).toBe(true);
-    expect(promptBtn().disabled).toBe(true);
-    const reasonId = promptBtn().getAttribute('aria-describedby');
+    const reasonId = stopBtn().getAttribute('aria-describedby');
     expect(document.getElementById(reasonId ?? '')?.textContent).toMatch(/not polling for commands/);
   });
 
   it('is enabled when link.controllable', () => {
     render(<SessionControls session={makeSession({ link: makeLink() })} />);
     expect(stopBtn().disabled).toBe(false);
-    expect(promptBtn().disabled).toBe(false);
     expect(stopBtn().getAttribute('aria-describedby')).toBeNull();
   });
 });
@@ -182,97 +178,18 @@ describe('Stop turn', () => {
   });
 });
 
-describe('Send prompt', () => {
-  it('sends {text, asUser} and says whose message it is', async () => {
-    api.sendLinkPrompt.mockResolvedValue({ commandId: 5 });
-    render(<SessionControls session={makeSession({ link: makeLink() })} />);
-    fireEvent.click(promptBtn());
-    expect(screen.getByTestId('prompt-origin').textContent).toMatch(/from the swarmery link mod, not from you/);
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Prompt to send into the session' }), {
-      target: { value: 'run the tests' },
-    });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'as user' }));
-    expect(screen.getByTestId('prompt-origin').textContent).toMatch(/as if you typed it/);
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    });
-    expect(api.sendLinkPrompt).toHaveBeenCalledWith(7, 'run the tests', true);
-    expect(screen.getByTestId('command-state').textContent).toBe('Prompt · queued, waiting for the mod to pick it up');
-
-    emit({ sessionId: 7, commandId: 5, kind: 'prompt', state: 'delivered' });
-    emit({ sessionId: 7, commandId: 5, kind: 'prompt', state: 'queued', message: 'turn in progress' });
-    expect(screen.getByTestId('command-state').textContent).toBe('Prompt · queued — waits for the running turn to end');
-    // The running turn the prompt waits for is what Stop turn aborts: an
-    // unsettled prompt must not disable it. Send prompt keeps waiting.
-    expect(stopBtn().disabled).toBe(false);
-    expect(promptBtn().disabled).toBe(true);
-    emit({ sessionId: 7, commandId: 5, kind: 'prompt', state: 'failed', message: 'submit rejected' });
-    expect(screen.getByTestId('command-state').textContent).toBe('Prompt · failed: submit rejected');
-  });
-
+describe('a stop that does not land', () => {
   it('shows the server refusal and an expiry', async () => {
-    api.sendLinkPrompt.mockRejectedValueOnce(new Error('session has no link'));
+    api.stopLinkTurn.mockRejectedValueOnce(new Error('session has no link'));
     render(<SessionControls session={makeSession({ link: makeLink() })} />);
-    fireEvent.click(promptBtn());
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'x' } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    });
-    expect(screen.getByTestId('command-state').textContent).toBe('Prompt · not sent: session has no link');
+    await sendStop();
+    expect(stateText()).toBe('Stop turn · not sent: session has no link');
 
-    api.sendLinkPrompt.mockResolvedValueOnce({ commandId: 9 });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    });
-    emit({ sessionId: 7, commandId: 9, kind: 'prompt', state: 'expired' });
-    expect(screen.getByTestId('command-state').textContent).toBe('Prompt · expired — the mod did not pick it up in time');
+    api.stopLinkTurn.mockResolvedValueOnce({ commandId: 9 });
+    await sendStop();
+    emit({ sessionId: 7, commandId: 9, kind: 'stop', state: 'expired' });
+    expect(stateText()).toBe('Stop turn · expired — the mod did not pick it up in time');
   });
-});
-
-describe('Stop turn vs an unsettled prompt', () => {
-  async function bouncedPrompt(): Promise<void> {
-    api.sendLinkPrompt.mockResolvedValue({ commandId: 5 });
-    render(<SessionControls session={makeSession({ link: makeLink() })} />);
-    fireEvent.click(promptBtn());
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'next' } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    });
-    emit({ sessionId: 7, commandId: 5, kind: 'prompt', state: 'queued', message: 'turn in progress' });
-  }
-
-  it('lets the operator stop the turn a bounced prompt waits for, and gates Stop on its own stop', async () => {
-    await bouncedPrompt();
-    expect(stopBtn().disabled).toBe(false);
-    expect(promptBtn().disabled).toBe(true);
-
-    let resolve: (v: { commandId: number }) => void = () => undefined;
-    api.stopLinkTurn.mockReturnValue(new Promise((r) => (resolve = r)));
-    fireEvent.click(stopBtn());
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm stop' }));
-    expect(api.stopLinkTurn).toHaveBeenCalledWith(7);
-
-    // The stop is in flight: Stop turn waits for it.
-    expect(stopBtn().disabled).toBe(true);
-    await act(async () => {
-      resolve({ commandId: 6 });
-    });
-    expect(stopBtn().disabled).toBe(true);
-    expect(stateOf('stop')).toBe('Stop turn · queued, waiting for the mod to pick it up');
-    expect(stateOf('prompt')).toBe('Prompt · queued — waits for the running turn to end');
-
-    // Both frames land on their own command.
-    emit({ sessionId: 7, commandId: 6, kind: 'stop', state: 'done' });
-    expect(stateOf('stop')).toBe('Stop turn · done');
-    expect(stopBtn().disabled).toBe(false);
-    expect(promptBtn().disabled).toBe(true);
-    emit({ sessionId: 7, commandId: 5, kind: 'prompt', state: 'done' });
-    expect(stateOf('prompt')).toBe('Prompt · done');
-    expect(promptBtn().disabled).toBe(false);
-  });
-
 });
 
 describe('frames-may-be-lost callback (reopen or convergence tick)', () => {
@@ -284,78 +201,33 @@ describe('frames-may-be-lost callback (reopen or convergence tick)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     at(0);
-  });
-
-  const QUEUED_BEHIND_TURN = 'Prompt · queued — waits for the running turn to end';
-  const UNKNOWN_PROMPT = 'Prompt · no update received — state unknown';
-  const UNKNOWN_STOP = 'Stop turn · no update received — state unknown';
-
-  async function bouncedPrompt(): Promise<void> {
-    api.sendLinkPrompt.mockResolvedValue({ commandId: 5 });
-    render(<SessionControls session={makeSession({ link: makeLink() })} />);
-    fireEvent.click(promptBtn());
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'next' } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    });
-    emit({ sessionId: 7, commandId: 5, kind: 'prompt', state: 'queued', message: 'turn in progress' });
-  }
-
-  async function sentStop(commandId: number): Promise<void> {
-    api.stopLinkTurn.mockResolvedValue({ commandId });
-    fireEvent.click(stopBtn());
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm stop' }));
-    });
-  }
-
-  it('keeps a prompt queued behind a running turn through ticks at 30 s and 5 min, gives it up at 13 min', async () => {
-    await bouncedPrompt();
-    for (const ms of [30_000, 5 * 60_000]) {
-      at(ms);
-      reconnect();
-      expect(stateOf('prompt')).toBe(QUEUED_BEHIND_TURN);
-      expect(promptBtn().disabled).toBe(true);
-      expect(ws.handlers.size).toBe(1);
-    }
-
-    at(13 * 60_000);
-    expect(13 * 60_000).toBeGreaterThan(PROMPT_MAX_UNSETTLED_MS);
-    reconnect();
-    expect(stateOf('prompt')).toBe(UNKNOWN_PROMPT);
-    expect(promptBtn().disabled).toBe(false);
-    expect(ws.handlers.size).toBe(0);
+    api.stopLinkTurn.mockResolvedValue({ commandId: 31 });
   });
 
   it('keeps a just-sent stop through a tick at 1 s and still applies its frames', async () => {
     render(<SessionControls session={makeSession({ link: makeLink() })} />);
-    await sentStop(31);
+    await sendStop();
     at(1_000);
     reconnect();
-    expect(stateOf('stop')).toBe('Stop turn · queued, waiting for the mod to pick it up');
+    expect(stateText()).toBe('Stop turn · queued, waiting for the mod to pick it up');
     expect(stopBtn().disabled).toBe(true);
 
     emit({ sessionId: 7, commandId: 31, kind: 'stop', state: 'delivered' });
-    expect(stateOf('stop')).toBe('Stop turn · delivered to the session');
+    expect(stateText()).toBe('Stop turn · delivered to the session');
     emit({ sessionId: 7, commandId: 31, kind: 'stop', state: 'done' });
-    expect(stateOf('stop')).toBe('Stop turn · done');
+    expect(stateText()).toBe('Stop turn · done');
     expect(stopBtn().disabled).toBe(false);
   });
 
-  it('gives a stop up at 100 s while a younger prompt stays tracked', async () => {
-    await bouncedPrompt();
-    await sentStop(6);
+  it('gives a stop up at 100 s and releases the button', async () => {
+    render(<SessionControls session={makeSession({ link: makeLink() })} />);
+    await sendStop();
     at(100_000);
     expect(100_000).toBeGreaterThan(STOP_MAX_UNSETTLED_MS);
     reconnect();
-    expect(stateOf('stop')).toBe(UNKNOWN_STOP);
+    expect(stateText()).toBe('Stop turn · no update received — state unknown');
     expect(stopBtn().disabled).toBe(false);
-    // The prompt (answered at 0 s too, but its lifetime is 12 min) waits on.
-    expect(stateOf('prompt')).toBe(QUEUED_BEHIND_TURN);
-    expect(promptBtn().disabled).toBe(true);
-    expect(ws.handlers.size).toBe(1);
-    emit({ sessionId: 7, commandId: 5, kind: 'prompt', state: 'done' });
-    expect(stateOf('prompt')).toBe('Prompt · done');
+    expect(ws.handlers.size).toBe(0);
   });
 });
 

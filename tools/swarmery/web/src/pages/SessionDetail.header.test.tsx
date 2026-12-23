@@ -305,6 +305,31 @@ describe('the action bar and ⋯', () => {
     expect(within(bar).getByText('no link mod on this session').className).toContain('text-ink-faint');
   });
 
+  // One way to write to a session: the composer. No second prompt box opens.
+  const LINKED = {
+    procPid: 9,
+    procState: 'running',
+    link: { status: 'working', seenAt: ago(0), live: true, contextPct: 30, rateLimits: [], costUsd: 0.4, controllable: true },
+  } as unknown as Partial<SessionDetail>;
+  const QUESTION: NeedsYouItem = { ...GATE, kind: 'awaiting_reply', requestId: null, toolName: '', question: 'Ship it?' };
+
+  it.each([
+    ['send prompt', 'active', undefined],
+    ['write my own', 'awaiting_reply', QUESTION],
+    ['reply', 'awaiting_reply', QUESTION],
+  ] as const)('a linked terminal session: "%s" scrolls to the composer and focuses it', async (name, status, gate) => {
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo as unknown as typeof Element.prototype.scrollTo;
+    renderPane(makeDetail({ ...LINKED, status }), { gate });
+    const button = await screen.findByRole('button', { name: new RegExp(`^${name}`) });
+    scrollTo.mockClear();
+    fireEvent.click(button);
+    const composer = await screen.findByRole('textbox', { name: 'Message this session' });
+    await waitFor(() => expect(document.activeElement).toBe(composer));
+    expect(scrollTo).toHaveBeenCalled();
+    expect(screen.getAllByRole('textbox')).toEqual([composer]);
+  });
+
   it('opens from the keyboard, closes on Escape with focus back, and renames from it', async () => {
     renderPane(makeDetail({ status: 'completed', endedAt: ago(2) }));
     const trigger = await screen.findByRole('button', { name: 'more for this session' });
