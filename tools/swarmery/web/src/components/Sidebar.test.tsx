@@ -171,7 +171,7 @@ describe('Sidebar', () => {
     expect(within(rail()).queryByText('swarmery')).toBeNull();
     const title = within(rail()).getAllByRole('button')[0];
     expect(title.getAttribute('aria-label')).toBe('switch project');
-    expect(title.textContent).toBe('Shop');
+    expect(title.querySelector('span:last-child')?.textContent).toBe('Shop');
     expect(within(rail()).getAllByRole('button', { name: 'switch project' })).toHaveLength(1);
     fireEvent.click(title);
     expect(screen.getByRole('textbox', { name: 'search projects' })).toBeTruthy();
@@ -201,7 +201,7 @@ describe('Sidebar', () => {
     renderSidebar({ slug: 'shop' }, '/p/shop');
     // The title starts with a capital and is set larger than the rows under it.
     const title = screen.getByRole('button', { name: 'switch project' });
-    expect(title.textContent).toBe('Shop');
+    expect(title.querySelector('span:last-child')?.textContent).toBe('Shop');
     expect(title.querySelector('span:last-child')?.className).toContain('text-[16px]');
   });
 

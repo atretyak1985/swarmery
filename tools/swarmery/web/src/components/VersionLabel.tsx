@@ -9,26 +9,22 @@ import { versionLabel, versionTitle } from '../lib/health';
 export function VersionLabel({
   health,
   className = '',
-  stacked = false,
 }: {
   health: HealthResponse;
   className?: string;
-  /** One version per line: the sidebar is too narrow for both. */
-  stacked?: boolean;
 }): JSX.Element {
   const { t } = useLingui();
   const app = useAppVersion();
   const daemon = versionLabel(health);
-  const line = stacked ? 'block truncate' : '';
   return (
     <span className={className} title={versionTitle(health)}>
       {typeof app === 'string' && (
         <>
-          <span className={line}>{t`app ${app}`}</span>
-          {!stacked && ' · '}
+          <span>{t`app ${app}`}</span>
+          {' · '}
         </>
       )}
-      <span className={line}>{t`daemon ${daemon}`}</span>
+      <span>{t`daemon ${daemon}`}</span>
     </span>
   );
 }

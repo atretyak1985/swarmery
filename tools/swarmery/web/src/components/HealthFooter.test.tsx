@@ -5,7 +5,7 @@
 //   1. It shows today's spend and a bar per subscription from real sources, and
 //      stays honest (`—`, no bar width) until they answer.
 //   2. It opens the limits panel, and keeps the bars alone when the rail is collapsed.
-//   3. It keeps the daemon's health: version when up, red when unreachable.
+//   3. It is silent about a healthy daemon and its version, red when unreachable.
 //
 // Runs with the rest of the web suite: `npm test`.
 
@@ -24,8 +24,6 @@ vi.mock('../api', () => ({
 
 vi.mock('../lib/health', () => ({
   useHealth: vi.fn(() => ({ health: { version: '0.2.2', build: '0.2.2' }, unreachable: false })),
-  versionLabel: () => 'v0.2.2',
-  versionTitle: () => 'swarmery 0.2.2',
 }));
 
 vi.mock('../lib/usageData', () => ({ useUsage: vi.fn() }));
@@ -122,31 +120,14 @@ describe('HealthFooter', () => {
       await Promise.resolve();
     });
     expect(screen.queryByText('$12.40 today')).toBeNull();
-    expect(screen.queryByText('daemon v0.2.2')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Subscription limits' }));
     expect(screen.getByRole('dialog', { name: 'limits panel' })).toBeTruthy();
   });
 
-  it('names the daemon beside its version', async () => {
+  it('shows no version and no health line while the daemon is up', async () => {
     await renderFooter();
-    expect(screen.getByText('daemon v0.2.2')).toBeTruthy();
-  });
-
-  it('shows the app version too inside the desktop app', async () => {
-    const invoke = vi.fn(async () => ({ app: { version: '0.1.1' } }));
-    vi.stubGlobal('__TAURI__', { core: { invoke }, event: { listen: vi.fn() } });
-    await renderFooter();
-    expect(await screen.findByText('app 0.1.1')).toBeTruthy();
-    expect(screen.getByText('daemon v0.2.2')).toBeTruthy();
-    vi.unstubAllGlobals();
-  });
-
-  it('shows the daemon alone in an app too old to say its version', async () => {
-    const invoke = vi.fn(async () => Promise.reject(new Error('unknown command')));
-    vi.stubGlobal('__TAURI__', { core: { invoke }, event: { listen: vi.fn() } });
-    await renderFooter();
-    expect(screen.getByText('daemon v0.2.2')).toBeTruthy();
-    vi.unstubAllGlobals();
+    expect(screen.queryByText(/daemon/)).toBeNull();
+    expect(screen.queryByText(/v0\.2\.2/)).toBeNull();
   });
 
   it('goes red when the daemon is unreachable', async () => {

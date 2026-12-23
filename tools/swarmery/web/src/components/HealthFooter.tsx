@@ -1,8 +1,8 @@
 // The sidebar's bottom block (Swarmery v4): the limits button, spend today and one bar
-// per subscription, then the daemon's health. With the top header gone on desktop it
-// carries what the header's usage chip and status did: the button opens the limits
-// panel, and health keeps its version. The plugin-drift badge stays on the top
-// header's health line and is not repeated here. Collapsed, the rail keeps the bars alone.
+// per subscription, then a line when the daemon is unreachable. With the top header
+// gone on desktop it carries what the header's usage chip did: the button opens the
+// limits panel. The plugin-drift badge stays on the top header's health line and is
+// not repeated here. Collapsed, the rail keeps the bars alone.
 //
 // Spend is GET /api/stats/today (one aggregate, polled like health). The numbers come
 // from the shared usage poller and never from a fetch of their own.
@@ -16,7 +16,6 @@ import { useHealth } from '../lib/health';
 import { accountLimit, limitsHead } from '../lib/limits';
 import { useUsage } from '../lib/usageData';
 import { LimitsPanel, limitBarClass, limitTextClass } from './usage/LimitsPanel';
-import { VersionLabel } from './VersionLabel';
 
 const POLL_MS = 60_000;
 
@@ -48,7 +47,7 @@ function useTodaySpend(): number | null {
 
 export function HealthFooter({ compact = false }: { compact?: boolean }): JSX.Element {
   const { t } = useLingui();
-  const { health, unreachable } = useHealth();
+  const { unreachable } = useHealth();
   const { accounts, setModalOpen } = useUsage();
   const today = useTodaySpend();
   const spend = fmtCost(today);
@@ -116,37 +115,20 @@ export function HealthFooter({ compact = false }: { compact?: boolean }): JSX.El
           </>
         )}
       </button>
-      {/* One line per version, whatever the width: a wrap here lifts the whole bottom
-          cluster. Health gives way, its text in the tooltip. */}
-      {!compact && (
-        <div className="mt-1 flex items-center justify-end gap-2 px-2 text-ink-3">
-        <span className="flex min-w-0 items-center justify-end gap-1">
+      {/* A healthy daemon says nothing here: the versions are in the status bar and Settings. */}
+      {!compact && (MOCK || unreachable) && (
+        <div className="mt-1 flex items-center justify-end gap-1 px-2">
+          <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${MOCK ? 'bg-amber' : 'bg-red'}`} />
           {MOCK ? (
-            <>
-              <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber" />
-              <span className="truncate" data-tip={t`mock data`}>
-                {t`mock`}
-              </span>
-            </>
+            <span className="truncate" data-tip={t`mock data`}>
+              {t`mock`}
+            </span>
           ) : (
-            <>
-              <span
-                aria-hidden="true"
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${unreachable ? 'bg-red' : 'bg-green'}`}
-              />
-              {unreachable ? (
-                <span className="truncate text-red" data-tip={t`daemon unreachable`}>
-                  {t`daemon unreachable`}
-                </span>
-              ) : health === null ? (
-                <span className="truncate">{t`daemon healthy`}</span>
-              ) : (
-                <VersionLabel health={health} stacked className="min-w-0 text-right" />
-              )}
-            </>
+            <span className="truncate text-red" data-tip={t`daemon unreachable`}>
+              {t`daemon unreachable`}
+            </span>
           )}
-        </span>
-      </div>
+        </div>
       )}
       {open && <LimitsPanel onClose={() => setOpen(false)} activeAccount={active?.account ?? null} spentToday={today} />}
     </div>

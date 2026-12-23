@@ -4,7 +4,7 @@
 // on top IS the scope control and the rail's title (the scope's name where the
 // wordmark was). On desktop there is no top header: that title, the theme and
 // language switches live on this rail's first row, and usage and
-// daemon health in its footer (HealthFooter). Below `desk` the rail is hidden and
+// an unreachable daemon in its footer (HealthFooter). Below `desk` the rail is hidden and
 // each shell keeps its compact header, so all of that stays reachable.
 //
 // Rows come from lib/nav.ts — ten rows in three groups (main, Improve, the
@@ -33,7 +33,7 @@ import type { NeedsYouItem, NeedsYouKind, WSMessage } from '../api/types';
 import { ProjectSwitcher } from '../workspace/ProjectSwitcher';
 import { NavIcon } from './NavIcon';
 import { PanelIcon } from './PanelIcon';
-import { projectLabel } from '../lib/format';
+import { projectInitial, projectLabel } from '../lib/format';
 import { loadLastProject } from '../lib/lastProject';
 import { NAV_PLACES, PLACES, placesIn, resolvePlaceHref, type Place } from '../lib/nav';
 import { PANEL_EASE, setListBadge, togglePanel, usePanels } from '../lib/panels';
@@ -196,7 +196,7 @@ export function Sidebar({
   // product's own.
   const currentProject = findProject(projects, slug);
   const markSource = currentProject !== null ? projectLabel(currentProject.name, currentProject.slug) : (slug ?? 'S');
-  const mark = (Array.from(markSource.trim())[0] ?? 'S').toUpperCase();
+  const mark = projectInitial(markSource) || 'S';
   const navToggleLabel = collapsed ? t`expand sidebar · [` : t`collapse sidebar · [`;
 
   return (

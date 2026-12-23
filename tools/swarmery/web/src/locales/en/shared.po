@@ -1685,7 +1685,6 @@ msgid "daemon {daemon}"
 msgstr "daemon {daemon}"
 
 #: src/App.tsx
-#: src/components/HealthFooter.tsx
 #: src/pages/Settings.tsx
 #: src/workspace/WorkspaceShell.tsx
 msgid "daemon healthy"

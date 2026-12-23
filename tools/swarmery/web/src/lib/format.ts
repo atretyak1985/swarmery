@@ -51,6 +51,11 @@ export function projectLabel(name: string | null | undefined, slug: string): str
   return name != null && name !== '' ? name : slug;
 }
 
+/** The capital first letter that stands for a project in a square mark. */
+export function projectInitial(label: string): string {
+  return (Array.from(label.trim())[0] ?? '').toUpperCase();
+}
+
 /** Duration in ms → "0.3s" / "8.4s" / "4m 12s". */
 export function fmtDurationMs(ms: number | null): string {
   if (ms === null) return '';

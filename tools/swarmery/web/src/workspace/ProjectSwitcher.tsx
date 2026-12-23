@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Project } from '../api/types';
 import { projectLabel } from '../lib/format';
 import { displaySlug, findProject } from '../lib/projectSlug';
-import { useProjectColor } from '../lib/projectColors';
+import { ProjectTile } from '../components/ProjectTile';
 import { isOnboarded, loadOnboardedOnly, saveOnboardedOnly } from '../lib/onboardedFilter';
 
 export function ProjectSwitcher({
@@ -29,7 +29,6 @@ export function ProjectSwitcher({
 }): JSX.Element {
   const navigate = useNavigate();
   const { t } = useLingui();
-  const colorFor = useProjectColor();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [onboardedOnly, setOnboardedOnly] = useState(loadOnboardedOnly);
@@ -39,7 +38,6 @@ export function ProjectSwitcher({
   const menuRef = useRef<HTMLDivElement>(null);
 
   const current = findProject(projects, currentSlug);
-  const allProjects = currentSlug === null;
   const label =
     current !== null ? projectLabel(current.name, current.slug) : (currentSlug ?? t`All projects`);
 
@@ -113,12 +111,16 @@ export function ProjectSwitcher({
         }}
         className="group flex max-w-full items-center gap-[7px] text-left whitespace-nowrap"
       >
-        {/* Project swatch; All projects is the neutral grey one. */}
-        <span
-          aria-hidden="true"
-          className={`h-[7px] w-[7px] shrink-0 rounded-full ${allProjects ? 'bg-ink-dim' : ''}`}
-          style={allProjects ? undefined : { backgroundColor: colorFor(current?.slug ?? currentSlug) }}
-        />
+        {/* The project's tile; All projects is no project and keeps a grey dot. */}
+        {currentSlug === null ? (
+          <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-ink-dim" />
+        ) : (
+          <ProjectTile
+            slug={current?.slug ?? currentSlug}
+            label={label}
+            className="h-[22px] w-[22px] rounded-[5px] text-[13px]"
+          />
+        )}
         {/* The rail's title: larger than a row, and it starts with a capital
             whatever case the project's slug is written in. */}
         <span className="min-w-0 truncate font-mono text-[16px] leading-[normal] font-bold tracking-[-0.02em] text-ink transition-colors group-hover:text-brand group-aria-expanded:text-brand">
@@ -174,11 +176,7 @@ export function ProjectSwitcher({
                     p.id === current?.id ? 'bg-surface2 text-ink' : 'text-ink-3'
                   }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="h-[7px] w-[7px] shrink-0 rounded-full"
-                    style={{ backgroundColor: colorFor(p.slug) }}
-                  />
+                  <ProjectTile slug={p.slug} label={projectLabel(p.name, p.slug)} />
                   <span className="min-w-0 flex-1 truncate">{projectLabel(p.name, p.slug)}</span>
                   {p.id === current?.id && <span aria-hidden="true">✓</span>}
                 </button>
