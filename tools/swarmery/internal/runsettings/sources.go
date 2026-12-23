@@ -64,6 +64,9 @@ func ProjectStack(res claudeacct.Resolution, cwd, settingsFile string) Stack {
 	if !ok {
 		return all
 	}
+	if loadsAnyway(dir, cwd) {
+		prompt = ""
+	}
 	user, err := readTier(filepath.Join(dir, "settings.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return Stack{Sources: ProjectSources, SettingsFile: settingsFile, PromptFile: prompt}
@@ -76,6 +79,24 @@ func ProjectStack(res claudeacct.Resolution, cwd, settingsFile string) Stack {
 		return all
 	}
 	return Stack{Sources: ProjectSources, SettingsFile: file, PromptFile: prompt}
+}
+
+// loadsAnyway reports whether Claude Code reads dir's CLAUDE.md in cwd without the
+// user tier: it takes <parent>/.claude/CLAUDE.md of every folder above cwd as
+// project instructions, so ~/.claude/CLAUDE.md reaches every run in a worktree
+// under the home folder. Handing it over as well sent it twice (2026-12-23).
+func loadsAnyway(dir, cwd string) bool {
+	if filepath.Base(dir) != ".claude" {
+		return false
+	}
+	real := func(p string) string {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return p
+	}
+	rel, err := filepath.Rel(real(filepath.Dir(dir)), real(cwd))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // importRef matches an @path import of a CLAUDE.md, which Claude Code expands

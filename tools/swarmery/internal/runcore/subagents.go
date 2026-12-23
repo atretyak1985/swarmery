@@ -13,11 +13,12 @@ const SubagentModel = "claude-sonnet-5-6"
 // unattendedOff are the parts of Claude Code that an unattended run has no use for
 // and pays for on every turn: the skills that ship with it (a project's and a
 // plugin's own skills stay), pages published to claude.ai, and session-scoped
-// schedules, which die with the process.
+// schedules, which die with the process, and scripted multi-agent workflows.
 var unattendedOff = [...]string{
 	"CLAUDE_CODE_DISABLE_BUNDLED_SKILLS",
 	"CLAUDE_CODE_DISABLE_ARTIFACT",
 	"CLAUDE_CODE_DISABLE_CRON",
+	"CLAUDE_CODE_DISABLE_WORKFLOWS",
 }
 
 // AgentRunEnv is the ExtraEnv of a run that does real work (a phase, a plan): no

@@ -38,9 +38,11 @@ Two things ship from this repository on separate clocks:
   `npm install` in a run's worktree no longer touch your checkout. Before, `npm ci`
   there emptied its `node_modules`.
 - **The complexity router asks for less effort.** Large phases and cards run on
-  Opus at `medium` and the largest at `high`, instead of `high` and `xhigh`. With
-  the router active, the `medium` default for phases did not reach them. A repeat
-  after a failed check still gets at least `high`.
+  Opus at `medium` and the largest at `high`, instead of `high` and `xhigh`. An
+  effort in the phase doc still wins, and a repeat after a failed check still gets
+  at least `high`.
+- **The router no longer counts a finished phase as a failure** because it left a
+  criterion for you. That had pushed almost every phase towards the dearer models.
 - **A review shows what it cost** in `GET /api/reviews`.
 - **Phase guard lets a run read.** A Bash command that only reads (`ls`, `cat`,
   `grep`, `sed -n`, `git diff`, joined by pipes) may name a protected path.
@@ -92,9 +94,11 @@ Two things ship from this repository on separate clocks:
   The "Self-check before returning" lists of 45 skills are now plain requirements;
   lines that only repeated the output format or the length budget are gone.
 - **Phase and plan runs start without Claude Code's bundled skills, page
-  publishing and session schedules.** Project and plugin skills stay. Setting
-  `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS`, `CLAUDE_CODE_DISABLE_ARTIFACT` or
-  `CLAUDE_CODE_DISABLE_CRON` for the daemon overrides it.
+  publishing, session schedules and scripted workflows.** Project and plugin skills stay. Setting
+  `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS`, `CLAUDE_CODE_DISABLE_ARTIFACT`,
+  `CLAUDE_CODE_DISABLE_CRON` or `CLAUDE_CODE_DISABLE_WORKFLOWS` for the daemon
+  overrides it. Phase runs also leave out four tools they never use, and a run in a
+  worktree under your home folder no longer gets `~/.claude/CLAUDE.md` twice.
 - **Phase runs can be sandboxed, per project.** With a `sandbox` block in
   `.claude/project.json` the operating system lets a run's commands write only
   inside its worktree and the listed caches and reach only the listed hosts; the

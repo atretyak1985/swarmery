@@ -217,7 +217,7 @@ func lookupResumeOrigin(db *sql.DB, sessionUUID string) resumeOrigin {
 		// succeeding, so a miss simply omits the flag.
 		o.Site, o.PermEnv = claudeflags.SiteExecutor, "SWARMERY_PHASERUN_PERMISSION_MODE"
 		o.ProjectStackOnly, o.NoConnectors = true, true
-		o.DenyArgs = claudeflags.AgentDenyArgs(0)
+		o.DenyArgs = claudeflags.PhaseDenyArgs(0)
 		o.SettingsFile, _ = phaserun.ResumeSettingsFile(db, sessionUUID, cwd.String)
 	case db.QueryRow(
 		`SELECT 1 FROM verification_runs WHERE verify_session_uuid = ?`, sessionUUID,

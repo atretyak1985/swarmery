@@ -132,3 +132,26 @@ func TestProjectStackCarriesInstructionsAndOptions(t *testing.T) {
 		t.Errorf("rules dir: stack = %+v, want %+v", got, all)
 	}
 }
+
+// A worktree under the home folder gets ~/.claude/CLAUDE.md from Claude Code
+// itself; handing it over too sent it twice.
+func TestProjectStackDoesNotSendInstructionsTwice(t *testing.T) {
+	home := t.TempDir()
+	config, inside := filepath.Join(home, ".claude"), filepath.Join(home, "wt", "p")
+	for _, d := range []string{config, inside} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	md := filepath.Join(config, "CLAUDE.md")
+	if err := os.WriteFile(md, []byte("Rules\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res := claudeacct.Resolution{Account: "work", ConfigDir: config}
+	if got := ProjectStack(res, inside, ""); got.Sources != ProjectSources || got.PromptFile != "" {
+		t.Errorf("under the home folder: stack = %+v, want no prompt file", got)
+	}
+	if got := ProjectStack(res, t.TempDir(), ""); got.PromptFile != md {
+		t.Errorf("elsewhere: prompt file = %q, want %q", got.PromptFile, md)
+	}
+}
