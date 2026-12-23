@@ -286,9 +286,9 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 		// internal/claudeflags for the resolution and its escape hatch.
 		PermissionMode: claudeflags.Mode(permEnv),
 		// bypassPermissions honours deny rules, and these are the executor's: no
-		// remote writes, no PR/MR, no daemon API (claudeflags.AgentDenyArgs). The
+		// remote writes, no PR/MR, no daemon API (claudeflags.PhaseDenyArgs). The
 		// daemon lands the phase itself. A resume copies this Spec.
-		ExtraArgs: append(maxUSDArgs(spec.MaxUSD), claudeflags.AgentDenyArgs(0)...),
+		ExtraArgs: append(maxUSDArgs(spec.MaxUSD), claudeflags.PhaseDenyArgs(0)...),
 		// Already resolved by the service (request → doc → env → planning.DefaultModel).
 		Model: spec.Model,
 		// Also already resolved by the service (request → doc → env → DefaultEffort).

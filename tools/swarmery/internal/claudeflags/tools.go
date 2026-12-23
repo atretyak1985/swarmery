@@ -237,6 +237,17 @@ func AgentDenyArgs(port int) []string {
 	return denyArgs(AgentDenyRules(port))
 }
 
+// phaseUnusedTools are built-in tools a phase run has no use for: it already works
+// in a worktree of its own, reports through its phase doc, and nothing wakes its
+// process once it exits. A tool denied whole also leaves the request, and these
+// four are about 14,000 characters of every turn (measured on CLI 2.1.357).
+var phaseUnusedTools = []string{"EnterWorktree", "ExitWorktree", "ReportFindings", "ScheduleWakeup"}
+
+// PhaseDenyArgs is AgentDenyArgs for a phase run, without phaseUnusedTools too.
+func PhaseDenyArgs(port int) []string {
+	return denyArgs(append(AgentDenyRules(port), phaseUnusedTools...))
+}
+
 // OrchestratorDenyRules is the deny set of an ORCHESTRATING plan run (planrun
 // mode "orchestrate"): AgentDenyRules minus the `swarmery api` client. Such a
 // run writes no code and has no worktree — its whole job is starting, chaining

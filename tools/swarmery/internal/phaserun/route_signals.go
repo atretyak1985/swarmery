@@ -114,11 +114,15 @@ func jsonListLen(raw string) int {
 }
 
 // phaseHistory reads the outcomes of the project's last routeHistoryWindow
-// measured phase runs. completed counts as a success; failed and partial as a
-// failure; noop and anything else is not a verdict and is skipped.
+// measured phase runs. completed counts as a success, and so does a partial run
+// that ended done and was not failed by its verification: what it left open is
+// not the executor's (a [MANUAL] or [LAND] criterion). Any other partial and
+// failed count as a failure; noop and anything else is not a verdict and is
+// skipped.
 func phaseHistory(db *sql.DB, projectID int64) (fails, total int, err error) {
 	rows, err := db.Query(`
-		SELECT pa.outcome
+		SELECT pa.outcome = 'completed' OR
+		       (pa.outcome = 'partial' AND pa.run_state = 'done' AND COALESCE(pa.verify_verdict, '') <> 'fail')
 		  FROM phase_actuals pa
 		  JOIN epic_phases e ON e.id = pa.phase_id
 		  JOIN tasks t ON t.id = e.workspace_task_id
@@ -130,12 +134,12 @@ func phaseHistory(db *sql.DB, projectID int64) (fails, total int, err error) {
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var outcome string
-		if err := rows.Scan(&outcome); err != nil {
+		var ok bool
+		if err := rows.Scan(&ok); err != nil {
 			return 0, 0, err
 		}
 		total++
-		if outcome != "completed" {
+		if !ok {
 			fails++
 		}
 	}

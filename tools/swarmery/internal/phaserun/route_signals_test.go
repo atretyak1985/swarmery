@@ -91,6 +91,11 @@ func TestRouteSignals_History(t *testing.T) {
 	addActual(t, db, p2, "u2", "failed")
 	addActual(t, db, p2, "u3", "partial")
 	addActual(t, db, p2, "u4", "noop") // not a verdict
+	addActual(t, db, p2, "u5", "partial")
+	// Both ended done; only u5's verification did not fail, so what it left open is
+	// the operator's and it counts as a success.
+	mustExec(t, db, `UPDATE phase_actuals SET run_state = 'done' WHERE session_uuid IN ('u3','u5')`)
+	mustExec(t, db, `UPDATE phase_actuals SET verify_verdict = 'fail' WHERE session_uuid = 'u3'`)
 	// Another project's run must not count.
 	mustExec(t, db, `INSERT INTO projects(id, path, slug, first_seen) VALUES(2,'/other','o','2026-01-01T00:00:00Z')`)
 	mustExec(t, db, `INSERT INTO tasks(id, project_id, title, prompt, status, created_at, source)
@@ -99,8 +104,8 @@ func TestRouteSignals_History(t *testing.T) {
 	addActual(t, db, 900, "u9", "failed")
 
 	s := signalsForPhase(db, p1)
-	if s.HistSamples != 3 || s.HistFailRate != 2.0/3.0 {
-		t.Errorf("history = %v over n=%d, want 2/3 over 3", s.HistFailRate, s.HistSamples)
+	if s.HistSamples != 4 || s.HistFailRate != 0.5 {
+		t.Errorf("history = %v over n=%d, want 2/4 over 4", s.HistFailRate, s.HistSamples)
 	}
 	d := route.Decide(s, route.DefaultPolicy())
 	found := false
@@ -108,7 +113,7 @@ func TestRouteSignals_History(t *testing.T) {
 		found = found || strings.Contains(r, "history: n<5, ignored")
 	}
 	if !found {
-		t.Errorf("n=3 must be ignored by the router; reasons = %q", d.Reasons)
+		t.Errorf("n=4 must be ignored by the router; reasons = %q", d.Reasons)
 	}
 }
 
