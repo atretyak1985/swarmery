@@ -32,7 +32,8 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
-// Sources — the CHECK vocabulary of operator_corrections.source.
+// Sources — the CHECK vocabulary of operator_corrections.source. Nothing writes
+// triage_undo and truth_disagree any more (plan 100); their rows still read.
 const (
 	SourceLessonEdit     = "lesson_edit"
 	SourceLessonDismiss  = "lesson_dismiss"

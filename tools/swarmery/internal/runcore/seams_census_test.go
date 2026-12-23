@@ -93,7 +93,6 @@ var censusRawArgv = []string{
 	"internal/retroanalysis/runner.go",
 	"internal/routines/runner.go",
 	"internal/trajjudge/trajjudge.go",
-	"internal/triage/judge.go",
 }
 
 // censusSpecField is set B: the engines that set Spec.SettingSources.
@@ -169,8 +168,8 @@ func TestSettingSourceSeamCensus(t *testing.T) {
 	all = append(all, censusMentionOnly...)
 	censusAssert(t, "of files mentioning "+censusFlag+" at all", mentions, all)
 
-	if n := len(censusRawArgv) + len(censusSpecField); n != 18 {
-		t.Fatalf("G7 is eighteen seams (twelve, plus the triage judge, plainsum, the proposal-probe judge, phaserun, planrun and planning); the census lists %d", n)
+	if n := len(censusRawArgv) + len(censusSpecField); n != 17 {
+		t.Fatalf("G7 is seventeen seams (twelve, plus plainsum, the proposal-probe judge, phaserun, planrun and planning); the census lists %d", n)
 	}
 }
 

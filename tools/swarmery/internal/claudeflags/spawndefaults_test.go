@@ -19,7 +19,6 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/retroanalysis"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/routines"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/trajjudge"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/triage"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 )
 
@@ -73,7 +72,6 @@ func TestEverySpawnSiteDeclaresAModelAndAnEffort(t *testing.T) {
 		{"handoff", handoff.DefaultEffort, handoff.DefaultModel},
 		{"trajjudge", trajjudge.DefaultEffort, trajjudge.DefaultModel},
 		{"lessons", lessons.DefaultEffort, lessons.DefaultModel},
-		{"triage", triage.DefaultEffort, triage.DefaultModel},
 		{"probe", api.ProbeEffort, api.ProbeModel},
 		{"proposal-probe judge", probe.DefaultJudgeEffort, probe.DefaultJudgeModel},
 	} {
@@ -116,7 +114,6 @@ func TestPinnedDefaultsAreTheAgreedValues(t *testing.T) {
 		{"handoff", handoff.DefaultEffort, "low"},
 		{"trajjudge", trajjudge.DefaultEffort, "low"},
 		{"lessons", lessons.DefaultEffort, "medium"},
-		{"triage", triage.DefaultEffort, "medium"},
 		{"extract", extract.DefaultEffort, "medium"},
 		{"dispatch", dispatch.DefaultEffort, "medium"},
 		{"verify", verify.DefaultEffort, "medium"},
@@ -142,7 +139,6 @@ func TestPinnedDefaultsAreTheAgreedValues(t *testing.T) {
 // follow it.
 func TestPinnedTextCallModels(t *testing.T) {
 	for _, tc := range []struct{ site, got, want string }{
-		{"triage", triage.DefaultModel, "claude-haiku-5-5"},
 		{"lessons", lessons.DefaultModel, "claude-haiku-5-5"},
 		{"handoff", handoff.DefaultModel, "claude-haiku-5-5"},
 		{"plainsum", plainsum.DefaultModel, "claude-haiku-5-5"},

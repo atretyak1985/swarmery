@@ -58,6 +58,10 @@ func codeTokens(t *testing.T) map[string]string {
 			if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return nil
 			}
+			// retired.go names variables nothing reads any more, to report them.
+			if filepath.Base(path) == "retired.go" {
+				return nil
+			}
 			b, err := os.ReadFile(path)
 			if err != nil {
 				return err

@@ -8,7 +8,7 @@
 //   2. tab=approvals → Needs you on a permission (the always-allow control).
 //   3. tab=advisor|proposals|alerts|reviews|retire → Needs you's lower section,
 //      on that kind; tab=handled → what the agent closed.
-//   4. tab=classifier|lessons → their Learning tab.
+//   4. tab=classifier|lessons → Learning's Lessons tab.
 //   5. The same map under /p/:slug, which first waits for the scope to settle on
 //      the project (the workspace provider rewrites the query with ?scope=), and
 //      the rest of the old query rides along.
@@ -58,8 +58,8 @@ const D9: readonly [string, string][] = [
   ['?tab=alerts', 'needs-you?section=later&kind=alerts'],
   ['?tab=reviews', 'needs-you?section=later&kind=reviews'],
   ['?tab=retire', 'needs-you?section=later&kind=retire'],
-  ['?tab=handled', 'needs-you?section=handled'],
-  ['?tab=classifier', 'learning?tab=classifier'],
+  ['?tab=handled', 'needs-you?section=later'],
+  ['?tab=classifier', 'learning?tab=lessons'],
   ['?tab=lessons', 'learning?tab=lessons'],
 ];
 

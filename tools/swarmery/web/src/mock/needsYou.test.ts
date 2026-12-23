@@ -1,13 +1,12 @@
-// The needs-you mock fixtures (plan 097 phase 1): the five groups the mockup
+// The needs-you mock fixtures (plan 097 phase 1): the four groups the mockup
 // (specs/097-needs-you-redesign/mockup/needs-you.html) shows — a phase decision,
-// a landing-only phase, an autopilot question, six recurring-tool-error advisor
-// findings and 200 verdicts the agent already handled.
+// a landing-only phase, an autopilot question and six recurring-tool-error
+// advisor findings.
 //
 // Runs with the rest of the web suite: `npm test`. On its own:
 // `npx vitest run src/mock/needsYou.test.ts`.
 
 import { describe, expect, it } from 'vitest';
-import { MOCK_VERDICTS } from '../api/triage';
 import { mockApi } from './data';
 
 describe('needs-you mock fixtures', () => {
@@ -44,9 +43,4 @@ describe('needs-you mock fixtures', () => {
     expect(counts).toEqual([71, 52, 38, 24, 17, 12]);
   });
 
-  it('serves 200 verdicts the agent already handled, all within the last 7 days', () => {
-    const since = Date.now() - 7 * 24 * 3600 * 1000;
-    const handled = MOCK_VERDICTS.filter((v) => v.state === 'applied' && Date.parse(v.createdAt) >= since);
-    expect(handled).toHaveLength(200);
-  });
 });

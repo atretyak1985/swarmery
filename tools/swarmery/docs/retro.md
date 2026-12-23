@@ -96,7 +96,7 @@ session ids.
 | **R10** auto-memory index | memory | the project's `MEMORY.md` is > 6 KiB, **or** > 50 % of its ≥ 10 index lines are closed | run `swarmery memory consolidate` (see below) |
 | **R13** stale memory fact | memory | an auto-memory line names a PR and says it is open, and the project's git history already carries its merge | fix the line by hand or on Knowledge → Memory; `swarmery memory lint` lists them (see below) |
 | **R11** recurring lesson | skill | one lesson identity (`norm_title`) turns up in ≥ 3 **distinct** tasks in the window | move the lesson into the `SKILL.md` the next run actually reads |
-| **R14** repeated operator correction | skill | one correction identity (`norm_key`) was made ≥ 2 times across ≥ 2 **distinct** refs in the window (a lesson rewritten/dismissed/retired by hand, a triage verdict undone, a plan revision rejected, a classifier answer contradicted) | put the correction into the procedure that produced the mistake, so nobody has to make it by hand again |
+| **R14** repeated operator correction | skill | one correction identity (`norm_key`) was made ≥ 2 times across ≥ 2 **distinct** refs in the window (a lesson rewritten/dismissed/retired by hand, a plan revision rejected) | put the correction into the procedure that produced the mistake, so nobody has to make it by hand again |
 
 ### R10 — the auto-memory index budget
 
@@ -203,22 +203,22 @@ The same fold backs the **Group by lesson** toggle on Health → Estimates — s
 ### R14 — the correction the operator keeps making
 
 Every place where a person overrides what an agent produced already existed and already
-worked: the lesson review queue (edit, dismiss, retire), the triage verdict's **Undo**, the
-plan revision's **Reject**, the classifier's ground-truth label. What none of them did was
+worked: the lesson review queue (edit, dismiss, retire) and the
+plan revision's **Reject**. What none of them did was
 *count*. Each correction was absorbed by its own feature and forgotten, so the same mistake
 could be corrected by hand a dozen times without anything noticing.
 
 Migration **0102** adds `operator_corrections` — one row per override, written by the operator
-**endpoint** (`internal/api` lessons/triage/revisions/decisions) after its own write succeeded,
+**endpoint** (`internal/api` lessons/revisions) after its own write succeeded,
 through `internal/corrections.Record`. The row carries `source`
-(`lesson_edit | lesson_dismiss | lesson_retire | triage_undo | revision_reject | truth_disagree`),
-a typed text `ref` (`lesson:12`, `verdict:88`, `revision:5`, `decision:1947` — no foreign keys to
+(`lesson_edit | lesson_dismiss | lesson_retire | revision_reject`; older rows may also hold
+`triage_undo` or `truth_disagree`, from functions since removed),
+a typed text `ref` (`lesson:12`, `revision:5` — no foreign keys to
 hot tables, per 0073), `before`/`after`, the operator's `reason`, and `norm_key`: the reason — or
 the after text when the surface has no reason field — folded by the **same**
 `wsingest.NormalizeLessonTitle` R11 uses, so two differently worded corrections of one thing are
-one identity and `''` is "no identity", skipped by every reader. Two deliberate silences: a lesson
-edit that changes neither the title nor the guidance (area globs only) writes no row, and a
-ground-truth label that *agrees* with the classifier writes no row — a label is not a correction.
+one identity and `''` is "no identity", skipped by every reader. One deliberate silence: a lesson
+edit that changes neither the title nor the guidance (area globs only) writes no row.
 A failed ledger write is logged and never fails the operator's action. The ledger is written at
 the endpoint and **never inside `lessons.Retire`**: the verifier's auto-retire calls that too, and
 a daemon retiring its own lesson is not a person correcting it (`internal/lessons` pins this).

@@ -2,8 +2,8 @@
 // stage. Five existing fetchers, aggregated client-side (Canvas v3 D3 — there is
 // no endpoint for it). Promise.allSettled, so one failing source is a "couldn't
 // load <kind>" row, never a blank section. Approvals are not fetched here: they
-// block a session, so Needs you's own queue lists them. Lesson candidates and the
-// classifier's label queue are not fetched either: they are decided on Learning.
+// block a session, so Needs you's own queue lists them. Lesson candidates
+// are not fetched either: they are decided on Learning.
 //
 // Scope: under a project, advisor recommendations narrow (their API takes a
 // project; a plan review carries its plan's project slug and is filtered by it).
@@ -14,7 +14,7 @@
 // debounced so a burst of frames is one refetch of five calls, plus the
 // reconnect/reconcile resync.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchProjectRecommendations, fetchProposals, fetchRecommendations } from '../../api';
 import { fetchAlerts } from '../../api/alerts';
 import { fetchRetirements } from '../../api/lessons';
@@ -22,14 +22,12 @@ import { fetchUnackedPlanReviews } from '../../api/reviews';
 import type { WSMessage } from '../../api/types';
 import { useLiveUpdates } from '../../lib/ws';
 import {
-  attachSuggestions,
   sortItems,
   toItems,
   type InboxItem,
   type InboxKind,
   type InboxSources,
 } from './laterModel';
-import { useTriage, type TriageState } from './useTriage';
 
 export interface LaterState {
   items: InboxItem[];
@@ -38,8 +36,6 @@ export interface LaterState {
   /** Sources whose fetch failed on the latest load. */
   errors: InboxKind[];
   reload: () => void;
-  /** The triage agent's state; empty and inert unless the hook was called `withTriage`. */
-  triage: TriageState;
 }
 
 /** Kinds that stay fleet-wide under a project scope. */
@@ -82,15 +78,11 @@ async function loadSources(scope: string | null): Promise<{ src: InboxSources; e
 }
 
 /**
- * `withTriage` (Needs you) adds the triage agent's state and attaches its open
- * suggestions to the items. Without it the hook makes no triage requests, so
- * the Today page stays cheap.
- *
- * `enabled: false` holds every request (items and triage) until it turns true;
+ * `enabled: false` holds every request until it turns true;
  * Needs you holds its lower sections until the blocking queue has answered.
  */
-export function useLaterItems(scope: string | null, withTriage = false, enabled = true): LaterState {
-  const [rawItems, setItems] = useState<InboxItem[]>([]);
+export function useLaterItems(scope: string | null, enabled = true): LaterState {
+  const [items, setItems] = useState<InboxItem[]>([]);
   const [errors, setErrors] = useState<InboxKind[]>([]);
   const [loading, setLoading] = useState(true);
   // Drops a slow response that lands after a newer load (or a scope switch).
@@ -137,9 +129,5 @@ export function useLaterItems(scope: string | null, withTriage = false, enabled 
   );
   useLiveUpdates(onMessage, reload);
 
-  // A finished run changed what is open: refetch the items too.
-  const triage = useTriage(scope, reload, withTriage && enabled);
-  const items = useMemo(() => attachSuggestions(rawItems, triage.open), [rawItems, triage.open]);
-
-  return { items, count: items.length, loading, errors, reload, triage };
+  return { items, count: items.length, loading, errors, reload };
 }

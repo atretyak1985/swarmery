@@ -85,13 +85,12 @@ sessions **awaiting a plain-text reply** (**Copy reply** puts it on the clipboar
 it), a **production deploy** that can only be confirmed in the session's terminal, and failed
 runs. These rows block work, and only they count towards the number in the sidebar.
 
-Below them, never mixed in, are two quieter sections. **Can wait** holds advisor
+Below them, never mixed in, is a quieter section. **Can wait** holds advisor
 recommendations, agent-change proposals, alerts and lessons proposed for retirement, each
-with the consequence of every button and the agent's suggestion where it left one. The review
+with the consequence of every button. The review
 of a finished plan lands here too, and so does its browser check: a project with a `liveCheck`
 block in `.claude/project.json` (`start`, `url`, `paths`, `notes`) has every finished plan
-started and used in a browser once, with the screenshots shown beside the verdict. **Closed
-by the agent** lists what a triage run settled in the last seven days, each with an **undo**.
+started and used in a browser once, with the screenshots shown beside the verdict.
 
 The list is on the left, the selected item on the right, and the keyboard does the work:
 `j`/`k` to move, `e` for the main button, `x` for the secondary one, `o` for the details.
@@ -247,10 +246,7 @@ friction you can remove right now. **Agents** holds per-agent scorecards — run
 rate, error rate, cost, p95 — each compared against the previous window, so you see
 direction, not just a level. **Friction** is the diagnostic half: which tools got denied
 most (each one click from an auto-approve rule), the top error groups, and how long
-approvals kept agents waiting. On Friction, **run triage** starts a run over the recurring
-error groups and the agents that fail in most runs — nothing from Needs you; a group judged
-noise is muted for 30 days, a fixable one gets a recommendation with a fix task to accept in
-Needs you. **Estimates** sets estimated against actual hours per task,
+approvals kept agents waiting. **Estimates** sets estimated against actual hours per task,
 next to the lessons your workspace retrospectives recorded.
 
 **Advisor** is where a deterministic rule engine raises evidenced recommendations — every
@@ -278,13 +274,12 @@ exports to CSV.
   <br><sub><i>The metric switch decides the pivot; the legend is the include/exclude control.</i></sub>
 </div>
 
-### Learning — Lessons · The classifier · Forecast honesty · Proof
+### Learning — Lessons · Proof · Forecast honesty
 
 What the system has learned, and whether it deserves trust. **Lessons** are drawn from runs
 that landed far from their forecast; none becomes active without your accept, each active
 one carries its measured effect, and ineffective, stale or unused ones are proposed for
-retirement. **The classifier** is the optional local model that labels runs and sessions —
-off, watching, or acting — with how often its answers match yours. **Forecast honesty**
+retirement. **Forecast honesty**
 shows how well up-front forecasts match outcomes, next to the routing report. **Proof** is
 the feed of your decisions and their measured effect.
 

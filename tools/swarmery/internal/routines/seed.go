@@ -27,7 +27,6 @@ type SeedFile struct {
 // a shipped routine cannot drift out of the validated set unnoticed.
 var ShippedSeedFiles = []string{
 	"github-inbox.json",  // every 2h: GitHub issues/PR comments into triage cards
-	"inbox-triage.json",  // nightly: label the classifier queue
 	"memory-review.json", // Friday: memory lint + consolidation dry-run
 	"model-upgrade.json", // monthly: changelog, prompt audit, model eval
 	"skill-audit.json",   // Monday: skill audit report (haiku) into the workspace retro/ dir

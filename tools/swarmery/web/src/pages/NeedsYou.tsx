@@ -41,16 +41,14 @@
 // (D-4), so a stray key never allows or answers anything; `x` runs the card's
 // secondary button where it carries the key; `o`/→ go into the pane, ← back.
 //
-// Below the blocking groups, never interleaved with them, two lower sections
-// (pages/canwait/useLaterItems with triage): "Can wait" — advisor findings, agent
+// Below the blocking groups, never interleaved with them, a lower section
+// (pages/canwait/useLaterItems): "Can wait" — advisor findings, agent
 // changes, alerts, plan reviews and lesson retirements, decided in their own
-// detail (canwait/InboxDetail) with the agent's suggestion where it left one — and
-// "Closed by the agent", the verdicts it applied in the last 7 days, each with
-// an undo (HandledDetail). Nothing there counts towards the blocked number or
+// detail (canwait/InboxDetail). Nothing there counts towards the blocked number or
 // the sidebar badge. j/k run on from the blocking rows into these; `e` focuses
 // a lower card's main button the same way and `x` does nothing there (D-8).
 // Answering a blocker opens the next blocker while one is left, the first row
-// that can wait once none is. `?section=later|handled`, `?kind=<old Inbox tab>`
+// that can wait once none is. `?section=later`, `?kind=<old Inbox tab>`
 // and `?item=<row key>` (a Today feed row) open a lower row when the URL names
 // nothing that blocks; the retired Inbox's URLs redirect onto them.
 
@@ -84,7 +82,6 @@ import {
 } from '../api';
 import { answerPhaseDecision } from '../api/guard';
 import { closePhase } from '../api/phaseState';
-import { TriageConflictError, undoTriageVerdict, type TriageVerdict } from '../api/triage';
 import type {
   CleanupProofKind,
   Epic,
@@ -116,7 +113,6 @@ import { ListPane } from '../components/place/ListPane';
 import { ListEmpty } from '../components/place/ListTabs';
 import { ListRow } from '../components/place/ListRow';
 import { PlaceLayout } from '../components/place/PlaceLayout';
-import { StateGlyph } from '../components/place/StateGlyph';
 import { QuestionBlock } from '../components/QuestionForm';
 import { ErrorBox, Loading } from '../components/ui';
 import {
@@ -160,7 +156,6 @@ import { compactSpan } from '../lib/sessionsView';
 import { isTypingTarget, stepKey } from '../lib/useGlobalKeys';
 import { useNeedsYou } from '../lib/useNeedsYou';
 import { gateTier } from './detail/SessionGate';
-import { HandledDetail, verdictWording } from './canwait/HandledDetail';
 import { InboxDetail } from './canwait/InboxDetail';
 import {
   expiresInLabel,
@@ -168,7 +163,6 @@ import {
   groupByKind,
   INBOX_TABS,
   KIND_META,
-  valueWording,
   type InboxItem,
 } from './canwait/laterModel';
 import { FLEET_WIDE_KINDS, useLaterItems } from './canwait/useLaterItems';
@@ -201,10 +195,8 @@ const INLINE = 'font-mono text-[10.5px] text-ink-faint transition-colors hover:t
 /** Row keys of the lower sections. A blocking row's key starts with its kind
  * (lib/needsYou itemKey), never with one of these. */
 const LATER = 'later:';
-const HANDLED = 'handled:';
 const laterKey = (item: InboxItem): string => `${LATER}${item.key}`;
-const handledKey = (v: TriageVerdict): string => `${HANDLED}${String(v.id)}`;
-/** A lower row's detail brings its own padding (InboxDetail, HandledDetail). */
+/** A lower row's detail brings its own padding (InboxDetail). */
 const LOWER_DETAIL = 'flex min-h-full flex-col outline-none [&>*:last-child]:flex-1';
 
 async function copyText(text: string): Promise<boolean> {
@@ -1457,7 +1449,7 @@ export function NeedsYou(): JSX.Element {
   // Called before useNeedsYou, so the blocking queue's live subscription stays
   // the later one of the two on the shared stream.
   const [lowerOn, setLowerOn] = useState(false);
-  const canWait = useLaterItems(scope, true, lowerOn);
+  const canWait = useLaterItems(scope, lowerOn);
   const { items, loading, error, reload, dismiss } = useNeedsYou(scope);
   useEffect(() => {
     if (!loading) setLowerOn(true);
@@ -1486,7 +1478,6 @@ export function NeedsYou(): JSX.Element {
       .catch(() => undefined); // impactLine falls back to "stopped", no count
   }, []);
   const [laterOpen, setLaterOpen] = useState(false);
-  const [handledOpen, setHandledOpen] = useState(false);
   // «відкласти на 1 год»: a tick bumped on every snooze so the snoozed set is
   // re-read right away; `nowMs` alone would only re-read it on the next tick,
   // which prunes an expired one but would not hide one just snoozed.
@@ -1522,9 +1513,7 @@ export function NeedsYou(): JSX.Element {
       });
   };
 
-  // A decision in a lower section: the row's own calls, then both lists and
-  // the agent's lists again. A verdict that changed under its suggestion
-  // (TriageConflictError) reloads them as well, to show what is there now.
+  // A decision in the lower section: the row's own calls, then both lists.
   const runLower = (action: () => Promise<unknown>): void => {
     if (busy) return;
     setBusy(true);
@@ -1533,14 +1522,9 @@ export function NeedsYou(): JSX.Element {
       .then(() => {
         void reload();
         canWait.reload();
-        canWait.triage.reload();
       })
       .catch((e: unknown) => {
         setActionError(e instanceof Error ? e.message : String(e));
-        if (e instanceof TriageConflictError) {
-          canWait.reload();
-          canWait.triage.reload();
-        }
       })
       .finally(() => setBusy(false));
   };
@@ -1553,8 +1537,7 @@ export function NeedsYou(): JSX.Element {
   // The rows the pane can open, in the list's order.
   const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const blockingKeys = ordered.map(itemKey);
-  // What can wait, in kind order (a paused account leads), and what
-  // the agent closed, newest first.
+  // What can wait, in kind order (a paused account leads).
   const later = useMemo(
     () => groupByKind(filterLaterItems(canWait.items, query)).flatMap((g) => g.items),
     [canWait.items, query],
@@ -1569,12 +1552,6 @@ export function NeedsYou(): JSX.Element {
       it.kind === 'advisor' && mergedRuleSet.has(it.raw.rule) ? `${LATER}advisor-merged:${it.raw.rule}` : laterKey(it),
     [mergedRuleSet],
   );
-  const handled = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return canWait.triage.handled
-      .filter((v) => q === '' || v.title.toLowerCase().includes(q))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [canWait.triage.handled, query]);
   // One entry per rendered row: several folded findings share the merged row's
   // key, so j/k steps over it once (R1-2), at the position of the first of them.
   const laterKeys = useMemo(() => {
@@ -1588,10 +1565,8 @@ export function NeedsYou(): JSX.Element {
     }
     return keys;
   }, [later, laterSelectableKey]);
-  const handledKeys = handled.map(handledKey);
-  const waitingKeys = [...blockingKeys, ...laterKeys];
-  // j/k: the blocking rows, then what can wait, then what the agent closed (D-8).
-  const orderedKeys = [...waitingKeys, ...handledKeys];
+  // j/k: the blocking rows, then what can wait (D-8).
+  const orderedKeys = [...blockingKeys, ...laterKeys];
   // `?tab=approvals` (`/approvals`, the retired Inbox's tab) lands here on a
   // permission, where the always-allow control is; a session's gate names its
   // own with `&request=`. A request that has since been answered falls back to
@@ -1607,23 +1582,21 @@ export function NeedsYou(): JSX.Element {
         ordered.find((i) => i.kind === 'approval'))
       : undefined);
   // A lower row, when the URL names nothing that blocks: `?item=` names the row
-  // itself (a Today feed row), `?kind=<old Inbox tab>` (`handled` included) a
-  // kind, `?section=later|handled` a section; the first such row opens.
+  // itself (a Today feed row), `?kind=<old Inbox tab>` a
+  // kind, `?section=later` the section; the first such row opens.
   const itemRow = wantedItem === null ? undefined : later.find((i) => i.key === wantedItem);
   const kindTab = INBOX_TABS.find((tabDef) => tabDef.id === params.get('kind'));
   const kindRow = kindTab?.kind === undefined ? undefined : later.find((i) => i.kind === kindTab.kind);
-  const section = kindTab?.id === 'handled' ? 'handled' : params.get('section');
   const wantedLower =
     (itemRow === undefined ? undefined : laterSelectableKey(itemRow)) ??
     (kindRow === undefined ? undefined : laterSelectableKey(kindRow)) ??
-    (section === 'handled' ? handledKeys[0] : section === 'later' ? laterKeys[0] : undefined);
+    (params.get('section') === 'later' ? laterKeys[0] : undefined);
   // The picked row is gone: the row that moved into its place, inside the same
   // section. A blocker answered opens the next blocker while one is left, the
   // first row that can wait once none is.
   const neighbour = ((): string | undefined => {
     if (selectedKey === null) return undefined;
     if (selectedKey.startsWith(LATER)) return laterKeys[Math.min(selectedAt, laterKeys.length - 1)];
-    if (selectedKey.startsWith(HANDLED)) return handledKeys[Math.min(selectedAt, handledKeys.length - 1)];
     const blocker = ordered[Math.min(selectedAt, ordered.length - 1)];
     return blocker === undefined ? laterKeys[0] : itemKey(blocker);
   })();
@@ -1632,7 +1605,7 @@ export function NeedsYou(): JSX.Element {
     (wanted === undefined ? undefined : itemKey(wanted)) ??
     wantedLower ??
     neighbour ??
-    waitingKeys[0] ??
+    orderedKeys[0] ??
     null;
   const selected = ordered.find((i) => itemKey(i) === currentKey);
   const laterSelected = later.find((i) => laterKey(i) === currentKey);
@@ -1642,13 +1615,12 @@ export function NeedsYou(): JSX.Element {
   const mergedSelected = mergedLater.find(
     (row): row is MergedRepeat => isMergedRepeat(row) && `${LATER}${row.key}` === currentKey,
   );
-  const handledSelected = handled.find((v) => handledKey(v) === currentKey);
-  const lowerSelected = laterSelected !== undefined || mergedSelected !== undefined || handledSelected !== undefined;
+  const lowerSelected = laterSelected !== undefined || mergedSelected !== undefined;
 
   const select = (key: string | undefined): void => {
     if (key === undefined) return;
     setSelectedKey(key);
-    const sectionKeys = key.startsWith(LATER) ? laterKeys : key.startsWith(HANDLED) ? handledKeys : blockingKeys;
+    const sectionKeys = key.startsWith(LATER) ? laterKeys : blockingKeys;
     setSelectedAt(Math.max(0, sectionKeys.indexOf(key)));
     setActionError(null);
   };
@@ -1662,8 +1634,7 @@ export function NeedsYou(): JSX.Element {
   // A disabled main button (nothing ticked yet) hands focus to the first live one.
   const focusPrimary = (): void => {
     if (lowerSelected) {
-      // A lower card marks its main button `data-primary` (InboxDetail); a closed
-      // row's card has one button, its undo. An alert that only reports has none.
+      // A lower card marks its main button `data-primary` (InboxDetail). An alert that only reports has none.
       const pane = detailRef.current;
       const lower =
         pane?.querySelector<HTMLElement>('[data-primary]:not(:disabled)') ??
@@ -1718,13 +1689,6 @@ export function NeedsYou(): JSX.Element {
       ...(scope !== null && FLEET_WIDE_KINDS.has(item.kind) ? [t`fleet-wide`] : []),
     ].join(' · ');
   };
-  /** The agent's open suggestion as the row's tag. */
-  const agentTag = (item: InboxItem): string | undefined => {
-    if (item.suggestion === undefined) return undefined;
-    const value = valueWording(item.suggestion.value);
-    return t`agent: ${value}`;
-  };
-
   const context = (item: NeedsYouItem): CardContext => {
     const project = findProject(projects, item.projectSlug);
     const label = projectLabel(project?.name ?? null, item.projectSlug);
@@ -1787,9 +1751,9 @@ export function NeedsYou(): JSX.Element {
           {...(secondaryHint === undefined ? {} : { secondaryHint })}
           extraHints={[t`o → open`, t`← list`]}
           hints={[t`j/k select · 1–3 option · ⏎ answer`]}
-          // With closed rows or a failed source still to show, the note goes in
+          // With a failed source still to show, the note goes in
           // the list instead of replacing it.
-          {...(nothingWaits && handled.length === 0 && lowerErrors.length === 0 ? { empty: emptyNote } : {})}
+          {...(nothingWaits && lowerErrors.length === 0 ? { empty: emptyNote } : {})}
         >
           {loading && error === null && <Loading label={t`needs you…`} />}
           <div ref={listRef}>
@@ -1925,35 +1889,8 @@ export function NeedsYou(): JSX.Element {
                       <ListRow
                         kicker={KIND_META[item.kind].label}
                         title={item.title}
-                        tag={agentTag(item)}
                         summary={laterSummary(item)}
                         age={compactSpan(nowMs - Date.parse(item.ageIso))}
-                        selected={key === currentKey}
-                        onSelect={() => select(key)}
-                      />
-                    </div>
-                  );
-                })}
-              </ListGroup>
-            )}
-            {handled.length > 0 && (
-              <ListGroup
-                label={t`Closed by the agent`}
-                note={t`can be undone`}
-                count={handled.length}
-                open={handledOpen || (currentKey?.startsWith(HANDLED) ?? false)}
-                onToggle={() => setHandledOpen((v) => !v)}
-              >
-                {handled.map((v) => {
-                  const key = handledKey(v);
-                  const wording = verdictWording(v);
-                  return (
-                    <div key={key} data-testid="needs-you-handled-row" data-kind={v.kind}>
-                      <ListRow
-                        glyph={<StateGlyph state="done" size={11} />}
-                        title={v.title}
-                        summary={v.reason === '' ? wording : `${wording} · ${v.reason}`}
-                        age={compactSpan(nowMs - Date.parse(v.createdAt))}
                         selected={key === currentKey}
                         onSelect={() => select(key)}
                       />
@@ -1972,7 +1909,7 @@ export function NeedsYou(): JSX.Element {
           data-testid="needs-you-detail"
           data-kind={
             laterSelected?.kind ??
-            (mergedSelected !== undefined ? 'advisor-merged' : handledSelected === undefined ? selected?.kind : 'handled')
+            (mergedSelected !== undefined ? 'advisor-merged' : selected?.kind)
           }
           className={
             lowerSelected
@@ -2018,15 +1955,6 @@ export function NeedsYou(): JSX.Element {
                 ))}
               </div>
             </div>
-          ) : handledSelected !== undefined ? (
-            <HandledDetail
-              key={currentKey}
-              verdict={handledSelected}
-              busy={busy}
-              error={actionError}
-              onUndo={() => runLower(() => undoTriageVerdict(handledSelected.id))}
-              now={nowMs}
-            />
           ) : selected !== undefined ? (
             <Decision
               key={currentKey}

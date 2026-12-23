@@ -646,7 +646,7 @@ func (h *Handler) buildRetroFriction(dr dateRange, pf string, pargs []any, proje
 	for _, g := range groups {
 		keys = append(keys, g.Key)
 	}
-	states, err := h.frictionTriageStates(keys, time.Now())
+	states, err := h.frictionTriageStates(keys)
 	if err != nil {
 		return frictionDTO{}, err
 	}

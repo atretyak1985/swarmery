@@ -20,8 +20,6 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../api';
 import * as phaseReportApi from '../../api/phasereport';
-import * as triageApi from '../../api/triage';
-import type { TriageRun } from '../../api/triage';
 import { addDays, isoDay } from '../../lib/format';
 import { Health } from './Health';
 
@@ -42,23 +40,12 @@ vi.mock('../../api', async (importOriginal) => {
     fetchRecommendations: vi.fn(),
     fetchProposals: vi.fn(),
     fetchHealth: vi.fn(),
-    unmuteFrictionGroup: vi.fn(),
   };
 });
 
 vi.mock('../../api/phasereport', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/phasereport')>();
   return { ...real, fetchPhaseRunsReport: vi.fn() };
-});
-
-vi.mock('../../api/triage', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../api/triage')>();
-  return {
-    ...real,
-    fetchActiveTriageRun: vi.fn(),
-    fetchTriageRun: vi.fn(),
-    startTriageRun: vi.fn(),
-  };
 });
 
 const agentsResp = {
@@ -158,8 +145,6 @@ beforeEach(() => {
   } as never);
   // The daemon is unreachable unless a test says otherwise: no auto mode row.
   vi.mocked(api.fetchHealth).mockRejectedValue(new Error('offline in test'));
-  // No triage run is in flight unless a test says otherwise.
-  vi.mocked(triageApi.fetchActiveTriageRun).mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -360,11 +345,6 @@ describe('friction triage', () => {
   const triagedResp = {
     ...frictionResp,
     error_groups: [
-      group('m', 'muted failure', 9, {
-        state: 'muted',
-        reason: 'flaky upstream, nothing to fix',
-        mutedUntil: '2026-08-10T00:00:00Z',
-      }),
       group('t', 'tracked failure', 8, { state: 'tracked', recommendationId: 5 }),
       group('f', 'fix proposed failure', 7, { state: 'fix_proposed', recommendationId: 6 }),
       group('u', 'plain untriaged failure', 4),
@@ -374,7 +354,6 @@ describe('friction triage', () => {
 
   beforeEach(() => {
     vi.mocked(api.fetchRetroFriction).mockResolvedValue(triagedResp as never);
-    vi.mocked(api.unmuteFrictionGroup).mockResolvedValue(undefined);
   });
 
   function rowOrder(): string[] {
@@ -387,28 +366,17 @@ describe('friction triage', () => {
 
   it('renders each state as a chip and lists untriaged groups first', async () => {
     renderAt('/health?tab=friction');
-    expect(await screen.findByText(/noise · until/)).toBeTruthy();
-    expect(screen.getByText('tracked')).toBeTruthy();
+    expect(await screen.findByText('tracked')).toBeTruthy();
     expect(screen.getByText('fix proposed')).toBeTruthy();
     const order = rowOrder();
-    expect(order).toHaveLength(5);
+    expect(order).toHaveLength(4);
     expect(order[0]).toContain('plain untriaged failure');
     expect(order[1]).toContain('explicit untriaged failure');
     expect(order[2]).toContain('fix proposed failure');
     expect(order[3]).toContain('tracked failure');
-    expect(order[4]).toContain('muted failure');
     // Both untriaged rows, with and without a triage block, carry no chip.
-    expect(order[0]).not.toMatch(/tracked|fix proposed|noise/);
-    expect(order[1]).not.toMatch(/tracked|fix proposed|noise/);
-  });
-
-  it('shows the reason of a muted group once its row is expanded', async () => {
-    renderAt('/health?tab=friction');
-    const row = (await screen.findByText(/noise · until/)).closest('button') as HTMLElement;
-    expect(screen.queryByText(/flaky upstream/)).toBeNull();
-    fireEvent.click(row);
-    expect(screen.getByText(/flaky upstream, nothing to fix/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'not noise: muted failure' })).toBeTruthy();
+    expect(order[0]).not.toMatch(/tracked|fix proposed/);
+    expect(order[1]).not.toMatch(/tracked|fix proposed/);
   });
 
   it('links tracked groups to the scoped Needs you advisor findings [SC-7]', async () => {
@@ -429,53 +397,6 @@ describe('friction triage', () => {
     );
   });
 
-  it('unmutes with the group key; the panel and the tab count both show the fresh server state', async () => {
-    renderAt('/health?tab=friction');
-    fireEvent.click((await screen.findByText(/noise · until/)).closest('button') as HTMLElement);
-    // After the unmute the server reports the group as untriaged.
-    vi.mocked(api.fetchRetroFriction).mockResolvedValue({
-      ...triagedResp,
-      error_groups: [group('m', 'muted failure', 9), ...triagedResp.error_groups.slice(1)],
-    } as never);
-    fireEvent.click(screen.getByRole('button', { name: 'not noise: muted failure' }));
-    await waitFor(() => expect(api.unmuteFrictionGroup).toHaveBeenCalledWith('m'));
-    // The panel (Retro's own state) lost the chip …
-    await waitFor(() => expect(screen.queryByText(/noise · until/)).toBeNull());
-    // … and the tab count (Health's own state) gained the group: 1 denial + 3 untriaged.
-    await waitFor(() => expect(groupHeader('Friction').textContent).toMatch(/4/));
-  });
-
-  it('disables every "not noise" button while one unmute is in flight', async () => {
-    let release = (): void => undefined;
-    vi.mocked(api.unmuteFrictionGroup).mockReturnValue(
-      new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-    );
-    vi.mocked(api.fetchRetroFriction).mockResolvedValue({
-      ...frictionResp,
-      error_groups: [
-        group('m', 'muted failure', 9, { state: 'muted' }),
-        group('m2', 'other muted failure', 3, { state: 'muted' }),
-      ],
-    } as never);
-    renderAt('/health?tab=friction');
-    await screen.findAllByText('noise');
-    const row = (example: string): HTMLElement =>
-      screen
-        .getAllByRole('button')
-        .find((b) => b.hasAttribute('aria-expanded') && b.querySelector('[data-chevron]') !== null && (b.textContent ?? '').trim().startsWith(example)) as HTMLElement;
-    fireEvent.click(row('muted failure'));
-    fireEvent.click(screen.getByRole('button', { name: 'not noise: muted failure' }));
-    fireEvent.click(row('other muted failure'));
-    const other = screen.getByRole('button', { name: 'not noise: other muted failure' }) as HTMLButtonElement;
-    expect(other.disabled).toBe(true);
-    fireEvent.click(other);
-    expect(api.unmuteFrictionGroup).toHaveBeenCalledTimes(1);
-    release();
-    await waitFor(() => expect(other.disabled).toBe(false));
-  });
-
   it('treats a state this client does not know as untriaged: no chip, listed first, counted', async () => {
     vi.mocked(api.fetchRetroFriction).mockResolvedValue({
       ...frictionResp,
@@ -489,146 +410,16 @@ describe('friction triage', () => {
     expect(screen.queryByText('fix proposed')).toBeNull();
     const order = rowOrder();
     expect(order[0]).toContain('snoozed failure');
-    expect(order[0]).not.toMatch(/tracked|fix proposed|noise/);
+    expect(order[0]).not.toMatch(/tracked|fix proposed/);
     // 1 uncovered denial + the group whose state is unknown.
     await waitFor(() => expect(groupHeader('Friction').textContent).toMatch(/2/));
   });
 
-  it('shows an alert and does not refetch when the unmute fails', async () => {
-    vi.mocked(api.unmuteFrictionGroup).mockRejectedValue(new Error('no active mute'));
-    renderAt('/health?tab=friction');
-    fireEvent.click((await screen.findByText(/noise · until/)).closest('button') as HTMLElement);
-    const before = vi.mocked(api.fetchRetroFriction).mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'not noise: muted failure' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('no active mute');
-    expect(vi.mocked(api.fetchRetroFriction).mock.calls.length).toBe(before);
-  });
-
-  it('does not offer a muted top group on the overview', async () => {
-    renderAt('/health?item=removable');
-    expect(await screen.findByText(/Same error 4 times in this window/)).toBeTruthy();
-    expect(screen.queryByText(/Same error 9 times in this window/)).toBeNull();
-  });
-
   it('counts only untriaged groups and uncovered denials on the Friction tab', async () => {
     renderAt('/health');
-    // 1 uncovered denial + 2 untriaged groups; muted, tracked and fix_proposed are out.
+    // 1 uncovered denial + 2 untriaged groups; tracked and fix_proposed are out.
     await waitFor(() => expect(groupHeader('Friction').textContent).toMatch(/3/));
     expect(groupHeader('Friction').textContent).not.toMatch(/[4-9]/);
   });
 });
 
-describe('friction triage trigger', () => {
-  const now = new Date().toISOString();
-  function triageRun(over: Partial<TriageRun> = {}): TriageRun {
-    return {
-      id: 7,
-      trigger: 'operator',
-      scopeProjectId: null,
-      kinds: ['friction', 'agent'],
-      status: 'running',
-      total: 3,
-      done: 1,
-      applied: 0,
-      suggested: 0,
-      skipped: 0,
-      failed: 0,
-      rejected: 0,
-      costUsd: 0,
-      sessionUuids: [],
-      error: '',
-      startedAt: now,
-      finishedAt: null,
-      ...over,
-    };
-  }
-
-  /** The strip has counted the fixture's one untriaged group and Health holds its one agent row. */
-  async function ready(): Promise<void> {
-    expect(await screen.findByText('1 untriaged group · agents are checked by rule')).toBeTruthy();
-    await waitFor(() => expect(groupHeader('Agents').textContent).toMatch(/1/));
-  }
-
-  it('starts a friction + agent run capped at untriaged groups + agent rows, fleet-wide', async () => {
-    vi.mocked(triageApi.startTriageRun).mockResolvedValue({ id: 7 });
-    vi.mocked(triageApi.fetchActiveTriageRun).mockResolvedValueOnce(null).mockResolvedValue(triageRun());
-    renderAt('/health?tab=friction');
-    await ready();
-    fireEvent.click(screen.getByRole('button', { name: 'run triage' }));
-    // 1 untriaged group + 1 agent row.
-    await waitFor(() =>
-      expect(triageApi.startTriageRun).toHaveBeenCalledWith(null, { kinds: ['friction', 'agent'], cap: 2 }),
-    );
-    // Progress shows while the run is active, and no second run is offered.
-    expect((await screen.findByRole('status')).textContent).toBe('triage running · 1 of 3');
-    expect(screen.queryByRole('button', { name: 'run triage' })).toBeNull();
-  });
-
-  it('starts the run in the project under /p/:slug', async () => {
-    vi.mocked(triageApi.startTriageRun).mockResolvedValue({ id: 7 });
-    vi.mocked(triageApi.fetchActiveTriageRun).mockResolvedValueOnce(null).mockResolvedValue(triageRun());
-    renderAt('/p/shop/health?tab=friction');
-    await ready();
-    fireEvent.click(screen.getByRole('button', { name: 'run triage' }));
-    await waitFor(() =>
-      expect(triageApi.startTriageRun).toHaveBeenCalledWith('shop', { kinds: ['friction', 'agent'], cap: 2 }),
-    );
-  });
-
-  it('refetches friction when the run ends: the result shows and the tab count follows the server', async () => {
-    vi.mocked(triageApi.startTriageRun).mockResolvedValue({ id: 7 });
-    // A fast run: over before the first poll.
-    vi.mocked(triageApi.fetchTriageRun).mockResolvedValue(
-      triageRun({ status: 'ok', done: 2, total: 2, applied: 1, finishedAt: now }),
-    );
-    renderAt('/health?tab=friction');
-    await ready();
-    // 1 uncovered denial + 1 untriaged group.
-    expect(groupHeader('Friction').textContent).toMatch(/2/);
-    const before = vi.mocked(api.fetchRetroFriction).mock.calls.length;
-    // The run muted the group: the server reports it so.
-    vi.mocked(api.fetchRetroFriction).mockResolvedValue({
-      ...frictionResp,
-      error_groups: [{ ...frictionResp.error_groups[0], triage: { state: 'muted', mutedUntil: now } }],
-    } as never);
-    fireEvent.click(screen.getByRole('button', { name: 'run triage' }));
-    expect((await screen.findByText(/agent closed 1/)).textContent).toBe('agent closed 1 · left 0 suggestions');
-    // Health's copy and the embedded Retro panel's copy are both refetched.
-    await waitFor(() => expect(vi.mocked(api.fetchRetroFriction).mock.calls.length).toBe(before + 2));
-    await waitFor(() => expect(groupHeader('Friction').textContent).not.toMatch(/2/));
-    expect(groupHeader('Friction').textContent).toMatch(/1/);
-    expect(await screen.findByText(/noise · until/)).toBeTruthy();
-    expect(screen.getByText('no untriaged groups · agents are checked by rule')).toBeTruthy();
-  });
-
-  it('a 409 follows the active run: its progress shows, nothing else starts, no error', async () => {
-    vi.mocked(triageApi.startTriageRun).mockRejectedValue(new triageApi.TriageBusyError(3));
-    vi.mocked(triageApi.fetchActiveTriageRun)
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue(triageRun({ id: 3, kinds: ['classifier'], done: 4, total: 9 }));
-    renderAt('/health?tab=friction');
-    await ready();
-    fireEvent.click(screen.getByRole('button', { name: 'run triage' }));
-    expect((await screen.findByRole('status')).textContent).toBe('triage running · 4 of 9');
-    expect(triageApi.startTriageRun).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('shows a run already in flight when the tab opens', async () => {
-    vi.mocked(triageApi.fetchActiveTriageRun).mockResolvedValue(triageRun({ done: 2, total: 5 }));
-    renderAt('/health?tab=friction');
-    expect((await screen.findByRole('status')).textContent).toBe('triage running · 2 of 5');
-    expect(screen.queryByRole('button', { name: 'run triage' })).toBeNull();
-  });
-
-  it('is absent on the other tabs and asks nothing about runs there', async () => {
-    renderAt('/health?tab=agents');
-    expect(await screen.findByText(/Agent scorecards/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'run triage' })).toBeNull();
-    cleanup();
-    renderAt('/health?item=removable');
-    expect(await screen.findByText(/Same error 4 times in this window/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'run triage' })).toBeNull();
-    expect(triageApi.fetchActiveTriageRun).not.toHaveBeenCalled();
-  });
-});

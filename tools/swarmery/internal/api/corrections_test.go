@@ -1,13 +1,12 @@
 package api
 
 // memory-engineering phase 3 — the operator correction ledger over HTTP: each
-// of the six operator endpoints writes exactly one operator_corrections row
-// (and the two "nothing actually changed" cases write none), and
+// of the four operator endpoints writes exactly one operator_corrections row
+// (and the "nothing actually changed" case writes none), and
 // GET /api/corrections reads the window back as groups + rows.
 
 import (
 	"database/sql"
-	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -121,48 +120,6 @@ func TestCorrectionLedgerLessons(t *testing.T) {
 	}
 }
 
-// Undoing an applied triage verdict writes one row: before = the verdict's
-// value, after = its prior, the item's project carried over; the 409 repeat
-// writes none.
-func TestCorrectionLedgerTriageUndo(t *testing.T) {
-	srv, svc, _ := serverWithTriage(t)
-	if resp, body := doRoutineReq(t, http.MethodPost, srv+"/api/triage/runs", map[string]any{}); resp.StatusCode != http.StatusAccepted {
-		t.Fatalf("start = %d %s", resp.StatusCode, body)
-	}
-	resp, body := doRoutineReq(t, http.MethodGet, srv+"/api/triage/verdicts", nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("verdicts = %d %s", resp.StatusCode, body)
-	}
-	var out struct {
-		Items []struct {
-			ID    int64  `json:"id"`
-			Value string `json:"value"`
-		} `json:"items"`
-	}
-	decodeInto(t, body, &out)
-	if len(out.Items) != 1 {
-		t.Fatalf("verdicts = %+v", out.Items)
-	}
-	vid := out.Items[0].ID
-	if resp, body := doRoutineReq(t, http.MethodPost, fmt.Sprintf("%s/api/triage/verdicts/%d/undo", srv, vid), nil); resp.StatusCode != http.StatusOK {
-		t.Fatalf("undo = %d %s", resp.StatusCode, body)
-	}
-	rows := ledgerRows(t, svc.DB, corrections.SourceTriageUndo)
-	if len(rows) != 1 {
-		t.Fatalf("triage_undo rows = %d, want 1", len(rows))
-	}
-	if r := rows[0]; r.Ref != fmt.Sprintf("verdict:%d", vid) || r.Before != "noise" || r.After != `{"state":"open"}` ||
-		r.Reason != "undo friction/noise" || r.NormKey != "undo friction noise" || r.ProjectID != nil {
-		t.Errorf("triage_undo row = %+v", r)
-	}
-	if resp, _ := doRoutineReq(t, http.MethodPost, fmt.Sprintf("%s/api/triage/verdicts/%d/undo", srv, vid), nil); resp.StatusCode != http.StatusConflict {
-		t.Fatalf("second undo = %d", resp.StatusCode)
-	}
-	if n := ledgerCount(t, svc.DB); n != 1 {
-		t.Fatalf("rows after the refused undo = %d, want 1", n)
-	}
-}
-
 // Rejecting a staged revision writes one row with the note as the reason and
 // the revision's purpose as `before`; the 409 repeat writes none.
 func TestCorrectionLedgerRevisionReject(t *testing.T) {
@@ -192,39 +149,6 @@ func TestCorrectionLedgerRevisionReject(t *testing.T) {
 	}
 	if n := ledgerCount(t, db); n != 1 {
 		t.Fatalf("rows after the refused reject = %d, want 1", n)
-	}
-}
-
-// Ground truth equal to the agent's answer is a label (no row); a different
-// truth is a correction (one row keyed on question + answer -> truth); an
-// off-option value is refused and writes none.
-func TestCorrectionLedgerTruthDisagree(t *testing.T) {
-	srv, db := testServerWithDB(t)
-	for i, answer := range []string{"refactor", "refactor"} {
-		if _, err := db.Exec(`INSERT INTO decisions (question_id, subject, session_uuid, input_hash, answer, confidence, error, backend, created_at)
-			VALUES ('d2.task_type', 's', 's-c', 'h', ?, 0.8, '', 'local', ?)`, answer, fmt.Sprintf("2026-10-07T10:00:0%dZ", i)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if r := decisionReq(t, http.MethodPost, srv.URL+"/api/decisions/1/ground-truth", `{"value":"refactor"}`); r.StatusCode != http.StatusNoContent {
-		t.Fatalf("agreeing truth = %d, want 204", r.StatusCode)
-	}
-	if r := decisionReq(t, http.MethodPost, srv.URL+"/api/decisions/2/ground-truth", `{"value":"a-typo"}`); r.StatusCode != 400 {
-		t.Fatalf("off-option truth = %d, want 400", r.StatusCode)
-	}
-	if n := ledgerCount(t, db); n != 0 {
-		t.Fatalf("rows after an agreeing + a refused truth = %d, want 0", n)
-	}
-	if r := decisionReq(t, http.MethodPost, srv.URL+"/api/decisions/2/ground-truth", `{"value":"bugfix"}`); r.StatusCode != http.StatusNoContent {
-		t.Fatalf("disagreeing truth = %d, want 204", r.StatusCode)
-	}
-	rows := ledgerRows(t, db, corrections.SourceTruthDisagree)
-	if len(rows) != 1 {
-		t.Fatalf("truth_disagree rows = %d, want 1", len(rows))
-	}
-	if r := rows[0]; r.Ref != "decision:2" || r.Before != "refactor" || r.After != "bugfix" ||
-		r.Reason != "d2.task_type: refactor -> bugfix" || r.NormKey != "d2 task type refactor bugfix" {
-		t.Errorf("truth_disagree row = %+v", r)
 	}
 }
 

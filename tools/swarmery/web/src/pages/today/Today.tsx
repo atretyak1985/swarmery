@@ -9,7 +9,7 @@
 // and a static import here would pull it into the fleet's initial bundle.
 //
 // Data is existing fetchers only (Canvas v3 D3 — no new endpoint): epics,
-// sessions, decisions, recommendations, the needs-you queue and what can wait
+// sessions, recommendations, the needs-you queue and what can wait
 // below it (useLaterItems).
 
 import { plural } from '@lingui/core/macro';
@@ -17,7 +17,6 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { fetchEpics, fetchProjectRecommendations, fetchRecommendations, fetchSessions } from '../../api';
-import { fetchDecisions } from '../../api/decisions';
 import type { Epic, Recommendation, Session, WSMessage } from '../../api/types';
 import { DetailHeader } from '../../components/place/DetailHeader';
 import { PlaceLayout } from '../../components/place/PlaceLayout';
@@ -79,7 +78,6 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
   const [epics, setEpics] = useState<Epic[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(true);
-  const [classifier, setClassifier] = useState({ calls: 0, checked: 0 });
   const [recs, setRecs] = useState<Recommendation[]>([]);
   const [deckOpen, setDeckOpen] = useState(true);
 
@@ -121,15 +119,6 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
 
   useEffect(() => {
     let live = true;
-    fetchDecisions()
-      .then((d) => {
-        if (!live) return;
-        setClassifier({
-          calls: d.questions.reduce((n, q) => n + q.calls, 0),
-          checked: d.questions.reduce((n, q) => n + q.withTruth, 0),
-        });
-      })
-      .catch(() => undefined);
     const status = 'verified,accepted,adopted';
     (slug === null ? fetchRecommendations(status) : fetchProjectRecommendations(slug, status))
       .then((r) => {
@@ -159,8 +148,6 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
         stoppedPhases: counts.stoppedPhases,
         scoredRuns: counts.scoredRuns,
         farOffPlan: counts.farOffPlan,
-        classifierCalls: classifier.calls,
-        classifierChecked: classifier.checked,
         // Lesson candidates are decided on Learning: the Learn stage counts what
         // waits in Needs you's lower section (D-7).
         advisorFindings: countKind(later.items, 'advisor'),
@@ -171,7 +158,7 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
       slug,
       loadLastProject(),
     );
-  }, [epics, now, running.length, sessions, gates, needs.items, later.items, classifier, recs, slug]);
+  }, [epics, now, running.length, sessions, gates, needs.items, later.items, recs, slug]);
 
   const links = useMemo(() => feedLinks(slug, sessionHref), [slug, sessionHref]);
   const feed = useMemo(

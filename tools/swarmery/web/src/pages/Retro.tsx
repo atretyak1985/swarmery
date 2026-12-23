@@ -48,7 +48,6 @@ import {
   patchRecommendation,
   retryProposal,
   runAdvise,
-  unmuteFrictionGroup,
 } from '../api';
 import {
   addDays,
@@ -1653,23 +1652,13 @@ function DeniedToolsPanel({ data }: { data: RetroFrictionResp }): JSX.Element {
   );
 }
 
-/** Row order of the error panel: what still needs a decision first, noise last. */
-const TRIAGE_ORDER: readonly FrictionTriageState[] = ['untriaged', 'fix_proposed', 'tracked', 'muted'];
-
-/** "noise · until Mon, Aug 10" — the viewer's local day of the instant the mute ends. */
-function mutedLabel(mutedUntil: string | undefined): string {
-  const until = mutedUntil === undefined ? null : new Date(mutedUntil);
-  if (until === null || Number.isNaN(until.getTime())) return i18n._(msg`noise`);
-  const day = fmtDayShort(isoDay(until));
-  return i18n._(msg`noise · until ${day}`);
-}
+/** Row order of the error panel: what still needs a decision first. */
+const TRIAGE_ORDER: readonly FrictionTriageState[] = ['untriaged', 'fix_proposed', 'tracked'];
 
 function TriageChip({ group }: { group: RetroErrorGroup }): JSX.Element | null {
   switch (triageStateOf(group)) {
     case 'untriaged':
       return null;
-    case 'muted':
-      return <span className="shrink-0 text-ink-faint">{mutedLabel(group.triage?.mutedUntil)}</span>;
     case 'tracked':
       return (
         <span className="shrink-0 text-blue">
@@ -1688,16 +1677,11 @@ function TriageChip({ group }: { group: RetroErrorGroup }): JSX.Element | null {
 function ErrorGroupsPanel({
   groups,
   laterHref,
-  onChanged,
 }: {
   groups: RetroErrorGroup[];
   laterHref: string;
-  onChanged: () => void;
 }): JSX.Element {
   const [open, setOpen] = useState<string | null>(null);
-  const [unmuting, setUnmuting] = useState<string | null>(null);
-  const [unmuteError, setUnmuteError] = useState<string | null>(null);
-  const { t } = useLingui();
   const sorted = useMemo(
     () =>
       [...groups].sort(
@@ -1707,16 +1691,6 @@ function ErrorGroupsPanel({
       ),
     [groups],
   );
-  // One unmute at a time: every "not noise" button is disabled while one is in flight.
-  const unmute = (key: string): void => {
-    if (unmuting !== null) return;
-    setUnmuting(key);
-    setUnmuteError(null);
-    unmuteFrictionGroup(key)
-      .then(onChanged)
-      .catch((e: unknown) => setUnmuteError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setUnmuting(null));
-  };
   if (groups.length === 0) {
     return (
       <Empty>
@@ -1726,35 +1700,16 @@ function ErrorGroupsPanel({
   }
   return (
     <div className="flex flex-col gap-2">
-      {unmuteError !== null && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-lg border border-red/40 bg-red/10 px-3 py-1.5 font-mono text-[11px] text-red"
-        >
-          <span className="min-w-0 flex-1">{unmuteError}</span>
-          <button
-            type="button"
-            onClick={() => setUnmuteError(null)}
-            aria-label={t`dismiss`}
-            className="text-red/70 transition-colors hover:text-red"
-          >
-            ×
-          </button>
-        </div>
-      )}
       {sorted.map((g) => {
         const state = triageStateOf(g);
-        const example = g.example;
         const groupKey = g.key;
-        const reason = g.triage?.reason;
         return (
           <div key={g.key}>
-            {/* Only the collapsed line of a muted group is dimmed: its reason and its button stay readable. */}
             <button
               type="button"
               onClick={() => setOpen((o) => (o === g.key ? null : g.key))}
               aria-expanded={open === g.key}
-              className={`flex w-full items-baseline gap-2 text-left font-mono text-[11.5px] ${state === 'muted' ? 'opacity-60' : ''}`}
+              className="flex w-full items-baseline gap-2 text-left font-mono text-[11.5px]"
             >
               <span className="min-w-0 flex-1 truncate text-ink-3">
                 <Chevron open={open === g.key} />{' '}
@@ -1778,24 +1733,6 @@ function ErrorGroupsPanel({
                         {u.slice(0, 8)}
                       </span>
                     ))}
-                  </div>
-                )}
-                {state === 'muted' && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {reason !== undefined && (
-                      <span className="text-ink-2">
-                        <Trans>reason: {reason}</Trans>
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => unmute(g.key)}
-                      disabled={unmuting !== null}
-                      aria-label={t`not noise: ${example}`}
-                      className="rounded border border-line px-2 py-0.5 text-ink-3 transition-colors hover:text-ink disabled:opacity-50"
-                    >
-                      <Trans>not noise</Trans>
-                    </button>
                   </div>
                 )}
                 {(state === 'tracked' || state === 'fix_proposed') && (
@@ -1830,17 +1767,11 @@ export function Retro({
   section,
   range: outerRange,
   laterHref = `${PLACES.find((p) => p.id === 'needs-you')?.href(null) ?? '/needs-you'}?section=later&kind=advisor`,
-  onFrictionChanged,
-  frictionReloadKey = 0,
 }: {
   section?: RetroSection;
   range?: AnalyticsRange;
   /** Scoped Needs you href for tracked groups (its advisor findings); the host page knows the project slug. */
   laterHref?: string;
-  /** Called after a mute is lifted, so the host can refresh what it derives from friction. */
-  onFrictionChanged?: () => void;
-  /** Bumped by the host when friction changed outside this page (a triage run ended): refetch it. */
-  frictionReloadKey?: number;
 } = {}): JSX.Element {
   const { t } = useLingui();
   const today = isoDay();
@@ -1902,14 +1833,6 @@ export function Retro({
       .then(setFriction)
       .catch(() => setFriction(null));
   }, [range]);
-
-  // Only a change of the key refetches; a new range is the page load's job.
-  const seenReloadKey = useRef(frictionReloadKey);
-  useEffect(() => {
-    if (seenReloadKey.current === frictionReloadKey) return;
-    seenReloadKey.current = frictionReloadKey;
-    if (wantFriction) loadFriction();
-  }, [frictionReloadKey, wantFriction, loadFriction]);
 
   const load = useCallback((): void => {
     setError(null);
@@ -2096,10 +2019,6 @@ export function Retro({
                 <ErrorGroupsPanel
                   groups={friction.error_groups}
                   laterHref={laterHref}
-                  onChanged={() => {
-                    loadFriction();
-                    onFrictionChanged?.();
-                  }}
                 />
               </div>
             </section>

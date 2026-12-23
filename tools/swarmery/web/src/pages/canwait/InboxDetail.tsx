@@ -21,16 +21,12 @@ import { patchProposal, patchRecommendation } from '../../api';
 import { AUTO_MODE_NO_VERDICT_RULE, resumeAccount } from '../../api/alerts';
 import { confirmRetirement, keepLesson } from '../../api/lessons';
 import { ackReview } from '../../api/reviews';
-import { acceptTriageVerdict } from '../../api/triage';
 import { DetailHeader } from '../../components/place/DetailHeader';
 import {
   ageLabel,
   expiresInLabel,
   isAccountBreaker,
   KIND_META,
-  suggestionButtonLabel,
-  suggestionConsequence,
-  valueWording,
   type InboxItem,
 } from './laterModel';
 import { ReviewDetail } from './ReviewItem';
@@ -40,19 +36,6 @@ type Action = () => Promise<unknown>;
 /** The one primary decision of an item — bound to the `e` key. Null when the
  * item has no single yes (an alert that only reports). */
 export function primaryAction(item: InboxItem): Action | null {
-  return suggestionAction(item) ?? manualPrimaryAction(item);
-}
-
-/** Accepting the agent's open (non-sample) suggestion, when the item has one. */
-function suggestionAction(item: InboxItem): Action | null {
-  const suggested = item.suggestion;
-  if (suggested === undefined || suggested.sample) return null;
-  const id = suggested.verdictIds[0];
-  return id === undefined ? null : () => acceptTriageVerdict(id);
-}
-
-/** The item's own yes — what `e` did before the agent could suggest anything. */
-function manualPrimaryAction(item: InboxItem): Action | null {
   switch (item.kind) {
     case 'approval':
       return null;
@@ -181,29 +164,11 @@ export function InboxDetail({
 }): JSX.Element {
   const { t } = useLingui();
   const meta = KIND_META[item.kind];
-  const primary = manualPrimaryAction(item);
-  const suggestion = item.suggestion;
-  const accept = suggestionAction(item);
-  const hasSuggestion = accept !== null;
-  // With a suggestion, "accept suggestion" owns the primary slot and the `e`
-  // key; the item's own buttons stay as secondaries.
-  const manualPrimary = hasSuggestion ? {} : { 'data-primary': '' };
-  const manualKey = hasSuggestion ? '' : 'e';
-  const primaryClass = hasSuggestion ? SECONDARY : PRIMARY;
+  const primary = primaryAction(item);
   const deny = denyAction(item);
   const act = (a: Action | null) => (): void => {
     if (a !== null) onAct(a);
   };
-  // While a suggestion is open the box describes what `e` does, not the item's ordinary yes/no.
-  const suggestedBox =
-    hasSuggestion && suggestion !== undefined ? suggestionConsequence(suggestion.value) : null;
-  const conseq = (yes: [string, string], no?: [string, string]): JSX.Element =>
-    suggestedBox === null ? (
-      <Consequences yes={yes} {...(no === undefined ? {} : { no })} />
-    ) : (
-      <Consequences yes={[t`if you press e`, suggestedBox]} />
-    );
-
   let title: ReactNode = item.title;
   let body: ReactNode = null;
   let buttons: ReactNode = null;
@@ -218,20 +183,20 @@ export function InboxDetail({
         <>
           <Body>{r.detail}</Body>
           <Evidence>{`${r.rule} · ${r.target}`}</Evidence>
-          {conseq(
-            [
+          <Consequences
+            yes={[
               t`if you track`,
               t`We snapshot today's number as the baseline, notice when the target changes, and a week later tell you whether it moved.`,
-            ],
-            [t`if you dismiss`, t`The recommendation is closed. It reopens on its own if the rule keeps firing.`],
-          )}
+            ]}
+            no={[t`if you dismiss`, t`The recommendation is closed. It reopens on its own if the rule keeps firing.`]}
+          />
         </>
       );
       buttons = (
         <>
-          <button type="button" {...manualPrimary} className={primaryClass} disabled={busy} onClick={act(primary)}>
+          <button type="button" data-primary="" className={PRIMARY} disabled={busy} onClick={act(primary)}>
             <Trans>track this</Trans>
-            <KeyHint k={manualKey} />
+            <KeyHint k="e" />
           </button>
           <button type="button" className={SECONDARY} disabled={busy} onClick={act(deny)}>
             <Trans>dismiss</Trans>
@@ -257,9 +222,9 @@ export function InboxDetail({
       );
       buttons = (
         <>
-          <button type="button" {...manualPrimary} className={primaryClass} disabled={busy} onClick={act(primary)}>
+          <button type="button" data-primary="" className={PRIMARY} disabled={busy} onClick={act(primary)}>
             <Trans>approve</Trans>
-            <KeyHint k={manualKey} />
+            <KeyHint k="e" />
           </button>
           <button type="button" className={SECONDARY} disabled={busy} onClick={act(deny)}>
             <Trans>reject</Trans>
@@ -276,10 +241,10 @@ export function InboxDetail({
         <>
           <Body>{p.detail}</Body>
           <Code>{p.guidance}</Code>
-          {conseq(
-            [t`if you retire`, t`The lesson stops appearing in briefs. Its history stays.`],
-            [t`if you keep`, t`The proposal closes and this reason is held off for 30 days.`],
-          )}
+          <Consequences
+            yes={[t`if you retire`, t`The lesson stops appearing in briefs. Its history stays.`]}
+            no={[t`if you keep`, t`The proposal closes and this reason is held off for 30 days.`]}
+          />
           {p.autoRetireAt !== null && (
             <div className="mt-2 font-mono text-[10.5px] text-ink-faint">
               <Trans>retires on its own in {retiresIn} if nobody answers</Trans>
@@ -289,9 +254,9 @@ export function InboxDetail({
       );
       buttons = (
         <>
-          <button type="button" {...manualPrimary} className={primaryClass} disabled={busy} onClick={act(primary)}>
+          <button type="button" data-primary="" className={PRIMARY} disabled={busy} onClick={act(primary)}>
             <Trans>retire</Trans>
-            <KeyHint k={manualKey} />
+            <KeyHint k="e" />
           </button>
           <button type="button" className={SECONDARY} disabled={busy} onClick={act(deny)}>
             <Trans>keep</Trans>
@@ -350,9 +315,9 @@ export function InboxDetail({
         </>
       );
       buttons = (
-        <button type="button" {...manualPrimary} className={primaryClass} disabled={busy} onClick={act(primary)}>
+        <button type="button" data-primary="" className={PRIMARY} disabled={busy} onClick={act(primary)}>
           <Trans>probe &amp; resume</Trans>
-          <KeyHint k={manualKey} />
+          <KeyHint k="e" />
         </button>
       );
       break;
@@ -367,9 +332,9 @@ export function InboxDetail({
         </>
       );
       buttons = (
-        <button type="button" {...manualPrimary} className={primaryClass} disabled={busy} onClick={act(primary)}>
+        <button type="button" data-primary="" className={PRIMARY} disabled={busy} onClick={act(primary)}>
           <Trans>ack</Trans>
-          <KeyHint k={manualKey} />
+          <KeyHint k="e" />
         </button>
       );
       break;
@@ -377,7 +342,6 @@ export function InboxDetail({
   }
 
   const expiresIn = item.expiresIso !== undefined ? expiresInLabel(item.expiresIso, now) : '';
-  const suggestedValue = suggestion !== undefined ? valueWording(suggestion.value) : '';
 
   return (
     <article
@@ -405,46 +369,12 @@ export function InboxDetail({
       </DetailHeader>
       {/* The bodies open with their own 10px: 16px under the band. */}
       <div className="pt-1.5">{body}</div>
-      {hasSuggestion && suggestion !== undefined && (
-        <section
-          aria-label={t`agent suggestion`}
-          className="mt-[14px] rounded-[8px] border border-brand/30 bg-brand-bg px-3 py-[10px]"
-        >
-          <div className="text-[12.5px] font-medium text-ink-2">
-            <Trans>agent suggests: {suggestedValue}</Trans>
-          </div>
-          {suggestion.reason !== '' && (
-            <div className="mt-1 text-[12px] leading-[1.5] text-ink-3">{suggestion.reason}</div>
-          )}
-          {suggestion.card !== undefined && (
-            <>
-              <div className="mt-2 font-mono text-[10px] tracking-[0.1em] text-ink-faint uppercase">
-                <Trans>the task</Trans>
-              </div>
-              <Code>
-                {suggestion.card.title}
-                {'\n\n'}
-                {suggestion.card.prompt}
-              </Code>
-              <div className="mt-1.5 text-[11.5px] text-ink-faint">
-                <Trans>Accepting creates a task on the project's board; an agent picks it up.</Trans>
-              </div>
-            </>
-          )}
-        </section>
-      )}
       {error !== null && (
         <div role="alert" className="mt-3 font-mono text-[11px] text-red">
           {error}
         </div>
       )}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-[22px]">
-        {hasSuggestion && (
-          <button type="button" data-primary="" className={PRIMARY} disabled={busy} onClick={act(accept)}>
-            {suggestion === undefined ? t`accept` : suggestionButtonLabel(suggestion.value)}
-            <KeyHint k="e" />
-          </button>
-        )}
         {buttons}
       </div>
     </article>

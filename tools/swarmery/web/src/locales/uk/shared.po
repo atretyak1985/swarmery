@@ -5584,10 +5584,6 @@ msgstr "невідома: цей застосунок застарий, щоб �
 msgid "Unlock"
 msgstr "Розблокувати"
 
-#: src/api.ts
-msgid "unmute failed: {status}"
-msgstr "зняття приглушення не вдалося: {status}"
-
 #: src/workspace/TaskCard.tsx
 msgid "unpause this card"
 msgstr "зняти картку з паузи"

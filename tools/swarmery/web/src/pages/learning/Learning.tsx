@@ -1,10 +1,7 @@
 // Learning (v4, handoff §3, §9): one place replacing /lessons and /decisions, in
-// the frame every place shares. The accordion groups are Lessons · Proof · The
-// classifier, and honesty lives inside The classifier as its own row. `?tab=`
-// keeps naming the old four tabs, so the retired routes still land on a group.
-// Lessons, decisions and calibration take no project, so /p/:slug/learning shows
-// the same fleet data; the Needs you links, the Proof rows and the classifier's label
-// queue follow the scope.
+// the frame every place shares. The accordion groups are Lessons · Proof ·
+// Forecast honesty. Lessons and calibration take no project, so /p/:slug/learning shows
+// the same fleet data; the Needs you links and the Proof rows follow the scope.
 
 import { plural, t as tr } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
@@ -20,11 +17,10 @@ import { LessonDetail, Lessons, lessonStanding } from '../Lessons';
 import { effectVerdictOf } from '../lessons/effectVerdict';
 import { CalibrationPanel } from '../LessonsCalibration';
 import { RecDetail } from '../health/HealthOverview';
-import { Classifier } from './Classifier';
 import { Proof } from './Proof';
 import { proofVerdict, type ProofVerdict } from './proofVerdict';
 
-export const LEARNING_TABS = ['lessons', 'classifier', 'honesty', 'proof'] as const;
+export const LEARNING_TABS = ['lessons', 'proof', 'honesty'] as const;
 export type LearningTab = (typeof LEARNING_TABS)[number];
 
 /** Which recommendations are proof: the ones you took, by how they turned out. */
@@ -91,10 +87,6 @@ function proofItem(rec: Recommendation): PlaceItem {
     right: verdictWord(verdict),
     rightTone: VERDICT_TONE[verdict],
   };
-}
-
-function groupOf(tab: LearningTab): string {
-  return tab === 'honesty' ? 'classifier' : tab;
 }
 
 /** Needs you's section of what can wait, where an accepted finding is decided. */
@@ -193,22 +185,20 @@ export function Learning(): JSX.Element {
       ],
     },
     {
-      key: 'classifier',
-      label: t`Classifier`,
+      key: 'honesty',
+      label: t`Forecast honesty`,
       tone: 'green',
       items: [
-        { key: 'calibration', glyph: '◐', title: t`Calibration`, summary: t`what the model labels · how often you agree` },
         { key: 'honesty', glyph: '≈', title: t`Forecast honesty`, summary: t`how close forecasts land` },
       ],
     },
   ];
 
-  const group = groupOf(tab);
-  const open = groups.find((g) => g.key === group) ?? groups[0];
-  const selected = tab === 'honesty' ? 'honesty' : (open?.items.find((i) => i.key === item)?.key ?? open?.items[0]?.key ?? null);
+  const open = groups.find((g) => g.key === tab) ?? groups[0];
+  const selected = open?.items.find((i) => i.key === item)?.key ?? open?.items[0]?.key ?? null;
 
   const detail = (): JSX.Element => {
-    if (group === 'lessons') {
+    if (tab === 'lessons') {
       const lesson = ordered.find((l) => `lesson:${String(l.id)}` === selected);
       if (lesson !== undefined) {
         return (
@@ -230,7 +220,7 @@ export function Learning(): JSX.Element {
         </PageDetail>
       );
     }
-    if (group === 'proof') {
+    if (tab === 'proof') {
       const rec = proof.find((r) => `proof:${String(r.id)}` === selected);
       if (rec !== undefined) {
         const verdict = proofVerdict(rec);
@@ -239,15 +229,9 @@ export function Learning(): JSX.Element {
       }
       return <Proof laterHref={later} />;
     }
-    return selected === 'honesty' ? (
+    return (
       <PageDetail kind={t`learning · forecast honesty`} title={t`Forecast honesty`}>
         <CalibrationPanel />
-      </PageDetail>
-    ) : (
-      <PageDetail kind={t`learning · classifier`} kindTone="green" title={t`What the local model labels, and how it does.`}>
-        <div className="mt-3">
-          <Classifier scope={projectSlug} />
-        </div>
       </PageDetail>
     );
   };
@@ -259,14 +243,10 @@ export function Learning(): JSX.Element {
       sub={`${lessonsInForce} · ${changesProving}`}
       searchHint={t`filter lessons`}
       groups={groups}
-      openGroup={group}
+      openGroup={tab}
       selected={selected}
       onOpenGroup={(key) => pick(key as LearningTab)}
       onSelect={(key, rowGroup) => {
-        if (rowGroup === 'classifier') {
-          pick(key === 'honesty' ? 'honesty' : 'classifier');
-          return;
-        }
         const first = groups.find((g) => g.key === rowGroup)?.items[0]?.key;
         pick(rowGroup as LearningTab, key === first ? null : key);
       }}

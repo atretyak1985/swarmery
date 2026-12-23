@@ -31,3 +31,24 @@ func TestRetiredServeFlagsAreIgnoredWithOneLine(t *testing.T) {
 		}
 	}
 }
+
+// SC-4: leftover variables of a removed function are named once, without values.
+func TestLogRetiredEnvNamesEachVariableOnce(t *testing.T) {
+	var logged bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	logRetiredEnv([]string{"PATH=/bin", "SWARMERY_PORT=7777"})
+	if logged.Len() != 0 {
+		t.Fatalf("logged without a retired variable: %s", logged.String())
+	}
+	logRetiredEnv([]string{"SWARMERY_TRIAGE_SAMPLE=secret-value", "SWARMERY_PORT=7777", "SWARMERY_TRIAGE_MODEL=m"})
+	got := logged.String()
+	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "SWARMERY_TRIAGE_MODEL, SWARMERY_TRIAGE_SAMPLE belong") {
+		t.Errorf("want one line naming both variables, got:\n%s", got)
+	}
+	if strings.Contains(got, "secret-value") || strings.Contains(got, "SWARMERY_PORT") {
+		t.Errorf("log carries a value or a live variable:\n%s", got)
+	}
+}

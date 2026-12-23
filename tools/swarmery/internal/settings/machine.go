@@ -310,14 +310,6 @@ var machine = []Spec{
 	{Env: "SWARMERY_TRAJJUDGE_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "low", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to trajectory-judge runs; off omits the flag."},
 	// read once at startup: cmd/swarmery/main.go:1926 (cmdServe, before store.Open at main.go:1999); env-only: read before the store opens
 	{Env: "SWARMERY_TRAJJUDGE_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-sonnet-5", Reload: ReloadRestart, Description: "Model the advisory trajectory judge runs with."},
-	// read per triage collect: internal/api/triage_agents.go:90 (agentErrorRate at triage_agents.go:36)
-	{Env: "SWARMERY_TRIAGE_AGENT_ERROR_RATE", Kind: KindDaemon, Group: GroupLearning, Type: TypeFloat, Default: "0.5", Reload: ReloadLive, Editable: true, Description: "Failing-run share in (0, 1] at or above which an agent with enough runs is collected as a triage item."},
-	// read per spawn: internal/triage/judge.go:85 (claudeflags.EffortArgs in ClaudeJudge.spawn)
-	{Env: "SWARMERY_TRIAGE_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "medium", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to triage judge runs; off omits the flag."},
-	// read per spawn: internal/triage/judge.go:69 (ClaudeJudge.model)
-	{Env: "SWARMERY_TRIAGE_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-haiku-5-5", Reload: ReloadLive, Editable: true, Description: "Model the triage judge runs with."},
-	// read per triage run: internal/triage/policy.go:91 (sampleMax called from internal/triage/service.go:234)
-	{Env: "SWARMERY_TRIAGE_SAMPLE", Kind: KindDaemon, Group: GroupLearning, Type: TypeInt, Default: "5", Reload: ReloadLive, Editable: true, Description: "Number of classifier items a triage run holds back as samples for the operator."},
 	// read once at startup: cmd/swarmery/main.go:2428 (trustedOrigins at main.go:1586 → api.AttachTrustedOrigins in cmdServe)
 	{Env: "SWARMERY_TRUSTED_ORIGINS", Kind: KindDaemon, Group: GroupNetwork, Type: TypeList, Default: "", Reload: ReloadRestart, Description: "Comma-separated extra browser origins (scheme://host[:port]) that pass the cross-origin and Host fences; unset allows only the daemon's own loopback origin."},
 	// read per request: internal/api/usage.go:347 (estimateProvider on GET /api/usage)

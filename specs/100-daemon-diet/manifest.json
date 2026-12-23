@@ -18,7 +18,7 @@
     {
       "id": 2,
       "file": "phase-2-triage.md",
-      "title": "Remove the nightly triage, keep friction mutes",
+      "title": "Remove the nightly triage and what it graded",
       "repos": [
         "swarmery"
       ],

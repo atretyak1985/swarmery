@@ -16,7 +16,7 @@ Source: the daemon's database and logs on the operator's machine, read only, 24 
 
 ## What the code adds to the data
 
-- `internal/triage/mutes.go` stores the friction mutes (19 rows) that `internal/api/friction_triage.go` applies to the friction list. Muting is an operator action, not triage, so it has to survive the removal.
+- `internal/triage/mutes.go` stores the friction mutes (19 rows) that `internal/api/friction_triage.go` applies to the friction list. Only triage creates them, there is no route for the operator, and every one has expired: they go with triage.
 - `internal/phaserun/service.go` and `internal/planrun/service.go` ask the classifier what to do when a run ends without finishing (D1). In shadow mode the answer is recorded and the deterministic path is taken. Removal must leave exactly that path.
 - `internal/lessons/cause.go` asks the classifier why a run diverged from its forecast. In shadow mode nothing is stored.
 - `internal/probe` is not the project configuration probe (`internal/api/project_config_probe.go`), which stays.

@@ -1,21 +1,17 @@
 // @vitest-environment jsdom
 //
-// Needs you's lower sections: what waits on the operator without blocking a
-// session, and what the triage agent closed on its own. The claims:
+// Needs you's lower section: what waits on the operator without blocking a
+// session. The claims:
 //
 //   1. Advisor findings, agent changes, alerts, plan reviews and lesson
 //      retirements sit under "Can wait", strictly after the blocking groups, each
 //      with its own decision; a paused account leads the section (SC-4).
-//   2. The agent's suggestion shows on the row and in the card, and its button
-//      accepts the verdict (SC-4).
-//   3. j/k run on from the blocking rows into the lower ones; `e` only focuses a
+//   2. j/k run on from the blocking rows into the lower ones; `e` only focuses a
 //      lower card's main button and `x` does nothing there (D-8, SC-4).
-//   4. Blocking first, always: answering a blocker opens the next blocker while
+//   3. Blocking first, always: answering a blocker opens the next blocker while
 //      one is left, the first row that can wait once none is (SC-4).
-//   5. "Closed by the agent" lists the applied verdicts of the last 7 days, and
-//      undo calls the endpoint and reloads both lists (SC-5).
-//   6. ?section=later|handled and ?kind=<inbox tab> open a lower row when the
-//      URL names nothing that blocks; ?item= still wins (SC-4, SC-5).
+//   4. ?section=later and ?kind=<inbox tab> open a lower row when the
+//      URL names nothing that blocks; ?item= still wins (SC-4).
 //
 // Runs with the rest of the web suite: `npm test`. On its own:
 // `npx vitest run src/pages/NeedsYou.later.test.tsx`.
@@ -27,8 +23,6 @@ import * as alerts from '../api/alerts';
 import * as lessons from '../api/lessons';
 import * as reviews from '../api/reviews';
 import type { Review } from '../api/reviews';
-import * as triage from '../api/triage';
-import type { TriageVerdict } from '../api/triage';
 import type { NeedsYouItem, PermissionRequest } from '../api/types';
 import { itemKey } from '../lib/needsYou';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../test/render';
@@ -63,16 +57,6 @@ vi.mock('../api/reviews', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/reviews')>()),
   fetchUnackedPlanReviews: vi.fn(async () => []),
   ackReview: vi.fn(async () => null),
-}));
-
-vi.mock('../api/triage', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api/triage')>()),
-  fetchActiveTriageRun: vi.fn(async () => null),
-  fetchTriageRun: vi.fn(async () => null),
-  fetchTriageVerdicts: vi.fn(async () => []),
-  fetchTriageAudit: vi.fn(async () => ({ answered: 0, agree: 0, byQuestion: [] })),
-  acceptTriageVerdict: vi.fn(async () => ({})),
-  undoTriageVerdict: vi.fn(async () => ({})),
 }));
 
 vi.mock('../lib/ws', () => ({ useLiveUpdates: () => undefined }));
@@ -201,27 +185,6 @@ const REVIEW: Review = {
   ackedAt: null,
 };
 
-function verdict(over: Partial<TriageVerdict>): TriageVerdict {
-  return {
-    id: 1,
-    runId: 7,
-    kind: 'advisor',
-    class: '',
-    ref: '6',
-    itemKey: '',
-    title: 'implementation-agent fails 3× the fleet',
-    value: 'track',
-    reason: 'Seen in three runs.',
-    payload: null,
-    prior: null,
-    state: 'suggested',
-    createdAt: iso(-3600),
-    decidedAt: null,
-    projectId: null,
-    ...over,
-  };
-}
-
 function serve(items: NeedsYouItem[]): void {
   vi.mocked(api.getNeedsYou).mockResolvedValue({ items, generatedAt: new Date(NOW).toISOString() });
 }
@@ -229,12 +192,6 @@ function serve(items: NeedsYouItem[]): void {
 function recommendations(list: unknown[]): void {
   vi.mocked(api.fetchRecommendations).mockResolvedValue({ recommendations: list } as never);
   vi.mocked(api.fetchProjectRecommendations).mockResolvedValue({ recommendations: list } as never);
-}
-
-function verdicts(byState: Partial<Record<string, TriageVerdict[]>>): void {
-  vi.mocked(triage.fetchTriageVerdicts).mockImplementation(async (states) =>
-    states.flatMap((st) => byState[st] ?? []),
-  );
 }
 
 function renderPage(url = '/needs-you'): void {
@@ -250,10 +207,6 @@ function renderPage(url = '/needs-you'): void {
 
 function laterRows(): HTMLElement[] {
   return screen.queryAllByTestId('needs-you-later-row');
-}
-
-function handledRows(): HTMLElement[] {
-  return screen.queryAllByTestId('needs-you-handled-row');
 }
 
 function detail(): HTMLElement {
@@ -277,15 +230,10 @@ async function press(...keys: string[]): Promise<void> {
   }
 }
 
-// Can wait / Closed by the agent collapse behind a toggle, closed by default
-// (plan 097 phase 2): a test that inspects their rows opens the section first.
+// Can wait collapses behind a toggle, closed by default
+// (plan 097 phase 2): a test that inspects its rows opens the section first.
 async function openLater(): Promise<void> {
   const toggle = await screen.findByRole('button', { name: /Can wait/ });
-  if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
-}
-
-async function openHandled(): Promise<void> {
-  const toggle = await screen.findByRole('button', { name: /Closed by the agent/ });
   if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
 }
 
@@ -299,9 +247,6 @@ beforeEach(() => {
   vi.mocked(lessons.fetchRetirements).mockResolvedValue([]);
   vi.mocked(alerts.fetchAlerts).mockResolvedValue([]);
   vi.mocked(reviews.fetchUnackedPlanReviews).mockResolvedValue([]);
-  vi.mocked(triage.fetchActiveTriageRun).mockResolvedValue(null);
-  vi.mocked(triage.fetchTriageAudit).mockResolvedValue({ answered: 0, agree: 0, byQuestion: [] });
-  verdicts({});
 });
 
 afterEach(cleanup);
@@ -431,44 +376,6 @@ describe('NeedsYou: can wait', () => {
     expect(within(detail()).getByText('· fleet-wide')).toBeTruthy();
   });
 
-  it('shows the agent suggestion on the row and in the card; its button accepts the verdict [SC-4]', async () => {
-    recommendations([REC]);
-    verdicts({ suggested: [verdict({ id: 41 })] });
-    renderPage();
-    await waitFor(() => expect(laterRows()[0]?.textContent).toContain('agent: track this'));
-    await waitFor(() => expect(detail().dataset.kind).toBe('advisor'));
-    expect(within(detail()).getByText('agent suggests: track this')).toBeTruthy();
-    expect(within(detail()).getByText('Seen in three runs.')).toBeTruthy();
-    fireEvent.click(within(detail()).getByRole('button', { name: /^track this · agent's suggestion/ }));
-    await waitFor(() => expect(triage.acceptTriageVerdict).toHaveBeenCalledWith(41));
-    expect(api.patchRecommendation).not.toHaveBeenCalled();
-  });
-
-  it('keep, dismiss and fix-card suggestions each describe their own action [SC-4]', async () => {
-    vi.mocked(lessons.fetchRetirements).mockResolvedValue([RETIRE] as never);
-    verdicts({ suggested: [verdict({ id: 43, kind: 'retire', ref: '8', value: 'keep' })] });
-    renderPage();
-    expect(await screen.findByRole('button', { name: /^keep it · agent's suggestion/ })).toBeTruthy();
-    expect(
-      screen.getByText('The proposal closes and this reason is held off for 30 days. The lesson stays in use.'),
-    ).toBeTruthy();
-    cleanup();
-
-    vi.mocked(lessons.fetchRetirements).mockResolvedValue([]);
-    recommendations([REC]);
-    verdicts({ suggested: [verdict({ id: 44, value: 'dismiss' })] });
-    renderPage();
-    expect(await screen.findByRole('button', { name: /^dismiss · agent's suggestion/ })).toBeTruthy();
-    expect(screen.getByText(/The recommendation is closed\. It reopens on its own/)).toBeTruthy();
-    cleanup();
-
-    verdicts({
-      suggested: [verdict({ id: 45, value: 'fix-card', payload: { title: 'Fix it', prompt: 'Do it' } })],
-    });
-    renderPage();
-    expect(await screen.findByRole('button', { name: /^open the fix task · agent's suggestion/ })).toBeTruthy();
-    expect(screen.getByText(/A task is created on the project's board with the text below/)).toBeTruthy();
-  });
 });
 
 describe('NeedsYou: keys and selection across the sections', () => {
@@ -546,60 +453,12 @@ describe('NeedsYou: keys and selection across the sections', () => {
   });
 });
 
-describe('NeedsYou: closed by the agent', () => {
-  const OLDER = verdict({ id: 61, state: 'applied', title: 'Dup advisor finding', value: 'dismiss', createdAt: iso(-7200) });
-  const NEWER = verdict({ id: 62, state: 'applied', title: 'Stale lesson', kind: 'retire', ref: '9', value: 'stop', createdAt: iso(-600) });
-
-  it('lists applied verdicts under their own head; undo calls the endpoint and reloads both lists [SC-5]', async () => {
-    serve([APPROVAL]);
-    verdicts({ applied: [OLDER] });
-    renderPage();
-    await openHandled();
-    const [row] = await screen.findAllByTestId('needs-you-handled-row');
-    const head = screen.getByText('Closed by the agent');
-    const blocking = await screen.findByTestId('needs-you-row');
-    expect(before(blocking, head)).toBe(true);
-    expect(before(head, row as HTMLElement)).toBe(true);
-    expect(row?.textContent).toContain('Dup advisor finding');
-
-    fireEvent.click(within(row as HTMLElement).getByRole('button'));
-    expect(detail().dataset.kind).toBe('handled');
-    const items = vi.mocked(api.fetchRecommendations).mock.calls.length;
-    const lists = vi.mocked(triage.fetchTriageVerdicts).mock.calls.length;
-    fireEvent.click(within(detail()).getByRole('button', { name: /^undo/ }));
-    await waitFor(() => expect(triage.undoTriageVerdict).toHaveBeenCalledWith(61));
-    await waitFor(() => expect(vi.mocked(api.fetchRecommendations).mock.calls.length).toBeGreaterThan(items));
-    expect(vi.mocked(triage.fetchTriageVerdicts).mock.calls.length).toBeGreaterThan(lists);
-  });
-
-  it('?section=handled opens the newest closed row [SC-5]', async () => {
-    serve([APPROVAL]);
-    verdicts({ applied: [OLDER, NEWER] });
-    renderPage('/needs-you?section=handled');
-    await waitFor(() => expect(handledRows()).toHaveLength(2));
-    await waitFor(() => expect(detail().dataset.kind).toBe('handled'));
-    expect(handledRows()[0]?.textContent).toContain('Stale lesson');
-    expect(isCurrent(handledRows()[0])).toBe(true);
-    expect(within(detail()).getByRole('button', { name: /^undo/ })).toBeTruthy();
-  });
-
-  it('with nothing waiting, says so and keeps what the agent closed in reach [SC-5]', async () => {
-    verdicts({ applied: [OLDER] });
-    renderPage();
-    await screen.findByRole('button', { name: /Closed by the agent/ }); // the verdict has loaded
-    expect(screen.getByText(/^Nothing is blocked on you\./)).toBeTruthy();
-    // A closed row never opens on its own: it is history, not a decision.
-    expect(await screen.findByText('Nothing blocked on you.')).toBeTruthy();
-    expect(within(detail()).queryByRole('button', { name: /^undo/ })).toBeNull();
-  });
-});
-
 // Cases the retired Inbox page held, on their new home (SC-7): the card anatomy,
 // a failed source, and a Today feed row's `?item=` naming a lower row.
 describe('NeedsYou: what the Inbox page checked', () => {
   const primaries = (): Element[] => [...detail().querySelectorAll('[data-primary]')];
 
-  it('gives every kind that can wait exactly one primary, and no triage banner [SC-7]', async () => {
+  it('gives every kind that can wait exactly one primary [SC-7]', async () => {
     recommendations([REC]);
     vi.mocked(api.fetchProposals).mockResolvedValue({ proposals: [PROPOSAL] } as never);
     vi.mocked(lessons.fetchRetirements).mockResolvedValue([RETIRE] as never);
@@ -610,7 +469,6 @@ describe('NeedsYou: what the Inbox page checked', () => {
       await waitFor(() => expect(detail().dataset.kind).toBe(row.dataset.kind));
       expect(primaries(), row.dataset.kind).toHaveLength(1);
     }
-    expect(screen.queryByText(/run triage/)).toBeNull();
   });
 
   it('heads a lower card with the band: the title in it, the primary under it [SC-7]', async () => {
