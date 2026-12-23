@@ -1927,6 +1927,7 @@ func cmdServe(args []string) error {
 	api.AttachLogRing(ring)
 	api.AttachUptime(bootStart)
 	attachSelfUpdate()
+	attachNotch()
 
 	// Opt-in profiling listener (internal/pprofopt): off unless SWARMERY_PPROF
 	// names a loopback address. Started before the store opens so a daemon that

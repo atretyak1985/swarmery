@@ -50,6 +50,8 @@ bundle: build
 # (SIGTRAP in NSHostingView) instead of exiting cleanly, which is how the
 # previous build died on every upgrade. bootout → swap → bootstrap gives a
 # clean stop, a clean start on the new build, and one PID afterwards.
+# A notch switched off in the dashboard is updated but stays off: launchd
+# refuses to bootstrap a disabled service.
 install: bundle
 	mkdir -p "$(HOME)/Applications" "$(HOME)/Library/LaunchAgents" "$(LOG_DIR)"
 	@if launchctl print gui/$$(id -u)/$(LAUNCHD_LABEL) >/dev/null 2>&1; then \
@@ -63,14 +65,19 @@ install: bundle
 	sed -e "s|__APP_PATH__|$(INSTALL_APP)/Contents/MacOS/$(BIN_NAME)|" \
 		-e "s|__LOG_DIR__|$(LOG_DIR)|" \
 		Resources/$(LAUNCHD_LABEL).plist > "$(LAUNCHD_PLIST)"
-	launchctl bootstrap gui/$$(id -u) "$(LAUNCHD_PLIST)"
-	@echo "→ installed $(INSTALL_APP); loaded $(LAUNCHD_LABEL) on the new build"
+	@if launchctl print-disabled gui/$$(id -u) | grep -Eq '"$(LAUNCHD_LABEL)" => (disabled|true)'; then \
+		echo "→ installed $(INSTALL_APP); not started: it is switched off in Settings → This machine"; \
+	else \
+		launchctl bootstrap gui/$$(id -u) "$(LAUNCHD_PLIST)" && \
+		echo "→ installed $(INSTALL_APP); loaded $(LAUNCHD_LABEL) on the new build"; \
+	fi
 
 # uninstall: unload the LaunchAgent and remove both it and the app bundle.
 # Logs are left in place, matching the daemon's uninstall (rollback, not a
-# purge).
+# purge). `enable` drops a switched-off state, so a later install starts it.
 uninstall:
 	-launchctl bootout gui/$$(id -u)/$(LAUNCHD_LABEL) >/dev/null 2>&1
+	-launchctl enable gui/$$(id -u)/$(LAUNCHD_LABEL)
 	rm -f "$(LAUNCHD_PLIST)"
 	rm -rf "$(INSTALL_APP)"
 	@echo "→ removed $(INSTALL_APP) and $(LAUNCHD_LABEL) (logs kept in $(LOG_DIR))"

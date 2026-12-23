@@ -205,6 +205,10 @@ not govern, recent refusals, and the settings themselves — the session cap, th
 test-worker and memory pools, each kind's share, the recommended preset and the
 change log. How the pool behaves is in the [resource pool guide](guide-resource-pool.md).
 
+**Settings → This machine → Notch widget** switches the macOS notch companion off
+and on. Off also holds after a restart. The row is missing when the notch is not
+installed.
+
 **Settings → This machine → Daemon settings** lists every `SWARMERY_*` key the
 daemon reads, grouped by area. Each row shows its effective value, where that value
 comes from (**stored** by the dashboard, which overrides **env**, the daemon's

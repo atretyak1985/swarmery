@@ -3208,6 +3208,10 @@ msgstr "не надіслано: {msg}"
 msgid "not yet loaded"
 msgstr "ще не завантажено"
 
+#: src/pages/settings/useNotchToggle.ts
+msgid "Notch widget"
+msgstr "Віджет notch"
+
 #: src/lib/docBlocks.tsx
 msgid "Note"
 msgstr "Примітка"
@@ -5061,6 +5065,10 @@ msgstr "Не вдалося прочитати найновіший код із 
 msgid "The nine dispatcher admission gates in order"
 msgstr "Дев’ять вхідних гейтів диспетчера по порядку"
 
+#: src/pages/settings/useNotchToggle.ts
+msgid "the notch could not be switched — try again"
+msgstr "не вдалося перемкнути notch — спробуйте ще раз"
+
 #: src/components/PlanUncommittedModal.tsx
 msgid "The plan is not committed"
 msgstr "План не закомічено"
@@ -5140,6 +5148,10 @@ msgstr "Введені slug, шлях, корінь робочого прост�
 #: src/terminal/closeReason.ts
 msgid "The swarmery daemon stopped or restarted, and that closed this terminal."
 msgstr "Демон swarmery зупинився або перезапустився, тому цей термінал закрито."
+
+#: src/pages/settings/useNotchToggle.ts
+msgid "The tab at the edge of the screen that opens when something needs you. Off stops it now and keeps it off after a restart."
+msgstr "Вкладка біля краю екрана, що відкривається, коли щось потребує вашої уваги. Вимкнення зупиняє її одразу, і після перезавантаження вона не повернеться."
 
 #: src/api/phasereport.ts
 msgid "the test-first check did not start"

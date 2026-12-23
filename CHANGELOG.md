@@ -20,6 +20,8 @@ Two things ship from this repository on separate clocks:
 
 ### Added
 
+- **A switch for the notch widget.** Settings → This machine turns the macOS notch
+  companion off and on; off holds after a restart and after `make install`.
 - **A count of opened pages.** The daemon counts how often each dashboard page is
   opened, per day, in the local database only: a route pattern and a number, no
   project, address or content. `GET /api/page-views?days=30` returns the counts.

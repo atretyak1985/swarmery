@@ -110,6 +110,24 @@ You only need to do this once per build; launchd-started launches (via
 `make install`/`make restart`) are not subject to the same double-click
 Gatekeeper prompt once the app has been approved this way.
 
+## Switch it off and on
+
+In the dashboard: **Settings → This machine → Notch widget**. Off stops the
+widget at once and keeps it off after a login and after `make install`; on starts
+it again. The row is shown only when the LaunchAgent from `make install` exists.
+**Quit** in the widget's own menu closes it only until the next login.
+
+From a terminal, the same two states:
+
+```bash
+# off
+launchctl disable gui/$(id -u)/com.swarmery.notch
+launchctl bootout gui/$(id -u)/com.swarmery.notch
+# on
+launchctl enable gui/$(id -u)/com.swarmery.notch
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.swarmery.notch.plist
+```
+
 ## Uninstall
 
 ```bash
