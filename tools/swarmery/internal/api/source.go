@@ -240,7 +240,7 @@ func (h *Handler) sourceDiff(w http.ResponseWriter, r *http.Request) {
 		writeSourceErr(w, srctree.ErrSecret)
 		return
 	}
-	if abs, err := srctree.Resolve(root.Path, rel); err == nil && sec.Match(sourceResolvedRel(root.Path, abs)) {
+	if abs, err := srctree.ResolveDeleted(root.Path, rel); err == nil && sec.Match(sourceResolvedRel(root.Path, abs)) {
 		writeSourceErr(w, srctree.ErrSecret)
 		return
 	}

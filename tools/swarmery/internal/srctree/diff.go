@@ -22,7 +22,8 @@ const MaxDiffBytes = 200 << 10
 //
 // rel is confined like Resolve's: absolute paths, `..` and .git are refused,
 // and an existing path must resolve inside the root. A path missing from
-// disk is allowed — a deleted file still has a diff. A directory, on disk or
+// disk is allowed — a deleted file still has a diff — when its nearest existing
+// ancestor resolves inside the root (ResolveDeleted). A directory, on disk or
 // deleted, is ErrNotFile: its patch would span files the caller never vetted.
 // Secret checks are the caller's.
 func Diff(root Root, rel string) (patch string, truncated bool, err error) {
@@ -47,6 +48,12 @@ func Diff(root Root, rel string) (patch string, truncated bool, err error) {
 		}
 	case !errors.Is(err, fs.ErrNotExist):
 		return "", false, err
+	default:
+		// Missing, so Resolve could not tell where it would lie: a dir on the
+		// way may be a symlink into a repository outside the root.
+		if _, err := ResolveDeleted(root.Path, rel); err != nil {
+			return "", false, err
+		}
 	}
 
 	repo, against := root.Path, "HEAD"
