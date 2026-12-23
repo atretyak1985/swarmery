@@ -119,15 +119,15 @@ for tool in cargo rustup node npm xcrun spctl npx uname make; do
   printf '#!/usr/bin/env bash\necho "%s $*" >> "$GH_LOG"\n' "$tool" > "$work/bin/$tool"
 done
 echo 'echo Darwin' >> "$work/bin/uname"
-echo '[ "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" = updater ]' >> "$work/bin/npx"
 echo '[ -z "${FAIL_STAPLE:-}" ]' >> "$work/bin/xcrun"
 cat >> "$work/bin/make" << 'FAKE'
-[ "$3" = universal-release ] || exit 0
+[ "$3" = universal-local ] || exit 0
+[ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ] || exit 1
 [ -n "$APPLE_CERTIFICATE" ] && [ "$APPLE_CERTIFICATE_PASSWORD" = right ] && [ -f "$APPLE_API_KEY_PATH" ] || exit 1
 [ "$APPLE_API_KEY" = ABC123 ] || exit 1
 bundle="$2/target/universal-apple-darwin/release/bundle"
 mkdir -p "$bundle/dmg" "$bundle/macos"
-touch "$bundle/dmg/a.dmg" "$bundle/macos/Swarmery.app.tar.gz" "$bundle/macos/Swarmery.app.tar.gz.sig"
+touch "$bundle/dmg/a.dmg" "$bundle/macos/Swarmery.app.tar.gz"
 FAKE
 cat > "$work/bin/security" << 'FAKE'
 #!/usr/bin/env bash
@@ -137,9 +137,7 @@ else cat "$KEYCHAIN/$5"; fi
 FAKE
 chmod +x "$work/bin/"*
 mkdir "$work/keychain"
-export KEYCHAIN="$work/keychain" RELEASE_LOCAL_DIR="$work/local" UPDATER_KEY="$work/updater.key"
-echo private > "$UPDATER_KEY"
-echo KEY > "$UPDATER_KEY.pub"
+export KEYCHAIN="$work/keychain" RELEASE_LOCAL_DIR="$work/local" UPDATER_KEY="$work/no-such-key"
 fresh_local() { # fresh_local <version> <pubkey>
   fresh "$1" "$2"
   mkdir -p tools/desktop/scripts
@@ -150,7 +148,7 @@ fresh_local() { # fresh_local <version> <pubkey>
 }
 unpublished() { [ "$rc" != 0 ] && ! grep -q "^release create" "$work/gh.log"; }
 untouched() { unpublished && no_merge && ! grep -q "^pr create" "$work/gh.log"; }
-created() { grep -q "^release create $1 --target $2 .*SHA256SUMS .*macos-universal.app.tar.gz .*app.tar.gz.sig .*macos-universal.dmg" "$work/gh.log"; }
+created() { grep -q "^release create $1 --target $2 .*SHA256SUMS .*macos-universal.app.tar.gz .*macos-universal.dmg" "$work/gh.log" && ! grep -q "tar.gz.sig" "$work/gh.log"; }
 main_sha() { git ls-remote origin refs/heads/main | cut -f1; }
 
 fresh_local 0.1.2 KEY
@@ -159,14 +157,14 @@ not_set_up() { untouched && grep -q "local-setup" "$work/out"; }
 check "--local without the setup says how to set it up" not_set_up
 
 setup_args=(local-setup "$work/cert.p12" "$work/AuthKey_ABC123.p8" "$issuer")
-run $'right\nwrong' "${setup_args[@]}"
+run wrong "${setup_args[@]}"
 nothing_kept() { [ "$rc" != 0 ] && [ -z "$(ls "$KEYCHAIN")" ] && [ ! -e "$RELEASE_LOCAL_DIR" ]; }
-check "local-setup keeps nothing when a password is wrong" nothing_kept
-run $'right\nupdater' "${setup_args[@]}"
-kept() { [ "$rc" = 0 ] && [ "$(cat "$KEYCHAIN/certificate" "$KEYCHAIN/updater")" = rightupdater ] && [ -f "$RELEASE_LOCAL_DIR/AuthKey_ABC123.p8" ]; }
-check "local-setup keeps the files and both passwords" kept
-hidden() { ! grep -qE "updater$|$(printf right | xxd -p)" "$work/gh.log"; }
-check "local-setup passes no password as an argument" hidden
+check "local-setup keeps nothing when the password is wrong" nothing_kept
+run right "${setup_args[@]}"
+kept() { [ "$rc" = 0 ] && [ "$(cat "$KEYCHAIN/certificate")" = right ] && [ -f "$RELEASE_LOCAL_DIR/AuthKey_ABC123.p8" ]; }
+check "local-setup keeps the files and the password, without the updater key" kept
+hidden() { ! grep -qE "right|$(printf right | xxd -p)" "$work/gh.log"; }
+check "local-setup does not pass the password as an argument" hidden
 
 : > "$work/gh.log"
 run "" app --local --yes
@@ -198,9 +196,7 @@ check "--local refuses while GitHub is releasing" active
 FAIL_STAPLE=1 run "" app --local --yes
 check "a build that is not notarized is not published" unpublished
 
-fresh_local 0.1.2 OTHER
-run "" app --local --yes
-check "--local refuses a key the app does not trust" untouched
+: > "$work/gh.log"
 run "" daemon --local --yes
 check "the daemon has no local build" untouched
 
