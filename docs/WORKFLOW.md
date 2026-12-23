@@ -79,14 +79,7 @@ before: git commits/pushes · database migrations · breaking API changes ·
 security-sensitive changes · production deployments. Risky actions get a structured
 go/no-go from the `guardrails` skill (Impact × Reversibility; Critical never
 auto-approves). Autonomous runs resolve user-only questions BEFORE the fan-out starts.
-These gates always wait for you: a triage agent may label the classifier's guesses and
-close purely informational items from the Inbox (undoable for seven days), but it never
-answers an approval, an agent change or an alert. The Inbox's **run triage** starts a run
-over exactly the items the strip counts — the classifier's guesses, advisor findings,
-lesson candidates and retirements — and never over Health's friction groups or agents; a
-run visits at most 1000 items. Health → Friction has its own **run triage** for the recurring error
-groups and the failing agents, so the two triggers split the work; the nightly routine
-labels the classifier's guesses only.
+These gates always wait for you.
 
 ## Where this lives
 

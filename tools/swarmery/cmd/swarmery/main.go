@@ -116,7 +116,6 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/toolproc"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/trajeval"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/trajjudge"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/triage"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
@@ -222,10 +221,6 @@ func main() {
 		// was missed, 2 a usage or database error — log.Fatalf's blanket 1
 		// could not tell the two apart.
 		os.Exit(cmdDecide(os.Args[2:]))
-	case "triage":
-		// Exit code is the contract (triage_cli.go): the nightly routine runs
-		// `triage run` as a command step, so 0 / 1 / 2 must stay distinct.
-		os.Exit(cmdTriage(os.Args[2:]))
 	case "link":
 		err = cmdLink(os.Args[2:], os.Stdout)
 	case "ghinbox":
@@ -455,21 +450,6 @@ func usage() {
                                    safe while the daemon is serving). --llm also asks the local
                                    model (SWARMERY_DECIDE_URL); exit 1 when a --min-* floor is
                                    missed, 2 on a usage or database error
-  swarmery triage run [--kinds <a,b>] [--project <slug>] [--cap <n>] [--trigger operator|schedule]
-                    [--wait] [--wait-timeout <dur>] [--port <n>] [--url <base>]
-                                   start an inbox triage run on the running daemon; --wait follows
-                                   it to the end and prints one summary line. exit 0 the run ended
-                                   ok or another run is already active, 1 it ended failed, the wait
-                                   timed out or was cancelled, or the run no longer exists, 2 usage
-                                   or the daemon is unreachable
-  swarmery triage check [--run <id>] [--strict-leftovers] [--db <path>]
-                                   read-only audit of one triage run (default: the newest
-                                   fleet-wide operator run): status ok, counters vs verdict rows,
-                                   and the classifier sessions still queued in the run's own scope
-                                   split into covered by this run, held by an earlier run, arrived
-                                   after the run started, and unexplained; unexplained ones fail
-                                   only with --strict-leftovers. exit 0 match, 1 mismatch or no
-                                   such run, 2 usage or database error
   env: SWARMERY_PORT, SWARMERY_PRICING, SWARMERY_EXCLUDE, SWARMERY_WORKSPACE_ROOT
        SWARMERY_PROJECTS_ROOTS (comma-separated transcript roots, one per Claude Code config dir;
        'auto' = every ~/.claude*/projects that exists — legacy singular: SWARMERY_PROJECTS_ROOT;
@@ -1901,6 +1881,7 @@ func cmdServe(args []string) error {
 	wsCfg := wsingestFlags(fs)
 	sysCfg := sysscanFlags(fs)
 	fs.Parse(args)
+	logRetiredEnv(os.Environ())
 	// pprof attribution (internal/proflabel): everything this goroutine starts
 	// without a subsystem label of its own is recorded as subsystem=serve, so a
 	// CPU profile names an unlabelled loop instead of losing it.
@@ -2767,25 +2748,6 @@ func cmdServe(args []string) error {
 	}
 	api.AttachRoutines(routinesSvc)
 
-	// inbox triage agent: recorded single-flight triage runs judged by a
-	// headless `claude -p` (ClaudeJudge), every write gated by the Go policy
-	// table in internal/triage. The classifier source offers the label queue
-	// (System-project sessions left out); its answers become `agent` labels, up
-	// to 5 sessions per run kept back as the audit sample. The lesson source
-	// (candidate review) is suggest-only and registered here too; the advisor
-	// and retire sources register in api.NewServer, where the Handler and the
-	// daemon's lesson-verification config (api.AttachLessonVerify, below)
-	// already exist. Their suggestions are performed only by
-	// POST /api/triage/verdicts/{id}/accept and accept-all.
-	// Heal 'running' rows a crashed daemon left behind first.
-	triageSvc := triage.NewService(db, triage.ClaudeJudge{})
-	triageSvc.Register(&triage.ClassifierSource{DB: db, SystemPath: ingest.SystemDir()})
-	triageSvc.Register(&triage.LessonSource{DB: db})
-	if err := triageSvc.HealStale(); err != nil {
-		log.Printf("warning: triage heal on startup: %v", err)
-	}
-	api.AttachTriage(triageSvc)
-
 	// fusion phase 8: planning mode. A headless `claude -p --session-id <uuid>`
 	// planner run per project (single-flight, in-memory — no new tables) turns an
 	// idea into a plan in the private workspace; the run asks clarifying questions
@@ -3161,7 +3123,6 @@ func cmdServe(args []string) error {
 	// the run engines' settle loops and the Decisions page here.
 	phaserunSvc.Decide = decideEng
 	planrunSvc.Decide = decideEng
-	api.AttachDecide(decideEng)
 	log.Printf("decide: %s", decideCfg)
 	if decideEng.Configured() {
 		proflabel.Go("decide", func(context.Context) {

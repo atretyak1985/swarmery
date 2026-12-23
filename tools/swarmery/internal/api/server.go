@@ -18,7 +18,6 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/provision"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/retroanalysis"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/taskcap"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/triage"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 	"github.com/atretyak1985/swarmery/tools/swarmery/web"
 )
@@ -176,20 +175,6 @@ func NewServer(db *sql.DB, watching bool) (http.Handler, error) {
 	// Guarded: a nil *phaserun.Service in the interface would be a non-nil hook.
 	if phaserunSvc != nil {
 		h.PlanReview = phaserunSvc
-	}
-	// The advisor Source needs this Handler (recommendation attribution, the
-	// improve registry), so it registers here rather than in main.go;
-	// AttachTriage runs before NewServer there. The retire Source registers here
-	// too, with lessonVerifyCfg: it must list retirement proposals under the SAME
-	// verification config the accept path confirms them with, and main.go sets
-	// that config (AttachLessonVerify) only after it builds the triage service.
-	// The friction (recurring error groups) and agent (failing agents) Sources
-	// read the Retro aggregates on this Handler, so they register here as well.
-	if triageSvc != nil {
-		triageSvc.Register(&advisorSource{h: h})
-		triageSvc.Register(&triage.RetireSource{DB: db, Cfg: lessonVerifyCfg})
-		triageSvc.Register(&frictionSource{h: h})
-		triageSvc.Register(&agentSource{h: h})
 	}
 	Routes(mux, h)
 

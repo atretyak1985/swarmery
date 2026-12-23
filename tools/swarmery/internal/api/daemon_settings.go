@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/marketplace"
@@ -306,4 +307,17 @@ func catalogEntries(specs []settings.Spec) []settingCatalogEntryDTO {
 		out = append(out, e)
 	}
 	return out
+}
+
+// rawScalar turns a JSON string or number into its plain text ("" for null/absent).
+func rawScalar(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return strings.TrimSpace(s)
+	}
+	t := strings.TrimSpace(string(raw))
+	if t == "null" {
+		return ""
+	}
+	return t
 }

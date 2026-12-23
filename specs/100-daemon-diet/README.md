@@ -13,7 +13,7 @@ Remove the daemon functions that acted on nothing in 60 days, without changing a
 
 - **D-1 — Remove, not switch off.** A switched-off function still has to compile, pass tests and follow every refactoring. Git is the way back.
 - **D-2 — Tables with rows stay.** Migrations are append-only and the history is small. Dropping them would make the removal irreversible (SC-6).
-- **D-3 — Friction mutes move out of `tools/swarmery/internal/triage/mutes.go`** into `internal/frictionmute`, because `internal/api/friction_triage.go` needs them without triage.
+- **D-3 — Friction mutes go with triage.** Only a triage run ever created one (there is no operator action for it), each lasted 30 days and the last was made on 14 October, so none is active. `internal/api/friction_triage.go` keeps the states that come from recommendations. The rows stay (D-2).
 - **D-4 — The end of a run is pinned before the classifier goes.** `internal/phaserun/service.go` and `internal/planrun/service.go` get tests for every end state first; the removal must keep them green.
 - **D-5 — Old settings never stop the daemon.** One list of retired variables and flags in `cmd/swarmery` is checked at start and logged once (SC-4).
 - **D-6 — Page counts hold a known pattern, a day and a number.** Nothing else, and nothing leaves the machine (SC-7).
@@ -23,7 +23,7 @@ Remove the daemon functions that acted on nothing in 60 days, without changing a
 | # | Phase | Doc | Depends on |
 |---|-------|-----|------------|
 | 1 | Remove the two packages whose tables are empty | `phase-1-empty-packages.md` | — |
-| 2 | Remove the nightly triage, keep friction mutes | `phase-2-triage.md` | 1 |
+| 2 | Remove the nightly triage and what it graded | `phase-2-triage.md` | 1 |
 | 3 | Remove Improve proposals, trial runs and retro analysis | `phase-3-improve.md` | 2 |
 | 4 | Remove the shadow classifier | `phase-4-classifier.md` | 3 |
 | 5 | Count which pages are opened | `phase-5-page-counter.md` | — |

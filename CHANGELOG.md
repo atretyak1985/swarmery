@@ -57,11 +57,10 @@ Two things ship from this repository on separate clocks:
   scores, lessons, plan retellings and the other calls that only return text now
   run without tools and without prompt caching. Cache writes nobody read were 82%
   of their cost. Set `DISABLE_PROMPT_CACHING=0` for the daemon to keep caching.
-- **Triage, lessons, handoff notes and plan retellings run on Haiku 5.5.** On the
+- **Lessons, handoff notes and plan retellings run on Haiku 5.5.** On the
   same stored prompts it did about as well as Sonnet 5 for 3% to 7% of the
-  price. Triage and lessons now use medium effort. Triage leaves more items for
-  you: Haiku skips about one part in ten. Trajectory scores stay on Sonnet 5. Set
-  `SWARMERY_TRIAGE_MODEL`, `SWARMERY_LESSON_MODEL`, `SWARMERY_HANDOFF_MODEL` or
+  price. Lessons now use medium effort. Trajectory scores stay on Sonnet 5. Set
+  `SWARMERY_LESSON_MODEL`, `SWARMERY_HANDOFF_MODEL` or
   `SWARMERY_PLAIN_MODEL` to go back.
 - **Phase, plan and planning runs start with less context.** They no longer load
   your personal plugins and skills from `~/.claude/settings.json`, nor your
@@ -122,6 +121,15 @@ Two things ship from this repository on separate clocks:
 
 ### Removed
 
+- **The nightly triage and the classifier's checking page.** In two months the
+  triage did almost nothing but grade a classifier nobody acted on. Gone with it:
+  `swarmery triage`, the `inbox-triage` routine, *Closed by the agent* on Needs
+  you, **run triage** and *noise* on Health → Friction, Learning → The classifier
+  the `SWARMERY_TRIAGE_*` settings, and the classifier labels in `/inbox-tidy`
+  (`core` 4.3.1). A leftover variable is named in the log
+  and ignored. If you seeded the routine, delete it on the Routines page.
+- **Two functions with no data.** `swarmery evals-import` and the suggested
+  options for a waiting reply (`serve --reply-extract`) never had a row.
 - **Two hooks that only wrote a log.** `bash-shape-guard` and
   `agent-routing-guard` stopped nothing, and Claude never saw their warnings
   (`core` 4.3.0). The counts are in `docs/GATE-HARDENING.md`.

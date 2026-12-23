@@ -39,7 +39,7 @@ The sidebar has three groups. The main group is the daily work:
 | Place | Answers | Tabs |
 |---|---|---|
 | **Today** | What do I do now? | — |
-| **Needs you** | What is waiting on my decision? | — (what blocks a session, then *Can wait*, then *Closed by the agent*) |
+| **Needs you** | What is waiting on my decision? | — (what blocks a session, then *Can wait*) |
 | **Sessions** | What are my agents doing, and what did it cost? | — |
 | **Plans** | What is planned, queued and running in this project? | New plan · Plans · Board · Playbooks |
 
@@ -48,7 +48,7 @@ The **Improve** group is where the system gets better, not just busier:
 | Place | Answers | Tabs |
 |---|---|---|
 | **Health** | How is the agent fleet doing, and what should change? | Overview · Agents · Friction · Estimates · Advisor · Cost & tokens |
-| **Learning** | What has the system learned, and can it be trusted? | Lessons · The classifier · Forecast honesty · Proof |
+| **Learning** | What has the system learned, and can it be trusted? | Lessons · Proof · Forecast honesty |
 | **Knowledge** | What does this project know about itself? | Memory · Architecture · Serena · Graphify |
 
 The bottom group holds the machinery:
@@ -80,25 +80,22 @@ questions a session asked instead of guessing, and phases a plan run stopped on.
 These rows block a session — nothing runs until you answer — and only they count
 towards the number on the sidebar badge.
 
-Below them, never mixed in, two lower sections:
+Below them, never mixed in, a lower section:
 
 - **Can wait — nothing here blocks a session.** Advisor recommendations,
   agent-change proposals, alerts, plan reviews, lessons proposed for retirement and
   paused accounts. Each opens in its own detail with the consequence of every
-  button, and with the agent's suggestion where it left one.
-- **Closed by the agent** — the verdicts an agent applied to that lower section in
-  the last 7 days. Each keeps an **undo**.
+  button.
 
-Lesson candidates and the classifier's answers are decided on **Learning**
-(*Lessons* and *The classifier*), not here.
+Lesson candidates are decided on **Learning → Lessons**, not here.
 
 The list is on the left, the selected item on the right, and the keyboard does the work:
 
 | Key | Action |
 |---|---|
-| `j` / `k` | Next / previous item — through the blocking rows, then on into the lower sections |
+| `j` / `k` | Next / previous item — through the blocking rows, then on into the lower section |
 | `e` | Move focus onto the card's main button (allow once, answer, …); it never decides by itself |
-| `x` | The card's secondary button (deny, dismiss) where it carries the key; nothing in the lower sections |
+| `x` | The card's secondary button (deny, dismiss) where it carries the key; nothing in the lower section |
 | `o` / `→` | Into the detail pane |
 | `←` | Back to the list |
 
@@ -173,7 +170,6 @@ zeroes rather than failing the health endpoint.
 | Tab | What it shows |
 |---|---|
 | **Lessons** | Lessons drawn from runs that landed far from their forecast. Nothing becomes active without your accept; each active lesson carries a measured effect, and ineffective, stale or unused ones are proposed for retirement |
-| **The classifier** | The optional local-model classifier: each question, its mode (off · watching · acting) and how often it agrees with what happened. The [Decisions guide](guide-decisions.md) covers setting it up |
 | **Forecast honesty** | How well forecasts match outcomes, per group once a group has enough runs, and the routing report |
 | **Proof** | The decisions you made and their measured effect |
 
@@ -233,10 +229,10 @@ in older notes still land in the right place:
 | Old address | Now |
 |---|---|
 | `/approvals` | Needs you → the pending permission requests |
-| The retired decisions page, by its old tab | *approvals* → Needs you's permission requests · *advisor*, *proposals*, *alerts*, *reviews*, *retire* → Needs you → Can wait, opened on that kind · *handled* → Needs you → Closed by the agent · *classifier*, *lessons* → Learning → The classifier, Lessons · no tab → Needs you → Can wait |
+| The retired decisions page, by its old tab | *approvals* → Needs you's permission requests · *advisor*, *proposals*, *alerts*, *reviews*, *retire* → Needs you → Can wait, opened on that kind · *classifier*, *lessons* → Learning → Lessons · *handled* or no tab → Needs you → Can wait |
 | `/analytics` | Health → Cost & tokens |
 | `/retro` | Health → Agents |
-| `/lessons`, `/decisions` | Learning → Lessons, The classifier |
+| `/lessons`, `/decisions` | Learning → Lessons |
 | `/routines` | System → Routines |
 | `/projects` | Settings → Projects |
 | `/p/<slug>/board`, `/planning`, `/playbooks` | Plans → Board, New plan, Playbooks |

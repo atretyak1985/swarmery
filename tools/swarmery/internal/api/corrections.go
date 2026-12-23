@@ -6,7 +6,7 @@ package api
 //
 // Read-only. groups is the window folded by norm_key (what advisor R14 counts),
 // rows the newest raw entries. The rows are written by the operator endpoints
-// in lessons.go, triage.go, revisions.go and decisions.go — there is no POST
+// in lessons.go and revisions.go — there is no POST
 // here on purpose: a correction is something the operator DID, not something
 // they file.
 

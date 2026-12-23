@@ -3315,9 +3315,7 @@ export const mockApi = {
           last_ts: '2026-07-10T12:00:00Z',
           sessions: [],
           triage: {
-            state: 'muted',
-            reason: 'External links rot; nothing to fix here.',
-            mutedUntil: '2026-08-10T00:00:00Z',
+            state: 'untriaged',
           },
         },
       ],

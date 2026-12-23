@@ -7,9 +7,7 @@
 // retirements, and alerts — the findings that mean work is stopped right now (an
 // account the daemon has paused, or Claude Code's auto mode permission check not
 // answering) — plus, sixth, the plan branch reviews not yet acknowledged. Lesson
-// candidates are decided on Learning → Lessons and the classifier's label queue
-// is checked on Learning → Classifier: neither blocks anything. There is
-// no endpoint for it: useLaterItems fetches the lists and this module normalises
+// candidates are decided on Learning → Lessons. There is no endpoint for it: useLaterItems fetches the lists and this module normalises
 // them into one InboxItem shape, one sort order and one set of groups. An
 // approval can still be normalised here, but nothing fetches one for this model
 // any more: approvals block a session and are decided in Needs you's queue.
@@ -19,7 +17,6 @@
 
 import { plural, t } from '@lingui/core/macro';
 import { ACCOUNT_BREAKER_RULE, AUTO_MODE_NO_VERDICT_RULE, type Alert } from '../../api/alerts';
-import type { TriageVerdict } from '../../api/triage';
 import type { RetireReason, RetirementProposal } from '../../api/lessons';
 import { countFindings, type Review, type ReviewVerdict } from '../../api/reviews';
 import type { AgentChangeProposal, PermissionRequest, Recommendation } from '../../api/types';
@@ -29,22 +26,9 @@ export type InboxKind = 'approval' | 'advisor' | 'proposal' | 'retire' | 'alert'
 
 export const INBOX_KINDS: readonly InboxKind[] = ['approval', 'advisor', 'proposal', 'retire', 'alert', 'review'];
 
-/** What the triage agent left on an item (attachSuggestions). */
-export interface AgentSuggestion {
-  verdictIds: number[];
-  value: string;
-  reason: string;
-  /** Audit sample: the agent's label is shown, the operator still answers. */
-  sample: boolean;
-  /** advisor fix-card: the task the agent wrote. */
-  card?: { title: string; prompt: string };
-}
-
 interface InboxItemBase {
   /** Stable across refetches: `<kind>:<source id>`. */
   key: string;
-  /** The triage agent's open suggestion for this item, if it left one. */
-  suggestion?: AgentSuggestion;
   title: string;
   /** Mono context line under the title (list) / after the kind label (detail). */
   context: string;
@@ -68,7 +52,7 @@ export type InboxItem = InboxItemBase &
   );
 
 /** URL value of `?tab=` — plural words, as the redirects and 1b/2b say them.
- * `lessons` and `classifier` are gone: the page hands those links to Learning. */
+ * `lessons` is gone: the page hands that link to Learning. */
 export type InboxTabId =
   | 'all'
   | 'approvals'
@@ -76,8 +60,7 @@ export type InboxTabId =
   | 'proposals'
   | 'retire'
   | 'alerts'
-  | 'reviews'
-  | 'handled';
+  | 'reviews';
 
 /** Tab order and wording follow 1b/2b; `kind` is what the tab filters to.
  * Labels are getters so each read goes through the active locale. */
@@ -129,13 +112,6 @@ export const INBOX_TABS: readonly { id: InboxTabId; label: string; kind?: InboxK
       return t`reviews`;
     },
     kind: 'review',
-  },
-  // Rows of this tab are triage verdicts, not items: a component renders them.
-  {
-    id: 'handled',
-    get label() {
-      return t`handled by agent`;
-    },
   },
 ];
 
@@ -386,127 +362,6 @@ export function filterItems(items: readonly InboxItem[], query: string): InboxIt
   const q = query.trim().toLowerCase();
   if (q === '') return [...items];
   return items.filter((i) => i.title.toLowerCase().includes(q) || i.context.toLowerCase().includes(q));
-}
-
-function isOpenVerdict(v: TriageVerdict): boolean {
-  return v.state === 'suggested' || v.state === 'sample';
-}
-
-function cardOf(v: TriageVerdict): { title: string; prompt: string } | undefined {
-  const p = v.payload;
-  if (v.value !== 'fix-card' || p === null) return undefined;
-  const { title, prompt } = p;
-  return typeof title === 'string' && typeof prompt === 'string' ? { title, prompt } : undefined;
-}
-
-function suggestionOf(vs: readonly TriageVerdict[]): AgentSuggestion | undefined {
-  const first = vs[0];
-  if (first === undefined) return undefined;
-  const card = cardOf(first);
-  return {
-    verdictIds: vs.map((v) => v.id),
-    value: first.value,
-    reason: first.reason,
-    sample: vs.every((v) => v.state === 'sample'),
-    ...(card === undefined ? {} : { card }),
-  };
-}
-
-/**
- * Pair the agent's open verdicts (`suggested` / `sample`) with the items they are
- * about. Matching is by kind + source id. Verdicts in any other state attach
- * nothing; an item without a verdict comes back as is.
- */
-export function attachSuggestions(items: readonly InboxItem[], verdicts: readonly TriageVerdict[]): InboxItem[] {
-  const open = verdicts.filter(isOpenVerdict);
-  if (open.length === 0) return [...items];
-  const byKindRef = new Map<string, TriageVerdict[]>();
-  for (const v of open) {
-    const k = `${v.kind}:${v.ref}`;
-    const list = byKindRef.get(k);
-    if (list === undefined) byKindRef.set(k, [v]);
-    else list.push(v);
-  }
-  return items.map((item): InboxItem => {
-    const id = item.kind === 'advisor' || item.kind === 'retire' ? item.raw.id : undefined;
-    if (id === undefined) return item;
-    const s = suggestionOf(byKindRef.get(`${item.kind}:${String(id)}`) ?? []);
-    return s === undefined ? item : { ...item, suggestion: s };
-  });
-}
-
-/** The agent's verdict value in the operator's words; an unknown value stays raw. */
-export function valueWording(value: string): string {
-  switch (value) {
-    case 'accept':
-      return t`accept`;
-    case 'not-useful':
-      return t`not useful`;
-    case 'stop':
-      return t`stop using it`;
-    case 'keep':
-      return t`keep it`;
-    case 'dismiss':
-      return t`dismiss`;
-    case 'track':
-      return t`track this`;
-    case 'fix-card':
-      return t`open a fix task`;
-    case 'improve':
-      return t`draft a change`;
-    default:
-      return value;
-  }
-}
-
-/** The action a suggestion performs, in the button's words ("mark not useful"). */
-export function suggestionActionLabel(value: string): string {
-  switch (value) {
-    case 'accept':
-      return t`accept`;
-    case 'not-useful':
-      return t`mark not useful`;
-    case 'stop':
-      return t`stop using it`;
-    case 'keep':
-      return t`keep it`;
-    case 'dismiss':
-      return t`dismiss`;
-    case 'track':
-      return t`track this`;
-    case 'improve':
-      return t`draft a change`;
-    case 'fix-card':
-      return t`open the fix task`;
-    default:
-      return value;
-  }
-}
-
-/** The primary button's text for an agent suggestion: the action, then whose idea it is. */
-export function suggestionButtonLabel(value: string): string {
-  const action = suggestionActionLabel(value);
-  return t`${action} · agent's suggestion`;
-}
-
-/** What pressing `e` does when the agent left a (non-sample) suggestion. Null for an unknown value. */
-export function suggestionConsequence(value: string): string | null {
-  switch (value) {
-    case 'stop':
-      return t`The lesson stops appearing in briefs. Its history stays.`;
-    case 'keep':
-      return t`The proposal closes and this reason is held off for 30 days. The lesson stays in use.`;
-    case 'dismiss':
-      return t`The recommendation is closed. It reopens on its own if the rule keeps firing.`;
-    case 'track':
-      return t`We snapshot today's number as the baseline and tell you in a week whether it moved.`;
-    case 'improve':
-      return t`An agent drafts a change to its instructions. Nothing is applied: the draft comes back to Needs you for your approval.`;
-    case 'fix-card':
-      return t`A task is created on the project's board with the text below, and an agent picks it up.`;
-    default:
-      return null;
-  }
 }
 
 /** Compact age: "42 s", "12 min", "2 h", "1 d". */

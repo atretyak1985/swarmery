@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
@@ -185,4 +186,20 @@ func TestLessonsAreaFilterAndPromoteErrors(t *testing.T) {
 			t.Errorf("promote %s = %d, want %d", tc.id, r.StatusCode, tc.want)
 		}
 	}
+}
+
+// decisionReq sends one operator write and returns the closed response.
+func decisionReq(t *testing.T, method, url, body string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest(method, url, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp
 }

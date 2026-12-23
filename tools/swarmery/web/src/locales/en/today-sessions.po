@@ -152,10 +152,6 @@ msgstr "{blockedCount} blocking work"
 msgid "{blockedCount} blocking work · {laterCount} can wait"
 msgstr "{blockedCount} blocking work · {laterCount} can wait"
 
-#: src/pages/today/loopModel.ts
-msgid "{classifierCalls, plural, one {The classifier labelled {count} session —} few {The classifier labelled {count} sessions —} many {The classifier labelled {count} sessions —} other {The classifier labelled {count} sessions —}}"
-msgstr "{classifierCalls, plural, one {The classifier labelled {count} session —} few {The classifier labelled {count} sessions —} many {The classifier labelled {count} sessions —} other {The classifier labelled {count} sessions —}}"
-
 #: src/pages/detail/Chat.tsx
 msgid "{commands, plural, one {ran {count} command} few {ran {count} commands} many {ran {count} commands} other {ran {count} commands}}"
 msgstr "{commands, plural, one {ran {count} command} few {ran {count} commands} many {ran {count} commands} other {ran {count} commands}}"
@@ -227,10 +223,6 @@ msgstr "{kind} is starting — waiting for its transcript…"
 #: src/pages/detail/CallTree.tsx
 msgid "{label} — running"
 msgstr "{label} — running"
-
-#: src/pages/today/loopModel.ts
-msgid "{labelled} {checked} checked by you."
-msgstr "{labelled} {checked} checked by you."
 
 #: src/pages/Overview.tsx
 msgid "{laneApprovals, plural, one {waited {laneWaited} · # approval} few {waited {laneWaited} · # approvals} many {waited {laneWaited} · # approvals} other {waited {laneWaited} · # approvals}}"
@@ -495,10 +487,6 @@ msgstr "agent"
 msgid "Agent change proposed: {title}"
 msgstr "Agent change proposed: {title}"
 
-#: src/pages/NeedsYou.tsx
-msgid "agent: {value}"
-msgstr "agent: {value}"
-
 #: src/pages/detail/DetailRail.tsx
 #: src/pages/detail/SummaryChips.tsx
 #: src/pages/ProjectDetail.tsx
@@ -747,10 +735,6 @@ msgid "calls"
 msgstr "calls"
 
 #: src/pages/NeedsYou.tsx
-msgid "can be undone"
-msgstr "can be undone"
-
-#: src/pages/NeedsYou.tsx
 msgid "Can wait"
 msgstr "Can wait"
 
@@ -814,10 +798,6 @@ msgstr "close"
 #: src/pages/code/FileTabs.tsx
 msgid "Close {name}"
 msgstr "Close {name}"
-
-#: src/pages/NeedsYou.tsx
-msgid "Closed by the agent"
-msgstr "Closed by the agent"
 
 #: src/pages/detail/LiveActivity.tsx
 msgid "Cogitating"
@@ -1715,10 +1695,6 @@ msgstr "no week-over-week comparison"
 #: src/pages/ProjectOverview.tsx
 msgid "none"
 msgstr "none"
-
-#: src/pages/today/loopModel.ts
-msgid "none checked by you yet."
-msgstr "none checked by you yet."
 
 #: src/pages/detail/SessionRail.tsx
 msgid "none matched this session"

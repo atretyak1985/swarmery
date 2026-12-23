@@ -36,11 +36,6 @@ vi.mock('../../api', () => ({
   resolveApproval: vi.fn(async () => ({})),
 }));
 
-vi.mock('../../api/decisions', () => ({
-  fetchDecisions: vi.fn(async () => ({ configured: true, local: true, claude: false, questions: [] })),
-  fetchLabelQueue: vi.fn(async () => []),
-}));
-
 vi.mock('../../api/lessons', () => ({
   fetchLessons: vi.fn(),
   fetchRetirements: vi.fn(async () => []),

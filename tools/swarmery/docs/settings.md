@@ -17,13 +17,13 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (176)
+## Machine — `SWARMERY_*` (172)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 165 |
+| daemon | 161 |
 | child | 7 |
 | family | 3 |
 | dev | 1 |
@@ -92,8 +92,6 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_ROUTINES_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort for routine ai-prompt steps that name no depth of their own. |
 | `SWARMERY_TRAJJUDGE_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `low` | live | yes | Reasoning effort passed as --effort to trajectory-judge runs; off omits the flag. |
 | `SWARMERY_TRAJJUDGE_MODEL` | daemon | string | `claude-sonnet-5` | restart | no | Model the advisory trajectory judge runs with. |
-| `SWARMERY_TRIAGE_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to triage judge runs; off omits the flag. |
-| `SWARMERY_TRIAGE_MODEL` | daemon | string | `claude-haiku-5-5` | live | yes | Model the triage judge runs with. |
 | `SWARMERY_VERIFY_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to verifier runs; off omits the flag. |
 
 ### Permissions
@@ -163,8 +161,6 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_LESSON_WINDOW_RUNS` | daemon | int | `10` | restart | yes | Maximum runs taken on each side of a lesson's activation when measuring its effectiveness (at least 5). |
 | `SWARMERY_PLAIN_FILL` | daemon | bool | `on` | restart | yes | Whether the daemon writes an `## In plain words` section into new plan docs once they are quiet; off disables the filler. |
 | `SWARMERY_SURPRISE_WEIGHTS` | daemon | list | — | restart | yes | Comma-separated component=weight overrides for the surprise index (e.g. outcome_miss=0.4,size_miss=0.1); unnamed components keep their default weights. |
-| `SWARMERY_TRIAGE_AGENT_ERROR_RATE` | daemon | float | `0.5` | live | yes | Failing-run share in (0, 1] at or above which an agent with enough runs is collected as a triage item. |
-| `SWARMERY_TRIAGE_SAMPLE` | daemon | int | `5` | live | yes | Number of classifier items a triage run holds back as samples for the operator. |
 
 ### Notifications
 
@@ -254,7 +250,7 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_VERIFY_CONCURRENCY` | daemon | int | `1` | restart | yes | Size of the verification semaphore, so parallel tasks do not stack compiles and test runs. |
 | `SWARMERY_VERIFY_MEM_MB` | daemon | int | — | live | no | Memory budget of one verification's process tree in MB (positive integer or off); unset uses the session budget. Lets a verifier run a heavier suite than the executor. |
 
-## Project — `.claude/project.json` (2)
+## Project — `.claude/project.json` (4)
 
 Declared in `plugins/core/requirements.json` `projectConfig`; listed here read-only. Edited in Project settings.
 
@@ -262,6 +258,8 @@ Declared in `plugins/core/requirements.json` `projectConfig`; listed here read-o
 |---|---|---|---|---|
 | `quality` | object | — | Quality level: Sets how strictly the daemon checks each phase's work. | `project-settings#quality` |
 | `tdd` | object | — | Test-first check: The daemon checks a `**TDD:** on` phase against its own git history — first commit tests-only, failing there, passing at the tip, untouched in between. | `project-settings#tdd` |
+| `liveCheck` | object | — | Live check in a browser: After a plan with a user interface is finished, one agent starts the app, uses it in a browser and leaves screenshots with its verdict in the Inbox. | `project-settings#liveCheck` |
+| `sandbox` | object | — | Sandbox for phase runs: Holds a phase run's shell commands and file edits inside its own worktree and lets commands reach only the hosts you list. | `project-settings#sandbox` |
 
 ## Phase — phase-doc header rows (7)
 

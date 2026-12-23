@@ -291,7 +291,7 @@ const router = createBrowserRouter([
             ),
           },
           { path: 'lessons', element: <Navigate to="/learning?tab=lessons" replace /> },
-          { path: 'decisions', element: <Navigate to="/learning?tab=classifier" replace /> },
+          { path: 'decisions', element: <Navigate to="/learning" replace /> },
           // Agent Hub — roster (/agents) + selected agent (/agents/:id). One
           // component serves both; the :id is the selected registry agent.
           {

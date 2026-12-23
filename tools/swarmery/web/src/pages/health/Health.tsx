@@ -38,8 +38,6 @@ import { useHealth } from '../../lib/health';
 import { PLACES, type PlaceId } from '../../lib/nav';
 import { useScope } from '../../lib/scope';
 import { CalibrationPanel } from '../LessonsCalibration';
-import { useTriageRun } from '../canwait/useTriageRun';
-import { FrictionTriageStrip } from './FrictionTriageStrip';
 import { AgentDetail, DeniedDetail, ErrorDetail, FleetDetail, RecDetail, RemovableDetail } from './HealthOverview';
 import { PhaseRunsTab } from './PhaseRunsTab';
 import { ResourcesTab } from './ResourcesTab';
@@ -53,7 +51,6 @@ import {
   countProposals,
   countRecs,
   daysFromParam,
-  frictionRunCap,
   placeSub,
   rangeFor,
   uncoveredDenied,
@@ -70,9 +67,6 @@ const Analytics = lazy(() => import('../Analytics').then((m) => ({ default: m.An
 /** Statuses the counts split, fetched in one call. */
 const VERIFIED_RECS = ['verified'] as const;
 const GATHERING_RECS = ['accepted', 'adopted'] as const;
-
-/** What the Friction group's trigger visits: the error groups and the failing agents, nothing from what can wait. */
-const FRICTION_TRIAGE_KINDS = ['friction', 'agent'] as const;
 
 function placeHref(id: PlaceId, slug: string | null): string {
   return PLACES.find((p) => p.id === id)?.href(slug) ?? '/';
@@ -133,41 +127,6 @@ export function Health(): JSX.Element {
       .catch(() => setFriction(null));
   }, [range]);
   useEffect(load, [load]);
-
-  // A mute lifted on the board changes the group count and the overview.
-  const reloadFriction = useCallback((): void => {
-    fetchRetroFriction(range)
-      .then(setFriction)
-      .catch(() => setFriction(null));
-  }, [range]);
-
-  // The Friction group's own triage trigger. When its run ends, the friction data
-  // is refetched twice over, as the unmute path does: Health's copy (group count,
-  // overview) and the embedded Retro panel's copy (bumped key).
-  const [frictionReloadKey, setFrictionReloadKey] = useState(0);
-  const onFrictionRunEnd = useCallback((): void => {
-    reloadFriction();
-    setFrictionReloadKey((k) => k + 1);
-  }, [reloadFriction]);
-  const triage = useTriageRun(projectSlug, onFrictionRunEnd, tab === 'friction');
-  const [starting, setStarting] = useState(false);
-  const [dismissedRunId, setDismissedRunId] = useState<number | null>(null);
-  const [dismissedError, setDismissedError] = useState<string | null>(null);
-  const lastRun = triage.lastRun;
-  const runFailed = lastRun?.status === 'failed';
-  const runError = triage.startError ?? (runFailed ? lastRun.error || t`The triage run failed.` : null);
-  // One identity per error (this start attempt, or that failed run), as in Needs you.
-  const errorKey =
-    triage.startError !== null ? `start:${triage.startError}` : runFailed ? `run:${String(lastRun.id)}` : null;
-  const triageError = errorKey !== null && dismissedError === errorKey ? null : runError;
-  const startFrictionRun = (): void => {
-    if (starting) return;
-    setStarting(true);
-    setDismissedError(null);
-    triage
-      .start({ kinds: FRICTION_TRIAGE_KINDS, cap: frictionRunCap(friction, agents) })
-      .finally(() => setStarting(false));
-  };
 
   // Decisions are not windowed: loaded once per scope. On a project page the
   // recommendations are the project's own, as on the project Today, so the
@@ -231,8 +190,6 @@ export function Health(): JSX.Element {
         section={section}
         range={range}
         laterHref={`${placeHref('needs-you', projectSlug)}?section=later&kind=advisor`}
-        onFrictionChanged={reloadFriction}
-        frictionReloadKey={frictionReloadKey}
       />
     </Suspense>
   );
@@ -266,23 +223,6 @@ export function Health(): JSX.Element {
         if (group !== undefined) return <ErrorDetail group={group} onBoard={toBoard} />;
         return (
           <PageDetail kind={t`health · friction`} kindTone="brand" meta={windowLabel} title={t`Tools you deny and errors that repeat.`}>
-            <div className="mt-3">
-              <FrictionTriageStrip
-                untriaged={friction !== null ? untriagedErrors(friction).length : 0}
-                running={triage.run === null ? null : { done: triage.run.done, total: triage.run.total }}
-                summary={
-                  lastRun === null || runFailed
-                    ? null
-                    : { applied: lastRun.applied, suggested: lastRun.suggested, failed: lastRun.failed }
-                }
-                dismissed={lastRun !== null && dismissedRunId === lastRun.id}
-                error={triageError}
-                busy={starting}
-                onStart={startFrictionRun}
-                onDismiss={() => setDismissedRunId(lastRun?.id ?? null)}
-                onDismissError={() => setDismissedError(errorKey)}
-              />
-            </div>
             {retro('friction')}
           </PageDetail>
         );

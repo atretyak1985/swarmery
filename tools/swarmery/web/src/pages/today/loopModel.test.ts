@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Epic, EpicPhase } from '../../api/types';
-import { buildLoop, epicCounts, fmtCount, type LoopInputs } from './loopModel';
+import { buildLoop, epicCounts, type LoopInputs } from './loopModel';
 
 const NOW = Date.parse('2026-09-27T12:00:00Z');
 const daysAgo = (d: number): string => new Date(NOW - d * 86400_000).toISOString();
@@ -35,8 +35,6 @@ const ZERO: LoopInputs = {
   stoppedPhases: 0,
   scoredRuns: 0,
   farOffPlan: 0,
-  classifierCalls: 0,
-  classifierChecked: 0,
   advisorFindings: 0,
   retirements: 0,
   verifiedChanges: 0,
@@ -92,7 +90,6 @@ describe('buildLoop', () => {
         stoppedPhases: 1,
         scoredRuns: 14,
         farOffPlan: 3,
-        classifierCalls: 1434,
         advisorFindings: 1,
         retirements: 1,
         verifiedChanges: 1,
@@ -105,10 +102,8 @@ describe('buildLoop', () => {
     expect(plan?.unit).toBe('plan');
     expect(plan?.sentence).toBe('2 phases carry a forecast.');
     expect(run?.sentence).toBe('1 phase stopped with nothing done.');
-    expect(measure?.sentence).toBe(
-      `3 landed far from the plan. The classifier labelled ${fmtCount(1434)} sessions —`,
-    );
-    expect(measure?.alert).toBe('none checked by you yet.');
+    expect(measure?.sentence).toBe('3 landed far from the plan.');
+    expect(measure?.alert).toBe('');
     expect(learn?.sentence).toBe(
       '1 Advisor finding, 1 lesson that may have stopped helping. Nothing changes until you say so.',
     );

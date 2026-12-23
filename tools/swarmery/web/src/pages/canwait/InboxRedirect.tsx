@@ -1,6 +1,6 @@
 // The retired Inbox's addresses (plan D-9). The page is gone: what it held is
 // decided in Needs you (its lower section for what can wait, its queue for a
-// permission) or on Learning (lessons, the classifier's labels). Old links —
+// permission) or on Learning (lessons). Old links —
 // bookmarks, notifications, a Today row from before — land on the place that
 // decides them now:
 //
@@ -8,8 +8,7 @@
 //   ?tab=approvals                      → needs-you?tab=approvals
 //   ?tab=advisor|proposals|alerts|
 //        reviews|retire                 → needs-you?section=later&kind=<tab>
-//   ?tab=handled                        → needs-you?section=handled
-//   ?tab=classifier|lessons             → learning?tab=<tab>
+//   ?tab=classifier|lessons             → learning?tab=lessons
 //   anything else                       → needs-you?section=later
 //
 // The same under /p/:slug. The rest of the old query rides along (a permission's
@@ -27,8 +26,7 @@ const TARGETS: readonly [string, string, Record<string, string>][] = [
   ['alerts', 'needs-you', { section: 'later', kind: 'alerts' }],
   ['reviews', 'needs-you', { section: 'later', kind: 'reviews' }],
   ['retire', 'needs-you', { section: 'later', kind: 'retire' }],
-  ['handled', 'needs-you', { section: 'handled' }],
-  ['classifier', 'learning', { tab: 'classifier' }],
+  ['classifier', 'learning', { tab: 'lessons' }],
   ['lessons', 'learning', { tab: 'lessons' }],
 ];
 

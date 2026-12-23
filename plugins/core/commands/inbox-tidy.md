@@ -1,11 +1,11 @@
 ---
-description: Tidy the control-plane Inbox — decide lessons, advisor findings, plan reviews, retirements and classifier labels from evidence, and leave the rest to the operator with a reason
+description: Tidy the control-plane Inbox — decide lessons, advisor findings, plan reviews and retirements from evidence, and leave the rest to the operator with a reason
 color: cyan
 ---
 
 # Inbox Tidy
 
-Arguments: $ARGUMENTS (optional — `--dry-run` prints the decision table and writes nothing; `--project <slug>` narrows the scoped sources; `--only <kind>[,<kind>…]` limits the kinds: `lesson`, `advisor`, `review`, `retire`, `classifier`)
+Arguments: $ARGUMENTS (optional — `--dry-run` prints the decision table and writes nothing; `--project <slug>` narrows the scoped sources; `--only <kind>[,<kind>…]` limits the kinds: `lesson`, `advisor`, `review`, `retire`)
 
 ## What this is
 
@@ -39,7 +39,6 @@ do not fall back to anything else. If `swarmery` is not on `PATH`, try
 | lesson retirement | `GET /api/lessons/retirements` | `POST /api/lessons/retirements/{id}/confirm` · `POST /api/lessons/retirements/{id}/keep` |
 | advisor finding | `GET /api/retro/recommendations?status=proposed` (scoped: `&projectId=<slug>`) | `PATCH /api/retro/recommendations/{id}` `{"status":"accepted"}` or `{"status":"dismissed"}` |
 | plan review | `GET /api/reviews?scope=plan&unacked=1` | `POST /api/reviews/{id}/ack` |
-| classifier label | `GET /api/decisions/queue?limit=all` (scoped: `&project=<slug>`) | `POST /api/decisions/{id}/ground-truth` `{"value":"<one of item.options>"}` |
 
 Read-only here, never decided by this command:
 
@@ -55,14 +54,10 @@ List them in the report so the operator sees the whole Inbox.
    no skip route. Leaving an item undecided is the only way to "skip" it.
 2. **Never `{"confirm": true}`** on a lesson accept. A 409 on accept means the
    candidate is low-confidence: leave it for the operator and say so.
-3. **Classifier ground truth is the operator's answer.** It calibrates the
-   classifier, and a wrong answer is worse than none. Answer only when the
-   session's own record settles it (see below); otherwise leave the question.
-4. **Values come from the item.** A ground-truth `value` must be one of that
-   item's `options`; a recommendation status is `accepted` or `dismissed` only.
-5. **One write per decision, then re-read.** After the writes, re-read every
+3. **A recommendation status is `accepted` or `dismissed` only.**
+4. **One write per decision, then re-read.** After the writes, re-read every
    source and report the before/after counts from the daemon, not from memory.
-6. **Neutral output.** The report names items by id and title only; it quotes no
+5. **Neutral output.** The report names items by id and title only; it quotes no
    transcript content beyond a one-line reason.
 
 ## Decision guide
@@ -98,27 +93,6 @@ List them in the report so the operator sees the whole Inbox.
   way; ack only removes it from the Inbox. If a finding is a real blocker, ack it
   and list it under "Blocked on me" in the report.
 
-### Classifier labels
-
-For each queued session read the first prompt, the agent's final report and the
-tail of the transcript (`GET /api/sessions/<uuid>` for the session record; the
-transcript itself is the session's JSONL under the Claude config's `projects/`
-tree). Then:
-
-- **task type** — what the session was asked to do, not words in its title. A
-  review that found a bug is still `review`; re-running an already-merged phase
-  is the type of the phase.
-- **outcome** — `shipped` only with a commit/PR that landed or a closed phase;
-  `partial` when work was committed but a criterion is still open or the run was
-  cut off; `abandoned`/`failed` only when the record shows it.
-- **failure cause** — take it from the agent's own stop reason (blocked on
-  unmerged dependencies is `blocked-on-operator`, not `quota`; a run that
-  outlived its budget is `timeout`).
-- **divergence cause** (spec vs code) — answer only when the phase doc and the
-  report together name the cause. Otherwise leave it.
-
-When two options are both defensible, leave the question.
-
 ## Procedure
 
 1. Read every source (respect `--project` and `--only`). Print the counts.
@@ -133,18 +107,16 @@ When two options are both defensible, leave the question.
 ```markdown
 # Inbox tidy — <date>
 
-Before: lessons 11 · retirements 1 · advisor 11 · reviews 1 · classifier 64 (48 sessions)
-After:  lessons 1 · retirements 0 · advisor 0 · reviews 0 · classifier 18 (12 sessions)
+Before: lessons 11 · retirements 1 · advisor 11 · reviews 1
+After:  lessons 1 · retirements 0 · advisor 0 · reviews 0
 
 | Kind | Id | Title | Decision | Reason |
 | --- | --- | --- | --- | --- |
 | lesson | 412 | Use the quote service for promotions | accepted | the old pricing method no longer exists |
 | lesson | 415 | Rebase before forecasting | dismissed | contradicts the active base-branch lesson |
-| classifier | 9031 | outcome · <session title> | partial | phase built, one screenshot criterion open |
 
 ## Left for you
 - lesson 418 — low confidence (accept answered 409)
-- classifier 9044 · divergence — the report does not separate spec from code
 
 ## Not decided here
 - approvals 2, agent-change proposals 1, alerts 0
@@ -159,16 +131,13 @@ Now tidy the Inbox: $ARGUMENTS
 ## What it does
 
 Works through the swarmery dashboard's Inbox for you. It reads the waiting lesson
-candidates, lesson retirements, advisor findings, plan reviews and classifier
-questions, decides each one from evidence in the daemon and the repos, and writes
+candidates, lesson retirements, advisor findings and plan reviews, decides each one from evidence in the daemon and the repos, and writes
 the decisions back through the daemon. Anything it cannot answer honestly stays in
 the Inbox, listed with the reason.
 
 ## When to use it
 
 - The Inbox has piled up and you want it cleared without clicking through every item.
-- You do not want to label classifier questions yourself and accept that only the
-  clear-cut ones get answered.
 - You want a written record of why each lesson was accepted or dismissed.
 
 ## When not to use it
@@ -190,8 +159,8 @@ Run `--dry-run` first: it prints the decision table and writes nothing.
 ## Inputs
 
 - **`--dry-run`** — print decisions only — optional.
-- **`--project <slug>`** — narrow advisor findings and classifier questions to one project — optional; lessons, retirements and reviews stay fleet-wide.
-- **`--only <kinds>`** — comma-separated subset of `lesson`, `advisor`, `review`, `retire`, `classifier` — optional; default all.
+- **`--project <slug>`** — narrow advisor findings to one project — optional; lessons, retirements and reviews stay fleet-wide.
+- **`--only <kinds>`** — comma-separated subset of `lesson`, `advisor`, `review`, `retire` — optional; default all.
 
 ## What you get back
 

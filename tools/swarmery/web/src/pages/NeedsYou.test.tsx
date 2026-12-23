@@ -27,7 +27,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../tes
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../api';
-import * as triage from '../api/triage';
 import type { Epic, NeedsYouItem, PermissionRequest, PhaseStateCode, Recommendation, WSMessage } from '../api/types';
 import { activate } from '../i18n';
 import { itemKey } from '../lib/needsYou';
@@ -59,16 +58,6 @@ vi.mock('../api/lessons', async (importOriginal) => ({
 vi.mock('../api/reviews', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/reviews')>()),
   fetchUnackedPlanReviews: vi.fn(async () => []),
-}));
-
-vi.mock('../api/triage', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api/triage')>()),
-  fetchActiveTriageRun: vi.fn(async () => null),
-  fetchTriageRun: vi.fn(async () => null),
-  fetchTriageVerdicts: vi.fn(async () => []),
-  fetchTriageAudit: vi.fn(async () => ({ answered: 0, agree: 0, byQuestion: [] })),
-  acceptTriageVerdict: vi.fn(async () => ({})),
-  undoTriageVerdict: vi.fn(async () => ({})),
 }));
 
 const guard = vi.hoisted(() => ({ answerPhaseDecision: vi.fn() }));
@@ -212,9 +201,8 @@ beforeEach(() => {
   ws.onMessage = null;
   writeText = vi.fn(async () => undefined);
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-  // The Can-wait / Closed-by-the-agent fixtures a couple of tests override.
+  // The Can-wait fixtures a couple of tests override.
   vi.mocked(api.fetchRecommendations).mockResolvedValue({ recommendations: [] });
-  vi.mocked(triage.fetchTriageVerdicts).mockResolvedValue([]);
 });
 
 afterEach(cleanup);
@@ -779,29 +767,6 @@ describe('NeedsYou page', () => {
     vi.mocked(api.fetchRecommendations).mockResolvedValue({
       recommendations: [recommendation({ id: 1, title: 'Error 0', evidence: { count: 3 } })],
     });
-    vi.mocked(triage.fetchTriageVerdicts).mockImplementation(async (states) =>
-      states.includes('applied')
-        ? [
-            {
-              id: 90,
-              runId: 1,
-              kind: 'advisor',
-              class: '',
-              ref: '1',
-              itemKey: '',
-              title: 'Closed one',
-              value: 'dismiss',
-              reason: '',
-              payload: null,
-              prior: null,
-              state: 'applied',
-              createdAt: iso(-60),
-              decidedAt: null,
-              projectId: null,
-            },
-          ]
-        : [],
-    );
     const held = phaseRow('decision-open', { sessionName: 'held' });
     const ready = phaseRow('not-pushed', {
       sessionName: 'ready',
@@ -833,60 +798,28 @@ describe('NeedsYou page', () => {
       expect(within(later).getByText('Можуть зачекати')).toBeTruthy();
       expect(within(later).getByText('1')).toBeTruthy();
       expect(within(later).getByText('нічого не блокують')).toBeTruthy();
-      const handled = await screen.findByRole('button', { name: /Закрито агентом/ });
-      expect(within(handled).getByText('Закрито агентом')).toBeTruthy();
-      expect(within(handled).getByText('можна скасувати')).toBeTruthy();
     } finally {
       await act(() => activate('en'));
     }
   });
 
-  it('keeps Can wait and Closed by the agent collapsed until opened, merging repeating findings', async () => {
+  it('keeps Can wait collapsed until opened, merging repeating findings', async () => {
     const counts = [71, 52, 38, 24, 17, 12];
     vi.mocked(api.fetchRecommendations).mockResolvedValue({
       recommendations: counts.map((n, i) => recommendation({ id: i + 1, title: `Error ${String(i)}`, evidence: { count: n } })),
     });
-    vi.mocked(triage.fetchTriageVerdicts).mockImplementation(async (states) =>
-      states.includes('applied')
-        ? [
-            {
-              id: 90,
-              runId: 1,
-              kind: 'advisor',
-              class: '',
-              ref: '1',
-              itemKey: '',
-              title: 'Closed one',
-              value: 'dismiss',
-              reason: '',
-              payload: null,
-              prior: null,
-              state: 'applied',
-              createdAt: iso(-60),
-              decidedAt: null,
-              projectId: null,
-            },
-          ]
-        : [],
-    );
     serve([AWAITING]);
     await renderPage();
 
     const laterToggle = await screen.findByRole('button', { name: /Can wait/ });
-    const handledToggle = screen.getByRole('button', { name: /Closed by the agent/ });
     expect(laterToggle.getAttribute('aria-expanded')).toBe('false');
-    expect(handledToggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByTestId('needs-you-later-row')).toBeNull();
-    expect(screen.queryByTestId('needs-you-handled-row')).toBeNull();
 
     fireEvent.click(laterToggle);
-    fireEvent.click(handledToggle);
     expect(laterToggle.getAttribute('aria-expanded')).toBe('true');
-    expect(handledToggle.getAttribute('aria-expanded')).toBe('true');
     const merged = await screen.findByTestId('needs-you-later-row');
     expect(merged.textContent).toContain('214');
     expect(screen.getAllByTestId('needs-you-later-row')).toHaveLength(1); // 6 findings, one row
-    expect(screen.getAllByTestId('needs-you-handled-row')).toHaveLength(1);
   });
 
   it('a merge-only phase row carries the branch-and-PR button inline, which runs the card\u2019s own action', async () => {

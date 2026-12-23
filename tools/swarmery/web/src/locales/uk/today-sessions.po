@@ -152,10 +152,6 @@ msgstr "{blockedCount} блокують роботу"
 msgid "{blockedCount} blocking work · {laterCount} can wait"
 msgstr "{blockedCount} блокують роботу · {laterCount} можуть зачекати"
 
-#: src/pages/today/loopModel.ts
-msgid "{classifierCalls, plural, one {The classifier labelled {count} session —} few {The classifier labelled {count} sessions —} many {The classifier labelled {count} sessions —} other {The classifier labelled {count} sessions —}}"
-msgstr "{classifierCalls, plural, one {Класифікатор позначив {count} сесію —} few {Класифікатор позначив {count} сесії —} many {Класифікатор позначив {count} сесій —} other {Класифікатор позначив {count} сесії —}}"
-
 #: src/pages/detail/Chat.tsx
 msgid "{commands, plural, one {ran {count} command} few {ran {count} commands} many {ran {count} commands} other {ran {count} commands}}"
 msgstr "{commands, plural, one {виконано {count} команду} few {виконано {count} команди} many {виконано {count} команд} other {виконано {count} команди}}"
@@ -227,10 +223,6 @@ msgstr "{kind} стартує — чекаємо на транскрипт…"
 #: src/pages/detail/CallTree.tsx
 msgid "{label} — running"
 msgstr "{label} — виконується"
-
-#: src/pages/today/loopModel.ts
-msgid "{labelled} {checked} checked by you."
-msgstr "{labelled} {checked} перевірено вами."
 
 #: src/pages/Overview.tsx
 msgid "{laneApprovals, plural, one {waited {laneWaited} · # approval} few {waited {laneWaited} · # approvals} many {waited {laneWaited} · # approvals} other {waited {laneWaited} · # approvals}}"
@@ -495,10 +487,6 @@ msgstr "агент"
 msgid "Agent change proposed: {title}"
 msgstr "Запропоновано зміну агента: {title}"
 
-#: src/pages/NeedsYou.tsx
-msgid "agent: {value}"
-msgstr "агент: {value}"
-
 #: src/pages/detail/DetailRail.tsx
 #: src/pages/detail/SummaryChips.tsx
 #: src/pages/ProjectDetail.tsx
@@ -747,10 +735,6 @@ msgid "calls"
 msgstr "виклики"
 
 #: src/pages/NeedsYou.tsx
-msgid "can be undone"
-msgstr "можна скасувати"
-
-#: src/pages/NeedsYou.tsx
 msgid "Can wait"
 msgstr "Можуть зачекати"
 
@@ -814,10 +798,6 @@ msgstr "закрити"
 #: src/pages/code/FileTabs.tsx
 msgid "Close {name}"
 msgstr "Закрити {name}"
-
-#: src/pages/NeedsYou.tsx
-msgid "Closed by the agent"
-msgstr "Закрито агентом"
 
 #: src/pages/detail/LiveActivity.tsx
 msgid "Cogitating"
@@ -1715,10 +1695,6 @@ msgstr "немає порівняння з минулим тижнем"
 #: src/pages/ProjectOverview.tsx
 msgid "none"
 msgstr "немає"
-
-#: src/pages/today/loopModel.ts
-msgid "none checked by you yet."
-msgstr "ви ще жодної не перевірили."
 
 #: src/pages/detail/SessionRail.tsx
 msgid "none matched this session"

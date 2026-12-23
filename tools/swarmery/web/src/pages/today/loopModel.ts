@@ -51,8 +51,6 @@ export interface LoopInputs {
   stoppedPhases: number;
   scoredRuns: number;
   farOffPlan: number;
-  classifierCalls: number;
-  classifierChecked: number;
   advisorFindings: number;
   retirements: number;
   verifiedChanges: number;
@@ -205,8 +203,8 @@ function runStage(i: LoopInputs, href: string): Stage {
 }
 
 function measureStage(i: LoopInputs, href: string): Stage {
-  const { scoredRuns, classifierCalls } = i;
-  if (scoredRuns === 0 && classifierCalls === 0) {
+  const { scoredRuns } = i;
+  if (scoredRuns === 0) {
     return {
       id: 'measure',
       step: 3,
@@ -220,44 +218,23 @@ function measureStage(i: LoopInputs, href: string): Stage {
       waiting: false,
     };
   }
-  const parts: string[] = [];
-  if (scoredRuns > 0) {
-    parts.push(
-      i.farOffPlan > 0
-        ? plural(i.farOffPlan, {
-            one: '# landed far from the plan.',
-            few: '# landed far from the plan.',
-            many: '# landed far from the plan.',
-            other: '# landed far from the plan.',
-          })
-        : t`All landed close to the plan.`,
-    );
-  }
-  let alert = '';
-  if (classifierCalls > 0) {
-    const count = fmtCount(classifierCalls);
-    const labelled = plural(classifierCalls, {
-      one: `The classifier labelled ${count} session —`,
-      few: `The classifier labelled ${count} sessions —`,
-      many: `The classifier labelled ${count} sessions —`,
-      other: `The classifier labelled ${count} sessions —`,
-    });
-    if (i.classifierChecked === 0) {
-      parts.push(labelled);
-      alert = t`none checked by you yet.`;
-    } else {
-      const checked = fmtCount(i.classifierChecked);
-      parts.push(t`${labelled} ${checked} checked by you.`);
-    }
-  }
+  const sentence =
+    i.farOffPlan > 0
+      ? plural(i.farOffPlan, {
+          one: '# landed far from the plan.',
+          few: '# landed far from the plan.',
+          many: '# landed far from the plan.',
+          other: '# landed far from the plan.',
+        })
+      : t`All landed close to the plan.`;
   return {
     id: 'measure',
     step: 3,
     title: t`Measure`,
     n: scoredRuns,
     unit: plural(scoredRuns, { one: 'run scored', few: 'runs scored', many: 'runs scored', other: 'runs scored' }),
-    sentence: parts.join(' '),
-    alert,
+    sentence,
+    alert: '',
     href,
     linkLabel: t`Health →`,
     waiting: false,

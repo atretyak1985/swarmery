@@ -54,7 +54,6 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/taskcap"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/term"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/trajjudge"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/triage"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/verify"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wtjanitor"
 )
@@ -213,10 +212,6 @@ var oldFallback = map[string]string{
 	"SWARMERY_TRAJJUDGE_CAP":             "10",                                                     // cmd/swarmery/main.go:1939
 	"SWARMERY_TRAJJUDGE_EFFORT":          trajjudge.DefaultEffort,                                  // trajjudge/trajjudge.go:235
 	"SWARMERY_TRAJJUDGE_MODEL":           trajjudge.DefaultModel,                                   // cmd/swarmery/main.go:1934
-	"SWARMERY_TRIAGE_AGENT_ERROR_RATE":   "0.5",                                                    // api/triage_agents.go:30 agentErrorRateDefault
-	"SWARMERY_TRIAGE_EFFORT":             triage.DefaultEffort,                                     // triage/judge.go:26
-	"SWARMERY_TRIAGE_MODEL":              triage.DefaultModel,                                      // triage/judge.go:72
-	"SWARMERY_TRIAGE_SAMPLE":             "5",                                                      // triage/policy.go:33 classifier SampleMax
 	"SWARMERY_TRUSTED_ORIGINS":           "",                                                       // cmd/swarmery/main.go:1587 own origin only
 	"SWARMERY_USAGE_LIMITS":              "",                                                       // api/usage.go:347 no estimate card
 	"SWARMERY_USAGE_OAUTH":               "",                                                       // usage/creds.go:144 on unless "0"

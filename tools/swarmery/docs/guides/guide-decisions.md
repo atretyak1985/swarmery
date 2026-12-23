@@ -91,9 +91,7 @@ phase or plan run. It is a fallback for a model that cannot label those runs wel
 enough; turn it on with `SWARMERY_DECIDE_R5=on` only after the eval below shows its
 precision on your own labels.
 
-An answer a rule gave is **not** listed on **Learning → Classifier**: there is nothing
-in it for you to judge. It is still recorded, and
-`GET /api/decisions/queue?rules=1` returns it when you want to audit the rules.
+An answer a rule gave is recorded like any other.
 
 ### Account and API failures
 
@@ -213,24 +211,15 @@ grep 'decide: local=' ~/.swarmery/logs/swarmery.err.log | tail -1
 
 `local=off` means `SWARMERY_DECIDE_URL` did not reach the daemon.
 
-The classifier tab stops showing *No local model configured*. Calls start
-appearing as runs finish and the 15-minute D2 pass reaches your sessions. A question
-whose status sentence reports errors usually means the server is not running or the
-model id is wrong.
+Labels start appearing on finished sessions as the 15-minute D2 pass reaches them.
 
 ## Shadow first, active later
 
-The mode switch on each question reads **off · watching · acting** — the dashboard's
-words for the `off`, `shadow` and `active` values of the environment variables.
+Every question starts in **shadow**: it is asked, the answer is logged,
+and nothing acts on it.
 
-Every question starts in **shadow** (*watching*): it is asked, the answer is logged,
-and nothing acts on it. The model's answers wait on **Learning → Classifier** for
-you to check — that is how you find out whether a model is good enough before trusting
-it. Answers the rules gave are not queued.
-
-- **agreement** (*matches you*) is the share of answers that matched what actually
-  happened, over the decisions that have a ground truth — including the ones you
-  checked. D1 records its own: when a run was continued,
+- **agreement** is the share of answers that matched what actually
+  happened, over the decisions that have a ground truth. D1 records its own: when a run was continued,
   the next run's end says whether continuing was right.
 - **confidence** is a histogram of how sure the model was. Confidence is *calibrated*
   only when the server returns token log-probabilities; whether it does depends on the
@@ -239,8 +228,7 @@ it. Answers the rules gave are not queued.
 
 Only D1 changes behaviour when active, and it fails safe: below the threshold, or
 uncalibrated, it does not continue the run — it stops and notifies you. Promote a
-question to *acting* with its mode switch once its agreement is high; the switch
-overrides the environment default for that one question.
+question with its environment variable once its agreement is high.
 
 ## Measuring a change before you trust it
 
@@ -297,6 +285,6 @@ database error — so a script can gate a change on it.
 
 ## Turning it off
 
-Unset `SWARMERY_DECIDE_URL` and restart the daemon, or set a single question to `off`
-on Learning → The classifier. The logged decisions stay in the database; nothing else depends
+Unset `SWARMERY_DECIDE_URL` and restart the daemon, or set a single question's
+environment variable to `off`. The logged decisions stay in the database; nothing else depends
 on them.

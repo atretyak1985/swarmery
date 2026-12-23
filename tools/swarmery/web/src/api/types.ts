@@ -1336,14 +1336,11 @@ export interface RetroDeniedTool {
   has_rule: boolean;
 }
 
-/** What became of a recurring error group: nothing yet, muted as noise, filed or fixed. */
-export type FrictionTriageState = 'untriaged' | 'muted' | 'tracked' | 'fix_proposed';
+/** What became of a recurring error group: nothing yet, filed or fixed. */
+export type FrictionTriageState = 'untriaged' | 'tracked' | 'fix_proposed';
 
 export interface FrictionTriage {
   state: FrictionTriageState;
-  reason?: string;
-  /** RFC 3339 — when the mute lapses. */
-  mutedUntil?: string;
   /** The advisor recommendation tracking / fixing the group. */
   recommendationId?: number;
 }
@@ -1355,7 +1352,7 @@ export interface RetroErrorGroup {
   count: number;
   last_ts: string;
   sessions: string[];
-  /** Optional: a daemon without the triage backend omits it — read it as untriaged. */
+  /** Optional: an older daemon omits it — read it as untriaged. */
   triage?: FrictionTriage;
 }
 

@@ -10,11 +10,11 @@ cloud, no account, no telemetry.
 screenshots: [docs/TOUR.md](../../docs/TOUR.md).
 
 - **Today** — the home: this week's loop (Plan → Run → Measure → Learn → Change), what waits on you, what runs now, and the day in detail (wait time, per-project lanes, notable sessions).
-- **Inbox** — every decision waiting on the operator: permission requests and `AskUserQuestion`, lessons, advisor recommendations, agent-change proposals, classifier checks. Rules and history at `/approvals/manage`.
+- **Inbox** — every decision waiting on the operator: permission requests and `AskUserQuestion`, lessons, advisor recommendations, agent-change proposals. Rules and history at `/approvals/manage`.
 - **Sessions** — every session across all projects, day-grouped and live; each opens to **Chat · Timeline · Diffs**. Guide: [docs/guides/guide-sessions.md](docs/guides/guide-sessions.md).
 - **Plans** — New plan (Planning Mode) · Plans · Board · Playbooks. A board card you run is dispatched to a headless agent in its own worktree, with a one-phase micro-plan in the project's workspace. Guide: [docs/guides/guide-plans.md](docs/guides/guide-plans.md).
 - **Health** — Overview · Agents · Friction · Estimates · Advisor · Cost & tokens over one date range: per-agent scorecards, the friction board, a deterministic advisor with a tracked recommendation lifecycle (`proposed → accepted → adopted → verified`), and cost analytics. Reference: [docs/retro.md](docs/retro.md).
-- **Learning** — Lessons · The classifier · Forecast honesty · Proof. Classifier setup: [docs/guides/guide-decisions.md](docs/guides/guide-decisions.md).
+- **Learning** — Lessons · Proof · Forecast honesty. Classifier setup: [docs/guides/guide-decisions.md](docs/guides/guide-decisions.md).
 - **Knowledge** — a project's Memory, Architecture map, and the Serena / Graphify dashboards.
 - **Docs** — the guides and reference docs, rendered in-app.
 - **System** — the full Claude config graph across global, project and plugin-cache scopes: Agents · Skills · Plugins · Hooks · Routines · Insights, with lint badges and version history.
@@ -116,7 +116,7 @@ daemon" from the address it actually listens on, and both are extended only by
   also refuses a request with no `Origin` at all.
 - **Non-browser clients authenticate.** A write or a `/api/ws` upgrade that
   carries no `Origin` (the hook shim, `swarmery api`, `swarmery console`,
-  `swarmery triage run`, the notch companion) must be signed with the link
+  the notch companion) must be signed with the link
   token in `~/.swarmery/link-token` (`Authorization: Swarmery-HMAC …`; the
   token itself never goes on the wire, see `docs/mods-link-protocol.md`), or it
   gets `401`. The legacy `Bearer <token>` form sends the token itself; it is
@@ -236,7 +236,7 @@ Notes on `SWARMERY_AGENT_SCRUB_VCS_TOKENS`:
 - **Not every spawn goes through `runcore`, so not every spawn is scrubbed.** These paths compose their own env with `claudeacct.SpawnEnvResolved` and are unaffected by the flag:
   - `internal/routines/runner.go` (routines)
   - `internal/api/resume.go` (session resume)
-  - `internal/systemspawn/systemspawn.go` (the one-shot system spawns: decide, triage judge, lessons, extract, handoff, improve, retro analysis, trajectory judge, reply extractor, account probe)
+  - `internal/systemspawn/systemspawn.go` (the one-shot system spawns: decide, lessons, extract, handoff, improve, retro analysis, trajectory judge, reply extractor, account probe)
   - `internal/provision/runner.go` (provisioning)
 
 The session budget (`SWARMERY_TEST_WORKERS`, `SWARMERY_SESSION_MEM_MB`, `SWARMERY_CMD_TIMEOUT`) is added at the same point as the scrub, after it, so it reaches the same `runcore` spawns and not the four paths above.
@@ -875,44 +875,9 @@ effort from `SWARMERY_RESUME_EFFORT`, not from the routed effort.
    behaviour, pinned argv-for-argv by `TestRouteOffGolden` — or back to
    `shadow` to keep recording.
 
-## Nightly inbox triage
-
-`config/routines/inbox-triage.json` ships a routine, `inbox-triage-nightly`,
-that labels the classifier queue every night at 03:30 without the operator. Its
-one `command` step runs
-`swarmery triage run --kinds classifier --cap 60 --trigger schedule --wait`:
-a triage run on the running daemon limited to **the classifier kind**, and to
-**at most 60 sessions a night**. It writes classifier labels and records its
-verdicts; it does not accept lessons, dismiss recommendations or decide anything
-else in the inbox. A machine
-asleep at 03:30 runs it once on wake (`catchUp: run_one`).
-
-The daemon never seeds it by itself. Seed it once, from `tools/swarmery/`
-(idempotent by name — seeding again updates the same routine):
-
-```bash
-swarmery routine seed --from config/routines/inbox-triage.json
-```
-
-Two ways to stop it:
-
-- **Disable the routine** on the Routines page (`enabled=false`): the scheduler
-  never fires it again; every other routine keeps running.
-- **`SWARMERY_ROUTINES=0`** in the daemon env stops the scheduler for every
-  routine. A manual **Run now** on the Routines page still works with the
-  switch off — on purpose: the switch stops what fires on its own, not what the
-  operator asks for.
-
-The two subcommands behind it:
-
-| Command | What it does | Exit codes |
-|---|---|---|
-| `swarmery triage run [--kinds <a,b>] [--project <slug>] [--cap <n>] [--trigger operator\|schedule] [--wait] [--wait-timeout <dur>] [--port <n>] [--url <base>]` | Starts a run on the running daemon over HTTP (never opens the database). `--wait` polls it every 5 s until it ends and prints `triage run <id>: ok · applied N · suggested N · skipped N · failed N · $X.XX`; `--wait-timeout` (default 50m) stops waiting, not the run. | `0` the run ended ok, **or another run was already active** (the work is being done) · `1` the run ended failed, it no longer exists (404 on the poll), the wait timed out, or the command was cancelled (SIGINT/SIGTERM) · `2` usage, or the daemon is unreachable |
-| `swarmery triage check [--run <id>] [--strict-leftovers] [--db <path>]` | Read-only audit (opens the database without migrating, `query_only`): the run's status is `ok` and its counters match its verdict rows — both always strict. The classifier sessions still queued in the run's **own scope** (its project, or the whole fleet) are split into four buckets: **covered by this run** (a `sample`/`skipped`/`failed`/`rejected`/`suggested`/`undone`/`undoing` verdict from it on a queued decision — `applied` does not count, an applied label takes the question out of the queue; `undone` does, the operator took the label back), **held by an earlier run** (the engine's own blocking rule, applied to each queued decision over the runs with a lower id: a `sample`/`suggested`/`undone`/`undoing` verdict, a `skipped` one from the 7 days before this run started, or three `failed`/`rejected` ones in those 7 days — so this run skipped the session and wrote no row), **arrived after the run started**, and **unexplained** (listed by session). Unexplained sessions fail the check only with `--strict-leftovers`; without it they are informational, since a run that stopped at its cap leaves them too. Queue decisions the classifier cannot reach — no session, or a session not ingested — are counted for information and never fail the check. A run whose kinds exclude `classifier` skips the queue checks. Default run: the newest fleet-wide run the operator started. | `0` everything matches · `1` a mismatch, or no such run · `2` usage or database error |
-
 ## Weekly memory review
 
-`config/routines/memory-review.json` ships a second routine, `memory-review-weekly`,
+`config/routines/memory-review.json` ships a routine, `memory-review-weekly`,
 that turns "read your memory every Friday" into a dated record in `routine_runs`.
 Every Friday at 09:00 it runs two `command` steps over **every non-archived
 project**, both read-only:
@@ -938,12 +903,18 @@ The daemon never seeds it by itself. Seed it once, from `tools/swarmery/`
 swarmery routine seed --from config/routines/memory-review.json
 ```
 
-Disabling and the `SWARMERY_ROUTINES=0` switch work exactly as for
-`inbox-triage-nightly` above.
+Two ways to stop it:
+
+- **Disable the routine** on the Routines page (`enabled=false`): the scheduler
+  never fires it again; every other routine keeps running.
+- **`SWARMERY_ROUTINES=0`** in the daemon env stops the scheduler for every
+  routine. A manual **Run now** on the Routines page still works with the
+  switch off — on purpose: the switch stops what fires on its own, not what the
+  operator asks for.
 
 ## GitHub inbox
 
-`config/routines/github-inbox.json` ships a third routine, `github-inbox`, that
+`config/routines/github-inbox.json` ships a second routine, `github-inbox`, that
 turns new GitHub issues and pull-request comments into board drafts without
 anyone copying them. Every two hours (minute 15) it runs two steps:
 

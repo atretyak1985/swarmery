@@ -5584,10 +5584,6 @@ msgstr "unknown: this app is too old to say"
 msgid "Unlock"
 msgstr "Unlock"
 
-#: src/api.ts
-msgid "unmute failed: {status}"
-msgstr "unmute failed: {status}"
-
 #: src/workspace/TaskCard.tsx
 msgid "unpause this card"
 msgstr "unpause this card"

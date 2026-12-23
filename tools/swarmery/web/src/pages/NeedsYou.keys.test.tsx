@@ -41,15 +41,6 @@ vi.mock('../api/reviews', async (importOriginal) => ({
   fetchUnackedPlanReviews: vi.fn(async () => []),
 }));
 
-vi.mock('../api/triage', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../api/triage')>()),
-  fetchActiveTriageRun: vi.fn(async () => null),
-  fetchTriageRun: vi.fn(async () => null),
-  fetchTriageVerdicts: vi.fn(async () => []),
-  fetchTriageAudit: vi.fn(async () => ({ answered: 0, agree: 0, byQuestion: [] })),
-  acceptTriageVerdict: vi.fn(async () => ({})),
-  undoTriageVerdict: vi.fn(async () => ({})),
-}));
 vi.mock('../lib/ws', () => ({ useLiveUpdates: () => undefined }));
 
 const NOW = Date.now();

@@ -160,12 +160,7 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// retro improvement loop: per-agent scorecards + friction board (retro.go);
 	// phase 2 adds the artifact-backed lessons feed + estimation table.
 	mux.HandleFunc("GET /api/retro/agents", h.retroAgents)
-	// decision classifier (phase 9): per-question stats, mode switch, operator
-	// ground truth, and a session's D2 labels.
-	mux.HandleFunc("GET /api/decisions", h.decisionsSummary)
-	mux.HandleFunc("PUT /api/decisions/{question}/mode", requireLocalOrigin(h.putDecisionMode))
-	mux.HandleFunc("GET /api/decisions/queue", h.decisionsQueue)
-	mux.HandleFunc("POST /api/decisions/{id}/ground-truth", requireLocalOrigin(h.postDecisionTruth))
+	// decision classifier (phase 9): a session's D2 labels.
 	mux.HandleFunc("GET /api/decisions/labels/{uuid}", h.sessionDecisionLabels)
 	// lessons from surprise (phase 14): the operator's review queue. Accept is the
 	// only path by which a lesson becomes active.
@@ -199,8 +194,6 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /api/phaseruns/report", h.phaseRunsReport)
 	mux.HandleFunc("GET /api/route/decision", h.routeDecision)
 	mux.HandleFunc("GET /api/retro/friction", h.retroFriction)
-	// Lift a mute on one error group (a triage-made mute's verdict → undone).
-	mux.HandleFunc("DELETE /api/retro/friction/mute", requireLocalOrigin(h.unmuteFrictionGroup))
 	mux.HandleFunc("GET /api/retro/lessons", h.retroLessons)
 	mux.HandleFunc("GET /api/retro/tasks", h.retroTasks)
 	// phase 3: internal/advisor recommendations. The writes carry the same D4
@@ -479,21 +472,6 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("POST /api/routines/{id}/run", requireLocalOrigin(h.runRoutine))
 	mux.HandleFunc("GET /api/routines/{id}/runs", h.listRoutineRuns)
 	mux.HandleFunc("POST /api/hooks/routine/{id}/{token}", h.hookRoutine)
-
-	// inbox triage agent: recorded single-flight triage runs + their verdicts.
-	// Start and undo are mutating, so they carry the D4 origin fence; every
-	// route answers 503 until the daemon attaches the service.
-	mux.HandleFunc("POST /api/triage/runs", requireLocalOrigin(h.startTriageRun))
-	mux.HandleFunc("GET /api/triage/runs", h.listTriageRuns)
-	mux.HandleFunc("GET /api/triage/runs/active", h.activeTriageRun)
-	mux.HandleFunc("GET /api/triage/runs/{id}", h.getTriageRun)
-	mux.HandleFunc("GET /api/triage/verdicts", h.listTriageVerdicts)
-	mux.HandleFunc("POST /api/triage/verdicts/{id}/undo", requireLocalOrigin(h.undoTriageVerdict))
-	// accept a suggestion (claim-first); accept-all is a literal path and never
-	// matches the {id}/accept pattern (different segment count).
-	mux.HandleFunc("POST /api/triage/verdicts/accept-all", requireLocalOrigin(h.acceptAllTriageVerdicts))
-	mux.HandleFunc("POST /api/triage/verdicts/{id}/accept", requireLocalOrigin(h.acceptTriageVerdict))
-	mux.HandleFunc("GET /api/triage/audit", h.getTriageAudit)
 
 	// fusion phase 11: permission presets — a project's human-readable policy
 	// (unrestricted | approval-required | locked-down + per-category overrides)

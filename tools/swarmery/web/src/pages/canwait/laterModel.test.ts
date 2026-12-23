@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 //
 // The model of what can wait (Canvas v3 phase 3): every source normalises,
-// urgent items sort first by expiry, the rest oldest-first, and the agent's
-// suggestions attach to their items. Classifier questions grouping per session
-// moved with the label queue to learning/classifierQueueModel.test.ts; lesson
-// candidates are not a kind here.
+// urgent items sort first by expiry and the rest oldest-first. Lesson candidates
+// are not a kind here.
 //
 // Runs with the rest of the web suite: `npm test` (vitest, also a swarmery-ci
 // step). On its own: `npx vitest run src/pages/canwait/laterModel.test.ts`.
@@ -13,12 +11,10 @@ import { describe, expect, it } from 'vitest';
 import type { Alert } from '../../api/alerts';
 import type { RetirementProposal } from '../../api/lessons';
 import type { AgentChangeProposal, PermissionRequest, Recommendation } from '../../api/types';
-import type { TriageVerdict } from '../../api/triage';
 import {
   INBOX_KINDS,
   INBOX_TABS,
   ageLabel,
-  attachSuggestions,
   expiresInLabel,
   sortItems,
   toItems,
@@ -109,13 +105,11 @@ describe('toItems', () => {
     expect(items[3]?.context).toBe('not helping');
   });
 
-  it('has no lesson or classifier kind or tab: those are decided on Learning (SC-1, SC-3)', () => {
+  it('has no lesson kind or tab: those are decided on Learning (SC-1, SC-3)', () => {
     const kinds: readonly string[] = INBOX_KINDS;
     expect(kinds).not.toContain('lesson');
-    expect(kinds).not.toContain('classifier');
     const tabs = INBOX_TABS.map((tab) => tab.id as string);
     expect(tabs).not.toContain('lessons');
-    expect(tabs).not.toContain('classifier');
   });
 
   it('titles an AskUserQuestion approval by its question count', () => {
@@ -220,74 +214,6 @@ describe('sortItems', () => {
       recommendations: [rec(4, '2026-09-20T10:00:00Z')],
     });
     expect(sortItems(items).map((i) => i.key)).toEqual(['approval:2', 'approval:1', 'advisor:4', 'retire:3']);
-  });
-});
-
-function verdict(over: Partial<TriageVerdict> & Pick<TriageVerdict, 'id' | 'kind' | 'ref'>): TriageVerdict {
-  return {
-    runId: 1,
-    class: '',
-    itemKey: '',
-    title: '',
-    value: 'accept',
-    reason: 'because',
-    payload: null,
-    prior: null,
-    state: 'suggested',
-    createdAt: '2026-10-05T09:00:00Z',
-    decidedAt: null,
-    projectId: null,
-    ...over,
-  };
-}
-
-describe('attachSuggestions', () => {
-  const items = toItems({
-    recommendations: [rec(11, '2026-09-26T10:00:00Z'), rec(12, '2026-09-26T11:00:00Z')],
-    retirements: [retirement(6, '2026-09-22T10:00:00Z')],
-    proposals: [proposal(4, '2026-09-26T10:00:00Z')],
-  });
-  const byKey = (out: InboxItem[], key: string): InboxItem => out.find((i) => i.key === key) as InboxItem;
-
-  it('matches an advisor recommendation by id and leaves the others unchanged', () => {
-    const out = attachSuggestions(items, [verdict({ id: 1, kind: 'advisor', ref: '12', value: 'dismiss' })]);
-    expect(byKey(out, 'advisor:12').suggestion).toEqual({
-      verdictIds: [1],
-      value: 'dismiss',
-      reason: 'because',
-      sample: false,
-    });
-    expect(byKey(out, 'advisor:11').suggestion).toBeUndefined();
-    expect(byKey(out, 'advisor:11')).toBe(items.find((i) => i.key === 'advisor:11'));
-  });
-
-  it('matches an advisor recommendation and carries the fix-card', () => {
-    const out = attachSuggestions(items, [
-      verdict({ id: 2, kind: 'advisor', ref: '11', value: 'fix-card', payload: { title: 'T', prompt: 'P' } }),
-    ]);
-    expect(byKey(out, 'advisor:11').suggestion?.card).toEqual({ title: 'T', prompt: 'P' });
-  });
-
-  it('matches a retirement proposal by id', () => {
-    const out = attachSuggestions(items, [verdict({ id: 3, kind: 'retire', ref: '6', value: 'keep' })]);
-    expect(byKey(out, 'retire:6').suggestion?.value).toBe('keep');
-  });
-
-  it('does not cross kinds: a lesson or classifier verdict never lands on an item with the same id', () => {
-    const out = attachSuggestions(items, [
-      verdict({ id: 4, kind: 'lesson', ref: '11' }),
-      verdict({ id: 5, kind: 'classifier', ref: '6' }),
-    ]);
-    expect(byKey(out, 'advisor:11').suggestion).toBeUndefined();
-    expect(byKey(out, 'retire:6').suggestion).toBeUndefined();
-  });
-
-  it('attaches nothing for verdicts that are no longer open', () => {
-    const out = attachSuggestions(items, [
-      verdict({ id: 7, kind: 'advisor', ref: '11', state: 'stale' }),
-      verdict({ id: 8, kind: 'advisor', ref: '12', state: 'applied' }),
-    ]);
-    expect(out.every((i) => i.suggestion === undefined)).toBe(true);
   });
 });
 

@@ -40,10 +40,6 @@ type Handler struct {
 	// read and its guarded status write — a test seam for the 409 conflict
 	// path (nil in production).
 	recPatchHook func()
-	// triageAcceptHook, when non-nil, runs between a triage accept's claim and
-	// its action — a test seam for an item that changes after the open check
-	// (nil in production).
-	triageAcceptHook func()
 	// closeNoChangeHook, when non-nil, runs between close-no-change's running
 	// check and its guarded status write — a test seam for a card the
 	// dispatcher picks up in that gap (nil in production).
