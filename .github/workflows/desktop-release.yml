@@ -13,7 +13,7 @@ name: desktop-release
 # release as an update — so nobody is offered a half-uploaded one.
 # When GitHub has no free macOS runner, `scripts/release.sh app --local` builds and
 # publishes the macOS files from a Mac; the tag that creates starts this
-# workflow, which then skips macOS and adds the rest.
+# workflow, which then skips macOS, signs the update in `sign` and adds the rest.
 # The update files are signed with the updater key (tools/desktop/README.md,
 # "Update signing key"). The macOS app is signed and notarized by Apple when
 # the APPLE_* secrets are set (same README, "Apple signing"); Windows is unsigned.
@@ -47,6 +47,7 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       macos_published: ${{ steps.macos.outputs.published }}
+      macos_signed: ${{ steps.macos.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,10 +87,12 @@ jobs:
             --jq '.[] | select(.tag_name == env.TAG) | .assets[].name')"
           published=true
           name="Swarmery-${VERSION}-macos-universal"
-          for asset in "$name.dmg" "$name.app.tar.gz" "$name.app.tar.gz.sig" SHA256SUMS; do
+          for asset in "$name.dmg" "$name.app.tar.gz" SHA256SUMS; do
             grep -qxF "$asset" <<< "$assets" || published=false
           done
-          echo "published=$published" | tee -a "$GITHUB_OUTPUT"
+          signed=false
+          if grep -qxF "$name.app.tar.gz.sig" <<< "$assets"; then signed=true; fi
+          printf 'published=%s\nsigned=%s\n' "$published" "$signed" | tee -a "$GITHUB_OUTPUT"
 
   macos:
     needs: plan
@@ -149,12 +152,60 @@ jobs:
           # Creates the tag at this commit when the run came from a merge.
           bash scripts/publish-macos.sh "$TAG" "$VERSION" "$GITHUB_SHA"
 
+  # Only for macOS files built on a Mac (release.sh app --local).
+  sign:
+    needs: plan
+    if: >-
+      needs.plan.outputs.release == 'true' &&
+      needs.plan.outputs.macos_published == 'true' && needs.plan.outputs.macos_signed != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # upload the signature
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/desktop/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Download the update and check it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="Swarmery-${VERSION}-macos-universal.app.tar.gz"
+          gh release download "$TAG" --pattern "$archive" --pattern SHA256SUMS --dir dist-release
+          ( cd dist-release && grep -F "  $archive" SHA256SUMS | sha256sum --check --strict )
+          # The signature vouches for this version, so the app inside must be it.
+          tar -xzOf "dist-release/$archive" Swarmery.app/Contents/Info.plist |
+            tr -d '\n\t ' | grep -qF "<key>CFBundleShortVersionString</key><string>${VERSION}</string>"
+
+      - name: Sign the update
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        # Apps have requireSignedVersion on: without --app-version they refuse it.
+        run: npx tauri signer sign --app-version "$VERSION" "dist-release/Swarmery-${VERSION}-macos-universal.app.tar.gz"
+
+      - name: Add the signature to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "dist-release/Swarmery-${VERSION}-macos-universal.app.tar.gz.sig" --clobber
+
   windows:
-    needs: [plan, macos]
-    # A skipped macos job is fine only when its files are already published.
+    needs: [plan, macos, sign]
+    # Skipped macos and sign jobs are fine only when their files are published.
     if: >-
       !cancelled() && needs.plan.outputs.release == 'true' &&
-      (needs.macos.result == 'success' || needs.plan.outputs.macos_published == 'true')
+      (needs.macos.result == 'success' || needs.sign.result == 'success' ||
+      (needs.plan.outputs.macos_published == 'true' && needs.plan.outputs.macos_signed == 'true'))
     runs-on: windows-latest
     permissions:
       contents: write # upload the installer to the release macOS created

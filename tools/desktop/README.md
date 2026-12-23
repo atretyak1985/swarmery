@@ -210,9 +210,9 @@ GitHub's macOS runners can be busy for a long time. Once, in a terminal:
 scripts/release.sh local-setup <certificate.p12> <AuthKey_ID.p8> <issuer id>
 ```
 
-It takes the same files as `release.sh apple`, asks for the certificate's and the
-updater key's passwords, checks both, and keeps the files in
-`~/.tauri/swarmery-release` and the passwords in Keychain. Then every release is:
+It takes the same files as `release.sh apple`, asks for the certificate's
+password, checks it, and keeps the files in `~/.tauri/swarmery-release` and the
+password in Keychain. Then every release is:
 
 ```bash
 scripts/release.sh app --local    # or: app 0.2.0 --local
@@ -221,7 +221,8 @@ scripts/release.sh app --local    # or: app 0.2.0 --local
 It raises the version in a PR, waits for every check except the macOS ones (their
 tests run on this Mac first), merges, cancels the build GitHub starts, builds,
 signs and notarizes the app here and publishes the release. The new tag starts
-the release workflow, which skips macOS and adds the Windows installer and
+the release workflow, which skips macOS, signs the update (the updater key's
+password stays in GitHub secrets) and adds the Windows installer and
 `latest.json`. If it stops after the merge, run it again: it continues with the
 version already in `main`.
 

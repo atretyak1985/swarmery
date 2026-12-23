@@ -8,14 +8,15 @@
 #                                         notarized by Apple (GitHub secrets)
 #   scripts/release.sh local-setup <certificate.p12> <AuthKey_ID.p8> <issuer id>
 #                                         once: let this Mac build releases (copies
-#                                         the files to ~/.tauri, passwords to Keychain)
+#                                         the files to ~/.tauri, the password to Keychain)
 #   scripts/release.sh app    [X.Y.Z] [--local] [--yes]
 #                                         release the desktop app
 #   scripts/release.sh daemon [X.Y.Z] [--yes]
 #                                         release the daemon and its dashboard
 #
 # --local builds, signs and publishes the macOS app on this Mac instead of
-# waiting for a GitHub macOS runner; GitHub then adds the Windows installer.
+# waiting for a GitHub macOS runner; GitHub then signs the update (the updater
+# key's password is only in its secrets) and adds the Windows installer.
 # --yes answers the confirmation. In Claude Code: /release.
 #
 # Without X.Y.Z: the version in main when it was never released, otherwise the
@@ -160,7 +161,7 @@ cleanup() {
 }
 
 release() {
-  local want="$1" current sha pr i p12 p8 issuer id password updater_password
+  local want="$1" current sha pr i p12 p8 issuer id password
   if [ -n "$want" ] && ! [[ "$want" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then die "'$want' is not an X.Y.Z version"; fi
   git fetch --quiet origin main
   sha="$(git rev-parse FETCH_HEAD)"
@@ -176,8 +177,6 @@ release() {
 
   if [ -n "$local_build" ]; then
     need_mac
-    # Installed apps would refuse an update signed with any other key.
-    [ "$(git show "$sha:$APP_FILE" | pubkey_of)" = "$(cat "$KEY.pub")" ] || die "$KEY is not the key main's app trusts"
     load_local
     no_active_run
   fi
@@ -262,30 +261,23 @@ need_mac() {
   for tool in cargo rustup node npm xcrun; do
     command -v "$tool" > /dev/null || die "$tool is not installed"
   done
-  [ -f "$KEY" ] || die "no updater key at $KEY"
 }
 
 local_setup() {
-  local p12 p8 issuer id password updater_password
+  local p12 p8 issuer id password
   need_mac
   read_apple "$@"
-  read -r -s -p "The updater key's password: " updater_password
-  echo
-  make -C tools/desktop deps
-  key_opens tools/desktop "$updater_password" || die "this password does not open $KEY"
-
   keychain_set certificate "$password"
-  keychain_set updater "$updater_password"
   rm -rf "$LOCAL_DIR"
   mkdir -p "$LOCAL_DIR"
   chmod 700 "$LOCAL_DIR"
   install -m 600 "$p12" "$LOCAL_DIR/certificate.p12"
   install -m 600 "$p8" "$LOCAL_DIR/AuthKey_$id.p8"
   (umask 077; printf '%s\n' "$issuer" > "$LOCAL_DIR/issuer")
-  echo "Done. Files are in $LOCAL_DIR, passwords in Keychain. Release with: scripts/release.sh app --local"
+  echo "Done. Files are in $LOCAL_DIR, the password in Keychain. Release with: scripts/release.sh app --local"
 }
 
-# Sets p12, p8, issuer, id, password and updater_password from local_setup.
+# Sets p12, p8, issuer, id and password from local_setup.
 load_local() {
   local again="run once in a terminal: scripts/release.sh local-setup <certificate.p12> <AuthKey_ID.p8> <issuer id>"
   p12="$LOCAL_DIR/certificate.p12"
@@ -294,7 +286,6 @@ load_local() {
   issuer="$(cat "$LOCAL_DIR/issuer")"
   id="$(basename "$p8" .p8)"; id="${id#AuthKey_}"
   password="$(keychain_get certificate)" || die "no certificate password in Keychain; $again"
-  updater_password="$(keychain_get updater)" || die "no updater password in Keychain; $again"
 }
 
 # Two builds of one version would race for the same release.
@@ -306,7 +297,6 @@ no_active_run() {
 
 check_local() { # what can fail cheaply, before anything is merged or built
   make -C "$1" deps
-  key_opens "$1" "$updater_password" || die "the password in Keychain does not open $KEY; run local-setup again"
   make -C "$1" test
 }
 
@@ -338,10 +328,9 @@ cancel_merge_run() { # the run the merge started would build the same version
 build_local() { # build_local <worktree> <commit> <version>
   local desktop="$1/tools/desktop" app
   # Tauri imports the certificate, signs, notarizes and staples the app.
-  TAURI_SIGNING_PRIVATE_KEY="$(cat "$KEY")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$updater_password" \
-    APPLE_CERTIFICATE="$(base64 < "$p12" | tr -d '\n')" APPLE_CERTIFICATE_PASSWORD="$password" \
+  APPLE_CERTIFICATE="$(base64 < "$p12" | tr -d '\n')" APPLE_CERTIFICATE_PASSWORD="$password" \
     APPLE_API_ISSUER="$issuer" APPLE_API_KEY="$id" APPLE_API_KEY_PATH="$p8" \
-    make -C "$desktop" universal-release
+    make -C "$desktop" universal-local
   # A build Gatekeeper would refuse must not be published.
   app="$desktop/target/universal-apple-darwin/release/bundle/macos/Swarmery.app"
   xcrun stapler validate "$app"
@@ -350,8 +339,8 @@ build_local() { # build_local <worktree> <commit> <version>
   # The build takes minutes; somebody may have released meanwhile.
   if tag_exists "$tag"; then die "$tag was released while this Mac was building"; fi
   no_active_run
-  (cd "$desktop" && bash scripts/publish-macos.sh "$tag" "$3" "$2")
-  echo "The macOS files are published; GitHub now adds the Windows installer and latest.json."
+  (cd "$desktop" && bash scripts/publish-macos.sh "$tag" "$3" "$2" sign-later)
+  echo "The macOS files are published; GitHub now signs the update and adds the Windows installer and latest.json."
   watch_release "$tag" "$2"
 }
 
