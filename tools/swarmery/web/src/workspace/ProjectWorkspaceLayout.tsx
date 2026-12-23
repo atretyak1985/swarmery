@@ -14,9 +14,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { MobileNav, Sidebar, useSidebarSignals } from '../components/Sidebar';
+import { ProjectTabs } from '../components/ProjectTabs';
 import { VcsAuthBanner } from '../components/VcsAuthBanner';
 import { useFillRoute } from '../lib/fillRoute';
 import { useProjectColor } from '../lib/projectColors';
+import { visitProjectTab } from '../lib/projectTabs';
 import {
   TerminalDock,
   dockCoversPage,
@@ -95,13 +97,19 @@ function activeSubPath(pathname: string, slug: string): string {
 function WorkspaceInner(): JSX.Element {
   const { slug, projectId, project } = useProjectWorkspace();
   const colorFor = useProjectColor();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const board = useBoard(projectId);
   // Does the active route own its vertical scroll? Declared on the route itself
   // (main.tsx `handle: { fill: true }`), never matched on the pathname here.
   const fill = useFillRoute();
   // The badges count this project's waiting decisions, not the fleet's.
   const { needsYouCount, sessionsNeedCount, liveSessions } = useSidebarSignals(slug);
+
+  // The project's tab follows the operator through its pages.
+  const tabSlug = project?.slug;
+  useEffect(() => {
+    if (tabSlug !== undefined) visitProjectTab(tabSlug, pathname + search);
+  }, [tabSlug, pathname, search]);
 
   const counts = useMemo(() => boardCounts(board.tasks), [board.tasks]);
   const subPath = activeSubPath(pathname, slug);
@@ -162,6 +170,7 @@ function WorkspaceInner(): JSX.Element {
           liveSessions={liveSessions}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <ProjectTabs currentSlug={slug} />
           {/* `hidden` (display:none) under a maximized dock: the Outlet stays
               mounted, so every page keeps its state. */}
           <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" hidden={pageCovered}>

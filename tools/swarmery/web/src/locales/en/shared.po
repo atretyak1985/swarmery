@@ -1343,6 +1343,10 @@ msgstr "Close"
 msgid "close {0}"
 msgstr "close {0}"
 
+#: src/components/ProjectTabs.tsx
+msgid "close {label}"
+msgstr "close {label}"
+
 #: src/api.ts
 msgid "close failed"
 msgstr "close failed"
@@ -3339,6 +3343,10 @@ msgstr "open plan →"
 #: src/workspace/TaskCard.tsx
 msgid "open Planning Mode prefilled with this card"
 msgstr "open Planning Mode prefilled with this card"
+
+#: src/components/ProjectTabs.tsx
+msgid "open projects"
+msgstr "open projects"
 
 #: src/workspace/task/RunLog.tsx
 msgid "Open terminal in worktree"

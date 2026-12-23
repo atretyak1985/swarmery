@@ -13,6 +13,7 @@ import { Link, Outlet } from 'react-router-dom';
 import { MOCK } from './api';
 import { AccountReadyBanner } from './components/AccountReadyBanner';
 import { DashboardLockedBanner } from './components/DashboardLockedBanner';
+import { ProjectTabs } from './components/ProjectTabs';
 import { NewProjectButton } from './components/NewProjectButton';
 import { MobileNav, Sidebar, useSidebarSignals } from './components/Sidebar';
 import { LanguageToggle } from './components/LanguageToggle';
@@ -135,6 +136,8 @@ function AppShell(): JSX.Element {
             its own) lands one level BELOW data-shell-scroller in both shells,
             never sharing its depth with it (scripts/screenshot.mjs's
             assertNoNestedVerticalScroll relies on that one extra level). */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <ProjectTabs currentSlug={null} />
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <div
             // Marks the container whose overflow the fill flag flips, in BOTH
@@ -152,6 +155,7 @@ function AppShell(): JSX.Element {
             <Outlet />
           </div>
         </main>
+        </div>
       </div>
 
       {/* Mobile bottom nav */}

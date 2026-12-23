@@ -23,6 +23,9 @@ Two things ship from this repository on separate clocks:
 - **A count of opened pages.** The daemon counts how often each dashboard page is
   opened, per day, in the local database only: a route pattern and a number, no
   project, address or content. `GET /api/page-views?days=30` returns the counts.
+- **Open projects as tabs.** With two or more projects open, tabs above the page
+  switch between them and return to the page you left in each. × or a middle click
+  closes a tab.
 - **Update buttons in the desktop app.** Settings → Updates and the tray menu
   show a newer app or daemon release and install it after a confirmation: the
   app checks the update's signature and restarts, the daemon goes through the
