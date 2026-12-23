@@ -1471,9 +1471,6 @@ func (s *Service) StartWith(phaseID int64, opts StartOptions) (sessionUUID strin
 		prompt = branchDocPrompt(prompt, info)
 	}
 	prompt += sandboxNote(sandbox)
-	if sandbox != nil {
-		sandbox.AllowWrite = append(sandbox.AllowWrite, worktree.LentCaches(acq.Path)...)
-	}
 	// After run_session_uuid is stamped (so every lesson_uses row names a run the
 	// pending-session registry already answers for) and before the spawn.
 	if s.InjectLessons != nil {

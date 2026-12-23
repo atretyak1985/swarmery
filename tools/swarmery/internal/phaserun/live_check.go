@@ -43,6 +43,14 @@ const (
 	liveCheckTaskPrefix = "livecheck-"
 	// liveShotsMaxAge is how long a check's screenshots are kept.
 	liveShotsMaxAge = 30 * 24 * time.Hour
+	// liveShotsWorkDir is where the agent works on its screenshots, inside the
+	// throwaway worktree. It used to be the folder that is kept, under
+	// ~/.swarmery, where a plugin that guards the home directory stopped the
+	// agent from deleting its failed attempts.
+	liveShotsWorkDir = ".live-check"
+	// liveShotMaxBytes and liveShotsMax bound what one check may leave behind.
+	liveShotMaxBytes = 20 << 20
+	liveShotsMax     = 50
 	// classLiveUnmergeable: the phases' branches do not merge into one tree, so
 	// there is no app to start.
 	classLiveUnmergeable = "phases-do-not-merge"
@@ -179,7 +187,7 @@ func (s *Service) liveCheck(taskID int64, info phaseInfo, cfg liveCheckConfig, k
 
 	o.sessionUUID = s.UUID()
 	pruneLiveShots(s.LiveShotsDir, time.Now())
-	shots := filepath.Join(s.LiveShotsDir, o.sessionUUID)
+	shots := filepath.Join(acq.Path, liveShotsWorkDir)
 	if err := os.MkdirAll(shots, 0o755); err != nil {
 		return inconclusive(classReviewerNotStarted, "could not create the screenshots folder: "+err.Error()), false
 	}
@@ -201,6 +209,9 @@ func (s *Service) liveCheck(taskID int64, info phaseInfo, cfg liveCheckConfig, k
 	log.Printf("phaserun: task=%d live check in worktree=%q", taskID, acq.Path)
 	run, rerr := s.LiveCheck.Run(context.Background(), spec)
 	untrack()
+	if err := collectLiveShots(shots, filepath.Join(s.LiveShotsDir, o.sessionUUID)); err != nil {
+		log.Printf("warning: phaserun: live check task=%d: keep screenshots: %v", taskID, err)
+	}
 	if run != nil {
 		o.findings = capFindings(run.Output)
 	}
@@ -261,6 +272,36 @@ func LiveShots(dir, session string) []string {
 	return out
 }
 
+// collectLiveShots copies the PNGs the agent left in from to the folder that is
+// kept. Only regular files: a link would let the page serve any file of the user.
+func collectLiveShots(from, to string) error {
+	entries, err := os.ReadDir(from)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(to, 0o755); err != nil {
+		return err
+	}
+	kept := 0
+	for _, e := range entries {
+		if !e.Type().IsRegular() || !ValidLiveShot(e.Name()) || kept == liveShotsMax {
+			continue
+		}
+		if fi, err := e.Info(); err != nil || fi.Size() > liveShotMaxBytes {
+			continue
+		}
+		body, err := os.ReadFile(filepath.Join(from, e.Name()))
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(to, e.Name()), body, 0o644); err != nil {
+			return err
+		}
+		kept++
+	}
+	return nil
+}
+
 // pruneLiveShots removes the screenshot folders older than liveShotsMaxAge.
 func pruneLiveShots(dir string, now time.Time) {
 	entries, err := os.ReadDir(dir)
@@ -281,7 +322,7 @@ func liveCheckPrompt(title, readme, decisions string, cfg liveCheckConfig, shots
 
 1. Start the app with the command below, in the background, and wait until the address answers. If the port is taken, start it on another one; never stop a process you did not start.
 2. From the plan, pick the three to seven things a user would now do differently, main paths first. Do each one in the browser as a user does: click, type, reload. After each, look at the page and at the browser console.
-3. Take a screenshot at each step worth seeing and look at it yourself. Save them as PNG files in the screenshots folder below, named in order: 01-<what>.png, 02-<what>.png. Put helper scripts there too, not in the checkout.
+3. Take a screenshot at each step worth seeing and look at it yourself. Save them as PNG files in the screenshots folder below, named in order: 01-<what>.png, 02-<what>.png. Put helper scripts there too, not elsewhere in the checkout. Before you reply, delete the shots you will not mention.
 4. Stop everything you started.
 
 Drive the browser with what is at hand: a browser tool in your session, else Playwright from the project or from npx, else an installed Chrome run headless. If none works, say so and end INCONCLUSIVE.

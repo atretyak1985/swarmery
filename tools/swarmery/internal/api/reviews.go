@@ -28,7 +28,8 @@ import (
 
 // reviewDTO is one phase_reviews row. Plan-scope rows have phaseId null and a
 // branchSetKey. Phase-scope rows have a runSessionUuid. finishedAt, ackedAt and
-// costUsd are null until known (cost is not recorded yet).
+// costUsd are null until known; the cost is the sum of the reviewer session's
+// turns, so it appears once the transcript is indexed.
 type reviewDTO struct {
 	ID        int64  `json:"id"`
 	Scope     string `json:"scope"` // phase | plan | live
@@ -80,7 +81,9 @@ const branchSetPrefix = "branchset:"
 const reviewSelect = `
 	SELECT r.id, r.scope, CAST(r.workspace_task_id AS INTEGER), COALESCE(t.title, ''), COALESCE(p.slug, ''),
 	       r.phase_id, COALESCE(e.name, ''), r.session_uuid, r.run_session_uuid,
-	       r.verdict, r.detail, r.findings, r.fix_round, r.cost_usd,
+	       r.verdict, r.detail, r.findings, r.fix_round,
+	       COALESCE(r.cost_usd, (SELECT SUM(tu.cost_usd) FROM turns tu JOIN sessions s ON s.id = tu.session_id
+	                              WHERE s.session_uuid = r.session_uuid)),
 	       r.tree_before, r.tree_after, r.started_at, r.finished_at, r.acked_at, r.guard_json, r.inputs_json
 	  FROM phase_reviews r
 	  LEFT JOIN tasks t ON t.id = CAST(r.workspace_task_id AS INTEGER)

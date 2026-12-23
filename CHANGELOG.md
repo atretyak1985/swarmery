@@ -34,6 +34,10 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
+- **A worktree's `node_modules` is its own directory of links.** `npm ci` and
+  `npm install` in a run's worktree no longer touch your checkout. Before, `npm ci`
+  there emptied its `node_modules`.
+- **A review shows what it cost** in `GET /api/reviews`.
 - **Phase guard lets a run read.** A Bash command that only reads (`ls`, `cat`,
   `grep`, `sed -n`, `git diff`, joined by pipes) may name a protected path.
   Writes, and commands the guard does not recognise, are still refused

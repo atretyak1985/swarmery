@@ -42,22 +42,23 @@ build: copy-docs copy-probe build-web build-go
 # lockfile no longer matches now fails the build instead of being papered over.
 #
 # npm ci only when it has something to do, and never under a borrower. A phase
-# run's worktree borrows this checkout's web/node_modules through a symlink
-# (internal/worktree/deplend.go), and npm ci starts by deleting the whole tree:
+# run's worktree borrows this checkout's web/node_modules (a directory of links
+# with a .swarmery-lent file naming the lender, internal/worktree/deplend.go; one
+# link in worktrees made before 2026-12-23), and npm ci starts by deleting the tree:
 # observed 2026-10-19, `make install` here wiped it under a running phase, and
 # the next build died on "vite: command not found". So:
 #   - the sha256 of package-lock.json is stamped into node_modules after a
 #     successful npm ci; a matching stamp skips npm ci entirely (npm ci deletes
 #     the stamp along with everything else, so an interrupted install never
 #     leaves a stamp that lies);
-#   - on a miss, every symlink named node_modules under the worktree roots is
+#   - on a miss, every lent node_modules under the worktree roots is
 #     resolved, and if any lands on THIS node_modules the build refuses and
 #     names them. The roots are the daemon's own (worktree.DefaultRoot under
 #     $HOME — cmd/swarmery builds its Manager without a Root) and the harness's
 #     .claude/worktrees in the MAIN checkout, found through git's common dir so
 #     a build run from inside a worktree still looks in the right place. The
 #     comparison is on the physical path.
-#   - a borrower's own build (its node_modules IS the link) never runs npm ci:
+#   - a borrower's own build (its node_modules is lent) never runs npm ci:
 #     on a stamp miss it warns and builds with the lent tree as is. It used to
 #     refuse, and that refusal was permanent — a lender one lockfile bump behind
 #     failed `make build` in EVERY phase worktree until someone reinstalled the
@@ -86,14 +87,15 @@ build-web:
 	have=$$(cat 'node_modules/$(BUILD_WEB_STAMP)' 2>/dev/null || true); \
 	if [ "$$want" = "$$have" ]; then \
 		echo "→ build-web: node_modules already matches package-lock.json — skipping npm ci"; \
-	elif [ -L node_modules ]; then \
-		echo "build-web: warning: node_modules is lent from $$(cd -P node_modules 2>/dev/null && pwd -P) and does not match this package-lock.json — building with it as is (a borrower never runs npm ci; refresh the lender to clear this)" >&2; \
+	elif [ -L node_modules ] || [ -f node_modules/.swarmery-lent ]; then \
+		echo "build-web: warning: node_modules is lent from $$(cat node_modules/.swarmery-lent 2>/dev/null || (cd -P node_modules 2>/dev/null && pwd -P)) and does not match this package-lock.json — building with it as is (a borrower never runs npm ci; refresh the lender to clear this)" >&2; \
 	else \
 		if self=$$(cd -P node_modules 2>/dev/null && pwd -P); then \
 			borrowers=$$(for root in $(BUILD_WEB_LEND_ROOTS); do \
-				if [ -d "$$root" ]; then find "$$root" -maxdepth 7 -name node_modules -prune -type l -print 2>/dev/null || true; fi; \
+				if [ -d "$$root" ]; then find "$$root" -maxdepth 7 -name node_modules -prune -print 2>/dev/null || true; fi; \
 			done | while IFS= read -r link; do \
-				target=$$(cd -P "$$link" 2>/dev/null && pwd -P) || continue; \
+				if [ -L "$$link" ]; then target=$$(cd -P "$$link" 2>/dev/null && pwd -P) || continue; \
+				else target=$$(cat "$$link/.swarmery-lent" 2>/dev/null) || continue; fi; \
 				if [ "$$target" = "$$self" ]; then printf '  %s\n' "$$link"; fi; \
 			done); \
 			if [ -n "$$borrowers" ]; then \
