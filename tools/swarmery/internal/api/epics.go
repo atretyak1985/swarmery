@@ -804,6 +804,14 @@ func (h *Handler) listEpics(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *epicsReq) listEpics(w http.ResponseWriter, r *http.Request) {
+	// The read transaction is bound to the request: when the client leaves,
+	// database/sql rolls it back and every later read fails. Nobody is waiting
+	// for the answer then, so that is not an error to log.
+	fail := func(err error) {
+		if r.Context().Err() == nil {
+			writeErr(w, err)
+		}
+	}
 	q := `
 		SELECT t.id, COALESCE(t.external_id,''), t.project_id, p.slug, t.title,
 		       t.status, t.archived_at IS NOT NULL, t.started_at,
@@ -822,7 +830,7 @@ func (h *epicsReq) listEpics(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := h.rq().Query(q, args...)
 	if err != nil {
-		writeErr(w, err)
+		fail(err)
 		return
 	}
 	// Materialize the epic rows FIRST, then close the cursor — the SQLite pool
@@ -837,7 +845,7 @@ func (h *epicsReq) listEpics(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&e.TaskID, &e.ExternalID, &e.ProjectID, &e.ProjectSlug,
 			&e.Title, &e.Status, &arch, &e.StartedAt, &planDir); err != nil {
 			rows.Close()
-			writeErr(w, err)
+			fail(err)
 			return
 		}
 		e.PlanDir = planDir.String
@@ -846,7 +854,7 @@ func (h *epicsReq) listEpics(w http.ResponseWriter, r *http.Request) {
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		writeErr(w, err)
+		fail(err)
 		return
 	}
 
@@ -854,35 +862,38 @@ func (h *epicsReq) listEpics(w http.ResponseWriter, r *http.Request) {
 	// lookup inside the loop.
 	planRuns, err := h.planRunsByTask()
 	if err != nil {
-		writeErr(w, err)
+		fail(err)
 		return
 	}
 	// Same posture for spec criteria: one query keyed by task, materialized
 	// before the per-epic pass (single-connection pool — see the comment above).
 	specCriteria, err := h.specCriteriaByTask()
 	if err != nil {
-		writeErr(w, err)
+		fail(err)
 		return
 	}
 	// And for the linked sessions. Same reason again: one query, materialized
 	// before the loop, never a per-epic lookup inside it.
 	linkedSessions, err := h.linkedSessionsByTask()
 	if err != nil {
-		writeErr(w, err)
+		fail(err)
 		return
 	}
 	// Which of these plans are micro-plans, and of which card. Same posture.
 	microPlanCards, err := h.microPlanCardsByTask()
 	if err != nil {
-		writeErr(w, err)
+		fail(err)
 		return
 	}
 
 	for i := range out {
+		if r.Context().Err() != nil {
+			return // the client left: skip the remaining plans
+		}
 		out[i].PlanRun = planRuns[out[i].TaskID]
 		phases, rollup, covers, err := h.epicPhases(out[i].TaskID, out[i].PlanDir)
 		if err != nil {
-			writeErr(w, err)
+			fail(err)
 			return
 		}
 		applyExecutorState(phases, out[i].PlanRun)
@@ -896,7 +907,7 @@ func (h *epicsReq) listEpics(w http.ResponseWriter, r *http.Request) {
 		out[i].Rollup = rollup
 		out[i].Spec = buildEpicSpec(specCriteria[out[i].TaskID], covers)
 		if out[i].Evidence, err = wsingest.LoadDecisionTable(h.rq(), out[i].TaskID); err != nil {
-			writeErr(w, err)
+			fail(err)
 			return
 		}
 		out[i].PlanReviewStatus = out[i].Evidence.PlanReview.Status

@@ -1,7 +1,9 @@
 package runcore
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"log"
 )
 
@@ -71,6 +73,10 @@ type RowQuerier interface {
 // RunEventsFrom is RunEvents over any querier — a read transaction included,
 // so a caller reading many subjects pays the WAL read lock once. q must not be
 // nil.
+//
+// A transaction that ended because its request was cancelled is not logged: the
+// reader left, the database did not fail, and a listing reads one timeline per
+// phase, so one closed tab used to write a line for each phase still to come.
 func RunEventsFrom(q RowQuerier, engine string, subjectID int64) []RunEvent {
 	rows, err := q.Query(`
 		SELECT id, session_uuid, kind, attempt, detail, created_at
@@ -78,7 +84,9 @@ func RunEventsFrom(q RowQuerier, engine string, subjectID int64) []RunEvent {
 		 WHERE engine=? AND subject_id=?
 		 ORDER BY id`, engine, subjectID)
 	if err != nil {
-		log.Printf("error: run events for %s subject=%d: %v", engine, subjectID, err)
+		if !errors.Is(err, sql.ErrTxDone) && !errors.Is(err, context.Canceled) {
+			log.Printf("error: run events for %s subject=%d: %v", engine, subjectID, err)
+		}
 		return nil
 	}
 	defer rows.Close()

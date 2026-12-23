@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -983,5 +984,60 @@ func TestEpicPhasesCarryVerifyInputs(t *testing.T) {
 	}
 	if got := string(byID(get(), p2)["verifyInputs"]); got != "{}" {
 		t.Errorf("phase 2 verifyInputs = %s, want {}", got)
+	}
+}
+
+// A client that goes away mid-request takes the listing's read transaction with
+// it (database/sql rolls it back on cancel). The rest of the listing must stop
+// without a word: every remaining phase used to log "transaction has already
+// been committed or rolled back" as if the database had failed.
+func TestEpicsListingStopsQuietlyWhenTheClientLeaves(t *testing.T) {
+	_, db, _, _ := epicFixture(t)
+	var path string
+	if err := db.QueryRow(`SELECT file FROM pragma_database_list WHERE name = 'main'`).Scan(&path); err != nil {
+		t.Fatal(err)
+	}
+	ro, err := store.OpenReader(path)
+	if err != nil {
+		t.Fatalf("open reader: %v", err)
+	}
+	t.Cleanup(func() { ro.Close() })
+	h := &Handler{DB: db, RO: ro}
+
+	for _, tc := range []struct {
+		name     string
+		rollback bool // the transaction is already gone, not only the client
+	}{
+		{"client gone, transaction still open", false},
+		{"client gone, transaction rolled back", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			log.SetOutput(&logs)
+			defer log.SetOutput(os.Stderr)
+
+			tx, err := ro.Begin()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback() //nolint:errcheck // read-only
+			if tc.rollback {
+				if err := tx.Rollback(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			w := httptest.NewRecorder()
+			req := &epicsReq{Handler: h, q: tx}
+			req.listEpics(w, httptest.NewRequest("GET", "/api/epics", nil).WithContext(ctx))
+
+			if w.Body.Len() != 0 {
+				t.Errorf("answered a client that left: %d %s", w.Code, w.Body)
+			}
+			if logs.Len() != 0 {
+				t.Errorf("logged a client leaving as an error:\n%s", logs.String())
+			}
+		})
 	}
 }
