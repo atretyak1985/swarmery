@@ -43,15 +43,14 @@ Build the expectation set from the project itself — the `env.example` files in
 - **Main web app:** `NEXT_PUBLIC_*` client keys, `DATABASE_URL`, auth provider vars (`NEXTAUTH_*` / `AUTH_*`), cache/queue URLs
 - **Service-config values keys:** replica counts, `image.tag`, ingress settings, DNS suffixes
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Every finding includes a `file:line` citation
-- [ ] No actual secret values appear anywhere in the report
-- [ ] Dynamic env access patterns flagged as low-confidence, not reported as definitive
-- [ ] `node_modules/`, `.next/`, `__pycache__/`, test fixtures excluded from scan
-- [ ] Cross-repo consistency checked (same logical var has same name across repos)
-- [ ] Report includes confidence level (HIGH if no dynamic patterns, MEDIUM otherwise)
-- [ ] Report stays within the 150-line length budget
+- Every finding includes a `file:line` citation
+- No actual secret values appear anywhere in the report
+- Dynamic env access patterns flagged as low-confidence, not reported as definitive
+- `node_modules/`, `.next/`, `__pycache__/`, test fixtures excluded from scan
+- Cross-repo consistency checked (same logical var has same name across repos)
+- Report includes confidence level (HIGH if no dynamic patterns, MEDIUM otherwise)
 
 ## Common mistakes to avoid
 

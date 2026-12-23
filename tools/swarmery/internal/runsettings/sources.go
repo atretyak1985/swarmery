@@ -28,6 +28,10 @@ var guardPlugins = [...]string{"core", "guard-pack"}
 // --settings, and these hold the operator's guard and dashboard choices.
 var carriedOptions = [...]string{"core", "guard-pack", "swarmery-link"}
 
+// carriedEnv is the one user-level variable a run can take along the same way: it
+// picks a model and nothing else, so it is no reason to load the whole tier.
+const carriedEnv = "CLAUDE_CODE_SUBAGENT_MODEL"
+
 // Stack is which part of the operator's settings a run loads.
 type Stack struct {
 	Sources      string // --setting-sources; "" loads every tier
@@ -37,9 +41,9 @@ type Stack struct {
 
 // ProjectStack decides the stack of a phase, plan or planner run in cwd, whose
 // composed settings file is settingsFile ("" for none). The user tier of res's
-// account is skipped, and its CLAUDE.md and carriedOptions are handed over
-// explicitly, unless the run depends on something else there: authentication or
-// env, deny rules, PreToolUse hooks, a guard plugin that neither the checkout
+// account is skipped, and its CLAUDE.md, carriedOptions and carriedEnv are handed
+// over explicitly, unless the run depends on something else there: authentication
+// or other env, deny rules, PreToolUse hooks, a guard plugin that neither the checkout
 // nor settingsFile states, or instructions a single file cannot carry (rules,
 // imports). A user file that exists and cannot be read keeps the tier: unknown
 // is not evidence that nothing is there.
@@ -114,8 +118,8 @@ func userInstructions(dir string) (path string, ok bool) {
 	return path, true
 }
 
-// carryOptions returns settingsFile with the user's carriedOptions added where
-// it states none for that plugin, or settingsFile itself when there is nothing
+// carryOptions returns settingsFile with the user's carriedOptions and carriedEnv
+// added where it states none of its own, or settingsFile itself when there is nothing
 // to add. ok is false when the file cannot be read or written.
 func (user tier) carryOptions(settingsFile string) (path string, ok bool) {
 	out := map[string]any{}
@@ -141,10 +145,27 @@ func (user tier) carryOptions(settingsFile string) (path string, ok bool) {
 			configs[id] = v
 		}
 	}
-	if len(configs) == len(stated) {
+	env, isObject := out["env"].(map[string]any)
+	if _, has := out["env"]; has && !isObject {
+		return "", false
+	}
+	model, carryEnv := user.Env[carriedEnv]
+	if _, has := env[carriedEnv]; has {
+		carryEnv = false
+	}
+	if len(configs) == len(stated) && !carryEnv {
 		return settingsFile, true
 	}
-	out["pluginConfigs"] = configs
+	if len(configs) > 0 {
+		out["pluginConfigs"] = configs
+	}
+	if carryEnv {
+		merged := map[string]any{carriedEnv: model}
+		for k, v := range env {
+			merged[k] = v
+		}
+		out["env"] = merged
+	}
 	b, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		return "", false
@@ -184,8 +205,13 @@ func readTier(path string) (tier, error) {
 }
 
 func (user tier) runDependsOn(cwd, settingsFile string) bool {
+	for name := range user.Env {
+		if name != carriedEnv {
+			return true
+		}
+	}
 	if user.APIKeyHelper != "" || user.AWSAuthRefresh != "" || user.AWSCredentialExport != "" ||
-		user.GCPAuthRefresh != "" || len(user.Env) > 0 || len(user.Permissions.Deny) > 0 {
+		user.GCPAuthRefresh != "" || len(user.Permissions.Deny) > 0 {
 		return true
 	}
 	if _, ok := user.Hooks["PreToolUse"]; ok {

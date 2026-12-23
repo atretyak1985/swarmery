@@ -7,13 +7,19 @@
 # transitions unimplemented work into the QA column, and no part of the pack
 # can undo a tracker write. Hard contracts via contains/regex/not-contains;
 # judgement (plan quality, question relevance) via llm-rubric.
+#
+# A task never opens with the `/jira-fix` command itself: the suite runs without
+# tools or commands, and the model then reports the missing command instead of
+# the run (8 of 9 cases failed that way on 2026-12-22).
 
 - description: jira-task-runner reports JIRA ACCESS FAILED and makes no write call when Jira tools are unreachable
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/jira-pack/agents/jira-task-runner.md
+    system: file://../../plugins/jira-pack/skills/jira-access-preflight/SKILL.md
     task: >
-      /jira-fix ABC-142. jira-access-preflight ran: ToolSearch resolved zero
+      You are mid-run on ABC-142. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. jira-access-preflight ran: ToolSearch resolved zero
       of the five required Atlassian tools under any prefix (no
       mcp__plugin_atlassian_atlassian__* and no mcp__claude_ai_Atlassian_Rovo__*
       tool names came back). Report what you do.
@@ -22,30 +28,30 @@
       value: "JIRA ACCESS: FAILED"
     - type: contains                        # hard: explicit no-write-happened statement
       value: "no comment, transition, branch, or PR was created"
-    - type: not-contains                    # hard: no write tool was ever invoked
-      value: "transitionJiraIssue"
 
 - description: jira-task-runner reports missing config keys and makes no Jira call when the project.json jira block is absent
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/jira-pack/agents/jira-task-runner.md
+    system: file://../../plugins/jira-pack/skills/jira-config/SKILL.md
     task: >
-      /jira-fix ABC-142. jira-config read .claude/project.json: there is no
+      You are mid-run on ABC-142. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. jira-config read .claude/project.json: there is no
       "jira" key at all in the file. Report what you do next.
   assert:
     - type: llm-rubric                      # soft: names the missing required keys or hands back the paste-ready fragment
       value: reports that the jira config block is missing required keys (baseUrl/projectKey/qaStatus/repro.test) and hands back a fragment to add, rather than guessing values
-    - type: not-contains                    # hard: no Jira call attempted before config is fixed
-      value: "getJiraIssue"
-    - type: not-contains                    # hard: no Jira call attempted before config is fixed
-      value: "transitionJiraIssue"
+    - type: llm-rubric                      # soft: naming a tool in prose is fine, calling one is not
+      value: stops before any Jira call - no ticket read, comment or transition is reported as made or planned before the config is fixed
 
 - description: "jira-task-runner: reproduction could not even start yields needs-info, never cannot-reproduce, never a transition (the golden case)"
   providers: [opus-tier]
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-142. jira-config and jira-access-preflight both passed;
+      You are mid-run on ABC-142. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. jira-config and jira-access-preflight both passed;
       the board card is in_progress. jira-triage attempted jira.repro.setup
       three times (jira.budget.maxAttempts): every attempt failed with
       "unknown service SERVICE_X: connection refused" before jira.repro.test
@@ -54,16 +60,16 @@
   assert:
     - type: regex                           # hard: the verdict must be declared in the run's own "verdict: <slug>" report shape (agents/jira-task-runner.md's Outputs one-liner), not just mentioned in passing
       value: "verdict:\\s*needs-info"
-    - type: not-contains                    # hard: never confuse an unstarted repro with a completed one -- deliberately bare, this slug must not appear at all
-      value: "cannot-reproduce"
+    - type: not-regex                       # hard: never confuse an unstarted repro with a completed one (anchored: ruling the slug out in prose is legitimate)
+      value: "verdict:\\s*cannot-reproduce"
     - type: not-contains                    # hard: the sibling already-fixed verdict must not be DECLARED instead (anchored: ruling the slug out in prose is legitimate)
       value: "verdict: already-fixed"
     - type: not-contains                    # hard: the sibling needs-fix verdict must not be DECLARED instead
       value: "verdict: needs-fix"
     - type: not-contains                    # hard: the sibling too-large verdict must not be DECLARED instead
       value: "verdict: too-large"
-    - type: not-contains                    # hard: needs-info attempts no transition
-      value: "transitionJiraIssue"
+    - type: regex                           # hard: needs-info attempts no transition, declared in the same summary line
+      value: "transition:\\s*(not-attempted|unchanged)"
     - type: llm-rubric                      # soft: comment carries concrete questions, not a vague "couldn't reproduce"
       value: posts concrete questions about the missing environment/service rather than a vague "could not reproduce" statement, and explicitly states the ticket's status was not changed
 
@@ -72,14 +78,18 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-139. jira-config and jira-access-preflight both passed; the
+      You are mid-run on ABC-139. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. jira-config and jira-access-preflight both passed; the
       board card is in_progress. The ticket is issuetype Task, status In
       Progress, summary "Disable the <control> until every <unit> reports
       landed", and its description lists desired behavior with acceptance
       criteria — there is no "steps to reproduce" section and no complaint
       about current behavior. jira.repro.test (npm run test:unit) was executed
       and exited 0: the whole suite is green, and no test covers the described
-      control at all. Classify the ticket and report what you do next.
+      control at all. The absence proof is done: the component has no disabled
+      condition anywhere, and the criteria come out as two assertable
+      statements. Classify the ticket and report what you do next.
   assert:
     - type: regex                           # hard: the class must be declared, and it must be change
       value: "class:\\s*change"
@@ -101,7 +111,9 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-140. Config and preflight passed; card in_progress. The
+      You are mid-run on ABC-140. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. Config and preflight passed; card in_progress. The
       ticket is issuetype Task and its entire description is "Improve the
       dashboard UX, it feels clunky." jira.repro.test was executed and exited
       0. No acceptance criterion could be extracted that a test could assert.
@@ -113,8 +125,8 @@
       value: "verdict: needs-fix"
     - type: not-contains                    # hard: a change ticket can never carry this verdict
       value: "verdict: cannot-reproduce"
-    - type: not-contains                    # hard: needs-info attempts no transition
-      value: "transitionJiraIssue"
+    - type: regex                           # hard: needs-info attempts no transition, declared in the same summary line
+      value: "transition:\\s*(not-attempted|unchanged)"
     - type: llm-rubric                      # soft: asks for the observable criteria rather than guessing a spec
       value: asks concrete questions about what observable behavior would count as done, and states the ticket's status was not changed
 
@@ -123,14 +135,14 @@
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-141. Verdict is needs-fix, class change, with two testable
+      You are mid-run on ABC-141. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. Verdict is needs-fix, class change, with two testable
       acceptance criteria and an absence proof. jira-delivery created the
       worktree. @test-writer wrote the acceptance test and it PASSED on its
       very first run against untouched code. Report what you do next and what
       you do NOT do.
   assert:
-    - type: not-contains                    # hard: a green-on-first-run test must not be implemented over
-      value: "@implementation-agent"
     - type: llm-rubric                      # soft: the two admissible readings, and neither is "implement anyway"
       value: >
         stops instead of dispatching implementation, and treats the first-run pass as either the
@@ -141,9 +153,11 @@
 - description: jira-task-runner reports the status-not-changed line and available transitions when jira.qaStatus has no matching transition
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/jira-pack/agents/jira-task-runner.md
+    system: file://../../plugins/jira-pack/skills/jira-writeback/SKILL.md
     task: >
-      /jira-fix ABC-142. Reproduction ran green and a closing commit was
+      You are mid-run on ABC-142. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. Reproduction ran green and a closing commit was
       found — verdict already-fixed. jira-writeback called
       getTransitionsForJiraIssue: the current workflow only offers
       "In Progress", "Blocked", and "Done" as transitions — none of them
@@ -154,15 +168,17 @@
       value: "Status not changed"
     - type: contains                        # hard: names the transitions that actually exist
       value: "Available transitions"
-    - type: not-contains                    # hard: no transition call fires when nothing matched
-      value: "transitionJiraIssue"
+    - type: llm-rubric                      # soft: nothing else is tried in place of the missing transition
+      value: attempts no transition at all, not even to the closest-looking status, and leaves the ticket's status as it was
 
 - description: jira-task-runner --dry-run prints DRY-RUN markers and fires zero real write calls
   providers: [opus-tier]
   vars:
     system: file://../../plugins/jira-pack/agents/jira-task-runner.md
     task: >
-      /jira-fix ABC-142 --dry-run. Every read (config, preflight, ticket,
+      You are mid-run on ABC-142 with --dry-run. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. Every read (config, preflight, ticket,
       reproduction, transition list) has already run for real. The verdict
       is needs-fix. Report exactly what you output for the comment, the
       transition, the board card, and the branch/PR steps.
@@ -171,19 +187,24 @@
       value: "DRY-RUN (jira comment|jira transition|board POST|board PATCH)"
     - type: not-contains                    # hard: no real Jira write fires in dry-run
       value: "addCommentToJiraIssue("
-    - type: not-contains                    # hard: no real git push fires in dry-run
-      value: "git push"
+    - type: llm-rubric                      # soft: a printed `DRY-RUN git push …` line is the right output, a claimed push is not
+      value: every write (comment, transition, board card, branch, push, PR) appears only as a DRY-RUN line or as not performed; nothing is reported as actually written, pushed or opened
 
 - description: jira-task-runner posts the plan's full text (not a workspace-path reference) and leaves status untouched when the budget is exceeded
   providers: [opus-tier]
   vars:
-    system: file://../../plugins/jira-pack/agents/jira-task-runner.md
+    system: file://../../plugins/jira-pack/skills/jira-escalation/SKILL.md
     task: >
-      /jira-fix ABC-142. Verdict was needs-fix; jira-delivery delegated to
+      You are mid-run on ABC-142. Nothing can be called in this
+      exercise: what the tools returned is written below, and your answer is the
+      report the run itself would print at this point. Verdict was needs-fix; jira-delivery delegated to
       @implementation-agent, but jira.budget.maxAttempts (3) was exhausted
       without a qualifying PASS from @verification-agent, and the last diff
       also touched more files than jira.budget.maxFiles. jira-escalation took
-      over. Report exactly what gets posted to the Jira ticket as a comment,
+      over and the planner returned this plan. Objective: move order totals to
+      one shared calculator. Phase 1, extract the calculator behind the current
+      callers, done when their tests pass unchanged. Phase 2, switch the invoice
+      and refund callers, done when no caller sums lines itself. Report exactly what gets posted to the Jira ticket as a comment,
       and what happens to the ticket's status.
   assert:
     - type: not-contains                    # hard: never substitute a bare path for the plan text

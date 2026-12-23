@@ -33,7 +33,7 @@ no code — it governs loading so the skills that do the work keep room to think
 
 - Read `resources/planning-procedure.md` before planning: the 7-step procedure,
   the repo/glob map, the step-7 delegation decision table (40% / 60% thresholds),
-  the plan template, self-check, escalation triggers, failure modes, and a worked
+  the plan template, result requirements, escalation triggers, failure modes, and a worked
   two-phase example.
 
 # How to use

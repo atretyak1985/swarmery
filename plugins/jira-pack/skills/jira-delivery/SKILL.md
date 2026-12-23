@@ -320,36 +320,36 @@ necessarily also skipped — the `DRY-RUN` lines above are printed from
 the *planned* branch name, scope, and file count estimate, not from a real
 diff.
 
-# Self-check before returning
+# What the result must satisfy
 
-- [ ] The branch prefix matched the class (`fix/` for defect, `feat/` for
+- The branch prefix matched the class (`fix/` for defect, `feat/` for
       change), and so did the commit type and the writeback template
-- [ ] The branch was created via `git worktree add`, never `git checkout -b`
+- The branch was created via `git worktree add`, never `git checkout -b`
       in the shared working root
-- [ ] **`class: change` only:** a test was written and **observed failing**
+- **`class: change` only:** a test was written and **observed failing**
       before any implementation was dispatched; a first-run pass was treated
       as `already-fixed`/`needs-info`, never implemented over
-- [ ] **`class: change` only:** the green verification run still contains that
+- **`class: change` only:** the green verification run still contains that
       same test — a `PASS` whose test list lost it was routed as a `FAIL`
-- [ ] The executor's prompt carried key, title, worktree path, branch, both
+- The executor's prompt carried key, title, worktree path, branch, both
       budget numbers, and the class's own evidence (repro steps + command
       output for defect; acceptance criteria + absence proof + the red test's
       path and failing run for change) — directly for
       `@test-writer`, or via the materialized step file for
       `@implementation-agent` (which also carries the instruction to load the
       `debugger` skill whenever the work is diagnosis-shaped)
-- [ ] `push`, PR, the comment, and the transition each individually did
+- `push`, PR, the comment, and the transition each individually did
       not fire without a `PASS` verdict
-- [ ] The diff's file count was checked against `jira.budget.maxFiles`
+- The diff's file count was checked against `jira.budget.maxFiles`
       independently of the verification verdict
-- [ ] A `FAIL`/`PARTIAL` verdict was counted against `jira.budget.maxAttempts`
+- A `FAIL`/`PARTIAL` verdict was counted against `jira.budget.maxAttempts`
       before any re-dispatch
-- [ ] Budget exhausted (attempts, files, or the executor itself reporting it
+- Budget exhausted (attempts, files, or the executor itself reporting it
       could not converge) handed off to `jira-escalation` with the
       worktree/branch path
-- [ ] `gh pr create` was never issued as part of the pr-generator skill's
+- `gh pr create` was never issued as part of the pr-generator skill's
       text-generation step (that step only produced text)
-- [ ] Dry-run fired zero git/gh calls and skipped delegation entirely
+- Dry-run fired zero git/gh calls and skipped delegation entirely
 
 # Common mistakes to avoid
 

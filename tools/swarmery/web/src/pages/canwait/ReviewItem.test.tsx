@@ -137,3 +137,20 @@ describe('reviews client (mocked fetch)', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/epics/9/phases/207/reviews');
   });
 });
+
+describe('a live check', () => {
+  it('is titled as a browser check and shows its screenshots', () => {
+    const live = review({ scope: 'live', verdict: 'pass', shots: ['01-home.png', '02-save.png'] });
+    expect(toItems({ reviews: [live] })[0]?.title).toBe('Browser check: Order line items');
+    render(
+      <MemoryRouter>
+        <ReviewDetail review={live} now={NOW} />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByRole('img').map((i) => i.getAttribute('src'))).toEqual([
+      '/api/reviews/12/shots/01-home.png',
+      '/api/reviews/12/shots/02-save.png',
+    ]);
+    expect(screen.queryByText(/read-only reviewer/)).toBeNull();
+  });
+});

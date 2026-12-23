@@ -54,16 +54,15 @@
 8. **Post-write contract check** — Run `api-contract` skill to verify field alignment across layers (ORM schema, route handler, Zod types).
    **Checkpoint:** Field alignment verified or mismatches flagged.
 
-## Self-check
+## What the result must satisfy
 
-- [ ] Every route handler uses `getDb()` (never eager DB init)
-- [ ] Every authenticated route checks `await auth()` and returns 401 on missing session
-- [ ] Every route reading session or env has `export const dynamic = 'force-dynamic'`
-- [ ] All external data (WebSocket messages, request bodies) validated with Zod
-- [ ] No hardcoded hostnames or URLs — all from `getServerEnv()` or runtime env
-- [ ] All `useEffect` hooks opening EventSource/WebSocket return a cleanup function
-- [ ] ORM queries use correct table/column names verified from `schema.ts`
-- [ ] Confidence gate passed before any file was written
+- Every route handler uses `getDb()` (never eager DB init)
+- Every authenticated route checks `await auth()` and returns 401 on missing session
+- Every route reading session or env has `export const dynamic = 'force-dynamic'`
+- All external data (WebSocket messages, request bodies) validated with Zod
+- No hardcoded hostnames or URLs — all from `getServerEnv()` or runtime env
+- All `useEffect` hooks opening EventSource/WebSocket return a cleanup function
+- ORM queries use correct table/column names verified from `schema.ts`
 
 ## Common mistakes
 

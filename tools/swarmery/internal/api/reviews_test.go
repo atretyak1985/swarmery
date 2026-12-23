@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -331,5 +333,51 @@ func mustExecAPI(t *testing.T, db *sql.DB, q string, args ...any) {
 	t.Helper()
 	if _, err := db.Exec(q, args...); err != nil {
 		t.Fatalf("exec %s: %v", q, err)
+	}
+}
+
+// A live check is listed with the plan reviews and serves its own screenshots,
+// and nothing else.
+func TestLiveCheckReviewAndItsShots(t *testing.T) {
+	srvURL, db, taskID, _, ids := reviewsFixture(t)
+	dir := t.TempDir()
+	AttachLiveShots(dir)
+	t.Cleanup(func() { AttachLiveShots("") })
+	if err := os.MkdirAll(filepath.Join(dir, "live-1"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"01-home.png", "helper.js"} {
+		if err := os.WriteFile(filepath.Join(dir, "live-1", f), []byte("bytes"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := db.Exec(`INSERT INTO phase_reviews (scope, workspace_task_id, session_uuid, run_session_uuid, verdict, started_at)
+		VALUES ('live', ?, 'live-1', 'branchset:abc123', 'pass', '2026-10-10T12:00:00Z')`, strconv.FormatInt(taskID, 10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := res.LastInsertId()
+
+	_, got := getReviews(t, srvURL+"/api/reviews?scope=plan&unacked=1")
+	if len(got) != 2 || got[0].Scope != "live" || len(got[0].Shots) != 1 || got[0].Shots[0] != "01-home.png" || got[0].BranchSetKey != "abc123" {
+		t.Fatalf("plan reviews = %+v, want the live check first with one shot", got)
+	}
+	for path, want := range map[string]int{
+		fmt.Sprintf("%d/shots/01-home.png", id):           http.StatusOK,
+		fmt.Sprintf("%d/shots/helper.js", id):             http.StatusNotFound,
+		fmt.Sprintf("%d/shots/..%%2flive-1%%2fx.png", id): http.StatusNotFound,
+		fmt.Sprintf("%d/shots/01-home.png", ids[2]):       http.StatusNotFound,
+	} {
+		resp, err := http.Get(srvURL + "/api/reviews/" + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("GET %s = %d, want %d", path, resp.StatusCode, want)
+		}
+		if want == http.StatusOK && resp.Header.Get("Content-Type") != "image/png" {
+			t.Errorf("GET %s: Content-Type %q", path, resp.Header.Get("Content-Type"))
+		}
 	}
 }

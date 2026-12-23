@@ -53,16 +53,16 @@ No external `src`/`href` to a CDN; no `<script>` unless explicitly needed. Count
 Write to the caller's output path; confirm the file exists and is non-empty
 (`test -s`). *Checkpoint: artifact on disk.*
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Output is a single self-contained `.html` — no CDN or external assets.
-- [ ] The skeleton matches the report kind (summary vs audit).
-- [ ] Every `{{…}}` placeholder is replaced.
-- [ ] Severity uses `.sev-p0..p3` and `.badge ok|warn|crit`, never ad-hoc colors.
-- [ ] No metric fabricated — every number came from the caller.
-- [ ] No secrets or PII in the output.
-- [ ] `<main>` is within budget (300 summary / 500 audit).
-- [ ] The file is written and verified on disk.
+- Output is a single self-contained `.html` — no CDN or external assets.
+- The skeleton matches the report kind (summary vs audit).
+- Every `{{…}}` placeholder is replaced.
+- Severity uses `.sev-p0..p3` and `.badge ok|warn|crit`, never ad-hoc colors.
+- No metric fabricated — every number came from the caller.
+- No secrets or PII in the output.
+- `<main>` is within budget (300 summary / 500 audit).
+- The file is written and verified on disk.
 
 ## Common mistakes to avoid
 

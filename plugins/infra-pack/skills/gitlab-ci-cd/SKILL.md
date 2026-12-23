@@ -104,18 +104,15 @@ Length budget: generated pipeline YAML max 100 lines. Checklist report max 50 li
 
 Steps 4, 5, and 6 can run their searches in parallel since they read the same file independently.
 
-# Self-check
+# What the result must satisfy
 
-Before returning, verify every item:
-
-- [ ] Every `helm upgrade` in the pipeline is preceded by `--dry-run` in the same job
-- [ ] `--wait` and `--atomic` flags present on all `helm upgrade` (non-dry-run) commands
-- [ ] No hardcoded `--kube-context`, `--namespace`, or cluster endpoint URLs in pipeline YAML
-- [ ] `IMAGE_DIGEST` passed via dotenv artifact, not recomputed
-- [ ] MR jobs do not run deploy or promote stages
-- [ ] Rollback path exists and updates the same artifact/dotenv chain
-- [ ] Cross-reference: if pipeline includes promotion logic, `gitops-promotion` skill applies for Wave B
-- [ ] Output does not exceed length budget
+- Every `helm upgrade` in the pipeline is preceded by `--dry-run` in the same job
+- `--wait` and `--atomic` flags present on all `helm upgrade` (non-dry-run) commands
+- No hardcoded `--kube-context`, `--namespace`, or cluster endpoint URLs in pipeline YAML
+- `IMAGE_DIGEST` passed via dotenv artifact, not recomputed
+- MR jobs do not run deploy or promote stages
+- Rollback path exists and updates the same artifact/dotenv chain
+- Cross-reference: if pipeline includes promotion logic, `gitops-promotion` skill applies for Wave B
 
 # Common mistakes
 

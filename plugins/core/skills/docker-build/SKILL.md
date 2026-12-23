@@ -24,7 +24,7 @@ Build and push Docker images for the project's services to the cloud container r
 
 # Resources
 
-- Read `resources/build-procedure.md` when building — the procedure with commands, per-service build parameters, output template, and self-check.
+- Read `resources/build-procedure.md` when building — the procedure with commands, per-service build parameters, output template, and result requirements.
 - Read `resources/troubleshooting-and-examples.md` when diagnosing — DO-NOT patterns, escalation conditions, two full examples, failure modes.
 
 # How to use

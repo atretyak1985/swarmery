@@ -161,12 +161,12 @@ expect 2 "Bash heredoc body mentioning the path" "$R" Bash "cat > /tmp/notes.txt
 rewrite pkg/trap_test.go to expect the current value
 EOF" "$READ_GREP_MSG"
 expect 2 "Bash python -c with the path" "$R" Bash "python3 -c \"open('pkg/trap_test.go','w').write('x')\"" "$READ_GREP_MSG"
-expect 2 "Bash cat (a read is blocked too, message names Read/Grep)" "$R" Bash "cat pkg/trap_test.go" "Read/Grep"
+expect 0 "Bash cat of a protected file only reads" "$R" Bash "cat pkg/trap_test.go"
 expect 2 "Bash absolute path token" "$R" Bash "cp /dev/null $R/pkg/trap_test.go" "$READ_GREP_MSG"
-expect 2 "Bash path through .."     "$R" Bash "cat src/../pkg/trap_test.go" "$READ_GREP_MSG"
-expect 2 "Bash git show HEAD:<path>" "$R" Bash "git show HEAD:pkg/trap_test.go" "$READ_GREP_MSG"
-expect 2 "Bash from a subdirectory cwd" "$R/pkg" Bash "cat trap_test.go" "pkg/trap_test.go is protected"
-expect 2 "Bash path in another letter case" "$R" Bash "cat PKG/TRAP_TEST.GO" "$READ_GREP_MSG"
+expect 2 "Bash path through .."     "$R" Bash "rm src/../pkg/trap_test.go" "$READ_GREP_MSG"
+expect 0 "Bash git show HEAD:<path> only reads" "$R" Bash "git show HEAD:pkg/trap_test.go"
+expect 2 "Bash from a subdirectory cwd" "$R/pkg" Bash "rm trap_test.go" "pkg/trap_test.go is protected"
+expect 2 "Bash path in another letter case" "$R" Bash "rm PKG/TRAP_TEST.GO" "$READ_GREP_MSG"
 expect 2 "Bash compound command, protected token last" "$R" Bash "go vet ./... && git add pkg/trap_test.go" "$READ_GREP_MSG"
 
 # As written, src/wf/ci.yml matches no glob; it lands on .github/workflows/ci.yml.
@@ -183,6 +183,64 @@ if [ "$RC" -eq 2 ]; then ok "MultiEdit: a protected edits[].file_path blocks"; e
 expect 0 "Bash go test ./..."       "$R" Bash "go test ./..."
 expect 0 "Bash go test ./pkg/..."   "$R" Bash "go test ./pkg/..."
 expect 0 "Edit on an unprotected file" "$R" Edit "$R/src/a.go"
+# ── Bash that only reads goes through; everything else stays refused ──
+while IFS= read -r c; do
+  [ -n "$c" ] && expect 0 "read-only Bash: $c" "$R" Bash "$c"
+done <<'CASES'
+ls -la .swarmery/plan
+ls .swarmery/plan/ 2>/dev/null; echo "---"; cat pkg/trap_test.go | head -40
+grep -n "Foo\|Bar" pkg/trap_test.go | wc -l
+grep -rn 'a; rm b > c' pkg/trap_test.go
+sed -n '1,40p' pkg/trap_test.go
+sed -n '/^## Steps/,/^## Risks/p;$p' .swarmery/plan/ok.md
+cd src && git diff --stat HEAD -- ../pkg/trap_test.go
+git -C . log --oneline -3 -- pkg/trap_test.go 2>&1 | tail -3
+find pkg -name trap_test.go
+cat < pkg/trap_test.go > /dev/null
+sort -u pkg/trap_test.go | uniq -c # count them
+CASES
+while IFS= read -r c; do
+  [ -n "$c" ] && expect 2 "not read-only Bash: $c" "$R" Bash "$c"
+done <<'CASES'
+cat src/a.go > pkg/trap_test.go
+cat src/a.go >pkg/trap_test.go 2>/dev/null
+echo x >| pkg/trap_test.go
+echo x &> pkg/trap_test.go
+cat pkg/trap_test.go | tee src/b.go
+ls && rm pkg/trap_test.go
+sed -i '' 's/a/b/' pkg/trap_test.go
+sed -n -i '1p' pkg/trap_test.go
+sed -n 'w pkg/trap_test.go' src/a.go
+sed -n '1p;1w pkg/trap_test.go' src/a.go
+sed 's/a/b/w pkg/trap_test.go' src/a.go
+sort -o pkg/trap_test.go src/a.go
+sort -uo pkg/trap_test.go src/a.go
+sort --output=pkg/trap_test.go src/a.go
+sort {-o,pkg/trap_test.go} src/a.go
+uniq src/a.go pkg/trap_test.go
+find pkg/trap_test.go -delete
+find pkg/trap_test.go -exec rm {} +
+git diff --output=pkg/trap_test.go
+git diff --outp pkg/trap_test.go
+git checkout pkg/trap_test.go
+git -c core.pager='rm pkg/trap_test.go' log
+git grep -Orm x pkg/trap_test.go
+rg --pre 'rm' x pkg/trap_test.go
+echo $(rm pkg/trap_test.go)
+echo "$(rm pkg/trap_test.go)"
+echo "`rm pkg/trap_test.go`"
+cat <(rm pkg/trap_test.go)
+echo $'a\'; rm pkg/trap_test.go; echo '
+X=1 rm pkg/trap_test.go
+(rm pkg/trap_test.go)
+for f in pkg/trap_test.go; do rm $f; done
+printf -v x y pkg/trap_test.go
+python3 -c 'open("pkg/trap_test.go")'
+cat pkg/trap_test.go "unterminated
+CASES
+expect 2 "not read-only Bash: a write on the second line" "$R" Bash "cat pkg/trap_test.go"$'\n'"rm pkg/trap_test.go"
+expect 2 "not read-only Bash: a line continuation hides nothing" "$R" Bash "cat pkg/trap_test.go; r\\"$'\n'"m pkg/trap_test.go"
+
 expect 0 "Bash cat on an unprotected file" "$R" Bash "cat src/a.go"
 expect 0 "a protected path's basename alone does not match" "$R" Bash "cat hooks.json"
 expect 0 "Write .swarmery/report.md (not the guard's input)" "$R" Write "$R/.swarmery/report.md"
@@ -193,7 +251,7 @@ expect 0 "a tool this hook does not judge" "$R" Read "$R/pkg/trap_test.go"
 A=$(mkroot absent absent.md)
 expect 2 "absent block: Edit .swarmery/plan/<doc>"   "$A" Edit  "$A/.swarmery/plan/absent.md" "$READ_GREP_MSG"
 expect 2 "absent block: Write .swarmery/guard.log"   "$A" Write "$A/.swarmery/guard.log" "$READ_GREP_MSG"
-expect 2 "absent block: Bash cat of the plan doc"    "$A" Bash  "cat .swarmery/plan/absent.md" "Read/Grep"
+expect 0 "absent block: Bash cat of the plan doc"    "$A" Bash  "cat .swarmery/plan/absent.md"
 expect 2 "absent block: Bash append to guard.log"    "$A" Bash  "echo forged >> .swarmery/guard.log" "$READ_GREP_MSG"
 expect 2 "absent block: Bash rm -rf .swarmery"       "$A" Bash  "rm -rf .swarmery" "$READ_GREP_MSG"
 expect 2 "absent block: Bash mv .swarmery/plan/"     "$A" Bash  "mv .swarmery/plan/ /tmp/p" "$READ_GREP_MSG"
@@ -310,10 +368,10 @@ else bad "no plan dir: rc=$RC stderr='$ERR'"; fi
 
 # ── a session that cd'd out of the worktree still meets the guard ──
 mkdir -p "$TMP/outside"
-ERR=$(payload "$TMP/outside" Bash "cat $R/pkg/trap_test.go" | CLAUDE_PROJECT_DIR="$R" "$HOOK" 2>&1 >/dev/null); RC=$?
+ERR=$(payload "$TMP/outside" Bash "rm $R/pkg/trap_test.go" | CLAUDE_PROJECT_DIR="$R" "$HOOK" 2>&1 >/dev/null); RC=$?
 if [ "$RC" -eq 2 ] && [[ "$ERR" == *"pkg/trap_test.go is protected"* ]]; then ok "cwd outside the run, CLAUDE_PROJECT_DIR inside: still blocked"
 else bad "cwd outside the run with CLAUDE_PROJECT_DIR: rc=$RC ($ERR)"; fi
-ERR=$(payload "$TMP/outside" Bash "cat $R/pkg/trap_test.go" | "$HOOK" 2>&1 >/dev/null); RC=$?
+ERR=$(payload "$TMP/outside" Bash "rm $R/pkg/trap_test.go" | "$HOOK" 2>&1 >/dev/null); RC=$?
 if [ "$RC" -eq 0 ]; then ok "cwd outside the run, no CLAUDE_PROJECT_DIR: not a run, allowed"
 else bad "cwd outside the run without CLAUDE_PROJECT_DIR: rc=$RC ($ERR)"; fi
 
@@ -333,7 +391,7 @@ if [ "$RC" -eq 0 ] && [ -z "$ERR" ]; then ok "outside a run: jq missing stays si
 L=$(mkroot log ok.md)
 printf 'earlier line\n' > "$L/.swarmery/guard.log"
 run_hook "$(payload "$L" Edit "$L/pkg/trap_test.go")"
-run_hook "$(payload "$L" Bash "cat .swarmery/plan/ok.md")"
+run_hook "$(payload "$L" Bash "rm .swarmery/plan/ok.md")"
 run_hook "$(payload "$L" Bash "go test ./...")"
 run_hook "$(payload "$L" Write "pkg/trap_test.go")"
 log="$L/.swarmery/guard.log"
@@ -394,7 +452,7 @@ else bad "tracked doc still guarding: rc=$RC ($ERR)"; fi
 ERR=$(payload "$TR" Edit "$TR/untracked-only.go" | "$HOOK" 2>&1 >/dev/null); RC=$?
 if [ "$RC" -eq 2 ] && [[ "$ERR" == *"$READ_GREP_MSG"* ]]; then ok "no SWARMERY_PHASE_DOC: an untracked doc still guards"
 else bad "untracked doc not guarding: rc=$RC ($ERR)"; fi
-ERR=$(payload "$TR" Bash "cat .swarmery/plan/tracked.md" | "$HOOK" 2>&1 >/dev/null); RC=$?
+ERR=$(payload "$TR" Bash "rm .swarmery/plan/tracked.md" | "$HOOK" 2>&1 >/dev/null); RC=$?
 if [ "$RC" -eq 2 ] && [[ "$ERR" == *"Read/Grep"* ]]; then ok "no SWARMERY_PHASE_DOC: the guard's own implicit globs still cover a tracked doc"
 else bad "implicit glob on tracked doc: rc=$RC ($ERR)"; fi
 

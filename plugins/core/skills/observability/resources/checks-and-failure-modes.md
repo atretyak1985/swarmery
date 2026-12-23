@@ -1,16 +1,16 @@
-# Self-Check, Common Mistakes, and Failure Modes
+# Result Requirements, Common Mistakes, and Failure Modes
 
-## Self-check
+## What the result must satisfy
 
-- [ ] Log entries are JSON-structured with at minimum: `timestamp`, `level`, `service`, `message`.
-- [ ] No PII, passwords, tokens, or secrets appear in log messages.
-- [ ] No hardcoded `device_id` values -- all use runtime variables.
-- [ ] `trace_id` is included in log entries when tracing is active.
-- [ ] OpenTelemetry spans have meaningful names and domain-specific attributes.
-- [ ] Trace context is propagated across service boundaries (WebSocket, HTTP).
-- [ ] High-frequency events (per-message at several Hz per device) are logged at DEBUG level, not INFO.
-- [ ] Logger type hints are specific (Literal type or enum, not bare `str` for level).
-- [ ] Output stays within length budget (60 lines logger, 40 lines tracing, 20 lines correlation).
+- Log entries are JSON-structured with at minimum: `timestamp`, `level`, `service`, `message`.
+- No PII, passwords, tokens, or secrets appear in log messages.
+- No hardcoded `device_id` values -- all use runtime variables.
+- `trace_id` is included in log entries when tracing is active.
+- OpenTelemetry spans have meaningful names and domain-specific attributes.
+- Trace context is propagated across service boundaries (WebSocket, HTTP).
+- High-frequency events (per-message at several Hz per device) are logged at DEBUG level, not INFO.
+- Logger type hints are specific (Literal type or enum, not bare `str` for level).
+- Output stays within length budget (60 lines logger, 40 lines tracing, 20 lines correlation).
 
 ## Common mistakes
 

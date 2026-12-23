@@ -11,7 +11,7 @@
 #                                             run dir = lib/session-file.sh)
 #
 # The metrics window covers session-*.jsonl ONLY, never metrics/*.jsonl. The
-# other files there (bash-shape-guard.jsonl, gate-bypasses.jsonl) are single
+# other files there (search-scope-guard.jsonl, gate-bypasses.jsonl) are single
 # append-only AUDIT logs, not one-file-per-session: an mtime sweep would delete
 # the entire guard/bypass history 30 days after its last write — i.e. exactly
 # when a quiet period makes it most worth keeping. Only per-session files rotate.
@@ -353,7 +353,7 @@ if [ -n "$WS_ROOT" ]; then
   #     "outside the workspace block" rather than "unconditionally".)
   #
   #     The metrics pattern is 'session-*.jsonl', NOT '*.jsonl': the other files
-  #     in that directory (bash-shape-guard.jsonl, gate-bypasses.jsonl) are SINGLE
+  #     in that directory (search-scope-guard.jsonl, gate-bypasses.jsonl) are SINGLE
   #     append-only audit logs rather than one-file-per-session, so an mtime sweep
   #     would delete the whole audit trail 30 days after its last write.
   #

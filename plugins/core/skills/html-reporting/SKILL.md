@@ -39,7 +39,7 @@ a number — the caller supplies the content and this skill renders it.
 - Read `resources/shell.md` when rendering: the canonical HTML shell to copy
   verbatim plus the content-to-component map.
 - Read `resources/render-procedure.md` first: the input table, the two section
-  skeletons (summary, audit), the 5-step procedure, the self-check, common
+  skeletons (summary, audit), the 5-step procedure, the result requirements, common
   mistakes, and a worked example.
 
 # How to use

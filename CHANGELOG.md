@@ -34,6 +34,10 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
+- **Phase guard lets a run read.** A Bash command that only reads (`ls`, `cat`,
+  `grep`, `sed -n`, `git diff`, joined by pipes) may name a protected path.
+  Writes, and commands the guard does not recognise, are still refused
+  (`core` 4.3.0).
 - **The daemon's background calls cost less.** Triage, handoff notes, trajectory
   scores, lessons, plan retellings and the other calls that only return text now
   run without tools and without prompt caching. Cache writes nobody read were 82%
@@ -76,10 +80,34 @@ Two things ship from this repository on separate clocks:
 - **Subagents of phase and plan runs default to Sonnet 5.6.** Only the ones whose
   definition and caller name no model, in practice the general-purpose agent.
   Set `CLAUDE_CODE_SUBAGENT_MODEL` for the daemon to choose another.
+- **Skills state what the result must satisfy instead of asking for a re-check.**
+  The "Self-check before returning" lists of 45 skills are now plain requirements;
+  lines that only repeated the output format or the length budget are gone.
+- **Phase and plan runs start without Claude Code's bundled skills, page
+  publishing and session schedules.** Project and plugin skills stay. Setting
+  `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS`, `CLAUDE_CODE_DISABLE_ARTIFACT` or
+  `CLAUDE_CODE_DISABLE_CRON` for the daemon overrides it.
+- **Phase runs can be sandboxed, per project.** With a `sandbox` block in
+  `.claude/project.json` the operating system lets a run's commands write only
+  inside its worktree and the listed caches and reach only the listed hosts; the
+  file tools are held in too. A block that cannot be read stops the run instead of
+  running it without the sandbox. Off by default (`core` 4.3.0).
+- **A finished plan is tried in a browser, once.** When every phase of a plan is
+  done, a session starts the app with all of them in it, uses what the plan was
+  meant to deliver and keeps screenshots; the result waits in the Inbox under
+  "Can wait" and never blocks or re-runs a phase. It runs only for a project whose
+  `.claude/project.json` has a `liveCheck` block, and only when the plan touched
+  the paths named there (`core` 4.3.0).
 - **`core` 4.2.2: two contradictory rules are gone.** `tech-lead` delegates work
   that is parallel, large or would flood its context and does the small rest
   itself; review stays independent. `run-plan` lets an executor commit on its own
   run branch when the phase doc or the run asks for it.
+
+### Removed
+
+- **Two hooks that only wrote a log.** `bash-shape-guard` and
+  `agent-routing-guard` stopped nothing, and Claude never saw their warnings
+  (`core` 4.3.0). The counts are in `docs/GATE-HARDENING.md`.
 
 ### Fixed
 

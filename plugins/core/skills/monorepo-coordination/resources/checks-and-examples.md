@@ -1,20 +1,17 @@
-# Self-Check, Common Mistakes, and Coordination Examples
+# Result Requirements, Common Mistakes, and Coordination Examples
 
-## Self-check
+## What the result must satisfy
 
-Before returning, verify every item:
-
-- [ ] The project's repo shape was read from `project.json` (`repos` / `monorepo`) and the plan matches it
-- [ ] Every affected repo/package is identified and included in the merge order
-- [ ] The device/edge repo is included if protocol or edge-device changes are involved
-- [ ] If a contracted cross-service boundary changed, the living contract document was read first and its update is placed in the merge order
-- [ ] Merge order follows the phase model (foundation first, app last)
-- [ ] Each MR description contains Depends on, Blocks, Operator steps, and Failure mode
-- [ ] Every required operator step has a corresponding CI probe recommendation
-- [ ] Post-merge validation checklist covers the end-to-end scenario
-- [ ] Each MR is individually revert-safe
-- [ ] No stale MR number references -- durable descriptions used instead of transient `!NN` / `#NN`
-- [ ] Output does not exceed length budget
+- The project's repo shape was read from `project.json` (`repos` / `monorepo`) and the plan matches it
+- Every affected repo/package is identified and included in the merge order
+- The device/edge repo is included if protocol or edge-device changes are involved
+- If a contracted cross-service boundary changed, the living contract document was read first and its update is placed in the merge order
+- Merge order follows the phase model (foundation first, app last)
+- Each MR description contains Depends on, Blocks, Operator steps, and Failure mode
+- Every required operator step has a corresponding CI probe recommendation
+- Post-merge validation checklist covers the end-to-end scenario
+- Each MR is individually revert-safe
+- No stale MR number references -- durable descriptions used instead of transient `!NN` / `#NN`
 
 ## Common mistakes
 

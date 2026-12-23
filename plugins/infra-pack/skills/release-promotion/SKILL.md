@@ -116,20 +116,16 @@ Promote the project's service images and chart versions across environments usin
 
 7. **Verify Git audit trail** -- The promotion commit should be small, explicit, and not mixed with unrelated changes. Checkpoint: `git log --oneline <versions-repo>/${SERVICE}/` shows the promotion commit as HEAD.
 
-# Self-check before returning
+# What the result must satisfy
 
-- [ ] Every file cited has been read; no claim references an unopened file.
-- [ ] Output matches the format above.
-- [ ] Uncertain claims tagged `[LOW-CONFIDENCE]`.
-- [ ] No hardcoded paths or environment-specific values leaked.
-- [ ] Image is referenced by immutable digest (`sha256:...`), not a mutable tag.
-- [ ] Dry-run (`helm upgrade --dry-run --diff`) was executed and reviewed before actual deployment.
-- [ ] `current` is updated only AFTER deployment verification succeeds.
-- [ ] `previous` preserves the old `current` value for fast rollback.
-- [ ] Promotion commit in `<versions-repo>` is small, explicit, and contains only version state changes.
-- [ ] Health check and smoke test passed after deployment.
-- [ ] No environment-specific URLs are hardcoded -- all use `${VARIABLE}` patterns.
-- [ ] Chart.yaml `appVersion` tracks the image digest if Helm chart promotion is involved.
+- Image is referenced by immutable digest (`sha256:...`), not a mutable tag.
+- Dry-run (`helm upgrade --dry-run --diff`) was executed and reviewed before actual deployment.
+- `current` is updated only AFTER deployment verification succeeds.
+- `previous` preserves the old `current` value for fast rollback.
+- Promotion commit in `<versions-repo>` is small, explicit, and contains only version state changes.
+- Health check and smoke test passed after deployment.
+- No environment-specific URLs are hardcoded -- all use `${VARIABLE}` patterns.
+- Chart.yaml `appVersion` tracks the image digest if Helm chart promotion is involved.
 
 # Common mistakes to avoid
 

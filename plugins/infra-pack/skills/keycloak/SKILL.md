@@ -81,14 +81,14 @@ escalate — a half-configured realm behind a live ingress is worse than no ingr
 4. **Verify** -- For auth integration, confirm the OIDC discovery endpoint is reachable and the issuer URL matches `AUTH_KEYCLOAK_ISSUER`. Run: `curl <issuer>/.well-known/openid-configuration` and verify the JSON `issuer` field.
    **Checkpoint:** Discovery endpoint returns valid JSON with matching issuer.
 
-# Self-check
+# What the result must satisfy
 
-- [ ] No plaintext passwords -- used `$KC_ADMIN_PASSWORD` or equivalent placeholder
-- [ ] Issuer URL matches the `AUTH_KEYCLOAK_ISSUER` env var format
-- [ ] Used `kubernetes.io/metadata.name` for NetworkPolicy namespace selectors, not custom `name:` labels
-- [ ] Distinguished between `KC_HOSTNAME` (routing) and `KC_HOSTNAME_URL` (token issuer) when both are needed
-- [ ] Verified whether the database is fresh before suggesting bootstrap admin vars will work
-- [ ] Did not suggest running `kc.sh bootstrap-admin user` inside a pod (causes OOM-kill)
+- No plaintext passwords -- used `$KC_ADMIN_PASSWORD` or equivalent placeholder
+- Issuer URL matches the `AUTH_KEYCLOAK_ISSUER` env var format
+- Used `kubernetes.io/metadata.name` for NetworkPolicy namespace selectors, not custom `name:` labels
+- Distinguished between `KC_HOSTNAME` (routing) and `KC_HOSTNAME_URL` (token issuer) when both are needed
+- Verified whether the database is fresh before suggesting bootstrap admin vars will work
+- Did not suggest running `kc.sh bootstrap-admin user` inside a pod (causes OOM-kill)
 
 # Common mistakes
 

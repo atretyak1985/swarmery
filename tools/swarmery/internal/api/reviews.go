@@ -5,18 +5,25 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 )
 
 // The review stage's read and acknowledge surface (phase_reviews, migration 0106).
 // The phase review stage (internal/phaserun/review.go) writes scope='phase' rows,
 // and the plan branch review (internal/phaserun/plan_review.go) writes
-// scope='plan' rows. These endpoints only read them and stamp acked_at.
+// scope='plan' rows, and the plan's live check (internal/phaserun/live_check.go)
+// scope='live' rows with screenshots. These endpoints only read them and stamp
+// acked_at.
 //
 //	GET  /api/reviews?scope=plan&unacked=1[&taskId=N][&limit=N]   newest first
 //	POST /api/reviews/{id}/ack                                    requireLocalOrigin
+//	GET  /api/reviews/{id}/shots/{name}                           one PNG of a live check
 //	GET  /api/epics/{taskId}/phases/{phaseId}/reviews             phase scope, newest first
 
 // reviewDTO is one phase_reviews row. Plan-scope rows have phaseId null and a
@@ -24,7 +31,7 @@ import (
 // costUsd are null until known (cost is not recorded yet).
 type reviewDTO struct {
 	ID        int64  `json:"id"`
-	Scope     string `json:"scope"` // phase | plan
+	Scope     string `json:"scope"` // phase | plan | live
 	TaskID    int64  `json:"taskId"`
 	PlanTitle string `json:"planTitle"`
 	// ProjectSlug is the plan's project ("" once the task is gone): the Inbox
@@ -56,7 +63,15 @@ type reviewDTO struct {
 	// runcore.GraderInputs); {} for a review written before it, one that never
 	// started, or a plan review.
 	Inputs json.RawMessage `json:"inputs"`
+	// Shots are the screenshot file names of a live check, in order; [] otherwise.
+	Shots []string `json:"shots"`
 }
+
+// liveShotsDir is where live checks keep their screenshots; "" serves none.
+var liveShotsDir string
+
+// AttachLiveShots tells the API where the live checks' screenshots are.
+func AttachLiveShots(dir string) { liveShotsDir = dir }
 
 // branchSetPrefix mirrors phaserun.planReviewKeyPrefix: the plan review stores
 // its dedupe key in run_session_uuid under this prefix.
@@ -117,7 +132,11 @@ func scanReviews(rows *sql.Rows) ([]reviewDTO, error) {
 			d.AckedAt = &v
 		}
 		d.Guard, d.Inputs = jsonObjectOrEmpty(guard), jsonObjectOrEmpty(inputs)
-		if d.Scope == "plan" {
+		d.Shots = []string{}
+		if d.Scope == "live" {
+			d.Shots = append(d.Shots, phaserun.LiveShots(liveShotsDir, d.SessionUUID)...)
+		}
+		if d.Scope != "phase" {
 			d.BranchSetKey = strings.TrimPrefix(runUUID, branchSetPrefix)
 		} else {
 			d.RunSessionUUID = runUUID
@@ -143,9 +162,11 @@ func (h *Handler) listReviews(w http.ResponseWriter, r *http.Request) {
 	)
 	switch scope := q.Get("scope"); scope {
 	case "":
-	case "phase", "plan":
-		where = append(where, "r.scope = ?")
-		args = append(args, scope)
+	case "phase":
+		where = append(where, "r.scope = 'phase'")
+	case "plan":
+		// Everything judged over a whole plan: the branch review and the live check.
+		where = append(where, "r.scope IN ('plan','live')")
 	default:
 		writeClientErr(w, http.StatusBadRequest, "scope must be phase or plan")
 		return
@@ -189,6 +210,22 @@ func (h *Handler) listReviews(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := scanReviews(rows)
 	writeJSON(w, out, err)
+}
+
+// liveShot — GET /api/reviews/{id}/shots/{name}. 200 the PNG; 404 for a review
+// that is not a live check, a name that is not a screenshot's, or a file that is
+// gone (they are kept for a month).
+func (h *Handler) liveShot(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	var session string
+	err := h.DB.QueryRow(`SELECT session_uuid FROM phase_reviews WHERE id = ? AND scope = 'live'`, r.PathValue("id")).Scan(&session)
+	if err != nil || !slices.Contains(phaserun.LiveShots(liveShotsDir, session), name) {
+		writeClientErr(w, http.StatusNotFound, "screenshot not found")
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeFile(w, r, filepath.Join(liveShotsDir, session, name))
 }
 
 // ackReview — POST /api/reviews/{id}/ack. requireLocalOrigin. 200 the acked

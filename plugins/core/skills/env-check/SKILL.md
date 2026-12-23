@@ -27,7 +27,7 @@ Audit environment variables across all of the project's repositories (`.claude/p
 
 # Resources
 
-- Read `resources/audit-procedure.md` when running an audit — the 6-step procedure with per-stack grep patterns, known-variable baseline, self-check, common mistakes, escalation, failure modes.
+- Read `resources/audit-procedure.md` when running an audit — the 6-step procedure with per-stack grep patterns, known-variable baseline, result requirements, common mistakes, escalation, failure modes.
 - Read `resources/output-template.md` when compiling results — the report template and a full cross-repo worked example.
 
 # How to use

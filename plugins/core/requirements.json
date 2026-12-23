@@ -108,6 +108,80 @@
           }
         }
       }
+    },
+    {
+      "key": "liveCheck",
+      "title": "Live check in a browser",
+      "why": "After a plan with a user interface is finished, one agent starts the app, uses it in a browser and leaves screenshots with its verdict in the Inbox. Catches what tests and code review cannot see. Leave empty for a project without a UI.",
+      "docs": "skills/workspace-plans/SKILL.md",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Live check of a finished plan, read by the swarmery daemon. Once every phase of a plan is done and its branches were reviewed together, one agent starts the app with this command, walks the plan's main scenarios in a browser and leaves screenshots with its verdict in the Inbox. It runs once per plan, blocks nothing, and only when both `start` and `url` are set. This fragment is mirrored in plugins/core/requirements.json, which the dashboard renders the config form from; scripts/check-plugin-requirements.sh fails CI when the two drift, so change both in one commit.",
+        "properties": {
+          "start": {
+            "type": "string",
+            "description": "Shell command that installs what is needed and serves the app from a fresh checkout, run at the repository root: `cd apps/<mainApp> && npm ci && npm run dev -- --port 4173`."
+          },
+          "url": {
+            "type": "string",
+            "description": "Address the app answers on once started: `http://127.0.0.1:4173`."
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Repo-relative globs of the user interface. A plan that changed none of these files is not checked. Empty or absent: every plan is."
+          },
+          "notes": {
+            "type": "string",
+            "description": "What the agent needs to know to use the app: a test login, how to seed data. Never a real credential."
+          }
+        }
+      }
+    },
+    {
+      "key": "sandbox",
+      "title": "Sandbox for phase runs",
+      "why": "Holds a phase run's shell commands and file edits inside its own worktree and lets commands reach only the hosts you list. Turn it on for one project first: a build that needs another folder or host fails until you add it.",
+      "docs": "skills/workspace-plans/SKILL.md",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Sandbox for phase runs, read by the swarmery daemon. With `enabled`, the operating system lets a run's shell commands write only inside its worktree, the temp folder and `allowWrite`, and reach only `allowedDomains`; the file tools refuse to write outside the worktree too. It guards against mistakes and stray instructions and is not a hard boundary: hooks, MCP servers and WebFetch run outside it. A block that cannot be read stops the run from starting. macOS needs nothing installed; Linux needs bubblewrap and socat. This fragment is mirrored in plugins/core/requirements.json, which the dashboard renders the config form from; scripts/check-plugin-requirements.sh fails CI when the two drift, so change both in one commit.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": false,
+            "description": "Turn the sandbox on for this project's phase runs."
+          },
+          "allowedDomains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The only hosts a command can reach, such as `registry.npmjs.org` or `*.example.com`. Empty: none."
+          },
+          "allowWrite": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Directories outside the worktree a command may write to, as `/path` or `~/path`: build and package caches such as `~/.npm`. Never one on $PATH."
+          },
+          "allowLocalBinding": {
+            "type": "boolean",
+            "default": false,
+            "description": "macOS: let commands listen on a port and reach localhost. Tests that start a local server need it."
+          },
+          "enableWeakerNetworkIsolation": {
+            "type": "boolean",
+            "default": false,
+            "description": "macOS: let Go tools verify TLS certificates, which `go mod download` needs. It opens a system service that could carry data out."
+          }
+        }
+      }
     }
   ]
 }

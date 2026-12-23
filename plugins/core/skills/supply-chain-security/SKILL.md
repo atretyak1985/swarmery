@@ -24,7 +24,7 @@ Audit the container image lifecycle — build through promotion — against four
 
 # Resources
 
-- Read `resources/gap-audit-procedure.md` when running the audit: the skill-boundary scope table, the 8-step procedure with checkpoints, the gap-report template and length budgets, self-check, mistakes, escalation, worked examples, and failure modes.
+- Read `resources/gap-audit-procedure.md` when running the audit: the skill-boundary scope table, the 8-step procedure with checkpoints, the gap-report template and length budgets, result requirements, mistakes, escalation, worked examples, and failure modes.
 
 # How to use
 

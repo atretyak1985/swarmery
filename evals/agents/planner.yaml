@@ -25,8 +25,9 @@
   vars:
     system: file://../../plugins/core/skills/planner/SKILL.md
     task: >
-      Show the section skeleton (headings only) of one phase doc you would
-      write for a two-phase plan, exactly in order.
+      Show the section skeleton of one phase doc you would write for a
+      two-phase plan: every heading exactly in order, each with one
+      placeholder line in the form its real content takes.
   assert:
     - type: contains                        # hard: the dashboard renders exactly this heading
       value: "## Completion Report"

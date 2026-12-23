@@ -26,7 +26,7 @@ Produce tested integration code connecting the platform's layers: REST route han
 # Resources
 
 - Read `resources/integration-patterns.md` when writing code — the six reference patterns (REST handler, ORM queries, lazy DB init, WebSocket, SSE, EventSource hook).
-- Read `resources/procedure-and-checks.md` when executing a task — the 8-step procedure, self-check, common mistakes, escalation, failure modes, and a full worked example.
+- Read `resources/procedure-and-checks.md` when executing a task — the 8-step procedure, result requirements, common mistakes, escalation, failure modes, and a full worked example.
 
 # How to use
 

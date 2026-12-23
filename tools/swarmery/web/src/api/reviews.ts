@@ -10,7 +10,8 @@ import { MOCK } from '../api';
 import type { GraderInputs, GuardSummary } from './types';
 import { apiFetch } from '../lib/dashboardSession';
 
-export type ReviewScope = 'phase' | 'plan';
+/** `live` is the browser check of a finished plan; `?scope=plan` lists it with the plan reviews. */
+export type ReviewScope = 'phase' | 'plan' | 'live';
 export type ReviewVerdict = 'pass' | 'fail' | 'inconclusive';
 
 /** One review (GET /api/reviews, GET /api/epics/{taskId}/phases/{phaseId}/reviews). */
@@ -46,6 +47,8 @@ export interface Review {
   startedAt: string;
   finishedAt: string | null;
   ackedAt: string | null;
+  /** Screenshot file names of a live check, in order; absent from an older daemon. */
+  shots?: string[];
   /** The run's guard check (migration 0124); `{}` before it, absent from an older daemon. */
   guard?: GuardSummary;
 }
@@ -95,6 +98,11 @@ export function countFindings(findings: string): number {
 async function failure(res: Response, what: string): Promise<Error> {
   const body = (await res.json().catch(() => ({}))) as { error?: string };
   return new Error(body.error ?? `${what}: ${String(res.status)}`);
+}
+
+/** Where one screenshot of a live check is served. */
+export function reviewShotUrl(id: number, name: string): string {
+  return `/api/reviews/${String(id)}/shots/${encodeURIComponent(name)}`;
 }
 
 /** GET /api/reviews?scope=plan&unacked=1 — the plan reviews still waiting on the operator, newest first. */

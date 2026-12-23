@@ -206,6 +206,12 @@ func (s *Service) planBranchReviewLoop(phaseID int64, sub planReviewSubject) {
 		s.recordPlanReview(sub.taskID, key, started, out)
 		log.Printf("phaserun: task=%d plan branch review %s over %d branch(es) %s", sub.taskID, out.verdict, len(sub.branches), out.detail)
 		s.notify(sub.taskID)
+		// The app itself, once its branches were read together. Not over a set the
+		// review could not settle (the next trigger brings it back), nor one a
+		// waiting trigger may already have replaced.
+		if settled && !s.planReviewPending(sub.taskID) {
+			s.planLiveCheck(sub.taskID, phaseID, sub.key, sub.branches)
+		}
 
 		reviewed := sub.key
 		for {
@@ -396,6 +402,14 @@ func (s *Service) nextPlanReview(taskID int64) (planReviewTrigger, bool) {
 	next := *f.pending
 	f.pending = nil
 	return next, true
+}
+
+// planReviewPending reports whether a trigger waits behind the running review.
+func (s *Service) planReviewPending(taskID int64) bool {
+	s.planReviewMu.Lock()
+	defer s.planReviewMu.Unlock()
+	f, ok := s.planReviewsInFlight[taskID]
+	return ok && f.pending != nil
 }
 
 // planReviewRecorded reports whether key is already recorded for the plan. A

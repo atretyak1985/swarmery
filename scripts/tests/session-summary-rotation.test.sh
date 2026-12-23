@@ -68,7 +68,7 @@ aged "$WS_ROOT/metrics/session-mid.jsonl"          10
 # The metrics sweep is 'session-*.jsonl', not '*.jsonl', and that narrowing is
 # load-bearing: these two are SINGLE append-only audit logs, so an mtime sweep
 # would delete the whole guard/bypass history 30 days after its last write.
-aged "$WS_ROOT/metrics/bash-shape-guard.jsonl"     40
+aged "$WS_ROOT/metrics/search-scope-guard.jsonl"     40
 aged "$WS_ROOT/metrics/gate-bypasses.jsonl"        40
 # Work product — must survive regardless of age.
 aged "$WS_ROOT/working/2026/01/01/old-task/plan/phase-1-x.md"     40
@@ -152,12 +152,12 @@ else
 fi
 
 # ── The metrics sweep is narrowed to session-*.jsonl on purpose ────
-# bash-shape-guard.jsonl and gate-bypasses.jsonl are single append-only audit
+# search-scope-guard.jsonl and gate-bypasses.jsonl are single append-only audit
 # files: one mtime sweep over metrics/*.jsonl would take the entire history.
 # They are 40 days old and sit beside a session-*.jsonl of the same age that
 # the assertions above prove was deleted, so this is not vacuous.
 for f in \
-  "$WS_ROOT/metrics/bash-shape-guard.jsonl" \
+  "$WS_ROOT/metrics/search-scope-guard.jsonl" \
   "$WS_ROOT/metrics/gate-bypasses.jsonl"
 do
   if exists "$f"; then ok; else bad "rotation deleted an append-only audit log: ${f#"$TESTDIR"/}"; fi

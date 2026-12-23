@@ -49,18 +49,18 @@ Placeholders: `<mainApp>` = `project.json → mainApp`; `<device>` = `project.js
 7. **Write the plan document** -- Use the output template (`resources/plan-template.md`). Include file paths with line numbers where possible. Cite every Grep/Glob result.
    **Checkpoint:** Plan follows the template; all sections present.
 
-## Self-check
+## What the result must satisfy
 
-- [ ] Every file in the impact analysis was found via Grep/Glob, not guessed
-- [ ] The plan covers all project repos in every language of the stack, not just one language
-- [ ] No references to languages or frameworks the project does not use (check `project.json → stack`)
-- [ ] Database schema changes include a migration step with the path to the project's migrations directory
-- [ ] Cross-repo refactors reference the `monorepo-coordination` skill for merge ordering
-- [ ] Deployment config changes include a chart/config version bump step
-- [ ] The rollback plan is specific (not just "revert the changes" -- includes commit references or migration file names)
-- [ ] Risk assessment includes at least one entry per repo affected
-- [ ] Blast radius was confirmed under 50 files, or user was consulted for larger scopes
-- [ ] Reasoning about likely affected repos preceded the first Grep/Glob call
+- Every file in the impact analysis was found via Grep/Glob, not guessed
+- The plan covers all project repos in every language of the stack, not just one language
+- No references to languages or frameworks the project does not use (check `project.json → stack`)
+- Database schema changes include a migration step with the path to the project's migrations directory
+- Cross-repo refactors reference the `monorepo-coordination` skill for merge ordering
+- Deployment config changes include a chart/config version bump step
+- The rollback plan is specific (not just "revert the changes" -- includes commit references or migration file names)
+- Risk assessment includes at least one entry per repo affected
+- Blast radius was confirmed under 50 files, or user was consulted for larger scopes
+- Reasoning about likely affected repos preceded the first Grep/Glob call
 
 ## Common mistakes
 

@@ -92,7 +92,7 @@ func caseDescription(n *yaml.Node) string {
 const (
 	opusTierModel    = "claude-opus-5-5"
 	opusTierEffort   = "medium"
-	haikuTierModel   = "claude-haiku-4-5-20251001"
+	haikuTierModel   = "claude-haiku-5-5"
 	rubricJudgeModel = "claude-sonnet-5"
 )
 

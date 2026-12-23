@@ -24,7 +24,7 @@ Diagnose and resolve operational issues on the project's platform (`project.json
 
 # Resources
 
-- Read `resources/diagnostic-procedures.md` when working an incident: the 5-step procedure, diagnostic patterns, environment variables, severity table, postmortem template, self-check, escalation, the CI/CD failure taxonomy (P-017…P-026), and failure modes.
+- Read `resources/diagnostic-procedures.md` when working an incident: the 5-step procedure, diagnostic patterns, environment variables, severity table, postmortem template, result requirements, escalation, the CI/CD failure taxonomy (P-017…P-026), and failure modes.
 - Grep `resources/common-issues.md` when matching a symptom — 12+ known patterns with verified solutions; never load the whole file.
 - Run `scripts/diagnose.sh [namespace]` for a cluster snapshot — pods, events, ingress, health, resources.
 

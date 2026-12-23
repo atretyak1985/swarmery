@@ -130,20 +130,16 @@ a rollback already identified before the live deploy runs.
 | Keycloak | `keycloak.<localdev-host>` | 80 |
 | PgAdmin | `pgadmin.<localdev-host>` | 80 |
 
-# Self-check before returning
+# What the result must satisfy
 
-- [ ] Every file cited has been read; no claim references an unopened file.
-- [ ] Output matches the format above.
-- [ ] Uncertain claims tagged `[LOW-CONFIDENCE]`.
-- [ ] No hardcoded paths or environment-specific values leaked.
-- [ ] Pre-deploy checklist script was run and exited 0.
-- [ ] `helm upgrade --dry-run` was executed before the live deploy.
-- [ ] No `NEXT_PUBLIC_*` variables were passed as `--build-arg` (build-time bake violates 12-factor; use `window.__ENV__` runtime bridge).
-- [ ] Registry URL used `$IMAGE_REGISTRY` variable, not a hardcoded GCP project ID.
-- [ ] All pods in target namespace are Running.
-- [ ] Health endpoint returned HTTP 200.
-- [ ] Version-pinning audit trail was updated (staging/production only, if the project uses one).
-- [ ] No `--push` command was run without the operator understanding it writes to the shared registry.
+- Pre-deploy checklist script was run and exited 0.
+- `helm upgrade --dry-run` was executed before the live deploy.
+- No `NEXT_PUBLIC_*` variables were passed as `--build-arg` (build-time bake violates 12-factor; use `window.__ENV__` runtime bridge).
+- Registry URL used `$IMAGE_REGISTRY` variable, not a hardcoded GCP project ID.
+- All pods in target namespace are Running.
+- Health endpoint returned HTTP 200.
+- Version-pinning audit trail was updated (staging/production only, if the project uses one).
+- No `--push` command was run without the operator understanding it writes to the shared registry.
 
 # Common mistakes to avoid
 

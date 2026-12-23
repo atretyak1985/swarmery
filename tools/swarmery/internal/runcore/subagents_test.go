@@ -18,3 +18,14 @@ func TestAgentRunEnvNamesTheSubagentModel(t *testing.T) {
 		t.Errorf("AgentRunEnv() = %v overrides the operator's own value", got)
 	}
 }
+
+func TestAgentRunEnvSwitchesOffWhatNobodyWatches(t *testing.T) {
+	const want = "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1"
+	if got := AgentRunEnv(); !slices.Contains(got, want) {
+		t.Errorf("AgentRunEnv() = %v, want %s in it", got, want)
+	}
+	t.Setenv("CLAUDE_CODE_DISABLE_BUNDLED_SKILLS", "0")
+	if got := AgentRunEnv(); slices.Contains(got, want) {
+		t.Errorf("AgentRunEnv() = %v overrides the operator's own value", got)
+	}
+}

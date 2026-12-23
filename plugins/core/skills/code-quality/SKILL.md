@@ -35,7 +35,7 @@ detection, naming, and imports. "Is this too long or too deeply nested?" → her
 
 - Read `resources/audit-procedure.md` before auditing: the threshold table, the
   9-step procedure, the project-specific check list, the scoring formula, the
-  self-check, escalation triggers, and failure modes.
+  result requirements, escalation triggers, and failure modes.
 - Read `resources/report-format.md` when writing the report: the output template
   plus two worked examples (a TypeScript route handler, a Python device module).
 

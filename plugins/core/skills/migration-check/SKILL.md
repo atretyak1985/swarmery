@@ -26,7 +26,7 @@ Validate migration safety and schema consistency for the project's PostgreSQL da
 
 # Resources
 
-- Read `resources/safety-checks-and-procedure.md` when reviewing migrations — the five-step procedure, eight safety checks, inputs/outputs, self-check, escalation, failure modes, related skills.
+- Read `resources/safety-checks-and-procedure.md` when reviewing migrations — the five-step procedure, eight safety checks, inputs/outputs, result requirements, escalation, failure modes, related skills.
 - Read `resources/worked-examples.md` when writing the report — a full safety-review example (with idempotency fix) and the Migration Report template with the alignment table.
 
 # How to use

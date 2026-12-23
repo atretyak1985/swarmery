@@ -44,6 +44,7 @@ package phaserun
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -103,6 +104,10 @@ type RunSpec struct {
 	// site. "" (no known project path) means no account resolution at all;
 	// see runcore.AccountFor's guard.
 	ProjectPath string
+
+	// Sandbox holds the run's shell commands and file edits inside its worktree
+	// (runsettings.WithSandbox); nil for a project that did not ask for it.
+	Sandbox *runsettings.Sandbox
 
 	// Returned records that the operator sent the phase back with feedback
 	// (StartOptions.Returned); Prompt already carries ReturnedNote. Informational
@@ -258,6 +263,13 @@ func (r ClaudeRunner) Start(ctx context.Context, spec RunSpec) (*Run, error) {
 	}
 
 	stack := runsettings.ProjectStack(resolution, spec.Cwd, settingsFile)
+	if spec.Sandbox != nil {
+		file, err := runsettings.WithSandbox(stack.SettingsFile, *spec.Sandbox)
+		if err != nil {
+			return &Run{SessionUUID: spec.SessionUUID, ExitCode: -1}, fmt.Errorf("sandbox: %w", err)
+		}
+		stack.SettingsFile = file
+	}
 
 	extraEnv := runcore.AgentRunEnv()
 	if d := strings.TrimSpace(spec.PhaseDocRel); d != "" {

@@ -29,7 +29,7 @@ Write tests, run test suites, and debug test failures across the project's repos
 # Resources
 
 - Read `resources/writing-test-patterns.md` when writing tests: philosophy (AAA, TDD), the testing pyramid, the framework/location/naming table, and code patterns for pytest, Jest, RTL, Playwright, and deployment config dry-runs.
-- Read `resources/running-and-debugging.md` when running suites or debugging failures: per-repo commands, the 4-step debug procedure, self-check, common mistakes, escalation, and failure modes.
+- Read `resources/running-and-debugging.md` when running suites or debugging failures: per-repo commands, the 4-step debug procedure, result requirements, common mistakes, escalation, and failure modes.
 
 # Reporting a run (the VERDICT line)
 

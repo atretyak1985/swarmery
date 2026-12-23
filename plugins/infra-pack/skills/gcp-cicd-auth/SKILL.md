@@ -121,17 +121,14 @@ Edit must NEVER be used on files containing credential material. If a credential
 
 Steps 1 and 2 can run their searches in parallel.
 
-# Self-check
+# What the result must satisfy
 
-Before returning, verify every item:
-
-- [ ] No GCP project IDs, service account emails, or AR hostnames are hardcoded in any output (all use `$VARIABLE` placeholders)
-- [ ] Workload Identity Federation is recommended over service account keys
-- [ ] Every checklist item has a pass/fail determination with file:line citation for failures
-- [ ] Verification commands are runnable (correct `gcloud` syntax) but do not execute automatically
-- [ ] No actual secrets or key file contents appear in the output
-- [ ] Edit was not used on any file containing credential material
-- [ ] Output does not exceed length budget
+- No GCP project IDs, service account emails, or AR hostnames are hardcoded in any output (all use `$VARIABLE` placeholders)
+- Workload Identity Federation is recommended over service account keys
+- Every checklist item has a pass/fail determination with file:line citation for failures
+- Verification commands are runnable (correct `gcloud` syntax) but do not execute automatically
+- No actual secrets or key file contents appear in the output
+- Edit was not used on any file containing credential material
 
 # Common mistakes
 

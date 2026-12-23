@@ -1,7 +1,7 @@
 #!/bin/bash
-# guard-hits.sh — summarise the bash-shape-guard burn-in log.
+# guard-hits.sh — summarise the search-scope-guard burn-in log.
 #
-# plugins/core/hooks/bash-shape-guard.sh appends one JSON record per decision
+# plugins/core/hooks/search-scope-guard.sh appends one JSON record per decision
 # it makes. This is the reader for that log, and it exists for exactly one
 # question: before a rule's exit code is raised from warn to block, how many
 # times did that rule fire, and across how many sessions? A flip argued from a
@@ -15,12 +15,12 @@
 #   scripts/guard-hits.sh                        # summary over the whole log
 #   scripts/guard-hits.sh --from 2026-08-24      # inclusive lower bound (date or ISO ts)
 #   scripts/guard-hits.sh --to 2026-09-30        # inclusive upper bound (whole day)
-#   scripts/guard-hits.sh --rule multi-mutation  # restrict to one rule
+#   scripts/guard-hits.sh --rule glob-broad-path  # restrict to one rule
 #   scripts/guard-hits.sh --raw                  # matching records, one per line
 #   scripts/guard-hits.sh --log PATH             # read a specific log file
 set -uo pipefail
 
-LOG_BASENAME="bash-shape-guard.jsonl"
+LOG_BASENAME="search-scope-guard.jsonl"
 
 usage() {
   sed -n '2,/^set -uo/p' "$0" | sed -e 's/^# \{0,1\}//' -e '/^set -uo/d'
@@ -33,8 +33,8 @@ usage() {
 # if the two ever disagree, this script silently reports zero hits for a rule
 # that is firing, and the flip decision gets made from an empty table.
 resolve_log() {
-  if [ -n "${BASH_SHAPE_GUARD_LOG:-}" ]; then
-    printf '%s' "$BASH_SHAPE_GUARD_LOG"
+  if [ -n "${SEARCH_SCOPE_GUARD_LOG:-}" ]; then
+    printf '%s' "$SEARCH_SCOPE_GUARD_LOG"
   else
     printf '%s/metrics/%s' "$(swarmery_service_root)" "$LOG_BASENAME"
   fi

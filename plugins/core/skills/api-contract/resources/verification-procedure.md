@@ -75,15 +75,15 @@ CONTRACT-ISSUES: {entity} | CRITICAL: {n} | HIGH: {n} | MEDIUM: {n} | LOW: {n}
 - **Medium** — nullable/optional inconsistency that could cause unexpected nulls in the UI
 - **Low** — naming style inconsistency that does not affect runtime behavior
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Every finding cites a specific `file:line` location
-- [ ] Every finding has a severity level (Critical / High / Medium / Low) assigned per the criteria above
-- [ ] No finding below 80% confidence is emitted without the `[LOW-CONFIDENCE]` marker
-- [ ] The ORM schema was compared field-by-field against at least one other source (Zod, route handler, or SQL migration)
-- [ ] Device-protocol-sourced fields were checked for naming-convention consistency (e.g., UPPER_SNAKE_CASE)
-- [ ] The report contains zero placeholder text (no `[TODO]`, `[TBD]`, or empty cells)
-- [ ] The `CONTRACT-ISSUES:` summary line is present at the end of the report
+- Every finding cites a specific `file:line` location
+- Every finding has a severity level (Critical / High / Medium / Low) assigned per the criteria above
+- No finding below 80% confidence is emitted without the `[LOW-CONFIDENCE]` marker
+- The ORM schema was compared field-by-field against at least one other source (Zod, route handler, or SQL migration)
+- Device-protocol-sourced fields were checked for naming-convention consistency (e.g., UPPER_SNAKE_CASE)
+- The report contains zero placeholder text (no `[TODO]`, `[TBD]`, or empty cells)
+- The `CONTRACT-ISSUES:` summary line is present at the end of the report
 
 ## Common mistakes to avoid
 

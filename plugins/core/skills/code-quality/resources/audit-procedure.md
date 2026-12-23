@@ -58,15 +58,14 @@ different ones in `.eslintrc` or `pyproject.toml`, update this table to match.
 9. **Final acceptance check** — every finding cited, every score computed, no
    placeholder text, header populated.
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Every finding cites `file:line` and carries a severity (Error / Warning).
-- [ ] Scores follow the formula (100 minus deductions, floor 0).
-- [ ] Findings below 80% confidence are marked `[LOW-CONFIDENCE]`.
-- [ ] Component files judged at 150 lines, lib/utility files at 200.
-- [ ] The `QUALITY-SCORE:` header is present and populated.
-- [ ] No placeholder text remains.
-- [ ] No `any`-type grep was performed — that check belongs to `code-standards`.
+- Every finding cites `file:line` and carries a severity (Error / Warning).
+- Scores follow the formula (100 minus deductions, floor 0).
+- Findings below 80% confidence are marked `[LOW-CONFIDENCE]`.
+- Component files judged at 150 lines, lib/utility files at 200.
+- The `QUALITY-SCORE:` header is present and populated.
+- No `any`-type grep was performed — that check belongs to `code-standards`.
 
 ## Common mistakes to avoid
 

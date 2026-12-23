@@ -57,18 +57,18 @@
 
 7. **Final acceptance check** — Results have `file:line` citations, search tool and query are documented, no `[POTENTIALLY-STALE]` results are presented as authoritative.
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] Every result includes a `file:line` citation (not just a file path)
-- [ ] The search tool used is documented (Grep, Glob, or codebase-retrieval)
-- [ ] The query executed is documented (exact string or natural language)
-- [ ] Zero-result searches include the alternatives attempted before reporting "not found"
-- [ ] No hardcoded absolute paths (all paths are relative to workspace root)
-- [ ] Results are sorted by relevance (exact matches first)
-- [ ] codebase-retrieval results have been spot-checked with Read (top 2 verified)
-- [ ] No `[POTENTIALLY-STALE]` result is presented without that marker
-- [ ] No Grep ran unscoped (`path: "."`, no `glob`) over a large repo or monorepo root without first excluding `node_modules`/`vendor`/`dist`/`build`/`.git`
-- [ ] No Glob ran with `path` set above the pattern's literal ancestor directory (a narrow `pattern` at a broad `path` still walks the whole tree) — unless the target deliberately sits inside a dependency/build tree, in which case Bash was used instead
+- Every result includes a `file:line` citation (not just a file path)
+- The search tool used is documented (Grep, Glob, or codebase-retrieval)
+- The query executed is documented (exact string or natural language)
+- Zero-result searches include the alternatives attempted before reporting "not found"
+- No hardcoded absolute paths (all paths are relative to workspace root)
+- Results are sorted by relevance (exact matches first)
+- codebase-retrieval results have been spot-checked with Read (top 2 verified)
+- No `[POTENTIALLY-STALE]` result is presented without that marker
+- No Grep ran unscoped (`path: "."`, no `glob`) over a large repo or monorepo root without first excluding `node_modules`/`vendor`/`dist`/`build`/`.git`
+- No Glob ran with `path` set above the pattern's literal ancestor directory (a narrow `pattern` at a broad `path` still walks the whole tree) — unless the target deliberately sits inside a dependency/build tree, in which case Bash was used instead
 
 ## Common mistakes to avoid
 

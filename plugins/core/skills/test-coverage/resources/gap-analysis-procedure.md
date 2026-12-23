@@ -114,17 +114,17 @@ These targets are maintained here as the single source of truth.
 
 **Checkpoint:** Report includes comparison to targets.
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] All source files in scope were inventoried (not just a sample)
-- [ ] Generated files, type declarations, and test fixtures were excluded from the "untested" count
-- [ ] Every untested module has a risk classification with rationale
-- [ ] Suggested test file paths follow the repo's existing naming convention
-- [ ] The estimated gap count matches the sum of untested entries in the module table
-- [ ] The report distinguishes between "no test file exists" and "test file exists but specific functions are untested"
-- [ ] Coverage estimate is labeled as an estimate, not a tool-measured metric
-- [ ] No test files were created during this analysis (read-only skill)
-- [ ] Report does not exceed 200 lines
+- All source files in scope were inventoried (not just a sample)
+- Generated files, type declarations, and test fixtures were excluded from the "untested" count
+- Every untested module has a risk classification with rationale
+- Suggested test file paths follow the repo's existing naming convention
+- The estimated gap count matches the sum of untested entries in the module table
+- The report distinguishes between "no test file exists" and "test file exists but specific functions are untested"
+- Coverage estimate is labeled as an estimate, not a tool-measured metric
+- No test files were created during this analysis (read-only skill)
+- Report does not exceed 200 lines
 
 ## Common mistakes to avoid
 

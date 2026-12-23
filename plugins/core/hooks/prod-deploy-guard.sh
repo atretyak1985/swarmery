@@ -183,7 +183,7 @@ decision_for_mode() {
   fi
 }
 
-# guard_log_file — same resolution as bash-shape-guard.sh: explicit override →
+# guard_log_file — explicit override →
 # the project's workspace metrics dir → $CLAUDE_PROJECT_DIR → a temp dir.
 # shellcheck source=../bin/service-root.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../bin/service-root.sh"

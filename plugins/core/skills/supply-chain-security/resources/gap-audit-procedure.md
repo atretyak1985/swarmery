@@ -84,16 +84,16 @@ Length budget: gap report max 150 lines. Each control row max 3 lines. Recommend
 
 Steps 2, 3, 4, and 5 can run their file reads in parallel since they examine independent controls.
 
-## Self-check
+## What the result must satisfy
 
-- [ ] All four baseline controls (scan, SBOM, digest, retention) were evaluated
-- [ ] Each control has a current-state description, gap assessment, and remediation if applicable
-- [ ] Unsafe patterns are cited with file paths and line numbers (e.g., `.gitlab-ci.yml:42`)
-- [ ] Roadmap items are labeled as future work, not blockers
-- [ ] The report distinguishes between "already implemented" and "needs implementation"
-- [ ] No false positives (e.g., flagging a digest reference as "mutable tag")
-- [ ] `general/versions` promotion format was checked for digest vs. tag references
-- [ ] Report does not exceed 150 lines
+- All four baseline controls (scan, SBOM, digest, retention) were evaluated
+- Each control has a current-state description, gap assessment, and remediation if applicable
+- Unsafe patterns are cited with file paths and line numbers (e.g., `.gitlab-ci.yml:42`)
+- Roadmap items are labeled as future work, not blockers
+- The report distinguishes between "already implemented" and "needs implementation"
+- No false positives (e.g., flagging a digest reference as "mutable tag")
+- `general/versions` promotion format was checked for digest vs. tag references
+- Report does not exceed 150 lines
 
 ## Common mistakes
 

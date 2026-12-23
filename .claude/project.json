@@ -24,6 +24,19 @@
       "typecheck": "cd tools/swarmery/web && npx tsc --noEmit"
     }
   },
+  "sandbox": {
+    "enabled": true,
+    "allowedDomains": ["proxy.golang.org", "sum.golang.org", "registry.npmjs.org"],
+    "allowWrite": ["~/Library/Caches/go-build", "~/go/pkg/mod", "~/.npm"],
+    "allowLocalBinding": true,
+    "enableWeakerNetworkIsolation": true
+  },
+  "liveCheck": {
+    "start": "cd tools/swarmery/web && npm ci --prefer-offline --no-audit --no-fund && npm run i18n:compile && VITE_MOCK=1 npx vite --port 5199 --strictPort --host 127.0.0.1",
+    "url": "http://127.0.0.1:5199",
+    "paths": ["tools/swarmery/web/src/**"],
+    "notes": "The dashboard runs on built-in fixture data here (VITE_MOCK=1), without a daemon: what a real daemon would answer is out of scope, and so is any other port. playwright-core is in tools/swarmery/web/node_modules; launch it with { channel: 'chrome' }."
+  },
   "learning": { "areaDepth": 4 },
   "tdd": {
     "suites": [

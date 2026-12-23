@@ -1,7 +1,7 @@
 #!/bin/bash
 # Behavioral tests for plugins/core/hooks/test-budget-notice.sh.
 #
-# Framework-free, same style as bash-shape-guard.test.sh: feed a hook payload on
+# Framework-free, same style as search-scope-guard.test.sh: feed a hook payload on
 # stdin, with a scratch run dir holding (or not) a limit-events.jsonl, and
 # assert stdout, the files left behind and the exit code.
 #

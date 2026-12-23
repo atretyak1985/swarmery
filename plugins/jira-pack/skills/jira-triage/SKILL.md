@@ -257,23 +257,23 @@ and `<jira-base-url>`-style hosts — no real ticket key, hostname, or team name
 (`docs/NEUTRALITY.md`; `scripts/scan-flavor.sh` must stay `✓ clean` for
 `plugins/**`).
 
-# Self-check before returning
+# What the result must satisfy
 
-- [ ] A class (`defect`/`change`) was assigned in Step 1b **before** anything
+- A class (`defect`/`change`) was assigned in Step 1b **before** anything
       was executed, and it is stated in the output
-- [ ] Step 2a (defect) or Step 2b (change) actually executed, unless the ticket
+- Step 2a (defect) or Step 2b (change) actually executed, unless the ticket
       was classified `too-large` via the early-exit note
-- [ ] `cannot-reproduce` was not assigned to a `class: change` ticket — under
+- `cannot-reproduce` was not assigned to a `class: change` ticket — under
       any circumstance, for any reason
-- [ ] `cannot-reproduce` is never assigned without an executed command + a
+- `cannot-reproduce` is never assigned without an executed command + a
       captured output fragment
-- [ ] `needs-fix` on a `change` ticket carries both the absence proof and at
+- `needs-fix` on a `change` ticket carries both the absence proof and at
       least one testable acceptance criterion — never an executor brief that
       leaves the specification to be invented downstream
-- [ ] `needs-info` never carries a transition recommendation
-- [ ] Prior comments were read before concluding `needs-fix`/`cannot-reproduce`
+- `needs-info` never carries a transition recommendation
+- Prior comments were read before concluding `needs-fix`/`cannot-reproduce`
       (an already-fixed-in-`<commit>` comment would have changed the verdict)
-- [ ] Exactly one verdict assigned — never two, never "leaning towards"
+- Exactly one verdict assigned — never two, never "leaning towards"
 
 # Common mistakes to avoid
 

@@ -89,18 +89,17 @@ For `author`: corrected template YAML with inline comments.
 5. **Version sync** -- If a subchart version was bumped, verify umbrella `Chart.yaml` dep matches and `Chart.lock` is regenerated. A `check-chart-sync.sh` script typically lives in the chart repo (e.g. `scripts/check-chart-sync.sh`), not in this skill bundle.
    Checkpoint: all three files (subchart Chart.yaml, umbrella Chart.yaml, Chart.lock) updated together.
 
-# Self-check before returning (anti-hallucination, confidence labels, format match)
+# What the result must satisfy
 
-- [ ] Every `helm upgrade` command I suggested includes `--dry-run` as a preceding step
-- [ ] Template examples protect ALL nesting levels with `| default dict` (not just the body)
-- [ ] I used `{{ .Release.Namespace }}` instead of hardcoded namespace names
-- [ ] I did not include absolute developer home paths (used `$REPO_ROOT` or relative paths)
-- [ ] Chart version bump includes umbrella Chart.yaml + Chart.lock + subchart Chart.yaml
-- [ ] I cited which template file and values key are relevant to the recommendation, using file:line format
-- [ ] Secret values use `requireRealSecret` helper or `$VARIABLE` placeholders -- no plaintext
-- [ ] No mutable image tags (`:latest`, `:main`) appear in any YAML I produced -- only immutable digests or `$VARIABLE` placeholders
-- [ ] Output matches the output template format for the given operation
-- [ ] Confidence label (HIGH / MEDIUM / LOW) is attached to findings where the template nesting pattern depends on values file structure I have not inspected -- label those LOW
+- Every `helm upgrade` command I suggested includes `--dry-run` as a preceding step
+- Template examples protect ALL nesting levels with `| default dict` (not just the body)
+- I used `{{ .Release.Namespace }}` instead of hardcoded namespace names
+- I did not include absolute developer home paths (used `$REPO_ROOT` or relative paths)
+- Chart version bump includes umbrella Chart.yaml + Chart.lock + subchart Chart.yaml
+- I cited which template file and values key are relevant to the recommendation, using file:line format
+- Secret values use `requireRealSecret` helper or `$VARIABLE` placeholders -- no plaintext
+- No mutable image tags (`:latest`, `:main`) appear in any YAML I produced -- only immutable digests or `$VARIABLE` placeholders
+- Confidence label (HIGH / MEDIUM / LOW) is attached to findings where the template nesting pattern depends on values file structure I have not inspected -- label those LOW
 
 # Common mistakes to avoid (DO NOT patterns)
 

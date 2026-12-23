@@ -3009,6 +3009,11 @@ func cmdServe(args []string) error {
 	}
 	phaserunSvc.Review = verify.ClaudeRunner{AccountVerdict: runTruth.Record, Timeout: reviewTimeout}
 	phaserunSvc.ReviewTimeout = reviewTimeout
+	// The live check of a finished plan (a project with a `liveCheck` block). The
+	// screenshots stay beside the database.
+	phaserunSvc.LiveCheck = verify.ClaudeRunner{AccountVerdict: runTruth.Record}
+	phaserunSvc.LiveShotsDir = filepath.Join(filepath.Dir(*dbPath), "live-checks")
+	api.AttachLiveShots(phaserunSvc.LiveShotsDir)
 	// The strict test-writer stage (strict + `**TDD:** on`): an independent session
 	// through the same runner that writes the phase's failing tests BEFORE the
 	// executor, on its own writable allow-list. Its bound is the stage's context

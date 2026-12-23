@@ -25,7 +25,7 @@ Define, instrument, and verify Prometheus metrics, Grafana dashboards, and alert
 # Resources
 
 - Read `resources/instrumentation-procedure.md` when instrumenting a service — environment, inputs/outputs, and the six-step procedure with TypeScript/Python code, ServiceMonitor YAML, alert rules, and verification checkpoints.
-- Read `resources/promql-and-alerts-reference.md` when writing panels or alerts, or when something misbehaves — golden-signals PromQL, self-check, common mistakes, escalation, examples, failure modes.
+- Read `resources/promql-and-alerts-reference.md` when writing panels or alerts, or when something misbehaves — golden-signals PromQL, result requirements, common mistakes, escalation, examples, failure modes.
 
 # How to use
 

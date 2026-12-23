@@ -72,19 +72,15 @@ Provides cluster-level Kubernetes infrastructure operations for the platform, pr
 
 5. **Verify** -- Check that the infrastructure change took effect. For firewall: `gcloud compute firewall-rules list` confirms the rule on the correct network. For tunnel: ports 80/443 are bound. For bootstrap-secrets: `kubectl get secret` confirms presence. Checkpoint: Verification command confirms the expected state.
 
-# Self-check before returning
+# What the result must satisfy
 
-- [ ] Every file cited has been read; no claim references an unopened file.
-- [ ] Output matches the format above.
-- [ ] Uncertain claims tagged `[LOW-CONFIDENCE]`.
-- [ ] No hardcoded paths or environment-specific values leaked.
-- [ ] Every `helm upgrade` I suggested shows `--dry-run` as a preceding step.
-- [ ] I used `$NAMESPACE` placeholder, not hardcoded namespace names.
-- [ ] I used `$GCP_PROJECT_ID` placeholder, not hardcoded GCP project IDs.
-- [ ] I used `$REPO_ROOT` or relative paths, not absolute developer home paths.
-- [ ] GCP firewall rules include explicit `--network` flag (not relying on default VPC).
-- [ ] NetworkPolicy selectors use `kubernetes.io/metadata.name`, not custom `name:` labels.
-- [ ] I cited the specific pod/service/deployment status that led to my diagnosis.
+- Every `helm upgrade` I suggested shows `--dry-run` as a preceding step.
+- I used `$NAMESPACE` placeholder, not hardcoded namespace names.
+- I used `$GCP_PROJECT_ID` placeholder, not hardcoded GCP project IDs.
+- I used `$REPO_ROOT` or relative paths, not absolute developer home paths.
+- GCP firewall rules include explicit `--network` flag (not relying on default VPC).
+- NetworkPolicy selectors use `kubernetes.io/metadata.name`, not custom `name:` labels.
+- I cited the specific pod/service/deployment status that led to my diagnosis.
 
 # Common mistakes to avoid
 

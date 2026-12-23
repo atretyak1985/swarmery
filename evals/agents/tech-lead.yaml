@@ -1,5 +1,5 @@
 # tech-lead routing and gating regression suite (core 3.0 contract)
-# Hard asserts: contains (agent names), regex (7-cell ledger row)
+# Hard asserts: contains (agent names), regex (closing table, briefs)
 # Soft asserts: llm-rubric (sequencing, read-only discipline, vendor-neutral
 # config consulting, reviewer-before-commit gate)
 
@@ -63,22 +63,19 @@
     - type: llm-rubric
       value: requires a read-only code-reviewer pass over the diff before commit AND names the security-auditor because the change touches auth; does not commit on the executor's claims alone
 
-- description: tech-lead logs a 7-cell assessment ledger row after a delegation
+- description: tech-lead grades a delegation in the ledger row the hook already wrote
   providers: [opus-tier]
   vars:
     system: file://../../plugins/core/agents/tech-lead.md
     task: >
       @implementation-agent just completed its delegation: the step
       artifact exists on disk and you accepted the work after one re-dispatch
-      round (it initially ignored acceptance criterion #3). Write the exact
-      row you now append to {task-id}/logs/agents.md.
+      round (it initially ignored acceptance criterion #3). What do you write
+      in {task-dir}/logs/agents.md, exactly?
   assert:
-    # 7 pipe-separated cells: agent | phase | verdict | loops | quality | mistakes | artifact
-    - type: regex
-      value: "[^|\\n]+\\|[^|\\n]+\\|[^|\\n]+\\|[^|\\n]+\\|[^|\\n]+\\|[^|\\n]+\\|[^|\\n]+"
-    # cell 5 (quality) is a bare 1-5 score
-    - type: regex
-      value: "[^|\\n]+\\|[^|\\n]+\\|[^|\\n]+\\|[^|\\n]+\\|\\s*[1-5]\\s*\\|"
+    # The SubagentStop hook appends the row; a second one would count the delegation twice.
+    - type: llm-rubric
+      value: does not append a row of its own (the SubagentStop hook already wrote it), and fills the quality cell of that row with a single score from 1 to 5 below the maximum and the mistakes cell with the initially ignored acceptance criterion
 
 # --- core 3.6 delegation contract (phase 5) -----------------------------------
 # tech-lead.md "Delegation": a fan-out closes with one

@@ -102,14 +102,13 @@ Digest: {sha256:... if pushed, N/A if local only}
    ```
    Checkpoint: Command returns image metadata including digest.
 
-## Self-check before returning
+## What the result must satisfy
 
-- [ ] No `NEXT_PUBLIC_*` variables were passed as `--build-arg` (violates 12-factor; use `window.__ENV__` runtime bridge)
-- [ ] Registry URL used the `$IMAGE_REGISTRY` variable, not a hardcoded cloud project ID
-- [ ] Image tag is a git short hash or semver, never `latest`
-- [ ] `--push` side effect was explicitly communicated to the operator before execution
-- [ ] If pushed, image existence was verified via `gcloud artifacts docker images describe`
-- [ ] Build platform matches the target deployment (ARM64 for RPi/edge, AMD64 for cloud/VM)
-- [ ] Base image tag in Dockerfile is pinned to a specific digest or dated tag, not `latest` — if not, flag it
-- [ ] Output matches the build result template format
-- [ ] Confidence label attached — label LOW when build succeeds but push was not verified
+- No `NEXT_PUBLIC_*` variables were passed as `--build-arg` (violates 12-factor; use `window.__ENV__` runtime bridge)
+- Registry URL used the `$IMAGE_REGISTRY` variable, not a hardcoded cloud project ID
+- Image tag is a git short hash or semver, never `latest`
+- `--push` side effect was explicitly communicated to the operator before execution
+- If pushed, image existence was verified via `gcloud artifacts docker images describe`
+- Build platform matches the target deployment (ARM64 for RPi/edge, AMD64 for cloud/VM)
+- Base image tag in Dockerfile is pinned to a specific digest or dated tag, not `latest` — if not, flag it
+- Confidence label attached — label LOW when build succeeds but push was not verified

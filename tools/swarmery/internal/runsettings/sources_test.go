@@ -26,6 +26,8 @@ func TestProjectStackSources(t *testing.T) {
 		"guard options":                    {user: `{"pluginConfigs":{"guard-pack@swarmery":{}}}`, project: project, want: ProjectSources},
 		"unreadable lent file":             {user: `{"pluginConfigs":{"guard-pack@swarmery":{}}}`, project: project, lent: `{broken`, want: ""},
 		"env":                              {user: `{"env":{"A":"b"}}`, project: project, want: ""},
+		"env with only the subagent model": {user: `{"env":{"CLAUDE_CODE_SUBAGENT_MODEL":"m"}}`, project: project, want: ProjectSources},
+		"env with the model and more":      {user: `{"env":{"CLAUDE_CODE_SUBAGENT_MODEL":"m","A":"b"}}`, project: project, want: ""},
 		"apiKeyHelper":                     {user: `{"apiKeyHelper":"x"}`, project: project, want: ""},
 		"deny rules":                       {user: `{"permissions":{"deny":["Read(x)"]}}`, project: project, want: ""},
 		"PreToolUse hook":                  {user: `{"hooks":{"PreToolUse":[]}}`, project: project, want: ""},
@@ -75,7 +77,8 @@ func TestProjectStackConfigDir(t *testing.T) {
 }
 
 // What leaves with the user tier and the run still needs is handed over: the
-// user CLAUDE.md, and the options of core, guard-pack and swarmery-link.
+// user CLAUDE.md, the options of core, guard-pack and swarmery-link, and the
+// subagent model.
 func TestProjectStackCarriesInstructionsAndOptions(t *testing.T) {
 	t.Setenv(runDirEnv, t.TempDir())
 	config := t.TempDir()
@@ -90,7 +93,7 @@ func TestProjectStackCarriesInstructionsAndOptions(t *testing.T) {
 		return path
 	}
 	put(filepath.Join(config, "settings.json"),
-		`{"pluginConfigs":{"guard-pack@s":{"options":{"isolation":false}},"swarmery-link@s":{"options":{"control":true}},"other@x":{"options":{"key":"private"}}}}`)
+		`{"env":{"CLAUDE_CODE_SUBAGENT_MODEL":"m"},"pluginConfigs":{"guard-pack@s":{"options":{"isolation":false}},"swarmery-link@s":{"options":{"control":true}},"other@x":{"options":{"key":"private"}}}}`)
 	md := put(filepath.Join(config, "CLAUDE.md"), "Write to me@example.com about @missing/file.md\n")
 	lent := put(filepath.Join(t.TempDir(), "lent.json"),
 		`{"hooks":{"Stop":[]},"pluginConfigs":{"guard-pack@s":{"options":{"isolation":true}}}}`)
@@ -109,7 +112,7 @@ func TestProjectStackCarriesInstructionsAndOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The lent file wins where it speaks; another plugin's options stay out.
-	if err := json.Unmarshal([]byte(`{"hooks":{"Stop":[]},"pluginConfigs":{"guard-pack@s":{"options":{"isolation":true}},"swarmery-link@s":{"options":{"control":true}}}}`), &want); err != nil {
+	if err := json.Unmarshal([]byte(`{"env":{"CLAUDE_CODE_SUBAGENT_MODEL":"m"},"hooks":{"Stop":[]},"pluginConfigs":{"guard-pack@s":{"options":{"isolation":true}},"swarmery-link@s":{"options":{"control":true}}}}`), &want); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(file, want) {

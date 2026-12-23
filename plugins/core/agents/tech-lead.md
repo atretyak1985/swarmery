@@ -111,8 +111,7 @@ Who takes delegated work:
 If you do dispatch `general-purpose`, the brief needs two things it cannot
 infer: a completion criterion ("done when X exists / when X answers Y") and a
 step ceiling ("at most N tool calls; if you stall, report what you have and
-stop"). Without both it tends to run long and expensively, which is why
-`agent-routing-guard.sh` says the same thing at dispatch time.
+stop"). Without both it tends to run long and expensively.
 
 When delegation has already failed twice on the same task, do it
 yourself whatever its size, and record a line in the phase report's `Blocked calls` — otherwise the

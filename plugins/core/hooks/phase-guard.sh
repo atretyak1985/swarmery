@@ -9,9 +9,11 @@
 #   Edit / Write (and MultiEdit / NotebookEdit) — by the target path, as
 #     written and where it lands once symlinks are resolved;
 #   Bash — by EVERY path-shaped token of the command, so `sed -i`, `tee`, a `>`
-#     redirect, `chmod`, a heredoc body, `python -c` and a plain `cat` of a
-#     protected file are all refused. Reading is refused too: a protected file
-#     is read with the Read / Grep tools, which this hook does not watch.
+#     redirect, `chmod`, a heredoc body and `python -c` are all refused. A
+#     command that only reads (`ls`, `cat`, `grep`, `sed -n 1,20p`, `git diff`,
+#     joined by pipes and separators) goes through: lib/bash-readonly.awk
+#     decides, and whatever it does not recognise stays refused. Over 60 days
+#     most refusals were such reads, and none of the ones reviewed was useful.
 #
 # No silent exceptions: the only allowlist is the guard block's own `allow:`
 # list, which the daemon writes when the operator answers a guard decision with
@@ -24,7 +26,7 @@
 # criteria and write its Completion Report: an Edit, MultiEdit or Write of a
 # lent doc (.swarmery/plan/<doc>.md, named directly, no symlink) goes through
 # when the doc's guard parses to the same globs and allow entries after the
-# edit as before. Bash on the doc, and any edit that changes the guard, stay
+# edit as before. A Bash change to the doc, and any edit that changes the guard, stay
 # blocked. A second opening for the final phase: a Write, Edit or MultiEdit of
 # exactly .swarmery/plan/SUMMARY.md (named directly, no symlink) goes through,
 # and the daemon copies it into the plan directory after the run; the hook
@@ -34,7 +36,7 @@
 # mode: nothing is lent, the document is the worktree's tracked
 # specs/<id>/<doc>.md and SWARMERY_PHASE_DOC names it relative to the worktree.
 # The run root is then the git checkout at or above the cwd that holds that
-# file; the doc is an implicit glob of its own (so Bash on it stays blocked) with
+# file; the doc is an implicit glob of its own (so a Bash change to it stays blocked) with
 # the same opening as a lent doc, and specs/<id>/SUMMARY.md gets the summary's
 # opening even when the doc's protected_paths cover specs/ — the daemon's own
 # guard check after the run charges it to every phase but the plan's last.
@@ -68,7 +70,7 @@
 # the run's diff and guard.log are what the later stages verify.
 #
 # bash 3.2 ONLY (/bin/bash on macOS): no ${v,,}, no declare -A, no mapfile.
-# Parser: lib/guard-parse.sh. Covered by scripts/tests/phase-guard.test.sh.
+# Parsers: lib/guard-parse.sh, lib/bash-readonly.awk. Covered by scripts/tests/phase-guard.test.sh.
 
 set -u
 shopt -s nocasematch
@@ -497,7 +499,8 @@ for t in ${toks[@]+"${toks[@]}"}; do
     *) [ -e "$hook_cwd/$t" ] || continue ;;
   esac
   if _to_rel "$t" && _protected "$REL"; then
-    refuse "$REL" "phase-guard: a Bash command that names a protected path is blocked even when it only reads it"
+    if printf '%s' "$command_text" | LC_ALL=C awk -f "$HOOK_DIR/lib/bash-readonly.awk" 2>/dev/null; then exit 0; fi
+    refuse "$REL" "phase-guard: plain reads (ls, cat, grep, sed -n, git diff) are allowed; this command writes, or runs something the guard cannot check"
   fi
 done
 exit 0

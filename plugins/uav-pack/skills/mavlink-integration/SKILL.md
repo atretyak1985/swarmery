@@ -93,19 +93,19 @@ same way, escalate instead of retrying blind.
 5. **Read telemetry** -- Use `recv_match` with specific message types and timeouts.
    **Checkpoint:** Message data validated before use.
 
-# Self-check
+# What the result must satisfy
 
-<self-check>
-- [ ] I used `GLOBAL_POSITION_INT` (message #33) or `GPS_RAW_INT` (message #24), not the non-existent `GPS_POSITION`
-- [ ] Async code wraps all pymavlink blocking calls in `asyncio.to_thread`
-- [ ] The heartbeat loop handles `asyncio.CancelledError` for graceful shutdown
-- [ ] Exception handling uses specific exceptions (`serial.SerialException`, `OSError`, `ConnectionRefusedError`), not bare `except Exception`
-- [ ] `import serial` is present whenever `serial.SerialException` is referenced -- pymavlink does not bring `serial` into scope
-- [ ] Connection string is read from `MAVLINK_CONNECTION` env var, not hardcoded
-- [ ] I mentioned `MOCK_MODE=true` for CI/testing contexts
-- [ ] I specified the MAVLink dialect (`ardupilotmega`) when referencing non-common messages
-- [ ] The `stop()` method cancels the heartbeat task AND closes the MAVLink connection
-</self-check>
+<result-requirements>
+- I used `GLOBAL_POSITION_INT` (message #33) or `GPS_RAW_INT` (message #24), not the non-existent `GPS_POSITION`
+- Async code wraps all pymavlink blocking calls in `asyncio.to_thread`
+- The heartbeat loop handles `asyncio.CancelledError` for graceful shutdown
+- Exception handling uses specific exceptions (`serial.SerialException`, `OSError`, `ConnectionRefusedError`), not bare `except Exception`
+- `import serial` is present whenever `serial.SerialException` is referenced -- pymavlink does not bring `serial` into scope
+- Connection string is read from `MAVLINK_CONNECTION` env var, not hardcoded
+- I mentioned `MOCK_MODE=true` for CI/testing contexts
+- I specified the MAVLink dialect (`ardupilotmega`) when referencing non-common messages
+- The `stop()` method cancels the heartbeat task AND closes the MAVLink connection
+</result-requirements>
 
 # Common mistakes
 

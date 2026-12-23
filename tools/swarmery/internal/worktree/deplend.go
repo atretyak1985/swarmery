@@ -242,3 +242,31 @@ func safeRelPath(rel string) bool {
 	}
 	return true
 }
+
+// lentCacheDirs are where the usual tools keep their caches inside node_modules.
+var lentCacheDirs = []string{".cache", ".tmp", ".vite", ".vite-temp"}
+
+// LentCaches returns the cache directories of the node_modules lent to
+// worktreePath, at their real place in the project's checkout. A sandboxed run
+// may write there, and not to the packages beside them: code changed in the
+// checkout would later run outside the sandbox.
+func LentCaches(worktreePath string) []string {
+	var out []string
+	for _, rel := range lentPaths(worktreePath) {
+		if filepath.Base(rel) != "node_modules" || !safeRelPath(rel) {
+			continue
+		}
+		path := filepath.Join(worktreePath, rel)
+		if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+			continue
+		}
+		real, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			continue
+		}
+		for _, c := range lentCacheDirs {
+			out = append(out, filepath.Join(real, c))
+		}
+	}
+	return out
+}

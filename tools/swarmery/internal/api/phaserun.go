@@ -422,6 +422,10 @@ func writePhaseStartRefusal(w http.ResponseWriter, err error) {
 		writeConflict(w, codeDocUnreadable, "phase doc is unreadable")
 	case errors.Is(err, phaserun.ErrNoPath):
 		writeConflict(w, codeNoProjectPath, "project has no known path to run in")
+	// The project asks for sandboxed runs in a way that cannot be read: the message
+	// names the file and the entry.
+	case errors.Is(err, phaserun.ErrSandboxInvalid):
+		writeConflict(w, codeSandboxInvalid, err.Error())
 	// The project path is not a checkout and the phase's declared repo did not
 	// resolve to one. The wrapped repopath message lists every candidate that was
 	// tried, so it is forwarded verbatim.

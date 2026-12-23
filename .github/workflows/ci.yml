@@ -70,8 +70,7 @@ jobs:
         run: |
           # Every suite in scripts/tests/, discovered — not listed. A hand-kept
           # list silently stops covering the next suite someone writes, which is
-          # how bash-shape-guard.test.sh and read-before-write.test.sh sat green
-          # locally and unrun in CI.
+          # how read-before-write.test.sh sat green locally and unrun in CI.
           set -euo pipefail
           failed=0
           for t in scripts/tests/*.test.sh; do
