@@ -44,6 +44,8 @@ Two things ship from this repository on separate clocks:
 - **The router no longer counts a finished phase as a failure** because it left a
   criterion for you. That had pushed almost every phase towards the dearer models.
 - **A review shows what it cost** in `GET /api/reviews`.
+- **The notch companion keeps no request cache on disk.** When that cache could
+  not be written, every request added three errors to `notch.err.log`.
 - **The daemon's logs stop growing without end.** When `swarmery.out.log` or
   `swarmery.err.log` passes 100 MB, its newest 20 MB move to `<name>.1` and the
   file starts again. The daemon checks at start and every hour.

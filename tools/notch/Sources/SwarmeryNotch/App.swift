@@ -6,6 +6,7 @@
 // wiring: DaemonClient -> WSStream -> AppCoordinator -> AttentionModel ->
 // one WidgetPresenter per screen.
 import AppKit
+import Foundation
 
 @main
 @MainActor
@@ -32,6 +33,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var dismissal = AttentionDismissal()
 
     static func main() {
+        // Every answer comes live from the daemon on this machine, so nothing is
+        // worth caching. The default cache keeps a SQLite file on disk, and once
+        // that file cannot be written, each request logs three errors to
+        // notch.err.log (993,131 lines, 210 MB, on one Mac). Set before the first
+        // use of URLSession.shared, which reads it.
+        URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0)
+
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
