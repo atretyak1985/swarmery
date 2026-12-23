@@ -52,6 +52,6 @@ The local classifier is gone from the daemon, the dashboard, the docs and the si
 - **Notification:** only the classifier could send `run_needs_operator`, and only when it was allowed to act, so the event is gone. A saved event list that names it still works.
 - **Old settings:** `SWARMERY_DECIDE_*` left in a service is named once in the log and ignored; `swarmery decide` says what happened to it.
 - **Kept:** the tables `decisions`, `decision_evidence`, `decide_modes`, `session_labels` with their rows.
-- **Left over:** nothing in the Learning and Needs you videos: both were redone without the removed parts, in English and Ukrainian. The Health video still shows an "Improve" button and a "triage running" note for a moment.
+- **Left over:** nothing on the site: the promo, Needs you, Health and Learning videos and the screenshots were redone without the removed parts, in English and Ukrainian.
 - **Size:** 17,912 lines of non-test Go removed over phases 1 to 4, 240 added (SC-2 asks for 14,000).
 - **Checks:** `go vet` clean; Go tests pass apart from the three that need a non-root user and pass in CI; web type check, build, translations and 2,759 tests pass; the four repository gates are clean.
