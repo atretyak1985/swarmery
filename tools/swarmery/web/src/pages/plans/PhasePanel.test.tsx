@@ -155,7 +155,7 @@ describe('PhasePanel', () => {
     expect(p.onTab).toHaveBeenCalledWith('criteria');
   });
 
-  it('keeps the breadcrumb, name and actions in one sticky band; the tabs and the body sit under it (mockup header, SC-10)', () => {
+  it('keeps the breadcrumb, name, actions and tabs in one sticky band; only the body scrolls under it', () => {
     renderPanel({ actions: <button type="button">edit</button> });
     const band = screen.getByRole('heading', { level: 1 }).closest('[class*="desk:sticky"]') as HTMLElement;
     expect(band).toBeTruthy();
@@ -168,7 +168,7 @@ describe('PhasePanel', () => {
     expect(band.className).toContain('desk:top-0');
     expect(band.style.top).toBe('');
     expect(band.contains(screen.getByRole('button', { name: 'edit' }))).toBe(true);
-    expect(band.contains(screen.getByRole('tablist'))).toBe(false);
+    expect(band.contains(screen.getByRole('tablist'))).toBe(true);
     expect(band.contains(screen.getByRole('tabpanel'))).toBe(false);
   });
 
@@ -182,7 +182,6 @@ describe('PhasePanel', () => {
     expect(heading.nextElementSibling?.contains(lead)).toBe(true);
     const band = heading.closest('[class*="desk:sticky"]') as HTMLElement;
     expect(band.contains(lead)).toBe(true);
-    expect(band.contains(screen.getByRole('tablist'))).toBe(false);
   });
 
   it('the title is an h1, the actions sit before the tablist in DOM order, and the header carries no NumbersStrip (SC-10)', () => {
