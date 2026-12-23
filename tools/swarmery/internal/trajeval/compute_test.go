@@ -11,7 +11,7 @@ import (
 )
 
 // openMigratedDB opens a fresh migrated SQLite DB in a temp dir, following
-// the exact open pattern from internal/evals/evals_test.go.
+// the exact open pattern the store tests use.
 func openMigratedDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db, err := store.Open(filepath.Join(t.TempDir(), "trajeval.db"))

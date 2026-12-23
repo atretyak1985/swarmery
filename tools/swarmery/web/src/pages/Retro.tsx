@@ -1181,9 +1181,6 @@ function Scorecard({
   const prevRunsCount = String(row.prev.runs);
   const redispatchPct =
     row.re_dispatch_rate === null ? '' : String(Math.round(row.re_dispatch_rate * 100));
-  const evalFinished = row.eval?.finished_at ?? '';
-  const evalPassed = String(row.eval?.passed ?? 0);
-  const evalTotal = String((row.eval?.passed ?? 0) + (row.eval?.failed ?? 0));
   return (
     <div className="rounded-[14px] border border-line bg-surface px-4 py-3.5">
       <div className="flex items-baseline gap-2">
@@ -1255,7 +1252,7 @@ function Scorecard({
           <Trans>sessions</Trans> <b className="font-medium text-ink-2">{row.sessions}</b>
         </span>
       </div>
-      {(row.re_dispatch_rate !== null || row.eval !== null || trajectoryKinds.length > 0) && (
+      {(row.re_dispatch_rate !== null || trajectoryKinds.length > 0) && (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {row.re_dispatch_rate !== null && (
             <span
@@ -1267,16 +1264,6 @@ function Scorecard({
               }`}
             >
               <Trans>re-dispatch {redispatchPct}%</Trans>
-            </span>
-          )}
-          {row.eval !== null && (
-            <span
-              data-tip={t`latest eval run, finished ${evalFinished}`}
-              className="rounded-[7px] border border-line-strong px-1.5 py-[2px] font-mono text-[10px] text-ink-dim"
-            >
-              <Trans>
-                evals {evalPassed}/{evalTotal}
-              </Trans>
             </span>
           )}
           {trajectoryKinds.map((kind) => (

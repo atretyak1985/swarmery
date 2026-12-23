@@ -109,7 +109,6 @@ function item(patch: Partial<NeedsYouItem>): NeedsYouItem {
     blockingSince: iso(-10),
     blockingSeconds: 600,
     termFocusUrl: null,
-    suggestion: null,
     ...patch,
   };
 }
@@ -426,13 +425,8 @@ describe('NeedsYou page', () => {
     expect(within(rowOf('fallback')).getByTestId('channel-badge').textContent).toBe('via mod');
   });
 
-  it('copies the reply prefix, and a suggestion option appended to it', async () => {
-    const suggested = item({
-      sessionId: 6,
-      sessionName: 'api cleanup',
-      suggestion: { question: 'Keep the old endpoint?', options: ['keep', 'remove'], recommended: 'remove' },
-    });
-    serve([AWAITING, suggested]);
+  it('copies the reply prefix', async () => {
+    serve([AWAITING]);
     await renderPage();
 
     fireEvent.click(within(rowOf('orders refactor')).getByRole('button', { name: /^copy reply/ }));
@@ -440,28 +434,13 @@ describe('NeedsYou page', () => {
       expect(writeText).toHaveBeenCalledWith('[orders refactor] Re: Keep the old endpoint or remove it?\n\n'),
     );
     expect(await screen.findByText(/Copied/)).toBeTruthy();
-
-    const card = rowOf('api cleanup');
-    expect((within(card).getByRole('radio', { name: /remove/ }) as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(within(card).getByRole('radio', { name: /keep/ }));
-    fireEvent.click(within(card).getByRole('button', { name: /^copy reply/ }));
-    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith('[api cleanup] Re: Keep the old endpoint?\n\nkeep'));
-    fireEvent.click(within(card).getByRole('button', { name: /^reply: keep/ }));
-    await waitFor(() => expect(api.sendSessionMessage).toHaveBeenCalledWith(6, 'keep'));
   });
 
-  it('sends your own reply, which overrides a picked suggestion', async () => {
-    serve([
-      AWAITING,
-      item({
-        sessionId: 6,
-        sessionName: 'api cleanup',
-        suggestion: { question: 'Keep the old endpoint?', options: ['keep', 'remove'], recommended: 'remove' },
-      }),
-    ]);
+  it('sends your own reply', async () => {
+    serve([AWAITING]);
     await renderPage();
 
-    // No suggestion: reply waits for words, copy stays available.
+    // Reply waits for words; copy stays available.
     const plain = rowOf('orders refactor');
     const send = within(plain).getByRole('button', { name: /^reply/ }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
@@ -470,14 +449,6 @@ describe('NeedsYou page', () => {
     });
     fireEvent.click(within(plain).getByRole('button', { name: /^reply: remove it/ }));
     await waitFor(() => expect(api.sendSessionMessage).toHaveBeenCalledWith(1, 'remove it'));
-
-    const card = rowOf('api cleanup');
-    fireEvent.change(within(card).getByRole('textbox', { name: 'own reply — overrides the selection' }), {
-      target: { value: 'neither, deprecate it' },
-    });
-    expect((within(card).getByRole('radio', { name: /remove/ }) as HTMLInputElement).checked).toBe(false);
-    fireEvent.click(within(card).getByRole('button', { name: /^reply: neither, deprecate it/ }));
-    await waitFor(() => expect(api.sendSessionMessage).toHaveBeenCalledWith(6, 'neither, deprecate it'));
   });
 
   it('dismisses a row across a remount, and re-surfaces a new blocking episode', async () => {

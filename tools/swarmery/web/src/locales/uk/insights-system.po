@@ -1845,10 +1845,6 @@ msgstr "Точність оцінок"
 msgid "eval suite"
 msgstr "eval-набір"
 
-#: src/pages/Retro.tsx
-msgid "evals {evalPassed}/{evalTotal}"
-msgstr "евали {evalPassed}/{evalTotal}"
-
 #: src/pages/system/ModsTab.tsx
 msgid "events"
 msgstr "події"
@@ -2586,10 +2582,6 @@ msgstr "останнє використання {lastUsed}"
 #: src/pages/system/ItemDetail.tsx
 msgid "last used <0>{lastUsed}</0>"
 msgstr "останнє використання <0>{lastUsed}</0>"
-
-#: src/pages/Retro.tsx
-msgid "latest eval run, finished {evalFinished}"
-msgstr "останній прогін оцінки, завершено {evalFinished}"
 
 #: src/pages/system/InsightsTab.tsx
 msgid "Latest report · {date}"

@@ -62,7 +62,6 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/decide"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/dispatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/economics"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/evals"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/extract"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/guards"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/handoff"
@@ -96,7 +95,6 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/prune"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/quota"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/redact"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/replyextract"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/route"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/routines"
@@ -180,8 +178,6 @@ func main() {
 		err = cmdWtcleanup(os.Args[2:])
 	case "wscan":
 		err = cmdWscan(os.Args[2:])
-	case "evals-import":
-		err = cmdEvalsImport(os.Args[2:])
 	case "sysscan":
 		err = cmdSysscan(os.Args[2:])
 	case "skill-audit":
@@ -268,6 +264,10 @@ func main() {
 	case "-h", "--help", "help":
 		usage()
 	default:
+		if note, ok := retiredCommands[os.Args[1]]; ok {
+			fmt.Fprintf(os.Stderr, "swarmery %s was removed: %s\n", os.Args[1], note)
+			os.Exit(2)
+		}
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", os.Args[1])
 		usage()
 		os.Exit(2)
@@ -293,7 +293,6 @@ func usage() {
                     [--prod-deploy-patterns <rule globs>]  (added to the always-on defaults)
                     [--notify-url <url>] [--notify-events <list>] [--notify-template <generic|ntfy|telegram>]
                     [--notify-telegram-chat <id>]
-                    [--reply-extract] [--reply-extract-daily-cap <n>]  (off by default; sends the waiting question to the Claude API)
   swarmery recost   [--db <path>]
   swarmery cachecold-backfill [--db <path>] [--since 30d]
                                    re-derive turns.cold_restart (a turn that re-wrote its whole
@@ -379,9 +378,6 @@ func usage() {
                                    store them as the Needs-you "Worktree cleanup" card
   swarmery wtcleanup apply --id <proposal> --path <worktree> [--path ...] [--db <path>]
                                    remove selected worktrees (proof required, salvage branch first)
-  swarmery evals-import [--db <path>] --agent <name> <results.json>
-                                   import a promptfoo results.json as an eval run for a
-                                   registry agent (idempotent per suite + started_at)
   swarmery sysscan  [--db <path>] [--claude-dir <dir>] [--overlays-dir <dir>]
                                    one-shot system-config scan (agents/skills/hooks/commands)
   swarmery install  [--port <n>] [--onboard-roots <dirs>] [--workspace-root <dir>] [--statusline-src <dir>]
@@ -1498,38 +1494,6 @@ func cmdWscan(args []string) error {
 	return nil
 }
 
-// cmdEvalsImport imports one promptfoo results.json as an eval run for a
-// registry agent — see internal/evals. Unknown agents are a hard error;
-// re-importing the same run is a friendly skip.
-func cmdEvalsImport(args []string) error {
-	fs := flag.NewFlagSet("evals-import", flag.ExitOnError)
-	dbPath := dbFlag(fs)
-	agent := fs.String("agent", "", "registry agent name the results belong to (required)")
-	fs.Parse(args)
-	if fs.NArg() != 1 || *agent == "" {
-		return fmt.Errorf("usage: swarmery evals-import [--db <path>] --agent <name> <results.json>")
-	}
-
-	db, err := store.Open(*dbPath)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-
-	res, err := evals.Import(db, *agent, fs.Arg(0))
-	if err != nil {
-		return err
-	}
-	if res.Skipped {
-		fmt.Printf("skipped: run already imported (agent %s, suite %q, started %s — run #%d)\n",
-			res.Agent, res.Suite, res.StartedAt, res.RunID)
-		return nil
-	}
-	fmt.Printf("evals-import %s\n  agent: %s\n  suite: %s\n  run: #%d (started %s)\n  cases: %d (passed %d, failed %d)\n",
-		fs.Arg(0), res.Agent, res.Suite, res.RunID, res.StartedAt, res.Cases, res.Passed, res.Failed)
-	return nil
-}
-
 // sysscanFlags registers the phase-4 system-config scanner flags.
 func sysscanFlags(fs *flag.FlagSet) *sysscan.Config {
 	cfg := &sysscan.Config{}
@@ -1932,11 +1896,7 @@ func cmdServe(args []string) error {
 		"path to the claude CLI used for plugin drift detection (default: PATH, then ~/.local/bin, /opt/homebrew/bin, /usr/local/bin)")
 	driftInterval := fs.Duration("plugin-drift-interval", plugindrift.DefaultInterval,
 		"plugin drift scan interval (0 disables the scanner)")
-	replyExtract := fs.Bool("reply-extract", false,
-		"when a session starts waiting for a plain-text reply, summarise its question into a suggested-reply card with one Haiku call (advisory, shown on the Needs-you queue). "+
-			"NOTE: the tail of that session's last assistant message (up to 4000 characters) is sent to the Claude API")
-	replyExtractCap := fs.Int("reply-extract-daily-cap", replyextract.DefaultDailyCap,
-		"most --reply-extract model calls per UTC day, failed ones included (0 disables)")
+	retiredServeFlags(fs)
 	cfg := pipelineFlags(fs)
 	wsCfg := wsingestFlags(fs)
 	sysCfg := sysscanFlags(fs)
@@ -2102,14 +2062,6 @@ func cmdServe(args []string) error {
 			}
 			notifier.Emit(evt)
 		}
-	}
-
-	// needs-you phase 4: the Haiku reply extractor. Off by default — New
-	// returns nil and the hook stays unset, so nothing is built or called.
-	if extractor := replyextract.New(*replyExtract, db, *replyExtractCap); extractor != nil {
-		cfg.OnAwaitingReply = extractor.OnAwaitingReply
-		log.Printf("swarmery reply extractor on (%s, cap %d/day): awaiting_reply questions are sent to the Claude API",
-			route.ModelHaiku, *replyExtractCap)
 	}
 
 	// Attribution needs the onboarding roots before the pipeline starts: an

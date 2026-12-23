@@ -1,0 +1,73 @@
+{
+  "task": "daemon-diet",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-empty-packages.md",
+      "title": "Remove the two packages whose tables are empty",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-triage.md",
+      "title": "Remove the nightly triage, keep friction mutes",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-improve.md",
+      "title": "Remove Improve proposals, trial runs and retro analysis",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        2
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 4,
+      "file": "phase-4-classifier.md",
+      "title": "Remove the shadow classifier",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        3
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 5,
+      "file": "phase-5-page-counter.md",
+      "title": "Count which pages are opened",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    }
+  ]
+}

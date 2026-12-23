@@ -20,7 +20,7 @@
 import { useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { fetchApprovals, resolveApproval, sendSessionMessage, type ApprovalAction } from '../../api';
+import { fetchApprovals, resolveApproval, type ApprovalAction } from '../../api';
 import type { NeedsYouItem, PermissionRequest, SessionDetail } from '../../api/types';
 import { DecisionCard, type DecisionTier } from '../../components/place/DecisionCard';
 import { buildAnswers, EMPTY_DRAFT, questionsOf, type AnswerMap } from '../../lib/approvals';
@@ -76,7 +76,6 @@ export function SessionGate({
   onChanged,
   onOpenComposer,
   canCompose,
-  onSent,
   actions,
   request: given,
 }: {
@@ -89,8 +88,6 @@ export function SessionGate({
   onOpenComposer: () => void;
   /** A written reply has a way in: the composer, or the link mod's prompt. */
   canCompose: boolean;
-  /** Echoes a reply the card sent as a pending bubble. */
-  onSent: (text: string) => void;
   actions: MutableRefObject<PaneActions>;
 }): JSX.Element {
   const { t } = useLingui();
@@ -122,28 +119,12 @@ export function SessionGate({
     [requestId, onChanged],
   );
 
-  const reply = useCallback(
-    (text: string): void => {
-      setBusy(true);
-      setError(null);
-      onSent(text);
-      sendSessionMessage(session.id, text)
-        .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-        .finally(() => {
-          setBusy(false);
-          onChanged();
-        });
-    },
-    [session.id, onSent, onChanged],
-  );
-
   const questions = useMemo(
     () => (request?.toolName === 'AskUserQuestion' ? questionsOf(request) : null),
     [request],
   );
   const single = questions?.length === 1 && questions[0]?.multiSelect === false ? questions[0] : null;
-  const suggested = item.kind === 'awaiting_reply' ? (item.suggestion?.options ?? []) : [];
-  const options = single !== null ? single.options.map((o) => o.label) : suggested;
+  const options = single?.options.map((o) => o.label) ?? [];
   const consequences = single?.options.map((o) => o.description) ?? [];
   const pickedLabel = options[pick] ?? null;
 
@@ -155,8 +136,6 @@ export function SessionGate({
     if (busy) return;
     if (single !== null && questions !== null && pickedLabel !== null) {
       resolve('answer', undefined, buildAnswers(questions, [{ ...EMPTY_DRAFT, selected: [pickedLabel] }]) ?? undefined);
-    } else if (asks && pickedLabel !== null) {
-      reply(pickedLabel);
     } else if (asks) {
       if (canCompose) onOpenComposer();
     } else if (localOnly) {
@@ -234,7 +213,7 @@ export function SessionGate({
         primary={{
           label: asks ? t`reply` : localOnly ? t`deny` : t`allow once`,
           onClick: primary,
-          disabled: busy || (asks && single === null && (request !== null || (pickedLabel === null && !canCompose))),
+          disabled: busy || (asks && single === null && (request !== null || !canCompose)),
         }}
         {...(!asks && !localOnly
           ? {

@@ -1933,10 +1933,6 @@ msgstr "результат ▾"
 msgid "own answer — overrides the selection"
 msgstr "власна відповідь — замінює вибране"
 
-#: src/pages/NeedsYou.tsx
-msgid "own reply — overrides the selection"
-msgstr "своя відповідь — замість вибраної"
-
 #: src/pages/ProjectSettings.tsx
 msgid "path"
 msgstr "шлях"
@@ -2689,10 +2685,6 @@ msgstr "підписка"
 #: src/pages/detail/headerSentence.ts
 msgid "success"
 msgstr "успіх"
-
-#: src/pages/NeedsYou.tsx
-msgid "suggested"
-msgstr "пропозиція"
 
 #: src/pages/detail/SessionPane.tsx
 #: src/pages/detail/SessionRail.tsx

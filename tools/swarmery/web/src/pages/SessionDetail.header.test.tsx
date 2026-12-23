@@ -91,7 +91,6 @@ const GATE: NeedsYouItem = {
   blockingSince: ago(3),
   blockingSeconds: 180,
   termFocusUrl: null,
-  suggestion: null,
 };
 
 function request(expiresInSec: number): PermissionRequest {

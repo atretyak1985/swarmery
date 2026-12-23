@@ -22,7 +22,6 @@
 |---|---|---|---|
 | **Телеметрія сесій** | Транскрипти Claude Code (`~/.claude/projects/**.jsonl`) | `internal/ingest` (стеження за хвостом) | `sessions`, `turns` (атрибуція по агентах), `events` (виклики інструментів, помилки, старт/стоп субагентів), `file_changes` |
 | **Артефакти робочого простору** | `$AGENT_WORKSPACE_ROOT/<project>/workspace/{working,archive}/YYYY/MM/DD/<slug>/` | `internal/wsingest` (пересканування кожні 60 с, з хеш-гейтом SHA-256) | `task_retros`, `retro_lessons`, `retro_improvements`, `task_loops`, `task_delegations` |
-| **Результати евалів** | promptfoo `results.json` із набору `evals/` | `swarmery evals-import --agent <name> <file>` (ручний CLI) | `eval_suites`, `eval_cases`, `eval_runs`, `eval_results` |
 
 Для кожної задачі розбираються три артефакти робочого простору (толерантний контракт — некоректний
 вхід дає попередження й пропуск, а не збій сканування):
@@ -69,7 +68,6 @@
 | **success_rate** | Ручні результати сесій: `success / (success + fail)` над сесіями з результатом, що містять ходи агента. Null, доки ви не оціните сесії (вибір ✓/✗/⊘ на сесії). |
 | **cost / tokens** | Сума з `turns`, де `turns.agent_name` згортається до агента (точна атрибуція по агентах із ходів бічного ланцюжка). |
 | **re-dispatch rate** | Частка рядків реєстру делегувань агента, чий вердикт відповідає двомовній граматиці `re-dispatch / fail / reject / повтор / відхил / провал / фейл` (комірки понад 40 рун вважаються прозою, не вердиктами). Застереження: для агентів-*рев’юерів* вердикт «повторне делегування» зазвичай означає, що рев’юер зробив свою роботу. |
-| **evals chip** | `passed/total` з останнього імпортованого запуску евалів для агента. |
 | **approx flag** | Ставиться, коли діапазон (або його вікно порівняння) перекриває обрізані дні, що існують лише як денні згортки — числа там чесні, але неповні. |
 
 ## 4. Радник — правила R1–R6 (плюс R10, R11, R13, R14)
@@ -347,16 +345,6 @@ proposed ──Accept──▶ accepted ──(auto)──▶ adopted ──(aut
 `plugins/core/templates/working/phases/09-retrospective.template.md`; потік tech-lead
 пише його через скіл `session-closeout`, а `agent-work.sh complete` попереджає, коли задачу
 архівують без нього.
-
-### Імпорт результатів евалів
-
-```bash
-cd evals && npx promptfoo@latest eval   # створює results.json
-swarmery evals-import --agent tech-lead path/to/results.json
-```
-
-Ідемпотентно для пари (suite, started_at); невідомі імена агентів — жорстка помилка з переліком
-відомих. Останній запуск з’являється як чип `evals` табеля.
 
 ## 7. Довідник API
 

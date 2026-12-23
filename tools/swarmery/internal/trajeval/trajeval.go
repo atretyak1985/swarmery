@@ -1,7 +1,7 @@
 // Package trajeval scores real agent runs post-hoc from ingested events
 // (Verification Contour v2, Pipeline A). Deterministic, best-effort: a
 // malformed or partial event stream skips a detector rather than panicking,
-// mirroring internal/evals tolerance-by-contract.
+// tolerance by contract.
 package trajeval
 
 import (

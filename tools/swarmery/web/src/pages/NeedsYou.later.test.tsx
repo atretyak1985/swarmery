@@ -95,7 +95,6 @@ const APPROVAL: NeedsYouItem = {
   blockingSince: iso(-300),
   blockingSeconds: 300,
   termFocusUrl: null,
-  suggestion: null,
 };
 
 const SECOND: NeedsYouItem = {

@@ -79,7 +79,6 @@ const agentsResp = {
       p95_ms: null,
       success_rate: null,
       re_dispatch_rate: null,
-      eval: null,
       prev: { runs: 60, errors: 30, error_rate: 0.5, cost_usd: 20 },
     },
   ],

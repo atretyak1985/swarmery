@@ -89,7 +89,6 @@ function blocker(id: number): Record<string, unknown> {
     blockingSince: iso(-42),
     blockingSeconds: 42,
     termFocusUrl: null,
-    suggestion: null,
   };
 }
 

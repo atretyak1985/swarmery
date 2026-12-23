@@ -89,7 +89,6 @@ const GATE: NeedsYouItem = {
   blockingSince: ago(12),
   blockingSeconds: 720,
   termFocusUrl: null,
-  suggestion: null,
 };
 
 function Where(): JSX.Element {
