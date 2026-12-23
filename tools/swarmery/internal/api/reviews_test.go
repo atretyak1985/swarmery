@@ -381,3 +381,21 @@ func TestLiveCheckReviewAndItsShots(t *testing.T) {
 		}
 	}
 }
+
+// A review's cost is the cost of the reviewer's own session, null until indexed.
+func TestReviewCostComesFromItsSession(t *testing.T) {
+	url, db, _, _, _ := reviewsFixture(t)
+	for _, q := range []string{
+		`INSERT INTO sessions (session_uuid, project_id, started_at) SELECT 'rev-uuid', id, '2026-10-10T10:00:00Z' FROM projects LIMIT 1`,
+		`INSERT INTO turns (session_id, seq, role, started_at, cost_usd)
+		 SELECT id, n, 'assistant', '2026-10-10T10:00:00Z', 0.25 FROM sessions, (SELECT 1 AS n UNION SELECT 2) WHERE session_uuid = 'rev-uuid'`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, got := getReviews(t, url+"/api/reviews?scope=plan&unacked=1")
+	if len(got) != 1 || got[0].CostUSD == nil || *got[0].CostUSD != 0.5 {
+		t.Errorf("reviews = %+v, want one costing 0.5", got)
+	}
+}

@@ -200,7 +200,7 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_SPAWN_PATH` | daemon | list | — | restart | no | Colon-separated directories prepended verbatim to the daemon's PATH ahead of the probed tool dirs, inherited by every spawned process. |
 | `SWARMERY_STATUSLINE_SRC` | daemon | string | — | restart | no | plugins/core/statusline directory onboarding copies statusline scripts from; unset skips the statusline copy. |
 | `SWARMERY_WORKSPACE_ROOT` | daemon | string | `~/swarmery-workspace` | restart | no | Shared workspace repo root the daemon indexes and onboarding writes into; AGENT_WORKSPACE_ROOT wins when set. |
-| `SWARMERY_WORKTREE_LEND` | daemon | list | `node_modules,.venv,vendor` | live | yes | Comma-separated gitignored dependency directories, relative to the checkout root, symlinked into new worktrees; off lends nothing, unset also lends nested node_modules. |
+| `SWARMERY_WORKTREE_LEND` | daemon | list | `node_modules,.venv,vendor` | live | yes | Comma-separated gitignored dependency directories, relative to the checkout root, linked into new worktrees; off lends nothing, unset also lends nested node_modules. |
 
 ### Network
 

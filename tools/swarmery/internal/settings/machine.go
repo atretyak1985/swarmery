@@ -343,7 +343,7 @@ var machine = []Spec{
 	// read once at startup: cmd/swarmery/main.go:1902 (wsingestFlags flag default → internal/wsingest/wsingest.go:64); env-only: read before the store opens
 	{Env: "SWARMERY_WORKSPACE_ROOT", Kind: KindDaemon, Group: GroupPaths, Type: TypeString, Default: "~/swarmery-workspace", Reload: ReloadRestart, Description: "Shared workspace repo root the daemon indexes and onboarding writes into; AGENT_WORKSPACE_ROOT wins when set."},
 	// read per worktree acquire: internal/worktree/deplend.go:95 (lendPaths via lentPaths)
-	{Env: "SWARMERY_WORKTREE_LEND", Kind: KindDaemon, Group: GroupPaths, Type: TypeList, Default: "node_modules,.venv,vendor", Reload: ReloadLive, Editable: true, Description: "Comma-separated gitignored dependency directories, relative to the checkout root, symlinked into new worktrees; off lends nothing, unset also lends nested node_modules."},
+	{Env: "SWARMERY_WORKTREE_LEND", Kind: KindDaemon, Group: GroupPaths, Type: TypeList, Default: "node_modules,.venv,vendor", Reload: ReloadLive, Editable: true, Description: "Comma-separated gitignored dependency directories, relative to the checkout root, linked into new worktrees; off lends nothing, unset also lends nested node_modules."},
 	// read once at startup: cmd/swarmery/main.go:3246 (wtjanitor.ConfigFromEnv → internal/wtjanitor/config.go:58, after the store opens)
 	{Env: "SWARMERY_WTJANITOR", Kind: KindDaemon, Group: GroupRetention, Type: TypeBool, Default: "on", Reload: ReloadRestart, Editable: true, Description: "Kill switch for the worktree janitor that sweeps abandoned agent worktrees; 0, false or off disables it."},
 	// read once at startup: cmd/swarmery/main.go:3246 (wtjanitor.ConfigFromEnv → internal/wtjanitor/config.go:42, after the store opens)

@@ -17,6 +17,7 @@
 #       leaves the lender untouched. (It used to refuse, which failed `make
 #       build` in every phase worktree whenever the lender was one lockfile
 #       bump behind — 2026-12-07, a web phase verified inconclusive three times.)
+#   (f) both hold for a node_modules lent as a directory of links.
 # Observed 2026-10-19: `make install` ran npm ci in the primary checkout while a
 # phase run borrowed its web/node_modules, and a build died on
 # "vite: command not found".
@@ -140,6 +141,30 @@ if run_build "$web" "$tmp/d-roots-missing" "$log" "$tmp/d.out" &&
 	ok_case
 else
 	fail_case "(d) a fresh web dir runs npm ci and writes the stamp (npm: $(tr '\n' ';' <"$log"); out: $(cat "$tmp/d.out"))"
+fi
+
+# --- (f) the borrower is a directory of links: same refusal ------------------
+web="$(new_web f)"
+mkdir -p "$web/node_modules"
+echo stale >"$web/node_modules/.swarmery-lock-sha"
+borrower="$tmp/f-roots/proj/T-4/tools/swarmery/web/node_modules"
+mkdir -p "$borrower"
+printf '%s\n' "$web/node_modules" >"$borrower/.swarmery-lent"
+log="$tmp/f.log"
+: >"$log"
+if run_build "$web" "$tmp/f-roots" "$log" "$tmp/f.out" || [ -s "$log" ] || ! grep -qF "$borrower" "$tmp/f.out"; then
+	fail_case "(f) a lent directory of links must stop npm ci and be named (npm: $(tr '\n' ';' <"$log"); out: $(cat "$tmp/f.out"))"
+else
+	ok_case
+fi
+# ... and a build inside it never runs npm ci either.
+fweb="$(dirname "$borrower")"
+echo '{"changed":true}' >"$fweb/package-lock.json"
+if ! run_build "$fweb" "$tmp/f-roots" "$log" "$tmp/f2.out" || [ "$(tr '\n' ';' <"$log")" != "run build;" ] ||
+	! grep -qF "is lent from $web/node_modules" "$tmp/f2.out"; then
+	fail_case "(f) a build inside a lent directory of links must warn and build (npm: $(tr '\n' ';' <"$log"); out: $(cat "$tmp/f2.out"))"
+else
+	ok_case
 fi
 
 # --- (e) build from inside the borrower: no npm ci, warn, build -------------

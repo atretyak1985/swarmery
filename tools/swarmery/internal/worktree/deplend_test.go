@@ -44,8 +44,11 @@ func TestLendDependencies_LinksInstalledTree(t *testing.T) {
 	if err != nil {
 		t.Fatalf("node_modules not lent: %v", err)
 	}
-	if info.Mode()&os.ModeSymlink == 0 {
-		t.Errorf("node_modules is not a symlink (mode %v) — a copy would cost gigabytes per run", info.Mode())
+	if !info.IsDir() {
+		t.Errorf("node_modules is not a directory (mode %v) — npm ci would empty the lender through a link", info.Mode())
+	}
+	if fi, err := os.Lstat(filepath.Join(link, "marker.txt")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the lent entry is not a symlink (%v, %v) — a copy would cost gigabytes per run", fi, err)
 	}
 	body, err := os.ReadFile(filepath.Join(link, "marker.txt"))
 	if err != nil {
@@ -288,4 +291,69 @@ func TestManagerPlacedPathsIncludesNestedNodeModules(t *testing.T) {
 		}
 	}
 	t.Errorf("ManagerPlacedPaths(%s) lacks %q", wt, want)
+}
+
+// npm ci empties node_modules, and npm install writes new packages into scope
+// directories and .bin. Neither may reach the lender (2026-12-23: npm ci in a
+// worktree wiped the developer's checkout).
+func TestLendDependencies_InstallInWorktreeLeavesLenderAlone(t *testing.T) {
+	t.Setenv(LendEnv, "")
+	repoRoot, wt := lendFixture(t, "node_modules",
+		filepath.Join("node_modules", "react"), filepath.Join("node_modules", "@types", "node"),
+		filepath.Join("node_modules", ".bin"), filepath.Join("node_modules", ".vite"))
+	lendDependencies(repoRoot, wt)
+	src, dst := filepath.Join(repoRoot, "node_modules"), filepath.Join(wt, "node_modules")
+
+	for _, rel := range []string{"react/marker.txt", "@types/node/marker.txt", ".bin/marker.txt"} {
+		if _, err := os.ReadFile(filepath.Join(dst, rel)); err != nil {
+			t.Errorf("not lent: %v", err)
+		}
+	}
+	for _, rel := range []string{"@types/new", ".bin/new", ".vite/deps", "added"} {
+		if err := os.MkdirAll(filepath.Join(dst, rel), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(src, rel)); !os.IsNotExist(err) {
+			t.Errorf("%s written in the worktree reached the lender (err=%v)", rel, err)
+		}
+	}
+	entries, err := os.ReadDir(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(dst, e.Name())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, rel := range []string{"marker.txt", "react/marker.txt", "@types/node/marker.txt", ".bin/marker.txt"} {
+		if _, err := os.Stat(filepath.Join(src, rel)); err != nil {
+			t.Errorf("emptying the worktree's node_modules reached the lender: %v", err)
+		}
+	}
+}
+
+// A reused worktree gets the packages installed since; one whose run installed
+// its own tree is left alone.
+func TestLendDependencies_TopsUpOnlyALentTree(t *testing.T) {
+	t.Setenv(LendEnv, "")
+	repoRoot, wt := lendFixture(t, filepath.Join("node_modules", "react"))
+	lendDependencies(repoRoot, wt)
+	if err := os.MkdirAll(filepath.Join(repoRoot, "node_modules", "vite"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	lendDependencies(repoRoot, wt)
+	link := filepath.Join(wt, "node_modules", "vite")
+	if _, err := os.Stat(link); err != nil {
+		t.Errorf("a package installed later is not lent: %v", err)
+	}
+	for _, p := range []string{link, filepath.Join(wt, "node_modules", LentMarker)} {
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lendDependencies(repoRoot, wt)
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Errorf("a tree the run installed itself was changed (err=%v)", err)
+	}
 }

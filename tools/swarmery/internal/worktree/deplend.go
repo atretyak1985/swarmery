@@ -13,25 +13,31 @@ package worktree
 //
 // Installing per run is not the fix: it costs minutes of the run's wall clock
 // every time, and a headless run's sandbox may refuse the network it needs.
-// Lending the source checkout's ALREADY installed tree costs one symlink.
+// Lending the source checkout's ALREADY installed tree costs a few symlinks.
 //
-// Symlink, not copy, and the trade-off is deliberate:
+// Symlinks, not a copy, and the trade-off is deliberate:
 //
 //   - A dependency tree is routinely gigabytes; copying it per worktree would
 //     dwarf the checkout it serves. Node and Python both resolve through
 //     symlinked dependency roots natively (npm and pnpm build such links
 //     themselves), so this is the boring path, not a trick.
-//   - The tree is SHARED with the source checkout, so a run that reinstalls
-//     (`npm ci`, `pip install`) mutates the developer's working copy. The run
-//     prompts say so and tell executors not to reinstall — this file is the
-//     reason that sentence exists. The lender side is guarded too:
+//   - node_modules is a real directory holding one link per package (lendNodeModules),
+//     because `npm ci` starts by emptying node_modules: through a link to the
+//     whole directory it emptied the developer's checkout (reproduced
+//     2026-12-23). Now it removes this worktree's links and nothing else, and
+//     what tools write beside the packages (.vite, .cache) stays here too.
+//   - Every other directory (.venv, vendor) is one link and stays SHARED: a run
+//     that reinstalls there mutates the developer's working copy, so the run
+//     prompts say not to.
+//   - Installing in the lender breaks its borrowers for as long as it takes, so
 //     tools/swarmery's `make build-web` refuses to `npm ci` while any worktree
 //     still borrows its web/node_modules.
 //   - The link is only ever created when the worktree has nothing at that path,
 //     so a project that genuinely commits its vendor directory keeps git's copy.
 //
-// A gitignored symlink does not show up in `git status --porcelain`, so a
-// contract asserting a clean tree still holds.
+// The lent tree does not show up in `git status --porcelain` (it is gitignored,
+// and a lent node_modules carries its own .gitignore), so a contract asserting a
+// clean tree still holds.
 
 import (
 	"log"
@@ -73,7 +79,7 @@ func lendDependencies(repoRoot, worktreePath string) {
 			continue
 		}
 		if linked {
-			log.Printf("worktree: %s is not tracked by git — symlinked %s's copy into %s so the run's build/test commands have a toolchain",
+			log.Printf("worktree: %s is not tracked by git — linked %s's copy into %s so the run's build/test commands have a toolchain",
 				rel, repoRoot, worktreePath)
 		}
 	}
@@ -118,7 +124,8 @@ func lendPaths() []string {
 // slash-separated and cleaned — the shape `git status --porcelain` prints.
 //
 // It exists for callers that read "untracked files in a worktree" as "someone's
-// uncommitted work". A lent symlink is NOT matched by a dir-only ignore pattern
+// uncommitted work". A lent symlink (node_modules was one until
+// 2026-12-23) is NOT matched by a dir-only ignore pattern
 // such as `node_modules/`, so git reports `?? node_modules` in every worktree
 // this manager lent it to, and an untracked settings file copied in by
 // syncUntrackedConfig shows the same way. Neither is work; a caller that skips
@@ -187,8 +194,9 @@ func nestedNodeModules(worktreePath string) []string {
 	return out
 }
 
-// linkMissingDir symlinks repoRoot/rel to worktreePath/rel when the source is a
-// real directory and the destination is free. linked=false with err=nil covers
+// linkMissingDir lends repoRoot/rel to worktreePath/rel when the source is a real
+// directory and the destination is free, or is a node_modules lent earlier (a
+// reused worktree gets the packages installed since). linked=false with err=nil covers
 // every "nothing to do" case: a rejected path, no such directory in the source
 // (the project does not use that ecosystem), or a destination that already
 // exists (git materialized it because it IS tracked — that copy is the more
@@ -216,18 +224,85 @@ func linkMissingDir(repoRoot, worktreePath, rel string) (linked bool, err error)
 	// Lstat here: a dangling symlink at the destination (a previous lend whose
 	// target moved) is an existing name os.Symlink would fail on, and it is not
 	// ours to reinterpret.
+	nodeModules := filepath.Base(dst) == "node_modules"
 	if _, err := os.Lstat(dst); err == nil {
-		return false, nil
+		if _, err := os.Lstat(filepath.Join(dst, LentMarker)); !nodeModules || err != nil {
+			return false, nil
+		}
 	} else if !os.IsNotExist(err) {
 		return false, err
 	}
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return false, err
 	}
+	if nodeModules {
+		return true, lendNodeModules(src, dst)
+	}
 	if err := os.Symlink(src, dst); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+// LentMarker is the file that says a node_modules is lent. It holds the lender's
+// physical path; `npm ci` removes it with the rest, and from then on the tree is
+// the worktree's own. The Makefile's build-web reads it.
+const LentMarker = ".swarmery-lent"
+
+// notLent are the entries of a node_modules that belong to one checkout: tool
+// caches, npm's record of what it installed there, and this file's own two.
+var notLent = map[string]bool{
+	".cache": true, ".tmp": true, ".vite": true, ".vite-temp": true,
+	".package-lock.json": true, ".gitignore": true, LentMarker: true,
+}
+
+// lendNodeModules fills dst with links to the packages in src. Scope directories
+// (@types) and .bin are real directories too, so that installing one more
+// package adds it here and not in the lender.
+func lendNodeModules(src, dst string) error {
+	real, err := filepath.EvalSymlinks(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return err
+	}
+	// First, so that an interrupted lend is completed by the next Acquire.
+	if err := os.WriteFile(filepath.Join(dst, LentMarker), []byte(real+"\n"), 0o644); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dst, ".gitignore"), []byte("*\n"), 0o644); err != nil {
+		return err
+	}
+	return linkEntries(real, dst, true)
+}
+
+// linkEntries links every entry of src into dst, keeping what dst already has.
+func linkEntries(src, dst string, top bool) error {
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if top && notLent[name] {
+			continue
+		}
+		from, to := filepath.Join(src, name), filepath.Join(dst, name)
+		if top && e.IsDir() && (name == ".bin" || strings.HasPrefix(name, "@")) {
+			if err := os.MkdirAll(to, 0o755); err != nil {
+				return err
+			}
+			if err := linkEntries(from, to, false); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := os.Symlink(from, to); err != nil && !os.IsExist(err) {
+			return err
+		}
+	}
+	return nil
 }
 
 // safeRelPath keeps the knob from being read as "link anything anywhere": only a
@@ -241,32 +316,4 @@ func safeRelPath(rel string) bool {
 		return false
 	}
 	return true
-}
-
-// lentCacheDirs are where the usual tools keep their caches inside node_modules.
-var lentCacheDirs = []string{".cache", ".tmp", ".vite", ".vite-temp"}
-
-// LentCaches returns the cache directories of the node_modules lent to
-// worktreePath, at their real place in the project's checkout. A sandboxed run
-// may write there, and not to the packages beside them: code changed in the
-// checkout would later run outside the sandbox.
-func LentCaches(worktreePath string) []string {
-	var out []string
-	for _, rel := range lentPaths(worktreePath) {
-		if filepath.Base(rel) != "node_modules" || !safeRelPath(rel) {
-			continue
-		}
-		path := filepath.Join(worktreePath, rel)
-		if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink == 0 {
-			continue
-		}
-		real, err := filepath.EvalSymlinks(path)
-		if err != nil {
-			continue
-		}
-		for _, c := range lentCacheDirs {
-			out = append(out, filepath.Join(real, c))
-		}
-	}
-	return out
 }

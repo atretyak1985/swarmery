@@ -67,13 +67,13 @@ func (w *fixedWt) AcquireAt(repoRoot, slug, id, start string) (worktree.Acquired
 const liveBlock = `{"start":"npm run dev","url":"http://127.0.0.1:4173","paths":["api/**"],"notes":"log in as demo"}`
 
 func TestLiveCheckRunsOnceOverTheWholePlan(t *testing.T) {
-	s, db, stamp, live, _ := liveFixture(t, liveBlock)
+	_, db, stamp, live, _ := liveFixture(t, liveBlock)
 	var sawBoth bool
 	live.onRun = func(spec verify.RunSpec) {
 		_, e1 := os.Stat(filepath.Join(spec.Cwd, "store/schema.sql"))
 		_, e2 := os.Stat(filepath.Join(spec.Cwd, "api/x.go"))
 		sawBoth = e1 == nil && e2 == nil
-		if err := os.WriteFile(filepath.Join(s.LiveShotsDir, spec.SessionUUID, "01-home.png"), []byte("png"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(spec.Cwd, liveShotsWorkDir, "01-home.png"), []byte("png"), 0o644); err != nil {
 			t.Error(err)
 		}
 	}
@@ -162,5 +162,24 @@ func TestLiveShots(t *testing.T) {
 	pruneLiveShots(dir, time.Now().Add(liveShotsMaxAge+time.Hour))
 	if got := LiveShots(dir, "s1"); got != nil {
 		t.Errorf("old screenshots survive: %v", got)
+	}
+}
+
+func TestCollectLiveShotsKeepsOnlyRegularPNGs(t *testing.T) {
+	from, to := t.TempDir(), filepath.Join(t.TempDir(), "s1")
+	for _, name := range []string{"01-a.png", "check.mjs"} {
+		if err := os.WriteFile(filepath.Join(from, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(from, "check.mjs"), filepath.Join(from, "02-link.png")); err != nil {
+		t.Fatal(err)
+	}
+	if err := collectLiveShots(from, to); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(to)
+	if err != nil || len(entries) != 1 || entries[0].Name() != "01-a.png" {
+		t.Errorf("kept %v (%v), want only 01-a.png", entries, err)
 	}
 }
