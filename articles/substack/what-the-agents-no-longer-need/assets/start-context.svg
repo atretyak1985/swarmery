@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="250" viewBox="0 0 800 250" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img">
+<title>First request of a real phase, tokens</title>
+<rect x="0.0" y="0.0" width="800.0" height="250" rx="0" fill="#fcfcfb"/>
+<text x="32.0" y="44.0" font-size="21" font-weight="600" fill="#0b0b0b" text-anchor="start">First request of a real phase, tokens</text>
+<text x="32.0" y="70.0" font-size="14" font-weight="400" fill="#52514e" text-anchor="start">Measured on 23 December 2026, before and after the last change</text>
+<text x="32.0" y="128.0" font-size="15" font-weight="400" fill="#52514e" text-anchor="start">before</text>
+<rect x="170.0" y="104.0" width="500.0" height="36" rx="3" fill="#c3c2b7"/>
+<text x="658.0" y="129.0" font-size="18" font-weight="600" fill="#0b0b0b" text-anchor="end">62,348</text>
+<text x="32.0" y="186.0" font-size="15" font-weight="400" fill="#52514e" text-anchor="start">after</text>
+<rect x="170.0" y="162.0" width="379.9" height="36" rx="3" fill="#2a78d6"/>
+<text x="537.9" y="187.0" font-size="18" font-weight="600" fill="#fff" text-anchor="end">47,375</text>
+<line x1="571.0" x2="571.0" y1="96" y2="212" stroke="#0b0b0b" stroke-dasharray="4 4"/>
+<text x="571.0" y="230.0" font-size="13" font-weight="400" fill="#52514e" text-anchor="middle">target 50,000</text>
+</svg>

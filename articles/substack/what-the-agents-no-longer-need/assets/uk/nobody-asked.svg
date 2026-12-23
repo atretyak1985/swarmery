@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="280" viewBox="0 0 800 280" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img">
+<title>Три частини, від яких нічого не залежало</title>
+<rect x="0.0" y="0.0" width="800.0" height="280" rx="0" fill="#fcfcfb"/>
+<text x="32.0" y="44.0" font-size="21" font-weight="600" fill="#0b0b0b" text-anchor="start">Три частини, від яких нічого не залежало</text>
+<text x="32.0" y="70.0" font-size="14" font-weight="400" fill="#52514e" text-anchor="start">60 днів, 24 жовтня – 23 грудня 2026</text>
+<line x1="32" x2="768" y1="90" y2="90" stroke="#e4e3dc"/>
+<text x="32.0" y="124.0" font-size="16" font-weight="600" fill="#0b0b0b" text-anchor="start">Класифікатор</text>
+<text x="300.0" y="124.0" font-size="24" font-weight="600" fill="#2a78d6" text-anchor="end">18 353</text>
+<text x="310.0" y="124.0" font-size="14" font-weight="400" fill="#52514e" text-anchor="start">відповіді</text>
+<text x="450.0" y="124.0" font-size="15" font-weight="400" fill="#0b0b0b" text-anchor="start">0 змінили рішення</text>
+<line x1="32" x2="768" y1="152" y2="152" stroke="#e4e3dc"/>
+<text x="32.0" y="186.0" font-size="16" font-weight="600" fill="#0b0b0b" text-anchor="start">Нічний тріаж</text>
+<text x="300.0" y="186.0" font-size="24" font-weight="600" fill="#2a78d6" text-anchor="end">3 361</text>
+<text x="310.0" y="186.0" font-size="14" font-weight="400" fill="#52514e" text-anchor="start">вердикт</text>
+<text x="450.0" y="186.0" font-size="15" font-weight="400" fill="#0b0b0b" text-anchor="start">3 360 з них оцінювали класифікатор</text>
+<line x1="32" x2="768" y1="214" y2="214" stroke="#e4e3dc"/>
+<text x="32.0" y="248.0" font-size="16" font-weight="600" fill="#0b0b0b" text-anchor="start">Improve</text>
+<text x="300.0" y="248.0" font-size="24" font-weight="600" fill="#2a78d6" text-anchor="end">0</text>
+<text x="310.0" y="248.0" font-size="14" font-weight="400" fill="#52514e" text-anchor="start">пробних запусків</text>
+<text x="450.0" y="248.0" font-size="15" font-weight="400" fill="#0b0b0b" text-anchor="start">нічого нового з 7 жовтня</text>
+</svg>
