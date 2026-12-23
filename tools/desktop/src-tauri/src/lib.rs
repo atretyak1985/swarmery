@@ -937,6 +937,13 @@ fn move_update_checker(app: AppHandle) -> impl FnOnce() + Send + 'static {
 
 // ───────────────────────── entry point ─────────────────────────
 
+/// Links are opened by the window's own rules (`on_navigation`, `on_new_window`).
+/// The plugin's click script would cancel a `target=_blank` click and call a
+/// command the dashboard, a remote page, has no permission for: nothing opened.
+fn opener_plugin<R: tauri::Runtime>() -> impl tauri::plugin::Plugin<R> {
+    tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build()
+}
+
 /// The one expansion of the app's configuration, for `run` and for the tests.
 fn context<R: tauri::Runtime>() -> tauri::Context<R> {
     tauri::generate_context!()
@@ -946,7 +953,7 @@ pub fn run() {
     let port = core::target::port_from_env(std::env::var("SWARMERY_PORT").ok().as_deref());
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_opener::init())
+        .plugin(opener_plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
