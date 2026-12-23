@@ -23,7 +23,10 @@ case "$1 $2" in
   "pr checks") case "$*" in *bucket*) echo "${BUCKETS:-pass}" ;; *) [ -z "${FAIL_CHECKS:-}" ] ;; esac ;;
   "pr merge") git push -q origin "$(git branch --list 'release/*' --format '%(refname)'):refs/heads/main" ;;
   "pr view") case "$*" in *mergeCommit*) git ls-remote origin refs/heads/main | cut -f1 ;; *) echo 3 ;; esac ;;
-  "run view") echo completed ;;
+  "run watch") [ -z "${WATCH_FAILS:-}" ] ;;
+  "run view")
+    if [ -e "$GH_LOG.offline" ]; then rm "$GH_LOG.offline"; echo "error connecting" >&2; exit 1; fi
+    case "$*" in *conclusion*) echo "completed ${CONCLUSION:-success}" ;; *) echo completed ;; esac ;;
   "run list") case "$*" in *databaseId,status*) echo "${ACTIVE_RUN:-}" ;; *) echo 42 ;; esac ;;
   "release view") echo https://example.test/release ;;
 esac
@@ -59,6 +62,16 @@ fresh 0.1.0 KEY
 run y app
 first() { [ "$rc" = 0 ] && remote_has 'refs/tags/desktop-v0.1.0$' && ! grep -q "^pr create" "$work/gh.log"; }
 check "a version never released is tagged as it is" first
+
+fresh 0.1.0 KEY
+touch "$work/gh.log.offline"
+WATCH_FAILS=1 run y app
+dropped() { [ "$rc" = 0 ] && [ ! -e "$work/gh.log.offline" ] && grep -q "^Released: " "$work/out"; }
+check "a lost connection is not reported as a failed release" dropped
+fresh 0.1.0 KEY
+WATCH_FAILS=1 CONCLUSION=failure run y app
+broken() { [ "$rc" != 0 ] && grep -q "the release failed" "$work/out"; }
+check "a failed release is reported" broken
 
 run y app
 bumped() { [ "$rc" = 0 ] && grep -q "title chore(release): desktop-v0.1.1" "$work/gh.log" && grep -q "^pr merge .*--squash" "$work/gh.log"; }
