@@ -149,8 +149,8 @@ func DefaultPolicy() Policy {
 		Tiers: Tiers{
 			S:  Pick{Model: "haiku", Effort: "low", Playbook: PlaybookStandard},
 			M:  Pick{Model: "sonnet", Effort: "medium", Playbook: PlaybookStandard},
-			L:  Pick{Model: "opus", Effort: "high", Playbook: PlaybookPlanFirst},
-			XL: Pick{Model: "opus", Effort: "xhigh", Playbook: PlaybookPlanFirst},
+			L:  Pick{Model: "opus", Effort: "medium", Playbook: PlaybookPlanFirst},
+			XL: Pick{Model: "opus", Effort: "high", Playbook: PlaybookPlanFirst},
 		},
 	}
 }

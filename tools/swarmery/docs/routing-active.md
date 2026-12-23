@@ -12,8 +12,8 @@ section explains the router itself.
 | Tier | Model | Effort |
 |---|---|---|
 | `M` | `sonnet` | `medium` |
-| `L` | `opus` | `high` |
-| `XL` | `opus` | `xhigh` |
+| `L` | `opus` | `medium` |
+| `XL` | `opus` | `high` |
 
 Everything the file leaves out comes from the in-code `DefaultPolicy`
 (`internal/route/policy.go`). That covers the weights, the tier cut-offs, tier

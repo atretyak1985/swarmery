@@ -122,10 +122,10 @@ func TestDecideTierBoundaries(t *testing.T) {
 		{19, TierS, "haiku", "low", PlaybookStandard},
 		{20, TierM, "sonnet", "medium", PlaybookStandard},
 		{44, TierM, "sonnet", "medium", PlaybookStandard},
-		{45, TierL, "opus", "high", PlaybookPlanFirst},
-		{69, TierL, "opus", "high", PlaybookPlanFirst},
-		{70, TierXL, "opus", "xhigh", PlaybookPlanFirst},
-		{100, TierXL, "opus", "xhigh", PlaybookPlanFirst},
+		{45, TierL, "opus", "medium", PlaybookPlanFirst},
+		{69, TierL, "opus", "medium", PlaybookPlanFirst},
+		{70, TierXL, "opus", "high", PlaybookPlanFirst},
+		{100, TierXL, "opus", "high", PlaybookPlanFirst},
 	}
 	for _, c := range cases {
 		t.Run(strconv.Itoa(c.score), func(t *testing.T) {
@@ -200,7 +200,7 @@ func TestDecidePhaseRunHasNoPlaybook(t *testing.T) {
 	if d.Playbook != "" {
 		t.Errorf("phaserun playbook = %q, want empty", d.Playbook)
 	}
-	if d.Score != 60 || d.Tier != TierL || d.Model != "opus" || d.Effort != "high" {
+	if d.Score != 60 || d.Tier != TierL || d.Model != "opus" || d.Effort != "medium" {
 		t.Errorf("Decide = %+v, want score 60 L opus high", d)
 	}
 }
