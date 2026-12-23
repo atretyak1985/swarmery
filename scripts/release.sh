@@ -144,11 +144,24 @@ run_id() { # run_id <branch or tag> <commit>: waits for the release run to appea
 }
 
 watch_release() { # watch_release <branch or tag> <commit>
-  local id
+  local id state misses=0
   echo "Waiting for the release workflow…"
   id="$(run_id "$1" "$2")"
-  gh run watch "$id" --exit-status > /dev/null || die "the release failed: gh run view $id --log-failed"
-  echo "Released: $(gh release view "$tag" --json url --jq .url)"
+  while :; do
+    # A lost connection ends the watch too, so only the run's own result counts.
+    gh run watch "$id" > /dev/null 2>&1 || true
+    state="$(gh run view "$id" --json status,conclusion --jq '.status + " " + .conclusion' 2> /dev/null || true)"
+    case "$state" in
+      "completed success") break ;;
+      completed*) die "the release failed: gh run view $id --log-failed" ;;
+      "")
+        misses=$((misses + 1))
+        [ "$misses" -lt 60 ] || die "GitHub does not answer, so the result is unknown; check it later: gh run view $id" ;;
+      *) misses=0 ;;
+    esac
+    sleep "${RELEASE_POLL:-10}"
+  done
+  echo "Released: $(gh release view "$tag" --json url --jq .url || echo "$tag")"
 }
 
 work=""
