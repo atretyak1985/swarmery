@@ -1,5 +1,5 @@
 # Phase 5 — Count which pages are opened
-Status: Not started
+Status: Done
 **Covers:** SC-7
 **Repo:** `swarmery` · **Depends on:** —
 **Verify:** normal
@@ -39,8 +39,18 @@ Then tick the criteria below and fill the last section of this doc.
 
 ## Acceptance Criteria
 
-- [ ] A page pattern outside the known list is refused, so nothing free-form is stored.
-- [ ] Two openings of a page on one day give one row with count 2.
-- [ ] A failed report never shows in the interface.
+- [x] A page pattern outside the known list is refused, so nothing free-form is stored.
+- [x] Two openings of a page on one day give one row with count 2.
+- [x] A failed report never shows in the interface.
 
 ## Completion Report
+
+The dashboard now reports which page was opened, and the daemon counts it per day in the local database.
+
+- **Stored:** the table `page_views(page, day, count)` (migration 0157). The page is one of 44 known route patterns; the daemon refuses anything else, and a test keeps its list equal to the dashboard's.
+- **Counted:** each move to another address. A change of tab or filter on the same page is not a new opening, and addresses that only redirect are left out.
+- **Not counted:** openings while the dashboard is locked, because the write would be refused and raise the locked banner.
+- **Limit:** tabs live in the query (`/health?tab=cost`), so the counts say how often Health is opened, not which tab. SC-7 forbids storing the query.
+- **Read:** `GET /api/page-views?days=30`.
+- **Checked live:** a daemon built from this branch in a scratch home, with a browser walking eight addresses: the counts matched, no request failed, and leftover `SWARMERY_DECIDE_URL` and `SWARMERY_TRIAGE_MODEL` were named in one log line.
+- **Checks:** `go vet` clean; Go tests pass apart from the three that need a non-root user and pass in CI; 2,764 web tests pass.

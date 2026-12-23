@@ -769,6 +769,13 @@ phase), its type, default, reload mode and editability — is generated into
 [docs/settings.md](docs/settings.md) by `go run ./cmd/settingsdoc`; `make test`
 fails when it drifts.
 
+## Page views
+
+The dashboard counts how often each of its pages is opened: a route pattern
+(`/p/:slug/health`), a day and a number, in the local database only. No project,
+address, query or content is stored, and nothing leaves the machine.
+`GET /api/page-views?days=30` returns the counts; there is no page for them.
+
 ## Notifications (webhook)
 
 `--notify-url` (env `SWARMERY_NOTIFY_URL`) turns on an outbound webhook;

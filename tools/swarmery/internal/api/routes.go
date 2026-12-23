@@ -734,6 +734,11 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("POST /api/lease/acquire", requireLocalOrigin(h.leaseAcquire))
 	mux.HandleFunc("POST /api/lease/release", requireLocalOrigin(h.leaseRelease))
 
+	// how often each dashboard page is opened (page_views.go): route patterns
+	// from a fixed list and counts, in the local database only.
+	mux.HandleFunc("GET /api/page-views", h.listPageViews)
+	mux.HandleFunc("POST /api/page-views", requireLocalOrigin(h.recordPageView))
+
 	// updating a source-built daemon from main (daemon_update.go). It runs new
 	// code on this machine: the operator's dashboard only, reads included.
 	mux.HandleFunc("GET /api/daemon/update", requireDashboardSession(h.getDaemonUpdate))
