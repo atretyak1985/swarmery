@@ -1,9 +1,9 @@
-# Phase 2 — Remove Improve proposals, trial runs and retro analysis
+# Phase 3 — Remove Improve proposals, trial runs and retro analysis
 Status: Not started
 **Covers:** SC-1, SC-2, SC-3, SC-5, SC-6
-**Repo:** `swarmery` · **Depends on:** 1
+**Repo:** `swarmery` · **Depends on:** 2
 **Verify:** normal
-**Review:** off
+**Review:** on
 **TDD:** off
 **Effort:** medium
 

@@ -23,12 +23,12 @@ Remove the daemon functions that acted on nothing in 60 days, without changing a
 | # | Phase | Doc | Depends on |
 |---|-------|-----|------------|
 | 1 | Remove the two packages whose tables are empty | `phase-1-empty-packages.md` | — |
-| 2 | Remove Improve proposals, trial runs and retro analysis | `phase-2-improve.md` | 1 |
-| 3 | Remove the nightly triage, keep friction mutes | `phase-3-triage.md` | 2 |
+| 2 | Remove the nightly triage, keep friction mutes | `phase-2-triage.md` | 1 |
+| 3 | Remove Improve proposals, trial runs and retro analysis | `phase-3-improve.md` | 2 |
 | 4 | Remove the shadow classifier | `phase-4-classifier.md` | 3 |
 | 5 | Count which pages are opened | `phase-5-page-counter.md` | — |
 
-Critical path: 1 → 2 → 3 → 4. Phase 5 is independent.
+Critical path: 1 → 2 → 3 → 4. Triage goes before Improve because accepting a triage verdict starts an Improve run. Phase 5 is independent.
 
 ## Risks
 

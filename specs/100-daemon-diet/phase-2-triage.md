@@ -1,7 +1,7 @@
-# Phase 3 — Remove the nightly triage, keep friction mutes
+# Phase 2 — Remove the nightly triage, keep friction mutes
 Status: Not started
 **Covers:** SC-1, SC-2, SC-3, SC-5, SC-6
-**Repo:** `swarmery` · **Depends on:** 2
+**Repo:** `swarmery` · **Depends on:** 1
 **Verify:** normal
 **Review:** on
 **TDD:** off
