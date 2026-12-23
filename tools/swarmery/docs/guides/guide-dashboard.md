@@ -27,6 +27,10 @@ project the address *is* the filter, so there is nothing to keep in sync. Some f
 pages (Sessions, for one) also carry a project chip (`● all projects ▾`) in their own
 filter row, to narrow the list without leaving the fleet.
 
+Every project you enter stays open as a **tab** above the page, from the second one
+on. A tab returns you to the page you left in that project; `×` or a middle click
+closes it.
+
 **Plans** and **Knowledge** only make sense inside one project. Under *All projects*
 their rows are dimmed and open the project you visited last (or the project list,
 if you have never opened one). **Docs** is the opposite: it documents swarmery
