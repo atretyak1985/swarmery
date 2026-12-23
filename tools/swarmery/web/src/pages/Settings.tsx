@@ -11,7 +11,8 @@
 //                    useBrowserNotifications hook reads, so a switch here drives
 //                    the live background toasts.
 //   Projects      — the project list (<Projects embedded />).
-//   This machine  — daemon health, the auto-approve note, worktrees, connectors,
+//   This machine  — daemon health, the notch widget's switch, the auto-approve
+//                    note, worktrees, connectors,
 //                    and the daemon's own settings (DaemonSettings: every
 //                    SWARMERY_* key, its source, inline edits, the change log
 //                    and the read-only project/phase catalogue).
@@ -48,6 +49,7 @@ import { ThemePickerPanel } from '../theme/ThemePicker';
 import { Projects } from './Projects';
 import { ResourcePoolPanel } from './settings/ResourcePoolPanel';
 import { UpdatesDetail } from './settings/UpdatesDetail';
+import { useNotchToggle } from './settings/useNotchToggle';
 import { WorktreesPanel } from './settings/WorktreesPanel';
 
 export const SETTINGS_TABS = [
@@ -159,6 +161,7 @@ function MachineDetail(): JSX.Element {
   const { t } = useLingui();
   const { health, unreachable } = useHealth();
   const app = useAppVersion();
+  const notch = useNotchToggle();
   return (
     <PageDetail
       kind={t`settings`}
@@ -174,6 +177,7 @@ function MachineDetail(): JSX.Element {
         ...(health !== null ? [{ k: t`daemon version`, v: `${versionLabel(health)} · :7777` }] : []),
         ...(app !== undefined ? [{ k: t`desktop app`, v: app ?? t`unknown: this app is too old to say` }] : []),
       ]}
+      toggles={notch}
       // A preset is scoped to one project (PermissionPresets takes a projectId).
       paras={[t`auto-approve presets are configured per project — open a project's Settings to set them`]}
     >

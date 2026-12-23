@@ -3208,6 +3208,10 @@ msgstr "not sent: {msg}"
 msgid "not yet loaded"
 msgstr "not yet loaded"
 
+#: src/pages/settings/useNotchToggle.ts
+msgid "Notch widget"
+msgstr "Notch widget"
+
 #: src/lib/docBlocks.tsx
 msgid "Note"
 msgstr "Note"
@@ -5061,6 +5065,10 @@ msgstr "The newest code could not be read from GitHub."
 msgid "The nine dispatcher admission gates in order"
 msgstr "The nine dispatcher admission gates in order"
 
+#: src/pages/settings/useNotchToggle.ts
+msgid "the notch could not be switched — try again"
+msgstr "the notch could not be switched — try again"
+
 #: src/components/PlanUncommittedModal.tsx
 msgid "The plan is not committed"
 msgstr "The plan is not committed"
@@ -5140,6 +5148,10 @@ msgstr "The slug, path, workspace root, and pack selections you've entered will 
 #: src/terminal/closeReason.ts
 msgid "The swarmery daemon stopped or restarted, and that closed this terminal."
 msgstr "The swarmery daemon stopped or restarted, and that closed this terminal."
+
+#: src/pages/settings/useNotchToggle.ts
+msgid "The tab at the edge of the screen that opens when something needs you. Off stops it now and keeps it off after a restart."
+msgstr "The tab at the edge of the screen that opens when something needs you. Off stops it now and keeps it off after a restart."
 
 #: src/api/phasereport.ts
 msgid "the test-first check did not start"
