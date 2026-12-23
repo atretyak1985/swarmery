@@ -225,7 +225,7 @@ gets:
 | Planning (plan and revise sessions) | no | the `planning` profile |
 | Routines — an `ai-prompt` step | no | the `default` profile |
 | Plan branch review | no | the `verify` profile |
-| One-shot helpers — `decide`, `lessons`, `extract`, `handoff`, `trajjudge`, `plainsum`, the account probe — and provisioning and session resume | no | none — they spawn without the session budget |
+| One-shot helpers — `lessons`, `extract`, `handoff`, `trajjudge`, `plainsum`, the account probe — and provisioning and session resume | no | none — they spawn without the session budget |
 | Interactive sessions | no — **never admitted** | none from the pool |
 
 The sessions that carry a budget but reserve nothing are listed on the tab under

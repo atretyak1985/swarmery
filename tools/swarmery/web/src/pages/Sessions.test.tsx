@@ -20,7 +20,6 @@ vi.mock('../api', async (orig) => ({
   fetchSessions: vi.fn(),
   fetchSession: vi.fn(),
   fetchApprovals: vi.fn(async () => []),
-  fetchSessionLabels: vi.fn(async () => null),
   fetchSwarmClaims: vi.fn(async () => ({ claims: [], conflicts: [] })),
   getNeedsYou: vi.fn(),
   resolveApproval: vi.fn(async () => undefined),

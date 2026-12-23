@@ -1,5 +1,5 @@
 # Phase 4 — Remove the shadow classifier
-Status: Not started
+Status: Done
 **Covers:** SC-1, SC-2, SC-3, SC-4, SC-6
 **Repo:** `swarmery` · **Depends on:** 3
 **Verify:** normal
@@ -39,8 +39,19 @@ Then tick the criteria below and fill the last section of this doc.
 
 ## Acceptance Criteria
 
-- [ ] Before the removal, tests pin what a phase run and a plan run do at each end state with a nil and with a shadow engine; the same tests pass after it.
-- [ ] A service that still sets `SWARMERY_DECIDE_*` starts and logs one line that names the variables.
-- [ ] `go test ./...` and web tests pass, and the total removed is at least 14,000 non-test lines (SC-2).
+- [x] Before the removal, tests pin what a phase run and a plan run do at each end state with a nil and with a shadow engine; the same tests pass after it.
+- [x] A service that still sets `SWARMERY_DECIDE_*` starts and logs one line that names the variables.
+- [x] `go test ./...` and web tests pass, and the total removed is at least 14,000 non-test lines (SC-2).
 
 ## Completion Report
+
+The local classifier is gone from the daemon, the dashboard, the docs and the site; runs end exactly as before.
+
+- **Removed:** `internal/decide`, `internal/lessons/cause.go`, `internal/api/decisions.go`, `swarmery decide eval`, the Advisor rules on session labels, the label chips on a session, every `SWARMERY_DECIDE_*` setting and the guide.
+- **Proof that endings did not change:** before the removal the whole `phaserun` and `planrun` suites passed twice: with no engine, and with a shadow engine attached to every service that always answered "blocked" at 0.99. The same suites pass after it. The shadow harness was temporary and is not committed.
+- **Notification:** only the classifier could send `run_needs_operator`, and only when it was allowed to act, so the event is gone. A saved event list that names it still works.
+- **Old settings:** `SWARMERY_DECIDE_*` left in a service is named once in the log and ignored; `swarmery decide` says what happened to it.
+- **Kept:** the tables `decisions`, `decision_evidence`, `decide_modes`, `session_labels` with their rows.
+- **Left over:** the Learning video on the site still shows the classifier for about ten seconds; it needs a new recording.
+- **Size:** 17,912 lines of non-test Go removed over phases 1 to 4, 240 added (SC-2 asks for 14,000).
+- **Checks:** `go vet` clean; Go tests pass apart from the three that need a non-root user and pass in CI; web type check, build, translations and 2,759 tests pass; the four repository gates are clean.

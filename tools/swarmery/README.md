@@ -14,7 +14,7 @@ screenshots: [docs/TOUR.md](../../docs/TOUR.md).
 - **Sessions** — every session across all projects, day-grouped and live; each opens to **Chat · Timeline · Diffs**. Guide: [docs/guides/guide-sessions.md](docs/guides/guide-sessions.md).
 - **Plans** — New plan (Planning Mode) · Plans · Board · Playbooks. A board card you run is dispatched to a headless agent in its own worktree, with a one-phase micro-plan in the project's workspace. Guide: [docs/guides/guide-plans.md](docs/guides/guide-plans.md).
 - **Health** — Overview · Agents · Friction · Estimates · Advisor · Cost & tokens over one date range: per-agent scorecards, the friction board, a deterministic advisor with a tracked recommendation lifecycle (`proposed → accepted → adopted → verified`), and cost analytics. Reference: [docs/retro.md](docs/retro.md).
-- **Learning** — Lessons · Proof · Forecast honesty. Classifier setup: [docs/guides/guide-decisions.md](docs/guides/guide-decisions.md).
+- **Learning** — Lessons · Proof · Forecast honesty.
 - **Knowledge** — a project's Memory, Architecture map, and the Serena / Graphify dashboards.
 - **Docs** — the guides and reference docs, rendered in-app.
 - **System** — the full Claude config graph across global, project and plugin-cache scopes: Agents · Skills · Plugins · Hooks · Routines · Insights, with lint badges and version history.
@@ -236,7 +236,7 @@ Notes on `SWARMERY_AGENT_SCRUB_VCS_TOKENS`:
 - **Not every spawn goes through `runcore`, so not every spawn is scrubbed.** These paths compose their own env with `claudeacct.SpawnEnvResolved` and are unaffected by the flag:
   - `internal/routines/runner.go` (routines)
   - `internal/api/resume.go` (session resume)
-  - `internal/systemspawn/systemspawn.go` (the one-shot system spawns: decide, lessons, extract, handoff, trajectory judge, account probe)
+  - `internal/systemspawn/systemspawn.go` (the one-shot system spawns: lessons, extract, handoff, trajectory judge, account probe)
   - `internal/provision/runner.go` (provisioning)
 
 The session budget (`SWARMERY_TEST_WORKERS`, `SWARMERY_SESSION_MEM_MB`, `SWARMERY_CMD_TIMEOUT`) is added at the same point as the scrub, after it, so it reaches the same `runcore` spawns and not the four paths above.
@@ -776,11 +776,10 @@ fails when it drifts.
 `--notify-events` (env `SWARMERY_NOTIFY_EVENTS`) chooses what is sent — any
 comma-separated mix of `approval_requested`, `approval_expired`,
 `session_completed`, `session_error`, `plugin_drift`, `phase_surprise`,
-`run_needs_operator`, `phase_stalled`. The default is `approval_requested,run_needs_operator`:
-the two moments a human is blocking work (a pending tool approval, a headless
-run that stopped to ask the operator). An explicit value **replaces** the
-default rather than extending it, so keep both names in the list when adding
-others. `approval_expired` also fires for approvals a daemon restart orphaned
+`phase_stalled`. The default is `approval_requested`: a pending tool approval,
+where a human is blocking work. An explicit value **replaces** the default rather
+than extending it, so keep that name in the list when adding others. A list that
+still names the retired `run_needs_operator` works; that name is ignored. `approval_expired` also fires for approvals a daemon restart orphaned
 (the hook died with the old process, so the request can no longer be answered
 from the dashboard) — the body says so, and the answer belongs in the terminal.
 

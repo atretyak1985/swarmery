@@ -14,6 +14,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -35,10 +36,6 @@ const (
 	// SWARMERY_SURPRISE_NOTIFY. At most once per run — the scorer claims the
 	// notification on its row before emitting. Advisory: nothing gates on it.
 	EventPhaseSurprise = "phase_surprise"
-	// EventRunNeedsOperator fires when the decision classifier (internal/decide,
-	// D1, ACTIVE mode only) stops a phase/plan run from being continued and
-	// hands it to the operator instead. Off unless D1 is switched to active.
-	EventRunNeedsOperator = "run_needs_operator"
 	// EventPhaseStalled fires when the stalled-phase detector (internal/stall,
 	// 60 s tick) first finds a phase whose active stage — executor, reviewer or
 	// verifier — stopped working: no turn for stallMinutes, a session that ended
@@ -52,13 +49,16 @@ const (
 // KnownEvents lists every valid --notify-events entry.
 var KnownEvents = []string{
 	EventApprovalRequested, EventApprovalExpired, EventSessionCompleted, EventSessionError,
-	EventPluginDrift, EventPhaseSurprise, EventRunNeedsOperator, EventPhaseStalled,
+	EventPluginDrift, EventPhaseSurprise, EventPhaseStalled,
 }
 
 // DefaultEvents is the event set sent when neither --notify-events nor
-// SWARMERY_NOTIFY_EVENTS names one: the two moments a human is blocking work
-// (a pending approval, a headless run handed to the operator).
-var DefaultEvents = []string{EventApprovalRequested, EventRunNeedsOperator}
+// SWARMERY_NOTIFY_EVENTS names one: a pending approval, where a human is blocking work.
+var DefaultEvents = []string{EventApprovalRequested}
+
+// retiredEvents were valid once and nothing sends them any more. A saved list
+// may still name one, so it is dropped rather than refused.
+var retiredEvents = []string{"run_needs_operator"}
 
 // EventsSetting resolves the --notify-events default: SWARMERY_NOTIFY_EVENTS
 // when set (it replaces the default, never extends it), else DefaultEvents.
@@ -158,7 +158,7 @@ func (c Config) withDefaults() Config {
 	// falls back to the default instead of silently disabling everything.
 	events := make([]string, 0, len(c.Events))
 	for _, e := range c.Events {
-		if e = strings.TrimSpace(e); e != "" {
+		if e = strings.TrimSpace(e); e != "" && !slices.Contains(retiredEvents, e) {
 			events = append(events, e)
 		}
 	}

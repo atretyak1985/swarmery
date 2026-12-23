@@ -15,7 +15,6 @@ clip	en	sessions-list	ep4-sessions	14.8	19.5
 clip	en	sessions-steps	ep4-sessions	34.9	15.2
 clip	en	sessions-diff	ep4-sessions	50.6	9.9
 clip	en	learning-lessons	ep5-learning	13.2	21.4
-clip	en	learning-classifier	ep5-learning	38.7	10.0
 clip	en	learning-honesty	ep5-learning	49.4	9.4
 clip	en	knowledge-memory	ep6-knowledge	13.6	16.7
 clip	en	knowledge-arch	ep6-knowledge	30.9	11.9
@@ -42,7 +41,6 @@ clip	uk	sessions-list	ep4-sessions	13.8	17.9
 clip	uk	sessions-steps	ep4-sessions	32.3	14.3
 clip	uk	sessions-diff	ep4-sessions	47.2	12.3
 clip	uk	learning-lessons	ep5-learning	12.0	20.9
-clip	uk	learning-classifier	ep5-learning	37.0	12.1
 clip	uk	learning-honesty	ep5-learning	49.7	8.4
 clip	uk	knowledge-memory	ep6-knowledge	14.3	21.2
 clip	uk	knowledge-arch	ep6-knowledge	36.1	13.5

@@ -26,7 +26,6 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/approvals"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/automode"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/decide"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/dispatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/extract"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/handoff"
@@ -82,14 +81,6 @@ var oldFallback = map[string]string{
 	"SWARMERY_CLOSURE_GATE":              "on",                                                     // phasegate/phasegate.go:650 only 0/false/off/no disable
 	"SWARMERY_CMD_TIMEOUT":               dtoa(poolcfg.DefaultCmdTimeout),                          // runcore/testbudget.go:43
 	"SWARMERY_CREDENTIALS_DIR":           "~/.swarmery/credentials",                                // usage/store.go:75 home/.swarmery/credentials
-	"SWARMERY_DECIDE_CLAUDE":             "off",                                                    // decide/decide.go:554 only on/1/true enable
-	"SWARMERY_DECIDE_MODEL":              decide.DefaultLocalModel,                                 // decide/decide.go:524
-	"SWARMERY_DECIDE_R5":                 "off",                                                    // decide/decide.go:579
-	"SWARMERY_DECIDE_SCHEMA":             "on",                                                     // decide/decide.go:540
-	"SWARMERY_DECIDE_THRESHOLDS":         "",                                                       // decide/decide.go:587 no per-question floor
-	"SWARMERY_DECIDE_TIMEOUT":            dtoa(decide.LocalTimeout),                                // decide/local.go:18
-	"SWARMERY_DECIDE_URL":                "",                                                       // decide/decide.go:530 engine inert
-	"SWARMERY_DECIDE_USER_SUFFIX":        "",                                                       // decide/decide.go:532
 	"SWARMERY_DISPATCH":                  "on",                                                     // dispatch/config.go:87
 	"SWARMERY_DISPATCH_EFFORT":           dispatch.DefaultEffort,                                   // dispatch/runner.go:104
 	"SWARMERY_DISPATCH_PERMISSION_MODE":  claudeflags.DefaultMode,                                  // claudeflags/permission.go:99 executor site
@@ -345,7 +336,7 @@ func TestGolden_EmptyStoreMatchesEnv(t *testing.T) {
 // family members, are never stored and read exactly as os.Getenv would.
 func TestGolden_NonDaemonKeysReadTheEnvVerbatim(t *testing.T) {
 	r := newResolver(t, openDB(t))
-	keys := []string{"SWARMERY_DECIDE_D1", "SWARMERY_DECIDE_D2_THRESHOLD", "SWARMERY_LINT_SOMETHING"}
+	keys := []string{"SWARMERY_ROUTE_SOMETHING", "SWARMERY_LINT_SOMETHING"}
 	for _, s := range settings.All() {
 		if s.Kind != settings.KindDaemon && s.Kind != settings.KindFamily {
 			keys = append(keys, s.Env)

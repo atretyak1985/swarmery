@@ -93,8 +93,8 @@ func sortedKeys(m map[string]string) []string {
 }
 
 // TestRatchet_EveryTokenRegistered fails naming each token the code reads with
-// no exact registry entry. A family prefix (SWARMERY_DECIDE_) does not excuse a
-// literal member (SWARMERY_DECIDE_MODEL): a name the code spells out is a knob
+// no exact registry entry. A family prefix (SWARMERY_LINT_) does not excuse a
+// literal member (SWARMERY_LINT_MIN_DOCS_SECTION): a name the code spells out is a knob
 // of its own and gets its own line.
 func TestRatchet_EveryTokenRegistered(t *testing.T) {
 	exact := map[string]bool{}
@@ -181,13 +181,13 @@ func TestRatchet_SpecsWellFormed(t *testing.T) {
 // TestRatchet_FamilyLookup: a dynamic member of a family resolves to the family
 // spec, and an exact entry wins over its family.
 func TestRatchet_FamilyLookup(t *testing.T) {
-	s, ok := settings.Lookup("SWARMERY_DECIDE_SOMEFAMILY")
-	if !ok || s.Env != "SWARMERY_DECIDE_" || s.Kind != settings.KindFamily {
-		t.Errorf("Lookup(SWARMERY_DECIDE_SOMEFAMILY) = %+v, %v; want the SWARMERY_DECIDE_ family", s, ok)
+	s, ok := settings.Lookup("SWARMERY_LINT_SOMERULE")
+	if !ok || s.Env != "SWARMERY_LINT_" || s.Kind != settings.KindFamily {
+		t.Errorf("Lookup(SWARMERY_LINT_SOMERULE) = %+v, %v; want the SWARMERY_LINT_ family", s, ok)
 	}
-	s, ok = settings.Lookup("SWARMERY_DECIDE_MODEL")
-	if !ok || s.Env != "SWARMERY_DECIDE_MODEL" {
-		t.Errorf("Lookup(SWARMERY_DECIDE_MODEL) = %+v, %v; want its own entry", s, ok)
+	s, ok = settings.Lookup("SWARMERY_LINT_MIN_DOCS_SECTION")
+	if !ok || s.Env != "SWARMERY_LINT_MIN_DOCS_SECTION" {
+		t.Errorf("Lookup(SWARMERY_LINT_MIN_DOCS_SECTION) = %+v, %v; want its own entry", s, ok)
 	}
 	if _, ok := settings.Lookup("SWARMERY_NOPE_X"); ok {
 		t.Error("Lookup(SWARMERY_NOPE_X) hit: an unregistered name must miss")

@@ -250,7 +250,7 @@ func TestGeneratePersistsConfidence(t *testing.T) {
 	if out, err := g.Generate(context.Background(), phaseID, runUUID); err != nil || out.Inserted != 1 {
 		t.Fatalf("outcome = %+v, %v", out, err)
 	}
-	ls, _ := List(db, StatusCandidate)
+	ls, _ := ListProject(db, StatusCandidate, "")
 	if len(ls) != 1 || ls[0].Confidence != ConfidenceLow || ls[0].ConfidenceReason != "The diff shows the field directly." {
 		t.Fatalf("lesson = %+v", ls)
 	}
@@ -336,7 +336,7 @@ func TestGenerateInsertsOnlyCitedCandidates(t *testing.T) {
 			t.Errorf("prompt lacks %q", want)
 		}
 	}
-	ls, err := List(db, "")
+	ls, err := ListProject(db, "", "")
 	if err != nil || len(ls) != 1 {
 		t.Fatalf("list = %v, %v", ls, err)
 	}
@@ -433,7 +433,7 @@ func TestGenerateLinksExistingIdentities(t *testing.T) {
 	if err != nil || out.Inserted != 0 || out.Linked != 1 {
 		t.Fatalf("first = %+v %v", out, err)
 	}
-	ls, _ := List(db, StatusCandidate)
+	ls, _ := ListProject(db, StatusCandidate, "")
 	if len(ls) != 1 || ls[0].LinkedNormTitle == "" {
 		t.Fatalf("candidate not linked to the retro lesson: %+v", ls)
 	}
@@ -519,7 +519,7 @@ func TestReviewLifecycle(t *testing.T) {
 	b := seedCandidate(t, db, "b", "Read the schema before every migration")
 	c := seedCandidate(t, db, "c", "Something unrelated entirely")
 
-	ls, err := List(db, StatusCandidate)
+	ls, err := ListProject(db, StatusCandidate, "")
 	if err != nil || len(ls) != 3 {
 		t.Fatalf("list = %d %v", len(ls), err)
 	}
@@ -600,7 +600,7 @@ func TestReviewLifecycle(t *testing.T) {
 	if err != nil || got.Status != StatusRetired {
 		t.Fatalf("retire = %+v %v", got, err)
 	}
-	if active, _ := List(db, StatusActive); len(active) != 0 {
+	if active, _ := ListProject(db, StatusActive, ""); len(active) != 0 {
 		t.Fatalf("active after retire = %d", len(active))
 	}
 }

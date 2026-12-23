@@ -11,7 +11,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/decide"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/dispatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
@@ -45,9 +44,6 @@ var switchSites = map[string]func() bool{
 	"SWARMERY_AUTOVERIFY":    func() bool { return verify.ConfigFromEnv().Enabled },
 	"SWARMERY_ROUTINES":      routines.Enabled,
 	"SWARMERY_WTJANITOR":     func() bool { return wtjanitor.ConfigFromEnv().Enabled },
-	"SWARMERY_DECIDE_CLAUDE": func() bool { c, _ := decide.ConfigFromEnv(settings.Getenv); return c.Claude },
-	"SWARMERY_DECIDE_R5":     func() bool { c, _ := decide.ConfigFromEnv(settings.Getenv); return c.R5PhaseRunFeature },
-	"SWARMERY_DECIDE_SCHEMA": func() bool { c, _ := decide.ConfigFromEnv(settings.Getenv); return !c.NoSchema },
 	"SWARMERY_LESSONS": func() bool {
 		c, _ := lessons.ConfigFromEnv(settings.Getenv, nil)
 		return c.Enabled

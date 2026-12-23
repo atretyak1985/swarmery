@@ -36,7 +36,6 @@ var dangerous = []string{
 	"GITHUB_CLIENT_ID",
 	"GITLAB_CLIENT_ID",
 	"NOTIFY_URL",
-	"DECIDE_URL",
 	"AGENT_DENY_RULES",
 	"GUARDS",
 }

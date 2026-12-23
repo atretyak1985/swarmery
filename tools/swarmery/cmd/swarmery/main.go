@@ -11,7 +11,6 @@
 //	swarmery prune                 retention: roll up + delete old sessions' raw rows
 //	swarmery memory consolidate    shrink a project's always-loaded auto-memory index
 //	swarmery memory lint           auto-memory lines claiming merged PRs are open (read-only)
-//	swarmery decide eval           replay the classifier over recorded ground truth (read-only)
 //	swarmery install               auto-start: launchd (macOS) or systemd --user (Linux)
 //	swarmery hook <event>          runtime shim invoked by Claude Code hooks
 //	swarmery hooks <cmd>           manage hook entries in project settings
@@ -59,7 +58,6 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeacct"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/claudeflags"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/cost"
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/decide"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/dispatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/economics"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/extract"
@@ -216,11 +214,6 @@ func main() {
 		err = cmdAttach(os.Args[2:])
 	case "account":
 		err = cmdAccount(os.Args[2:])
-	case "decide":
-		// Exit code is the contract (decide_cli.go): 1 means an agreement floor
-		// was missed, 2 a usage or database error — log.Fatalf's blanket 1
-		// could not tell the two apart.
-		os.Exit(cmdDecide(os.Args[2:]))
 	case "link":
 		err = cmdLink(os.Args[2:], os.Stdout)
 	case "ghinbox":
@@ -442,14 +435,6 @@ func usage() {
                                    from the files under <dir>; a dry run unless --apply; refuses a
                                    git-tracked file without --include-tracked (not the retention
                                    prune above)
-  swarmery decide eval [--db <path>] [--llm] [--truth-since <RFC3339>] [--questions <a,b>]
-                    [--limit <n>] [--json] [--out <file>]
-                    [--min-outcome <f>] [--min-failure <f>] [--min-task <f>]
-                                   replay the local classifier over recorded ground truth and
-                                   report agreement per D2 question (read-only, never migrates;
-                                   safe while the daemon is serving). --llm also asks the local
-                                   model (SWARMERY_DECIDE_URL); exit 1 when a --min-* floor is
-                                   missed, 2 on a usage or database error
   env: SWARMERY_PORT, SWARMERY_PRICING, SWARMERY_EXCLUDE, SWARMERY_WORKSPACE_ROOT
        SWARMERY_PROJECTS_ROOTS (comma-separated transcript roots, one per Claude Code config dir;
        'auto' = every ~/.claude*/projects that exists — legacy singular: SWARMERY_PROJECTS_ROOT;
@@ -1867,7 +1852,7 @@ func cmdServe(args []string) error {
 	notifyURL := fs.String("notify-url", settings.Getenv("SWARMERY_NOTIFY_URL"),
 		"webhook URL to POST notifications to (env: SWARMERY_NOTIFY_URL; empty disables). NOTE: bodies include project names and tool arguments — point this only at receivers you trust")
 	notifyEvents := fs.String("notify-events", notify.EventsSetting(settings.Getenv),
-		"comma-separated events to send: approval_requested, approval_expired, session_completed, session_error, plugin_drift, phase_surprise, run_needs_operator, phase_stalled (default: approval_requested,run_needs_operator; env: SWARMERY_NOTIFY_EVENTS replaces the default)")
+		"comma-separated events to send: approval_requested, approval_expired, session_completed, session_error, plugin_drift, phase_surprise, phase_stalled (default: approval_requested; env: SWARMERY_NOTIFY_EVENTS replaces the default)")
 	notifyTemplate := fs.String("notify-template", envOr("SWARMERY_NOTIFY_TEMPLATE", notify.TemplateGeneric),
 		"webhook body template: generic (raw JSON) | ntfy (text body + Title/Priority/Tags headers) | telegram (Bot API sendMessage JSON) (env: SWARMERY_NOTIFY_TEMPLATE)")
 	notifyTelegramChat := fs.String("notify-telegram-chat", settings.Getenv("SWARMERY_NOTIFY_TELEGRAM_CHAT"),
@@ -2986,31 +2971,7 @@ func cmdServe(args []string) error {
 			bus.Publish(ingest.Notification{Type: ingest.NotePlanUpdated, TaskID: taskID})
 		}
 	}
-	// Learning loop phase 9: the local decision classifier. It works AROUND
-	// Claude runs, never inside them — D1 is consulted only on the settle loop's
-	// ambiguous branch (after the rules), D2 labels finished sessions and D3
-	// (step 14.3) labels why a surprising run diverged, both for analytics. All
-	// default to shadow; with SWARMERY_DECIDE_URL unset (and the claude backend
-	// off, its default) the engine is inert and nothing changes. Built here,
-	// before the scorer hook below, so the hook is assigned exactly once.
-	decideCfg, decideWarn := decide.ConfigFromEnv(settings.Getenv)
-	for _, w := range decideWarn {
-		log.Printf("warn: %s", w)
-	}
-	decideEng := decide.New(db, decideCfg)
-	decideEng.ReadDB = ro // the labeler's evidence reads; nil ⇒ the writer
-	decideEng.OnNeedsOperator = func(n decide.NeedsOperator) {
-		notifier.Emit(notify.Event{
-			Type:  notify.EventRunNeedsOperator,
-			Title: fmt.Sprintf("%s %d needs you", n.Engine, n.SubjectID),
-			Body:  n.Detail,
-		})
-	}
-	causeClf := &lessons.CauseClassifier{DB: db, E: decideEng, Threshold: lessonCfg.Threshold}
-	scorer.Scored = func(st *surprise.Stored, source string) {
-		lessonGen.AfterScore(st, source)
-		causeClf.AfterScore(st, source)
-	}
+	scorer.Scored = lessonGen.AfterScore
 	log.Printf("lesson candidates: %s", lessonCfg)
 	recorder := actuals.NewRecorder(db, wtMgr.Git)
 	recorder.OnRecorded = scorer.AfterActuals
@@ -3113,27 +3074,6 @@ func cmdServe(args []string) error {
 		log.Printf("pool: rebuilt %d reservations from surviving sessions, closed %d stale", runSlots.Count(), closed)
 	}
 	api.AttachPlanRun(planrunSvc)
-
-	// The decision classifier (built above, beside the surprise scorer) reaches
-	// the run engines' settle loops and the Decisions page here.
-	phaserunSvc.Decide = decideEng
-	planrunSvc.Decide = decideEng
-	log.Printf("decide: %s", decideCfg)
-	if decideEng.Configured() {
-		proflabel.Go("decide", func(context.Context) {
-			labeler := &decide.Labeler{E: decideEng}
-			ticker := time.NewTicker(15 * time.Minute)
-			defer ticker.Stop()
-			for {
-				if n, err := labeler.Run(context.Background()); err != nil {
-					log.Printf("warning: decide: d2 labeler: %v", err)
-				} else if n > 0 {
-					log.Printf("decide: d2 labeled %d sessions", n)
-				}
-				<-ticker.C
-			}
-		})
-	}
 
 	// The change-request status poller (landpoll.go): built and announced here,
 	// started below under the shutdown context. SWARMERY_LANDPOLL_INTERVAL=0 is a

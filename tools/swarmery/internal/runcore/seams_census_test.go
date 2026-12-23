@@ -83,7 +83,6 @@ const censusFlag = "--setting-sources"
 // censusRawArgv is set A: the runners that append the flag to a raw argv.
 var censusRawArgv = []string{
 	"internal/api/resume.go",
-	"internal/decide/claude.go",
 	"internal/extract/runner.go",
 	"internal/handoff/runner.go",
 	"internal/lessons/runner.go",
@@ -165,8 +164,8 @@ func TestSettingSourceSeamCensus(t *testing.T) {
 	all = append(all, censusMentionOnly...)
 	censusAssert(t, "of files mentioning "+censusFlag+" at all", mentions, all)
 
-	if n := len(censusRawArgv) + len(censusSpecField); n != 14 {
-		t.Fatalf("G7 is fourteen seams (plainsum, phaserun, planrun and planning among them); the census lists %d", n)
+	if n := len(censusRawArgv) + len(censusSpecField); n != 13 {
+		t.Fatalf("G7 is thirteen seams (plainsum, phaserun, planrun and planning among them); the census lists %d", n)
 	}
 }
 

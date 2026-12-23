@@ -27,10 +27,6 @@ vi.mock('../api', async (orig) => ({
   resolveApproval: vi.fn(async () => undefined),
   fetchSwarmClaims: vi.fn(async () => ({ claims: [], conflicts: [] })),
 }));
-vi.mock('../api/decisions', async (orig) => ({
-  ...(await orig<Record<string, unknown>>()),
-  fetchSessionLabels: vi.fn(async () => null),
-}));
 vi.mock('../api/lessons', () => ({ fetchLessons: vi.fn(async () => []) }));
 vi.mock('../lib/ws', () => ({ useLiveUpdates: () => undefined }));
 vi.mock('../lib/scope', () => ({

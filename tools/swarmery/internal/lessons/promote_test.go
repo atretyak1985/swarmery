@@ -99,7 +99,7 @@ func TestListProjectKeepsToTheProjectTheLessonWasLearnedIn(t *testing.T) {
 	if got := ids(ListProject(db, StatusActive, "another-project")); len(got) != 0 {
 		t.Errorf("another project = %v, want none", got)
 	}
-	if got := ids(List(db, StatusActive)); len(got) != 2 || got[0] != orphan {
+	if got := ids(ListProject(db, StatusActive, "")); len(got) != 2 || got[0] != orphan {
 		t.Errorf("whole list = %v, want the orphan too", got)
 	}
 }

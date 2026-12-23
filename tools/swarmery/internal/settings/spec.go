@@ -138,8 +138,8 @@ var index = func() map[string]int {
 }()
 
 // Lookup returns the spec for env: the exact entry when there is one, else the
-// family whose prefix env starts with (SWARMERY_DECIDE_<FAMILY> → the
-// SWARMERY_DECIDE_ family).
+// family whose prefix env starts with (SWARMERY_LINT_<RULE> → the
+// SWARMERY_LINT_ family).
 func Lookup(env string) (Spec, bool) {
 	if i, ok := index[env]; ok {
 		return withScope(machine[i]), true

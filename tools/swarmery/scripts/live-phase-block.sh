@@ -20,7 +20,7 @@
 # NOTHING here touches the operator's daemon, store or workspace: the dev daemon
 # runs with its own HOME, store (--db), workspace root, projects root, onboarding
 # root and port (default 7791, never 7777), from `env -i`, so none of the calling
-# shell's SWARMERY_* knobs (route env, decide URL, run-session tag) leak in. It
+# shell's SWARMERY_* knobs (route env, run-session tag) leak in. It
 # spawns no model: SWARMERY_CLAUDE_BIN is the fixture's stub-claude.sh, which
 # does the phase's work and ends with a criterion-impossible `kind: stop`. The
 # project's origin reads as a github.com URL so the daemon picks its GitHub

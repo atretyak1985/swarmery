@@ -161,7 +161,6 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// phase 2 adds the artifact-backed lessons feed + estimation table.
 	mux.HandleFunc("GET /api/retro/agents", h.retroAgents)
 	// decision classifier (phase 9): a session's D2 labels.
-	mux.HandleFunc("GET /api/decisions/labels/{uuid}", h.sessionDecisionLabels)
 	// lessons from surprise (phase 14): the operator's review queue. Accept is the
 	// only path by which a lesson becomes active.
 	mux.HandleFunc("GET /api/lessons", h.listLessons)
