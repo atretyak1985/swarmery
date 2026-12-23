@@ -3074,6 +3074,9 @@ func cmdServe(args []string) error {
 		log.Printf("pool: rebuilt %d reservations from surviving sessions, closed %d stale", runSlots.Count(), closed)
 	}
 	api.AttachPlanRun(planrunSvc)
+	// A phase run outlives its orchestrator: when it stops on a decision an
+	// autopilot may answer and no plan run is there, the daemon starts one.
+	phaserunSvc.Orchestrate = planrunSvc.ResumeForDecision
 
 	// The change-request status poller (landpoll.go): built and announced here,
 	// started below under the shutdown context. SWARMERY_LANDPOLL_INTERVAL=0 is a

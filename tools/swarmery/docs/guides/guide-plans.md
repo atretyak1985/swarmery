@@ -392,6 +392,12 @@ its budget: its open decision says `Autopilot spent its 3 answers on this phase`
 A **Refresh** click on an autopilot plan's phase reads the change request and can
 merge it there and then, when every gate is green.
 
+A phase run outlives the orchestrator that started it. When such a phase stops on
+a decision an autopilot may answer and no orchestrator is running, the daemon
+starts one for that phase, once per decision. It does not when you cancelled the
+plan's last run, or when only you may answer. Steps only you can take, such as a
+production change, are handed over as `[MANUAL]` and the rest of the phase goes on.
+
 Autopilot is the mode the run panel opens on. Starting a single phase asks the
 same question in a small dialog — **autopilot** (the default) or **plain run**.
 On autopilot the daemon starts an orchestration narrowed to that one phase: it
