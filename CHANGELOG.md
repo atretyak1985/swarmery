@@ -44,6 +44,9 @@ Two things ship from this repository on separate clocks:
 - **The router no longer counts a finished phase as a failure** because it left a
   criterion for you. That had pushed almost every phase towards the dearer models.
 - **A review shows what it cost** in `GET /api/reviews`.
+- **The daemon's logs stop growing without end.** When `swarmery.out.log` or
+  `swarmery.err.log` passes 100 MB, its newest 20 MB move to `<name>.1` and the
+  file starts again. The daemon checks at start and every hour.
 - **Phase guard lets a run read.** A Bash command that only reads (`ls`, `cat`,
   `grep`, `sed -n`, `git diff`, joined by pipes) may name a protected path.
   Writes, and commands the guard does not recognise, are still refused
