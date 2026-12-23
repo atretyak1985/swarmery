@@ -21,14 +21,14 @@ Every place is read in one of two scopes:
 | **All projects** | `/`, `/sessions`, `/health`, … | The whole fleet on this machine |
 | **One project** | `/p/<slug>/…` | The same places, narrowed to that project |
 
-The **project switcher** at the top of the sidebar is the scope control: pick a
+The **project tabs** above the page are the scope control: press **+** and pick a
 project to enter its `/p/<slug>/…` pages, or *All projects* to leave. Inside a
 project the address *is* the filter, so there is nothing to keep in sync. Some fleet
 pages (Sessions, for one) also carry a project chip (`● all projects ▾`) in their own
 filter row, to narrow the list without leaving the fleet.
 
-Every project you enter stays open as a **tab** above the page, from the second one
-on. A tab returns you to the page you left in that project; `×` or a middle click
+Every project you enter stays open as a tab. In the macOS app the tabs sit in the
+window's title bar. The name at the top of the sidebar only says where you are. A tab returns you to the page you left in that project; `×` or a middle click
 closes it.
 
 **Plans** and **Knowledge** only make sense inside one project. Under *All projects*

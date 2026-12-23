@@ -14,6 +14,8 @@ pub const DASHBOARD: &[&str] = &[
     "update_app",
     "update_daemon",
     "overlay_titlebar",
+    "own_window_buttons",
+    "window_action",
 ];
 
 /// For the bundled first-run and status screens: granted in

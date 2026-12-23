@@ -1,11 +1,8 @@
-// Project switcher (fusion phase 4; Canvas v3 artboard 2b): the title of the
-// one Sidebar (components/Sidebar.tsx), in both shells, where the wordmark used
-// to be. The trigger reads as a heading — the scope's name: a project, or
-// "All projects" (currentSlug null, the fleet shell) — and a click on it opens
-// a dropdown with a search input + filtered project list + an
-// "All projects →" link back to the fleet view. Selecting a project navigates
-// to /p/{slug} (preserving the current sub-route tab where possible). Distinct
-// from the header ProjectDropdown (that filters fleet scope; this NAVIGATES).
+// The "+" after the project tabs (components/ProjectTabs.tsx), in both shells: opens
+// a menu with a search input, the filtered project list and an "All projects →" link
+// to the project list page. Selecting a project navigates to /p/{slug} (preserving
+// the current sub-route tab where possible), which opens its tab. Distinct from
+// ProjectDropdown (that filters fleet scope; this NAVIGATES).
 
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -15,6 +12,9 @@ import { projectLabel } from '../lib/format';
 import { displaySlug, findProject } from '../lib/projectSlug';
 import { ProjectTile } from '../components/ProjectTile';
 import { isOnboarded, loadOnboardedOnly, saveOnboardedOnly } from '../lib/onboardedFilter';
+
+/** The menu's width, px; keep in step with its `w-[240px]` class. */
+const MENU_WIDTH = 240;
 
 export function ProjectSwitcher({
   projects,
@@ -30,6 +30,7 @@ export function ProjectSwitcher({
   const navigate = useNavigate();
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
   const [query, setQuery] = useState('');
   const [onboardedOnly, setOnboardedOnly] = useState(loadOnboardedOnly);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -38,8 +39,6 @@ export function ProjectSwitcher({
   const menuRef = useRef<HTMLDivElement>(null);
 
   const current = findProject(projects, currentSlug);
-  const label =
-    current !== null ? projectLabel(current.name, current.slug) : (currentSlug ?? t`All projects`);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -95,42 +94,38 @@ export function ProjectSwitcher({
   };
 
   return (
-    <div ref={rootRef} className="relative min-w-0 flex-1">
+    <div ref={rootRef} className="relative flex shrink-0 items-center">
       <button
         ref={buttonRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={t`switch project`}
-        onClick={() => setOpen((v) => !v)}
+        aria-label={t`open a project`}
+        onClick={() => {
+          // Beside many tabs the button nears the window's edge: open leftwards there.
+          const left = buttonRef.current?.getBoundingClientRect().left ?? 0;
+          setAlignRight(left + MENU_WIDTH > window.innerWidth);
+          setOpen((v) => !v);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' && open) {
             e.preventDefault();
             focusOption(1);
           }
         }}
-        className="group flex max-w-full items-center gap-[7px] text-left whitespace-nowrap"
+        data-tip={t`open a project`}
+        className="grid h-[26px] w-[26px] place-items-center rounded-[7px] text-ink-3 transition-colors hover:bg-base-sel hover:text-ink aria-expanded:bg-base-sel aria-expanded:text-ink"
       >
-        {/* The project's tile; All projects is no project and keeps a grey dot. */}
-        {currentSlug === null ? (
-          <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-ink-dim" />
-        ) : (
-          <ProjectTile
-            slug={current?.slug ?? currentSlug}
-            label={label}
-            className="h-[22px] w-[22px] rounded-[5px] text-[13px]"
-          />
-        )}
-        {/* The rail's title: larger than a row, and it starts with a capital
-            whatever case the project's slug is written in. */}
-        <span className="min-w-0 truncate font-mono text-[16px] leading-[normal] font-bold tracking-[-0.02em] text-ink transition-colors group-hover:text-brand group-aria-expanded:text-brand">
-          {label.charAt(0).toUpperCase() + label.slice(1)}
-        </span>
+        <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3 stroke-current" strokeWidth={1.4} strokeLinecap="round">
+          <path d="M6 1.5v9M1.5 6h9" />
+        </svg>
       </button>
       {open && (
         <div
           ref={menuRef}
-          className="absolute top-full left-0 z-30 mt-2 max-h-[70vh] w-full min-w-[220px] overflow-hidden rounded-[11px] border border-line-strong bg-field shadow-[0_16px_34px_rgba(0,0,0,0.5)]"
+          className={`absolute top-full z-30 mt-1 max-h-[70vh] w-[240px] overflow-hidden rounded-[11px] border border-line-strong bg-field shadow-[0_16px_34px_rgba(0,0,0,0.5)] ${
+            alignRight ? 'right-0' : 'left-0'
+          }`}
         >
           <div className="border-b border-line p-2">
             <input

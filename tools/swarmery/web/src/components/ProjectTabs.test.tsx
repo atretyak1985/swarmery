@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
-// Open projects as tabs: shown from two on, each leading back to where its project
-// was left, and closing the one on screen moves to its neighbour.
+// Open projects as tabs, each leading back to where its project was left; closing the
+// one on screen moves to its neighbour, and "+" opens another.
 
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
@@ -40,10 +40,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ProjectTabs', () => {
-  it('stays away until a second project is open', () => {
-    visitProjectTab('-w-shop', '/p/shop');
-    renderTabs('shop');
+  it('offers "+" with nothing open, and adds a tab per project', () => {
+    renderTabs(null);
     expect(names()).toEqual([]);
+    expect(screen.getByRole('button', { name: 'open a project' })).toBeTruthy();
+    act(() => visitProjectTab('-w-shop', '/p/shop'));
     act(() => visitProjectTab('-w-docs', '/p/docs'));
     expect(names()).toEqual(['Shop', 'Docs']);
   });
@@ -66,6 +67,14 @@ describe('ProjectTabs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'close Docs' }));
     expect(names()).toEqual(['Shop', 'Api']);
     expect(where()).toBe('/p/api');
+  });
+
+  it('goes to All projects when the last tab closes', () => {
+    visitProjectTab('-w-shop', '/p/shop');
+    renderTabs('shop');
+    fireEvent.click(screen.getByRole('button', { name: 'close Shop' }));
+    expect(names()).toEqual([]);
+    expect(where()).toBe('/');
   });
 
   it('closes another tab without leaving the page', () => {

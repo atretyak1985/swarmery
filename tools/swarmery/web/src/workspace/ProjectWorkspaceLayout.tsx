@@ -1,6 +1,6 @@
 // Project-workspace layout (fusion phase 4): the frame of project mode. The one
 // Sidebar (components/Sidebar.tsx — Canvas v3) scoped to this project, with
-// the ProjectSwitcher on top; a StatusBar at the bottom, and an <Outlet/> for
+// the project tabs above the page; a StatusBar at the bottom, and an <Outlet/> for
 // the active tab. The ten places come from lib/nav.ts, shared with the fleet
 // shell; pages a place absorbs (Serena / Graphify / Architecture under
 // Knowledge, Board / Playbooks / Planning under Plans, Retro under Health) stay
@@ -164,13 +164,12 @@ function WorkspaceInner(): JSX.Element {
       >
         <Sidebar
           slug={slug}
-          subPath={subPath}
           needsYouCount={needsYouCount}
           sessionsNeedCount={sessionsNeedCount}
           liveSessions={liveSessions}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <ProjectTabs currentSlug={slug} />
+          <ProjectTabs currentSlug={slug} subPath={subPath} />
           {/* `hidden` (display:none) under a maximized dock: the Outlet stays
               mounted, so every page keeps its state. */}
           <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" hidden={pageCovered}>

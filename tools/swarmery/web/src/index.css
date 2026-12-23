@@ -634,11 +634,39 @@
   display: block;
   position: fixed;
   inset: 0 0 auto;
-  z-index: 30; /* over the shell, under modals and drawers */
+  z-index: 29; /* over the shell, under the project tabs, modals and drawers */
   height: var(--titlebar-h);
 }
 :root.desktop-titlebar :is(.app-shell, .titlebar-inset) {
   padding-top: var(--titlebar-h);
+}
+/* The project tabs sit in the title bar, right of the window buttons. The space
+ * between and after them belongs to the strip below, which moves the window. */
+:root.desktop-titlebar .project-tabs {
+  position: fixed;
+  top: 0;
+  left: 88px;
+  right: 64px;
+  z-index: 30;
+  height: var(--titlebar-h);
+  margin: 0;
+  padding: 3px 0;
+  pointer-events: none;
+}
+:root.desktop-titlebar .project-tabs > * {
+  pointer-events: auto;
+}
+/* The page's own window buttons, over everything: a modal must not take away the
+ * way to close the window. Placed where the system draws its own. */
+.window-buttons {
+  position: fixed;
+  top: 0;
+  left: 16px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
 }
 /* The workspace shell draws its banners above .app-shell: with one on screen,
  * the banner block keeps the room instead. */

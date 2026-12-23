@@ -805,7 +805,7 @@ msgid "all projects"
 msgstr "усі проєкти"
 
 #: src/components/ScopeChip.tsx
-#: src/workspace/ProjectSwitcher.tsx
+#: src/components/Sidebar.tsx
 msgid "All projects"
 msgstr "Усі проєкти"
 
@@ -1362,6 +1362,10 @@ msgstr "закрити картку без змін — вже виправле�
 #: src/components/usage/UsageModal.tsx
 msgid "Close usage"
 msgstr "Закрити використання"
+
+#: src/components/WindowButtons.tsx
+msgid "close window"
+msgstr "закрити вікно"
 
 #: src/workspace/task/TaskActions.tsx
 msgid "close with no change needed"
@@ -2883,6 +2887,10 @@ msgstr "Перенести конфіг рутин на v2"
 msgid "minimize terminal"
 msgstr "згорнути термінал"
 
+#: src/components/WindowButtons.tsx
+msgid "minimize window"
+msgstr "згорнути вікно"
+
 #: src/components/PhaseWorktreeStaleModal.tsx
 msgid "missing commit <0>{missing}</0>"
 msgstr "бракує коміту <0>{missing}</0>"
@@ -3311,6 +3319,10 @@ msgstr "відкрити {ref} на GitHub"
 #: src/components/VcsSignInDialog.tsx
 msgid "Open {verificationUri}"
 msgstr "Відкрити {verificationUri}"
+
+#: src/workspace/ProjectSwitcher.tsx
+msgid "open a project"
+msgstr "відкрити проєкт"
 
 #: src/workspace/TaskCard.tsx
 msgid "open a terminal in this card's worktree"
@@ -4829,10 +4841,6 @@ msgstr "головна swarmery"
 msgid "SWARMERY_QUALITY_GATES is off on this daemon: every phase runs at level off, whatever its project or doc says. Turn it back on in Settings → This machine."
 msgstr "SWARMERY_QUALITY_GATES вимкнено на цьому демоні: кожна фаза працює на рівні off, хоч би що казали її проєкт чи документ. Увімкніть знову в Налаштування → Ця машина."
 
-#: src/workspace/ProjectSwitcher.tsx
-msgid "switch project"
-msgstr "перемкнути проєкт"
-
 #: src/components/LanguageToggle.tsx
 msgid "switch the interface to English"
 msgstr "перемкнути інтерфейс на англійську"
@@ -5333,6 +5341,10 @@ msgstr "перемикання чекбокса не вдалося: {status}"
 #: src/api.ts
 msgid "toggle failed: {status}"
 msgstr "перемикання не вдалося: {status}"
+
+#: src/components/WindowButtons.tsx
+msgid "toggle full screen"
+msgstr "повноекранний режим"
 
 #: src/api.ts
 msgid "toggle rule failed: {status}"

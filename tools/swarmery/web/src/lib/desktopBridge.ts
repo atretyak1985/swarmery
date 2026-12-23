@@ -173,6 +173,26 @@ export async function desktopOverlayTitlebar(): Promise<void> {
   }
 }
 
+/** Ask the shell to hide the system's window buttons while the page draws its own
+ * (macOS), or to bring them back. False in a browser, on Windows and in an app
+ * too old to know: the system's buttons stay. */
+export async function desktopOwnWindowButtons(own: boolean): Promise<boolean> {
+  const g = shell();
+  if (g === null) return false;
+  try {
+    return (await g.core.invoke('own_window_buttons', { own })) === true;
+  } catch {
+    return false;
+  }
+}
+
+export type WindowAction = 'close' | 'minimize' | 'fullscreen';
+
+/** A click on one of the page's own window buttons. */
+export function desktopWindowAction(action: WindowAction): void {
+  send('window_action', { action });
+}
+
 /** Follow the shell's `navigate` events (a tray or notification click).
  * Returns the unsubscribe function; a no-op in a browser. */
 export function onDesktopNavigate(go: (route: string) => void): () => void {

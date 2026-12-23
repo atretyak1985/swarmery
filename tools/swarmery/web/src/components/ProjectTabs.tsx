@@ -1,7 +1,8 @@
 // The open projects as tabs above the page, in both shells (lib/projectTabs.ts). A
 // click returns to where the project was left; × or a middle click closes the tab.
-// One tab says nothing the sidebar's title does not, so the strip starts at two.
-// Desktop only: below `desk` there is no room for it.
+// The "+" after them opens another project.
+// Desktop only: below `desk` there is no room for it. In the macOS app the strip
+// moves up into the window's title bar, beside the window buttons (index.css).
 
 import { useLingui } from '@lingui/react/macro';
 import { Link, useNavigate } from 'react-router-dom';
@@ -9,14 +10,18 @@ import { projectLabel } from '../lib/format';
 import { findProject } from '../lib/projectSlug';
 import { closeProjectTab, useProjectTabs } from '../lib/projectTabs';
 import { useScope } from '../lib/scope';
+import { ProjectSwitcher } from '../workspace/ProjectSwitcher';
 import { ProjectTile } from './ProjectTile';
 
 export function ProjectTabs({
   currentSlug,
+  subPath = '',
 }: {
   /** The URL slug of the project on screen, or null in the fleet shell. */
   currentSlug: string | null;
-}): JSX.Element | null {
+  /** The page inside the project ("/plans"), kept when "+" opens another one. */
+  subPath?: string;
+}): JSX.Element {
   const { t } = useLingui();
   const navigate = useNavigate();
   const { projects } = useScope();
@@ -26,19 +31,19 @@ export function ProjectTabs({
     const project = projects.find((p) => p.slug === tab.slug);
     return project === undefined ? [] : [{ ...tab, label: projectLabel(project.name, project.slug) }];
   });
-  if (open.length < 2) return null;
 
   const close = (slug: string): void => {
     const index = open.findIndex((tab) => tab.slug === slug);
     const neighbour = open[index + 1] ?? open[index - 1];
     closeProjectTab(slug);
-    if (slug === current?.slug && neighbour !== undefined) navigate(neighbour.path);
+    if (slug === current?.slug) navigate(neighbour?.path ?? '/');
   };
 
   return (
+    <div className="project-tabs mb-2 hidden h-8 shrink-0 items-stretch gap-1 desk:flex">
     <nav
       aria-label={t`open projects`}
-      className="mb-2 hidden h-8 shrink-0 items-stretch gap-1 overflow-x-auto [scrollbar-width:none] desk:flex"
+      className="flex min-w-0 items-stretch gap-1 overflow-x-auto [scrollbar-width:none]"
     >
       {open.map((tab) => {
         const active = tab.slug === current?.slug;
@@ -46,7 +51,7 @@ export function ProjectTabs({
         return (
           <div
             key={tab.slug}
-            className={`group relative flex max-w-[260px] min-w-[110px] flex-1 rounded-[8px] transition-colors ${
+            className={`group relative flex w-[200px] min-w-[110px] shrink rounded-[8px] transition-colors ${
               active ? 'bg-bg text-ink' : 'text-ink-3 hover:bg-base-sel/50 hover:text-ink'
             }`}
           >
@@ -78,5 +83,8 @@ export function ProjectTabs({
         );
       })}
     </nav>
+    {/* Outside the scroller, which would clip its menu. */}
+    <ProjectSwitcher projects={projects} currentSlug={currentSlug} subPath={subPath} />
+    </div>
   );
 }

@@ -49,7 +49,7 @@ for all of them.
 | **Advisor** | The **recommendations** — the advisor's output (§4–5) |
 | **Cost & tokens** | Cost, tokens, runs and cache over time |
 
-Range presets (7/14/30/90 d) and the project scope (the sidebar's project switcher)
+Range presets (7/14/30/90 d) and the project scope (the project tabs)
 apply to everything. Open recommendations also land in **Needs you**,
 under *Can wait*: nothing there blocks a session, so they do not count towards the
 sidebar badge.
