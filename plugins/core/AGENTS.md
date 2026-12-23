@@ -38,7 +38,7 @@ reach for".
 |---|---|---|
 | planner | `planner` skill | `context: fork` — self-contained planning task |
 | architect | `architect` skill | `context: fork` — self-contained design task |
-| system-improver | `system-improver` skill | `context: fork` — self-contained diagnosis task |
+| system-improver | removed in 4.4 | its input was a digest only the control plane built, and the control plane no longer builds it |
 | debugger | `debugger` skill | inline — loaded by whoever is already editing the code |
 | ui-developer | `ui-developer` skill | inline — loaded by whoever is already building the UI |
 | test-runner | folded into the `testing` skill | inline — the skill's run/report contract |

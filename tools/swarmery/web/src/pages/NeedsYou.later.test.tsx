@@ -3,7 +3,7 @@
 // Needs you's lower section: what waits on the operator without blocking a
 // session. The claims:
 //
-//   1. Advisor findings, agent changes, alerts, plan reviews and lesson
+//   1. Advisor findings, alerts, plan reviews and lesson
 //      retirements sit under "Can wait", strictly after the blocking groups, each
 //      with its own decision; a paused account leads the section (SC-4).
 //   2. j/k run on from the blocking rows into the lower ones; `e` only focuses a
@@ -35,9 +35,7 @@ vi.mock('../api', async (importOriginal) => ({
   resolveApproval: vi.fn(async () => ({})),
   fetchRecommendations: vi.fn(),
   fetchProjectRecommendations: vi.fn(),
-  fetchProposals: vi.fn(),
   patchRecommendation: vi.fn(async () => ({})),
-  patchProposal: vi.fn(async () => undefined),
 }));
 
 vi.mock('../api/alerts', async (importOriginal) => ({
@@ -114,17 +112,6 @@ const REC = {
   title: 'implementation-agent fails 3× the fleet',
   detail: 'Most failures are one thing.',
   created_at: iso(-86400),
-};
-
-const PROPOSAL = {
-  id: 7,
-  agent: 'implementation-agent',
-  agent_path: 'agents/implementation-agent.md',
-  target_path: '',
-  target_kind: 'agent',
-  diff: '+ tool hygiene',
-  rationale: 'writes outside its worktree',
-  created_at: iso(-2 * 86400),
 };
 
 const RETIRE = {
@@ -243,7 +230,6 @@ beforeEach(() => {
   serve([]);
   vi.mocked(api.fetchApprovals).mockResolvedValue([request(11, 4, 'npm run lint'), request(12, 5, 'npm run build')]);
   recommendations([]);
-  vi.mocked(api.fetchProposals).mockResolvedValue({ proposals: [] } as never);
   vi.mocked(lessons.fetchRetirements).mockResolvedValue([]);
   vi.mocked(alerts.fetchAlerts).mockResolvedValue([]);
   vi.mocked(reviews.fetchUnackedPlanReviews).mockResolvedValue([]);
@@ -291,11 +277,11 @@ describe('NeedsYou: can wait', () => {
 
   it('puts a paused account first in the section, and probe & resume resumes it [SC-4]', async () => {
     recommendations([REC]);
-    vi.mocked(api.fetchProposals).mockResolvedValue({ proposals: [PROPOSAL] } as never);
+    vi.mocked(lessons.fetchRetirements).mockResolvedValue([RETIRE] as never);
     vi.mocked(alerts.fetchAlerts).mockResolvedValue([BREAKER] as never);
     renderPage();
     await waitFor(() => expect(laterRows()).toHaveLength(3));
-    expect(laterRows().map((r) => r.dataset.kind)).toEqual(['alert', 'advisor', 'proposal']);
+    expect(laterRows().map((r) => r.dataset.kind)).toEqual(['alert', 'advisor', 'retire']);
     expect(laterRows()[0]?.textContent).toContain('Account work is paused');
     await waitFor(() => expect(detail().dataset.kind).toBe('alert'));
     fireEvent.click(within(detail()).getByRole('button', { name: /probe & resume/ }));
@@ -350,29 +336,12 @@ describe('NeedsYou: can wait', () => {
     await waitFor(() => expect(lessons.keepLesson).toHaveBeenCalledWith(8));
   });
 
-  it('approves or rejects an agent change [SC-4]', async () => {
-    vi.mocked(api.fetchProposals).mockResolvedValue({ proposals: [PROPOSAL] } as never);
-    renderPage();
-    await screen.findAllByTestId('needs-you-later-row');
-    await waitFor(() => expect(detail().dataset.kind).toBe('proposal'));
-    expect(detail().textContent).toContain('A change to implementation-agent, drafted from its evidence');
-    fireEvent.click(within(detail()).getByRole('button', { name: /^approve/ }));
-    await waitFor(() => expect(api.patchProposal).toHaveBeenCalledWith(7, 'approved'));
-    cleanup();
-
-    renderPage();
-    await screen.findAllByTestId('needs-you-later-row');
-    await waitFor(() => expect(detail().dataset.kind).toBe('proposal'));
-    fireEvent.click(within(detail()).getByRole('button', { name: /^reject/ }));
-    await waitFor(() => expect(api.patchProposal).toHaveBeenCalledWith(7, 'rejected'));
-  });
-
   it('marks a fleet-wide kind as such under a project scope [SC-4]', async () => {
-    vi.mocked(api.fetchProposals).mockResolvedValue({ proposals: [PROPOSAL] } as never);
+    vi.mocked(lessons.fetchRetirements).mockResolvedValue([RETIRE] as never);
     renderPage('/p/shop/needs-you');
     const [row] = await screen.findAllByTestId('needs-you-later-row');
     expect(row?.textContent).toContain('fleet-wide');
-    await waitFor(() => expect(detail().dataset.kind).toBe('proposal'));
+    await waitFor(() => expect(detail().dataset.kind).toBe('retire'));
     expect(within(detail()).getByText('· fleet-wide')).toBeTruthy();
   });
 
@@ -460,10 +429,9 @@ describe('NeedsYou: what the Inbox page checked', () => {
 
   it('gives every kind that can wait exactly one primary [SC-7]', async () => {
     recommendations([REC]);
-    vi.mocked(api.fetchProposals).mockResolvedValue({ proposals: [PROPOSAL] } as never);
     vi.mocked(lessons.fetchRetirements).mockResolvedValue([RETIRE] as never);
     renderPage();
-    await waitFor(() => expect(laterRows()).toHaveLength(3));
+    await waitFor(() => expect(laterRows()).toHaveLength(2));
     for (const row of laterRows()) {
       fireEvent.click(within(row).getByRole('button'));
       await waitFor(() => expect(detail().dataset.kind).toBe(row.dataset.kind));
@@ -485,10 +453,10 @@ describe('NeedsYou: what the Inbox page checked', () => {
   it('shows a failed source as a row, not a blank section [SC-7]', async () => {
     recommendations([REC]);
     vi.mocked(lessons.fetchRetirements).mockResolvedValue([RETIRE] as never);
-    vi.mocked(api.fetchProposals).mockRejectedValue(new Error('boom'));
+    vi.mocked(alerts.fetchAlerts).mockRejectedValue(new Error('boom'));
     renderPage();
     await waitFor(() => expect(laterRows()).toHaveLength(2));
-    expect(screen.getByRole('alert').textContent).toContain("couldn't load agent changes");
+    expect(screen.getByRole('alert').textContent).toContain("couldn't load alerts");
   });
 
   it('opens the lower row a Today feed row names with ?item= (D-7) [SC-7]', async () => {

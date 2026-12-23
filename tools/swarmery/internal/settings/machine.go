@@ -81,8 +81,6 @@ var machine = []Spec{
 	{Env: "SWARMERY_HANDOFF_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "low", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to handoff brief runs; off omits the flag."},
 	// read once at startup: cmd/swarmery/main.go:2298 (model handed to handoff.ClaudeRunner once, after the store opens)
 	{Env: "SWARMERY_HANDOFF_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-haiku-5-5", Reload: ReloadRestart, Editable: true, Description: "Model pinned for handoff brief generation."},
-	// read per spawn: internal/improve/runner.go:90 (claudeflags.EffortArgsWith(r.Effort, effortEnv, DefaultEffort) on every improve run)
-	{Env: "SWARMERY_IMPROVE_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "high", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed as --effort to the retro improvement loop's agent-rewriter runs; off omits the flag."},
 	// read once at startup: cmd/swarmery/main.go:2355 (envInboxTTL at main.go:3404 decides whether the hourly sweeper starts, after the store opens)
 	{Env: "SWARMERY_INBOX_TTL", Kind: KindDaemon, Group: GroupRetention, Type: TypeDuration, Default: "336h", Reload: ReloadRestart, Editable: true, Description: "How long a captured card may sit untouched in Triage before the sweeper archives it; 0 disables the sweeper."},
 	// read per stop request: internal/api/prockill.go:25 (killEscalationDelay called at internal/api/procstop.go:65 and prockill.go:332 on every kill)
@@ -202,22 +200,8 @@ var machine = []Spec{
 	{Env: "SWARMERY_PRICING", Kind: KindDaemon, Group: GroupResources, Type: TypeString, Default: "", Reload: ReloadRestart, Description: "Path to a JSON pricing table that replaces the embedded config/pricing.json; unset uses the embedded table."},
 	// read per call: internal/channelprobe/channelprobe.go:100 (Path called per channel-probe tick, internal/accountdoctor/probe.go:159)
 	{Env: "SWARMERY_PROBES_DIR", Kind: KindDaemon, Group: GroupPaths, Type: TypeString, Default: "~/.swarmery/probes", Reload: ReloadLive, Description: "Directory holding the CLI channel-probe verdict files."},
-	// read per bench task: internal/probe/bench.go:408 (envOr in the bench task spawn)
-	{Env: "SWARMERY_PROBE_BENCH_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "medium", Reload: ReloadLive, Editable: true, Description: "Reasoning effort passed to the frozen-bench probe's run.sh for each bench task."},
-	// read per probe job: internal/probe/bench.go:56 (BenchMaxUSD called from CapUSD at internal/probe/probe.go:200)
-	{Env: "SWARMERY_PROBE_BENCH_MAX_USD", Kind: KindDaemon, Group: GroupVerification, Type: TypeFloat, Default: "5", Reload: ReloadLive, Editable: true, Description: "Cost cap in USD for one frozen-bench probe job."},
-	// read per bench task: internal/probe/bench.go:408 (envOr in the bench task spawn)
-	{Env: "SWARMERY_PROBE_BENCH_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-opus-5-5", Reload: ReloadLive, Editable: true, Description: "Model passed to the frozen-bench probe's run.sh for each bench task."},
 	// read per spawn: internal/api/project_config_probe.go:200 (EffortArgs in runProbe)
 	{Env: "SWARMERY_PROBE_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "low", Reload: ReloadLive, Editable: true, Description: "Reasoning effort for the project-config probe session that suggests values for a pack's config fields."},
-	// read per spawn: internal/probe/judge.go:73 (EffortArgs in ClaudeJudge.Judge)
-	{Env: "SWARMERY_PROBE_JUDGE_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "low", Reload: ReloadLive, Editable: true, Description: "Reasoning effort for the proposal probe's blind comparison judge."},
-	// read per spawn: internal/probe/judge.go:33 (JudgeModel called in ClaudeJudge.Judge at judge.go:70)
-	{Env: "SWARMERY_PROBE_JUDGE_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-sonnet-5", Reload: ReloadLive, Editable: true, Description: "Model for the proposal probe's blind comparison judge."},
-	// read per probe job: internal/probe/probe.go:77 (MaxUSD called from Service.maxUSD at probe.go:191)
-	{Env: "SWARMERY_PROBE_MAX_USD", Kind: KindDaemon, Group: GroupVerification, Type: TypeFloat, Default: "2", Reload: ReloadLive, Editable: true, Description: "Cost cap in USD for one promptfoo proposal-probe job."},
-	// read per probe run: internal/probe/suite.go:182 (promptfooArgv)
-	{Env: "SWARMERY_PROBE_PROMPTFOO_BIN", Kind: KindDaemon, Group: GroupPaths, Type: TypeString, Default: "", Reload: ReloadLive, Description: "Path to a promptfoo executable for proposal probes; unset runs npx at the version evals/package.json pins."},
 	// read per probe run: internal/accountdoctor/probe.go:176 (runProbe, called by the daemon's channel-probe ticker at cmd/swarmery/main.go:2385 and by `swarmery account doctor --probe`)
 	{Env: "SWARMERY_PROBE_SCRIPT", Kind: KindDaemon, Group: GroupPaths, Type: TypeString, Default: "", Reload: ReloadLive, Description: "Path to a channel-probe harness script on disk used instead of the copy embedded in the binary."},
 	// flag default in cmdServe: cmd/swarmery/main.go:1882 — env-only: read before the store opens
@@ -248,8 +232,6 @@ var machine = []Spec{
 	{Env: "SWARMERY_RESUME_PERMISSION_MODE", Kind: KindDaemon, Group: GroupPermissions, Type: TypeEnum, Enum: []string{"acceptEdits", "auto", "bypassPermissions", "dontAsk", "manual", "plan"}, Default: "", Reload: ReloadLive, Editable: true, Description: "Permission mode for resume spawns, consulted after the original spawn site's knob; unset uses that site's default (no flag for a session swarmery did not spawn)."},
 	// read at startup: cmd/swarmery/main.go:2768 (prune.RetentionDays, internal/prune/schedule.go:61)
 	{Env: "SWARMERY_RETENTION_DAYS", Kind: KindDaemon, Group: GroupRetention, Type: TypeInt, Default: "60", Reload: ReloadRestart, Editable: true, Description: "Daily telemetry prune window in days; 0 disables scheduled pruning and 1..13 are raised to 14."},
-	// read per spawn: internal/retroanalysis/runner.go:89 (EffortArgsWith in ClaudeRunner)
-	{Env: "SWARMERY_RETROANALYSIS_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "high", Reload: ReloadLive, Editable: true, Description: "Reasoning effort for retro-analysis runs."},
 	// read per spawn: internal/verify/runner.go:227 (spec.PermissionEnv set to ReviewPermEnv at internal/phaserun/review.go:705 and plan_review.go:490)
 	{Env: "SWARMERY_REVIEW_PERMISSION_MODE", Kind: KindDaemon, Group: GroupPermissions, Type: TypeEnum, Enum: []string{"acceptEdits", "auto", "bypassPermissions", "dontAsk", "manual", "plan"}, Default: "dontAsk", Reload: ReloadLive, Editable: true, Description: "Permission mode for the phase and plan reviewer sessions; \"off\" omits the flag."},
 	// read once at wiring: cmd/swarmery/main.go:2895 (review runner Timeout)

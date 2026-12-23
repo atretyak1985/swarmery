@@ -16,8 +16,8 @@ type Runner interface {
 	Run(ctx context.Context, prompt string) (string, error)
 }
 
-// claudeTimeout bounds one extraction run. Shorter than internal/improve's 10
-// minutes because this one is INTERACTIVE: an operator is holding a button and
+// claudeTimeout bounds one extraction run. It is short
+// because this one is INTERACTIVE: an operator is holding a button and
 // the HTTP response carries the count (see Service.ExtractTasks). A pass that
 // has not classified a ≤16KB digest in five minutes is stuck, not slow.
 const claudeTimeout = 5 * time.Minute
@@ -25,7 +25,7 @@ const claudeTimeout = 5 * time.Minute
 // DefaultModel pins headless runs that carry no explicit override: without
 // --model the CLI inherits the account default (Fable-5 here — 2× the Opus
 // price). Full ID, not an alias — aliases re-resolve over time. Same pin as
-// internal/improve, internal/provision, internal/planning and internal/verify.
+// internal/provision, internal/planning and internal/verify.
 const DefaultModel = "claude-opus-5-5"
 
 // DefaultEffort pins reasoning depth for this headless run: without --effort
@@ -42,7 +42,7 @@ const effortEnv = "SWARMERY_EXTRACT_EFFORT"
 
 // ClaudeRunner runs `claude -p --output-format text` with the prompt on stdin.
 // Binary resolution is a plain PATH lookup — the same pattern as
-// internal/improve's twin (the daemon's launchd/service PATH must contain the
+// internal/trajjudge's twin (the daemon's launchd/service PATH must contain the
 // claude binary).
 type ClaudeRunner struct {
 	// Timeout overrides claudeTimeout when > 0 (tests shrink it).

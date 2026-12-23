@@ -483,10 +483,6 @@ msgstr "Advisor noticed: {title}"
 msgid "agent"
 msgstr "agent"
 
-#: src/pages/today/feedModel.ts
-msgid "Agent change proposed: {title}"
-msgstr "Agent change proposed: {title}"
-
 #: src/pages/detail/DetailRail.tsx
 #: src/pages/detail/SummaryChips.tsx
 #: src/pages/ProjectDetail.tsx

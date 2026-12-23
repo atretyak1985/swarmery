@@ -23,7 +23,7 @@ import (
 //     to one $ figure, plus a NULL-agent "main" turn that must NOT surface.
 //   - a judged session (outcome) so successRate is non-null.
 //   - a board task + delegation ledger rows naming the agent (Tasks tab).
-//   - a recommendation (target_kind=agent), a change proposal, and a lesson
+//   - a recommendation (target_kind=agent), and a lesson
 //     attributable via the ledger (Insights tab).
 //
 // Numbers are chosen so the roster row can be asserted against the Retro
@@ -97,14 +97,12 @@ func agentHubServer(t *testing.T) (*httptest.Server, *sql.DB) {
 	exec(`INSERT INTO agent_versions (id, agent_id, content_hash, content, created_at) VALUES
 		(1, 1, 'h1', '---\nname: tech-lead\n---\nbody', ?)`, today)
 
-	// Insights: a recommendation (agent target), a proposal, and a lesson via
+	// Insights: a recommendation (agent target) and a lesson via
 	// the ledger. dedup_key + updated_at are required.
 	exec(`INSERT INTO recommendations (id, rule, target_kind, target, title, detail, evidence, status, dedup_key, created_at, updated_at) VALUES
 		(1, 'R2', 'agent', 'tech-lead', 'High failed-run share', 'detail', '{"session_ids":["u1"]}', 'proposed', 'R2:tech-lead', ?, ?),
 		(2, 'R1', 'tool',  'Bash',      'Add auto-approve',      'detail', '{}',                     'proposed', 'R1:Bash',      ?, ?)`,
 		today, today, today, today)
-	exec(`INSERT INTO agent_change_proposals (id, agent, agent_path, base_sha256, diff, rationale, status, created_at) VALUES
-		(1, 'tech-lead', '/plugins/core/agents/tech-lead.md', 'sha', '@@ diff @@', 'why', 'proposed', ?)`, today)
 	exec(`INSERT INTO task_retros (id, task_id, ingested_at) VALUES (1, 1, ?)`, today)
 	exec(`INSERT INTO retro_lessons (id, retro_id, seq, title, body, action) VALUES
 		(1, 1, 1, 'Read before edit', 'body', 'always Read first')`)
@@ -418,9 +416,6 @@ func TestAgentHubProfile(t *testing.T) {
 		}
 		if len(out.Insights.Recommendations) == 1 && out.Insights.Recommendations[0].Rule != "R2" {
 			t.Errorf("recommendation rule = %q, want R2", out.Insights.Recommendations[0].Rule)
-		}
-		if len(out.Insights.Proposals) != 1 {
-			t.Errorf("proposals = %d, want 1", len(out.Insights.Proposals))
 		}
 		if len(out.Insights.Lessons) != 1 {
 			t.Errorf("lessons = %d, want 1 (via the ledger)", len(out.Insights.Lessons))

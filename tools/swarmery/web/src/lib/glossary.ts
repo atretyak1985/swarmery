@@ -302,19 +302,10 @@ const RAW = {
         title: 'Decide on the recommendations',
         body: 'Accepting one snapshots the metric it fired on as a baseline. Adoption is then detected automatically for some targets, and verification compares the metric against that baseline a week later.',
       },
-      {
-        title: 'Improve one agent, or the whole system',
-        body: 'A scorecard’s Improve button rewrites exactly one agent definition file as a reviewable diff. The page-level Improve reads the whole report and writes an analysis of the system — agents, skills, commands, hooks, processes.',
-      },
-      {
-        title: 'Turn an accepted analysis into a plan',
-        body: 'Nothing is written to a repository until you accept an analysis. Accepting hands it to Planning Mode as the idea for a normal planning interview, and the plan lands in the private workspace.',
-      },
     ],
     facts: [
       { label: 'default window', value: '14 local days, ending today' },
       { label: 'source', value: 'sessions, turns, events, tasks — already-ingested SQLite' },
-      { label: 'one call', value: 'GET /api/retro/report — all sections + a citable digest' },
     ],
     doc: { slug: 'concepts', anchor: 'retro-page' },
   },
@@ -347,7 +338,7 @@ const RAW = {
     actions: [
       'Compare the error rate to the previous window before reacting to a single bad day.',
       'Harness and infrastructure noise is excluded, so what is left is arguably fixable in the prompt.',
-      'Use Improve on a card only after the same weakness shows up twice.',
+      'Change an agent’s prompt only after the same weakness shows up twice.',
     ],
     facts: [
       { label: 'error rate', value: 'distinct runs with ≥1 behavior-fixable error ÷ runs' },
@@ -383,7 +374,6 @@ const RAW = {
     actions: [
       'Press it after new sessions land — recommendations only change when the data does.',
       'It cannot cost you anything, so there is no reason to ration it.',
-      'For the model-written analysis of the whole report, use the page-level Improve instead.',
     ],
     facts: [
       { label: 'runs', value: 'advisor rules R1–R9 + trajeval — both local' },
@@ -394,60 +384,6 @@ const RAW = {
       { label: 'scope', value: 'always fleet-wide — cross-project rates would be wrong if narrowed' },
     ],
     doc: { slug: 'concepts', anchor: 'analyze-now' },
-  },
-
-  'retro-improve': {
-    term: 'Improve the system',
-    short:
-      'Reads the whole window, has an agent write what hurts and what to change, every claim citing its evidence. It writes nothing anywhere until you accept it.',
-    tone: 'action',
-    actions: [
-      'Read the citations, not the prose — a claim you cannot trace is one the contract should have rejected.',
-      'Accept only what you would defend; dismissing costs nothing but a re-run.',
-      'Accepting hands the change section to Planning Mode as the seed of a normal interview.',
-    ],
-    facts: [
-      { label: 'unlike Analyze now', value: 'this one does call a model, and it costs tokens' },
-      { label: 'unlike per-agent Improve', value: 'covers agents, skills, commands, hooks, processes' },
-      { label: 'rejected when', value: 'the analysis cites nothing, or cites an id the report never had' },
-      { label: 'one at a time', value: 'a second start returns "already running", not a second run' },
-    ],
-    doc: { slug: 'concepts', anchor: 'improve-the-system' },
-  },
-
-  'retro-agent-improve': {
-    term: 'Agent improve',
-    short:
-      'Generates a minimal unified diff to EXACTLY ONE agent definition file, from that agent’s own evidence. It changes nothing else — not skills, not commands, not hooks.',
-    tone: 'action',
-    actions: [
-      'Preview the evidence bundle first; the button opens on it, not on the diff.',
-      'Only one open proposal exists per agent at a time — decide the current one first.',
-      'Review the diff yourself: approving it is what applies the change.',
-    ],
-    facts: [
-      { label: 'target', value: 'one plugins/<pack>/agents/<name>.md, resolved at origin/main' },
-      { label: 'budget', value: 'the prompt demands a minimal change, ≤120 changed lines' },
-      { label: 'lifecycle', value: 'proposed → approved → applied | rejected; failed is retriable' },
-    ],
-    doc: { slug: 'concepts', anchor: 'agent-improve' },
-  },
-
-  'retro-proposals': {
-    term: 'Agent proposals',
-    short:
-      'The diffs Improve has generated but you have not decided on yet. Each is pinned to the file content it was written against, so a stale diff fails to apply rather than clobbering newer edits.',
-    tone: 'action',
-    actions: [
-      'Read the diff and the per-hunk rationale before approving.',
-      'Approving applies it against the marketplace clone, not your working tree.',
-      'A failed proposal keeps its error and can be retried without regenerating from scratch.',
-    ],
-    facts: [
-      { label: 'pinned to', value: 'sha256 of the agent file at generation time' },
-      { label: 'invariant', value: 'one open proposal per agent' },
-    ],
-    doc: { slug: 'concepts', anchor: 'agent-proposals' },
   },
 
   'retro-judgments': {

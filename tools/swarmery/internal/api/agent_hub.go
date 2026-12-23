@@ -1,8 +1,8 @@
 package api
 
 // Agent Hub (fusion phase 17): agent-centric aggregation over data that ALREADY
-// exists across System (registry + versions), Retro (scorecards + lessons +
-// proposals), Analytics (per-agent cost) and Sessions (runs). Two READ-ONLY
+// exists across System (registry + versions), Retro (scorecards +
+// lessons), Analytics (per-agent cost) and Sessions (runs). Two READ-ONLY
 // endpoints, no new tables, no new write paths:
 //
 //   - GET /api/agents/hub          — roster: every registered agent (global +
@@ -13,8 +13,8 @@ package api
 //   - GET /api/agents/{id}/hub     — profile bundle for one registry agent:
 //       overview rollups + recent activity (events) + runs (subagent_start folded
 //       by name) + tasks (board tasks the agent's sessions touched + delegation
-//       ledger rows) + insights (advisor recommendations + change proposals +
-//       lessons attributable to the agent).
+//       ledger rows) + insights (advisor recommendations + lessons attributable to
+//       the agent).
 //
 // Definition/version editing is NOT here — the Hub UI reuses the existing System
 // write surface (/api/system/agents/{id} + versions/diff/rollback). This file
@@ -23,8 +23,7 @@ package api
 // Bridge note: the registry keys agents by row id, but every rollup folds by
 // normAgentType(name) (plugin-qualified "core:x" and bare "x" share a key). So
 // each roster/profile handler resolves the registry row, normalises its name,
-// and looks the rollup maps up by that key — exactly how retroAgents gates its
-// Improvable flag via RegistryAgentSet.
+// and looks the rollup maps up by that key.
 
 import (
 	"database/sql"
@@ -68,9 +67,6 @@ type agentRosterRow struct {
 	// EnabledInProject is false for a plugin agent whose pack the scoped project
 	// does not enable; local agents and the unscoped fleet view are always true.
 	EnabledInProject bool `json:"enabledInProject"`
-	// Improvable mirrors the retro scorecard flag: the agent resolves to a live
-	// registry row the rewriter can act on (built-ins are false).
-	Improvable bool `json:"improvable"`
 	// 30-day rollups, folded by normalised name (shared retroAgentWindow grain).
 	Runs30d int64 `json:"runs30d"`
 	// SuccessRate is success/(success+fail) over judged sessions; null when the
@@ -141,11 +137,10 @@ type agentTaskRow struct {
 	StartedAt  *string `json:"startedAt"`
 }
 
-// agentInsightsDTO is the Insights tab: the retro/improve rows filtered to the
+// agentInsightsDTO is the Insights tab: the retro rows filtered to the
 // agent, using the SAME shapes the Retro page renders.
 type agentInsightsDTO struct {
 	Recommendations []recommendationDTO `json:"recommendations"`
-	Proposals       []proposalDTO       `json:"proposals"`
 	Lessons         []retroLessonDTO    `json:"lessons"`
 }
 
@@ -295,17 +290,6 @@ func (h *Handler) agentsHub(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// One registry-set lookup for the Improvable flag (nil Improve service ⇒ all
-	// false), same as retroAgents.
-	var registrySet map[string]struct{}
-	if h.Improve != nil {
-		registrySet, err = h.Improve.RegistryAgentSet()
-		if err != nil {
-			writeErr(w, err)
-			return
-		}
-	}
-
 	rows, err := h.DB.Query(`
 		SELECT t.id, t.name, t.scope, p.slug, t.origin, t.plugin_name, t.model,
 		       t.file_path, t.description
@@ -327,7 +311,7 @@ func (h *Handler) agentsHub(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, err)
 			return
 		}
-		out.Agents = append(out.Agents, rosterRowFrom(a, rollups, registrySet, esc))
+		out.Agents = append(out.Agents, rosterRowFrom(a, rollups, esc))
 	}
 	if err := rows.Err(); err != nil {
 		writeErr(w, err)
@@ -345,7 +329,7 @@ func (h *Handler) agentsHub(w http.ResponseWriter, r *http.Request) {
 
 // rosterRowFrom projects a registry row + its rollup into a roster card. The
 // rollup is looked up by the normalised name — the registry-id↔name bridge.
-func rosterRowFrom(a registryAgentRow, rollups map[string]rosterRollup, registrySet map[string]struct{}, esc *effectiveScope) agentRosterRow {
+func rosterRowFrom(a registryAgentRow, rollups map[string]rosterRollup, esc *effectiveScope) agentRosterRow {
 	key := normAgentType(a.name)
 	row := agentRosterRow{
 		ID: a.id, Name: a.name, Scope: a.scope, Origin: a.origin, Path: a.path,
@@ -364,9 +348,6 @@ func rosterRowFrom(a registryAgentRow, rollups map[string]rosterRollup, registry
 		row.Description = &a.description.String
 	}
 	row.EnabledInProject = esc.enabledIn(a.origin, row.PluginName)
-	if _, ok := registrySet[advisor.NormAgent(key)]; ok {
-		row.Improvable = true
-	}
 	if rr, ok := rollups[strings.ToLower(key)]; ok {
 		fillRosterRollup(&row, rr)
 	} else if rr, ok := rollups[key]; ok {
@@ -432,23 +413,13 @@ func (h *Handler) agentHub(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var registrySet map[string]struct{}
-	if h.Improve != nil {
-		registrySet, err = h.Improve.RegistryAgentSet()
-		if err != nil {
-			writeErr(w, err)
-			return
-		}
-	}
-
 	out := agentProfileDTO{
-		agentRosterRow: rosterRowFrom(a, rollups, registrySet, esc),
+		agentRosterRow: rosterRowFrom(a, rollups, esc),
 		Runs:           []agentRunRow{},
 		Activity:       []agentActivityRow{},
 		Tasks:          []agentTaskRow{},
 		Insights: agentInsightsDTO{
 			Recommendations: []recommendationDTO{},
-			Proposals:       []proposalDTO{},
 			Lessons:         []retroLessonDTO{},
 		},
 	}
@@ -663,9 +634,9 @@ func (h *Handler) fillAgentTasks(out *agentProfileDTO, key string, dr dateRange,
 	return rows.Err()
 }
 
-// fillAgentInsights filters the retro/improve rows to the agent, reusing the
+// fillAgentInsights filters the retro rows to the agent, reusing the
 // exact DTOs the Retro page renders. Recommendations: target_kind='agent' with a
-// matching normalised target. Proposals: agent column. Lessons: tasks whose
+// matching normalised target. Lessons: tasks whose
 // delegation ledger names the agent (retro_lessons carries no agent column).
 func (h *Handler) fillAgentInsights(out *agentProfileDTO, key string, pf string, pargs []any) error {
 	nk := advisor.NormAgent(key)
@@ -699,30 +670,6 @@ func (h *Handler) fillAgentInsights(out *agentProfileDTO, key string, pf string,
 		out.Insights.Recommendations = append(out.Insights.Recommendations, d)
 	}
 	if err := rrows.Err(); err != nil {
-		return err
-	}
-
-	// Change proposals for the agent (newest first) — the same proposalDTO shape.
-	// target_kind is pinned to 'agent': a SKILL proposal stores its lesson
-	// identity in the same `agent` column, so without the filter a retro sentence
-	// that happened to equal an agent key would surface on that agent's page as if
-	// it were a rewrite of its prompt.
-	prows, err := h.DB.Query(`SELECT `+proposalCols+`
-		  FROM agent_change_proposals
-		 WHERE agent = ? AND target_kind = 'agent'
-		 ORDER BY created_at DESC, id DESC`, nk)
-	if err != nil {
-		return err
-	}
-	defer prows.Close()
-	for prows.Next() {
-		p, err := scanProposal(prows)
-		if err != nil {
-			return err
-		}
-		out.Insights.Proposals = append(out.Insights.Proposals, p)
-	}
-	if err := prows.Err(); err != nil {
 		return err
 	}
 

@@ -10,7 +10,7 @@ cloud, no account, no telemetry.
 screenshots: [docs/TOUR.md](../../docs/TOUR.md).
 
 - **Today** — the home: this week's loop (Plan → Run → Measure → Learn → Change), what waits on you, what runs now, and the day in detail (wait time, per-project lanes, notable sessions).
-- **Inbox** — every decision waiting on the operator: permission requests and `AskUserQuestion`, lessons, advisor recommendations, agent-change proposals. Rules and history at `/approvals/manage`.
+- **Inbox** — every decision waiting on the operator: permission requests and `AskUserQuestion`, lessons, advisor recommendations. Rules and history at `/approvals/manage`.
 - **Sessions** — every session across all projects, day-grouped and live; each opens to **Chat · Timeline · Diffs**. Guide: [docs/guides/guide-sessions.md](docs/guides/guide-sessions.md).
 - **Plans** — New plan (Planning Mode) · Plans · Board · Playbooks. A board card you run is dispatched to a headless agent in its own worktree, with a one-phase micro-plan in the project's workspace. Guide: [docs/guides/guide-plans.md](docs/guides/guide-plans.md).
 - **Health** — Overview · Agents · Friction · Estimates · Advisor · Cost & tokens over one date range: per-agent scorecards, the friction board, a deterministic advisor with a tracked recommendation lifecycle (`proposed → accepted → adopted → verified`), and cost analytics. Reference: [docs/retro.md](docs/retro.md).
@@ -236,7 +236,7 @@ Notes on `SWARMERY_AGENT_SCRUB_VCS_TOKENS`:
 - **Not every spawn goes through `runcore`, so not every spawn is scrubbed.** These paths compose their own env with `claudeacct.SpawnEnvResolved` and are unaffected by the flag:
   - `internal/routines/runner.go` (routines)
   - `internal/api/resume.go` (session resume)
-  - `internal/systemspawn/systemspawn.go` (the one-shot system spawns: decide, lessons, extract, handoff, improve, retro analysis, trajectory judge, reply extractor, account probe)
+  - `internal/systemspawn/systemspawn.go` (the one-shot system spawns: decide, lessons, extract, handoff, trajectory judge, account probe)
   - `internal/provision/runner.go` (provisioning)
 
 The session budget (`SWARMERY_TEST_WORKERS`, `SWARMERY_SESSION_MEM_MB`, `SWARMERY_CMD_TIMEOUT`) is added at the same point as the scrub, after it, so it reaches the same `runcore` spawns and not the four paths above.

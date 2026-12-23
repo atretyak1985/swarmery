@@ -210,7 +210,7 @@ Nothing here is sampled or estimated from elsewhere.
 
 Health's tabs split it by question: **Agents** holds the KPI card and the scorecards,
 **Friction** the friction board, **Estimates** the estimation table and the lessons feed,
-**Advisor** the recommendations and proposals, and **Cost & tokens** the spend over time.
+**Advisor** the recommendations, and **Cost & tokens** the spend over time.
 Together they form one loop:
 
 1. **Measure.** The KPI card, the scorecards, the friction board, the lessons feed and the
@@ -221,13 +221,8 @@ Together they form one loop:
    and sessions they fired on.
 4. **Review.** You accept or dismiss. Accepting snapshots a baseline that verification measures
    against a week later.
-5. **Improve.** A scorecard's [Improve](#agent-improve) rewrites exactly one agent file. The
-   page-level Improve reads the whole report and writes an analysis of the system — agents,
-   skills, commands, hooks, processes — which becomes a plan only after you accept it.
-
-`GET /api/retro/report` serves every section as one consistent snapshot plus a deterministic
-markdown digest of it. That digest is what the improver reads: every evidence line in it ends in
-an `[E:kind:id]` citation marker, so an analysis can only point at things that actually happened.
+5. **Change.** You edit the agent, skill, hook or process yourself, or turn the finding into a
+   board card. The page only tells you afterwards whether the metric moved.
 
 ## Retro KPIs
 
@@ -250,7 +245,7 @@ share of distinct *runs* that carried at least one **behavior-fixable** error �
 the advisor uses. One run spraying twenty tool errors counts once, and infrastructure noise (a
 dropped connection, a harness mechanic) does not count at all. What is left is the part of the
 failure surface a better prompt could plausibly move, which is why this is the grain the advisor's
-R2 rule fires on and the grain the Improve button is worth spending on.
+R2 rule fires on and the grain an agent's prompt is worth changing for.
 
 `re-dispatch` comes from the `task_delegations` ledger your retro docs wrote, not from telemetry:
 it is how often work handed to this agent had to be handed to someone else.
@@ -292,59 +287,6 @@ refresh. The judge now runs only on the daemon's 24-hour schedule.
 The run is always fleet-wide, even from a project-scoped page: the rules compute cross-project
 rates, and narrowing the *input* to one project would produce statistically wrong numbers.
 Narrowing happens on the read side instead.
-
-## Improve the system
-
-The page-level counterpart to [Agent improve](#agent-improve). It takes the whole window — every
-section of the report, as one consistent snapshot — renders it as a deterministic digest, and has
-an agent write an analysis in three parts: what hurts, why, and what to change. Its mandate covers
-agents, skills, commands, hooks and processes, which is exactly the ground the per-agent rewriter
-structurally cannot reach.
-
-Unlike [Analyze now](#analyze-now), **this one calls a model and costs tokens**. One analysis runs
-at a time; a second press answers "already running" rather than starting a competing one.
-
-**Citation is the contract, enforced in code.** Every evidence line in the digest carries an
-`[E:kind:id]` marker, and every claim in the analysis must end in one copied from it. An analysis
-that cites nothing, or that cites an identifier the digest never offered, is stored as **failed**
-with the reason — never as a valid proposal. Prose about a system is easy to write and hard to
-check, so unverifiable advice wearing the same badge as evidence is worse than no analysis at all.
-The rejected text is kept on the failed row, because a refusal you cannot inspect is one you
-cannot learn from.
-
-**Nothing is written until you accept.** The lifecycle is
-`running → proposed → accepted | dismissed`, and then `accepted → planned`. Only an accepted
-analysis can start a planning session, and only its "what I would change" section travels — as the
-idea for a normal [Planning Mode](#planning-mode) interview, in a project you pick explicitly. That
-choice is deliberate rather than inherited from the page scope: the changes land in the agent
-system's own repository, which is usually not the project whose sessions produced the evidence.
-
-If that project already has a planning run in flight, the card says so and links to it.
-
-## Agent improve
-
-The button on a scorecard. It generates a **minimal unified diff to exactly one agent definition
-file** — one `plugins/<pack>/agents/<name>.md`, resolved from the marketplace clone at
-`origin/main` — out of that agent's own evidence bundle. It does not touch skills, commands,
-hooks, other agents, or anything about how work is routed. Those live outside its mandate by
-design; the page-level improver is what covers them.
-
-The prompt demands a minimal change and targets 120 changed lines or fewer, because a diff a human
-will not read is a diff a human cannot approve.
-
-Opening it shows the **evidence first**, not the diff: the scorecard slice, the ledger
-assessments, open improvements and transcript excerpts the model will reason over.
-
-## Agent proposals
-
-The diffs Improve has produced and you have not yet decided on. Lifecycle:
-`proposed → approved → applied | rejected`, with `failed` terminal-but-retriable.
-
-Each proposal is pinned to the sha256 of the agent file it was generated against, so a diff that
-has gone stale fails to apply instead of quietly clobbering newer edits. One invariant keeps the
-rail honest: **one open proposal per agent** — decide the current one before generating another.
-
-Approving applies the change against the marketplace clone, not your working tree.
 
 ## Trajectory judgments
 

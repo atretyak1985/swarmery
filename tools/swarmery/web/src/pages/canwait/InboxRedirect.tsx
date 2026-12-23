@@ -6,8 +6,7 @@
 //
 //   /inbox                              → needs-you?section=later
 //   ?tab=approvals                      → needs-you?tab=approvals
-//   ?tab=advisor|proposals|alerts|
-//        reviews|retire                 → needs-you?section=later&kind=<tab>
+//   ?tab=advisor|alerts|reviews|retire  → needs-you?section=later&kind=<tab>
 //   ?tab=classifier|lessons             → learning?tab=lessons
 //   anything else                       → needs-you?section=later
 //
@@ -22,7 +21,7 @@ import { useScope } from '../../lib/scope';
 const TARGETS: readonly [string, string, Record<string, string>][] = [
   ['approvals', 'needs-you', { tab: 'approvals' }],
   ['advisor', 'needs-you', { section: 'later', kind: 'advisor' }],
-  ['proposals', 'needs-you', { section: 'later', kind: 'proposals' }],
+  ['proposals', 'needs-you', { section: 'later' }],
   ['alerts', 'needs-you', { section: 'later', kind: 'alerts' }],
   ['reviews', 'needs-you', { section: 'later', kind: 'reviews' }],
   ['retire', 'needs-you', { section: 'later', kind: 'retire' }],

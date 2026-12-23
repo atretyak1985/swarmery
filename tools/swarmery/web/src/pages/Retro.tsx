@@ -10,13 +10,12 @@
 // (accepted → adopted → verified), an "Analyze now" trigger, and a lazily
 // fetched Verified history section.
 
-import { i18n, type MessageDescriptor } from '@lingui/core';
+import { type MessageDescriptor } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type {
-  AgentChangeProposal,
   FrictionTriageState,
   Recommendation,
   RecommendationTargetKind,
@@ -31,10 +30,8 @@ import type {
 } from '../api/types';
 import {
   type AnalyticsRange,
-  applyProposal,
   createApprovalRule,
   fetchFirstPassRates,
-  fetchProposals,
   fetchRecommendations,
   fetchRetroAgents,
   fetchRetroFriction,
@@ -44,9 +41,7 @@ import {
   fetchSessions,
   fetchTrajectoryJudgments,
   type TrajectoryJudgment,
-  patchProposal,
   patchRecommendation,
-  retryProposal,
   runAdvise,
 } from '../api';
 import {
@@ -60,21 +55,11 @@ import {
 } from '../lib/format';
 import { ScopeChip } from '../components/ScopeChip';
 import { PLACES } from '../lib/nav';
-import { safeHref } from '../lib/safeHref';
 import { useScope } from '../lib/scope';
 import { triageStateOf } from './health/healthModel';
-import {
-  isKeptBase,
-  KeptBaseChip,
-  ProposalFacets,
-  ProposalFormLensChips,
-} from './agent-hub/ProposalFacets';
-import { ProposalProbes } from './agent-hub/ProposalProbes';
 import { Explain } from '../components/Explain';
-import { RetroImproveCard } from '../components/RetroImproveCard';
 import { HowItWorks } from '../components/HowItWorks';
 import { ApproxHint, Empty, ErrorBox, Loading, SectionTitle } from '../components/ui';
-import { ImproveModal } from '../components/ImproveModal';
 import { Chevron } from '../components/Chevron';
 
 const PRESETS = [7, 14, 30, 90] as const;
@@ -503,319 +488,6 @@ function RecommendationsRail(): JSX.Element | null {
   );
 }
 
-/* ----- agent change proposals (self-improvement phase 4) ----- */
-
-const PROPOSAL_STATUS_HUE: Record<AgentChangeProposal['status'], string> = {
-  proposed: 'border-line-strong text-ink-dim',
-  approved: 'border-amber/40 text-amber',
-  applied: 'border-green/40 text-green',
-  rejected: 'border-line-strong text-ink-faint',
-  failed: 'border-red/40 text-red',
-  needs_target: 'border-amber/40 text-amber',
-};
-
-/**
- * The file a proposal edits. An agent proposal carries it in agent_path, a
- * skill proposal in target_path, and a routed skill lesson that resolved to no
- * SKILL.md carries neither — which is the state the operator has to resolve, so
- * it says so rather than rendering an empty cell.
- *
- * The copy offers only what the row can actually do. There is no target picker
- * in this phase: PATCH accepts approved|rejected, and legalProposalTransition
- * refuses approve on a needs_target row, so Dismiss is the single available
- * transition — the same thing docs/retro.md states ("Dismissing is the only
- * transition it has"). Offering "pick a skill" pointed at a control that does
- * not exist.
- */
-const NO_TARGET = msg`no target file — dismissing is the only transition`;
-
-function proposalTarget(p: AgentChangeProposal): string {
-  const path = p.target_kind === 'skill' ? p.target_path : p.agent_path;
-  if (path !== '') return path;
-  return i18n._(NO_TARGET);
-}
-
-function ProposalStatusChip({ status }: { status: AgentChangeProposal['status'] }): JSX.Element {
-  return (
-    <span
-      className={`rounded-[7px] border px-1.5 py-[2px] font-mono text-[10px] font-medium ${PROPOSAL_STATUS_HUE[status]}`}
-    >
-      {status}
-    </span>
-  );
-}
-
-/** Colorized unified diff — a lightweight +/- <pre>, no external dep. */
-function DiffView({ diff }: { diff: string }): JSX.Element {
-  const lines = diff.replace(/\n$/, '').split('\n');
-  return (
-    <pre className="mt-2 max-h-96 overflow-auto rounded-[10px] border border-line bg-field px-3 py-2 font-mono text-[10px] leading-relaxed">
-      {lines.map((line, i) => {
-        let cls = 'text-ink-dim';
-        if (line.startsWith('+') && !line.startsWith('+++')) cls = 'text-green';
-        else if (line.startsWith('-') && !line.startsWith('---')) cls = 'text-red';
-        else if (line.startsWith('@@')) cls = 'text-amber';
-        else if (line.startsWith('diff ') || line.startsWith('+++') || line.startsWith('---'))
-          cls = 'text-ink-faint';
-        return (
-          <div key={i} className={`whitespace-pre-wrap ${cls}`}>
-            {line || ' '}
-          </div>
-        );
-      })}
-    </pre>
-  );
-}
-
-const GUARDRAIL_TEXT = msg`Approving applies this diff on a fresh branch behind hard guardrails (neutrality scan clean, agent frontmatter present, ≤120 changed lines) and opens a PR via gh. It never auto-merges. Continue?`;
-
-function ProposalDetail({
-  p,
-  busy,
-  onDecide,
-  onRetry,
-  onReapply,
-}: {
-  p: AgentChangeProposal;
-  busy: boolean;
-  onDecide: (id: number, status: 'approved' | 'rejected') => void;
-  onRetry: (id: number) => void;
-  onReapply: (id: number) => void;
-}): JSX.Element {
-  const { t, i18n } = useLingui();
-  const recId = p.recommendation_id;
-  const createdAgo = fmtAgo(p.created_at);
-  return (
-    <div className="mt-2 border-t border-line pt-2.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-ink-faint">
-        <span className="truncate" data-tip-mono data-tip={proposalTarget(p)}>
-          {proposalTarget(p)}
-        </span>
-        {recId !== null && (
-          <span data-tip={t`source recommendation`}>
-            <Trans>from recommendation #{recId}</Trans>
-          </span>
-        )}
-        <span>
-          <Trans>created {createdAgo}</Trans>
-        </span>
-      </div>
-
-      {p.rationale !== '' && !isKeptBase(p) && (
-        <p className="mt-2 font-mono text-[10.5px] leading-relaxed whitespace-pre-wrap text-ink-3">
-          {p.rationale}
-        </p>
-      )}
-
-      <ProposalFacets p={p} />
-
-      <ProposalProbes p={p} />
-
-      {p.diff !== '' && <DiffView diff={p.diff} />}
-
-      {p.error !== null && (
-        <p className="mt-2 font-mono text-[10.5px] leading-relaxed text-red">{p.error}</p>
-      )}
-
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        {p.status === 'proposed' && (
-          <>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                if (window.confirm(i18n._(GUARDRAIL_TEXT))) onDecide(p.id, 'approved');
-              }}
-              className="rounded-[7px] border border-line-strong px-2 py-[3px] font-mono text-[10.5px] text-ink-dim transition-colors hover:border-green/40 hover:text-green disabled:opacity-50"
-            >
-              {busy ? '…' : t`Approve`}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onDecide(p.id, 'rejected')}
-              className="rounded-[7px] border border-line-strong px-2 py-[3px] font-mono text-[10.5px] text-ink-dim transition-colors hover:border-red/40 hover:text-red disabled:opacity-50"
-            >
-              {busy ? '…' : t`Reject`}
-            </button>
-          </>
-        )}
-        {p.status === 'needs_target' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onDecide(p.id, 'rejected')}
-            data-tip={t`no SKILL.md was resolved from the lesson; dismissing frees the slot so the rule can re-propose`}
-            className="rounded-[7px] border border-line-strong px-2 py-[3px] font-mono text-[10.5px] text-ink-dim transition-colors hover:border-red/40 hover:text-red disabled:opacity-50"
-          >
-            {busy ? '…' : t`Dismiss`}
-          </button>
-        )}
-        {p.status === 'failed' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onRetry(p.id)}
-            className="rounded-[7px] border border-line-strong px-2 py-[3px] font-mono text-[10.5px] text-ink-dim transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-50"
-          >
-            {busy ? '…' : t`Retry`}
-          </button>
-        )}
-        {p.status === 'approved' && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onReapply(p.id)}
-            data-tip={t`re-run the apply/PR pipeline (e.g. after a gh outage)`}
-            className="rounded-[7px] border border-line-strong px-2 py-[3px] font-mono text-[10.5px] text-ink-dim transition-colors hover:border-amber/40 hover:text-amber disabled:opacity-50"
-          >
-            {busy ? '…' : t`Re-run apply`}
-          </button>
-        )}
-        {p.pr_url !== null && (
-          <a
-            href={safeHref(p.pr_url) ?? undefined}
-            target="_blank"
-            rel="noreferrer"
-            className="ml-auto font-mono text-[10.5px] text-green transition-colors hover:underline"
-          >
-            <Trans>open PR ↗</Trans>
-          </a>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function ProposalCard({
-  p,
-  busy,
-  onDecide,
-  onRetry,
-  onReapply,
-}: {
-  p: AgentChangeProposal;
-  busy: boolean;
-  onDecide: (id: number, status: 'approved' | 'rejected') => void;
-  onRetry: (id: number) => void;
-  onReapply: (id: number) => void;
-}): JSX.Element {
-  const { t } = useLingui();
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="rounded-[14px] border border-line bg-surface px-4 py-3.5">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="min-w-0 flex-1 font-mono text-[12.5px] font-medium text-ink">
-          {p.agent}
-        </span>
-        {p.target_kind === 'skill' && (
-          <span
-            data-tip={t`a SKILL.md procedure edit, routed from a recurring retrospective lesson`}
-            className="rounded-[7px] border border-line-strong px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-dim"
-          >
-            <Trans>skill</Trans>
-          </span>
-        )}
-        <ProposalFormLensChips p={p} />
-        {isKeptBase(p) ? <KeptBaseChip /> : <ProposalStatusChip status={p.status} />}
-        <span className="font-mono text-[10px] text-ink-faint">{fmtAgo(p.created_at)}</span>
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          className="font-mono text-[10px] text-ink-faint transition-colors hover:text-ink"
-        >
-          <Chevron open={open} /> <Trans>diff</Trans>
-        </button>
-      </div>
-      {open && (
-        <ProposalDetail
-          p={p}
-          busy={busy}
-          onDecide={onDecide}
-          onRetry={onRetry}
-          onReapply={onReapply}
-        />
-      )}
-    </div>
-  );
-}
-
-/** Proposals section: list of agent-rewrite proposals with the human gate. */
-function ProposalsRail({ reloadKey }: { reloadKey: number }): JSX.Element | null {
-  const [proposals, setProposals] = useState<AgentChangeProposal[] | null>(null);
-  const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
-  const [failed, setFailed] = useState<string | null>(null);
-
-  const load = useCallback((): void => {
-    fetchProposals()
-      .then((r) => setProposals(r.proposals))
-      .catch(() => setProposals(null));
-  }, []);
-  useEffect(load, [load, reloadKey]);
-
-  const withBusy = useCallback(
-    (id: number, run: () => Promise<void>): void => {
-      setBusy((s) => new Set(s).add(id));
-      setFailed(null);
-      run()
-        .then(() => {
-          // Give the async apply/generate a beat to land, then refetch.
-          setTimeout(load, 500);
-        })
-        .catch((e: unknown) => setFailed(String(e)))
-        .finally(() =>
-          setBusy((s) => {
-            const next = new Set(s);
-            next.delete(id);
-            return next;
-          }),
-        );
-    },
-    [load],
-  );
-
-  const onDecide = useCallback(
-    (id: number, status: 'approved' | 'rejected') =>
-      withBusy(id, () => patchProposal(id, status)),
-    [withBusy],
-  );
-  const onRetry = useCallback((id: number) => withBusy(id, () => retryProposal(id)), [withBusy]);
-  const onReapply = useCallback((id: number) => withBusy(id, () => applyProposal(id)), [withBusy]);
-
-  if (proposals !== null && proposals.length === 0) return null;
-
-  return (
-    <section className="mt-[18px]">
-      <div className="mb-2 flex items-center gap-2">
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
-          <Trans>Agent proposals</Trans>
-        </span>
-        <Explain id="retro-proposals" />
-        {failed !== null && <span className="font-mono text-[10px] text-red">{failed}</span>}
-      </div>
-      {proposals === null ? (
-        <Empty>
-          <Trans>no proposals</Trans>
-        </Empty>
-      ) : (
-        <div className="grid gap-3.5 sm:grid-cols-2">
-          {proposals.map((p) => (
-            <ProposalCard
-              key={p.id}
-              p={p}
-              busy={busy.has(p.id)}
-              onDecide={onDecide}
-              onRetry={onRetry}
-              onReapply={onReapply}
-            />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
 /* ----- LLM-judge trajectory panels (verification contour phase 2) ----- */
 
 /** Score bar: n/5 filled segments. Higher = better for all dims. */
@@ -1167,11 +839,9 @@ function runsDelta(row: RetroAgentRow): string {
 function Scorecard({
   row,
   trajectoryKinds,
-  onImprove,
 }: {
   row: RetroAgentRow;
   trajectoryKinds: string[];
-  onImprove: (row: RetroAgentRow) => void;
 }): JSX.Element {
   const { t } = useLingui();
   const { behavior, harness, infra } = errClassSplit(row.errors_by_class);
@@ -1186,16 +856,6 @@ function Scorecard({
         <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] font-medium text-ink">
           {row.agent}
         </span>
-        {row.improvable === true && (
-          <button
-            type="button"
-            onClick={() => onImprove(row)}
-            data-tip={t`preview the evidence, then generate a minimal diff to THIS agent’s definition file only`}
-            className="rounded-[7px] border border-line-strong px-1.5 py-[2px] font-mono text-[10px] text-ink-dim transition-colors hover:border-green/40 hover:text-green"
-          >
-            <Trans>Improve</Trans>
-          </button>
-        )}
         <span
           className={`font-mono text-[11px] ${errRateClass(row.error_rate)}`}
           data-tip={t`share of runs with ≥1 behavior-fixable error (${errors} error events total)`}
@@ -1798,20 +1458,6 @@ export function Retro({
   /** Map of folded agent name → distinct trajectory anti-pattern kinds. */
   const [trajectoryKindsMap, setTrajectoryKindsMap] = useState<Record<string, string[]>>({});
 
-  // Proposals gate: bumping proposalsKey refetches the Proposals rail after a
-  // successful generation. The Improve button now opens a preview modal that
-  // owns the in-flight state; `improveRow` is the agent whose modal is open.
-  const [proposalsKey, setProposalsKey] = useState(0);
-  const [improveRow, setImproveRow] = useState<RetroAgentRow | null>(null);
-
-  const onImprove = useCallback((row: RetroAgentRow): void => {
-    setImproveRow(row);
-  }, []);
-
-  const onGenerated = useCallback((): void => {
-    setTimeout(() => setProposalsKey((k) => k + 1), 500);
-  }, []);
-
   const applyPreset = useCallback(
     (n: number): void => {
       setPreset(n);
@@ -1919,21 +1565,9 @@ export function Retro({
         </>
       )}
 
-      {wantAdvisor && <RetroImproveCard range={range} />}
-
       {wantAgents && agents !== null && <RetroLeadCard data={agents} />}
 
       {wantAdvisor && <RecommendationsRail />}
-
-      {wantAdvisor && <ProposalsRail reloadKey={proposalsKey} />}
-
-      {improveRow !== null && (
-        <ImproveModal
-          row={improveRow}
-          onClose={() => setImproveRow(null)}
-          onGenerated={onGenerated}
-        />
-      )}
 
       {error !== null && <ErrorBox message={error} onRetry={load} />}
 
@@ -1944,8 +1578,7 @@ export function Retro({
           {agents.approx && <ApproxHint />}
 
           <SectionTitle>
-            <Trans>Agent scorecards</Trans> <Explain id="retro-scorecard" />{' '}
-            <Explain id="retro-agent-improve" />
+            <Trans>Agent scorecards</Trans> <Explain id="retro-scorecard" />
           </SectionTitle>
           {agents.agents.length === 0 ? (
             <Empty>
@@ -1958,7 +1591,6 @@ export function Retro({
                   key={row.agent}
                   row={row}
                   trajectoryKinds={trajectoryKindsMap[row.agent.toLowerCase()] ?? []}
-                  onImprove={onImprove}
                 />
               ))}
             </div>

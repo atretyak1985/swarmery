@@ -347,9 +347,6 @@ type agentErrStats struct {
 	seen     map[string]struct{}
 }
 
-// failedRuns is the number of distinct runs with at least one error.
-func (a *agentErrStats) failedRuns() int64 { return int64(len(a.failedRunKeys)) }
-
 // behaviorFailedRuns is the number of distinct runs with at least one
 // behavior-fixable error.
 func (a *agentErrStats) behaviorFailedRuns() int64 { return int64(len(a.behaviorFailedRunKeys)) }

@@ -60,7 +60,6 @@ var mustSpawnGit = []string{
 // scanner has to keep classifying each as a git wrapper.
 var mustWrapGit = []string{
 	"internal/repoprovider/exec.go", // repoprovider.OSExec: Detect, Push, the land path
-	"internal/improve/apply.go",     // improve.OSExec: the improve apply/resolver pipeline
 	"internal/api/tasks_diff.go",    // execReview: the board diff reads (reviewGitBinary)
 }
 
@@ -70,7 +69,6 @@ var mustWrapGit = []string{
 var spawnsOnlyOtherBinaries = map[string]string{
 	"internal/api/resume.go":       "claude --resume (bin from claudebin)",
 	"internal/api/session_open.go": "this binary's own `open` (os.Executable)",
-	"internal/improve/runner.go":   "claude -p (the rewriter)",
 }
 
 // censusFile is what the scanner learns about one non-test .go file.

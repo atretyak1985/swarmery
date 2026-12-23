@@ -37,7 +37,6 @@ const ROSTER: AgentRosterRow[] = [
     description: 'Primary 9-phase orchestrator',
     role: 'orchestrate',
     enabledInProject: true,
-    improvable: true,
     runs30d: 128,
     successRate: 0.91,
     failedShare: 0.12,
@@ -56,7 +55,6 @@ const ROSTER: AgentRosterRow[] = [
     description: 'Primary code executor',
     role: 'implement',
     enabledInProject: true,
-    improvable: true,
     // The unhealthy one — failedShare above the red threshold.
     runs30d: 96,
     successRate: 0.58,
@@ -76,7 +74,6 @@ const ROSTER: AgentRosterRow[] = [
     description: 'Root-cause analysis',
     role: 'domain',
     enabledInProject: true,
-    improvable: false,
     runs30d: 14,
     successRate: null,
     failedShare: 0.21,
@@ -179,7 +176,6 @@ function profileFor(id: number): AgentProfile {
               },
             ]
           : [],
-      proposals: [],
       lessons: [
         {
           task_external_id: '2026-07-24-agent-hub',

@@ -55,7 +55,7 @@ type CheckoutProbe interface {
 // Service owns verification: single-flight per task, tree-hash cache gate, the
 // read-only run + verdict parse + stamp, fix-task creation with root-inherited
 // retry budget, the stale-run reaper, and startup heal. Async execution is the
-// caller's job (api.spawnVerify / a goroutine), mirroring internal/improve and
+// caller's job (api.spawnVerify / a goroutine), mirroring
 // internal/dispatch — Poke is non-blocking, VerifyTask blocks.
 type Service struct {
 	DB    *sql.DB
@@ -230,7 +230,7 @@ func (s *Service) notify(id int64) {
 }
 
 // spawn runs fn asynchronously with panic-recover (a verification goroutine must
-// never take the daemon down — mirrors dispatch.spawn / spawnImprove). The Go
+// never take the daemon down — mirrors dispatch.spawn). The Go
 // seam (nil in production) lets tests run inline for determinism.
 func (s *Service) spawn(fn func()) {
 	wrapped := func() {

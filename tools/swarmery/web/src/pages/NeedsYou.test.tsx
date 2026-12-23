@@ -42,7 +42,6 @@ vi.mock('../api', async (importOriginal) => ({
   fetchEpics: vi.fn(async () => []),
   fetchRecommendations: vi.fn(async () => ({ recommendations: [] })),
   fetchProjectRecommendations: vi.fn(async () => ({ recommendations: [] })),
-  fetchProposals: vi.fn(async () => ({ proposals: [] })),
 }));
 
 vi.mock('../api/alerts', async (importOriginal) => ({

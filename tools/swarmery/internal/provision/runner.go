@@ -18,7 +18,7 @@ import (
 )
 
 // Runner executes the claude binary. It is the ONLY seam that touches a real
-// process — every test injects a stub. Mirrors internal/improve.Runner.
+// process — every test injects a stub.
 type Runner interface {
 	// Claude runs `claude <args...>` with cwd=dir (dir=="" inherits the daemon
 	// cwd), feeding stdin (""=none), and returns trimmed stdout. A non-nil error
@@ -53,7 +53,7 @@ const effortEnv = "SWARMERY_PROVISION_EFFORT"
 const DefaultEffort = "high"
 
 // ClaudeRunner is the production Runner: it resolves the claude binary through
-// internal/claudebin, the same pattern internal/improve and every other
+// internal/claudebin, the same pattern every other
 // daemon-launched spawn use — a bare PATH lookup is not enough under launchd.
 type ClaudeRunner struct{}
 

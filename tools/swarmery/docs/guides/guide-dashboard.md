@@ -83,7 +83,7 @@ towards the number on the sidebar badge.
 Below them, never mixed in, a lower section:
 
 - **Can wait — nothing here blocks a session.** Advisor recommendations,
-  agent-change proposals, alerts, plan reviews, lessons proposed for retirement and
+  alerts, plan reviews, lessons proposed for retirement and
   paused accounts. Each opens in its own detail with the consequence of every
   button.
 
@@ -128,10 +128,10 @@ because of you. Then:
 | Tab | What it shows |
 |---|---|
 | **Overview** | One sentence about the fleet, the agents that moved it, and the friction you can remove right now |
-| **Agents** | Per-agent scorecards — runs, error rate, success rate, cost, p95 duration — each with **Improve** |
+| **Agents** | Per-agent scorecards — runs, error rate, success rate, cost, p95 duration |
 | **Friction** | Denied tools (with a one-click allow rule), the most repeated errors, approval wait times |
 | **Estimates** | Estimated versus actual hours per workspace task, and the lessons your retrospectives recorded |
-| **Advisor** | Evidenced recommendations from the deterministic rule engine, and the agent-change proposals awaiting a decision |
+| **Advisor** | Evidenced recommendations from the deterministic rule engine |
 | **Cost & tokens** | Cost, tokens, runs and cache over time, broken down by project, model, account, agent and skill |
 
 The [Retro reference](retro.md) explains every metric and advisor rule.
@@ -229,7 +229,7 @@ in older notes still land in the right place:
 | Old address | Now |
 |---|---|
 | `/approvals` | Needs you → the pending permission requests |
-| The retired decisions page, by its old tab | *approvals* → Needs you's permission requests · *advisor*, *proposals*, *alerts*, *reviews*, *retire* → Needs you → Can wait, opened on that kind · *classifier*, *lessons* → Learning → Lessons · *handled* or no tab → Needs you → Can wait |
+| The retired decisions page, by its old tab | *approvals* → Needs you's permission requests · *advisor*, *alerts*, *reviews*, *retire* → Needs you → Can wait, opened on that kind · *classifier*, *lessons* → Learning → Lessons · *proposals*, *handled* or no tab → Needs you → Can wait |
 | `/analytics` | Health → Cost & tokens |
 | `/retro` | Health → Agents |
 | `/lessons`, `/decisions` | Learning → Lessons |

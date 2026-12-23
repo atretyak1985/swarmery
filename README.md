@@ -64,7 +64,7 @@ Then [set up a project](#set-up-a-project): one command writes its `.claude/` co
 - **See everything.** Every session in every project, live: what the agent is doing, what it changed, what it cost.
 - **Answer in one place.** Permission prompts and agent questions wait in one queue; a prompt that keeps coming back can become a rule.
 - **Hand over whole pieces of work.** Run one phase of a plan or all of it. Each phase works in its own git worktree and a separate check grades the result.
-- **Improve the agents.** Swarmery compares each run with its forecast and proposes lessons and changes; nothing applies until you accept it.
+- **Improve the agents.** Swarmery compares each run with its forecast and proposes lessons and fixes; nothing applies until you accept it.
 - **Share agents between projects.** A Claude Code plugin marketplace: `core` plus optional packs, updated with `/plugin update`.
 
 A place-by-place tour is in [docs/TOUR.md](docs/TOUR.md).
@@ -233,7 +233,7 @@ the native Claude Code plugin mechanism — **semver-versioned**, **namespaced**
 <!-- BEGIN generated:packs -->
 | Plugin | What's inside |
 |---|---|
-| **`core`** | The vendor-neutral framework every consumer enables: 7 judgment-style agents (tech-lead, implementation-agent, researcher, code-reviewer, … — see `plugins/core/AGENTS.md`), 42 progressively-disclosed skills, 9 commands, lifecycle/safety hooks, the statusline, and the project-aware `agent-work` workspace CLI. |
+| **`core`** | The vendor-neutral framework every consumer enables: 7 judgment-style agents (tech-lead, implementation-agent, researcher, code-reviewer, … — see `plugins/core/AGENTS.md`), 41 progressively-disclosed skills, 9 commands, lifecycle/safety hooks, the statusline, and the project-aware `agent-work` workspace CLI. |
 | `uav-pack` | UAV/drone domain pack: MAVLink-style telemetry, mission planning, embedded/edge runtime. |
 | `iot-pack` | IoT domain pack: BLE communication, device telemetry, health-metrics processing. |
 | `web-pack` | Web/marketing domain pack: SEO, i18n, landing-page CRO, Figma-to-code styling. |

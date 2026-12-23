@@ -1,5 +1,5 @@
 // What can wait: the data of Needs you's lower section and of Today's Learn
-// stage. Five existing fetchers, aggregated client-side (Canvas v3 D3 — there is
+// stage. Four existing fetchers, aggregated client-side (Canvas v3 D3 — there is
 // no endpoint for it). Promise.allSettled, so one failing source is a "couldn't
 // load <kind>" row, never a blank section. Approvals are not fetched here: they
 // block a session, so Needs you's own queue lists them. Lesson candidates
@@ -7,15 +7,15 @@
 //
 // Scope: under a project, advisor recommendations narrow (their API takes a
 // project; a plan review carries its plan's project slug and is filtered by it).
-// Proposals, retirements and alerts are fleet-wide by nature and the page labels
+// Retirements and alerts are fleet-wide by nature and the page labels
 // them so.
 //
 // Refetch: the shared WS stream (lib/ws.ts) on task_updated and plan_updated,
-// debounced so a burst of frames is one refetch of five calls, plus the
+// debounced so a burst of frames is one refetch of four calls, plus the
 // reconnect/reconcile resync.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchProjectRecommendations, fetchProposals, fetchRecommendations } from '../../api';
+import { fetchProjectRecommendations, fetchRecommendations } from '../../api';
 import { fetchAlerts } from '../../api/alerts';
 import { fetchRetirements } from '../../api/lessons';
 import { fetchUnackedPlanReviews } from '../../api/reviews';
@@ -39,7 +39,7 @@ export interface LaterState {
 }
 
 /** Kinds that stay fleet-wide under a project scope. */
-export const FLEET_WIDE_KINDS: ReadonlySet<InboxKind> = new Set<InboxKind>(['proposal', 'retire', 'alert']);
+export const FLEET_WIDE_KINDS: ReadonlySet<InboxKind> = new Set<InboxKind>(['retire', 'alert']);
 
 const REFETCH_DEBOUNCE_MS = 400;
 
@@ -48,9 +48,8 @@ function value<T>(r: PromiseSettledResult<T>): T | undefined {
 }
 
 async function loadSources(scope: string | null): Promise<{ src: InboxSources; errors: InboxKind[] }> {
-  const [recs, proposals, retirements, alerts, reviews] = await Promise.allSettled([
+  const [recs, retirements, alerts, reviews] = await Promise.allSettled([
     scope === null ? fetchRecommendations('proposed') : fetchProjectRecommendations(scope, 'proposed'),
-    fetchProposals('proposed,needs_target'),
     fetchRetirements(),
     fetchAlerts(),
     fetchUnackedPlanReviews(),
@@ -58,7 +57,6 @@ async function loadSources(scope: string | null): Promise<{ src: InboxSources; e
   const errors: InboxKind[] = [];
   const settled: [PromiseSettledResult<unknown>, InboxKind][] = [
     [recs, 'advisor'],
-    [proposals, 'proposal'],
     [retirements, 'retire'],
     [alerts, 'alert'],
     [reviews, 'review'],
@@ -67,7 +65,6 @@ async function loadSources(scope: string | null): Promise<{ src: InboxSources; e
   return {
     src: {
       recommendations: value(recs)?.recommendations,
-      proposals: value(proposals)?.proposals,
       retirements: value(retirements),
       alerts: value(alerts),
       // A plan belongs to one project: under a project scope only its reviews show.

@@ -16,7 +16,7 @@ import (
 
 // Runner is the headless-claude boundary for a planner run. ClaudeRunner is
 // production; tests substitute a stub that returns without spawning a process
-// (mirrors improve.Runner / dispatch.Runner / routines.Runner). Start BLOCKS
+// (mirrors dispatch.Runner / routines.Runner). Start BLOCKS
 // until the process exits — the service calls it inside its own goroutine (the
 // async seam is the goroutine, not the Runner), which keeps exit handling and
 // single-flight release in one place and makes the flow stub-testable.

@@ -9,7 +9,6 @@
 
 import { plural, t } from '@lingui/core/macro';
 import type {
-  AgentChangeProposal,
   FrictionTriageState,
   HealthAutoMode,
   Recommendation,
@@ -258,24 +257,13 @@ export function countRecs(recs: readonly Recommendation[], statuses: readonly st
   return recs.filter((r) => statuses.includes(r.status)).length;
 }
 
-export function countProposals(ps: readonly AgentChangeProposal[], statuses: readonly string[]): number {
-  return ps.filter((p) => statuses.includes(p.status)).length;
-}
-
-export function waitingText(findings: number, rewrites: number): string {
-  const findingsText = plural(findings, {
-    one: '# Advisor finding',
-    few: '# Advisor findings',
-    many: '# Advisor findings',
-    other: '# Advisor findings',
+export function waitingText(findings: number): string {
+  return plural(findings, {
+    one: '# Advisor finding to approve',
+    few: '# Advisor findings to approve',
+    many: '# Advisor findings to approve',
+    other: '# Advisor findings to approve',
   });
-  const rewritesText = plural(rewrites, {
-    one: '# agent rewrite',
-    few: '# agent rewrites',
-    many: '# agent rewrites',
-    other: '# agent rewrites',
-  });
-  return t`${findingsText} · ${rewritesText} to approve`;
 }
 
 export function becauseText(verified: number, gathering: number): string {

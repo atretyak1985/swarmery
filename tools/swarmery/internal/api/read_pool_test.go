@@ -84,7 +84,6 @@ func TestHotGetsServeWhileWriterHeld(t *testing.T) {
 		"/api/needs-you",
 		"/api/alerts",
 		"/api/lessons?status=candidate",
-		"/api/retro/proposals?status=proposed,needs_target",
 	} {
 		start := time.Now()
 		resp, err := client.Get(srv.URL + p)

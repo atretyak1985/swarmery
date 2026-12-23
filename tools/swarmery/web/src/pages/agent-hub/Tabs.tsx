@@ -15,11 +15,9 @@ import type {
   RetroLesson,
 } from '../../api/types';
 import { fmtAgo, fmtDurationMs, fmtDayShort } from '../../lib/format';
-import { safeHref } from '../../lib/safeHref';
 import { displaySlug, findProject } from '../../lib/projectSlug';
 import { useScope } from '../../lib/scope';
 import { Empty } from '../../components/ui';
-import { isKeptBase, KeptBaseChip, ProposalFacets, ProposalFormLensChips } from './ProposalFacets';
 
 /* ----- Overview ----- */
 
@@ -236,12 +234,11 @@ function LessonRow({ lesson }: { lesson: RetroLesson }): JSX.Element {
 export function InsightsTab({ insights }: { insights: AgentInsights }): JSX.Element {
   const empty =
     insights.recommendations.length === 0 &&
-    insights.proposals.length === 0 &&
     insights.lessons.length === 0;
   if (empty)
     return (
       <Empty>
-        <Trans>no lessons, recommendations, or proposals for this agent</Trans>
+        <Trans>no lessons or recommendations for this agent</Trans>
       </Empty>
     );
   return (
@@ -264,43 +261,6 @@ export function InsightsTab({ insights }: { insights: AgentInsights }): JSX.Elem
                   <span className="ml-auto font-mono text-[9.5px] text-ink-faint">{rec.status}</span>
                 </div>
                 <div className="mt-1 text-[11.5px] text-ink-dim">{rec.detail}</div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {insights.proposals.length > 0 && (
-        <section>
-          <div className="mb-1.5 font-mono text-[10px] tracking-[0.1em] text-ink-faint uppercase">
-            <Trans>change proposals</Trans>
-          </div>
-          <div className="space-y-1.5">
-            {insights.proposals.map((p) => (
-              <div key={p.id} className="rounded-lg border border-line bg-bg px-3 py-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-[12.5px] text-ink">
-                    <Trans>Rewrite proposal</Trans>
-                  </span>
-                  <ProposalFormLensChips p={p} />
-                  <span className="ml-auto font-mono text-[9.5px] text-ink-faint">
-                    {isKeptBase(p) ? <KeptBaseChip /> : p.status}
-                  </span>
-                </div>
-                {!isKeptBase(p) && (
-                  <div className="mt-1 line-clamp-2 text-[11.5px] text-ink-dim">{p.rationale}</div>
-                )}
-                <ProposalFacets p={p} />
-                {p.pr_url !== null && (
-                  <a
-                    href={safeHref(p.pr_url) ?? undefined}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-1 inline-block font-mono text-[10.5px] text-brand hover:underline"
-                  >
-                    <Trans>view PR →</Trans>
-                  </a>
-                )}
               </div>
             ))}
           </div>

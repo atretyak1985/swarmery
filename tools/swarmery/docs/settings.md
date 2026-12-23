@@ -17,13 +17,13 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (172)
+## Machine — `SWARMERY_*` (163)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 161 |
+| daemon | 152 |
 | child | 7 |
 | family | 3 |
 | dev | 1 |
@@ -65,7 +65,6 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_EXTRACT_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to the runs that turn one session into suggested Triage cards; off omits the flag. |
 | `SWARMERY_HANDOFF_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `low` | live | yes | Reasoning effort passed as --effort to handoff brief runs; off omits the flag. |
 | `SWARMERY_HANDOFF_MODEL` | daemon | string | `claude-haiku-5-5` | restart | yes | Model pinned for handoff brief generation. |
-| `SWARMERY_IMPROVE_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Reasoning effort passed as --effort to the retro improvement loop's agent-rewriter runs; off omits the flag. |
 | `SWARMERY_LESSON_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed as --effort to lesson-generation runs; off omits the flag. |
 | `SWARMERY_LESSON_MODEL` | daemon | string | `claude-haiku-5-5` | restart | yes | Model passed as --model to lesson-generation runs. |
 | `SWARMERY_LESSON_MODEL_SHARE` | daemon | float | `0.6` | restart | yes | Share of a side's runs (in (0.5, 1]) one model must reach to be that side's dominant model for the lesson-verification model_switch confounder. |
@@ -77,14 +76,9 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_PLANNING_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Fallback reasoning effort passed as --effort to planner runs whose request names none; off omits the flag. |
 | `SWARMERY_PLANRUN_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Reasoning effort passed as --effort to plan runs; off omits the flag. |
 | `SWARMERY_PLANRUN_MODEL` | daemon | string | `claude-opus-5-5` | live | yes | Model passed verbatim as --model to plan runs. |
-| `SWARMERY_PROBE_BENCH_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `medium` | live | yes | Reasoning effort passed to the frozen-bench probe's run.sh for each bench task. |
-| `SWARMERY_PROBE_BENCH_MODEL` | daemon | string | `claude-opus-5-5` | live | yes | Model passed to the frozen-bench probe's run.sh for each bench task. |
 | `SWARMERY_PROBE_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `low` | live | yes | Reasoning effort for the project-config probe session that suggests values for a pack's config fields. |
-| `SWARMERY_PROBE_JUDGE_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `low` | live | yes | Reasoning effort for the proposal probe's blind comparison judge. |
-| `SWARMERY_PROBE_JUDGE_MODEL` | daemon | string | `claude-sonnet-5` | live | yes | Model for the proposal probe's blind comparison judge. |
 | `SWARMERY_PROVISION_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Reasoning effort for auto-provision generator runs. |
 | `SWARMERY_RESUME_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Reasoning effort for resume spawns that continue a session from the dashboard. |
-| `SWARMERY_RETROANALYSIS_EFFORT` | daemon | `low` \| `medium` \| `high` \| `xhigh` \| `max` | `high` | live | yes | Reasoning effort for retro-analysis runs. |
 | `SWARMERY_ROUTE_` | family | string | — | live | no | Complexity-router knobs: per-surface router modes (off, shadow, active) and the optional routing policy file. |
 | `SWARMERY_ROUTE_DISPATCH` | daemon | `off` \| `shadow` \| `active` | `shadow` | live | yes | Complexity-router mode for dispatched board cards: off skips it, shadow records decisions only, active applies them. |
 | `SWARMERY_ROUTE_PHASERUN` | daemon | `off` \| `shadow` \| `active` | `shadow` | live | yes | Complexity-router mode for phase runs: off skips it, shadow records decisions only, active applies them. |
@@ -128,8 +122,6 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_LINT_MAX_CLAUDE_MD_TOKENS` | daemon | int | `2500` | restart | yes | Maximum estimated tokens (length/4) a CLAUDE.md may hold before the claude_md_oversized lint rule fires. |
 | `SWARMERY_LINT_MIN_DOCS_SECTION` | daemon | int | `40` | live | yes | Minimum body length, in runes, of each required usage-guide subsection; a shorter one counts as absent for the docs_incomplete lint rule. |
 | `SWARMERY_LINT_MIN_SKILL_DESC` | daemon | int | `40` | live | yes | Minimum skill description length, in runes, below which the skill_short_description lint rule fires. |
-| `SWARMERY_PROBE_BENCH_MAX_USD` | daemon | float | `5` | live | yes | Cost cap in USD for one frozen-bench probe job. |
-| `SWARMERY_PROBE_MAX_USD` | daemon | float | `2` | live | yes | Cost cap in USD for one promptfoo proposal-probe job. |
 | `SWARMERY_QUALITY_GATES` | daemon | bool | `on` | live | yes | Kill switch for the proportional quality gates; off forces every phase's effective quality level to off without touching a project or phase doc. |
 | `SWARMERY_REVIEW_TIMEOUT_MIN` | daemon | int | `15` | restart | yes | Hard timeout in minutes for a phase review session; unset uses the verifier's timeout (SWARMERY_VERIFY_TIMEOUT_MIN). |
 | `SWARMERY_SURPRISE_AUTOVERIFY_AT` | daemon | float | — | restart | yes | Surprise index (0..1) at and above which a finished phase run is verified automatically with the surprise summary as focus hint; unset or off disables it. |
@@ -186,7 +178,6 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_NODE_DIR` | daemon | string | — | restart | no | Directory whose `node` every daemon-spawned session gets first on its PATH; unset pins the first `node` on the daemon's widened PATH. |
 | `SWARMERY_ONBOARD_ROOTS` | daemon | list | — | restart | no | Comma-separated allow-list of parent directories under which the dashboard may onboard, attach, detach and write project config; empty disables those endpoints. |
 | `SWARMERY_PROBES_DIR` | daemon | string | `~/.swarmery/probes` | live | no | Directory holding the CLI channel-probe verdict files. |
-| `SWARMERY_PROBE_PROMPTFOO_BIN` | daemon | string | — | live | no | Path to a promptfoo executable for proposal probes; unset runs npx at the version evals/package.json pins. |
 | `SWARMERY_PROBE_SCRIPT` | daemon | string | — | live | no | Path to a channel-probe harness script on disk used instead of the copy embedded in the binary. |
 | `SWARMERY_PROJECTS_ROOT` | daemon | string | `~/.claude/projects` | restart | no | Legacy single Claude Code projects root to ingest, used when SWARMERY_PROJECTS_ROOTS is unset. |
 | `SWARMERY_PROJECTS_ROOTS` | daemon | list | `~/.claude/projects` | restart | no | Comma-separated Claude Code projects roots to ingest; "auto" globs every ~/.claude*/projects. |

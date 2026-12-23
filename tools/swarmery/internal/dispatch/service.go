@@ -55,7 +55,7 @@ type Service struct {
 	Wt     WorktreeManager
 	UUID   func() string      // session-uuid generator (test seam)
 	now    func() time.Time   // clock (test seam)
-	Go     func(func())       // async-spawn seam (nil ⇒ real `go`), mirrors improveGo
+	Go     func(func())       // async-spawn seam (nil ⇒ real `go`)
 	Notify func(taskID int64) // emits task_updated (wired to api.publishTaskUpdated)
 	// Verifier, when attached, is poked on a no-sentinel in_review landing so
 	// auto-verification (fusion phase 6) grades the work while the worktree is
@@ -144,7 +144,7 @@ func (s *Service) ts() string { return s.clock().UTC().Format(tsFormat) }
 func (s *Service) spawn(fn func()) {
 	wrapped := func() {
 		// A panic in a dispatch goroutine must never take the daemon down —
-		// recover + log (mirrors spawnImprove / spawnProvision). The task row
+		// recover + log (mirrors spawnProvision). The task row
 		// stays wherever it reached; startup heal reclaims a wedged in_progress.
 		defer func() {
 			if r := recover(); r != nil {

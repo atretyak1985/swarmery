@@ -1,14 +1,7 @@
-// Package gitstat parses `git diff --numstat` output — the one grammar two
-// daemon features measure a change set with:
-//
-//   - internal/improve's apply gate, which must refuse a diff that touches any
-//     path outside its single target file and caps the change at 120 lines;
-//   - internal/actuals, which records what a finished phase run actually changed
-//     (files, lines, size band) for the learning loop.
-//
-// Both need the SAME answer about the same bytes, which is why the parser lives
-// here once rather than as two copies that would drift on the edge cases that
-// matter: binary rows, paths containing spaces, CRLF endings.
+// Package gitstat parses `git diff --numstat` output for internal/actuals, which
+// records what a finished phase run actually changed (files, lines, size band)
+// for the learning loop. The parser covers the edge cases that matter: binary
+// rows, paths containing spaces, CRLF endings.
 //
 // Callers are expected to run numstat with `--no-renames` (so every row has a
 // single path column rather than an `old => new` token) and with

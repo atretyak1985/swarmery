@@ -4,13 +4,11 @@
 // lists the single things on it below, which is what the group counts.
 
 import { plural, t } from '@lingui/core/macro';
-import type { AgentChangeProposal, Recommendation, RetroAgentRow, RetroAgentsResp, RetroFrictionResp } from '../../api/types';
+import type { Recommendation, RetroAgentRow, RetroAgentsResp, RetroFrictionResp } from '../../api/types';
 import type { PageTone, PlaceGroup, PlaceItem } from '../../components/place/PageDetail';
 import { fmtAgo } from '../../lib/format';
 import {
   type HealthTab,
-  countProposals,
-  countRecs,
   fmtPct,
   frictionCount,
   topAgents,
@@ -26,7 +24,6 @@ export const HOT_FAILED_PCT = 25;
 const MOVED_POINTS = 2;
 
 export const OPEN_RECS = ['proposed'] as const;
-export const OPEN_PROPOSALS = ['proposed', 'needs_target'] as const;
 
 export interface AgentMove {
   now: number;
@@ -73,7 +70,6 @@ export interface HealthPlaceInput {
   agents: RetroAgentsResp | null;
   friction: RetroFrictionResp | null;
   recs: readonly Recommendation[] | null;
-  proposals: readonly AgentChangeProposal[] | null;
   days: number;
 }
 
@@ -99,16 +95,7 @@ function removableSummary(friction: RetroFrictionResp): string | undefined {
   return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
-export function advisorOpenCount(
-  recs: readonly Recommendation[] | null,
-  proposals: readonly AgentChangeProposal[] | null,
-): number {
-  return (
-    (recs !== null ? countRecs(recs, OPEN_RECS) : 0) + (proposals !== null ? countProposals(proposals, OPEN_PROPOSALS) : 0)
-  );
-}
-
-export function healthGroups({ agents, friction, recs, proposals, days }: HealthPlaceInput): PlaceGroup[] {
+export function healthGroups({ agents, friction, recs, days }: HealthPlaceInput): PlaceGroup[] {
   const dayCount = String(days);
   const window = t`${dayCount} d`;
   const removable = friction !== null ? frictionCount(friction) : 0;
@@ -116,7 +103,6 @@ export function healthGroups({ agents, friction, recs, proposals, days }: Health
   const deniedTools = friction !== null ? uncoveredDenied(friction) : [];
   const errors = friction !== null ? untriagedErrors(friction) : [];
   const openRecs = (recs ?? []).filter((r) => (OPEN_RECS as readonly string[]).includes(r.status));
-  const advisorOpen = advisorOpenCount(recs, proposals);
   const spent = agents !== null ? String(Math.round(windowCell(agents).costUsd)) : null;
   const agentCount = agents?.agents.length ?? 0;
 
@@ -211,7 +197,7 @@ export function healthGroups({ agents, friction, recs, proposals, days }: Health
       key: 'advisor' satisfies HealthTab,
       label: t`Advisor`,
       tone: 'blue',
-      count: advisorOpen,
+      count: openRecs.length,
       items: [
         {
           key: 'all',

@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/atretyak1985/swarmery/tools/swarmery/internal/improve"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 )
 
@@ -295,60 +294,6 @@ func TestRetroAgents(t *testing.T) {
 			t.Errorf("approx = false, want true (rollup overlaps the prev window)")
 		}
 	})
-}
-
-// TestRetroAgentsImprovable pins the Improve-button gate: an agent that SHIPS
-// in the apply repo at origin/main (plugins/*/agents/<name>.md) is improvable;
-// an agent that only shows up as a subagent run but is not in the apply repo
-// (built-in like debugger, or a cross-project specialist) is not.
-func TestRetroAgentsImprovable(t *testing.T) {
-	db, err := store.Open(filepath.Join(t.TempDir(), "improvable.db"))
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
-
-	today := retroDay(t, 0)
-	mustExec := func(q string, args ...any) {
-		t.Helper()
-		if _, err := db.Exec(q, args...); err != nil {
-			t.Fatalf("exec: %v\n%s", err, q)
-		}
-	}
-	mustExec(`INSERT INTO projects (id, path, slug, name, first_seen) VALUES (1, '/w/a', '-w-a', 'A', ?)`, today)
-	mustExec(`INSERT INTO sessions (id, project_id, session_uuid, status, started_at) VALUES (1, 1, 'u1', 'completed', ?)`, today)
-	// Two subagent runs: tech-lead (ships in the apply repo) and debugger (does
-	// not — built-in / another checkout only).
-	mustExec(`INSERT INTO events (session_id, ts, type, status, payload, dedup_key) VALUES
-		(1, ?, 'subagent_start', 'ok', '{"subagent_type":"tech-lead"}', 'a1'),
-		(1, ?, 'subagent_start', 'ok', '{"subagent_type":"debugger"}',  'a2')`, today, today)
-
-	// The Improve service is repo-scoped: origin/main of the apply repo ships
-	// tech-lead but not debugger. Build the handler directly (NewServer wires the
-	// production OSExec + empty package-global repo, which can't be faked here).
-	h := &Handler{
-		DB: db,
-		Improve: &improve.Service{DB: db, Repo: "/repo",
-			Exec: &repoAgentsExec{agents: []string{"tech-lead"}}},
-	}
-	mux := http.NewServeMux()
-	Routes(mux, h)
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-
-	var out retroAgentsDTO
-	getJSON(t, srv.URL+"/api/retro/agents?"+retroRange(7), &out)
-
-	got := map[string]bool{}
-	for _, a := range out.Agents {
-		got[a.Agent] = a.Improvable
-	}
-	if !got["tech-lead"] {
-		t.Errorf("tech-lead improvable = false, want true (ships in the apply repo)")
-	}
-	if got["debugger"] {
-		t.Errorf("debugger improvable = true, want false (not in the apply repo)")
-	}
 }
 
 // retroFrictionServer seeds denied tool calls (Bash covered by an exact

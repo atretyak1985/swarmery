@@ -37,7 +37,6 @@ vi.mock('../api', () => ({
   fetchApprovals: vi.fn(async () => [{ id: 1 }, { id: 2 }]),
   fetchRecommendations: vi.fn(async () => ({ recommendations: [] })),
   fetchProjectRecommendations: vi.fn(async () => ({ recommendations: [] })),
-  fetchProposals: vi.fn(async () => ({ proposals: [] })),
   fetchStatsOverview: vi.fn(async () => ({ active: 1, waiting_approval: 0 })),
   fetchSessions: vi.fn(async () => ({ sessions: [{ id: 1 }], nextCursor: null })),
 }));

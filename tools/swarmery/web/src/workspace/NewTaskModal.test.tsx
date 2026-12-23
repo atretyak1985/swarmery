@@ -37,7 +37,6 @@ function rosterRow(name: string): AgentRosterRow {
     description: null,
     role: 'implement',
     enabledInProject: true,
-    improvable: true,
     runs30d: 0,
     successRate: null,
     failedShare: 0,

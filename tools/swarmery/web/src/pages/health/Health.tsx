@@ -14,13 +14,11 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import {
   type AnalyticsRange,
   fetchProjectRecommendations,
-  fetchProposals,
   fetchRecommendations,
   fetchRetroAgents,
   fetchRetroFriction,
 } from '../../api';
 import type {
-  AgentChangeProposal,
   Recommendation,
   RetroAgentsResp,
   RetroFrictionResp,
@@ -48,7 +46,6 @@ import {
   type HealthPreset,
   type HealthTab,
   becauseText,
-  countProposals,
   countRecs,
   daysFromParam,
   placeSub,
@@ -58,7 +55,7 @@ import {
   waitingText,
   windowCell,
 } from './healthModel';
-import { OPEN_PROPOSALS, OPEN_RECS, healthGroups } from './healthPlace';
+import { OPEN_RECS, healthGroups } from './healthPlace';
 
 const Retro = lazy(() => import('../Retro').then((m) => ({ default: m.Retro })));
 const Analytics = lazy(() => import('../Analytics').then((m) => ({ default: m.Analytics })));
@@ -112,7 +109,6 @@ export function Health(): JSX.Element {
   const [friction, setFriction] = useState<RetroFrictionResp | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recs, setRecs] = useState<Recommendation[] | null>(null);
-  const [proposals, setProposals] = useState<AgentChangeProposal[] | null>(null);
   // Absent while the daemon is unreachable or older than the field: no row.
   const autoMode = useHealth().health?.autoModeClassifier;
 
@@ -136,21 +132,17 @@ export function Health(): JSX.Element {
     (projectSlug === null ? fetchRecommendations(status) : fetchProjectRecommendations(projectSlug, status))
       .then((r) => setRecs(r.recommendations))
       .catch(() => setRecs(null));
-    fetchProposals(OPEN_PROPOSALS.join(','))
-      .then((r) => setProposals(r.proposals))
-      .catch(() => setProposals(null));
   }, [projectSlug]);
 
   const decisions = useMemo<PageRow[]>(() => {
     const findings = recs !== null ? countRecs(recs, OPEN_RECS) : 0;
-    const rewrites = proposals !== null ? countProposals(proposals, OPEN_PROPOSALS) : 0;
     return [
       {
         key: 'waiting',
         glyph: '●',
-        glyphTone: findings + rewrites > 0 ? 'amber' : 'faint',
+        glyphTone: findings > 0 ? 'amber' : 'faint',
         label: t`waiting on you`,
-        sub: waitingText(findings, rewrites),
+        sub: waitingText(findings),
         right: t`→ Needs you`,
         rightTone: 'amber',
         to: `${placeHref('needs-you', projectSlug)}?section=later`,
@@ -168,9 +160,9 @@ export function Health(): JSX.Element {
         to: `${placeHref('learning', projectSlug)}?tab=proof`,
       },
     ];
-  }, [recs, proposals, projectSlug, t]);
+  }, [recs, projectSlug, t]);
 
-  const groups = healthGroups({ agents, friction, recs, proposals, days });
+  const groups = healthGroups({ agents, friction, recs, days });
   const openGroup = groups.find((g) => g.key === tab) ?? groups[0];
   const selected = openGroup?.items.find((i) => i.key === item)?.key ?? openGroup?.items[0]?.key ?? null;
   const toBoard = useCallback((): void => pick('friction'), [pick]);

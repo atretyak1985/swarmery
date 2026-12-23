@@ -257,12 +257,8 @@ msgid "{files, plural, one {# file} few {# files} many {# files} other {# files}
 msgstr "{files, plural, one {# файл} few {# файли} many {# файлів} other {# файлу}}"
 
 #: src/pages/health/healthModel.ts
-msgid "{findings, plural, one {# Advisor finding} few {# Advisor findings} many {# Advisor findings} other {# Advisor findings}}"
-msgstr "{findings, plural, one {# знахідка радника} few {# знахідки радника} many {# знахідок радника} other {# знахідки радника}}"
-
-#: src/pages/health/healthModel.ts
-msgid "{findingsText} · {rewritesText} to approve"
-msgstr "{findingsText} · {rewritesText} на погодження"
+msgid "{findings, plural, one {# Advisor finding to approve} few {# Advisor findings to approve} many {# Advisor findings to approve} other {# Advisor findings to approve}}"
+msgstr "{findings, plural, one {# знахідка радника чекає} few {# знахідки радника чекають} many {# знахідок радника чекають} other {# знахідки радника чекають}}"
 
 #: src/pages/RoutingReport.tsx
 msgid "{groups, plural, one {# group(s)} few {# group(s)} many {# group(s)} other {# group(s)}} with {runs, plural, one {# run(s)} few {# run(s)} many {# run(s)} other {# run(s)}} hidden: fewer than {min} each."
@@ -422,10 +418,6 @@ msgstr "відхилено уроків: {rejected}: {0}"
 #: src/pages/Architecture.tsx
 msgid "{repoCount} repos · freshness unknown"
 msgstr "{repoCount} репозиторіїв · свіжість невідома"
-
-#: src/pages/health/healthModel.ts
-msgid "{rewrites, plural, one {# agent rewrite} few {# agent rewrites} many {# agent rewrites} other {# agent rewrites}}"
-msgstr "{rewrites, plural, one {# переписаний агент} few {# переписані агенти} many {# переписаних агентів} other {# переписаного агента}}"
 
 #: src/pages/Analytics.tsx
 msgid "{rowName} × {colName}: {cell} runs"
@@ -590,10 +582,6 @@ msgstr "${spent} за цей період"
 msgid "A candidate: it reaches no run until you accept it."
 msgstr "Кандидат: він не потрапить у жоден запуск, доки ви його не приймете."
 
-#: src/pages/canwait/InboxDetail.tsx
-msgid "A change to {agent}, drafted from its evidence"
-msgstr "Зміна для {agent}, підготована з його доказів"
-
 #: src/pages/knowledge/Knowledge.tsx
 msgid "A file the project remembers and loads when a run needs it. Edit it if it has gone stale."
 msgstr "Файл, який проєкт пам’ятає й завантажує, коли він потрібен запуску. Відредагуйте його, якщо він застарів."
@@ -601,10 +589,6 @@ msgstr "Файл, який проєкт пам’ятає й завантажу�
 #: src/pages/Lessons.tsx
 msgid "A review finding type that repeats in one area across two or more phases is proposed here too, marked review and citing its findings; dismissing it mutes that area for 30 days."
 msgstr "Тип зауваження з рев’ю, що повторюється в одній зоні у двох і більше фазах, теж пропонується тут — з позначкою рев’ю й посиланнями на ці зауваження; якщо його прибрати, ця зона стихне на 30 днів."
-
-#: src/pages/Retro.tsx
-msgid "a SKILL.md procedure edit, routed from a recurring retrospective lesson"
-msgstr "правка процедури в SKILL.md, виведена з уроку ретро, що повторюється"
 
 #: src/pages/Lessons.tsx
 msgid "accept"
@@ -688,21 +672,9 @@ msgstr "агент"
 msgid "Agent"
 msgstr "Агент"
 
-#: src/pages/canwait/laterModel.ts
-msgid "agent change"
-msgstr "зміна агента"
-
-#: src/pages/canwait/laterModel.ts
-msgid "agent changes"
-msgstr "зміни агентів"
-
 #: src/pages/Retro.tsx
 msgid "Agent cost"
 msgstr "Вартість агентів"
-
-#: src/pages/Retro.tsx
-msgid "Agent proposals"
-msgstr "Пропозиції агентів"
 
 #: src/pages/Retro.tsx
 msgid "Agent runs"
@@ -786,10 +758,6 @@ msgstr "уже актуальна"
 msgid "always allow {tool}"
 msgstr "завжди дозволяти {tool}"
 
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "always-on text"
-msgstr "постійний текст"
-
 #: src/pages/Retro.tsx
 msgid "an enabled auto-approve rule covers this tool"
 msgstr "цей інструмент покриває увімкнене правило автопогодження"
@@ -841,18 +809,6 @@ msgstr "погодження"
 #: src/pages/Retro.tsx
 msgid "Approvals resolved"
 msgstr "Вирішених погоджень"
-
-#: src/pages/canwait/InboxDetail.tsx
-msgid "approve"
-msgstr "погодити"
-
-#: src/pages/Retro.tsx
-msgid "Approve"
-msgstr "Погодити"
-
-#: src/pages/Retro.tsx
-msgid "Approving applies this diff on a fresh branch behind hard guardrails (neutrality scan clean, agent frontmatter present, ≤120 changed lines) and opens a PR via gh. It never auto-merges. Continue?"
-msgstr "Погодження застосує цей дифф у свіжій гілці під жорсткими запобіжниками (чистий скан нейтральності, наявний frontmatter агента, ≤120 змінених рядків) і відкриє PR через gh. Автозлиття не буває. Продовжити?"
 
 #: src/pages/system-hub/Profiles.tsx
 msgid "approximate"
@@ -952,10 +908,6 @@ msgstr "Сер. сесія"
 msgid "awaiting ≥{pct}% improvement"
 msgstr "чекаємо на покращення ≥{pct}%"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "base"
-msgstr "база"
-
 #: src/pages/health/Health.tsx
 msgid "because of you"
 msgstr "завдяки вам"
@@ -977,10 +929,6 @@ msgstr "Перш ніж пропонувати нового агента, роз
 msgid "behavior {behavior}"
 msgstr "поведінка {behavior}"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "bench cap {benchCap}"
-msgstr "ліміт бенча {benchCap}"
-
 #: src/pages/learning/TurnForecastPanel.tsx
 msgid "biggest miss"
 msgstr "найбільший промах"
@@ -988,10 +936,6 @@ msgstr "найбільший промах"
 #: src/pages/Analytics.tsx
 msgid "biggest mover"
 msgstr "найбільший зсув"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "blind pick"
-msgstr "сліпий вибір"
 
 #: src/pages/RoutingReport.tsx
 msgid "board cards"
@@ -1111,14 +1055,6 @@ msgstr "кандидат"
 msgid "candidates"
 msgstr "пропоновані"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "capped"
-msgstr "ліміт"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "case"
-msgstr "кейс"
-
 #: src/pages/Lessons.tsx
 msgid "cause:"
 msgstr "причина:"
@@ -1147,14 +1083,6 @@ msgstr "нотатка до зміни"
 #: src/pages/system/ItemDetail.tsx
 msgid "change note (optional)"
 msgstr "нотатка до зміни (необов’язково)"
-
-#: src/pages/agent-hub/Tabs.tsx
-msgid "change proposals"
-msgstr "пропозиції змін"
-
-#: src/pages/canwait/laterModel.ts
-msgid "Change to {agent}"
-msgstr "Зміна для {agent}"
 
 #: src/pages/system/docsSection.ts
 msgid "checked against the item it documents"
@@ -1293,7 +1221,6 @@ msgstr "копіювання записує редаговану копію в .
 msgid "copying…"
 msgstr "копіюємо…"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
 #: src/pages/health/PhaseRunsTab.tsx
 #: src/pages/Retro.tsx
 msgid "cost"
@@ -1346,10 +1273,6 @@ msgstr "створення · розклад · історія запусків"
 #: src/pages/system/CreateAgentForm.tsx
 msgid "create agent"
 msgstr "створити агента"
-
-#: src/pages/Retro.tsx
-msgid "created {createdAgo}"
-msgstr "створено {createdAgo}"
 
 #: src/pages/system/CreateAgentForm.tsx
 msgid "creating…"
@@ -1459,10 +1382,6 @@ msgstr "деталі…"
 #: src/pages/Retro.tsx
 msgid "deterministic: re-runs the local rule engine, calls no model"
 msgstr "детерміновано: перезапускає локальний рушій правил, модель не викликає"
-
-#: src/pages/Retro.tsx
-msgid "diff"
-msgstr "дифф"
 
 #: src/pages/system/ItemDetail.tsx
 msgid "diff…"
@@ -1682,10 +1601,6 @@ msgstr "Оцінки"
 msgid "Estimation accuracy"
 msgstr "Точність оцінок"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "eval suite"
-msgstr "eval-набір"
-
 #: src/pages/system/ModsTab.tsx
 msgid "events"
 msgstr "події"
@@ -1763,7 +1678,6 @@ msgstr "розвідка {exploreShare}%"
 msgid "Export CSV"
 msgstr "Експорт CSV"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
 #: src/pages/RoutingReport.tsx
 msgid "fail"
 msgstr "провал"
@@ -1844,14 +1758,6 @@ msgstr "тека"
 msgid "folder path"
 msgstr "шлях до теки"
 
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "follow-ups"
-msgstr "подальші кроки"
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "Follow-ups the rewriter could not make itself"
-msgstr "Подальші кроки, яких переписувач не може зробити сам"
-
 #: src/pages/LessonsCalibration.tsx
 msgid "forecast calibration"
 msgstr "калібрування прогнозів"
@@ -1891,17 +1797,9 @@ msgstr "Тертя, яке можна прибрати сьогодні"
 msgid "from"
 msgstr "від"
 
-#: src/pages/Retro.tsx
-msgid "from recommendation #{recId}"
-msgstr "з рекомендації #{recId}"
-
 #: src/pages/system/ItemDetail.tsx
 msgid "Frontmatter"
 msgstr "Frontmatter"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "frozen bench"
-msgstr "заморожений бенч"
 
 #: src/pages/learning/Learning.tsx
 msgid "gathering"
@@ -2067,7 +1965,6 @@ msgstr "Частка влучань"
 msgid "hit rate per confidence bin"
 msgstr "частка влучань за інтервалом упевненості"
 
-#: src/pages/agent-hub/ProposalFacets.tsx
 #: src/pages/system/ModsTab.tsx
 msgid "hook"
 msgstr "хук"
@@ -2158,10 +2055,6 @@ msgid "if you ack"
 msgstr "якщо прийняти"
 
 #: src/pages/canwait/InboxDetail.tsx
-msgid "if you approve"
-msgstr "якщо погодите"
-
-#: src/pages/canwait/InboxDetail.tsx
 msgid "if you dismiss"
 msgstr "якщо відхилите"
 
@@ -2174,20 +2067,12 @@ msgid "if you probe & resume"
 msgstr "якщо перевірите й відновите"
 
 #: src/pages/canwait/InboxDetail.tsx
-msgid "if you reject"
-msgstr "якщо відкинете"
-
-#: src/pages/canwait/InboxDetail.tsx
 msgid "if you retire"
 msgstr "якщо приберете"
 
 #: src/pages/canwait/InboxDetail.tsx
 msgid "if you track"
 msgstr "якщо відстежуватимете"
-
-#: src/pages/Retro.tsx
-msgid "Improve"
-msgstr "Покращити"
 
 #: src/pages/Lessons.tsx
 msgid "in force · {days} d"
@@ -2311,21 +2196,9 @@ msgstr "лише kebab-case: малі літери, цифри, одинарні
 msgid "keep"
 msgstr "залишити"
 
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "keep as is"
-msgstr "залишити як є"
-
 #: src/pages/system/ModsTab.tsx
 msgid "keeps a store"
 msgstr "зберігає дані"
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "kept as is"
-msgstr "залишено як є"
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "knowledge"
-msgstr "знання"
 
 #: src/pages/knowledge/Knowledge.tsx
 msgid "Knowledge"
@@ -2819,8 +2692,8 @@ msgid "no lessons match “{filter}”"
 msgstr "жоден урок не відповідає «{filter}»"
 
 #: src/pages/agent-hub/Tabs.tsx
-msgid "no lessons, recommendations, or proposals for this agent"
-msgstr "у цього агента немає уроків, рекомендацій чи пропозицій"
+msgid "no lessons or recommendations for this agent"
+msgstr "для цього агента немає уроків чи рекомендацій"
 
 #: src/pages/system/InsightsTab.tsx
 msgid "no local copy shadows a plugin component"
@@ -2874,10 +2747,6 @@ msgstr "немає проєктів з увімкненим graphify-pack — у
 msgid "no projects with lsp-pack enabled — enable it in a project’s plugins card"
 msgstr "немає проєктів з увімкненим lsp-pack — увімкніть його в картці плагінів проєкту"
 
-#: src/pages/Retro.tsx
-msgid "no proposals"
-msgstr "пропозицій немає"
-
 #: src/pages/Lessons.tsx
 msgid "no reason recorded"
 msgstr "причину не записано"
@@ -2922,10 +2791,6 @@ msgstr "немає схожих описів скілів і жодного пр
 msgid "No skill-audit report yet — seed config/routines/skill-audit.json."
 msgstr "Звіту аудиту скілів ще немає — засійте config/routines/skill-audit.json."
 
-#: src/pages/Retro.tsx
-msgid "no SKILL.md was resolved from the lesson; dismissing frees the slot so the rule can re-propose"
-msgstr "з уроку не вдалося визначити SKILL.md; відхилення звільнить слот, і правило зможе запропонувати знову"
-
 #: src/pages/memory/StaleFactsPanel.tsx
 msgid "No stale facts found"
 msgstr "Застарілих фактів не знайдено"
@@ -2933,14 +2798,6 @@ msgstr "Застарілих фактів не знайдено"
 #: src/pages/Retro.tsx
 msgid "no subagent activity in this range"
 msgstr "у цьому періоді субагенти не працювали"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "no suite"
-msgstr "немає набору"
-
-#: src/pages/Retro.tsx
-msgid "no target file — dismissing is the only transition"
-msgstr "цільового файлу немає — єдиний можливий перехід — відхилити"
 
 #: src/pages/agent-hub/Tabs.tsx
 msgid "no tasks this agent executed"
@@ -3013,10 +2870,6 @@ msgstr "не допомагає"
 msgid "Not injected into any run yet."
 msgstr "Ще не додано в жоден запуск."
 
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "not judged"
-msgstr "без судді"
-
 #: src/pages/system/ModsTab.tsx
 msgid "not validated"
 msgstr "не перевірено"
@@ -3069,10 +2922,6 @@ msgstr "зайнятість / досягнуто за період · знім�
 msgid "On this page"
 msgstr "На цій сторінці"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "One sample per case: treat a single flip as noise and a difference that repeats across runs as signal."
-msgstr "Одна вибірка на кейс: поодинокий перемикач — це шум, а різниця, що повторюється між прогонами, — сигнал."
-
 #: src/pages/Retro.tsx
 msgid "open in Needs you →"
 msgstr "відкрити в «Потребує вас» →"
@@ -3084,10 +2933,6 @@ msgstr "відкрити у Системі"
 #: src/pages/agent-hub/Tabs.tsx
 msgid "open insights"
 msgstr "відкриті інсайти"
-
-#: src/pages/Retro.tsx
-msgid "open PR ↗"
-msgstr "відкрити PR ↗"
 
 #: src/pages/canwait/ReviewItem.tsx
 msgid "open the plan →"
@@ -3148,10 +2993,6 @@ msgstr "помилка розбору"
 #: src/pages/Memory.tsx
 msgid "partial: moved {movedCount} · backup {backup}"
 msgstr "частково: перенесено {movedCount} · резервна копія {backup}"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "pass"
-msgstr "пройдено"
 
 #: src/pages/system/ModsTab.tsx
 msgid "passed"
@@ -3307,41 +3148,13 @@ msgstr "перегляд"
 msgid "Preview"
 msgstr "Перегляд"
 
-#: src/pages/Retro.tsx
-msgid "preview the evidence, then generate a minimal diff to THIS agent’s definition file only"
-msgstr "перегляньте докази, потім згенеруйте мінімальний дифф лише до файлу визначення ЦЬОГО агента"
-
 #: src/pages/health/ModCostPanel.tsx
 msgid "pricing table"
 msgstr "таблиця цін"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "Probe"
-msgstr "Проба"
-
 #: src/pages/canwait/InboxDetail.tsx
 msgid "probe & resume"
 msgstr "перевірити й відновити"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "Probe again"
-msgstr "Проба ще раз"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "Probe: the agent's eval suite on the current file vs this proposal"
-msgstr "Проба: eval-набір агента на поточному файлі проти цієї пропозиції"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "probing…"
-msgstr "проба триває…"
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "procedure"
-msgstr "процедура"
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "procedure + knowledge"
-msgstr "процедура + знання"
 
 #: src/pages/health/ResourcesTab.tsx
 msgid "process"
@@ -3414,18 +3227,6 @@ msgstr "Доказ"
 msgid "proof · {word}"
 msgstr "доказ · {word}"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "proposal"
-msgstr "пропозиція"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "proposal probe"
-msgstr "проба пропозиції"
-
-#: src/pages/health/HealthOverview.tsx
-msgid "propose a change"
-msgstr "запропонувати зміну"
-
 #: src/pages/Lessons.tsx
 msgid "proposed because reviewers raised the same finding type in this area in several phases"
 msgstr "запропоновано, бо рев’юери знаходили той самий тип зауважень у цій зоні в кількох фазах"
@@ -3482,14 +3283,6 @@ msgstr "повторні делегування {redispatchPct}%"
 msgid "re-dispatched"
 msgstr "запущено повторно"
 
-#: src/pages/Retro.tsx
-msgid "Re-run apply"
-msgstr "Застосувати знову"
-
-#: src/pages/Retro.tsx
-msgid "re-run the apply/PR pipeline (e.g. after a gh outage)"
-msgstr "перезапустити конвеєр застосування/PR (наприклад, після збою gh)"
-
 #: src/pages/Lessons.tsx
 msgid "Reached {usesText} runs so far: too few to judge. Proof needs {minRuns}."
 msgstr "Поки охопив {usesText} запусків: замало для висновків. Для доказу потрібно {minRuns}."
@@ -3534,14 +3327,6 @@ msgstr "повторюється: радник подає це як рекоме
 #: src/pages/Retro.tsx
 msgid "redispatch-classified ledger rows / total delegations in range"
 msgstr "рядки журналу, класифіковані як повторне делегування / усі делегування за період"
-
-#: src/pages/canwait/InboxDetail.tsx
-msgid "reject"
-msgstr "відхилити"
-
-#: src/pages/Retro.tsx
-msgid "Reject"
-msgstr "Відхилити"
 
 #: src/pages/Lessons.tsx
 msgid "relied on {reliedPct}% of {uses}"
@@ -3636,10 +3421,6 @@ msgstr "ретро ×{count}"
 msgid "retro…"
 msgstr "ретро…"
 
-#: src/pages/Retro.tsx
-msgid "Retry"
-msgstr "Повторити"
-
 #: src/pages/Lessons.tsx
 msgid "review"
 msgstr "рев’ю"
@@ -3664,10 +3445,6 @@ msgstr "вичитано"
 #: src/pages/canwait/laterModel.ts
 msgid "reviews"
 msgstr "рев’ю"
-
-#: src/pages/agent-hub/Tabs.tsx
-msgid "Rewrite proposal"
-msgstr "Пропозиція переписати"
 
 #: src/pages/system/ModsTab.tsx
 msgid "rewrites what Claude reads"
@@ -3730,22 +3507,10 @@ msgstr "спершу зробіть пробний прогін"
 msgid "Run a dry run to see which closed entries can move to <0>closed/</0>. Nothing is written until you press apply, and every touched file is backed up first."
 msgstr "Зробіть пробний прогін, щоб побачити, які закриті записи можна перенести в <0>closed/</0>. Ніщо не записується, доки ви не натиснете «застосувати», і кожен змінений файл спершу копіюється в резерв."
 
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "Run bench"
-msgstr "Запустити бенч"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "Run bench again"
-msgstr "Бенч ще раз"
-
 #: src/pages/agent-hub/RunNow.tsx
 #: src/pages/AgentHub.tsx
 msgid "run once"
 msgstr "запустити раз"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "running bench…"
-msgstr "бенч триває…"
 
 #: src/pages/Analytics.tsx
 #: src/pages/health/HealthOverview.tsx
@@ -3759,14 +3524,6 @@ msgstr "запуски"
 #: src/pages/Analytics.tsx
 msgid "Runs"
 msgstr "Запуски"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "Runs each frozen-bench task tagged for this agent as a whole session, once as the current agent and once as the proposal, and stops between tasks at the bench cap of {benchCap}. It never approves, applies or rejects."
-msgstr "Запускає кожну задачу замороженого бенча, позначену для цього агента, як цілу сесію: раз як поточний агент і раз як пропозицію; між задачами зупиняється на ліміті бенча {benchCap}. Ніколи не схвалює, не застосовує і не відхиляє."
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "Runs every suite case twice through claude -p and stops at the cost cap of {cap}. It never approves, applies or rejects."
-msgstr "Запускає кожен кейс набору двічі через claude -p і зупиняється на ліміті витрат {cap}. Ніколи не схвалює, не застосовує і не відхиляє."
 
 #: src/pages/Lessons.tsx
 msgid "runs reached"
@@ -3835,10 +3592,6 @@ msgstr "область"
 #: src/pages/health/healthPlace.ts
 msgid "scorecards · judged sessions"
 msgstr "картки оцінок · оцінені сесії"
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "script"
-msgstr "скрипт"
 
 #: src/pages/Analytics.tsx
 msgid "SDLC funnel"
@@ -3959,9 +3712,7 @@ msgstr "схожі описи скілів і скіли, завантажені
 msgid "similar skills"
 msgstr "схожі скіли"
 
-#: src/pages/agent-hub/ProposalFacets.tsx
 #: src/pages/Analytics.tsx
-#: src/pages/Retro.tsx
 msgid "skill"
 msgstr "скіл"
 
@@ -4006,10 +3757,6 @@ msgstr "Скіли, які варто розширити першими — ау
 msgid "skills…"
 msgstr "скіли…"
 
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "Some hunks change how to act, others change what is true."
-msgstr "Одні фрагменти змінюють те, як діяти, інші — те, що є правдою."
-
 #: src/pages/lessons/EffectVerdictChip.tsx
 msgid "Something else changed in the measured window, so the drop cannot be credited to this lesson alone. It ranks like an unmeasured lesson and is never proposed as ineffective."
 msgstr "У виміряному вікні змінилося щось іще, тож зниження не можна приписати лише цьому уроку. Він ранжується як невиміряний і ніколи не пропонується як неефективний."
@@ -4028,10 +3775,6 @@ msgstr "сортувати список"
 #: src/pages/SystemHub.tsx
 msgid "source"
 msgstr "джерело"
-
-#: src/pages/Retro.tsx
-msgid "source recommendation"
-msgstr "вихідна рекомендація"
 
 #: src/pages/system/ModsTab.tsx
 msgid "spawns processes"
@@ -4117,10 +3860,6 @@ msgstr "Перестати застосовувати «{lessonTitle}»?"
 #: src/pages/canwait/laterModel.ts
 msgid "stop using a lesson?"
 msgstr "перестати застосовувати урок?"
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "subagent"
-msgstr "субагент"
 
 #: src/pages/Retro.tsx
 msgid "success"
@@ -4234,7 +3973,6 @@ msgstr "система в режимі лише читання — копіюв�
 msgid "target"
 msgstr "ціль"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
 #: src/pages/Retro.tsx
 msgid "task"
 msgstr "задача"
@@ -4283,18 +4021,6 @@ msgstr "Після цього уроку область стала більш н
 msgid "The area's surprise barely moved after this lesson."
 msgstr "Після цього уроку здивування в області майже не змінилося."
 
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "The blind judge's pick where both sides agree on the hard checks"
-msgstr "Вибір сліпого судді там, де обидві сторони збігаються на жорстких перевірках"
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "The change is about how to act: steps, rules, checks."
-msgstr "Зміна про те, як діяти: кроки, правила, перевірки."
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "The change is about what is true: facts, paths, conventions."
-msgstr "Зміна про те, що є правдою: факти, шляхи, домовленості."
-
 #: src/pages/system/HooksTab.tsx
 msgid "The command will <0>stop executing in Claude Code</0> — {event} no longer triggers it. The entry stays in the settings file (parked under <1>_swarmery_disabled_hooks</1>) and can be re-enabled here."
 msgstr "Команда <0>перестане виконуватись у Claude Code</0> — {event} більше її не запускає. Запис лишається у файлі налаштувань (відкладений у <1>_swarmery_disabled_hooks</1>), і його можна знову ввімкнути тут."
@@ -4306,10 +4032,6 @@ msgstr "Команда знову виконуватиметься у Claude Cod
 #: src/pages/canwait/InboxDetail.tsx
 msgid "The daemon stopped starting cards, phases and plans on it {stoppedAgo} ago, so no more runs are spent finding that out."
 msgstr "Демон перестав запускати на ньому картки, фази й плани {stoppedAgo} тому, тож запуски більше не витрачаються на те, щоб це з’ясовувати."
-
-#: src/pages/canwait/InboxDetail.tsx
-msgid "The draft is closed. Nothing in the agent changes."
-msgstr "Чернетку закрито. В агенті ніщо не змінюється."
 
 #: src/pages/system/ItemDetail.tsx
 msgid "The editor is re-seeded with the current on-disk content and a fresh base_hash. Your draft is <0>discarded</0> — use “copy my text” first if you want to keep it."
@@ -4388,10 +4110,6 @@ msgid "The proposal closes and this reason is held off for 30 days."
 msgstr "Пропозиція закривається, а цю причину відкладено на 30 днів."
 
 #: src/pages/canwait/InboxDetail.tsx
-msgid "The proposal is marked approved; applying it opens a pull request you review."
-msgstr "Пропозицію позначено погодженою; застосування відкриє pull request, який ви переглянете."
-
-#: src/pages/canwait/InboxDetail.tsx
 msgid "The recommendation is closed. It reopens on its own if the rule keeps firing."
 msgstr "Рекомендацію закрито. Вона відкриється знову сама, якщо правило й далі спрацьовуватиме."
 
@@ -4410,10 +4128,6 @@ msgstr "Рев’ю зникає з цього списку. Воно лишає
 #: src/pages/canwait/ReviewItem.tsx
 msgid "The reviewer left no findings text."
 msgstr "Рев’юер не лишив тексту знахідок."
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "The rewriter found the file already does the job and proposed no change. Nobody rejected it."
-msgstr "Переписувач з'ясував, що файл уже робить свою справу, і не запропонував змін. Ніхто цього не відхиляв."
 
 #: src/pages/health/healthModel.ts
 msgid "the window before"
@@ -4450,10 +4164,6 @@ msgstr "у цього проєкту вже є власна копія цьог�
 #: src/pages/Analytics.tsx
 msgid "This range"
 msgstr "Цей період"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "tie"
-msgstr "нічия"
 
 #: src/pages/RoutingReport.tsx
 msgid "tier"
@@ -4556,15 +4266,10 @@ msgstr "Найчастіші групи помилок"
 msgid "Top processes outside Swarmery"
 msgstr "Найважчі процеси поза Swarmery"
 
-#: src/pages/agent-hub/ProposalProbes.tsx
 #: src/pages/Analytics.tsx
 #: src/pages/health/ResourcesTab.tsx
 msgid "total"
 msgstr "усього"
-
-#: src/pages/agent-hub/ProposalProbes.tsx
-msgid "total · earlier runs not shown: {earlier}"
-msgstr "усього · попередніх прогонів не показано: {earlier}"
 
 #: src/pages/Retro.tsx
 msgid "Total wait"
@@ -4746,10 +4451,6 @@ msgstr "версій <0>{versionCount}</0>"
 msgid "versions are identical — no content change between the snapshots"
 msgstr "версії ідентичні — між знімками вміст не змінився"
 
-#: src/pages/agent-hub/Tabs.tsx
-msgid "view PR →"
-msgstr "переглянути PR →"
-
 #: src/pages/Architecture.tsx
 msgid "vs {base} · {fileCount}"
 msgstr "проти {base} · {fileCount}"
@@ -4766,7 +4467,6 @@ msgstr "проти попер. {prevRunsCount}"
 msgid "waiting on you"
 msgstr "чекає на вас"
 
-#: src/pages/agent-hub/ProposalFacets.tsx
 #: src/pages/system/ModsTab.tsx
 msgid "warnings"
 msgstr "попередження"
@@ -4827,17 +4527,9 @@ msgstr "Куди пішли гроші й токени."
 msgid "Where the pick differed"
 msgstr "Де вибір відрізнявся"
 
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "Where the rewriter put this change on the form ladder (skill, script, subagent, hook, always-on text last)."
-msgstr "Де на драбині форм переписувач розмістив цю зміну (скіл, скрипт, субагент, хук, постійний текст — в останню чергу)."
-
 #: src/pages/SystemShell.tsx
 msgid "which packs a project enables"
 msgstr "які паки вмикає проєкт"
-
-#: src/pages/agent-hub/ProposalFacets.tsx
-msgid "Why the file stays as it is"
-msgstr "Чому файл залишається як є"
 
 #: src/pages/learning/TurnForecastPanel.tsx
 msgid "window"

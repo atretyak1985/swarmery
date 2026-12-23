@@ -22,7 +22,6 @@ var dangerous = []string{
 	"NODE_DIR",
 	"LAUNCH_PATH",
 	"SPAWN_PATH",
-	"PROBE_PROMPTFOO_BIN",
 	"PROBE_SCRIPT",
 	"SECRETS_DIR",
 	"CREDENTIALS_DIR",

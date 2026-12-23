@@ -65,7 +65,7 @@ func (e *ErrSkipped) Error() string { return "extract: session not eligible for 
 
 // Service owns on-demand extraction: single-flight per session, the digest, the
 // model run, the parse, and the idempotent insert. Async execution is the
-// caller's job, mirroring internal/verify and internal/improve.
+// caller's job, mirroring internal/verify.
 type Service struct {
 	DB  *sql.DB
 	Run Runner

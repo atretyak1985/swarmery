@@ -159,7 +159,7 @@ export function AgentDetail({
         id_ === 'runs'
           ? profile.runs.length
           : id_ === 'insights'
-            ? profile.insights.recommendations.length + profile.insights.proposals.length + profile.insights.lessons.length
+            ? profile.insights.recommendations.length + profile.insights.lessons.length
             : 0;
       const label = i18n._(TAB_LABELS[id_]);
       return [id_, badge > 0 ? `${label} ${String(badge)}` : label];

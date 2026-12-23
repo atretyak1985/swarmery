@@ -86,11 +86,8 @@ var censusRawArgv = []string{
 	"internal/decide/claude.go",
 	"internal/extract/runner.go",
 	"internal/handoff/runner.go",
-	"internal/improve/runner.go",
 	"internal/lessons/runner.go",
 	"internal/plainsum/runner.go",
-	"internal/probe/judge.go",
-	"internal/retroanalysis/runner.go",
 	"internal/routines/runner.go",
 	"internal/trajjudge/trajjudge.go",
 }
@@ -168,8 +165,8 @@ func TestSettingSourceSeamCensus(t *testing.T) {
 	all = append(all, censusMentionOnly...)
 	censusAssert(t, "of files mentioning "+censusFlag+" at all", mentions, all)
 
-	if n := len(censusRawArgv) + len(censusSpecField); n != 17 {
-		t.Fatalf("G7 is seventeen seams (twelve, plus plainsum, the proposal-probe judge, phaserun, planrun and planning); the census lists %d", n)
+	if n := len(censusRawArgv) + len(censusSpecField); n != 14 {
+		t.Fatalf("G7 is fourteen seams (plainsum, phaserun, planrun and planning among them); the census lists %d", n)
 	}
 }
 

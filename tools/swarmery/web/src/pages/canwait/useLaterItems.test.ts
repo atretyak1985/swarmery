@@ -22,7 +22,6 @@ vi.mock('../../api', async (importOriginal) => ({
   fetchApprovals: vi.fn(async () => [{ id: 1 }]),
   fetchRecommendations: vi.fn(),
   fetchProjectRecommendations: vi.fn(),
-  fetchProposals: vi.fn(),
 }));
 
 vi.mock('../../api/lessons', async (importOriginal) => ({
@@ -64,7 +63,6 @@ const RETIRE = {
 beforeEach(() => {
   vi.mocked(api.fetchRecommendations).mockResolvedValue({ recommendations: [REC] } as never);
   vi.mocked(api.fetchProjectRecommendations).mockResolvedValue({ recommendations: [REC] } as never);
-  vi.mocked(api.fetchProposals).mockResolvedValue({ proposals: [] } as never);
   vi.mocked(lessons.fetchRetirements).mockResolvedValue([RETIRE] as never);
 });
 
@@ -87,10 +85,10 @@ describe('useLaterItems', () => {
   });
 
   it('reports a failed source by its kind and keeps the rest', async () => {
-    vi.mocked(api.fetchProposals).mockRejectedValue(new Error('boom'));
+    vi.mocked(lessons.fetchRetirements).mockRejectedValue(new Error('boom'));
     const { result } = renderHook(() => useLaterItems(null));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.errors).toEqual(['proposal']);
-    expect(result.current.items).toHaveLength(2);
+    expect(result.current.errors).toEqual(['retire']);
+    expect(result.current.items).toHaveLength(1);
   });
 });

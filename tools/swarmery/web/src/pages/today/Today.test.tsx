@@ -32,7 +32,6 @@ vi.mock('../../api', () => ({
   getNeedsYou: vi.fn(),
   fetchRecommendations: vi.fn(),
   fetchProjectRecommendations: vi.fn(),
-  fetchProposals: vi.fn(),
   resolveApproval: vi.fn(async () => ({})),
 }));
 
@@ -150,7 +149,6 @@ function mockData(opts: { approvals: number; lessons: number; sessions: unknown[
   vi.mocked(api.fetchSessions).mockResolvedValue({ sessions: opts.sessions, nextCursor: null } as never);
   vi.mocked(api.fetchRecommendations).mockResolvedValue({ recommendations: [] });
   vi.mocked(api.fetchProjectRecommendations).mockResolvedValue({ recommendations: [] });
-  vi.mocked(api.fetchProposals).mockResolvedValue({ proposals: [] } as never);
   vi.mocked(api.getNeedsYou).mockResolvedValue({
     items: Array.from({ length: opts.approvals }, (_, i) => blocker(i + 1)),
     generatedAt: iso(0),

@@ -79,38 +79,3 @@ func TestListEpicsPhaseSurprise(t *testing.T) {
 		t.Errorf("a vanished phase built a frame %s (%v); want skip", f, err)
 	}
 }
-
-// The retro report carries the window's top non-post-hoc surprises, and the
-// digest cites each as [E:phase:<id>].
-func TestRetroReportCarriesSurprises(t *testing.T) {
-	srv, db := retroReportServer(t)
-	today := retroDay(t, 0)
-	for _, q := range []string{
-		`INSERT INTO epic_phases (id, workspace_task_id, seq, name, doc_path, depends_on) VALUES
-			(41, 1, 1, 'Scoring', '/ws/plan/phase-1.md', '[]'),
-			(42, 1, 2, 'Backfilled', '/ws/plan/phase-2.md', '[]'),
-			(43, 1, 3, 'Calm', '/ws/plan/phase-3.md', '[]')`,
-		`INSERT INTO phase_surprise (phase_id, session_uuid, surprise_index, top_component, summary, forecast_post_hoc, computed_at) VALUES
-			(41, 'r1', 0.7, 'outcome_miss', 'surprise 0.70 — top: outcome_miss', 0, ?),
-			(41, 'r0', 0.2, 'size_miss', 'older run', 0, ?),
-			(42, 'r2', 0.9, 'size_miss', 'post hoc', 1, ?),
-			(43, 'r3', 0, '', 'as forecast', 0, ?)`,
-	} {
-		args := []any{}
-		if strings.Contains(q, "?") {
-			args = []any{today, today, today, today}
-		}
-		if _, err := db.Exec(q, args...); err != nil {
-			t.Fatalf("seed: %v", err)
-		}
-	}
-	var out retroReportResponse
-	getJSON(t, srv.URL+"/api/retro/report?"+retroRange(7), &out)
-	got := out.Report.Surprises.Surprises
-	if len(got) != 1 || got[0].PhaseID != 41 || got[0].Index != 0.7 || got[0].Plan != "Ship the loop" {
-		t.Fatalf("surprises = %+v, want only phase 41 at its highest run (0.7)", got)
-	}
-	if !strings.Contains(out.Digest, "[E:phase:41]") || strings.Contains(out.Digest, "[E:phase:42]") {
-		t.Errorf("digest citations wrong:\n%s", out.Digest)
-	}
-}

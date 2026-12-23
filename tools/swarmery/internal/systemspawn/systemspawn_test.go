@@ -225,8 +225,8 @@ func TestAttachBoundCarriesTheAccountSecretStore(t *testing.T) {
 	}
 }
 
-// THE one estate assertion for all five System engines (extract, handoff,
-// improve, retroanalysis, trajjudge): each gets its environment from Attach, and
+// THE one estate assertion for all System engines (extract, handoff, lessons,
+// plainsum, trajjudge): each gets its environment from Attach, and
 // Attach resolves the SYSTEM project (~/.swarmery), so the store a System run
 // carries is the System project's estate — never some repo's. An estate declared
 // on an ordinary project, or on $HOME itself, must not reach it.

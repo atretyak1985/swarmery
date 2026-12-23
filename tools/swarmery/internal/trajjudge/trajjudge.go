@@ -22,7 +22,7 @@ import (
 )
 
 // Runner executes one judge prompt and returns the model's raw stdout.
-// Mocked in tests; production is ClaudeRunner. Twin of internal/improve.Runner.
+// Mocked in tests; production is ClaudeRunner.
 type Runner interface {
 	Run(ctx context.Context, prompt string) (string, error)
 }
@@ -244,8 +244,7 @@ const effortEnv = "SWARMERY_TRAJJUDGE_EFFORT"
 
 // ClaudeRunner runs `claude -p --model <id> --effort <e> --output-format text`
 // with the prompt on stdin. Binary resolution is a plain PATH lookup (same as
-// internal/toolproc). One of three twins — internal/improve.ClaudeRunner,
-// internal/trajjudge.ClaudeRunner, and internal/handoff.ClaudeRunner — keep the
+// internal/toolproc). Twin of internal/handoff.ClaudeRunner — keep the
 // flag order, stdin, System-cwd chdir, and stderr handling in lockstep.
 type ClaudeRunner struct {
 	// Model overrides DefaultModel when non-empty (SWARMERY_TRAJJUDGE_MODEL).

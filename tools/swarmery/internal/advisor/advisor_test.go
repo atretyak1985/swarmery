@@ -198,8 +198,8 @@ func TestR2IgnoresInfraNoise(t *testing.T) {
 	if n == nil || n.errors != 5 || n.byClass[InfraNoise] != 5 || n.byClass[BehaviorFixable] != 0 {
 		t.Fatalf("netty = %+v, want 5 errors all infra_noise", n)
 	}
-	if n.failedRuns() != 5 || n.behaviorFailedRuns() != 0 {
-		t.Fatalf("netty failed runs = %d/%d (raw/behavior), want 5/0", n.failedRuns(), n.behaviorFailedRuns())
+	if len(n.failedRunKeys) != 5 || n.behaviorFailedRuns() != 0 {
+		t.Fatalf("netty failed runs = %d/%d (raw/behavior), want 5/0", len(n.failedRunKeys), n.behaviorFailedRuns())
 	}
 
 	fs, err := r2AgentErrorRate(db, evalWindow())
@@ -271,7 +271,7 @@ func TestR2FailedRunShare(t *testing.T) {
 		t.Fatalf("window: %v", err)
 	}
 	b := acc["burst"]
-	if b == nil || b.runs != 10 || b.errors != 3 || b.failedRuns() != 1 {
+	if b == nil || b.runs != 10 || b.errors != 3 || len(b.failedRunKeys) != 1 {
 		t.Fatalf("burst = %+v, want runs 10 errors 3 failed_runs 1", b)
 	}
 
@@ -324,7 +324,7 @@ func TestR2FailedRunDedupStopPlusToolErrors(t *testing.T) {
 		t.Fatalf("window: %v", err)
 	}
 	a := acc["dedup"]
-	if a == nil || a.runs != 1 || a.errors != 3 || a.failedRuns() != 1 {
+	if a == nil || a.runs != 1 || a.errors != 3 || len(a.failedRunKeys) != 1 {
 		t.Fatalf("dedup = %+v, want runs 1 errors 3 failed_runs 1 (stop + tool errors fold to one run)", a)
 	}
 }

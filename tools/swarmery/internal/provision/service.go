@@ -17,7 +17,7 @@ import (
 
 // Service owns provision jobs: single-flight enqueue, the install→freshness→
 // generate pipeline, durable status, and startup self-heal. Async execution is
-// the caller's job (api.spawnProvision), mirroring internal/improve.
+// the caller's job (api.spawnProvision).
 type Service struct {
 	DB      *sql.DB
 	Runner  Runner

@@ -86,7 +86,6 @@ import type {
   MemoryListResp,
   PlaybookRollup,
   ProductivityResp,
-  ProposalsResp,
   ProvisionResponse,
   Recommendation,
   RecommendationsResp,
@@ -95,7 +94,6 @@ import type {
   RetroFrictionResp,
   RetroLessonGroupsResp,
   RetroLessonsResp,
-  RetroReportResp,
   RetroTasksResp,
   Routine,
   RoutineInput,
@@ -3339,34 +3337,6 @@ export const mockApi = {
     return { tasks: [] };
   },
 
-  async retroReport(): Promise<RetroReportResp> {
-    await delay(120);
-    const agents = await mockApi.retroAgents();
-    const friction = await mockApi.retroFriction();
-    const lessons = await mockApi.retroLessons();
-    const tasks = await mockApi.retroTasks();
-    const recommendations = await mockApi.retroRecommendations();
-    return {
-      report: {
-        from: agents.from,
-        to: agents.to,
-        scope: '',
-        approx: false,
-        agents,
-        friction,
-        lessons,
-        tasks,
-        recommendations,
-        surprises: { surprises: [] },
-        partial: false,
-        partialSections: [],
-      },
-      digest: '# Retro digest (mock)\n',
-      digestTruncated: false,
-      digestSha256: '',
-    };
-  },
-
   // retro phase 3 — advisor recommendations: the six recurring-tool-error
   // findings the needs-you mockup's "можуть зачекати" rail lists (plan 097 phase 1).
   async retroRecommendations(): Promise<RecommendationsResp> {
@@ -3534,12 +3504,6 @@ export const mockApi = {
         },
       ],
     };
-  },
-
-  // self-improvement phase 4 — agent change proposals (empty shell).
-  async proposals(): Promise<ProposalsResp> {
-    await delay(120);
-    return { proposals: [] };
   },
 
   async docs(): Promise<DocMeta[]> {
