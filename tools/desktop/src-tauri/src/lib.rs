@@ -32,6 +32,10 @@ use core::tray::TrayTracker;
 use core::unlock::{decide_navigation, GateNext, GateStart, NavDecision, UnlockGate, UnlockUrl};
 use core::update::{AppAction, DaemonUpdateState, Part, Releases, UpdateCause, UpdateError, UpdateStatus};
 
+mod commands;
+#[cfg(test)]
+mod acl_tests;
+
 const MAIN: &str = "main";
 const TRAY_ID: &str = "swarmery";
 /// The event the bundled screens listen to.
@@ -231,7 +235,9 @@ fn unlock(app: &AppHandle, route: &str, first: bool) -> bool {
     match accepted {
         Some(url) => {
             *sh.origin.write().unwrap() = target.origin();
-            let _ = app.add_capability(dashboard_capability(&target.origin()));
+            if let Err(e) = app.add_capability(dashboard_capability(&target.origin())) {
+                eprintln!("swarmery-desktop: the dashboard cannot reach the app: {e}");
+            }
             let loaded = match (main_window(app), Url::parse(&url.at(route))) {
                 (Some(w), Ok(u)) => w.navigate(u).is_ok(),
                 _ => false,
@@ -252,7 +258,8 @@ fn unlock(app: &AppHandle, route: &str, first: bool) -> bool {
 
 /// The capability that lets exactly the daemon's origin use the bridge (AD-4).
 fn dashboard_capability(origin: &str) -> CapabilityBuilder {
-    CapabilityBuilder::new("dashboard")
+    let capability = CapabilityBuilder::new("dashboard")
+        .local(false)
         .remote(format!("{origin}/*"))
         .window(MAIN)
         .permission("core:event:allow-listen")
@@ -260,7 +267,8 @@ fn dashboard_capability(origin: &str) -> CapabilityBuilder {
         // The page's own title-bar strip (data-tauri-drag-region) moves the
         // window and zooms it on a double click.
         .permission("core:window:allow-start-dragging")
-        .permission("core:window:allow-internal-toggle-maximize")
+        .permission("core:window:allow-internal-toggle-maximize");
+    commands::DASHBOARD.iter().fold(capability, |c, command| c.permission(commands::permission(command)))
 }
 
 /// A `dashboard_locked` signal: one re-unlock at a time, extra signals merged,
@@ -929,6 +937,11 @@ fn move_update_checker(app: AppHandle) -> impl FnOnce() + Send + 'static {
 
 // ───────────────────────── entry point ─────────────────────────
 
+/// The one expansion of the app's configuration, for `run` and for the tests.
+fn context<R: tauri::Runtime>() -> tauri::Context<R> {
+    tauri::generate_context!()
+}
+
 pub fn run() {
     let port = core::target::port_from_env(std::env::var("SWARMERY_PORT").ok().as_deref());
     tauri::Builder::default()
@@ -1044,7 +1057,7 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("error while building the swarmery desktop app")
         .run(|_app, event| {
             if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {

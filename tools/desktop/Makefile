@@ -1,6 +1,6 @@
 # swarmery desktop shell (Tauri). See README.md.
 #
-#   make test        core logic tests (any OS, no webview needed)
+#   make test        core logic tests and the page access tests (no window opens)
 #   make build       the app for this machine (macOS: .app + .dmg; Windows: NSIS installer)
 #   make universal   macOS only: one dmg for Apple Silicon and Intel
 #   make universal-release   the same plus the signed update (CI; needs the updater key)
@@ -17,6 +17,7 @@ deps:
 
 test:
 	cargo test --manifest-path core/Cargo.toml
+	cargo test --manifest-path src-tauri/Cargo.toml
 
 lint:
 	cargo clippy --workspace --all-targets -- -D warnings

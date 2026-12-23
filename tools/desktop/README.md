@@ -111,7 +111,7 @@ target.
 
 ```bash
 cd tools/desktop
-make test        # core logic tests: cargo test --manifest-path core/Cargo.toml
+make test        # core logic tests + which page may call which command
 make lint        # clippy, warnings are errors
 make dev         # run the shell against your local daemon
 make build       # .app/.dmg on macOS, NSIS installer on Windows
@@ -126,7 +126,9 @@ Layout:
   hint, settings file, strings, the built-in install script (`include_bytes!`
   of `scripts/install.sh` — there is no copy here), WSL2 parsing. Tests in
   `core/tests/` run on any OS with fake commands and HTTP.
-- `src-tauri/` — the Tauri binding: window, tray, notifications, dialogs.
+- `src-tauri/` — the Tauri binding: window, tray, notifications, dialogs. A new
+  command goes into `src/commands.rs` too (and a `ui_*` one into
+  `capabilities/ui.json`): Tauri refuses a page any command it was not granted.
 - `ui/` — the app's own static screens (first run, status, distro choice).
 - `strings/{en,uk}.json` — the app's strings, shared by Rust and `ui/`.
 
