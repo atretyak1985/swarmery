@@ -355,7 +355,11 @@ also answers 403 to a cross-origin browser request (`requireLocalOrigin`).
 - **Re-opening.** A second `pr` on a phase whose change request is open answers
   422 `change-request-failed` ("already exists"). There is no idempotent
   re-open, and the UI disables Push and Push + open once a PR/MR is open.
-- **Branch cleanup.** Merged run branches are not deleted automatically.
+- **Branch cleanup.** Landing does not delete a merged run branch. The worktree
+  janitor later removes a local `swarm/*` branch once no worktree holds it and
+  every commit on it is reachable from another ref. It keeps the branch of a
+  phase that is still waiting to land: finished and not pushed, `pushed`,
+  `pr_open` or `returned`, on a plan that is not archived.
 
 ## Dogfood log
 

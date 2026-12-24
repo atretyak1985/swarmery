@@ -262,7 +262,16 @@ func (s *Service) sweepOne(r repo, wt Worktree, dryRun bool, res *Result) {
 	// The branch goes with the worktree in ONE call, and only when it carries
 	// nothing of its own. HasOwnCommits is already false here (that case
 	// returned above); the check is belt-and-braces against a future reordering.
+	// A branch that still awaits its landing outlives its checkout; so does one
+	// whose landing could not be read.
 	deleteBranch := wt.Branch != "" && !wt.HasOwnCommits
+	if deleteBranch {
+		waits, lerr := s.awaitsLanding(wt.Branch)
+		if lerr != nil {
+			log.Printf("%v — branch kept", lerr)
+		}
+		deleteBranch = lerr == nil && !waits
+	}
 	if rerr := s.Remover.RemoveWorktree(r.path, wt.Path, wt.Branch, deleteBranch); rerr != nil {
 		res.Errors++
 		s.journal(r, wt, dec, salvageBranch, false, rerr)
@@ -273,7 +282,8 @@ func (s *Service) sweepOne(r repo, wt Worktree, dryRun bool, res *Result) {
 }
 
 // sweepBranches deletes residual local branches that no worktree checks out and
-// that carry nothing of their own.
+// that carry nothing of their own, except a phase's run branch that still awaits
+// its landing (awaitsLanding).
 //
 // salvage/* is deliberately absent from the prefix set: a rescue branch holds
 // commits reachable from nothing else by construction, so it could never match
@@ -308,6 +318,13 @@ func (s *Service) sweepBranches(r repo, wts []Worktree, res *Result) {
 		own, oerr := g.hasOwnCommits(r.path, b)
 		if oerr != nil || own {
 			continue // unmerged work, or we could not prove otherwise
+		}
+		waits, lerr := s.awaitsLanding(b)
+		if lerr != nil {
+			log.Printf("%v — branch kept", lerr)
+		}
+		if lerr != nil || waits {
+			continue
 		}
 		if derr := s.Remover.DeleteBranch(r.path, b); derr != nil {
 			log.Printf("wtjanitor: delete branch %s: %v", b, derr)
