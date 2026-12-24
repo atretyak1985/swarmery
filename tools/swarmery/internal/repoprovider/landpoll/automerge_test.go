@@ -108,6 +108,43 @@ type autoMergeFake struct {
 	liveAfter int
 	liveCalls int
 	recorded  []recordedMerge
+	// stacked: another run branch is built on the phase's head. stackErr: the
+	// hook cannot tell.
+	stacked  bool
+	stackErr error
+	// conflicts are the RaiseMergeConflict calls. Each one opens a decision, as
+	// the real hook does, unless raiseErr refuses it.
+	conflicts []raisedConflict
+	raiseErr  error
+}
+
+// raisedConflict is one RaiseMergeConflict call.
+type raisedConflict struct {
+	phaseID int64
+	detail  string
+}
+
+func (f *autoMergeFake) StackedOn(int64, string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.stacked, f.stackErr
+}
+
+func (f *autoMergeFake) RaiseMergeConflict(phaseID int64, detail string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.raiseErr != nil {
+		return f.raiseErr
+	}
+	f.conflicts = append(f.conflicts, raisedConflict{phaseID: phaseID, detail: detail})
+	f.openDecisions++
+	return nil
+}
+
+func (f *autoMergeFake) raised() []raisedConflict {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]raisedConflict(nil), f.conflicts...)
 }
 
 func (f *autoMergeFake) AutopilotOn(int64) (bool, error) {
@@ -315,6 +352,9 @@ func TestAutoMergePass(t *testing.T) {
 		if !strings.Contains(calls[0], "--match-head-commit "+mergeHead) {
 			t.Errorf("merge call %q is not pinned with --match-head-commit %s", calls[0], mergeHead)
 		}
+		if !strings.Contains(calls[0], " --squash ") {
+			t.Errorf("merge call %q of a phase nothing is built on is not a squash", calls[0])
+		}
 		rec := c.fake.records()
 		if len(rec) != 1 || rec[0].phaseID != c.phaseID || rec[0].head != mergeHead {
 			t.Fatalf("RecordMerge calls = %+v, want one for phase %d at %s", rec, c.phaseID, mergeHead)
@@ -351,9 +391,39 @@ func TestAutoMergePass(t *testing.T) {
 		c.assertNoMerge(t)
 	})
 
+	// A phase another run branch is built on is merged with a merge commit: a
+	// squash would leave the dependent's change request in conflict with the
+	// base. Still pinned to the judged head, still recorded once.
+	t.Run("a phase another run branch is built on is merged with a merge commit", func(t *testing.T) {
+		c := newAutoMergeCase(t, func(c *autoMergeCase) { c.fake.stacked = true })
+		c.runOnce(t)
+
+		calls := c.mergeCalls()
+		if len(calls) != 1 {
+			t.Fatalf("merge calls = %q, want exactly 1", calls)
+		}
+		if !strings.Contains(calls[0], " --merge ") || strings.Contains(calls[0], "--squash") {
+			t.Errorf("merge call %q is not a merge commit", calls[0])
+		}
+		if !strings.Contains(calls[0], "--match-head-commit "+mergeHead) {
+			t.Errorf("merge call %q is not pinned with --match-head-commit %s", calls[0], mergeHead)
+		}
+		if rec := c.fake.records(); len(rec) != 1 {
+			t.Errorf("RecordMerge calls = %+v, want 1", rec)
+		}
+	})
+
+	// The method is never picked on a guess: a hook that cannot tell whether
+	// something is built on the head leaves the phase for the next tick.
+	t.Run("an unreadable stack merges nothing", func(t *testing.T) {
+		c := newAutoMergeCase(t, func(c *autoMergeCase) { c.fake.stackErr = errors.New("git: lock held") })
+		c.runOnce(t)
+		c.assertNoMerge(t)
+	})
+
 	// SC-6: a host that refuses the merge for a conflict leaves the phase pr_open
 	// with the refusal on landing_error, and nothing is recorded as merged.
-	t.Run("a merge conflict stamps landing_error and records no decision", func(t *testing.T) {
+	t.Run("a merge conflict stamps landing_error and records no merge", func(t *testing.T) {
 		c := newAutoMergeCase(t, func(c *autoMergeCase) {
 			c.host.mergeErr = fmt.Sprintf("X Pull request acme/widgets#%d is not mergeable: the merge commit cannot be cleanly created.", mergePR)
 		})

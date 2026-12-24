@@ -13,6 +13,16 @@ package landpoll
 // rights, and recorded through AutoMergeHooks.RecordMerge as an `(auto: merge)`
 // decision line in the phase doc.
 //
+// The method follows the stack. A dependent phase starts before its dependency
+// merges, on top of the dependency's run branch (phaserun/base.go). A squash of
+// that dependency puts its content on the base and none of its commits, so the
+// dependent's change request — which still carries those commits — conflicts
+// in every file the dependency added and the dependent edited. So a phase that
+// another run branch is built on (AutoMergeHooks.StackedOn) is merged with a
+// merge commit, which keeps its commits in the base's history and the
+// dependent's change request clean; a phase nothing is built on is squashed, as
+// before.
+//
 // The pass judges only a status read in the same tick (RunOnce) or the same
 // click (RefreshOne): a stored status from an earlier tick may predate a push.
 // It never writes landing_state — store remains its one writer, and the next
@@ -21,6 +31,11 @@ package landpoll
 // the refusal on landing_error (the phase page shows it); every refusal is
 // logged once per phase and cause, and the merge is tried again on the next
 // tick.
+//
+// A conflict is the exception to "tried again": no later tick can clear it, so
+// it is handed to the operator as a decision on the phase
+// (AutoMergeHooks.RaiseMergeConflict). The open decision holds the merge
+// (MergeReady), and the operator's answer lets the next tick try once more.
 
 import (
 	"context"
@@ -49,6 +64,23 @@ type AutoMergeHooks interface {
 	HeadSHA(phaseID int64) (string, error)
 	// RecordMerge records the merge as an `(auto: merge)` decision of the phase.
 	RecordMerge(phaseID int64, headSHA string) error
+	// StackedOn reports whether the run branch of another phase of the plan,
+	// not yet merged, is built on headSHA — a phase whose merge must keep its
+	// commits (a merge commit, not a squash).
+	StackedOn(phaseID int64, headSHA string) (bool, error)
+	// RaiseMergeConflict opens the operator's decision for a merge the host
+	// refused because the change request conflicts with its base; detail is the
+	// host's redacted answer.
+	RaiseMergeConflict(phaseID int64, detail string) error
+}
+
+// MergeMethod is the method the pass merges a phase with: a merge commit when
+// another run branch is built on the phase's head, a squash otherwise. Pure.
+func MergeMethod(stackedOn bool) string {
+	if stackedOn {
+		return repoprovider.MergeCommit
+	}
+	return repoprovider.MergeSquash
 }
 
 // MergeInput is everything MergeReady judges, for one phase with an open change
@@ -246,11 +278,19 @@ func (p *Poller) autoMergeOne(ctx context.Context, r phaseRow, st repoprovider.C
 		p.logMergeOnce(r, "race/decision", "the autopilot merge waits: a decision opened on the phase")
 		return false, nil
 	}
+	// Asked last, right before the merge: a dependent that was stacked on this
+	// head a moment ago still decides the method.
+	stacked, err := h.StackedOn(r.phaseID, in.HeadSHA)
+	if err != nil {
+		p.logMergeOnce(r, "stack-unreadable", "whether another phase is built on its branch could not be read: %v", err)
+		return false, nil
+	}
+	method := MergeMethod(stacked)
 	ref := repoprovider.ChangeRef{URL: r.url, Number: r.number, Provider: kind}
-	if mergeErr := prov.Merge(ctx, target, ref, repoprovider.MergeRequest{HeadSHA: in.HeadSHA, Method: repoprovider.MergeSquash}); mergeErr != nil {
+	if mergeErr := prov.Merge(ctx, target, ref, repoprovider.MergeRequest{HeadSHA: in.HeadSHA, Method: method}); mergeErr != nil {
 		return false, p.mergeRefused(r, mergeErr)
 	}
-	p.logf("landpoll: phase %d (task %d) auto-merged %s at %s", r.phaseID, r.taskID, changeLabel(r), in.HeadSHA)
+	p.logf("landpoll: phase %d (task %d) auto-merged %s at %s (%s)", r.phaseID, r.taskID, changeLabel(r), in.HeadSHA, method)
 	if err := h.RecordMerge(r.phaseID, in.HeadSHA); err != nil {
 		// The merge stands; only its doc line is missing. The operator sees the
 		// merge on the host and in the phase's landing.
@@ -262,7 +302,9 @@ func (p *Poller) autoMergeOne(ctx context.Context, r phaseRow, st repoprovider.C
 // mergeRefused handles a merge the host refused: logged once per phase and
 // cause; a conflict or the host's merge rules are also stamped on landing_error
 // — "<code>: <redacted detail>", the shape of a failed status read — so the
-// phase page shows why the autopilot is not merging. Nothing else is written.
+// phase page shows why the autopilot is not merging. A conflict also becomes
+// the operator's decision (AutoMergeHooks.RaiseMergeConflict): a decision that
+// could not be raised is logged, and the next tick's refusal raises it again.
 // The error returned is a store failure.
 func (p *Poller) mergeRefused(r phaseRow, mergeErr error) error {
 	cause, detail := mergeCause(mergeErr)
@@ -284,6 +326,11 @@ func (p *Poller) mergeRefused(r phaseRow, mergeErr error) error {
 	}
 	if n, _ := out.RowsAffected(); n > 0 && (!r.landingError.Valid || r.landingError.String != msg) {
 		p.publish(r.taskID)
+	}
+	if code == CodeMergeConflict {
+		if rerr := p.AutoMerge.RaiseMergeConflict(r.phaseID, detail); rerr != nil {
+			p.logf("landpoll: phase %d (task %d): the merge conflict was not handed to the operator: %v", r.phaseID, r.taskID, rerr)
+		}
 	}
 	return nil
 }

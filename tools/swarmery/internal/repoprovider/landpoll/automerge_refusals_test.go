@@ -126,23 +126,82 @@ func TestAutoMergePass_Refusals(t *testing.T) {
 		}
 	})
 
-	// SC-6: a conflict is stamped with its own code, and a second tick that is
-	// refused the same way logs it once, not twice.
-	t.Run("a conflict is stamped merge-conflict and logged once across ticks", func(t *testing.T) {
+	// A conflict is stamped with its own code and handed to the operator as a
+	// decision, once. The open decision holds the merge: a later tick does not
+	// call the host again, because no tick can clear a conflict.
+	t.Run("a conflict is stamped, raised to the operator once and not retried", func(t *testing.T) {
 		c := newAutoMergeCase(t, func(c *autoMergeCase) {
 			c.host.mergeErr = "X Pull request acme/widgets#42 is not mergeable: the merge commit cannot be cleanly created."
 		})
 		c.runOnce(t)
-		c.h.now = t0.Add(3 * time.Minute)
-		c.runOnce(t)
-		if calls := c.mergeCalls(); len(calls) != 2 {
-			t.Fatalf("merge calls = %q, want one per tick", calls)
-		}
+		// The stamp is the refusing tick's: the next clean status read clears
+		// landing_error, and from then on the decision is what says why.
 		if l := c.h.landing(c.phaseID); !strings.HasPrefix(l.landingError.String, CodeMergeConflict+": ") {
 			t.Errorf("landing_error = %q, want it to start with %q", l.landingError.String, CodeMergeConflict+": ")
 		}
+		c.h.now = t0.Add(3 * time.Minute)
+		c.runOnce(t)
+		if calls := c.mergeCalls(); len(calls) != 1 {
+			t.Fatalf("merge calls = %q, want 1 — the open decision holds the second tick", calls)
+		}
+		raised := c.fake.raised()
+		if len(raised) != 1 || raised[0].phaseID != c.phaseID || !strings.Contains(raised[0].detail, "cannot be cleanly created") {
+			t.Fatalf("RaiseMergeConflict calls = %+v, want one for phase %d carrying the host's answer", raised, c.phaseID)
+		}
 		if n := c.h.logsMatching("refused the autopilot merge"); n != 1 {
 			t.Errorf("refusal logged %d times over two ticks, want once", n)
+		}
+	})
+
+	// Once the operator answers the decision the merge is tried again, and a
+	// conflict that is still there asks again.
+	t.Run("an answered conflict decision lets the next tick try again", func(t *testing.T) {
+		c := newAutoMergeCase(t, func(c *autoMergeCase) {
+			c.host.mergeErr = "X Pull request acme/widgets#42 is not mergeable: the merge commit cannot be cleanly created."
+		})
+		c.runOnce(t)
+		c.fake.mu.Lock()
+		c.fake.openDecisions = 0 // the operator answered
+		c.fake.mu.Unlock()
+		c.h.now = t0.Add(3 * time.Minute)
+		c.runOnce(t)
+		if calls := c.mergeCalls(); len(calls) != 2 {
+			t.Fatalf("merge calls = %q, want a second try after the answer", calls)
+		}
+		if raised := c.fake.raised(); len(raised) != 2 {
+			t.Errorf("RaiseMergeConflict calls = %+v, want the still-conflicting merge raised again", raised)
+		}
+	})
+
+	// A decision that could not be raised is logged and the conflict stays
+	// stamped; the next tick's refusal raises it again.
+	t.Run("a conflict decision that cannot be raised is tried again next tick", func(t *testing.T) {
+		c := newAutoMergeCase(t, func(c *autoMergeCase) {
+			c.host.mergeErr = "X Pull request acme/widgets#42 is not mergeable: the merge commit cannot be cleanly created."
+			c.fake.raiseErr = errors.New("store locked")
+		})
+		c.runOnce(t)
+		if n := c.h.logsMatching("was not handed to the operator"); n != 1 {
+			t.Errorf("failed hand-over logged %d times, want once", n)
+		}
+		c.fake.mu.Lock()
+		c.fake.raiseErr = nil
+		c.fake.mu.Unlock()
+		c.h.now = t0.Add(3 * time.Minute)
+		c.runOnce(t)
+		if raised := c.fake.raised(); len(raised) != 1 {
+			t.Errorf("RaiseMergeConflict calls = %+v, want the second tick to raise it", raised)
+		}
+	})
+
+	// The host's merge rules are not a conflict: nothing is raised for them.
+	t.Run("a blocked merge raises no conflict decision", func(t *testing.T) {
+		c := newAutoMergeCase(t, func(c *autoMergeCase) {
+			c.host.mergeErr = `X Pull request acme/widgets#42 is not mergeable: Required status check "e2e" is expected.`
+		})
+		c.runOnce(t)
+		if raised := c.fake.raised(); len(raised) != 0 {
+			t.Errorf("RaiseMergeConflict calls = %+v, want none for a blocked merge", raised)
 		}
 	})
 

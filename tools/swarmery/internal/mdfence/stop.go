@@ -45,6 +45,10 @@ const (
 	// StopTriggerBudget is the daemon's own: a run it stopped at its dollar cap.
 	// Not in StopTriggers, so an agent cannot declare it.
 	StopTriggerBudget = "budget"
+	// StopTriggerMergeConflict is the daemon's own: the autopilot's merge of the
+	// phase's change request was refused because it conflicts with its base.
+	// Not in StopTriggers, so an agent cannot declare it.
+	StopTriggerMergeConflict = "merge-conflict"
 )
 
 // StopTriggers is the closed vocabulary, in the order the prompt lists it.

@@ -13,6 +13,8 @@ package phaserun
 //
 //   - a stop that needs a person or a deliberate fence moved — access-error
 //     (a login, an external check) and protected-path;
+//   - a merge the host refused for a conflict (automerge_conflict.go): how the
+//     two lines combine is the operator's call;
 //   - every answer that widens a guard or waives a gate: allow-add-to-scope,
 //     the test-first `accept` and `tdd-off`, the review's `accept-as-is`;
 //   - raise-quality, which rewrites the doc's quality row in the operator's name;
@@ -119,6 +121,7 @@ var autopilotVerdicts = map[string]string{
 	DocConflictOptionTakeRun:       refusalDocConflict,
 	DocConflictOptionKeepWorkspace: refusalDocConflict,
 	BudgetOptionContinue:           refusalOperatorOnly,
+	MergeConflictOptionRetry:       refusalOperatorOnly,
 }
 
 // autopilotTriggers are the stop triggers an autopilot may answer at all.
