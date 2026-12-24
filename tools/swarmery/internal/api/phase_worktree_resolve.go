@@ -15,8 +15,9 @@ import (
 // the phase's next run with cannot-stack — {"action":"continue"} keeps the work
 // and merges the missing commit in, {"action":"discard","confirm":"<branch>"}
 // throws the worktree and its branch away. It never starts a run: the dashboard
-// retries the run it was refused. Local origin only, and deliberately no link
-// route: an orchestrator never resolves this (D-7).
+// retries the run it was refused. Behind requireDashboardSession, not
+// requireLocalOrigin, which would let a link-signed `swarmery api` call in: an
+// orchestrator never resolves this (D-7).
 func (h *Handler) resolvePhaseWorktree(w http.ResponseWriter, r *http.Request) {
 	if phaserunSvc == nil {
 		writeClientErr(w, http.StatusServiceUnavailable, "phase runs not attached")
