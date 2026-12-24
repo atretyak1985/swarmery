@@ -42,9 +42,10 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
-- **Project tabs and window buttons in the title bar (macOS app).** The tabs sit
-  beside the window buttons, which stay grey until the pointer is over them. The
-  grey buttons need a new version of the app; an older one keeps the system's.
+- **Project tabs and window buttons in the title bar (macOS app).** The tabs start
+  where the sidebar ends and move closer to the window buttons when it is collapsed.
+  The buttons stay grey until the pointer is over them. The grey buttons need a new
+  version of the app; an older one keeps the system's.
 - **The sidebar shows no versions.** The app and daemon versions stay in the status
   bar and in Settings; the sidebar's footer still turns red when the daemon is
   unreachable.

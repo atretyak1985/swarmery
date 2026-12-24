@@ -2,12 +2,14 @@
 // click returns to where the project was left; × or a middle click closes the tab.
 // The "+" after them opens another project.
 // Desktop only: below `desk` there is no room for it. In the macOS app the strip
-// moves up into the window's title bar, beside the window buttons (index.css).
+// moves up into the window's title bar (index.css), still starting where the sidebar
+// ends: nearer when it is collapsed.
 
 import { useLingui } from '@lingui/react/macro';
 import { Link, useNavigate } from 'react-router-dom';
 import { projectLabel } from '../lib/format';
 import { findProject } from '../lib/projectSlug';
+import { PANEL_EASE, usePanels } from '../lib/panels';
 import { closeProjectTab, useProjectTabs } from '../lib/projectTabs';
 import { useScope } from '../lib/scope';
 import { ProjectSwitcher } from '../workspace/ProjectSwitcher';
@@ -25,6 +27,7 @@ export function ProjectTabs({
   const { t } = useLingui();
   const navigate = useNavigate();
   const { projects } = useScope();
+  const { nav: navCollapsed } = usePanels();
   const current = findProject(projects, currentSlug);
   // A project gone from the list (archived, removed) has no tab.
   const open = useProjectTabs().flatMap((tab) => {
@@ -40,7 +43,10 @@ export function ProjectTabs({
   };
 
   return (
-    <div className="project-tabs mb-2 hidden h-8 shrink-0 items-stretch gap-1 desk:flex">
+    <div
+      data-nav-collapsed={navCollapsed}
+      className={`project-tabs mb-2 hidden h-8 shrink-0 items-stretch gap-1 transition-[left] desk:flex ${PANEL_EASE}`}
+    >
     <nav
       aria-label={t`open projects`}
       className="flex min-w-0 items-stretch gap-1 overflow-x-auto [scrollbar-width:none]"
