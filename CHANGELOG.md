@@ -165,6 +165,9 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
+- **A phase's local branch stays until its PR lands.** The worktree cleanup deleted
+  it as soon as its commits were on `origin` or in the next phase's branch, and the
+  autopilot could then not merge the PR ("no judged head commit").
 - **Autopilot no longer leaves its own decisions to you.** When a phase stops on a
   decision the autopilot may answer and its orchestrator is gone, the daemon starts
   an orchestration of that phase to answer it, once per decision. Steps only the
