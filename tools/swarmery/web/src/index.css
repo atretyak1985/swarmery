@@ -640,18 +640,24 @@
 :root.desktop-titlebar :is(.app-shell, .titlebar-inset) {
   padding-top: var(--titlebar-h);
 }
-/* The project tabs sit in the title bar, right of the window buttons. The space
- * between and after them belongs to the strip below, which moves the window. */
+/* The project tabs sit in the title bar and start at the page's left edge: shell
+ * padding 8 + sidebar 196 (components/Sidebar.tsx) + gap 8. Beside the collapsed
+ * 56px rail that edge (72) is under the window buttons, so they start right after
+ * the buttons instead. The space around them belongs to the strip below, which
+ * moves the window. */
 :root.desktop-titlebar .project-tabs {
   position: fixed;
   top: 0;
-  left: 88px;
+  left: 212px;
   right: 64px;
   z-index: 30;
   height: var(--titlebar-h);
   margin: 0;
   padding: 3px 0;
   pointer-events: none;
+}
+:root.desktop-titlebar .project-tabs[data-nav-collapsed='true'] {
+  left: 88px;
 }
 :root.desktop-titlebar .project-tabs > * {
   pointer-events: auto;

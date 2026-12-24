@@ -5,6 +5,7 @@
 
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { reloadPanels, setPanel } from '../lib/panels';
 import { reloadProjectTabs, visitProjectTab } from '../lib/projectTabs';
 import { act, cleanup, fireEvent, render, screen } from '../test/render';
 import { ProjectTabs } from './ProjectTabs';
@@ -35,6 +36,7 @@ const where = (): string | null => screen.getByRole('status').textContent;
 
 beforeEach(() => {
   localStorage.clear();
+  reloadPanels();
   reloadProjectTabs();
 });
 afterEach(cleanup);
@@ -47,6 +49,14 @@ describe('ProjectTabs', () => {
     act(() => visitProjectTab('-w-shop', '/p/shop'));
     act(() => visitProjectTab('-w-docs', '/p/docs'));
     expect(names()).toEqual(['Shop', 'Docs']);
+  });
+
+  it('follows the sidebar: marked when it is collapsed, for the title bar offset', () => {
+    renderTabs(null);
+    const strip = screen.getByRole('navigation', { name: 'open projects' }).parentElement;
+    expect(strip?.getAttribute('data-nav-collapsed')).toBe('false');
+    act(() => setPanel('nav', true));
+    expect(strip?.getAttribute('data-nav-collapsed')).toBe('true');
   });
 
   it('marks the project on screen and leads back to where another was left', () => {
