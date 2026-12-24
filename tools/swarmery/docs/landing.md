@@ -198,12 +198,28 @@ human merges.
   phase's slot; no decision is open on it; and the run branch has a tip to judge.
   Only a status read made in the same tick or click is judged, never a stored
   one. Anything red or pending does nothing.
-- **The head the gates judged is the head that merges.** The merge is a squash
-  with `gh pr merge <n> --squash --match-head-commit <sha>` (GitHub) or
+- **The head the gates judged is the head that merges.** The merge is
+  `gh pr merge <n> --squash --match-head-commit <sha>` (GitHub) or
   `glab mr merge <n> --squash --sha <sha> --auto-merge=false --yes` (GitLab),
   where `<sha>` is the local run-branch tip. It is never forced and never `--admin`. If the head
   moved, the host refuses and nothing is stored; a conflict or a blocked merge
   is stamped on `landing_error` as `merge-conflict:` / `merge-blocked:`.
+- **A phase with a dependent stacked on it merges with a merge commit.** A
+  dependent phase starts before its dependency merges, on top of the
+  dependency's run branch. A squash of the dependency puts its content on the
+  base and none of its commits, so the dependent's change request, which still
+  carries them, conflicts in every file the dependency added and the dependent
+  edited. So when the run branch of another phase of the plan, not yet merged,
+  is built on the head about to merge, the method is `--merge` (GitHub) or the
+  merge without `--squash` (GitLab) instead of the squash. A phase nothing is
+  built on is squashed. The host must allow merge commits for this; a host that
+  refuses them refuses the merge, and the phase stays `pr_open`.
+- **A conflict is the operator's.** A merge the host refuses for a conflict
+  opens a decision on the phase (`stop: merge-conflict`) with one option,
+  `retry-merge`. No autopilot may answer it. While it is open the merge pass
+  leaves the phase alone; resolve the conflict on the run branch (merge the
+  base in, never rebase: the push must stay a fast-forward), answer, and the
+  next tick tries again. A conflict that is still there asks again.
 - **The record.** A merge writes an `(auto: merge)` decision line under the
   phase doc's `## Decisions` (on a merged plan it goes through the plan's record
   branch). The next status read moves the phase to `merged`.

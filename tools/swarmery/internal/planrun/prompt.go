@@ -307,7 +307,7 @@ func AutopilotNote(taskID int64, bin string) string {
 
 AUTOPILOT IS ON for this plan. The operator has asked you to carry the plan from its first phase to its last without them, so for THIS run the rule "a phase decision the daemon holds — STOP" and route D's "blocked → held" are replaced by the procedure below. Everything else in route D stands: you never edit code and never merge, and you still give a failed or rejected phase one more round and no third.
 
-Landing on this plan: the daemon merges a phase's change request itself once its verify, review, test-first and CI are green. After opening the PR (land {"action":"pr"}), do not wait for a human: treat the phase as landing and move on. A phase whose PR stays open is waiting on a red or pending gate, not on the operator.
+Landing on this plan: the daemon merges a phase's change request itself once its verify, review, test-first and CI are green. After opening the PR (land {"action":"pr"}), do not wait for a human: treat the phase as landing and move on. A phase whose PR stays open is waiting on a red or pending gate, not on the operator — unless the daemon opened a decision on it (a merge it was refused for a conflict), which you treat like any other decision the daemon holds.
 
 When a phase is held by a decision (its decisionHold is set, or its last run ended blocked):
 1. Read what is open and what you may do about it:
