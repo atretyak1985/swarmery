@@ -1,0 +1,120 @@
+# Phase 2 — Start it at the plan stage and send points back
+Status: Pending
+**Covers:** SC-1, SC-4, SC-5, SC-6, SC-8
+**Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 1 · **Estimate:** M
+**Verify:** normal
+**Review:** on
+**TDD:** on
+**Effort:** high
+
+## In plain words
+
+Критик починає працювати: він запускається сам, коли майстер написав рішення, і оператор може повернути план із вибраними пунктами. Схвалення й повернення працюють так само, як раніше, навіть якщо критик ще думає або впав. Свормері записує, які пункти оператор узяв, щоб згодом було видно, чи є з критика користь. Одне налаштування вимикає автоматичний запуск.
+
+## Goal
+
+The first close of the `plan` stage starts one critic; the API serves its critique, runs it again, and returns the stage with chosen points.
+
+## Out of scope
+
+- No web change (phase 3).
+- No critic for `spec`, `phases`, one-shot or revise wizards.
+- No change to what approving a stage does.
+- No new "Needs you" item and no notification.
+
+## Files to Create / Files to Modify
+
+- Modify `tools/swarmery/internal/planning/gates.go` — call `s.StageClosed` after the compare-and-set in `onStageTurn` succeeds.
+- Modify `tools/swarmery/internal/planning/service.go` — the seam `StageClosed func(StageClose)`; nil does nothing.
+- Modify `tools/swarmery/internal/api/planning.go` — the return body, the critique routes, cancel on approve, return and wizard cancel.
+- Modify `tools/swarmery/internal/api/routes.go` — `GET` and `POST /api/projects/{id}/planning/critique`.
+- Modify `tools/swarmery/internal/api/session_pending.go` — a `plan-critic` source.
+- Modify `tools/swarmery/internal/settings/machine.go`, `internal/settings/golden_test.go`, `docs/settings.md` — `SWARMERY_PLANNING_CRITIC`.
+- Modify `tools/swarmery/cmd/swarmery/main.go` — build the service beside `planningSvc`; `FailInterrupted` once at startup.
+- Create `tools/swarmery/internal/planning/stage_closed_test.go`, `tools/swarmery/internal/api/planning_critique_test.go`.
+
+## Implementation Details
+
+**Seam.** `StageClose{WizardID, ProjectID, Stage, PlanDir}`. It is called outside any transaction and only by the writer whose update changed a row, so a re-read transcript starts nothing. `cmd/swarmery` connects it: stage `plan`, setting on, no earlier critique row for this wizard. The row check, not memory, is what makes a restart safe.
+
+**Routes.** Both sit beside the other planning routes with the same guards.
+- `GET …/planning/critique` → `{critique: null}` or `{status, points, notChecked, rawReply, detail, stale, taken, sessionUuid, startedAt, finishedAt}`. Each point carries `number` and `returnable`; `returnable` is false for the files of the `spec` stage (AD-8, from `stageFiles` in `internal/planning/prompt.go`).
+- `POST …/planning/critique` → 202 for a new run. 409 outside `awaiting_review` on `plan`, or while one is running.
+- `POST …/planning/stage/return` accepts `{remark, critiquePoints}`. 400 when both are empty, for an unknown number, a number twice, a point that is not returnable, or points outside the `plan` stage. The `maxRefineLen` check stays on `remark` alone.
+
+**Composing the remark.** After the operator's text comes `Points from an independent reading of the plan, chosen by the operator:`, then per point what is wrong, the evidence and the change. Runs of three or more backticks are replaced by single quotes. `taken` is written only after `ReturnStage` succeeded; a failed write is logged and does not fail the request.
+
+**Cancel.** Approve, return and wizard cancel call `Cancel(wizardID)` after their own state change succeeded. A stage decision that lost its race cancels nothing.
+
+**Extends:** none — no agent or skill is added.
+
+## Copy-paste Agent Prompt
+
+```
+Repo: swarmery, work on your run branch.
+Spec (read first): specs/101-plan-critic/spec.md — SC-1, SC-4, SC-5, SC-6, SC-8; specs/101-plan-critic/README.md (Architecture decisions); this doc.
+Read first for conventions: CLAUDE.md, tools/swarmery/internal/planning/gates.go, internal/planning/service.go, internal/planning/prompt.go (stageFiles, BuildStageReturnMessage), internal/api/planning.go (500-592), internal/api/session_pending.go, internal/settings/machine.go (SWARMERY_PLANNING_STAGES), cmd/swarmery/main.go (planningSvc).
+Tasks:
+1. Tests first, committed alone and failing; tag them SC-1, SC-4, SC-5, SC-6, SC-8.
+2. The seam, then the wiring, then the routes, then the setting and its docs.
+Do NOT: change ApproveStageWith's or ReturnStage's own behaviour; start a critic from an HTTP read; raise maxRefineLen.
+Verify:
+  go -C tools/swarmery vet ./...
+  go -C tools/swarmery test -count=1 ./internal/plancritic ./internal/planning ./internal/api ./internal/settings ./cmd/swarmery
+TICK CONTRACT: at start flip Status to In progress. Tick each box in THIS doc (specs/101-plan-critic/phase-2-wizard-wiring.md, or the lent copy inside your root) the moment its check passes, one edit per box, never batched. Criteria prefixed [LAND] or [MANUAL] are not yours: do not tick or perform them (no push, no PR, no merge). When the last executable box is ticked, fill ## Completion Report (at most 50 lines): what shipped, commits, verification output, deviations, then **Blocked calls**, **Delegation cost** and the one-sentence **What would have made this cheaper**, each written out even when empty.
+Cite the IDs you satisfy (AD-n, SC-n) in the report; one you deliberately do not implement is written as `not implemented: AD-n — <why>`.
+Report back: the verify output and the Completion Report.
+```
+
+## Dependencies
+
+Phase 1 (the package and its table).
+
+## Acceptance Criteria
+
+- [ ] First commit holds only test files, and `go -C tools/swarmery test ./internal/planning -run TestStageClosed` fails on it
+- [ ] `go test ./internal/planning -run TestStageClosed` passes: one call per closed stage, none for a re-read turn, none when the update lost to a cancel
+- [ ] `go test ./internal/api -run TestCritiqueAutoStart` passes: `plan` starts 1 run; `spec`, `phases`, a rewritten `plan` and the setting off start 0
+- [ ] `go test ./internal/api -run TestCritiqueNeverBlocks` passes: approve and return answer 202 with the critic running, failed and absent, and cancel a running one
+- [ ] `go test ./internal/api -run TestReturnWithPoints` passes: points alone, remark alone and both reach the planner's message with exactly the chosen points; each 400 case above is refused with the wizard still in `awaiting_review`; five long Cyrillic points are accepted
+- [ ] `go test ./internal/api -run TestReturnRecordsTaken` passes: `taken` holds the sent numbers, and stays `[]` when the return was refused
+- [ ] `go test ./internal/settings ./cmd/swarmery` exits 0 with `SWARMERY_PLANNING_CRITIC` in the registry and in `docs/settings.md`
+- [ ] `go -C tools/swarmery vet ./...` exits 0
+- [ ] [LAND] phase PR merged into main
+
+## Risks
+
+- Blast radius: `onStageTurn` has 1 caller (`OnSessionTurns`), and every ingested planner turn passes through it; `returnPlanningStage` serves 1 route, used by the review page (sources: rg)
+- A slow start inside the seam would delay transcript reading, so the seam only inserts the row and hands the run to `Go`.
+- An older dashboard sends no `critiquePoints`; the field is optional and an absent one behaves as today.
+
+## Guard
+
+```yaml
+kind: guard
+protected_paths:
+  - ".github/workflows/*.yml"
+  - "plugins/**/*"
+  - "scripts/tests/**/*"
+stop_if:
+  - out-of-scope change
+  - protected path
+  - access or login error
+  - criterion impossible
+```
+
+## Forecast
+
+```yaml
+kind: prior
+written_at: 2026-12-24T23:40:00Z
+areas: [tools/swarmery/internal/planning, tools/swarmery/internal/api, tools/swarmery/internal/settings, tools/swarmery/cmd/swarmery]
+files: [tools/swarmery/internal/planning/gates.go, tools/swarmery/internal/api/planning.go, tools/swarmery/cmd/swarmery/main.go]
+size_band: M
+duration_band: 1h-3h
+outcome: done
+risks: ["the settings docs or a route list may be pinned by a test outside the packages named here"]
+confidence: 0.7
+```
+
+## Completion Report
