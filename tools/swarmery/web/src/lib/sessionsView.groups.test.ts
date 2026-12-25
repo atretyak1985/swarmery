@@ -149,7 +149,7 @@ describe('row sentences', () => {
 
   it('never prints a plan row its boilerplate why', () => {
     const s = makeSession({ why: BOILERPLATE, planGroup: plan, gitBranch: 'p3' });
-    expect(rowSummary(s, 'done', NOW, null)).toBe('opus · p3');
+    expect(rowSummary(s, 'done', NOW, null)).toBe('Rate limiter · opus');
     expect(stateSentence(s, 'done', NOW, null, null).rest).not.toContain('controller');
     expect(planRowLabel(s)).toBe('Rate limiter · wire it');
   });

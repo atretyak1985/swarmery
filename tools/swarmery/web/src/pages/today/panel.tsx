@@ -24,9 +24,9 @@ export function SectionHead({
   children?: ReactNode;
 }): JSX.Element {
   return (
-    <div className="flex items-baseline gap-2">
+    <div className="flex items-center gap-2">
       <h3
-        className={`m-0 font-mono text-[10px] leading-[normal] font-normal tracking-[0.12em] uppercase ${SECTION_TONE[tone]}`}
+        className={`m-0 font-mono text-[11px] leading-[normal] font-normal tracking-[0.12em] uppercase ${SECTION_TONE[tone]}`}
       >
         {label}
       </h3>
@@ -41,7 +41,8 @@ export function SectionLink({ to, children }: { to: string; children: ReactNode 
   return (
     <Link
       to={to}
-      className="font-mono text-[10.5px] leading-[normal] text-ink-faint transition-colors hover:text-brand"
+      // 24px tall for the pointer; the margin gives the height back to the head.
+      className="-my-1 inline-flex min-h-6 items-center font-mono text-[11px] leading-[normal] text-ink-faint transition-colors hover:text-brand"
     >
       {children}
     </Link>
@@ -51,14 +52,14 @@ export function SectionLink({ to, children }: { to: string; children: ReactNode 
 /** Nothing to list: the dashed box the two panels share. */
 export function PanelEmpty({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <p className="m-0 rounded-lg border border-dashed border-line p-3 text-[12.5px] leading-[normal] text-ink-dim">
+    <p className="m-0 rounded-lg border border-dashed border-line p-3 text-[13px] leading-[normal] text-ink-dim">
       {children}
     </p>
   );
 }
 
 export function PanelList({ children }: { children: ReactNode }): JSX.Element {
-  return <ul className="m-0 flex list-none flex-col gap-1 p-0">{children}</ul>;
+  return <ul className="m-0 flex list-none flex-col gap-1.5 p-0">{children}</ul>;
 }
 
 export function PanelRow({
@@ -88,11 +89,11 @@ export function PanelRow({
       >
         {glyph}
         <span className="block min-w-0">
-          <span className="block truncate text-[12.5px] font-medium text-ink">{title}</span>
-          <span className="mt-px block truncate text-[11.5px] text-ink-dim">{summary}</span>
+          <span className="block truncate text-[13px] font-medium text-ink">{title}</span>
+          <span className="mt-px block truncate text-[12px] text-ink-dim">{summary}</span>
         </span>
         <span
-          className={`font-mono text-[10.5px] whitespace-nowrap text-ink-faint ${
+          className={`font-mono text-[11px] whitespace-nowrap text-ink-faint ${
             action === undefined ? '' : 'group-focus-within:invisible group-hover:invisible'
           }`}
         >

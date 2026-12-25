@@ -7,7 +7,7 @@
 import { useLingui } from '@lingui/react/macro';
 import { useEffect, useRef, useState } from 'react';
 import type { Project } from '../api/types';
-import { useProjectColor } from '../lib/projectColors';
+import { useProjectColor, useProjectTextColor } from '../lib/projectColors';
 import { projectLabel } from '../lib/format';
 import { displaySlug, findProject } from '../lib/projectSlug';
 
@@ -70,6 +70,7 @@ export function ProjectDropdown({
   // project list, so no two rows share a hue (deep-linked slugs fall back to
   // the per-slug hash).
   const colorFor = useProjectColor();
+  const textColorFor = useProjectTextColor();
 
   // Escape closes (restoring focus to the trigger); outside click closes.
   useEffect(() => {
@@ -150,7 +151,7 @@ export function ProjectDropdown({
         />
         <span
           className={block ? 'min-w-0 flex-1 truncate text-[13px] font-semibold text-ink' : 'truncate'}
-          style={!block && value !== null ? { color: colorFor(selected?.slug ?? value) } : undefined}
+          style={!block && value !== null ? { color: textColorFor(selected?.slug ?? value) } : undefined}
         >
           {label}
         </span>
@@ -190,7 +191,7 @@ export function ProjectDropdown({
                   key={`${g.label ?? ''}:${String(p.id)}`}
                   selected={selected?.id === p.id}
                   label={projectLabel(p.name, p.slug)}
-                  labelColor={colorFor(p.slug)}
+                  labelColor={textColorFor(p.slug)}
                   onSelect={() => select(displaySlug(p, projects))}
                 />
               ))}

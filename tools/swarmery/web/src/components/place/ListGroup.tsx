@@ -47,10 +47,10 @@ export function ListGroup({
       <span aria-hidden="true" className="flex w-3 shrink-0 items-center">
         {onToggle === undefined ? null : <Chevron open={open} />}
       </span>
-      <span className={`font-mono text-[10px] tracking-[0.12em] uppercase ${LABEL_TONE[tone]}`}>{label}</span>
-      <span className="font-mono text-[10px] text-ink-faint">{count}</span>
+      <span className={`font-mono text-[11px] tracking-[0.12em] uppercase ${LABEL_TONE[tone]}`}>{label}</span>
+      <span className="font-mono text-[11px] text-ink-faint">{count}</span>
       {note !== undefined && (
-        <span data-testid="group-note" className="ml-auto truncate pl-2 font-mono text-[10px] text-ink-faint">
+        <span data-testid="group-note" className="ml-auto truncate pl-2 font-mono text-[11px] text-ink-faint">
           {note}
         </span>
       )}

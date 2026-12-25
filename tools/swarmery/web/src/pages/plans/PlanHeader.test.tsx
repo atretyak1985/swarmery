@@ -177,14 +177,18 @@ describe('PlanHeader', () => {
     const next = { ...idle, seq: 5, name: 'Docs' } as EpicPhase;
     mount(epic({ phases: [landed, live, stopped, waiting, next] }));
     const segments = screen.getAllByRole('link', { name: /^phase \d/ });
-    expect(segments.map((s) => s.getAttribute('data-state'))).toEqual(['landed', 'running', 'guard', 'manual', 'pending']);
-    expect(segments.map((s) => s.className.match(/bg-[a-z-]+/)?.[0])).toEqual([
+    expect(segments.map((s) => s.querySelector('[data-state]')?.getAttribute('data-state'))).toEqual(['landed', 'running', 'guard', 'manual', 'pending']);
+    const bars = segments.map((s) => s.querySelector('[data-state]') as HTMLElement);
+    // Under way is a part-filled green bar, as everywhere a plan is drawn.
+    expect(bars.map((b) => b.className.match(/bg-[a-z-]+/)?.[0])).toEqual([
       'bg-green',
-      'bg-blue',
+      'bg-line-strong',
       'bg-red',
       'bg-amber',
       'bg-line-strong',
     ]);
+    expect(bars[1]?.querySelector('.bg-green')).not.toBeNull();
+    expect(bars[4]?.childElementCount).toBe(0);
     expect(segments[2]?.getAttribute('aria-label')).toBe('phase 3 · Migrate · guard stop');
     expect(segments[1]?.getAttribute('href')).toBe('/p/orders-api/plans/2026-10-30-rate-limiter/phase/2');
   });
@@ -201,7 +205,7 @@ describe('PlanHeader', () => {
     const failed = { ...idle, seq: 1, name: 'Bucket', runState: 'failed' } as EpicPhase;
     mount(epic({ phases: [failed] }));
     const segment = screen.getByRole('link', { name: 'phase 1 · Bucket · failed' });
-    expect(segment.className).toContain('bg-red');
+    expect(segment.querySelector('[data-state="failed"]')?.className).toContain('bg-red');
     expect(screen.getByText('■').parentElement?.textContent).toBe('■ 1 failed');
   });
 
@@ -229,7 +233,7 @@ describe('PlanHeader', () => {
 
   it('offers run on an idle plan and opens the agent and mode panel', () => {
     const { onRunPlan } = mount(epic());
-    fireEvent.click(screen.getByRole('button', { name: '▶ run plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run plan' }));
     fireEvent.click(screen.getByRole('button', { name: '▶ Run' }));
     // Autopilot is the default: an orchestrator starts each phase as its own run
     // and answers their stops itself.
@@ -238,16 +242,16 @@ describe('PlanHeader', () => {
 
   it('offers pause while a run is live, and keeps its Cancel', () => {
     const { onLifecycle } = mount(epic({ planRun: running }));
-    expect(screen.queryByRole('button', { name: '▶ run plan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Run plan' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '❚❚ pause plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pause plan' }));
     expect(onLifecycle).toHaveBeenCalledWith(expect.anything(), 'pause');
   });
 
   it('offers resume on a paused plan and says why it is paused', () => {
     const { onLifecycle } = mount(epic({ status: 'paused' }));
     screen.getByText('paused · nothing new starts until you resume');
-    fireEvent.click(screen.getByRole('button', { name: '▶ resume plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resume plan' }));
     expect(onLifecycle).toHaveBeenCalledWith(expect.anything(), 'resume');
   });
 
@@ -259,7 +263,7 @@ describe('PlanHeader', () => {
 
   it('offers retry after a failed run', () => {
     mount(epic({ planRun: { ...running, runState: 'failed', runError: 'boom' } }));
-    expect(screen.getByRole('button', { name: '▶ retry plan' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry plan' })).toBeTruthy();
     screen.getByText('Run failed');
     screen.getByText('boom');
   });
@@ -299,6 +303,7 @@ describe('PlanHeader', () => {
       'Revise plan',
       'Edit phases',
       'Archive plan',
+      'Hide plan details',
     ]);
     fireEvent.click(menu.getByRole('menuitem', { name: 'Revise plan' }));
     expect(onRevise).toHaveBeenCalled();
@@ -337,13 +342,13 @@ describe('PlanHeader', () => {
 
   it('opens the plan from its title, spec and the summary of a finished plan', () => {
     const { onOpenPlan } = mount(epic(), { complete: true });
-    expect(screen.queryByRole('button', { name: '▶ run plan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Run plan' })).toBeNull();
     expect(screen.queryByRole('button', { name: /README/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Rate limiter for public API' }));
     expect(onOpenPlan).toHaveBeenLastCalledWith('plan');
     fireEvent.click(screen.getByRole('button', { name: 'spec 20/20' }));
     expect(onOpenPlan).toHaveBeenLastCalledWith('spec');
-    fireEvent.click(screen.getByRole('button', { name: '✓ summary' }));
+    fireEvent.click(screen.getByRole('button', { name: 'What was shipped' }));
     expect(onOpenPlan).toHaveBeenLastCalledWith('summary');
   });
 
@@ -355,7 +360,7 @@ describe('PlanHeader', () => {
     expect(screen.getByText('Rate limiter for public API')).toBeTruthy();
     expect(screen.getByRole('link', { name: /^phase 1 ·/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'plan actions' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'expand plan header' }));
+    fireEvent.click(within(openMenu()).getByRole('menuitem', { name: 'Show plan details' }));
     expect(screen.getByText(/criteria/)).toBeTruthy();
     expect(await screen.findByText('Protect the API.')).toBeTruthy();
     cleanup();
@@ -363,7 +368,7 @@ describe('PlanHeader', () => {
     // A later visit opens the way it was left, and folds back.
     mount(epic({ phases: [manual, idle] }));
     expect(screen.getByText(/criteria/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'collapse plan header' }));
+    fireEvent.click(within(openMenu()).getByRole('menuitem', { name: 'Hide plan details' }));
     expect(screen.queryByText(/criteria/)).toBeNull();
     expect(screen.queryByText('Protect the API.')).toBeNull();
   });

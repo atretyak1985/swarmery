@@ -10,7 +10,7 @@
 // (accepted → adopted → verified), an "Analyze now" trigger, and a lazily
 // fetched Verified history section.
 
-import { type MessageDescriptor } from '@lingui/core';
+import type { MessageDescriptor } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

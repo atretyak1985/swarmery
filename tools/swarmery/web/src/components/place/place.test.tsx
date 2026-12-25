@@ -91,11 +91,11 @@ describe('ListRow', () => {
     }
   });
 
-  it('marks the selected row with the brand edge on the selection fill', () => {
+  it('marks the selected row with an ink edge on the selection fill', () => {
     render(<ListRow glyph={null} title="one" selected />);
     const row = screen.getByRole('button');
     expect(row.getAttribute('aria-current')).toBe('true');
-    expect(row.className).toContain('border-brand');
+    expect(row.className).toContain('border-ink');
     expect(row.className).toContain('bg-sel');
   });
 

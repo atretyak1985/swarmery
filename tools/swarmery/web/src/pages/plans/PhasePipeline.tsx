@@ -1,72 +1,50 @@
-// The phase page's pipeline card (plan phase 1, D-1; plan phase 9, mockup
-// header): six steps — deps, tests first, implement, verify, review, land —
-// each a thin bar, a mark, its name and a one-line meta, so where the phase
-// stands reads at a glance without opening the "Why it is stuck" block or the
-// Review tab's checks. A step whose detail lives on one of this phase's own
-// tabs is one click away; `deps` has no tab of its own (its detail is the
-// dependency link in the state block above) and stays plain text.
+// The phase's pipeline (D-1): six steps, deps, tests first, implement, verify, review,
+// land, each a bar with its name and one line under it, so where the phase stands reads
+// at a glance. A step whose detail lives on one of this phase's own tabs is one click
+// away; `deps` has no tab of its own and stays plain text.
 //
-// The card itself is a `PhaseSection` titled «Конвеєр фази», with the numbers
-// the header strip used to carry — spent, runs, forecast band — as its right-
-// hand `MonoNote` (D-16). While `/state` has not loaded yet, six grey skeleton
-// steps hold the card's shape instead of rendering nothing.
+// The bars say what every other bar of a plan says: green is behind it, a part-filled
+// green one is under way, red is stuck, grey has not begun. In a narrow container the
+// names do not fit, so one line names the current step and the next.
+//
+// While `/state` has not loaded yet, six grey steps hold the shape.
 
 import { useLingui } from '@lingui/react/macro';
 import { Link } from 'react-router-dom';
 import type { EpicPhase, PhaseState } from '../../api/types';
 import { TruncatedText } from '../../components/TruncatedText';
-import { phasePipeline, type PipelineStepStatus } from './phasePipelineModel';
+import { phasePipeline, type PipelineStep, type PipelineStepStatus } from './phasePipelineModel';
 import type { PhaseTab } from './PhasePanel';
-import { MonoNote, PhaseSection, SectionLabel } from './PhaseSection';
+import { runningShare } from './SegmentBar';
 
-const BAR_TONE: Record<PipelineStepStatus, string> = {
+const BAR_FILL: Record<PipelineStepStatus, string> = {
   done: 'bg-green',
-  active: 'bg-blue',
+  active: 'bg-green',
   blocked: 'bg-red',
-  waiting: 'bg-line-strong',
-  skipped: 'bg-ink-faint',
-  off: 'bg-line',
+  waiting: '',
+  skipped: '',
+  off: '',
 };
 
-const MARK: Record<PipelineStepStatus, string> = {
-  done: '✓',
-  active: '…',
-  blocked: '✗',
-  waiting: '·',
-  skipped: '–',
-  off: '–',
-};
+const BEGUN: ReadonlySet<PipelineStepStatus> = new Set(['done', 'active', 'blocked']);
 
-const MARK_TONE: Record<PipelineStepStatus, string> = {
-  done: 'text-green',
-  active: 'text-blue',
-  blocked: 'text-red',
-  waiting: 'text-ink-faint',
-  skipped: 'text-ink-faint',
-  off: 'text-ink-faint',
-};
-
-const NAME_TONE: Record<PipelineStepStatus, string> = {
-  done: 'text-ink',
-  active: 'text-ink',
-  blocked: 'text-ink',
-  waiting: 'text-ink-dim',
-  skipped: 'text-ink-dim',
-  off: 'text-ink-dim',
-};
-
-const STEP_CLASS =
-  'flex min-w-0 flex-col items-stretch gap-2 rounded-sm bg-transparent p-0 text-left';
+const GRID = 'grid grid-cols-6 gap-[3px] @[560px]:gap-1.5';
+const STEP_CLASS = 'flex min-w-0 flex-col items-stretch gap-px rounded-sm bg-transparent p-0 text-left';
+const BAR = 'block h-[6px] w-full overflow-hidden rounded-[2px] bg-line-strong';
 
 const SKELETON_STEPS = Array.from({ length: 6 }, (_, i) => i);
+
+/** The step to name when only one fits: the one stuck or under way, else the first not behind. */
+function currentStep(steps: readonly PipelineStep[]): number {
+  const at = steps.findIndex((s) => s.status === 'blocked' || s.status === 'active');
+  return at >= 0 ? at : steps.findIndex((s) => s.status === 'waiting');
+}
 
 export function PhasePipeline({
   phase,
   state,
   onTab,
   tabHref,
-  note,
-  bare = false,
 }: {
   phase: EpicPhase;
   /** null while `/state` has not loaded yet — a skeleton stands in for the steps. */
@@ -74,86 +52,94 @@ export function PhasePipeline({
   onTab: (tab: PhaseTab) => void;
   /** Each tab's URL — when given, a step with a target is a real link. */
   tabHref?: ((tab: PhaseTab) => string) | undefined;
-  /** The card's right-hand note — spent, runs, forecast band (D-16). */
-  note?: string | undefined;
-  /** The steps alone, without the titled card: a host that draws its own box
-   *  (the «Потребує вас» decision card, plan 097). */
-  bare?: boolean;
 }): JSX.Element {
   const { t } = useLingui();
-  const frame = (children: JSX.Element, right?: string): JSX.Element =>
-    bare ? (
-      children
-    ) : (
-      <PhaseSection
-        title={<SectionLabel>{t`Phase pipeline`}</SectionLabel>}
-        right={right !== undefined && right !== '' ? <MonoNote>{right}</MonoNote> : undefined}
-      >
-        {children}
-      </PhaseSection>
-    );
   if (state === null) {
-    return frame(
-        <div aria-label={t`phase pipeline`} className="grid grid-cols-6 gap-1.5">
+    return (
+      <div className="@container">
+        <div aria-label={t`phase pipeline`} className={GRID}>
           {SKELETON_STEPS.map((i) => (
             <div key={i} className={STEP_CLASS} data-status="off">
-              <span aria-hidden="true" className="block h-[6px] w-full animate-pulse rounded-full bg-line" />
-              <span className="block h-[14px] w-3/4 animate-pulse rounded-sm bg-line" aria-hidden="true" />
-              <span className="block h-[11px] w-1/2 animate-pulse rounded-sm bg-line" aria-hidden="true" />
+              <span aria-hidden="true" className={`${BAR} animate-pulse`} />
+              <span aria-hidden="true" className="mt-[5px] hidden h-[33px] @[560px]:block" />
             </div>
           ))}
-        </div>,
+        </div>
+        <span aria-hidden="true" className="mt-1.5 block h-4 @[560px]:hidden" />
+      </div>
     );
   }
   const steps = phasePipeline(phase, state);
-  return frame(
-      <div aria-label={t`phase pipeline`} className="grid grid-cols-6 gap-1.5">
-      {steps.map((step) => {
-        const body = (
-          <>
-            <span aria-hidden="true" className="relative block h-[6px] w-full overflow-hidden rounded-full bg-line">
-              <span
-                className={`absolute inset-y-0 left-0 rounded-full ${BAR_TONE[step.status]} ${
-                  step.status === 'active' ? 'w-1/2' : 'w-full'
-                }`}
-              />
-            </span>
-            <span className="flex min-w-0 items-center gap-[7px]">
-              <span aria-hidden="true" className={`font-mono text-[13px] font-bold ${MARK_TONE[step.status]}`}>
-                {MARK[step.status]}
+  const at = currentStep(steps);
+  const current = steps[at];
+  const next = at < 0 ? undefined : steps.slice(at + 1).find((s) => s.status === 'waiting');
+  const share = `${String(Math.round(runningShare(phase) * 100))}%`;
+  const number = String(at + 1);
+  const count = String(steps.length);
+  const nextLabel = next?.label ?? '';
+
+  return (
+    <div className="@container">
+      <div aria-label={t`phase pipeline`} className={GRID}>
+        {steps.map((step) => {
+          const body = (
+            <>
+              <span aria-hidden="true" className={BAR}>
+                {BEGUN.has(step.status) && (
+                  <span
+                    className={`block h-full ${BAR_FILL[step.status]}`}
+                    style={{ width: step.status === 'active' ? share : '100%' }}
+                  />
+                )}
               </span>
-              <TruncatedText text={step.label} className={`text-[14px] font-semibold ${NAME_TONE[step.status]}`} />
-            </span>
-            {step.meta !== '' && (
-              <TruncatedText text={step.meta} mono className="font-mono text-[11.5px] leading-[1.45] text-ink-dim" />
-            )}
-          </>
-        );
-        if (step.target === null) {
-          return (
-            <div key={step.key} data-status={step.status} className={STEP_CLASS}>
-              {body}
-            </div>
+              <span className="sr-only mt-[5px] flex-col gap-px @[560px]:not-sr-only @[560px]:mt-[5px] @[560px]:flex">
+                <TruncatedText
+                  text={step.label}
+                  className={`text-[12px] leading-4 font-medium ${
+                    step.status === 'blocked' ? 'text-red' : BEGUN.has(step.status) ? 'text-ink' : 'text-ink-dim'
+                  }`}
+                />
+                {step.meta !== '' && <TruncatedText text={step.meta} className="text-[12px] leading-4 text-ink-dim" />}
+              </span>
+            </>
           );
-        }
-        const target = step.target;
-        return tabHref !== undefined ? (
-          <Link key={step.key} data-status={step.status} to={tabHref(target)} className={STEP_CLASS}>
-            {body}
-          </Link>
-        ) : (
-          <button
-            key={step.key}
-            type="button"
-            data-status={step.status}
-            onClick={() => onTab(target)}
-            className={STEP_CLASS}
-          >
-            {body}
-          </button>
-        );
-      })}
-      </div>,
-    note,
+          if (step.target === null) {
+            return (
+              <div key={step.key} data-status={step.status} className={STEP_CLASS}>
+                {body}
+              </div>
+            );
+          }
+          const target = step.target;
+          return tabHref !== undefined ? (
+            <Link key={step.key} data-status={step.status} to={tabHref(target)} className={STEP_CLASS}>
+              {body}
+            </Link>
+          ) : (
+            <button
+              key={step.key}
+              type="button"
+              data-status={step.status}
+              onClick={() => onTab(target)}
+              className={`${STEP_CLASS} cursor-pointer`}
+            >
+              {body}
+            </button>
+          );
+        })}
+      </div>
+      {current !== undefined && (
+        <div
+          aria-hidden="true"
+          className="mt-1.5 flex justify-between gap-3 text-[12px] leading-4 text-ink-dim @[560px]:hidden"
+        >
+          <span className="min-w-0 truncate">
+            {t`Step ${number} of ${count}`} ·{' '}
+            <span className={`font-medium ${current.status === 'blocked' ? 'text-red' : 'text-ink'}`}>{current.label}</span>
+          </span>
+          {next !== undefined && <span className="shrink-0">{t`next ${nextLabel}`}</span>}
+        </div>
+      )}
+    </div>
   );
 }

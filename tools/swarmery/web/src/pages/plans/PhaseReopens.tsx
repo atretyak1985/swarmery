@@ -229,13 +229,14 @@ function ReopenForm({
   );
 }
 
-export function PhaseReopens({ taskId, phaseId, reopens, canReopen, onReopened }: PhaseReopensProps): JSX.Element {
+export function PhaseReopens({ taskId, phaseId, reopens, canReopen, onReopened }: PhaseReopensProps): JSX.Element | null {
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
   // Stepping to another phase closes a half-filled form.
   useEffect(() => {
     setOpen(false);
   }, [phaseId]);
+  if (!canReopen && reopens.length === 0) return null;
   const count = String(reopens.length);
   return (
     <div className="mt-3 border-t border-line pt-3">
@@ -276,11 +277,7 @@ export function PhaseReopens({ taskId, phaseId, reopens, canReopen, onReopened }
           </ul>
         </section>
       )}
-      {!canReopen ? (
-        <p className="font-mono text-[10.5px] text-ink-faint">
-          <Trans>Reopen… is offered once this phase is Done and no run is live.</Trans>
-        </p>
-      ) : !open ? (
+      {!canReopen ? null : !open ? (
         <>
           <button
             type="button"

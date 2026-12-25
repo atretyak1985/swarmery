@@ -169,7 +169,7 @@ function HookRow({
             } ${writable ? '' : 'cursor-not-allowed opacity-40'}`}
           >
             <span
-              className={`absolute top-[2px] h-[12px] w-[12px] rounded-full transition-all ${
+              className={`absolute top-[2px] h-[12px] w-[12px] rounded-full transition-[left,background-color] ${
                 hook.enabled ? 'left-[18px] bg-green' : 'left-[3px] bg-ink-dim'
               }`}
             />

@@ -1,32 +1,27 @@
-// The context rail beside the open session (Swarmery v4): one card, the handoff brief
-// first when there is one, then who is working, what this session belongs to, the
-// account, what it touched and the lessons that apply there. Each block links to where
-// its detail lives. Real data only (D-5): no PR row, no pushed state, and lessons are
-// what applies to these areas, because nothing records which lesson a session received.
+// The context beside the open session: the handoff brief first when there is one, then
+// the branch, the plan or task it belongs to, who is working, the account, what it
+// touched and the lessons that apply there. A block with nothing to say is not drawn.
+// Real data only (D-5): no PR row, no pushed state, and lessons are what applies to these
+// areas, because nothing records which lesson a session received.
 //
-// From `wide` up (`column`) it is a column of its own beside the whole session, header
-// included, with its own scroll: 260px, 28px collapsed. Below that there is no room
-// for one, and it is a card in the session's flow under the conversation.
-//
-// It collapses to a narrow strip with `\` or the button, from `desk` up only: below
-// it the rail wraps under the conversation, whatever the stored state says (D-3). So
-// the blocks stay mounted behind `desk:hidden`, as the list does.
+// From `split` up it is an island beside the session with its own scroll, 236px, 28px
+// collapsed (`\\` or the button). Below that there is no room for one: the session's
+// «Context» button opens it over the session (`onClose`).
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { fetchLessons, type Lesson } from '../../api/lessons';
 import type { SessionDetail } from '../../api/types';
 import { PanelIcon } from '../../components/PanelIcon';
-import { StateGlyph } from '../../components/place/StateGlyph';
+import { TruncatedText } from '../../components/TruncatedText';
 import { fmtResetAt } from '../../components/usage/format';
 import { setPanel, togglePanel, usePanels } from '../../lib/panels';
 import { accountKey } from '../../lib/sessionAccount';
 import {
   type AreaRisk,
   accountWindow,
-  isHeavy,
   isHotHandoff,
   linkedRows,
   mapLimited,
@@ -34,9 +29,8 @@ import {
   swarmRows,
   touchedAreas,
 } from '../../lib/sessionRail';
-import { fmtCost } from '../../lib/format';
 import { plansTaskHref } from '../plans/plansUrl';
-import type { RowState } from '../../lib/sessionsView';
+import { FLAG_LIMIT_PCT, type RowState } from '../../lib/sessionsView';
 import { useUsage } from '../../lib/usageData';
 import { HandoffCard } from './HandoffCard';
 
@@ -44,7 +38,10 @@ const MAX_LESSONS = 3;
 /** Lessons are asked for per area, every area, and a daemon answers on one DB line. */
 const LESSON_REQUESTS = 4;
 
-const BLOCK_LINK = 'ml-auto bg-transparent p-0 tracking-normal normal-case text-ink-faint transition-colors hover:text-brand';
+const BLOCK_LINK = 'cursor-pointer bg-transparent p-0 text-ink-dim transition-colors hover:text-ink hover:underline';
+
+/** An agent's state, in the line under its name. */
+const AGENT_TONE: Partial<Record<string, string>> = { working: 'text-green', failed: 'text-red' };
 
 /** Where a block's detail lives: a route, or a tab of the session itself. */
 type BlockLink = { label: string; to: string } | { label: string; onClick: () => void };
@@ -53,20 +50,26 @@ function Block({
   label,
   count,
   link,
+  value,
   barPercent,
   children,
 }: {
   label: string;
   count?: number;
   link?: BlockLink | undefined;
+  /** At the right of the label, where a link would be. */
+  value?: string | undefined;
   barPercent?: number | null | undefined;
   children: ReactNode;
 }): JSX.Element {
   return (
-    <div className="border-b border-line px-3.5 pt-2.5 pb-3">
-      <div className="flex items-baseline gap-1.5 font-mono text-[10px] leading-[normal] tracking-[0.12em] text-ink-3 uppercase">
-        {label}
-        {count !== undefined && <span className="tracking-normal">{count}</span>}
+    <section className="flex flex-col gap-1 border-t border-line px-3.5 py-3">
+      <div className="flex items-baseline justify-between gap-2 font-mono text-[11px] leading-[18px] text-ink-dim">
+        <h3 className="m-0 font-normal tracking-[0.1em] text-ink-faint uppercase">
+          {label}
+          {count !== undefined && <span className="tracking-normal"> · {count}</span>}
+        </h3>
+        {value !== undefined && <span>{value}</span>}
         {link !== undefined &&
           ('to' in link ? (
             <Link to={link.to} className={BLOCK_LINK}>
@@ -79,77 +82,53 @@ function Block({
           ))}
       </div>
       {barPercent !== undefined && barPercent !== null && (
-        <div aria-hidden="true" className="mt-[7px] h-1 overflow-hidden rounded-[2px] bg-line">
-          <div className="h-full bg-brand" style={{ width: `${String(Math.min(100, Math.max(0, barPercent)))}%` }} />
+        <div aria-hidden="true" className="h-1 overflow-hidden rounded-[2px] bg-line-strong">
+          <div
+            className={`h-full ${barPercent >= FLAG_LIMIT_PCT ? 'bg-red' : 'bg-green'}`}
+            style={{ width: `${String(Math.min(100, Math.max(0, barPercent)))}%` }}
+          />
         </div>
       )}
-      <div className="mt-1.5 flex flex-col gap-[5px]">{children}</div>
-    </div>
+      {children}
+    </section>
   );
 }
 
 function Row({
-  glyph,
   text,
   sub,
-  right,
-  rightTone = 'text-ink-faint',
-  tone = 'text-ink-2',
-  subTone = 'text-ink-faint',
+  subTone = 'text-ink-dim',
   to,
   onClick,
 }: {
-  glyph?: ReactNode;
   text: string;
   sub?: string;
-  right?: string | undefined;
-  rightTone?: string;
-  tone?: string;
   subTone?: string;
   to?: string | undefined;
   onClick?: (() => void) | undefined;
 }): JSX.Element {
   const body = (
     <>
-      {glyph}
-      <div className="min-w-0 flex-1">
-        <div className={`truncate text-[12.5px] leading-[normal] ${tone}`}>{text}</div>
-        {sub !== undefined && sub !== '' && (
-          <div className={`mt-px truncate font-mono text-[10.5px] leading-[normal] ${subTone}`}>{sub}</div>
-        )}
-      </div>
-      {right !== undefined && (
-        <span className={`ml-auto font-mono text-[10.5px] leading-[normal] whitespace-nowrap ${rightTone}`}>{right}</span>
-      )}
+      <TruncatedText text={text} className="text-[13px] leading-[18px] text-ink" />
+      {sub !== undefined && sub !== '' && <TruncatedText text={sub} className={`text-[12px] leading-4 ${subTone}`} />}
     </>
   );
+  const link = 'block w-full cursor-pointer bg-transparent px-0 py-0.5 text-left transition-opacity hover:opacity-70';
   if (to !== undefined) {
     return (
-      <Link to={to} className="flex items-start gap-2 transition-opacity hover:opacity-80">
+      <Link to={to} className={link}>
         {body}
       </Link>
     );
   }
   if (onClick !== undefined) {
     return (
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex w-full items-start gap-2 bg-transparent p-0 text-left transition-opacity hover:opacity-80"
-      >
+      <button type="button" onClick={onClick} className={link}>
         {body}
       </button>
     );
   }
-  return <div className="flex items-start gap-2">{body}</div>;
-}
-
-function PlanGlyph(): JSX.Element {
-  return (
-    <span aria-hidden="true" className="shrink-0 font-mono text-[11px] leading-[normal] text-brand">
-      ⧉
-    </span>
-  );
+  return <div className="py-0.5">{body}</div>;
 }
 
 function SwarmBlock({
@@ -173,79 +152,76 @@ function SwarmBlock({
       ? { label: t`phase →`, to: plansTaskHref(slug ?? detail.projectSlug ?? '', plan.taskId, { phase }) }
       : { label: t`steps →`, onClick: onShowSteps };
   return (
-    <Block label={t`swarm`} count={swarm.total} link={link}>
+    <Block label={t`agents`} count={swarm.total} link={link}>
       {swarm.rows.map((row) => (
-        <Row
-          key={row.key}
-          glyph={<StateGlyph state={row.state} size={11} className="mt-px shrink-0" />}
-          text={row.name}
-          sub={row.note}
-        />
+        <Row key={row.key} text={row.name} sub={row.note} subTone={AGENT_TONE[row.state] ?? 'text-ink-dim'} />
       ))}
-      {swarm.hidden > 0 && <Row text={t`+${swarm.hidden} earlier`} tone="text-ink-faint" />}
+      {swarm.hidden > 0 && <Row text={t`+${swarm.hidden} earlier`} />}
     </Block>
   );
 }
 
-function LinkedBlock({ detail, onShowDiff }: { detail: SessionDetail; onShowDiff: () => void }): JSX.Element {
+function BranchBlock({ detail, onShowDiff }: { detail: SessionDetail; onShowDiff: () => void }): JSX.Element | null {
+  const { t } = useLingui();
+  if (detail.gitBranch == null) return null;
+  const files = touchedAreas(detail.fileChanges, detail.cwd).total;
+  return (
+    <Block label={t`branch`}>
+      <Row
+        text={detail.gitBranch}
+        sub={
+          files === 0
+            ? t`no changes yet`
+            : plural(files, { one: '# file', few: '# files', many: '# files', other: '# files' })
+        }
+        {...(files === 0 ? {} : { onClick: onShowDiff })}
+      />
+    </Block>
+  );
+}
+
+/** The plan and the tracker task, when the session has one. */
+function LinkedBlock({ detail }: { detail: SessionDetail }): JSX.Element | null {
   const { t } = useLingui();
   const { slug } = useParams<{ slug?: string }>();
   const rows = linkedRows(detail, slug ?? detail.projectSlug ?? '');
-  const files = touchedAreas(detail.fileChanges, detail.cwd).total;
+  if (rows.length === 0) return null;
   return (
-    <Block label={t`linked`}>
-      {detail.gitBranch != null && (
-        <Row
-          glyph={
-            <span aria-hidden="true" className="shrink-0 font-mono text-[11px] leading-[normal] text-ink-3">
-              ⎇
-            </span>
-          }
-          text={detail.gitBranch}
-          sub={
-            files === 0
-              ? t`no changes yet`
-              : plural(files, { one: '# file', few: '# files', many: '# files', other: '# files' })
-          }
-          onClick={onShowDiff}
-        />
-      )}
-      {rows.length === 0 ? (
-        <Row text={t`no plan · ad-hoc session`} tone="text-ink-faint" />
-      ) : (
-        rows.map((row) => <Row key={row.key} glyph={<PlanGlyph />} text={row.text} sub={row.sub} to={row.to} />)
-      )}
+    <Block label={detail.planGroup != null ? t`plan` : t`task`}>
+      {rows.map((row) => (
+        <Row key={row.key} text={row.text} sub={row.sub} to={row.to} />
+      ))}
     </Block>
   );
 }
 
-function AccountBlock({ detail, costUsd }: { detail: SessionDetail; costUsd: number | null }): JSX.Element {
+function AccountBlock({ detail }: { detail: SessionDetail }): JSX.Element {
   const { t } = useLingui();
   const { accounts, providers } = useUsage();
   const key = accountKey(detail);
   const plan = accountWindow(accounts, providers, key);
   const percent = plan === null ? null : Math.round(plan.percentUsed);
   const at = plan?.resetAt === undefined ? '' : fmtResetAt(plan.resetAt, Date.now());
-  const reset = at === '' ? (plan?.resetText ?? '') : t`resets ${at}`;
-  const spent = costUsd === null ? '' : fmtCost(costUsd);
-  const sub = [percent === null ? '' : t`plan ${percent} %`, reset, spent === '' ? '' : t`this session ${spent}`]
-    .filter((part) => part !== '')
-    .join(' · ');
+  const reset = at === '' ? (plan?.resetText ?? '') : t`the limit resets ${at}`;
   return (
-    <Block label={t`account`} barPercent={percent} link={{ label: t`accounts →`, to: '/settings?tab=accounts' }}>
-      <Row text={key} sub={sub} right={isHeavy(costUsd) ? t`heavy` : undefined} rightTone="text-brand" />
+    <Block
+      label={t`account`}
+      barPercent={percent}
+      value={percent === null ? undefined : `${String(percent)}%`}
+    >
+      <Row text={key} sub={reset} to="/settings?tab=accounts" />
     </Block>
   );
 }
 
 const RISK_TONE: Record<AreaRisk, string> = {
   deletes: 'text-red',
-  sensitive: 'text-brand',
-  new: 'text-green',
-  edits: 'text-ink-faint',
+  sensitive: 'text-ink',
+  new: 'text-ink-dim',
+  edits: 'text-ink-dim',
 };
 
-function TouchesBlock({ detail, onShowDiff }: { detail: SessionDetail; onShowDiff: () => void }): JSX.Element {
+function TouchesBlock({ detail, onShowDiff }: { detail: SessionDetail; onShowDiff: () => void }): JSX.Element | null {
   const { t } = useLingui();
   const touched = touchedAreas(detail.fileChanges, detail.cwd);
   const riskLabel: Record<AreaRisk, string> = {
@@ -254,33 +230,18 @@ function TouchesBlock({ detail, onShowDiff }: { detail: SessionDetail; onShowDif
     new: t`new files`,
     edits: t`edits`,
   };
+  if (touched.total === 0) return null;
   return (
-    <Block
-      label={t`touches`}
-      count={touched.total}
-      link={touched.total === 0 ? undefined : { label: t`diff →`, onClick: onShowDiff }}
-    >
-      {touched.areas.length === 0 ? (
-        <Row text={t`nothing touched yet`} tone="text-ink-faint" />
-      ) : (
-        touched.areas.slice(0, MAX_TOUCHED_AREAS).map(({ area, files, risk }) => (
-          <Row
-            key={area}
-            glyph={
-              <span
-                aria-hidden="true"
-                className={`mt-[3px] shrink-0 font-mono text-[9px] leading-[normal] ${RISK_TONE[risk]}`}
-              >
-                ▪
-              </span>
-            }
-            text={area}
-            sub={`${plural(files, { one: '# file', few: '# files', many: '# files', other: '# files' })} · ${riskLabel[risk]}`}
-            subTone={RISK_TONE[risk]}
-            onClick={onShowDiff}
-          />
-        ))
-      )}
+    <Block label={t`touches`} count={touched.total} link={{ label: t`diff →`, onClick: onShowDiff }}>
+      {touched.areas.slice(0, MAX_TOUCHED_AREAS).map(({ area, files, risk }) => (
+        <Row
+          key={area}
+          text={area}
+          sub={`${plural(files, { one: '# file', few: '# files', many: '# files', other: '# files' })} · ${riskLabel[risk]}`}
+          subTone={RISK_TONE[risk]}
+          onClick={onShowDiff}
+        />
+      ))}
     </Block>
   );
 }
@@ -315,7 +276,7 @@ function useAreaLessons(areas: readonly string[]): LessonsState {
   return lessons;
 }
 
-function LessonsBlock({ detail }: { detail: SessionDetail }): JSX.Element {
+function LessonsBlock({ detail }: { detail: SessionDetail }): JSX.Element | null {
   const { t } = useLingui();
   const { slug } = useParams<{ slug?: string }>();
   const areas = useMemo(
@@ -324,27 +285,23 @@ function LessonsBlock({ detail }: { detail: SessionDetail }): JSX.Element {
   );
   const lessons = useAreaLessons(areas);
   const learning = slug === undefined ? '/learning' : `/p/${slug}/learning`;
+  if (lessons === 'loading' || (lessons !== 'failed' && lessons.length === 0)) return null;
   return (
     <Block label={t`lessons`} link={{ label: t`learning →`, to: learning }}>
-      {lessons === 'failed' && <Row text={t`lessons unavailable`} tone="text-ink-faint" />}
-      {lessons !== 'failed' && lessons !== 'loading' && lessons.length === 0 && (
-        <Row text={t`none matched this session`} tone="text-ink-faint" />
+      {lessons === 'failed' ? (
+        <Row text={t`lessons unavailable`} />
+      ) : (
+        lessons
+          .slice(0, MAX_LESSONS)
+          .map((lesson) => (
+            <Row
+              key={lesson.id}
+              text={lesson.title}
+              sub={t`applies here`}
+              to={`${learning}?tab=lessons&item=${encodeURIComponent(`lesson:${String(lesson.id)}`)}`}
+            />
+          ))
       )}
-      {lessons !== 'failed' &&
-        lessons !== 'loading' &&
-        lessons.slice(0, MAX_LESSONS).map((lesson) => (
-          <Row
-            key={lesson.id}
-            glyph={
-              <span aria-hidden="true" className="mt-1 shrink-0 font-mono text-[8px] leading-[normal] text-purple">
-                ●
-              </span>
-            }
-            text={lesson.title}
-            sub={t`applies here`}
-            to={`${learning}?tab=lessons&item=${encodeURIComponent(`lesson:${String(lesson.id)}`)}`}
-          />
-        ))}
     </Block>
   );
 }
@@ -353,105 +310,116 @@ export function SessionRail({
   detail,
   state,
   nowMs,
-  costUsd,
   onShowSteps,
   onShowDiff,
-  column = false,
+  onClose,
 }: {
   detail: SessionDetail;
   state: RowState;
   nowMs: number;
-  /** The session's cost as the numbers strip sums it. */
-  costUsd: number | null;
   onShowSteps: () => void;
   onShowDiff: () => void;
-  column?: boolean;
+  /** Over the session instead of beside it: how it closes. */
+  onClose?: () => void;
 }): JSX.Element {
   const { t } = useLingui();
   const { hash } = useLocation();
-  const { rail: collapsed } = usePanels();
+  const { rail } = usePanels();
+  const over = onClose !== undefined;
+  const collapsed = rail && !over;
   const hasHandoff = detail.handoff != null;
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   // A link to the brief has to land on the brief, not on a collapsed strip.
   useEffect(() => {
     if (hash === '#handoff' && hasHandoff) setPanel('rail', false);
   }, [hash, hasHandoff]);
 
-  return (
-    <aside
-      aria-label={t`session context`}
-      className={
-        column
-          ? `flex min-h-0 shrink-0 flex-col overflow-y-auto rounded-xl border border-line bg-bg ${collapsed ? 'w-7' : 'w-[220px] wide:w-[260px]'}`
-          : `mt-2.5 flex min-w-0 flex-[1_1_220px] flex-col self-start overflow-hidden rounded-[10px] border border-line bg-bg desk:sticky desk:top-0 ${
-              collapsed ? 'desk:flex-[0_0_28px]' : ''
-            }`
-      }
-    >
-      <div className={collapsed ? 'contents desk:hidden' : 'contents'}>
-        <div
-          className={`flex items-center gap-2 border-b border-line bg-surface2 px-3.5 py-3 font-mono text-[10px] leading-[normal] ${
-            column ? 'sticky top-0 z-[2]' : ''
-          }`}
-        >
-          <span className="tracking-[0.12em] text-ink-2 uppercase">
-            <Trans>context</Trans>
-          </span>
-          <span className="min-w-0 text-ink-faint">
-            · <Trans>what surrounds this session</Trans>
-          </span>
-          <button
-            type="button"
-            onClick={() => togglePanel('rail')}
-            aria-label={t`collapse context · \\`}
-            data-tip={t`collapse context · \\`}
-            className="ml-auto hidden h-5 w-[22px] place-items-center rounded-[5px] bg-transparent p-0 text-ink-dim transition-colors hover:bg-surface2 hover:text-ink desk:grid"
-          >
-            <PanelIcon side="right" />
-          </button>
-        </div>
-        {detail.handoff != null && (
-          <HandoffCard
-            sessionId={detail.id}
-            handoff={detail.handoff}
-            hot={isHotHandoff(detail)}
-            nowMs={nowMs}
-          />
-        )}
-        <SwarmBlock detail={detail} state={state} nowMs={nowMs} onShowSteps={onShowSteps} />
-        <LinkedBlock detail={detail} onShowDiff={onShowDiff} />
-        <AccountBlock detail={detail} costUsd={costUsd} />
-        <TouchesBlock detail={detail} onShowDiff={onShowDiff} />
-        <LessonsBlock detail={detail} />
-      </div>
-      {collapsed && (
-        // The whole strip expands, as in the design.
+  // Over the session it is a layer of its own: focus goes in, Escape closes it.
+  useEffect(() => {
+    if (over) closeRef.current?.focus({ preventScroll: true });
+  }, [over]);
+
+  if (collapsed) {
+    return (
+      <aside
+        aria-label={t`session context`}
+        className="flex min-h-0 w-7 shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-bg"
+      >
+        {/* The whole strip expands, as in the design. */}
         <button
           type="button"
           onClick={() => togglePanel('rail')}
           aria-label={t`expand context · \\`}
           data-tip={t`expand context · \\`}
-          className={`hidden flex-col items-center gap-2.5 desk:flex ${
-            column ? 'flex-1 py-3.5 transition-colors hover:bg-surface2' : 'py-2.5'
-          }`}
+          className="flex flex-1 cursor-pointer flex-col items-center gap-2.5 py-3.5 transition-colors hover:bg-surface2"
         >
           <PanelIcon side="right" className="text-ink-dim" />
           {hasHandoff && (
             <span
               aria-hidden="true"
-              className={`font-mono text-[11px] leading-[normal] ${isHotHandoff(detail) ? 'text-red' : 'text-brand'}`}
+              className={`font-mono text-[11px] leading-[normal] ${isHotHandoff(detail) ? 'text-red' : 'text-ink'}`}
             >
               ⇢
             </span>
           )}
-          <span
-            aria-hidden="true"
-            className="rotate-180 font-mono text-[10px] leading-[normal] tracking-[0.12em] text-ink-faint uppercase [writing-mode:vertical-rl]"
-          >
-            <Trans>context</Trans>
+          <span aria-hidden="true" className="rotate-180 text-[12px] leading-[normal] text-ink-dim [writing-mode:vertical-rl]">
+            <Trans>Context</Trans>
           </span>
         </button>
+      </aside>
+    );
+  }
+
+  return (
+    <>
+      {over && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={onClose}
+          className="absolute inset-0 z-30 cursor-default bg-ink/10 desk:rounded-xl"
+        />
       )}
-    </aside>
+      <aside
+        aria-label={t`session context`}
+        onKeyDown={(e) => {
+          if (!over || e.key !== 'Escape') return;
+          e.stopPropagation();
+          onClose();
+        }}
+        className={
+          over
+            ? 'absolute inset-y-0 right-0 z-30 flex w-[min(300px,86%)] flex-col overflow-y-auto border-l border-line bg-bg shadow-[-12px_0_30px_rgba(0,0,0,0.18)] desk:rounded-r-xl'
+            : 'flex min-h-0 w-[236px] shrink-0 flex-col overflow-y-auto rounded-xl border border-line bg-bg'
+        }
+      >
+        <div className="sticky top-0 z-[2] flex items-center justify-between bg-bg p-3.5">
+          <h2 className="m-0 text-[15px] leading-6 font-semibold text-ink">
+            <Trans>Context</Trans>
+          </h2>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={over ? onClose : () => togglePanel('rail')}
+            aria-label={over ? t`close context` : t`collapse context · \\`}
+            data-tip={over ? undefined : t`collapse context · \\`}
+            className="grid size-6 cursor-pointer place-items-center rounded-md bg-transparent p-0 text-ink-dim transition-colors hover:bg-surface2 hover:text-ink"
+          >
+            {over ? <span aria-hidden="true">×</span> : <PanelIcon side="right" />}
+          </button>
+        </div>
+        {detail.handoff != null && (
+          <HandoffCard sessionId={detail.id} handoff={detail.handoff} hot={isHotHandoff(detail)} nowMs={nowMs} />
+        )}
+        <BranchBlock detail={detail} onShowDiff={onShowDiff} />
+        <LinkedBlock detail={detail} />
+        <SwarmBlock detail={detail} state={state} nowMs={nowMs} onShowSteps={onShowSteps} />
+        <AccountBlock detail={detail} />
+        <TouchesBlock detail={detail} onShowDiff={onShowDiff} />
+        <LessonsBlock detail={detail} />
+      </aside>
+    </>
   );
 }

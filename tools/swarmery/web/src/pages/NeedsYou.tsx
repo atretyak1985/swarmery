@@ -1049,7 +1049,6 @@ function PhaseAnswer({
         {epicPhase !== undefined && item.state !== undefined && (
           <div className="mt-4 flex flex-col gap-3 rounded-[10px] border border-line px-4 py-3">
             <PhasePipeline
-              bare
               phase={epicPhase}
               state={item.state}
               onTab={(tab) => {

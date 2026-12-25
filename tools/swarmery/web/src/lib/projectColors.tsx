@@ -7,10 +7,11 @@
 // list — a deep-linked or freshly-created project — falls back to the per-slug
 // hash so it still gets a stable color.
 
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { fetchProjects } from '../api';
-import { projectColor, projectColorMap } from './colors';
+import { projectColor, projectColorMap, projectTextColor } from './colors';
+import { useTheme } from './theme';
 
 export type ColorForSlug = (slug: string) => string;
 
@@ -39,4 +40,12 @@ export function ProjectColorProvider({ children }: { children: ReactNode }): JSX
 
 export function useProjectColor(): ColorForSlug {
   return useContext(ProjectColorContext);
+}
+
+/** The project's color for its NAME: the same hue, readable in the current mode. A dot,
+ * a tile or a chart line takes useProjectColor. */
+export function useProjectTextColor(): ColorForSlug {
+  const colorFor = useProjectColor();
+  const { theme } = useTheme();
+  return useCallback((slug) => projectTextColor(colorFor(slug), theme), [colorFor, theme]);
 }

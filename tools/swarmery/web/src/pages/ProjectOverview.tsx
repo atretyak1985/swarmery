@@ -72,12 +72,12 @@ function SectionRule({
 }): JSX.Element {
   return (
     <div className="mt-6 flex items-center gap-3">
-      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint whitespace-nowrap">
+      <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint whitespace-nowrap">
         {label}
       </span>
       <span className="h-px flex-1 bg-line" />
       {right !== undefined && (
-        <span className="font-mono text-[10px] text-ink-faint whitespace-nowrap">{right}</span>
+        <span className="font-mono text-[11px] text-ink-faint whitespace-nowrap">{right}</span>
       )}
     </div>
   );
@@ -94,7 +94,7 @@ function HeroSentence({ thisWeek }: { thisWeek: WeekMetric[] }): JSX.Element {
   const approvals = approvalsAsked?.value ?? '0';
 
   return (
-    <p className="mt-[18px] max-w-[34ch] font-display text-[26px] font-medium leading-[1.28] tracking-[-0.01em] text-ink text-wrap-pretty">
+    <p className="mt-[18px] max-w-[60ch] font-display text-[18px] font-medium leading-[1.35] tracking-[-0.01em] text-ink text-wrap-pretty">
       <Trans>
         Shipped <span className="text-green">{tasks} tasks</span> this week — and asked you{' '}
         <span className="text-brand">{approvals} times</span> to do it.
@@ -108,10 +108,10 @@ function HeroSentence({ thisWeek }: { thisWeek: WeekMetric[] }): JSX.Element {
 function RightNowTile({ tile }: { tile: OverviewTile }): JSX.Element {
   const valueClass = toneClass(tile.tone);
   return (
-    <div className="rounded-[12px] border border-line bg-surface px-[14px] py-3">
+    <div className="rounded-xl border border-line bg-surface px-[14px] py-3">
       <div className="flex items-center gap-[7px]">
         <ToneDot tone={tile.tone} />
-        <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-faint">
+        <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
           {tile.label}
         </span>
       </div>
@@ -119,7 +119,7 @@ function RightNowTile({ tile }: { tile: OverviewTile }): JSX.Element {
         <span className={`font-display text-[23px] font-semibold ${valueClass}`}>
           {tile.value}
         </span>
-        <span className="font-mono text-[10.5px] text-ink-faint">{tile.sub}</span>
+        <span className="font-mono text-[11px] text-ink-faint">{tile.sub}</span>
       </div>
     </div>
   );
@@ -144,8 +144,8 @@ function RightNowSection({ tiles }: { tiles: OverviewTile[] }): JSX.Element {
 function WeekTile({ metric }: { metric: WeekMetric }): JSX.Element {
   const deltaClass = toneClass(metric.deltaTone);
   return (
-    <div className="rounded-[12px] border border-line px-[14px] py-3">
-      <div className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-faint">
+    <div className="rounded-xl border border-line px-[14px] py-3">
+      <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-faint">
         {metric.label}
       </div>
       <div className="mt-[6px] flex items-baseline gap-[7px]">
@@ -156,7 +156,7 @@ function WeekTile({ metric }: { metric: WeekMetric }): JSX.Element {
           <span className={`font-mono text-[11px] ${deltaClass}`}>{metric.delta}</span>
         )}
       </div>
-      <div className="mt-[3px] font-mono text-[10.5px] text-ink-dim">{metric.sub}</div>
+      <div className="mt-[3px] font-mono text-[11px] text-ink-dim">{metric.sub}</div>
     </div>
   );
 }
@@ -206,14 +206,14 @@ function InlineFunnel({ funnel, slug }: { funnel: FunnelResp; slug: string }): J
               right: (
                 <Link
                   to={`/p/${slug}/board`}
-                  className="font-mono text-[10.5px] text-ink-dim hover:text-brand transition-colors"
+                  className="font-mono text-[11px] text-ink-dim hover:text-brand transition-colors"
                 >
                   <Trans>open board →</Trans>
                 </Link>
               ),
             })}
       />
-      <div className="mt-[10px] rounded-[12px] border border-line px-4 py-[14px]">
+      <div className="mt-[10px] rounded-xl border border-line px-4 py-[14px]">
         <div className="flex items-flex-end gap-2">
           {funnel.columns.map((c) => {
             const barH = Math.max(3, Math.round((c.count / maxCount) * BAR_MAX_H));
@@ -226,10 +226,10 @@ function InlineFunnel({ funnel, slug }: { funnel: FunnelResp; slug: string }): J
                   </span>
                 </div>
                 <div
-                  className="mt-[5px] w-full rounded-[3px] bg-brand/30"
+                  className="mt-[5px] w-full rounded-md bg-brand/30"
                   style={{ height: `${barH}px` }}
                 />
-                <div className="mt-[5px] overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[9.5px] uppercase tracking-[0.06em] text-ink-faint">
+                <div className="mt-[5px] overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.06em] text-ink-faint">
                   {columnLabel !== undefined ? i18n._(columnLabel) : c.column}
                 </div>
               </div>
@@ -237,7 +237,7 @@ function InlineFunnel({ funnel, slug }: { funnel: FunnelResp; slug: string }): J
           })}
         </div>
         {stallNote !== null && (
-          <p className="mt-3 text-[12.5px] leading-[1.55] text-ink-3">{stallNote}</p>
+          <p className="mt-3 text-[13px] leading-[1.55] text-ink-3">{stallNote}</p>
         )}
       </div>
     </>
@@ -261,7 +261,7 @@ function InsightStatusChip({ status }: { status: Recommendation['status'] }): JS
   };
   return (
     <span
-      className={`shrink-0 rounded-[6px] border px-1.5 py-[2px] font-mono text-[10px] ${tone[status]}`}
+      className={`shrink-0 rounded-md border px-1.5 py-[2px] font-mono text-[11px] ${tone[status]}`}
     >
       {status}
     </span>
@@ -326,7 +326,7 @@ function InsightsCard({ slug }: { slug: string }): JSX.Element {
               type="button"
               onClick={generate}
               disabled={generating}
-              className="rounded-[7px] border border-line-strong bg-transparent px-[10px] py-[3px] font-mono text-[10.5px] text-ink-dim transition-colors hover:text-ink disabled:opacity-50"
+              className="rounded-md border border-line-strong bg-transparent px-[10px] py-[3px] font-mono text-[11px] text-ink-dim transition-colors hover:text-ink disabled:opacity-50"
             >
               {generating ? t`analyzing…` : t`generate insights`}
             </button>
@@ -338,7 +338,7 @@ function InsightsCard({ slug }: { slug: string }): JSX.Element {
       ) : recs === null ? (
         <Loading label={t`insights…`} />
       ) : top.length === 0 ? (
-        <div className="mt-[10px] rounded-xl border border-dashed border-line px-3.5 py-4 font-mono text-[11.5px] text-ink-dim">
+        <div className="mt-[10px] rounded-xl border border-dashed border-line px-3.5 py-4 font-mono text-[12px] text-ink-dim">
           <Trans>no recommendations yet — Generate insights runs the advisor now</Trans>
         </div>
       ) : (
@@ -349,7 +349,7 @@ function InsightsCard({ slug }: { slug: string }): JSX.Element {
                 key={rec.id}
                 className="flex flex-wrap items-baseline gap-[9px] border-t border-line-soft px-0 py-[10px] first:border-t-0"
               >
-                <span className="font-mono text-[10px] text-ink-faint">{rec.rule}</span>
+                <span className="font-mono text-[11px] text-ink-faint">{rec.rule}</span>
                 <span className="min-w-[200px] flex-1 text-[13px] font-medium text-ink">
                   {rec.title}
                 </span>
@@ -362,7 +362,7 @@ function InsightsCard({ slug }: { slug: string }): JSX.Element {
           </div>
           <button
             type="button"
-            className="mt-[10px] bg-transparent p-0 font-mono text-[10.5px] text-ink-dim hover:text-brand transition-colors"
+            className="mt-[10px] bg-transparent p-0 font-mono text-[11px] text-ink-dim hover:text-brand transition-colors"
           >
             <Link to={`/p/${slug}/retro`} className="text-ink-dim hover:text-brand">
               <Trans>all recommendations in Retro →</Trans>
@@ -392,12 +392,12 @@ function CapabilityCard({
 }): JSX.Element {
   const { t } = useLingui();
   return (
-    <div className="rounded-[12px] border border-line px-[15px] py-[13px]">
+    <div className="rounded-xl border border-line px-[15px] py-[13px]">
       <div className="flex items-baseline gap-2">
-        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-dim">
+        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-dim">
           {title}
         </span>
-        <span className="font-mono text-[10px] text-ink-faint">{items.length}</span>
+        <span className="font-mono text-[11px] text-ink-faint">{items.length}</span>
         <span className="mx-1 h-px flex-1 bg-line-soft" />
       </div>
       <div className="mt-[6px] max-h-[148px] overflow-y-auto overscroll-contain pr-[10px] [scrollbar-color:theme(colors.line-strong)_transparent] [scrollbar-width:thin]">
@@ -412,7 +412,7 @@ function CapabilityCard({
               <div
                 key={c.name}
                 data-tip={t`source: ${source}`}
-                className="flex items-baseline gap-2 border-t border-line-soft py-[6px] font-mono text-[11.5px] first:border-t-0"
+                className="flex items-baseline gap-2 border-t border-line-soft py-[6px] font-mono text-[12px] first:border-t-0"
               >
                 <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-ink-2">
                   {c.name}
@@ -460,12 +460,12 @@ function AttentionRow({ item }: { item: AttentionItem }): JSX.Element {
   return (
     <div className="flex flex-wrap items-baseline gap-[10px] border-t border-line-soft py-[10px] first:border-t-0">
       <ToneDot tone={item.tone} />
-      <span className="min-w-[200px] flex-1 text-[12.5px] leading-[1.5] text-ink-2">
+      <span className="min-w-[200px] flex-1 text-[13px] leading-[1.5] text-ink-2">
         {item.text}
       </span>
       <Link
         to={item.href}
-        className="rounded-[7px] border border-line-strong bg-transparent px-[10px] py-[3px] font-mono text-[10.5px] text-ink-dim transition-colors hover:border-amber/45 hover:text-amber"
+        className="rounded-md border border-line-strong bg-transparent px-[10px] py-[3px] font-mono text-[11px] text-ink-dim transition-colors hover:border-amber/45 hover:text-amber"
       >
         {item.action}
       </Link>
@@ -479,7 +479,7 @@ function NeedsAttentionSection({ items }: { items: AttentionItem[] }): JSX.Eleme
     <>
       <SectionRule label={t`Needs attention`} />
       {items.length === 0 ? (
-        <div className="mt-2 font-mono text-[11.5px] text-ink-faint">
+        <div className="mt-2 font-mono text-[12px] text-ink-faint">
           <Trans>nothing flagged</Trans>
         </div>
       ) : (
@@ -583,13 +583,13 @@ export function ProjectOverview(): JSX.Element {
         {(project.plugin?.packs ?? []).map((pack) => (
           <span
             key={pack}
-            className="rounded-full border border-brand/40 bg-brand/10 px-2 py-0.5 font-mono text-[10px] whitespace-nowrap text-brand"
+            className="rounded-full border border-brand/40 bg-brand/10 px-2 py-0.5 font-mono text-[11px] whitespace-nowrap text-brand"
           >
             {pack}
           </span>
         ))}
         {project.archived && (
-          <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[10px] whitespace-nowrap text-ink-faint">
+          <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[11px] whitespace-nowrap text-ink-faint">
             <Trans>archived</Trans>
           </span>
         )}
@@ -633,7 +633,7 @@ export function ProjectOverview(): JSX.Element {
       ) : (
         <>
           <SectionRule label={t`Capability`} right={t`local to this project`} />
-          <div className="mt-[10px] rounded-xl border border-dashed border-line px-3.5 py-4 font-mono text-[11.5px] text-ink-dim">
+          <div className="mt-[10px] rounded-xl border border-dashed border-line px-3.5 py-4 font-mono text-[12px] text-ink-dim">
             {project.plugin === null
               ? t`telemetry-only — no .claude/settings.json, the swarmery plugin is not installed here`
               : t`the swarmery plugin is not enabled for this project`}

@@ -69,7 +69,7 @@ describe('Chat', () => {
     renderChat({ pending: [sending] });
     expect(screen.getByText('also this')).toBeTruthy();
     expect(screen.getByText('sending…')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /retry/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
   });
 
   it('keeps a refused message with the reason, and retries the same entry', () => {
@@ -77,7 +77,7 @@ describe('Chat', () => {
     renderChat({ pending: [refused], onRetry });
     expect(screen.getByText('and that')).toBeTruthy();
     expect(screen.getByText('a process is live')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /failed — retry/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledWith('b');
   });
 

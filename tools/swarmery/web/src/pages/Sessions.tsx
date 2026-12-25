@@ -6,7 +6,7 @@
 // With no :id the first row is open, as the design opens it, and the URL stays.
 // An id may be a row id or a session uuid: the notch app opens /sessions/<uuid>.
 //
-// Structure. Tabs under the header: all, needs you, working, done, stopped
+// Structure. A select beside the filter field: all, needs you, working, done, stopped
 // (artboard 2a on v4, plan D-7). In `all` the groups are Needs you, Working, Done
 // today, then Earlier (the design has no older sessions, the product does, and the
 // infinite scroll stays there) and a closed Plan runs group, which keeps the
@@ -61,7 +61,9 @@ import { BULK_PROMPT_MAX, BulkPromptBar } from '../components/BulkPromptBar';
 import { FileContentionBanner } from '../components/FileContentionBanner';
 import { ListGroup, type GroupTone } from '../components/place/ListGroup';
 import { ListPane } from '../components/place/ListPane';
-import { ListEmpty, ListTabs } from '../components/place/ListTabs';
+import { ListSelect } from '../components/place/ListSelect';
+import { phaseRunNames } from '../lib/phaseRunName';
+import { ListEmpty } from '../components/place/ListTabs';
 import { PlaceLayout } from '../components/place/PlaceLayout';
 import { PlanRunCard } from '../components/PlanRunCard';
 import { ScopeChip } from '../components/ScopeChip';
@@ -92,7 +94,7 @@ function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`shrink-0 rounded-[6px] border px-2 py-[3px] font-mono text-[10.5px] leading-[normal] whitespace-nowrap transition-colors ${
+      className={`shrink-0 rounded-md border px-2 py-[3px] font-mono text-[11px] leading-[normal] whitespace-nowrap transition-colors ${
         selected ? 'border-line-strong bg-surface2 text-ink' : 'border-line text-ink-dim hover:text-ink'
       }`}
     >
@@ -112,7 +114,7 @@ export function Sessions(): JSX.Element {
 }
 
 function SessionsPlace(): JSX.Element {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { scope, scopeProject } = useScope();
   const { id, slug } = useParams<{ id?: string; slug?: string }>();
   const navigate = useNavigate();
@@ -344,6 +346,7 @@ function SessionsPlace(): JSX.Element {
     });
   };
 
+  const runNames = phaseRunNames(loaded, i18n);
   const row = (s: Session): JSX.Element => {
     const body = (
       <SessionRow
@@ -352,6 +355,7 @@ function SessionsPlace(): JSX.Element {
         gate={gates.get(s.id)}
         selected={String(s.id) === openKey}
         hideProject={effectiveScope !== null}
+        name={runNames.get(s.id)}
       />
     );
     if (!selectMode) return <div key={s.id}>{body}</div>;
@@ -440,11 +444,13 @@ function SessionsPlace(): JSX.Element {
   const list = (
     <ListPane
       title={t`Sessions`}
-      sub={needCount > 0 ? t`${countLine} · ${needCount} need you` : countLine}
+      sub={needCount > 0 ? `${countLine} · ${plural(needCount, { one: '# needs you', few: '# need you', many: '# need you', other: '# need you' })}` : countLine}
       query={query}
       onQueryChange={setQuery}
-      searchHint={t`filter · n:name s:state o:result`}
+      searchHint={t`name, state, result`}
+      searchTip={t`n: s: o: narrow it to the name, the state or the result`}
       onNew={openPalette}
+      newLabel={t({ message: 'New', context: 'session' })}
       tabs={
         showFilters ? (
           <>
@@ -470,18 +476,18 @@ function SessionsPlace(): JSX.Element {
           </>
         ) : undefined
       }
-      strip={
-        <ListTabs
-          tabs={[
+      select={
+        <ListSelect
+          slices={[
             { id: 'all', label: t`all`, count: everyRow.length },
-            { id: 'needs', label: t`needs you`, count: tabCount.needs, needs: true },
+            { id: 'needs', label: t`needs you`, count: tabCount.needs },
             { id: 'working', label: t`working`, count: tabCount.working },
             { id: 'done', label: t`done`, count: tabCount.done },
             { id: 'stopped', label: t`stopped`, count: tabCount.stopped },
           ]}
           value={listTab}
           onChange={setListTab}
-          ariaLabel={t`Sessions`}
+          ariaLabel={t`session state`}
         />
       }
       empty={emptyList}
@@ -541,6 +547,7 @@ function SessionsPlace(): JSX.Element {
 
   return (
     <PlaceLayout
+      solo
       narrow={id === undefined ? 'list' : 'detail'}
       // An open session draws its own two islands (SessionPane): the session and,
       // beside it, its context rail. The empty "pick a session" state keeps one.

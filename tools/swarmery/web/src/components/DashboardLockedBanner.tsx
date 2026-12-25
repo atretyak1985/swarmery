@@ -41,11 +41,11 @@ export function DashboardLockedBanner(): JSX.Element | null {
   return (
     <div
       role="alert"
-      className="border-b border-amber/25 bg-amber/5 px-4 py-2.5 desk:px-6"
+      className="border-b border-brand/40 bg-brand-bg px-4 py-2.5 desk:px-6"
       data-testid="dashboard-locked-banner"
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px]">
-        <span className="font-semibold text-amber">
+        <span className="font-semibold text-brand">
           <Trans>dashboard locked</Trans>
         </span>
         <span className="text-ink-2">
@@ -70,7 +70,7 @@ export function DashboardLockedBanner(): JSX.Element | null {
           type="button"
           onClick={unlock}
           disabled={asking}
-          className="ml-auto rounded-[6px] border border-amber/40 bg-amber/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber transition-colors hover:bg-amber/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:opacity-50"
+          className="ml-auto min-h-6 rounded-md border border-brand bg-surface px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand transition-colors hover:bg-surface2 disabled:opacity-50"
         >
           {asking ? <Trans>opening…</Trans> : <Trans>Unlock</Trans>}
         </button>
@@ -78,7 +78,7 @@ export function DashboardLockedBanner(): JSX.Element | null {
           type="button"
           onClick={dismissLockedNotice}
           aria-label={t`Dismiss the dashboard locked notice`}
-          className="rounded-[6px] border border-line px-2 py-0.5 font-mono text-[10px] text-ink-dim transition-colors hover:bg-surface2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
+          className="min-h-6 rounded-md border border-line-strong px-2 py-0.5 font-mono text-[11px] text-ink-2 transition-colors hover:bg-surface2"
         >
           <Trans>dismiss</Trans>
         </button>

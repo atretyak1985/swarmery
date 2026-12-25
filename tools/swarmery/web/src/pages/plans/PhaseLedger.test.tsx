@@ -61,7 +61,6 @@ const live = {
 } as EpicPhase;
 
 const onRun = vi.fn();
-const onCancelRun = vi.fn();
 const onReverify = vi.fn();
 
 const run = (id: number, phaseId: number, title: string, costUsd: number | null): Session =>
@@ -91,7 +90,6 @@ function mount(phases: EpicPhase[], sessions: Session[] = []): void {
         runBusy={null}
         planRunning={false}
         onRun={onRun}
-        onCancelRun={onCancelRun}
         reverify={{ busy: new Set(), start: vi.fn() }}
         onReverify={onReverify}
         resolvedSeqs={computeResolvedSeqs(phases)}
@@ -115,15 +113,13 @@ afterEach(() => {
 });
 
 describe('PhaseLedger', () => {
-  it('heads the ledger with the phase count and what landed', () => {
+  it('heads the ledger with the phase count', () => {
     mount([done, idle]);
-    expect(screen.getByText('Phases')).toBeTruthy();
-    expect(screen.getByText('2 · 1 landed')).toBeTruthy();
+    expect(screen.getByText('Phases · 2')).toBeTruthy();
   });
 
-  it('has the design’s columns, without a forecast', () => {
+  it('says nothing of a forecast: that is the phase page’s', () => {
     mount([done]);
-    expect(screen.getByText('cost')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/forecast/i);
   });
 
@@ -143,10 +139,7 @@ describe('PhaseLedger', () => {
     const manual = { ...base, id: 14, seq: 4, name: 'Store accounts', checkboxesDone: 2, checkboxesTotal: 4, manualOpen: 1 } as EpicPhase;
     const none = { ...base, id: 15, seq: 5, name: 'Empty', checkboxesTotal: 0 } as EpicPhase;
     mount([done, manual, none]);
-    expect(screen.getByText('criteria')).toBeTruthy();
-    const full = within(line('Limiter core')).getByText('3/3');
-    expect(full.className).toContain('text-green');
-    expect(within(line('Store accounts')).getByText('2/4').className).toContain('text-brand');
+    expect(within(line('Limiter core')).getByText('3/3')).toBeTruthy();
     const open = within(line('Store accounts')).getByRole('link', {
       name: '2 of 4 criteria ticked · 1 [MANUAL] wait on you',
     });
@@ -162,7 +155,7 @@ describe('PhaseLedger', () => {
     mount([manual]);
     const dashes = [...within(line('Store accounts')).getByTestId('criteria-bar').children];
     expect(dashes.map((d) => d.getAttribute('data-mark'))).toEqual(['ticked', 'ticked', 'manual', 'open']);
-    expect(dashes.map((d) => d.className.match(/bg-(green|brand|line)/)?.[1])).toEqual(['green', 'green', 'brand', 'line']);
+    expect(dashes.map((d) => d.className.match(/bg-(green|amber|line)/)?.[1])).toEqual(['green', 'green', 'amber', 'line']);
   });
 
   it('folds a long criteria list into three proportional runs', () => {
@@ -200,38 +193,37 @@ describe('PhaseLedger', () => {
     mount([done], [run(1, 12, 'spec + ADR', 6), run(2, 12, 'pass', 2)]);
     expect(within(line('Limiter core')).getByText('$8')).toBeTruthy();
     expect(within(line('Limiter core')).getAllByText('2')).toHaveLength(1); // the seq alone
-    expect(screen.getByText('action')).toBeTruthy();
     expect(screen.queryByText('runs')).toBeNull();
   });
 
   it('runs a ready phase from its line without opening it', () => {
     mount([idle]);
-    fireEvent.click(within(line('Design bucket')).getByRole('button', { name: '▶ run' }));
+    fireEvent.click(within(line('Design bucket')).getByRole('button', { name: 'Run' }));
     expect(onRun).toHaveBeenCalledWith(11);
     expect(at()).toBe('/plan');
   });
 
-  it('stops a live phase from its line', () => {
+  it('sends a live phase to its run, and leaves stopping to the phase page', () => {
     mount([live]);
-    fireEvent.click(within(line('Router')).getByRole('button', { name: 'stop' }));
-    expect(onCancelRun).toHaveBeenCalledWith(13);
+    expect(within(line('Router')).getByRole('link', { name: 'Watch live →' }).getAttribute('href')).toBe('/sessions/uuid-live');
+    expect(within(line('Router')).queryByRole('button', { name: /stop/i })).toBeNull();
   });
 
-  it('links a landed phase to its report, in green', () => {
+  it('links a landed phase to its report', () => {
     mount([done]);
-    const report = within(line('Limiter core')).getByRole('link', { name: '✓ report' });
+    const report = within(line('Limiter core')).getByRole('link', { name: 'Report →' });
     expect(report.getAttribute('href')).toBe('/plan/phase/2/forecast');
-    expect(report.className).toContain('text-green');
   });
 
-  it('names what a phase depends on, a landed dependency in green', () => {
+  it('names what a phase waits for, and what a ready one came after', () => {
     const third = { ...base, id: 16, seq: 3, name: 'Wiring', dependsOn: [1, 2] } as EpicPhase;
     mount([idle, done, third]);
     const deps = within(line('Wiring'));
-    expect(deps.getByText('depends on')).toBeTruthy();
-    expect(deps.getByText('#2').className).toContain('text-green');
-    expect(deps.getByText('#1').className).not.toContain('text-green');
-    expect(within(line('Design bucket')).queryByText('depends on')).toBeNull();
+    expect(deps.getByText('starts when #1 lands')).toBeTruthy();
+    cleanup();
+    mount([{ ...idle, completionState: 'complete', checkboxesDone: 3 } as EpicPhase, done, third]);
+    expect(within(line('Wiring')).getByText(/after #1 and #2$/)).toBeTruthy();
+    expect(within(line('Design bucket')).queryByText(/after/)).toBeNull();
   });
 
   it('offers nothing to a phase still waiting on another', () => {
@@ -243,7 +235,7 @@ describe('PhaseLedger', () => {
   it('sends a phase only you can close to its criteria', () => {
     const manual = { ...base, id: 15, seq: 5, name: 'Store review', manualOpen: 1, checkboxesDone: 2 } as EpicPhase;
     mount([manual]);
-    expect(within(line('Store review')).getByRole('link', { name: 'tick criteria' }).getAttribute('href')).toBe(
+    expect(within(line('Store review')).getByRole('link', { name: 'Tick criteria →' }).getAttribute('href')).toBe(
       '/plan/phase/5/criteria',
     );
   });
@@ -273,11 +265,11 @@ describe('PhaseLedger', () => {
       ['Reviewed change', '/plan/phase/9/overview'],
       ['Plan decision', '/plan/phase/8/overview'],
     ] as const) {
-      const answer = within(line(name)).getByRole('link', { name: 'answer' });
+      const answer = within(line(name)).getByRole('link', { name: 'Answer →' });
       expect(answer.getAttribute('href')).toBe(href);
       expect(answer.getAttribute('href')).not.toContain('needs-you');
     }
-    fireEvent.click(within(line('Guarded change')).getByRole('link', { name: 'answer' }));
+    fireEvent.click(within(line('Guarded change')).getByRole('link', { name: 'Answer →' }));
     expect(at()).toBe('/plan/phase/7/overview');
   });
 
@@ -299,7 +291,7 @@ describe('PhaseLedger', () => {
   it('verifies an unconfirmed phase again instead of re-running it', () => {
     mount([unverified]);
     const row = line('Lesson discipline');
-    expect(within(row).queryByText('↻ retry')).toBeNull();
+    expect(within(row).queryByText('Retry')).toBeNull();
     expect(within(row).getByText('verification could not conclude')).toBeTruthy();
     fireEvent.click(within(row).getByRole('button', { name: 'Verify again' }));
     expect(onReverify).toHaveBeenCalledWith(16);
@@ -318,6 +310,6 @@ describe('PhaseLedger', () => {
     const row = line('Lesson discipline');
     expect(within(row).queryByRole('button')).toBeNull();
     expect(within(row).getByText('no completion report')).toBeTruthy();
-    expect(within(row).getByRole('link', { name: 'write report' }).getAttribute('href')).toBe('/plan/phase/6/forecast');
+    expect(within(row).getByRole('link', { name: 'Write the report →' }).getAttribute('href')).toBe('/plan/phase/6/forecast');
   });
 });

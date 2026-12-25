@@ -36,10 +36,9 @@ beforeEach(() => {
 });
 
 describe('PhaseReopens', () => {
-  it('a not-reopenable phase explains why instead of offering the action', () => {
-    render(<PhaseReopens taskId={1} phaseId={2} reopens={[]} canReopen={false} onReopened={vi.fn()} />);
-    expect(screen.getByText(/Reopen… is offered once this phase is Done/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Reopen…' })).toBeNull();
+  it('a phase that cannot be reopened and never was says nothing', () => {
+    const { container } = render(<PhaseReopens taskId={1} phaseId={2} reopens={[]} canReopen={false} onReopened={vi.fn()} />);
+    expect(container.innerHTML).toBe('');
   });
 
   it('a reopenable phase offers the action with an explanatory sentence', () => {

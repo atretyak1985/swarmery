@@ -42,6 +42,16 @@ Two things ship from this repository on separate clocks:
 
 ### Changed
 
+- **Today, a plan, a phase and a session look and read the same way.** One bar means
+  the same thing everywhere: green is done, part-filled green is running, red is
+  stuck, amber is only what waits on you. Today leads with what waits on you. A phase
+  opens on its state and its six steps; stopping it is now on the phase page, not in
+  the plan's row.
+- **A permission is answered inside its session.** The command, Allow and Deny sit
+  above the message box instead of at the top of the page.
+- **Small windows.** Under 1100 px an open plan, phase or session takes the whole
+  width with a link back to the list, and the session's context opens on a button.
+  On a phone a project has the same bottom bar as the all-projects pages.
 - **Project tabs and window buttons in the title bar (macOS app).** The tabs start
   where the sidebar ends and move closer to the window buttons when it is collapsed.
   The buttons stay grey until the pointer is over them. The grey buttons need a new

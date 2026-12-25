@@ -216,30 +216,30 @@ describe('the detail', () => {
 
   it('shows the gate card only while the session needs you, and allows through the API', async () => {
     open('/sessions/1');
-    const allow = await screen.findByRole('button', { name: /allow once/ });
+    const allow = await screen.findByRole('button', { name: 'Allow' });
     fireEvent.click(allow);
     await waitFor(() => expect(api.resolveApproval).toHaveBeenCalledWith(11, 'approve', undefined, undefined));
     cleanup();
     open('/sessions/3');
     await paneTitle('session 3');
-    expect(screen.queryByRole('button', { name: /allow once/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
   });
 
   it('asks for the reason before a deny goes out', async () => {
     open('/sessions/1');
-    const deny = await screen.findByRole('button', { name: /^deny/ });
+    const deny = await screen.findByRole('button', { name: /^Deny/ });
     fireEvent.click(deny);
     expect(api.resolveApproval).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole('textbox', { name: /why you deny/ }), { target: { value: 'out of scope' } });
-    fireEvent.click(screen.getByRole('button', { name: /^deny/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Deny/ }));
     await waitFor(() => expect(api.resolveApproval).toHaveBeenCalledWith(11, 'deny', 'out of scope', undefined));
   });
 
   it.each([
-    ['working', '/sessions/2', ['Stop turn', 'send prompt']],
-    ['done', '/sessions/3', ['session outcome', 'extract tasks']],
-    ['failed', '/sessions/4', ['resume with a reply']],
-  ])('offers the %s actions beside the tabs', async (_state, path, names) => {
+    ['working', '/sessions/2', ['Stop turn']],
+    ['done', '/sessions/3', ['session outcome', 'more for this session']],
+    ['failed', '/sessions/4', ['session outcome', 'more for this session']],
+  ])('offers the %s actions beside the title', async (_state, path, names) => {
     open(path);
     await screen.findByRole('tab', { name: /Steps/ });
     for (const name of names) expect(screen.getByRole('button', { name })).toBeTruthy();
@@ -248,7 +248,7 @@ describe('the detail', () => {
   // Plan D-13: stopSession ends the process, so nothing calls it a pause.
   it('offers no pause on a working session', async () => {
     open('/sessions/2');
-    await screen.findByRole('button', { name: 'send prompt' });
+    await screen.findByRole('button', { name: 'Stop turn' });
     expect(screen.queryByRole('button', { name: /pause/i })).toBeNull();
   });
 
@@ -299,7 +299,7 @@ describe('the detail', () => {
     await waitFor(() => expect(screen.getByRole('status', { name: 'where' }).textContent).toBe('/sessions/3?tab=steps'));
   });
 
-  it('draws one band: the tabs live inside it, and the rail sits under it', async () => {
+  it('draws one band over the scroller: the tabs live inside it', async () => {
     open('/sessions/3');
     const tabs = within(await screen.findByTestId('session-detail')).getByRole('tablist');
     const band = tabs.parentElement?.parentElement as HTMLElement;
@@ -307,13 +307,10 @@ describe('the detail', () => {
     expect(band.className).toContain('bg-bg');
     expect(tabs.className).not.toContain('border-b');
     expect(band.querySelector('h2')).toBeTruthy();
-    const rail = screen.getByRole('complementary', { name: 'session context' });
-    expect(band.contains(rail)).toBe(false);
     // The band sits outside the scroller, so it never moves with the conversation.
     const scroller = band.nextElementSibling as HTMLElement;
     expect(scroller.className).toContain('overflow-y-auto');
     expect(scroller.contains(band)).toBe(false);
-    expect(scroller.contains(rail)).toBe(true);
   });
 
   it('parks on a band around the foot, not on everything past it', () => {
@@ -330,15 +327,15 @@ describe('the detail', () => {
     // 2000, moving up as the panel scrolls.
     beforeEach(() => {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: Element) {
-        const scrolled = document.querySelector('[data-testid="session-detail"]')?.lastElementChild?.scrollTop ?? 0;
-        return { bottom: this.className.includes('flex-[1_1_520px]') ? 2000 - scrolled : 900 } as DOMRect;
+        const conversation = document.querySelector('[data-testid="session-detail"] [role="tabpanel"]')?.parentElement;
+        return { bottom: this === conversation ? 2000 - (conversation.parentElement?.scrollTop ?? 0) : 900 } as DOMRect;
       });
     });
     afterEach(() => {
       vi.restoreAllMocks();
     });
 
-    const panel = (): HTMLElement => screen.getByTestId('session-detail').lastElementChild as HTMLElement;
+    const panel = (): HTMLElement => screen.getByRole('tabpanel').parentElement?.parentElement as HTMLElement;
 
     it('opens a finished session at the top, with the way down on offer', async () => {
       open('/sessions/3');
@@ -354,23 +351,24 @@ describe('the detail', () => {
       expect(screen.queryByRole('button', { name: 'Jump to latest' })).toBeNull();
     });
 
-    it('opens a session that needs you at the top, where its gate is', async () => {
+    it('opens a session that needs you at the foot, with its gate pinned under the conversation', async () => {
       open('/sessions/1');
-      await screen.findByRole('button', { name: /allow once/ });
+      const allow = await screen.findByRole('button', { name: 'Allow' });
       await paneTitle('session 1');
-      expect(panel().scrollTop).toBe(0);
+      await waitFor(() => expect(panel().scrollTop).toBe(1100));
+      expect(panel().contains(allow)).toBe(false);
+      expect(panel().nextElementSibling?.contains(allow)).toBe(true);
     });
 
-    it('opens at the top on the session status alone, with nothing in the queue', async () => {
+    it('opens at the foot on the session status alone, with nothing in the queue', async () => {
       vi.mocked(api.getNeedsYou).mockResolvedValue({ items: [], generatedAt: ago(0) });
       vi.mocked(api.fetchSession).mockResolvedValue(detailOf(makeSession(2, 'waiting_approval')));
       open('/sessions/2');
       await paneTitle('session 2');
-      await screen.findByRole('button', { name: 'Jump to latest' });
-      expect(panel().scrollTop).toBe(0);
+      await waitFor(() => expect(panel().scrollTop).toBe(1100));
     });
 
-    it('goes up to the gate when the queue answers after the session', async () => {
+    it('stays at the foot when the gate arrives after the session', async () => {
       let answer: (value: { items: NeedsYouItem[]; generatedAt: string }) => void = () => undefined;
       vi.mocked(api.getNeedsYou).mockReturnValue(new Promise((resolve) => (answer = resolve)));
       open('/sessions/1');
@@ -379,21 +377,21 @@ describe('the detail', () => {
       await act(async () => {
         answer({ items: [GATE], generatedAt: ago(0) });
       });
-      await screen.findByRole('button', { name: /allow once/ });
-      expect(panel().scrollTop).toBe(0);
+      await screen.findByRole('button', { name: 'Allow' });
+      expect(panel().scrollTop).toBe(1100);
     });
 
-    it('leaves a landing on the brief alone', async () => {
+    it('opens the brief in the context on a landing at #handoff', async () => {
       vi.mocked(api.fetchSession).mockResolvedValue(
         detailOf(WORKING, { handoff: { path: '/h.md', createdAt: ago(4), contextTokens: 1000 } }),
       );
       open('/sessions/2#handoff');
       await paneTitle('session 2');
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(panel().scrollTop).toBe(0);
+      const rail = screen.getByRole('complementary', { name: 'session context' });
+      expect(document.getElementById('handoff')?.closest('aside')).toBe(rail);
     });
 
-    it('does not count a reader past the conversation, down in the rail, as parked', async () => {
+    it('does not count a reader past the conversation as parked', async () => {
       open('/sessions/2');
       await paneTitle('session 2');
       await waitFor(() => expect(panel().scrollTop).toBe(1100));
@@ -413,7 +411,7 @@ describe('the detail', () => {
       });
     };
 
-    it('leaves a reader in the rail alone when a working session gets an event', async () => {
+    it('leaves a reader who is not at the foot alone when a working session gets an event', async () => {
       open('/sessions/2');
       await paneTitle('session 2');
       await waitFor(() => expect(panel().scrollTop).toBe(1100));
@@ -442,7 +440,7 @@ describe('the detail', () => {
     });
   });
 
-  describe('from wide up', () => {
+  describe('from split up', () => {
     beforeEach(() => {
       window.matchMedia = ((): MediaQueryList =>
         ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList) as typeof window.matchMedia;
@@ -458,23 +456,25 @@ describe('the detail', () => {
       expect(detail.contains(rail)).toBe(false);
       expect(rail.previousElementSibling).toBe(detail);
       expect(rail.className).toContain('overflow-y-auto');
-      expect(rail.className).toContain('w-[260px]');
+      expect(rail.className).toContain('w-[236px]');
     });
   });
 
-  it('keeps the rail in the flow below wide, under the header', async () => {
+  it('opens the context over the session below split, on its button', async () => {
     open('/sessions/3');
-    const detail = await screen.findByTestId('session-detail');
-    expect(detail.contains(screen.getByRole('complementary', { name: 'session context' }))).toBe(true);
+    const button = await screen.findByRole('button', { name: 'Context' });
+    expect(screen.queryByRole('complementary', { name: 'session context' })).toBeNull();
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'close context' }));
+    expect(screen.queryByRole('complementary', { name: 'session context' })).toBeNull();
   });
 
-  it('keeps the composer in the conversation column, beside the rail', async () => {
+  it('pins the composer under the conversation, outside its scroller', async () => {
     open('/sessions/3');
     const composer = await screen.findByRole('textbox', { name: /reply|message/i });
-    const rail = screen.getByRole('complementary', { name: 'session context' });
-    expect(rail.contains(composer)).toBe(false);
-    expect(composer.closest('.sticky')).toBeTruthy();
-    expect(composer.closest('[class*="flex-[1_1_520px]"]')?.parentElement).toBe(rail.parentElement);
+    expect(screen.getByTestId('session-foot').contains(composer)).toBe(true);
+    expect(screen.getByRole('tabpanel').parentElement?.parentElement?.contains(composer)).toBe(false);
   });
 
   it('opens the swarm fold on the old ?tab=swarm link', async () => {
@@ -488,26 +488,27 @@ describe('the detail', () => {
 
 const where = (): string | null => screen.getByRole('status', { name: 'where' }).textContent;
 
-describe('the tabs', () => {
-  const tab = (name: RegExp): HTMLElement => screen.getByRole('tab', { name });
+describe('the state filter', () => {
+  const pick = (value: string): void => {
+    fireEvent.change(screen.getByRole('combobox', { name: 'session state' }), { target: { value } });
+  };
 
   it('splits the list into four groups by row state, and counts sessions', async () => {
     open('/sessions/2');
     await paneTitle('session 2');
-    const strip = within(screen.getByRole('region', { name: 'Sessions' })).getByRole('tablist');
-    expect(within(strip).getAllByRole('tab').map((el) => el.textContent)).toEqual([
-      'all5',
-      'needs you1',
-      'working1',
-      'done2',
-      'stopped1',
+    expect(within(screen.getByRole('combobox', { name: 'session state' })).getAllByRole('option').map((el) => el.textContent)).toEqual([
+      'all 5',
+      'needs you 1',
+      'working 1',
+      'done 2',
+      'stopped 1',
     ]);
-    fireEvent.click(tab(/^stopped/));
+    pick('stopped');
     const list = screen.getByRole('region', { name: 'Sessions' });
     await waitFor(() => expect(within(list).queryByRole('link', { name: /session 3/ })).toBeNull());
     expect(within(list).getByRole('link', { name: /session 4/ })).toBeTruthy();
     // Done holds every finished day, not just today's.
-    fireEvent.click(tab(/^done/));
+    pick('done');
     expect(within(list).getByRole('link', { name: /session 3/ })).toBeTruthy();
     expect(within(list).getByRole('link', { name: /session 5/ })).toBeTruthy();
     expect(within(list).queryByRole('link', { name: /session 4/ })).toBeNull();
@@ -523,15 +524,16 @@ describe('the tabs', () => {
     vi.mocked(api.fetchSessions).mockResolvedValue({ sessions: [...ALL, ctl, phase], nextCursor: null });
     open('/sessions/2');
     await paneTitle('session 2');
-    fireEvent.click(tab(/^working/));
+    pick('working');
     const list = screen.getByRole('region', { name: 'Sessions' });
     fireEvent.click(within(list).getByRole('button', { name: /Plan runs/ }));
     fireEvent.click(within(list).getByRole('button', { name: /plan run orders rollout/ }));
     // The finished phase rides along with its working controller.
     expect(within(list).getByText('schema')).toBeTruthy();
-    expect(within(list).getByText('plan controller')).toBeTruthy();
+    // Its own row under Working, and its place in the run.
+    expect(within(list).getAllByText('plan controller')).toHaveLength(2);
     // No run has a row in Stopped, so that tab shows no card.
-    fireEvent.click(tab(/^stopped/));
+    pick('stopped');
     expect(within(list).queryByRole('button', { name: /Plan runs/ })).toBeNull();
   });
 });
@@ -539,7 +541,7 @@ describe('the tabs', () => {
 describe('the keys', () => {
   it('e only focuses the gate\'s main action and never resolves it', async () => {
     open('/sessions/1');
-    const allow = await screen.findByRole('button', { name: /allow once/ });
+    const allow = await screen.findByRole('button', { name: 'Allow' });
     // The key handler learns about the gate a commit after the button renders;
     // under CI load a single press can land before that and focus the composer.
     await waitFor(() => {
@@ -663,18 +665,20 @@ describe('the pane keeps every datum of the old chips', () => {
     expect(text()).toContain('context');
     expect(text()).toContain('420');
     expect(text()).toContain('$1.25');
-    // Meta line: task, account, both ends of the model change.
-    expect(text()).toContain('2026-11-03-line-items');
-    expect(text()).toContain('work');
+    // Both ends of the model change.
     expect(text()).toContain('fell back to');
     // The plan's limit, in the numbers strip and past its threshold.
     const numbers = within(detail).getByTestId('session-numbers');
-    expect(numbers.textContent).toContain('91 %');
+    expect(numbers.textContent).toContain('91%');
     // The conflict alarm, and cache cold said in the sentence.
     await waitFor(() => expect(within(detail).getByTestId('swarm-conflict')).toBeTruthy());
     expect(within(detail).getByTestId('state-sentence').textContent).toContain('Prompt cache cold since');
     // Rail: the handoff brief.
+    fireEvent.click(screen.getByRole('button', { name: 'Context' }));
     const rail = screen.getByRole('complementary', { name: 'session context' });
+    // The task and the account it belongs to.
+    expect(rail.textContent).toContain('line-items');
+    expect(rail.textContent).toContain('work');
     expect(within(rail).getByRole('button', { name: 'copy resume command' })).toBeTruthy();
     // ⋯: continue from the handoff, and the process that already exited.
     fireEvent.click(screen.getByRole('button', { name: 'more for this session' }));

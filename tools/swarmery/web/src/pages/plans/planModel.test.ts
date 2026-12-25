@@ -277,7 +277,7 @@ describe('planGlyph', () => {
 });
 
 describe('planSummary', () => {
-  it('says what landed, what waits and what it cost', () => {
+  it('says what landed and what waits, and leaves the money to the plan page', () => {
     const e = epic({
       phases: [phase({ completionState: 'complete' }), phase({ checkboxesDone: 2, checkboxesTotal: 3, manualOpen: 1 })],
       linkedSessions: [session(86)],
@@ -285,15 +285,15 @@ describe('planSummary', () => {
     const resolved = computeResolvedSeqs(e.phases);
     expect(phasesLanded(e, resolved)).toBe(1);
     expect(needYouCount(e)).toBe(1);
-    expect(planSummary(e, resolved)).toBe('1 of 2 phases landed · 1 needs you · $86');
+    expect(planSummary(e, resolved)).toBe('1 of 2 landed · 1 needs you');
   });
   it('says a plan nobody touched has not started', () => {
     const e = epic({ phases: [phase()] });
-    expect(planSummary(e, computeResolvedSeqs(e.phases))).toBe('0 of 1 phase landed · not started');
+    expect(planSummary(e, computeResolvedSeqs(e.phases))).toBe('0 of 1 landed · not started');
   });
-  it('leaves the cost out while it is unknown', () => {
+  it('says a finished plan has all landed', () => {
     const e = epic({ phases: [phase({ completionState: 'complete' })] });
-    expect(planSummary(e, computeResolvedSeqs(e.phases))).toBe('1 of 1 phase landed · all landed');
+    expect(planSummary(e, computeResolvedSeqs(e.phases))).toBe('1 of 1 landed · all landed');
   });
 });
 

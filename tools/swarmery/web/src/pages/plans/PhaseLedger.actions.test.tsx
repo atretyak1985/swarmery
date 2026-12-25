@@ -96,7 +96,6 @@ const STATES = new Map<number, PhaseState>([
 ]);
 
 const onRun = vi.fn();
-const onCancelRun = vi.fn();
 
 function Location(): JSX.Element {
   const { pathname } = useLocation();
@@ -111,7 +110,6 @@ function mount(phases: EpicPhase[]): void {
         runBusy={null}
         planRunning={false}
         onRun={onRun}
-        onCancelRun={onCancelRun}
         reverify={{ busy: new Set(), start: vi.fn() }}
         onReverify={vi.fn()}
         resolvedSeqs={computeResolvedSeqs(phases)}
@@ -133,7 +131,6 @@ afterEach(cleanup);
 beforeEach(() => {
   for (const m of Object.values(mocks)) m.mockReset();
   onRun.mockReset();
-  onCancelRun.mockReset();
   mocks.usePhaseStates.mockReturnValue({ states: STATES, refetch: mocks.refetch });
 });
 
@@ -146,7 +143,7 @@ describe('PhaseLedger — the state block’s action, in the row (SC-19)', () =>
   it('unfolds a decision’s answer under its row and answers it in place, without navigating', async () => {
     mocks.answerPhaseDecision.mockResolvedValue({ started: false, code: 'no-free-run-slot' });
     mount([asked, ready]);
-    const toggle = within(line('Guarded change')).getByRole('button', { name: /answer/ });
+    const toggle = within(line('Guarded change')).getByRole('button', { name: /answer/i });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('radiogroup')).toBeNull();
 
@@ -173,27 +170,25 @@ describe('PhaseLedger — the state block’s action, in the row (SC-19)', () =>
     mocks.landPhase.mockResolvedValue({ branch: 'swarm/phase-22', base: 'main', action: 'pr', landing: { state: 'pr_open' } });
     mount([asked, ready]);
     await act(async () => {
-      fireEvent.click(within(line('Ready to land')).getByRole('button', { name: 'push + PR' }));
+      fireEvent.click(within(line('Ready to land')).getByRole('button', { name: /push/i }));
     });
     expect(mocks.landPhase).toHaveBeenCalledWith(7, 22, { action: 'pr' });
     expect(mocks.refetch).toHaveBeenCalledWith(22);
     expect(at()).toBe('/plan');
   });
 
-  it('a live phase waits with a link to its run, and still stops from the row', () => {
+  it('a live phase waits with a link to its run', () => {
     mount([live]);
     const row = within(line('Router'));
-    expect(row.getByRole('link', { name: /working/ }).getAttribute('href')).toBe('/sessions/uuid-live');
-    fireEvent.click(row.getByRole('button', { name: 'stop' }));
-    expect(onCancelRun).toHaveBeenCalledWith(23);
-    expect(at()).toBe('/plan');
+    expect(row.getByRole('link', { name: /watch live/i }).getAttribute('href')).toBe('/sessions/uuid-live');
+    expect(row.queryByRole('button', { name: /stop/i })).toBeNull();
   });
 
   it('a row whose state has not loaded keeps the epic’s own action', () => {
     mocks.usePhaseStates.mockReturnValue({ states: new Map(), refetch: mocks.refetch });
     const idle = { ...base, id: 31, seq: 4, name: 'Design bucket', runState: 'idle', runOutcome: 'idle', checkboxesDone: 0 } as EpicPhase;
     mount([idle]);
-    fireEvent.click(within(line('Design bucket')).getByRole('button', { name: '▶ run' }));
+    fireEvent.click(within(line('Design bucket')).getByRole('button', { name: 'Run' }));
     expect(onRun).toHaveBeenCalledWith(31);
   });
 });

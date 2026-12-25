@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '../../test/render';
-import { MonoNote, PhaseSection, SectionLabel } from './PhaseSection';
+import { MonoNote, PhaseSection } from './PhaseSection';
 
 afterEach(cleanup);
 
@@ -39,36 +39,17 @@ describe('PhaseSection', () => {
     expect(card?.className).toContain('border-line');
   });
 
-  it('renders the amber tone with its label, for a "worth checking" block', () => {
-    const { container, getByText } = render(
-      <PhaseSection title="Risks" tone="amber" label="Варто перевірити">
+  it('renders the amber tone, in the page’s own accent, for a "worth checking" block', () => {
+    const { container } = render(
+      <PhaseSection title="Worth checking" tone="amber">
         body
       </PhaseSection>,
     );
     const card = container.querySelector('[data-phase-section]');
     expect(card?.getAttribute('data-tone')).toBe('amber');
-    expect(card?.className).toContain('bg-[#1f1a12]');
-    expect(card?.className).toContain('border-[#5a4421]');
-    const label = getByText('Варто перевірити');
-    expect(label.className).toContain('uppercase');
-  });
-
-  it('renders no label when the amber tone is not asked for one', () => {
-    const { container } = render(
-      <PhaseSection title="Risks" tone="amber">
-        body
-      </PhaseSection>,
-    );
-    expect(container.querySelector('[data-phase-section-label]')).toBeNull();
-  });
-});
-
-describe('SectionLabel', () => {
-  it('renders mono, uppercase, tracked text', () => {
-    const { getByText } = render(<SectionLabel>criteria</SectionLabel>);
-    const el = getByText('criteria');
-    expect(el.className).toContain('font-mono');
-    expect(el.className).toContain('uppercase');
+    expect(card?.className).toContain('bg-brand-bg');
+    // A theme token, never a literal: the card follows light, dark and every palette.
+    expect(card?.className).not.toMatch(/\[#/);
   });
 });
 

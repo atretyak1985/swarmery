@@ -45,6 +45,7 @@ import { useLingui } from '@lingui/react/macro';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { LinkControlEnabled, ProcState } from '../../api/types';
 import { cancelSessionMessage, enableLinkControl, sendLinkPrompt, sendSessionMessage } from '../../api';
+import { BTN, BTN_STOP } from '../../components/place/buttons';
 import { hasLiveProcess } from './redirectChannel';
 
 /** internal/link/commands.go PromptTTL: an undelivered link prompt expires
@@ -234,11 +235,11 @@ export function CommandInput({
   const sendLabel = sending ? t`Sending…` : mode === 'queue' ? t`Queue` : t`Send`;
 
   return (
-    <div className="sticky bottom-0 mt-1.5 bg-surface pt-2 pb-3">
+    <div>
       {error !== null ? (
-        <p className="mb-2 font-mono text-[10.5px] leading-relaxed text-red">{error}</p>
+        <p className="m-0 mb-2 text-[12px] leading-[17px] text-red">{error}</p>
       ) : (
-        hint !== null && <p className="mb-2 font-mono text-[10.5px] leading-relaxed text-ink-faint">{hint}</p>
+        hint !== null && <p className="m-0 mb-2 text-[12px] leading-[17px] text-ink-dim">{hint}</p>
       )}
       {queue.length > 0 && (
         <ul aria-label={t`Queued messages`} className="mb-2 flex flex-col gap-1">
@@ -248,9 +249,9 @@ export function CommandInput({
               // the identity until they are sent.
               // eslint-disable-next-line react/no-array-index-key
               key={i}
-              className="flex items-start gap-2 rounded-[8px] border border-dashed border-line bg-bg px-3 py-1.5 text-[12.5px] text-ink-dim"
+              className="flex items-start gap-2 rounded-lg border border-dashed border-line bg-bg px-3 py-1.5 text-[13px] text-ink-dim"
             >
-              <span className="shrink-0 font-mono text-[10.5px] text-amber">{t`queued`}</span>
+              <span className="shrink-0 text-[12px] text-ink-dim">{t`queued`}</span>
               <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{q}</span>
               <button
                 type="button"
@@ -277,14 +278,14 @@ export function CommandInput({
               : (placeholder ?? t`Reply to this session…  (Enter to send · Shift+Enter for a new line)`)
           }
           aria-label={t`Message this session`}
-          className="max-h-40 min-h-[38px] flex-1 resize-y rounded-[8px] border border-line bg-bg px-3 py-[9px] text-[13px] leading-[normal] text-ink placeholder:text-ink-faint focus-visible:border-brand focus-visible:outline-none"
+          className="field-sizing-content max-h-40 min-h-9 min-w-0 flex-1 resize-none rounded-lg border border-line-strong bg-surface px-3 py-2 text-[13px] leading-[18px] text-ink placeholder:text-ink-faint focus-visible:border-ink-dim focus-visible:outline-none"
         />
         {mode === 'queue' && (
           <button
             type="button"
             onClick={stop}
             disabled={stopping}
-            className="min-h-[38px] shrink-0 rounded-[8px] border border-red px-3.5 font-mono text-[11.5px] font-bold text-red transition-colors hover:bg-red-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red disabled:cursor-not-allowed disabled:opacity-50"
+            className={`${BTN_STOP} h-9`}
           >
             {stopping ? t`Stopping…` : t`Stop`}
           </button>
@@ -294,7 +295,7 @@ export function CommandInput({
             type="button"
             onClick={enableControl}
             disabled={enabling}
-            className="min-h-[38px] shrink-0 rounded-[8px] border border-brand bg-brand-bg px-3.5 font-mono text-[11.5px] font-bold text-brand transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
+            className={`${BTN} h-9`}
           >
             {enabling ? t`Enabling…` : t`Enable control`}
           </button>
@@ -304,7 +305,7 @@ export function CommandInput({
             type="button"
             onClick={submit}
             disabled={sending || text.trim() === ''}
-            className="min-h-[38px] shrink-0 rounded-[8px] border border-brand bg-brand-bg px-3.5 font-mono text-[11.5px] font-bold text-brand transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
+            className={`${BTN} h-9`}
           >
             {sendLabel}
           </button>

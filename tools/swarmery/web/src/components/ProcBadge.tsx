@@ -29,7 +29,7 @@ export function ProcBadge({ session }: { session: Session }): JSX.Element | null
   //
   // ExplainPair keeps the trigger bound to its badge rather than adrift in the
   // host row's own gap: the stacked card puts this straight after ContextBadge,
-  // the desktop grid puts it between TaskChip and the Stop/Kill control.
+  // the desktop grid puts it between the task and the Stop/Kill control.
   return (
     <ExplainPair id="proc-badge">
       <span

@@ -9,7 +9,6 @@ import { phaseStatus } from './planModel';
 import {
   executorBlocked,
   phaseCost,
-  phaseCostBand,
   phaseGlyph,
   phaseNote,
   phaseRuns,
@@ -146,7 +145,7 @@ describe('phaseNote', () => {
     expect(note({ ...done, reopens: undefined } as unknown as EpicPhase)).toBe('landed');
   });
   it('reads a pending phase by what it waits on', () => {
-    expect(note(phase({ dependsOn: [3] }), [3])).toBe('starts when 3 lands');
+    expect(note(phase({ dependsOn: [3] }), [3])).toBe('starts when #3 lands');
     expect(note(phase())).toBe('not started');
     expect(note(phase({ runState: 'running' }), [], '18m')).toBe('running · 18m');
   });
@@ -177,13 +176,6 @@ describe('phaseRuns / phaseCost', () => {
     expect(phaseCost(phaseRuns(all, 7))).toBe(2);
     expect(phaseCost([run(5, 7, null, '')])).toBeNull();
     expect(phaseCost([])).toBeNull();
-  });
-});
-
-describe('phaseCostBand', () => {
-  it('gives a verdict only where the daemon has one', () => {
-    expect(phaseCostBand(phase())).toBeNull();
-    expect(phaseCostBand(phase({ surprise: { index: 0 } as EpicPhase['surprise'] }))).toBe('on plan');
   });
 });
 

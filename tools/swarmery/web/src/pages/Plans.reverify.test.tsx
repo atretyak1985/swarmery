@@ -224,7 +224,7 @@ describe('Verify again — phase row', () => {
     render(<PlansAt path={LIST} />);
     await openRow();
     const btn = await screen.findByRole('button', { name: 'Verify again' });
-    expect(screen.queryByRole('button', { name: /run this phase now|Run phase|Retry run/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Run this phase|Run phase|Retry run/ })).toBeNull();
     expect(btn).toBeTruthy();
   });
 
@@ -280,7 +280,7 @@ describe('Verify again — detail panel', () => {
   it('offers nothing when canReverify is false', async () => {
     epics = [epic([phase({ canReverify: false })])];
     render(<PlansAt path={`${LIST}/phase/1/criteria`} />);
-    await screen.findByRole('button', { name: /run this phase now|Run phase|Retry run/ });
+    await screen.findByRole('button', { name: /Run this phase|Run phase|Retry run/ });
     expect(screen.queryByRole('button', { name: 'Verify again' })).toBeNull();
   });
 });

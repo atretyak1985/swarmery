@@ -10,7 +10,7 @@ import type { Epic, EpicPhase, Session } from '../../api/types';
 import { StateGlyph } from '../../components/place/StateGlyph';
 import { fmtCost, projectLabel } from '../../lib/format';
 import { useSessionHref } from '../../lib/sessionHref';
-import { compactSpan } from '../../lib/sessionsView';
+import { ageSpan } from '../../lib/sessionsView';
 import { PanelEmpty, PanelList, PanelRow, SectionHead, SectionLink } from './panel';
 
 export const LIVE_ROWS = 5;
@@ -42,10 +42,10 @@ function Row({ s, phase, now }: { s: Session; phase: EpicPhase | undefined; now:
     const done = String(phase.checkboxesDone);
     const total = String(phase.checkboxesTotal);
     const model = shortModel(phase.runModel ?? s.modelLast ?? s.model) ?? t`model unknown`;
-    right = t`Task ${done}/${total}`;
+    right = `${done}/${total}`;
     sub = t`${project} · ${model} · plan run`;
   } else {
-    right = compactSpan(now - Date.parse(s.startedAt));
+    right = ageSpan(now - Date.parse(s.startedAt));
     sub = `${project} · ${t`working`} · ${fmtCost(s.costUsd ?? null)}`;
   }
   return (
@@ -81,7 +81,7 @@ export function LiveNow({
     <section data-testid="live-now" className="min-w-0">
       <SectionHead label={t`Live now`} tone="green">
         {extra > 0 && (
-          <span className="font-mono text-[10.5px] leading-[normal] text-ink-faint">
+          <span className="font-mono text-[11px] leading-[normal] text-ink-faint">
             <Trans>+{extra} more</Trans>
           </span>
         )}

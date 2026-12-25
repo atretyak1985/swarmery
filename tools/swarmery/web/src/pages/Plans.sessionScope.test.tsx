@@ -23,7 +23,7 @@
 // web/tsconfig.json EXCLUDES *.test.tsx, and vitest transpiles without type
 // checking, so NOTHING type-checks this file — treat its types as documentation.
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '../test/render';
+import { cleanup, render, screen, waitFor, within } from '../test/render';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Epic, EpicPhase, LinkedSession, Session, SessionPlanGroup } from '../api/types';
@@ -212,10 +212,8 @@ function expectNoPromptLeak(): void {
 /** Mount the page and wait for the column to have loaded its sessions. */
 async function mountPlans(): Promise<void> {
   render(<PlansAtRoute />);
-  // Folded under the ledger until the operator opens it.
-  fireEvent.click(await screen.findByRole('button', { name: 'sessions' }));
   await waitFor(() => {
-    expect(cardTexts().some((t) => t.includes('plan run'))).toBe(true);
+    expect(cards().length).toBeGreaterThan(1);
   });
 }
 
@@ -236,14 +234,13 @@ afterEach(() => {
 });
 
 describe('plan sessions column — no phase open', () => {
-  it('shows every row of the plan and a bare count, with no scope toggle', async () => {
+  it('shows every session of the plan, named by its phase and step, with no scope toggle', async () => {
     await mountPlans();
     const texts = cardTexts();
     expect(texts).toHaveLength(TOTAL);
-    expect(texts[0]).toContain('plan run');
-    expect(texts.some((t) => t.includes('inferred session'))).toBe(true);
+    expect(texts.some((t) => t.includes('plan controller'))).toBe(true);
+    expect(texts.some((t) => t.includes('Inferred session'))).toBe(true);
     expectNoPromptLeak();
     expect(queryScopeToggle()).toBeNull();
-    expect(within(column()).getByText(String(TOTAL))).toBeTruthy();
   });
 });

@@ -7,7 +7,6 @@
 import { plural, t } from '@lingui/core/macro';
 import type { EpicPhase, Session, SessionStatus } from '../../api/types';
 import type { GlyphState } from '../../components/place/StateGlyph';
-import { offPlanBand, type OffPlanBand } from '../../lib/offPlan';
 import { isUnresolvedOutcome, outcomeChipLabel } from './phaseChips';
 import { phaseNeedsYou, type PhaseStatus } from './planModel';
 
@@ -69,23 +68,6 @@ export function phaseStage(p: EpicPhase, status: PhaseStatus): PhaseStage {
     return 'exec';
   }
   return 'none';
-}
-
-export function stageLabel(stage: PhaseStage): string {
-  switch (stage) {
-    case 'landed':
-      return t`landed`;
-    case 'review':
-      return t`review`;
-    case 'exec':
-      return t`exec`;
-    case 'decision':
-      return t`decision`;
-    case 'manual':
-      return t`manual`;
-    case 'none':
-      return '—';
-  }
 }
 
 export function phaseGlyph(p: EpicPhase, status: PhaseStatus): GlyphState {
@@ -163,7 +145,7 @@ export function phaseNote(
   if (status === 'unreported') return t`no completion report`;
   if (isUnresolvedOutcome(p.runOutcome)) return outcomeChipLabel(p, p.runOutcome);
   if (depsUnmet.length > 0) {
-    const deps = depsUnmet.join(', ');
+    const deps = depsUnmet.map((d) => `#${String(d)}`).join(', ');
     return t`starts when ${deps} lands`;
   }
   if (status === 'in_progress') {
@@ -178,7 +160,13 @@ export function phaseNote(
   return t`not started`;
 }
 
-/** The phase header's state sentence (D-16): a dot and a lead word in the state's
+/** The note without the word the lead already says: "landed · PR #7" → "PR #7". */
+function afterWord(note: string, word: string): string {
+  if (note === word) return '';
+  return note.startsWith(`${word} · `) ? note.slice(word.length + 3) : note;
+}
+
+/** The phase header's state sentence (D-16): a glyph and a lead word in the state's
  * colour, then the ledger's own note. Held by the phase's glyph, same as the list
  * row, so the header can never disagree with the ledger about where a phase stands. */
 export function phaseStateLine(
@@ -193,21 +181,21 @@ export function phaseStateLine(
       return {
         state,
         lead: p.guardDecision != null ? t`Stopped by the guard` : t`Waiting for your decision`,
-        rest: t`${note}. The run is paused until you answer.`,
+        rest: note,
       };
     }
-    return { state, lead: t`Waiting for your check`, rest: t`every automatic criterion is green; ${note}.` };
+    return { state, lead: t`Waiting for your check`, rest: note };
   }
   if (state === 'working') {
-    return { state, lead: phaseStage(p, status) === 'review' ? t`In review` : t`Executing`, rest: `${note}.` };
+    return { state, lead: phaseStage(p, status) === 'review' ? t`In review` : t`Agent at work`, rest: note };
   }
-  if (state === 'done') return { state, lead: t`Landed`, rest: `${note}.` };
-  if (state === 'failed') return { state, lead: t`Failed`, rest: `${note}.` };
-  if (state === 'stopped') return { state, lead: t`Stopped`, rest: `${note}.` };
+  if (state === 'done') return { state, lead: t`Landed`, rest: afterWord(note, t`landed`) };
+  if (state === 'failed') return { state, lead: t`Failed`, rest: note };
+  if (state === 'stopped') return { state, lead: t`Stopped`, rest: note };
   return {
     state,
     lead: t`Not started`,
-    rest: depsUnmet.length > 0 ? `${note}.` : status === 'pending' ? t`ready to run.` : `${note}.`,
+    rest: depsUnmet.length > 0 ? note : status === 'pending' ? t`ready to run` : afterWord(note, t`not started`),
   };
 }
 
@@ -222,12 +210,6 @@ export function phaseRuns(sessions: readonly Session[] | null, phaseId: number):
 export function phaseCost(runs: readonly Session[]): number | null {
   const priced = runs.flatMap((s) => (s.costUsd == null ? [] : [s.costUsd]));
   return priced.length === 0 ? null : priced.reduce((sum, c) => sum + c, 0);
-}
-
-/** The bar's tone: a verdict only where the daemon has one (off-plan band), and
- * neutral otherwise, because no dollar forecast exists to compare with. */
-export function phaseCostBand(p: EpicPhase): OffPlanBand | null {
-  return p.surprise == null ? null : offPlanBand(p.surprise.index);
 }
 
 const SESSION_GLYPH: Record<SessionStatus, GlyphState> = {

@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 //
-// The phase page's pipeline card (plan phase 1, D-1; plan phase 9, mockup
-// header): six steps, each its own name and state, every step with a target
-// one click from its own tab; a skeleton of six grey steps while `/state`
-// has not loaded, and the card's own «Phase pipeline» heading with its right-
-// hand spent/runs/forecast note.
+// The phase page's pipeline (D-1): six steps, each its own name and state, every
+// step with a target one click from its own tab; a skeleton of six grey steps
+// while `/state` has not loaded.
 
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -18,6 +16,10 @@ const phase = (over: Partial<EpicPhase> = {}): EpicPhase =>
   ({
     id: 7,
     seq: 7,
+    dependsOn: [],
+    checkboxesDone: 0,
+    checkboxesTotal: 4,
+    runStartedAt: null,
     tddMode: 'off',
     tddVerdict: null,
     tddDetail: null,
@@ -51,7 +53,7 @@ describe('PhasePipeline', () => {
   it('renders all six steps with their names', () => {
     renderPipeline(phase(), state());
     for (const label of ['Dependencies', 'Tests first', 'Implement', 'Verify', 'Review', 'Land']) {
-      expect(screen.getByText(label)).toBeTruthy();
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
   });
 
@@ -77,14 +79,24 @@ describe('PhasePipeline', () => {
     expect(screen.queryByRole('link', { name: /Dependencies/ })).toBeNull();
   });
 
-  it('is a card titled «Phase pipeline» with the spent/runs/forecast note at its right (D-16, SC-10)', () => {
-    render(
-      <MemoryRouter>
-        <PhasePipeline phase={phase()} state={state()} onTab={() => undefined} note="spent $3.10 · 3 runs · forecast >4h" />
-      </MemoryRouter>,
+  it('fills the bar of the step under way by the ticked criteria, and the ones behind it whole', () => {
+    renderPipeline(
+      phase({ runState: 'running', checkboxesDone: 1, checkboxesTotal: 4 }),
+      state({ blocker: { code: 'running', params: {} } }),
     );
-    expect(screen.getByRole('heading', { name: 'Phase pipeline' })).toBeTruthy();
-    expect(screen.getByText('spent $3.10 · 3 runs · forecast >4h')).toBeTruthy();
+    const fill = (status: string): string | undefined =>
+      document.querySelector<HTMLElement>(`[data-status="${status}"] .bg-green`)?.style.width;
+    expect(fill('done')).toBe('100%');
+    const active = Number.parseInt(fill('active') ?? '', 10);
+    expect(active).toBeGreaterThan(0);
+    expect(active).toBeLessThan(100);
+    expect(document.querySelector('[data-status="waiting"] .bg-green')).toBeNull();
+  });
+
+  it('names the step under way and the next one where six names do not fit', () => {
+    renderPipeline(phase({ runState: 'running' }), state({ blocker: { code: 'running', params: {} } }));
+    expect(screen.getByText(/Step 3 of 6/).textContent).toBe('Step 3 of 6 · Implement');
+    expect(screen.getByText('next Review')).toBeTruthy();
   });
 
   it('renders six grey skeleton steps while /state has not loaded yet (SC-10)', () => {
@@ -93,7 +105,7 @@ describe('PhasePipeline', () => {
         <PhasePipeline phase={phase()} state={null} onTab={() => undefined} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { name: 'Phase pipeline' })).toBeTruthy();
+    expect(screen.getByLabelText('phase pipeline')).toBeTruthy();
     expect(document.querySelectorAll('[data-status="off"]')).toHaveLength(6);
     for (const label of ['Dependencies', 'Tests first', 'Implement', 'Verify', 'Review', 'Land']) {
       expect(screen.queryByText(label)).toBeNull();

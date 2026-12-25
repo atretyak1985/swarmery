@@ -169,7 +169,7 @@ function renderInline(text: string, keyBase: string): ReactNode[] {
     const [, code, bang, linkText, linkHref, bold, italic] = m;
     if (code !== undefined) {
       out.push(
-        <code key={key} className="rounded bg-surface2 px-1 py-px font-mono text-[0.88em] text-brand">
+        <code key={key} className="rounded bg-surface2 px-1 py-px font-mono text-[0.92em] text-ink">
           {code}
         </code>,
       );

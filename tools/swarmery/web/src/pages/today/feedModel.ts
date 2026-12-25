@@ -12,6 +12,9 @@
 // and a phase run's session is its phase event: both would otherwise say the same
 // thing twice, one line apart.
 //
+// What the panels beside the feed show right now (Waiting on you, Live now) is left
+// out of it through `shown`: one screen names a thing once.
+//
 // Every event carries `to`, the entity it opens. A session blocker opens the
 // session, whose gate card decides it; a phase blocker opens the phase; what can
 // wait opens its own row in Needs you's lower section.
@@ -47,6 +50,8 @@ export interface FeedInputs {
   /** What can wait (useLaterItems): Needs you's lower section. */
   later: readonly InboxItem[];
   links: FeedLinks;
+  /** Keys of the events a panel on the same screen already shows. */
+  shown?: ReadonlySet<string>;
   nowMs: number;
 }
 
@@ -72,26 +77,36 @@ export function blockerHref(item: NeedsYouItem, links: FeedLinks): string {
   return phaseItemHref(item) ?? `${links.needsYou}?item=${encodeURIComponent(itemKey(item))}`;
 }
 
+const phaseTitle = (seq: string, plan: string): string => t`Phase ${seq} · ${plan}`;
+
+/** Who it is about; what it did leads the summary, where the ellipsis cannot take it. */
 function needsTitle(item: NeedsYouItem): string {
-  const name = item.sessionName;
-  const seq = String(item.phase?.seq ?? 0);
+  return item.phase === undefined ? item.sessionName : phaseTitle(String(item.phase.seq), item.phase.planTitle);
+}
+
+/** Event keys, so the page can leave out what a panel beside the feed already shows. */
+export const needsKey = (item: NeedsYouItem): string => `needs:${itemKey(item)}`;
+export const sessionKey = (id: number): string => `session:${String(id)}`;
+export const phaseKey = (id: number): string => `phase:${String(id)}`;
+
+function needsVerb(item: NeedsYouItem): string {
   switch (item.kind) {
     case 'approval':
-      return t`${name} asked for a permission`;
+      return t`asked for a permission`;
     case 'prod_deploy_local':
-      return t`${name} asked for a destructive permission`;
+      return t`asked for a destructive permission`;
     case 'question':
-      return t`${name} asked a question`;
+      return t`asked a question`;
     case 'awaiting_reply':
-      return t`${name} is waiting for your reply`;
+      return t`waits for your reply`;
     case 'failed':
-      return t`${name} failed`;
+      return t`failed`;
     case 'stalled_phase':
-      return t`Phase ${seq} stalled`;
+      return t`stalled`;
     case 'phase':
-      return t`Phase ${seq} waits on you`;
+      return t`waits on you`;
     case 'worktree_cleanup':
-      return t`Worktrees to clean up in ${name}`;
+      return t`worktrees to clean up`;
   }
 }
 
@@ -107,11 +122,11 @@ function needsEvent(item: NeedsYouItem, project: ProjectLabel, links: FeedLinks)
   const preview = itemPreview(item);
   const detail = preview !== '' ? preview : item.question;
   return {
-    key: `needs:${itemKey(item)}`,
+    key: needsKey(item),
     at: item.blockingSince,
     state: needsState(item),
     title: needsTitle(item),
-    summary: joinParts([project(item.projectSlug), detail]),
+    summary: joinParts([needsVerb(item), project(item.projectSlug), detail]),
     to: blockerHref(item, links),
   };
 }
@@ -119,51 +134,45 @@ function needsEvent(item: NeedsYouItem, project: ProjectLabel, links: FeedLinks)
 function sessionEvent(s: Session, nowMs: number, project: ProjectLabel, links: FeedLinks): FeedEvent {
   const state = rowState(s, nowMs);
   const name = s.planGroup != null ? planRowLabel(s) : (s.title ?? t`Untitled session`);
-  const base = {
-    key: `session:${String(s.id)}`,
-    at: s.endedAt ?? s.startedAt,
-    state,
-    summary: joinParts([project(s.projectSlug), s.gitBranch]),
-    to: links.session(s.id),
-  };
+  const base = { key: sessionKey(s.id), at: s.endedAt ?? s.startedAt, state, title: name, to: links.session(s.id) };
+  const told = (verb: string): string => joinParts([verb, project(s.projectSlug), s.gitBranch]);
   switch (state) {
     case 'working':
-      return { ...base, at: s.startedAt, title: t`${name} session started` };
+      return { ...base, at: s.startedAt, summary: told(t`started`) };
     case 'needs':
-      return { ...base, title: t`${name} is waiting on you` };
+      return { ...base, summary: told(t`waits on you`) };
     case 'pending':
-      return { ...base, title: t`${name} went quiet` };
+      return { ...base, summary: told(t`went quiet`) };
     case 'failed':
-      return { ...base, title: t`${name} failed` };
+      return { ...base, summary: told(t`failed`) };
     case 'stopped':
-      return { ...base, title: t`${name} was stopped` };
+      return { ...base, summary: told(t`stopped`) };
     case 'done':
-      return { ...base, title: t`${name} finished` };
+      return { ...base, summary: told(t`finished`) };
   }
 }
 
 function phaseEvent(e: Epic, p: EpicPhase, project: ProjectLabel): FeedEvent | null {
-  const seq = String(p.seq);
-  const plan = e.title;
   const base = {
-    key: `phase:${String(p.id)}`,
-    summary: joinParts([project(e.projectSlug), p.name]),
+    key: phaseKey(p.id),
+    title: phaseTitle(String(p.seq), e.title),
     to: plansPath(e.projectSlug, { plan: e.externalId, detail: { kind: 'phase', seq: p.seq, tab: 'overview' } }),
   };
+  const told = (verb: string): string => joinParts([verb, project(e.projectSlug), p.name]);
   if (p.runState === 'running' && p.runStartedAt !== null) {
-    return { ...base, at: p.runStartedAt, state: 'working', title: t`Phase ${seq} of ${plan} started` };
+    return { ...base, at: p.runStartedAt, state: 'working', summary: told(t`started`) };
   }
   if (p.runEndedAt === null) return null;
   const at = p.runEndedAt;
   switch (p.runOutcome) {
     case 'completed':
-      return { ...base, at, state: 'done', title: t`Phase ${seq} of ${plan} finished` };
+      return { ...base, at, state: 'done', summary: told(t`finished`) };
     case 'partial':
-      return { ...base, at, state: 'stopped', title: t`Phase ${seq} of ${plan} finished in part` };
+      return { ...base, at, state: 'stopped', summary: told(t`finished in part`) };
     case 'noop':
-      return { ...base, at, state: 'stopped', title: t`Phase ${seq} of ${plan} stopped with nothing done` };
+      return { ...base, at, state: 'stopped', summary: told(t`stopped with nothing done`) };
     case 'failed':
-      return { ...base, at, state: 'failed', title: t`Phase ${seq} of ${plan} failed` };
+      return { ...base, at, state: 'failed', summary: told(t`failed`) };
     default:
       return null;
   }
@@ -201,7 +210,7 @@ function laterEvent(item: InboxItem, links: FeedLinks): FeedEvent | null {
 const notNull = <T,>(v: T | null): v is T => v !== null;
 
 /** Every event the sources hold, newest first. */
-export function buildFeed({ sessions, needs, epics, later, links, nowMs }: FeedInputs): FeedEvent[] {
+export function buildFeed({ sessions, needs, epics, later, links, shown, nowMs }: FeedInputs): FeedEvent[] {
   const names = new Map(sessions.map((s) => [s.projectSlug, s.projectName ?? null]));
   const project: ProjectLabel = (slug) => projectLabel(names.get(slug) ?? null, slug);
   const told = new Set(needs.map((n) => n.sessionId));
@@ -217,7 +226,9 @@ export function buildFeed({ sessions, needs, epics, later, links, nowMs }: FeedI
     ),
     ...later.map((i) => laterEvent(i, links)),
   ].filter(notNull);
-  return events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return events
+    .filter((e) => shown?.has(e.key) !== true)
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
 /** The two days the feed shows; anything older is left to its own place. */

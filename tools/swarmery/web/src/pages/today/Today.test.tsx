@@ -192,15 +192,15 @@ describe('Today', () => {
       expect(within(map).getByTestId(`stage-${id}`)).toBeTruthy();
     }
     await waitFor(() => {
-      expect(screen.getByText('Appears after the first finished phase run.')).toBeTruthy();
+      expect(screen.getByText('After the first finished run')).toBeTruthy();
     });
-    expect(screen.getByText(/Appears after the first plan is written/)).toBeTruthy();
+    expect(screen.getByText(/After the first plan is written/)).toBeTruthy();
     expect(screen.queryByText(/n\/a/)).toBeNull();
     for (const id of ['plan', 'run', 'measure', 'learn', 'change']) {
       expect(screen.getByTestId(`stage-${id}`).getAttribute('data-waiting')).toBe('false');
     }
     await waitFor(() => {
-      expect(screen.getByText(/Nothing waits on you · 0 running/)).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nothing waits on you · 0 running');
     });
     expect(within(screen.getByTestId('today-detail')).getByText('fleet command deck')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Today in detail/ }));
@@ -217,8 +217,8 @@ describe('Today', () => {
       expect(screen.getByTestId('stage-learn').getAttribute('data-waiting')).toBe('true');
     });
     expect(screen.getByTestId('stage-plan').getAttribute('data-waiting')).toBe('false');
-    expect(screen.getByText('5 sessions ask for you.').className).toContain('text-brand');
-    expect(screen.getByText(/5 things wait on you · 1 running/)).toBeTruthy();
+    expect(screen.getByText(/5 sessions call you/).className).toContain('text-brand');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('5 things wait on you · 1 running');
 
     const waiting = screen.getByTestId('waiting-on-you');
     expect(within(waiting).getAllByTestId('waiting-row')).toHaveLength(4);
@@ -233,8 +233,9 @@ describe('Today', () => {
     expect(within(live).getByText('orders-api · working · $0.84')).toBeTruthy();
     expect(within(screen.getByTestId('stage-run')).getByText('1')).toBeTruthy();
 
-    const row = screen.getByRole('link', { name: /Migrate email templates to provider v2 session started/ });
-    expect(row.getAttribute('href')).toBe('/sessions/7');
+    // Told once: the feed leaves out what the panels beside it already show.
+    const rows = screen.getAllByRole('link', { name: /Migrate email templates to provider v2/ });
+    expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/sessions/7']);
   });
 
   it('approves a plain permission in place', async () => {

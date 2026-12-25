@@ -3,7 +3,7 @@
 import { fireEvent, waitFor } from './render';
 
 /** The accessible name of the phase page's Run. */
-export const RUN_PHASE = /run this phase now/;
+export const RUN_PHASE = /^Run this phase$/;
 
 /** A ledger line's link, found by where it goes: names differ per fixture. */
 export async function phaseLink(seq = 1): Promise<HTMLAnchorElement> {

@@ -3,18 +3,20 @@
 // list's stateSentence and says more where the detail knows more:
 //
 //   working      Working · last action 2m ago — <the action>.
-//   permission   Waiting for your permission for 3m · Bash: npm test. Expires in 4:12.
 //   answer       Waiting for your answer for 3m · …
 //   quiet        Quiet for 40m · …
 //   finished     Finished in 38m · 4 files changed, marked success.
 //   stopped      Stopped by you.
+//
+// A session that waits on a permission or an answer has no sentence here: the gate card
+// above its composer (SessionGate) says it, once.
 //
 // A prompt cache that went cold (the daemon's cacheCold flag) is a clause of the
 // sentence instead of a chip beside it: the next message, a resume included,
 // re-writes the whole context. `⋯ → continue from handoff` is its action.
 
 import { plural, t } from '@lingui/core/macro';
-import type { NeedsYouItem, PermissionRequest, SessionDetail } from '../../api/types';
+import type { SessionDetail } from '../../api/types';
 import { fmtTime } from '../../lib/format';
 import { compactSpan, stateSentence, type RowState, type StateSentence } from '../../lib/sessionsView';
 
@@ -22,10 +24,6 @@ import { compactSpan, stateSentence, type RowState, type StateSentence } from '.
 export function countdown(expiresAt: string, nowMs: number): string {
   const left = Math.max(0, Math.round((new Date(expiresAt).getTime() - nowMs) / 1000));
   return `${String(Math.floor(left / 60))}:${String(left % 60).padStart(2, '0')}`;
-}
-
-function isPermission(gate: NeedsYouItem | undefined): gate is NeedsYouItem {
-  return gate?.kind === 'approval' || gate?.kind === 'prod_deploy_local';
 }
 
 function finishedRest(detail: SessionDetail, nowMs: number): string {
@@ -47,6 +45,14 @@ function finishedRest(detail: SessionDetail, nowMs: number): string {
   return t`in ${elapsed} · ${files}.`;
 }
 
+/** "Prompt cache cold since 14:02.", or null while it is warm. */
+export function coldClause(detail: SessionDetail): string | null {
+  const cold = detail.cacheCold;
+  if (cold == null) return null;
+  const at = fmtTime(cold.since);
+  return t`Prompt cache cold since ${at}.`;
+}
+
 export interface HeaderSentenceInput {
   detail: SessionDetail;
   state: RowState;
@@ -55,9 +61,6 @@ export interface HeaderSentenceInput {
   lastEventAt: string | null;
   /** The live action line from the list's WS feed. */
   now: string | null;
-  gate: NeedsYouItem | undefined;
-  /** The pending request behind a permission gate, once read: its expiresAt. */
-  request: PermissionRequest | null;
 }
 
 export function headerSentence({
@@ -66,37 +69,16 @@ export function headerSentence({
   nowMs,
   lastEventAt,
   now,
-  gate,
-  request,
 }: HeaderSentenceInput): StateSentence {
-  const base = stateSentence(detail, state, nowMs, lastEventAt, now, gate);
+  const base = stateSentence(detail, state, nowMs, lastEventAt, now);
   let sentence = base;
-  if (state === 'needs' && isPermission(gate)) {
-    const waited = compactSpan(nowMs - new Date(gate.blockingSince).getTime());
-    const tool = gate.toolName !== '' ? gate.toolName : (request?.toolName ?? '');
-    const command = gate.preview;
-    const head =
-      tool === ''
-        ? t`for ${waited}`
-        : command === ''
-          ? t`for ${waited} · ${tool}`
-          : t`for ${waited} · ${tool}: ${command}`;
-    if (request === null) {
-      sentence = { lead: base.lead, rest: `${head}.` };
-    } else {
-      const clock = countdown(request.expiresAt, nowMs);
-      sentence = { lead: base.lead, rest: `${head}. ${t`Expires in ${clock}.`}` };
-    }
-  } else if (state === 'working' && now !== null) {
+  if (state === 'working' && now !== null) {
     const ago = compactSpan(nowMs - new Date(lastEventAt ?? detail.endedAt ?? detail.startedAt).getTime());
     sentence = { lead: base.lead, rest: t`· last action ${ago} ago — ${now}.` };
   } else if (state === 'done') {
     sentence = { lead: base.lead, rest: finishedRest(detail, nowMs) };
   }
-  const cold = detail.cacheCold;
-  if (cold != null) {
-    const at = fmtTime(cold.since);
-    sentence = { lead: sentence.lead, rest: `${sentence.rest} ${t`Prompt cache cold since ${at}.`}` };
-  }
+  const cold = coldClause(detail);
+  if (cold !== null) sentence = { lead: sentence.lead, rest: `${sentence.rest} ${cold}` };
   return sentence;
 }

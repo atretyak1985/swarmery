@@ -270,7 +270,9 @@ export function planBranch(epic: Epic): string | null {
 
 /** The plan's glyph in the list. What blocks outranks what runs; a finished or
  * parked plan blocks nothing, whatever its phases still hold. */
-export function planGlyph(epic: Epic, resolvedSeqs: Set<number>): GlyphState {
+export type PlanGlyph = Extract<GlyphState, 'needs' | 'working' | 'failed' | 'stopped' | 'done' | 'pending'>;
+
+export function planGlyph(epic: Epic, resolvedSeqs: Set<number>): PlanGlyph {
   const complete = planComplete(epic, resolvedSeqs);
   if (epic.status === 'archived') return complete ? 'done' : 'stopped';
   if (needYouCount(epic) > 0) return 'needs';
@@ -280,22 +282,73 @@ export function planGlyph(epic: Epic, resolvedSeqs: Set<number>): GlyphState {
   return complete ? 'done' : 'pending';
 }
 
-/** The list row's one sentence: `3 of 7 phases landed · 2 need you · $86`. */
+/** `phase 13 running`, or how many are. */
+function runningWord(epic: Epic): string {
+  const running = epic.phases.filter((p) => p.runState === 'running');
+  const seq = String(running[0]?.seq ?? '');
+  return plural(running.length, {
+    one: `phase ${seq} running`,
+    few: '# phases running',
+    many: '# phases running',
+    other: '# phases running',
+  });
+}
+
+export interface PlanStateLine {
+  glyph: PlanGlyph;
+  /** The bold words, in the state's colour; '' when the rest says it all. */
+  lead: string;
+  rest: string;
+}
+
+/** The header's one sentence: `Phase 13 running · 2 of 4 landed · $2`. */
+export function planStateLine(epic: Epic, resolvedSeqs: Set<number>): PlanStateLine {
+  const glyph = planGlyph(epic, resolvedSeqs);
+  const landed = String(phasesLanded(epic, resolvedSeqs));
+  const total = String(epic.phases.length);
+  const spent = planSpent(epic);
+  const rest = [t`${landed} of ${total} landed`, ...(spent === null ? [] : [fmtSpent(spent)])].join(' · ');
+  return { glyph, lead: planLead(epic, glyph), rest };
+}
+
+function planLead(epic: Epic, glyph: PlanGlyph): string {
+  switch (glyph) {
+    case 'needs':
+      return t`Waits on you`;
+    case 'working': {
+      const running = epic.phases.filter((p) => p.runState === 'running');
+      const seq = String(running[0]?.seq ?? '');
+      if (running.length === 0) return t`Plan run in progress`;
+      return plural(running.length, {
+        one: `Phase ${seq} running`,
+        few: '# phases running at once',
+        many: '# phases running at once',
+        other: '# phases running at once',
+      });
+    }
+    case 'failed':
+      return t`The plan run failed`;
+    case 'stopped':
+      return epic.status === 'archived' ? t`Archived` : t`Paused`;
+    case 'done':
+      return t`All landed`;
+    case 'pending':
+      return epic.rollup.done === 0 ? t`Not started` : '';
+  }
+}
+
+/** The list row's one sentence: `3 of 7 landed · 2 need you`. */
 export function planSummary(epic: Epic, resolvedSeqs: Set<number>): string {
   const landed = String(phasesLanded(epic, resolvedSeqs));
+  const total = String(epic.phases.length);
   const needs = needYouCount(epic);
   const parts = [
-    plural(epic.phases.length, {
-      one: `${landed} of # phase landed`,
-      few: `${landed} of # phases landed`,
-      many: `${landed} of # phases landed`,
-      other: `${landed} of # phases landed`,
-    }),
+    t`${landed} of ${total} landed`,
   ];
   if (needs > 0) {
     parts.push(plural(needs, { one: '# needs you', few: '# need you', many: '# need you', other: '# need you' }));
   } else if (epic.phases.some((p) => p.runState === 'running')) {
-    parts.push(t`phase running`);
+    parts.push(runningWord(epic));
   } else if (epic.status === 'paused') {
     parts.push(t`paused`);
   } else if (planComplete(epic, resolvedSeqs)) {
@@ -303,8 +356,6 @@ export function planSummary(epic: Epic, resolvedSeqs: Set<number>): string {
   } else if (epic.rollup.done === 0) {
     parts.push(t`not started`);
   }
-  const spent = planSpent(epic);
-  if (spent !== null) parts.push(fmtSpent(spent));
   return parts.join(' · ');
 }
 

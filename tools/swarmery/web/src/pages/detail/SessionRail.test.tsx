@@ -63,9 +63,8 @@ const FILES = [{ filePath: '/work/repo/services/orders/a.go' }, { filePath: '/wo
 
 function renderRail(
   over: Partial<SessionDetail> = {},
-  costUsd: number | null = 3,
   path = '/sessions/1',
-  column = false,
+  onClose?: () => void,
 ): void {
   render(
     // StrictMode as main.tsx has it: effects run twice on mount.
@@ -79,10 +78,9 @@ function renderRail(
                 detail={makeDetail(over)}
                 state="needs"
                 nowMs={NOW}
-                costUsd={costUsd}
                 onShowSteps={onShowSteps}
                 onShowDiff={onShowDiff}
-                column={column}
+                {...(onClose === undefined ? {} : { onClose })}
               />
             }
           />
@@ -108,17 +106,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('SessionRail', () => {
-  it('shows every block, with its empty state where there is no data', async () => {
+  it('draws only the blocks that have something to say', async () => {
     renderRail();
-    for (const label of ['swarm', 'linked', 'account', 'touches', 'lessons']) {
-      expect(within(rail()).getByText(label)).toBeTruthy();
-    }
-    expect(screen.getByText('main · claude-opus-5-5')).toBeTruthy();
+    for (const label of ['agents', 'account']) expect(within(rail()).getByRole('heading', { name: new RegExp(label) })).toBeTruthy();
+    expect(screen.getByText('main · opus-5-5')).toBeTruthy();
     expect(screen.getByText('paused on your decision')).toBeTruthy();
-    expect(screen.getByText('no plan · ad-hoc session')).toBeTruthy();
     expect(screen.getByText('default')).toBeTruthy();
-    expect(screen.getByText('nothing touched yet')).toBeTruthy();
-    expect(await screen.findByText('none matched this session')).toBeTruthy();
+    await waitFor(() => expect(lessons.fetchLessons).not.toHaveBeenCalled());
+    for (const label of ['plan', 'task', 'touches', 'lessons']) {
+      expect(within(rail()).queryByRole('heading', { name: new RegExp(label) })).toBeNull();
+    }
   });
 
   it('counts the files and lists their areas', () => {
@@ -131,7 +128,6 @@ describe('SessionRail', () => {
   it('links a plan session to its phase', () => {
     renderRail({ planGroup: { taskId: 7, title: 'Rate limiter', role: 'phase', phaseId: 3, phaseSeq: 3, phaseName: 'x' } });
     expect(screen.getByRole('link', { name: /Rate limiter/ }).getAttribute('href')).toBe('/p/orders-api/plans?task=7&phase=3');
-    expect(screen.queryByText('no plan · ad-hoc session')).toBeNull();
   });
 
   it('asks for the active lessons of each area and merges them', async () => {
@@ -168,101 +164,78 @@ describe('SessionRail', () => {
     expect(screen.queryByText('e/x')).toBeNull();
   });
 
-  it('asks for no lessons when the session touched nothing', async () => {
-    renderRail();
-    await screen.findByText('none matched this session');
-    expect(lessons.fetchLessons).not.toHaveBeenCalled();
-  });
-
   it('says so when lessons cannot be read', async () => {
     vi.mocked(lessons.fetchLessons).mockRejectedValue(new Error('down'));
     renderRail({ fileChanges: FILES });
     expect(await screen.findByText('lessons unavailable')).toBeTruthy();
-    expect(screen.queryByText('none matched this session')).toBeNull();
-  });
-
-  it('marks a session past $20 as heavy', () => {
-    renderRail({}, 21);
-    expect(screen.getByText('heavy')).toBeTruthy();
-    cleanup();
-    renderRail({}, 20);
-    expect(screen.queryByText('heavy')).toBeNull();
   });
 
   it('shows the handoff above the blocks, only when there is one', () => {
     renderRail({ handoff: HANDOFF });
     const card = document.getElementById('handoff') as HTMLElement;
-    expect(card.compareDocumentPosition(screen.getByText('swarm')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(screen.getByRole('heading', { name: /agents/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     cleanup();
     renderRail();
     expect(document.getElementById('handoff')).toBeNull();
   });
 
-  it('collapses on its button, keeping the blocks mounted for below desk', () => {
+  it('collapses to a strip on its button, and the whole strip opens it again', () => {
     renderRail({ handoff: HANDOFF });
-    const block = screen.getByText('swarm');
     fireEvent.click(screen.getByRole('button', { name: 'collapse context · \\' }));
-    expect(screen.getByRole('button', { name: 'expand context · \\' }).textContent).toBe('⇢context');
-    expect(screen.getByText('swarm')).toBe(block);
-    expect(document.getElementById('handoff')?.closest('.contents')?.className).toContain('desk:hidden');
-    expect(rail().className).toContain('desk:flex-[0_0_28px]');
-    expect(screen.getByText('⇢')).toBeTruthy();
+    const strip = screen.getByRole('button', { name: 'expand context · \\' });
+    expect(strip.textContent).toBe('⇢Context');
+    expect(rail().className).toContain('w-7');
+    expect(screen.queryByRole('heading', { name: /agents/ })).toBeNull();
+    fireEvent.click(strip);
+    expect(screen.getByRole('heading', { name: /agents/ })).toBeTruthy();
   });
 
   it('leaves the handoff mark out when there is no brief', () => {
     window.localStorage.setItem('swarmery.v4.panels', '{"rail":true}');
     reloadPanels();
     renderRail();
-    expect(screen.getByRole('button', { name: 'expand context · \\' }).textContent).toBe('context');
+    expect(screen.getByRole('button', { name: 'expand context · \\' }).textContent).toBe('Context');
     expect(screen.queryByText('⇢')).toBeNull();
   });
 
   it('opens a collapsed rail on arrival at #handoff', async () => {
     window.localStorage.setItem('swarmery.v4.panels', '{"rail":true}');
     reloadPanels();
-    renderRail({ handoff: HANDOFF }, 3, '/sessions/1#handoff');
+    renderRail({ handoff: HANDOFF }, '/sessions/1#handoff');
     await waitFor(() => expect(screen.getByRole('button', { name: 'collapse context · \\' })).toBeTruthy());
     expect(await screen.findByRole('heading', { name: 'Brief' })).toBeTruthy();
   });
 
-  it('brings the card into view only once the rail shows it', async () => {
-    const seen: (string | undefined)[] = [];
-    const scroll = vi.fn(function record(this: Element) {
-      seen.push(this.closest('.contents')?.className);
-    });
+  it('brings the card into view once the rail shows it', async () => {
+    const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
     window.localStorage.setItem('swarmery.v4.panels', '{"rail":true}');
     reloadPanels();
-    renderRail({ handoff: HANDOFF }, 3, '/sessions/1#handoff');
+    renderRail({ handoff: HANDOFF }, '/sessions/1#handoff');
     await screen.findByRole('heading', { name: 'Brief' });
     expect(scroll).toHaveBeenCalled();
-    expect(seen.every((className) => className === 'contents')).toBe(true);
   });
 
   it('scrolls the brief inside the card, so the sticky rail keeps its foot in reach', async () => {
-    renderRail({ handoff: HANDOFF }, 3, '/sessions/1#handoff');
+    renderRail({ handoff: HANDOFF }, '/sessions/1#handoff');
     const brief = await screen.findByRole('region', { name: 'handoff brief' });
     expect(brief.className).toContain('max-h-[50vh]');
     expect(brief.className).toContain('overflow-y-auto');
     expect(brief.contains(await screen.findByRole('heading', { name: 'Brief' }))).toBe(true);
   });
 
-  it('is one card under a context strip', () => {
-    renderRail();
-    expect(rail().className).toContain('rounded-[10px]');
-    expect(rail().className).toContain('self-start');
-    expect(screen.getByText(/what surrounds this session/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'collapse context · \\' }).querySelector('svg')).not.toBeNull();
-  });
-
-  it('as a column takes 260px, a strip 28px, and keeps its header in reach', () => {
-    renderRail({}, 3, '/sessions/1', true);
-    expect(rail().className).toContain('w-[260px]');
-    expect(rail().className).toContain('rounded-xl');
-    expect(screen.getByText(/what surrounds this session/).parentElement?.className).toContain('sticky');
-    fireEvent.click(screen.getByRole('button', { name: 'collapse context · \\' }));
-    expect(rail().className).toContain('w-7');
-    expect(screen.getByRole('button', { name: 'expand context · \\' }).className).toContain('flex-1');
+  it('over the session takes focus and closes on Escape, on × and on the page beside it', () => {
+    const onClose = vi.fn();
+    // The strip is the docked rail's: opened over the session, it is never collapsed.
+    window.localStorage.setItem('swarmery.v4.panels', '{"rail":true}');
+    reloadPanels();
+    renderRail({}, '/sessions/1', onClose);
+    const close = screen.getByRole('button', { name: 'close context' });
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(close, { key: 'Escape' });
+    fireEvent.click(close);
+    fireEvent.click(rail().previousElementSibling as HTMLElement);
+    expect(onClose).toHaveBeenCalledTimes(3);
   });
 
   it('links each block to where its detail lives', () => {
@@ -271,8 +244,7 @@ describe('SessionRail', () => {
     expect(onShowSteps).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'diff →' }));
     expect(onShowDiff).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('link', { name: 'accounts →' }).getAttribute('href')).toBe('/settings?tab=accounts');
-    expect(screen.getByRole('link', { name: 'learning →' }).getAttribute('href')).toBe('/learning');
+    expect(screen.getByRole('link', { name: /^default/ }).getAttribute('href')).toBe('/settings?tab=accounts');
   });
 
   it('offers no diff link when nothing was touched', () => {
@@ -286,7 +258,7 @@ describe('SessionRail', () => {
     expect(screen.queryByRole('button', { name: 'steps →' })).toBeNull();
   });
 
-  it('leads Linked with the branch, which opens the diff', () => {
+  it('leads with the branch, which opens the diff', () => {
     renderRail({ gitBranch: 'feat/rate', fileChanges: FILES });
     const branch = screen.getByRole('button', { name: /feat\/rate/ });
     expect(branch.textContent).toContain('2 files');
@@ -302,31 +274,33 @@ describe('SessionRail', () => {
     expect(screen.queryByText('no changes yet')).toBeNull();
   });
 
-  it('colours an area by the care it asks for', () => {
+  it('sets apart an area that asks for care', () => {
     renderRail({
       fileChanges: [{ filePath: '/work/repo/db/migrations/1.sql', changeType: 'create' }] as SessionDetail['fileChanges'],
     });
-    expect(screen.getByText('1 file · sensitive').className).toContain('text-brand');
+    expect(screen.getByText('1 file · sensitive').className).toContain('text-ink');
+    expect(screen.getByText('1 file · sensitive').className).not.toContain('text-ink-dim');
   });
 
-  it('draws the plan as a bar with the session on the line, and no bar without a plan', () => {
-    renderRail({}, 3);
-    expect(rail().querySelector('.bg-brand')).toBeNull();
-    expect(screen.getByText('this session $3.00')).toBeTruthy();
-    cleanup();
-    usage.value = {
-      accounts: [],
-      providers: [{ status: 'ok', windows: [{ key: 'session', percentUsed: 41 }] }],
+  it('draws the account limit as a bar, red near its end, and no bar while it is unknown', () => {
+    renderRail();
+    expect(rail().querySelector('.bg-line-strong')).toBeNull();
+    const limit = (percentUsed: number): HTMLElement => {
+      cleanup();
+      usage.value = { accounts: [], providers: [{ status: 'ok', windows: [{ key: 'session', percentUsed }] }] };
+      renderRail();
+      return rail().querySelector('.bg-line-strong > div') as HTMLElement;
     };
-    renderRail({}, 3);
-    expect((rail().querySelector('.bg-brand') as HTMLElement).style.width).toBe('41%');
-    expect(screen.getByText('plan 41 % · this session $3.00')).toBeTruthy();
+    expect(limit(41).style.width).toBe('41%');
+    expect(limit(41).className).toContain('bg-green');
+    expect(screen.getByText('41%')).toBeTruthy();
+    expect(limit(99).className).toContain('bg-red');
   });
 
   it('stays collapsed on #handoff when the session has no brief', () => {
     window.localStorage.setItem('swarmery.v4.panels', '{"rail":true}');
     reloadPanels();
-    renderRail({}, 3, '/sessions/1#handoff');
+    renderRail({}, '/sessions/1#handoff');
     expect(screen.getByRole('button', { name: 'expand context · \\' })).toBeTruthy();
   });
 });

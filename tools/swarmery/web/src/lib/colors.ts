@@ -14,7 +14,9 @@
 // palette into shades of one color.
 //
 // Saturation and lightness are pinned so nothing lands on gray/white (reserved
-// for neutral/done text) and every color reads on the dark background.
+// for neutral/done text). These are the mark's colors: a dot, a tile, a chart line.
+// A NAME set in its project's color goes through projectTextColor, because one
+// lightness cannot read on both a dark and a light page.
 const PALETTE_HUES: readonly number[] = [
   2, // red
   135, // green
@@ -76,4 +78,62 @@ export function projectColorMap(slugs: readonly string[]): Map<string, string> {
     map.set(slug, paletteColor(i));
   }
   return map;
+}
+
+/** 4.5:1 is WCAG AA for text; a little over it, so rounding never lands under. */
+const TEXT_CONTRAST = 4.6;
+// The raised surface hardest to read on, over every palette of a mode (index.css
+// --color-surface2): the darkest light one, the lightest dark one. A name that reads
+// there reads on every card and page, so the palette need not be known here.
+const HARDEST_GROUND = { light: '#dce8f0', dark: '#28201c' } as const;
+
+type Rgb = readonly [number, number, number];
+
+function hslToRgb(h: number, s: number, l: number): Rgb {
+  const sat = s / 100;
+  const light = l / 100;
+  const a = sat * Math.min(light, 1 - light);
+  const channel = (n: number): number => {
+    const k = (n + h / 30) % 12;
+    return Math.round((light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255);
+  };
+  return [channel(0), channel(8), channel(4)];
+}
+
+function hexToRgb(hex: string): Rgb {
+  const at = (i: number): number => Number.parseInt(hex.slice(i, i + 2), 16);
+  return [at(1), at(3), at(5)];
+}
+
+function luminance(rgb: Rgb): number {
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio, 1–21. */
+export function contrastRatio(a: Rgb, b: Rgb): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** The project's color as text in a mode: the same hue, its lightness moved only as
+ * far as reading needs. Anything that is not one of ours comes back untouched. */
+export function projectTextColor(color: string, mode: 'light' | 'dark'): string {
+  const match = /^hsl\((\d+), (\d+)%, (\d+)%\)$/.exec(color);
+  if (match === null) return color;
+  const [hue, saturation, start] = match.slice(1).map(Number) as [number, number, number];
+  const ground = hexToRgb(HARDEST_GROUND[mode]);
+  const step = mode === 'light' ? -1 : 1;
+  let lightness = start;
+  while (
+    lightness > 0 &&
+    lightness < 100 &&
+    contrastRatio(hslToRgb(hue, saturation, lightness), ground) < TEXT_CONTRAST
+  ) {
+    lightness += step;
+  }
+  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
 }

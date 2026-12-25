@@ -31,7 +31,7 @@ import type {
 import { fetchSkillAuditReport, fetchSystemInsights } from '../../api/system';
 import { Empty, ErrorBox, Loading } from '../../components/ui';
 import { Markdown } from '../../lib/markdown';
-import { useProjectColor } from '../../lib/projectColors';
+import { useProjectTextColor } from '../../lib/projectColors';
 import { DiffBlock } from './ItemDetail';
 import { ScopeBadge, SeverityChip } from './shared';
 import { Chevron } from '../../components/Chevron';
@@ -74,7 +74,7 @@ const NamesCtx = createContext<Record<string, string>>({});
 
 function ProjectChip({ slug }: { slug: string | null }): JSX.Element {
   // App-wide distinct-color map (falls back to the per-slug hash off-list).
-  const colorFor = useProjectColor();
+  const colorFor = useProjectTextColor();
   const names = useContext(NamesCtx);
   if (slug === null) {
     return (

@@ -1,5 +1,6 @@
-// The gate card of a session's detail (handoff §5, §7): the one thing it waits on,
-// answered in place with the same calls the Needs you page makes.
+// What a session waits on, pinned above its composer: the ask in one sentence, the
+// command, and the answer, by the same calls the Needs you page makes. The amber of
+// the card is the one thing on the page that is.
 //
 //   approval           allow once / deny, the note goes out as the deny reason
 //   prod deploy        deny only: the daemon refuses a remote approve with 403, so
@@ -9,20 +10,20 @@
 //                      Approvals form, which already handles it
 //   awaiting reply     the session's question, its suggested replies when the
 //                      daemon extracted them, and the composer otherwise; with
-//                      no way to reach a live process the card says so instead of
-//                      offering buttons that do nothing
+//                      no way to reach a live process the card says so and
+//                      its button is off
 //
-// The tier has no field of its own: a prod-deploy request is `destructive`, the
-// rest `write`. `always allow in <project>` needs the rules form, so the card opens
+// `always allow in <project>` needs the rules form, so the card opens
 // it rather than growing a second one. Deny asks for its optional reason on the
 // first press and sends on the second: the reason goes to Claude verbatim.
 
 import { useLingui } from '@lingui/react/macro';
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { fetchApprovals, resolveApproval, type ApprovalAction } from '../../api';
 import type { NeedsYouItem, PermissionRequest, SessionDetail } from '../../api/types';
-import { DecisionCard, type DecisionTier } from '../../components/place/DecisionCard';
+import { BTN, BTN_ANSWER, BTN_STOP } from '../../components/place/buttons';
+import type { DecisionTier } from '../../components/place/DecisionCard';
 import { buildAnswers, EMPTY_DRAFT, questionsOf, type AnswerMap } from '../../lib/approvals';
 import { projectLabel } from '../../lib/format';
 import { compactSpan } from '../../lib/sessionsView';
@@ -101,6 +102,7 @@ export function SessionGate({
   const [denying, setDenying] = useState(false);
   const [reason, setReason] = useState('');
   const [pick, setPick] = useState<number>(0);
+  const group = useId();
 
   const requestId = item.requestId;
 
@@ -167,7 +169,7 @@ export function SessionGate({
   const richForm = request !== null && questions !== null && single === null;
   if (richForm) {
     return (
-      <div ref={formRef} className="mt-[18px]">
+      <div ref={formRef} className="max-h-[50vh] overflow-y-auto">
         <PendingCard
           request={request}
           session={null}
@@ -181,64 +183,130 @@ export function SessionGate({
 
   const tool = item.toolName;
   const project = projectLabel(session.projectName, session.projectSlug);
-  const steps = String(session.events.length);
-  const meta = asks ? t`asked at step ${steps}` : t`${tool} · asks once per scope`;
   const clock = request === null ? null : countdown(request.expiresAt, nowMs);
   const waited = compactSpan(nowMs - new Date(item.blockingSince).getTime());
-  const headline = asks
+  const lead = asks
+    ? t`Waiting for your answer for ${waited}.`
+    : localOnly
+      ? t`Waiting for you for ${waited}.`
+      : t`Waiting for your permission for ${waited}.`;
+  const ask = asks
     ? item.question !== ''
       ? item.question
       : item.preview
     : localOnly
-      ? t`This is a production deploy: confirm it in the session's own terminal`
-      : t`The session asks to run ${tool}`;
+      ? t`This is a production deploy: confirm it in the session's own terminal.`
+      : tool === 'Bash'
+        ? t`Claude wants to run a command:`
+        : t`Claude wants to use ${tool}:`;
+  const unreachable = asks && single === null && !canCompose;
+  const label = asks
+    ? pickedLabel !== null
+      ? t`Answer: ${pickedLabel}`
+      : t`Write a reply`
+    : localOnly
+      ? t`Deny`
+      : t`Allow`;
 
   return (
-    <>
-      <DecisionCard
-        gate
-        tier={tier}
-        meta={tier === 'destructive' ? t`${tool} · asks every time · no always-allow` : meta}
-        expires={clock === null ? t`waiting ${waited}` : t`expires in ${clock}`}
-        title={headline}
-        {...(!asks && item.preview !== '' ? { code: item.preview } : {})}
-        options={options.map((label, i) => {
-          const consequence = consequences[i];
-          return consequence ? { id: String(i), label, consequence } : { id: String(i), label };
-        })}
-        picked={options.length > 0 ? String(pick) : null}
-        onPick={(picked) => setPick(Number(picked))}
-        {...(denying ? { note: { value: reason, onChange: setReason, placeholder: t`why you deny, for the session` } } : {})}
-        primaryRef={primaryRef}
-        primary={{
-          label: asks ? t`reply` : localOnly ? t`deny` : t`allow once`,
-          onClick: primary,
-          disabled: busy || (asks && single === null && (request !== null || !canCompose)),
-        }}
-        {...(!asks && !localOnly
-          ? {
-              extra: {
-                label: t`always allow in ${project}`,
-                onClick: () => navigate(needsYouHref(slug, item.requestId)),
-              },
-            }
-          : {})}
-        {...(localOnly
-          ? {}
-          : { secondary: { label: asks ? t`write my own` : t`deny`, onClick: secondary, disabled: busy || (asks && !canCompose) } })}
-        foot={
-          asks
-            ? canCompose
-              ? t`your pick is pasted as the reply`
-              : t`running in a terminal without link control · answer there, turn on swarmery-link's "control" option, or stop it to reply here`
-            : t`a denial stops the session · the transcript stays`
-        }
-      />
+    <section
+      aria-label={lead}
+      data-testid="session-gate"
+      className={`flex flex-col gap-2 rounded-lg border bg-brand-bg px-3.5 py-3 text-[13px] leading-5 ${
+        localOnly ? 'border-red' : 'border-brand'
+      }`}
+    >
+      <div className="flex items-baseline gap-3">
+        <p className="m-0 min-w-0 flex-1 text-ink-2">
+          <b className={`font-semibold ${localOnly ? 'text-red' : 'text-brand'}`}>{lead}</b> {ask}
+        </p>
+        {clock !== null && (
+          <span className="shrink-0 font-mono text-[11px] text-ink-dim">{t`expires in ${clock}`}</span>
+        )}
+      </div>
+      {!asks && item.preview !== '' && (
+        <code className="block max-h-[132px] overflow-y-auto rounded-md bg-surface px-2.5 py-[7px] font-mono text-[12px] leading-[18px] whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">
+          {item.preview}
+        </code>
+      )}
+      {options.length > 0 && (
+        <div role="radiogroup" aria-label={ask} className="flex max-h-[34vh] flex-col gap-1 overflow-y-auto">
+          {options.map((option, i) => (
+            <label
+              // Labels may repeat; the position is what the answer sends.
+              // eslint-disable-next-line react/no-array-index-key
+              key={i}
+              className={`flex cursor-pointer items-start gap-2.5 rounded-md border bg-surface px-2.5 py-1.5 ${
+                i === pick ? 'border-brand' : 'border-line'
+              }`}
+            >
+              <input
+                type="radio"
+                name={group}
+                checked={i === pick}
+                onChange={() => setPick(i)}
+                className="mt-1 accent-brand"
+              />
+              <span className="min-w-0">
+                <span className="block font-medium text-ink">{option}</span>
+                {(consequences[i] ?? '') !== '' && (
+                  <span className="block text-[12px] leading-4 text-ink-dim">{consequences[i]}</span>
+                )}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+      {(denying || localOnly) && (
+        <input
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder={t`why you deny, for the session`}
+          aria-label={t`why you deny, for the session`}
+          className="h-8 w-full rounded-lg border border-line-strong bg-surface px-3 text-[13px] text-ink placeholder:text-ink-faint focus-visible:border-ink-dim focus-visible:outline-none"
+        />
+      )}
+      {unreachable && (
+        <p className="m-0 text-[12px] leading-[17px] text-ink-dim">
+          {t`running in a terminal without link control · answer there, turn on swarmery-link's "control" option, or stop it to reply here`}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          ref={primaryRef}
+          type="button"
+          onClick={primary}
+          disabled={busy || (asks && single === null && (request !== null || !canCompose))}
+          className={`${localOnly ? BTN_STOP : BTN_ANSWER} max-w-full`}
+        >
+          <span className="truncate">{label}</span>
+        </button>
+        {!localOnly && (!asks || options.length > 0) && (
+          <button
+            type="button"
+            onClick={secondary}
+            disabled={busy || (asks && !canCompose)}
+            {...(asks ? {} : { 'data-tip': t`a denial stops the session, the transcript stays` })}
+            className={BTN}
+          >
+            {asks ? t`Write my own` : denying ? t`Deny and send` : t`Deny`}
+          </button>
+        )}
+        {!asks && !localOnly && (
+          <button
+            type="button"
+            onClick={() => navigate(needsYouHref(slug, item.requestId))}
+            className="cursor-pointer bg-transparent px-1 text-[13px] text-ink-dim transition-colors hover:text-ink hover:underline"
+          >
+            {t`Always allow in ${project}…`}
+          </button>
+        )}
+      </div>
       {error !== null && (
-        <div role="alert" className="mt-2 font-mono text-[11px] text-red">
+        <div role="alert" className="text-[12px] text-red">
           {error}
         </div>
       )}
-    </>
+    </section>
   );
 }

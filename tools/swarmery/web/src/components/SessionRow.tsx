@@ -1,5 +1,6 @@
 // One session in the list: the shared ListRow fed from the session (handoff §1).
-// A glyph, the title, a project or `plan run` tag, one sentence, and the age. The
+// A glyph, the title, a project tag, one sentence, and the age. A session a plan ran is
+// `Phase 13 · implementation`, with the plan under it. The
 // chips the old card carried (model, context, cost, handoff, proc) moved to the
 // detail's numbers strip, tabs and ⋯; the row keeps only state, plus at most ONE
 // warning flag past a threshold (artboard 2a on v4, plan D-7): context, then a
@@ -11,7 +12,8 @@ import { useLingui } from '@lingui/react/macro';
 import type { NeedsYouItem, Session } from '../api/types';
 import { projectLabel } from '../lib/format';
 import { useSessionHref } from '../lib/sessionHref';
-import { planRowLabel, rowAge, rowFlag, rowState, rowSummary, type RowFlag } from '../lib/sessionsView';
+import { phaseRunNames } from '../lib/phaseRunName';
+import { rowAge, rowFlag, rowState, rowSummary, type RowFlag } from '../lib/sessionsView';
 import { useNowMs } from '../lib/sessionState';
 import { useSessionConflicts } from '../lib/swarm';
 import { ProcTreeChip } from './ProcTreeChip';
@@ -24,6 +26,7 @@ export function SessionRow({
   gate,
   selected = false,
   hideProject = false,
+  name,
   label,
   tag,
   note,
@@ -36,6 +39,9 @@ export function SessionRow({
   selected?: boolean;
   /** The list is scoped to one project, so naming it says nothing. */
   hideProject?: boolean;
+  /** What to call a session a plan ran, when the host counts its attempts
+   * (lib/phaseRunName.ts); absent, the row names it alone. */
+  name?: string | undefined;
   /** A fan-out row names its role, not the run: `plan controller`, a phase. */
   label?: string;
   /** A fan-out row's role tag: `ctl`, `#5`. */
@@ -43,12 +49,12 @@ export function SessionRow({
   /** Replaces the sentence: a controller explainer, a retry attempt. */
   note?: string | null;
 }): JSX.Element {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const nowMs = useNowMs();
   const sessionHref = useSessionHref();
   const state = rowState(session, nowMs, gate);
   const plan = session.planGroup != null;
-  const heading = label ?? (plan ? planRowLabel(session) : session.title);
+  const heading = label ?? (plan ? (name ?? phaseRunNames([session], i18n).get(session.id) ?? null) : session.title);
   const fanOut = label !== undefined;
   const summary = fanOut
     ? (note ?? (now !== null && state === 'working' ? now : undefined))
@@ -63,7 +69,7 @@ export function SessionRow({
       glyph={<StateGlyph state={state} />}
       title={heading ?? t`(untitled session)`}
       untitled={heading == null}
-      tag={tag ?? (plan ? t`plan run` : place)}
+      tag={tag ?? place}
       flag={flag === null ? undefined : flagText[flag]}
       summary={summary ?? undefined}
       summaryTone={tone}

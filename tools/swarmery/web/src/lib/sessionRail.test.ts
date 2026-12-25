@@ -7,7 +7,7 @@
 //      and each says what care it asks for.
 //   4. accountWindow: the session's own subscription, the same window rule as the
 //      footer, and nothing rather than another account's numbers.
-//   5. isHeavy and isHotHandoff draw their lines where the design does.
+//   5. isHotHandoff draws its line where the design does.
 //
 // Runs with the rest of the web suite: `npm test`.
 
@@ -15,7 +15,6 @@ import { describe, expect, it } from 'vitest';
 import type { Event, FileChange, SessionDetail, UsageAccount, UsageProvider } from '../api/types';
 import {
   accountWindow,
-  isHeavy,
   isHotHandoff,
   linkedRows,
   mapLimited,
@@ -104,7 +103,7 @@ describe('swarmRows', () => {
   it('leads with the last model and says what it is doing', () => {
     const needs = swarmRows(detail(), 'needs', NOW);
     expect(needs.rows).toEqual([
-      { key: 'main', name: 'main · claude-opus-5-5', state: 'needs', note: 'paused on your decision' },
+      { key: 'main', name: 'main · opus-5-5', state: 'needs', note: 'paused on your decision' },
     ]);
     expect(needs.total).toBe(1);
     const working = swarmRows(detail({ events: [event(1, {}), event(2, {})] }), 'working', NOW);
@@ -140,7 +139,7 @@ describe('swarmRows', () => {
     const events = Array.from({ length: 8 }, (_, i) => start(i + 1, `agent-${String(i + 1)}`));
     const swarm = swarmRows(detail({ events }), 'working', NOW);
     expect(swarm.rows.map((r) => r.name)).toEqual([
-      'main · claude-opus-5-5',
+      'main · opus-5-5',
       'agent-4',
       'agent-5',
       'agent-6',
@@ -265,14 +264,6 @@ describe('accountWindow', () => {
 
   it('reads the default alias when the payload has no accounts row', () => {
     expect(accountWindow([], [provider({})], 'default')?.percentUsed).toBe(41);
-  });
-});
-
-describe('isHeavy', () => {
-  it('starts past $20', () => {
-    expect(isHeavy(20)).toBe(false);
-    expect(isHeavy(20.01)).toBe(true);
-    expect(isHeavy(null)).toBe(false);
   });
 });
 

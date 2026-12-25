@@ -83,21 +83,21 @@ describe('PhaseOverviewTab — the goal toggle', () => {
     renderTab();
     expect(screen.getByText(/Простими словами/)).toBeTruthy();
     expect(screen.queryByText(/Cut the read path latency/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'technical' }));
+    fireEvent.click(screen.getByRole('button', { name: 'technical →' }));
     expect(screen.getByText(/Cut the read path latency/)).toBeTruthy();
     expect(screen.queryByText(/Простими словами/)).toBeNull();
   });
 
   it('switching back to plain words shows the plain text again', () => {
     renderTab();
-    fireEvent.click(screen.getByRole('button', { name: 'technical' }));
-    fireEvent.click(screen.getByRole('button', { name: 'plain words' }));
+    fireEvent.click(screen.getByRole('button', { name: 'technical →' }));
+    fireEvent.click(screen.getByRole('button', { name: 'in plain words →' }));
     expect(screen.getByText(/Простими словами/)).toBeTruthy();
   });
 
   it('persists the choice across remounts (swarmery.phase.overviewLang)', () => {
     renderTab();
-    fireEvent.click(screen.getByRole('button', { name: 'technical' }));
+    fireEvent.click(screen.getByRole('button', { name: 'technical →' }));
     expect(localStorage.getItem('swarmery.phase.overviewLang')).toBe('technical');
     cleanup();
     renderTab();
@@ -110,14 +110,14 @@ describe('PhaseOverviewTab — the compact criteria card', () => {
     renderTab();
     const count = (kind: string): string | null | undefined =>
       document.querySelector(`[data-criteria-kind="${kind}"]`)?.textContent;
-    expect(count('auto')).toContain('2/2');
-    expect(count('manual')).toContain('0/1');
-    expect(count('land')).toContain('0/1');
+    expect(count('auto')).toContain('2 of 2');
+    expect(count('manual')).toContain('0 of 1');
+    expect(count('land')).toContain('0 of 1');
   });
 
   it('"all N criteria →" switches to the Criteria tab', () => {
     const { onTab } = renderTab();
-    fireEvent.click(screen.getByRole('button', { name: 'all 4 criteria →' }));
+    fireEvent.click(screen.getByRole('button', { name: 'all 4 →' }));
     expect(onTab).toHaveBeenCalledWith('criteria');
   });
 });

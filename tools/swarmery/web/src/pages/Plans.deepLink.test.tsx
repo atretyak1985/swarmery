@@ -367,7 +367,8 @@ describe('SC-2 — a phase URL opens the phase panel on that tab', () => {
     // Neither the full header's <h2> nor a condensed plan bar stands above the
     // phase — the phase's own cards carry <h2> titles, inside its region.
     expect(screen.queryAllByRole('heading', { level: 2 }).filter((h) => !d.contains(h))).toEqual([]);
-    expect(screen.queryByRole('button', { name: B.title })).toBeNull();
+    // The plan is named once, in the phase's own breadcrumb.
+    expect(screen.queryAllByRole('button', { name: new RegExp(B.title) }).filter((h) => !d.contains(h))).toEqual([]);
   });
 
   it('the open plan\'s row leads from a phase page back to all its phases', async () => {
@@ -520,7 +521,7 @@ describe('SC-4 — every click is one history entry; Back retraces them', () => 
     fireEvent.keyDown(document, { key: 'ArrowDown' }); // the panel listens on document
     await settled(r, `${BASE}/${B.externalId}/phase/3/criteria`);
     expect(d).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^← / }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${B.title}$`) }));
     await settled(r, `${BASE}/${B.externalId}`);
     await back(r);
     await settled(r, `${BASE}/${B.externalId}/phase/3/criteria`);
@@ -639,14 +640,14 @@ describe('SC-6 — ?status= still lands in a group', () => {
     expect(at(r)).toBe(`${BASE}/${B.externalId}`);
   });
 
-  it('a tab holds one status, and picking it lands on its first plan', async () => {
+  it('the list holds one status at a time, and picking it lands on its first plan', async () => {
     mount(`${BASE}/${A.externalId}`);
     await waitFor(() => {
       expect(selectedPlan()).toContain('Alpha');
     });
     expect(listItem('Beta').closest<HTMLElement>('[data-plan-group]')?.dataset.planGroup).toBe('active');
     expect(screen.queryByRole('link', { name: /Shipped/ })).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: /^done/ }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'plan status' }), { target: { value: 'done' } });
     await waitFor(() => {
       expect(selectedPlan()).toContain('Shipped');
     });

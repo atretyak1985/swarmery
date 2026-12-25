@@ -15,8 +15,12 @@ const ROLE_LABEL: Record<RunRole, MessageDescriptor> = {
   review: msg`review`,
 };
 
+export function roleLabel(role: RunRole, i18n: I18n): string {
+  return i18n._(ROLE_LABEL[role]);
+}
+
 export function runLabel(run: Pick<Session, 'title' | 'why' | 'sessionUuid'>, i18n: I18n): string {
   const role = runRole(run.title);
-  if (role !== null) return i18n._(ROLE_LABEL[role]);
+  if (role !== null) return roleLabel(role, i18n);
   return run.title ?? run.why ?? run.sessionUuid.slice(0, 8);
 }

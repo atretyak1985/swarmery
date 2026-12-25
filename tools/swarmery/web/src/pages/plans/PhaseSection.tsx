@@ -1,58 +1,54 @@
-// The phase page's one card primitive (mockup harness, plan 001 phase 8):
-// every block of the mockup — Overview, Criteria, Runs, Forecast, Doc — is a
-// `rounded-xl` card with a title row and an optional slot at its right. The
-// amber tone is the mockup's "Варто перевірити" ("worth checking") flag on a
-// block that needs the operator's eye, not a blocker.
+// The phase page's one card: a 15px title, an optional quiet slot at its right (a link
+// to the tab that holds the whole of it), and the body. Every block of Overview,
+// Criteria, Runs, Forecast and Doc is one. The amber tone is for what the operator
+// should look at.
 
 import type { ReactNode } from 'react';
 
-export function SectionLabel({ children }: { children: ReactNode }): JSX.Element {
+export function MonoNote({ children }: { children: ReactNode }): JSX.Element {
+  return <span className="font-mono text-[11px] text-ink-dim">{children}</span>;
+}
+
+/** The quiet link in a card's corner: "all 9 →". */
+export const SECTION_LINK =
+  'cursor-pointer bg-transparent p-0 font-mono text-[11px] leading-6 whitespace-nowrap text-ink-dim transition-colors hover:text-ink hover:underline';
+
+/** One fact of a card: its name on the left, its value on the right. */
+export function FactRow({ name, children }: { name: ReactNode; children: ReactNode }): JSX.Element {
   return (
-    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">{children}</span>
+    <div className="flex items-baseline justify-between gap-2.5 text-[13px] leading-5">
+      <span className="shrink-0 text-ink-dim">{name}</span>
+      <span className="min-w-0 text-right font-medium text-ink">{children}</span>
+    </div>
   );
 }
 
-export function MonoNote({ children }: { children: ReactNode }): JSX.Element {
-  return <span className="font-mono text-[12px] text-ink-dim">{children}</span>;
-}
-
 const TONE_CLASS: Record<'default' | 'amber', string> = {
-  default: 'border-line bg-surface',
-  amber: 'border-[#5a4421] bg-[#1f1a12]',
+  default: 'bg-surface',
+  amber: 'bg-brand-bg',
 };
 
 export function PhaseSection({
   title,
   right,
   tone = 'default',
-  label,
   children,
 }: {
   title: ReactNode;
   right?: ReactNode;
   tone?: 'default' | 'amber';
-  /** The amber tone's own mono uppercase flag (e.g. «Варто перевірити»). */
-  label?: string;
   children: ReactNode;
 }): JSX.Element {
   return (
     <section
       data-phase-section=""
       data-tone={tone}
-      className={`flex flex-col gap-3 rounded-xl border px-[22px] py-5 ${TONE_CLASS[tone]}`}
+      className={`flex flex-col gap-2.5 rounded-lg border border-line px-4 py-3.5 ${TONE_CLASS[tone]}`}
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[16px] font-semibold text-ink">{title}</h2>
-        {right !== undefined && <div>{right}</div>}
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <h2 className={`text-[15px] leading-5 font-semibold ${tone === 'amber' ? 'text-brand' : 'text-ink'}`}>{title}</h2>
+        {right !== undefined && <div className="shrink-0">{right}</div>}
       </div>
-      {tone === 'amber' && label !== undefined && (
-        <span
-          data-phase-section-label=""
-          className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#e8a13a]"
-        >
-          {label}
-        </span>
-      )}
       {children}
     </section>
   );

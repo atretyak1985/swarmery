@@ -198,27 +198,27 @@ export function actionLabel(id: PhaseStateActionId | string, terms: ProviderTerm
 export function compactActionLabel(id: PhaseStateActionId | string, terms: ProviderTerms): string {
   switch (id) {
     case 'run':
-      return t`▶ run`;
+      return t`Run`;
     case 'retry':
-      return t`↻ retry`;
+      return t`Retry`;
     case 'answer-decision':
-      return t`answer`;
+      return t`Answer`;
     case 'restore-access':
-      return t`restore access`;
+      return t`Restore access`;
     case 'push-pr':
-      return t`push + ${terms.changeShort}`;
+      return t`Push and open ${terms.changeShort}`;
     case 'return-ci':
-      return t`back to agent`;
+      return t`Back to the agent`;
     case 'open-pr':
-      return t`open ${terms.changeShort}`;
+      return t`Open ${terms.changeShort}`;
     case 'merge-pr':
-      return t`merge ${terms.changeShort}`;
+      return t`Merge ${terms.changeShort}`;
     case 'close-phase':
-      return t`close phase`;
+      return t`Close phase`;
     case 'manual-tick':
-      return t`tick criteria`;
+      return t`Tick criteria`;
     case 'create-follow-up':
-      return t`follow-up`;
+      return t`Follow-up phase`;
     default:
       return id;
   }

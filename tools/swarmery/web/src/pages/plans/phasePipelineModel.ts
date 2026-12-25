@@ -12,6 +12,7 @@
 import { plural, t } from '@lingui/core/macro';
 import { depsOf } from '../../api/phaseState';
 import type { EpicPhase, PhaseState } from '../../api/types';
+import { compactSpan } from '../../lib/sessionsView';
 import type { PhaseTab } from './PhasePanel';
 
 export type PipelineStepKey = 'deps' | 'tests-first' | 'implement' | 'verify' | 'review' | 'land';
@@ -49,11 +50,11 @@ function stepLabel(key: PipelineStepKey): string {
     case 'implement':
       return t`Implement`;
     case 'verify':
-      return t`Verify`;
+      return t({ message: 'Verify', context: 'a step of the phase' });
     case 'review':
       return t`Review`;
     case 'land':
-      return t`Land`;
+      return t({ message: 'Land', context: 'a step of the phase' });
   }
 }
 
@@ -66,8 +67,11 @@ interface RawStep {
  *  while it is. The daemon's `deps` blocker only holds while a dependency is
  *  unresolved, so "every dependency is done" and "blocker.code !== 'deps'" are
  *  the same fact read two ways. */
-function depsStep(state: PhaseState): RawStep {
-  if (state.blocker.code !== 'deps') return { status: 'done', meta: '' };
+function depsStep(phase: EpicPhase, state: PhaseState): RawStep {
+  if (state.blocker.code !== 'deps') {
+    const seqs = phase.dependsOn.map((seq) => `#${String(seq)}`).join(', ');
+    return { status: 'done', meta: seqs === '' ? t`waits on nothing` : t`${seqs} landed` };
+  }
   const list = depsOf(state.blocker.params)
     .map((d) => (d.seq > 0 ? String(d.seq) : d.name))
     .filter((s) => s !== '')
@@ -82,7 +86,7 @@ function depsStep(state: PhaseState): RawStep {
  *  phase with no test-writer has nothing to report until then — its meta says
  *  so instead of leaving a bare "waiting" beside an active implement step. */
 function testsFirstStep(phase: EpicPhase, state: PhaseState): RawStep {
-  if (phase.tddMode !== 'on') return { status: 'off', meta: '' };
+  if (phase.tddMode !== 'on') return { status: 'off', meta: t`switched off` };
   const writer = phase.testWriter ?? null;
   if (writer?.state === 'running') return { status: 'active', meta: t`writing the failing tests` };
   const verdict = phase.tddVerdict;
@@ -94,11 +98,19 @@ function testsFirstStep(phase: EpicPhase, state: PhaseState): RawStep {
   return { status: 'waiting', meta: state.blocker.code === 'running' ? t`checked after the run` : '' };
 }
 
+/** How long the run has been going, in one unit. */
+function startedAgo(phase: EpicPhase, now: number): string {
+  const at = phase.runStartedAt === null ? Number.NaN : Date.parse(phase.runStartedAt);
+  if (Number.isNaN(at)) return '';
+  const span = compactSpan(now - at);
+  return t`going for ${span}`;
+}
+
 /** `running` covers the whole run, the test-writer session included; the
  *  executor has not started while that session is still writing. */
-function implementStep(phase: EpicPhase, state: PhaseState): RawStep {
+function implementStep(phase: EpicPhase, state: PhaseState, now: number): RawStep {
   if (state.blocker.code === 'running') {
-    return phase.testWriter?.state === 'running' ? { status: 'waiting', meta: '' } : { status: 'active', meta: '' };
+    return phase.testWriter?.state === 'running' ? { status: 'waiting', meta: '' } : { status: 'active', meta: startedAgo(phase, now) };
   }
   if (phase.runState === 'done') return { status: 'done', meta: phase.runBranch };
   if (phase.runState === 'failed' || phase.runState === 'blocked') return { status: 'blocked', meta: phase.runError ?? '' };
@@ -106,9 +118,13 @@ function implementStep(phase: EpicPhase, state: PhaseState): RawStep {
 }
 
 function verifyStep(phase: EpicPhase, state: PhaseState): RawStep {
-  if (phase.verifyMode === 'off') return { status: 'off', meta: '' };
+  if (phase.verifyMode === 'off') return { status: 'off', meta: t`switched off` };
   const v = state.checks.verifyVerdict;
-  if (v === '') return { status: 'waiting', meta: '' };
+  if (v === '') {
+    const total = phase.checkboxesTotal;
+    const meta = plural(total, { one: '# criterion', few: '# criteria', many: '# criteria', other: '# criteria' });
+    return { status: 'waiting', meta: total > 0 ? meta : '' };
+  }
   if (v === 'pass') return { status: 'done', meta: state.checks.verifyDetail };
   return { status: 'blocked', meta: state.checks.verifyDetail };
 }
@@ -120,7 +136,7 @@ function reviewStep(state: PhaseState): RawStep {
       ? plural(findings, { one: '# open finding', few: '# open findings', many: '# open findings', other: '# open findings' })
       : '';
   const v = state.checks.reviewVerdict;
-  if (v === '') return { status: 'waiting', meta };
+  if (v === '') return { status: 'waiting', meta: meta === '' ? t`after verification` : meta };
   if (v === 'pass') return { status: 'done', meta };
   return { status: 'blocked', meta };
 }
@@ -137,13 +153,13 @@ function landStep(phase: EpicPhase, state: PhaseState): RawStep {
     return { status: 'blocked', meta: error ?? '' };
   }
   if (landing?.state === 'pr_open') return { status: 'active', meta: prMeta };
-  return { status: 'waiting', meta: '' };
+  return { status: 'waiting', meta: t`nothing sent yet` };
 }
 
-const RAW_STEP: Record<PipelineStepKey, (phase: EpicPhase, state: PhaseState) => RawStep> = {
-  deps: (_phase, state) => depsStep(state),
+const RAW_STEP: Record<PipelineStepKey, (phase: EpicPhase, state: PhaseState, now: number) => RawStep> = {
+  deps: (phase, state) => depsStep(phase, state),
   'tests-first': (phase, state) => testsFirstStep(phase, state),
-  implement: (phase, state) => implementStep(phase, state),
+  implement: implementStep,
   verify: (phase, state) => verifyStep(phase, state),
   review: (_phase, state) => reviewStep(state),
   land: (phase, state) => landStep(phase, state),
@@ -152,10 +168,10 @@ const RAW_STEP: Record<PipelineStepKey, (phase: EpicPhase, state: PhaseState) =>
 /** The phase header's pipeline strip: the six steps, in order, each with its
  *  status and a one-line `meta`. A skipped phase (blocker `skipped`) downgrades
  *  every not-done step to `skipped` — a step already `done` stays `done`. */
-export function phasePipeline(phase: EpicPhase, state: PhaseState): PipelineStep[] {
+export function phasePipeline(phase: EpicPhase, state: PhaseState, now: number = Date.now()): PipelineStep[] {
   const skipped = state.blocker.code === 'skipped';
   return KEYS.map((key) => {
-    const raw = RAW_STEP[key](phase, state);
+    const raw = RAW_STEP[key](phase, state, now);
     const status: PipelineStepStatus = skipped && raw.status !== 'done' ? 'skipped' : raw.status;
     return { key, label: stepLabel(key), status, meta: raw.meta, target: STEP_TARGET[key] };
   });

@@ -10,22 +10,20 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { type ReactNode, useMemo, useState } from 'react';
 import { togglePlanCheckbox } from '../../api';
 import type { DecisionHoldRef, Epic, EpicPhase, PlanRevision, ProviderTerms, Session } from '../../api/types';
+import { BTN, BTN_ANSWER, BTN_MAIN, BTN_STOP } from '../../components/place/buttons';
 import { BlockerBanner } from '../../components/place/DetailHeader';
-import { fmtAgo, fmtElapsed } from '../../lib/format';
+import { fmtAgo } from '../../lib/format';
 import { safeHref } from '../../lib/safeHref';
+import { compactSpan } from '../../lib/sessionsView';
 import { useSessionHref } from '../../lib/sessionHref';
 import { useProjectWorkspace } from '../../workspace/ProjectContext';
-import { forecastsOf } from './ForecastVsActual';
 import { isLandingInFlight } from './landingModel';
-import { STAGE_TONE } from './PhaseLedger';
 import {
   phaseCost,
   phaseNote,
   phaseRuns,
-  phaseStage,
   phaseStateLine,
   heldByDecision,
-  stageLabel,
 } from './phaseLedgerModel';
 import { AcceptVerifyButton, isUnresolvedOutcome, ReverifyButton } from './phaseChips';
 import type { AcceptVerifyControl } from './useAcceptVerify';
@@ -45,19 +43,6 @@ import type { PhaseDetailTab } from './plansTarget';
 import { focusPhaseAnswer } from './usePhaseDecisionAnswer';
 import { usePlanDoc } from './usePlanDoc';
 import { reverifyAction, type Reverify } from './useReverify';
-
-const HEADER_ACTION_BASE =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg border bg-surface px-4 font-mono text-[13px] leading-[normal] transition-colors disabled:opacity-50';
-
-/** The header's own action pill (mockup: `min-h-11 px-4 rounded-lg font-mono 13px`,
- *  stop in red) — sized apart from the shared `actionClass` so that primitive's
- *  other callers (AgentHub, the row-level Reverify/Accept chips) keep their
- *  compact size. */
-function headerActionClass(tone?: 'brand' | 'red'): string {
-  if (tone === undefined) return `${HEADER_ACTION_BASE} border-line-strong text-ink-2 hover:text-ink`;
-  const toneCls = tone === 'brand' ? 'border-brand bg-brand-bg text-brand' : 'border-red text-red';
-  return `${HEADER_ACTION_BASE} font-bold ${toneCls}`;
-}
 
 export function PhaseDetailPanel({
   epic,
@@ -218,23 +203,21 @@ export function PhaseDetailPanel({
   const done = checks !== null ? checks.filter((c) => c.done).length : phase.checkboxesDone;
   const total = checks !== null ? checks.length : phase.checkboxesTotal;
 
-  // The pipeline card's own right-hand note (D-16) — the same facts the Runs
-  // tab's chips and the ledger row already carry, surfaced where every tab can
-  // see them without switching to Runs.
   const cost = phaseCost(runs);
-  const forecast = forecastsOf(phase).at(-1);
-  const forecastBand =
-    forecast === undefined ? '' : [forecast.sizeBand, forecast.durationBand].filter((b) => b !== '').join(' · ');
-  const pipelineNote = [
-    t`spent ${cost === null ? '—' : fmtSpent(cost)}`,
-    plural(runs.length, { one: '# run', few: '# runs', many: '# runs', other: '# runs' }),
-    ...(forecastBand === '' ? [] : [t`forecast ${forecastBand}`]),
-  ].join(' · ');
-  const elapsed = phase.runStartedAt === null ? '' : fmtElapsed(phase.runStartedAt, now);
+  const elapsed = phase.runStartedAt === null ? '' : compactSpan(now - Date.parse(phase.runStartedAt));
   const note = phaseNote(phase, status, depsUnmet, elapsed, terms?.changeShort ?? null);
-  const stateLine = phaseStateLine(phase, status, depsUnmet, note);
+  const startedAt = phase.runStartedAt === null ? Number.NaN : Date.parse(phase.runStartedAt);
+  // A live run's line is how long and how much; the pipeline under it says which step.
+  const stateLine = running
+    ? {
+        ...phaseStateLine(phase, status, depsUnmet, note),
+        rest: [
+          ...(Number.isNaN(startedAt) ? [] : [compactSpan(now - startedAt)]),
+          ...(cost === null ? [] : [fmtSpent(cost)]),
+        ].join(' · '),
+      }
+    : phaseStateLine(phase, status, depsUnmet, note);
 
-  const stage = phaseStage(phase, status);
   const needsYou = phaseNeedsYou(phase);
   const held = heldByDecision(phase);
   // What holds the phase is answered right here: a decision or a landing step in
@@ -275,19 +258,24 @@ export function PhaseDetailPanel({
   const liveHref = phase.runSessionUuid !== null ? sessionHref(phase.runSessionUuid) : undefined;
   const actions = (
     <>
+      {editable && (
+        <button type="button" onClick={() => onTab('doc')} aria-pressed={tab === 'doc'} className={BTN}>
+          <Trans>Edit</Trans>
+        </button>
+      )}
       {needsYou ? (
         held ? (
-          <button type="button" onClick={goAnswer} className={headerActionClass('brand')}>
-            <Trans>answer it</Trans>
+          <button type="button" onClick={goAnswer} className={BTN_ANSWER}>
+            <Trans>Answer it</Trans>
           </button>
         ) : (
-          <button type="button" onClick={goAnswer} className={headerActionClass('brand')}>
-            <Trans>tick criteria</Trans>
+          <button type="button" onClick={goAnswer} className={BTN_ANSWER}>
+            <Trans>Tick criteria</Trans>
           </button>
         )
       ) : running ? (
-        <button type="button" disabled={runBusy !== null} onClick={onCancelRun} className={headerActionClass('red')}>
-          <Trans>stop phase</Trans>
+        <button type="button" disabled={runBusy !== null} onClick={onCancelRun} className={BTN_STOP}>
+          <Trans>Stop phase</Trans>
         </button>
       ) : status !== 'done' && primary !== null ? (
         <button
@@ -295,22 +283,17 @@ export function PhaseDetailPanel({
           disabled={primary.disabled}
           data-tip={'tip' in primary ? primary.tip : undefined}
           onClick={primary.onClick}
-          className={headerActionClass('brand')}
+          className={BTN_MAIN}
         >
-          {runBusy === phase.id ? '…' : isUnresolvedOutcome(phase.runOutcome) ? t`Retry run` : t`▶ run this phase now`}
+          {runBusy === phase.id ? '…' : isUnresolvedOutcome(phase.runOutcome) ? t`Retry run` : t`Run this phase`}
         </button>
       ) : null}
       <ReverifyButton action={again} size="panel" />
       <AcceptVerifyButton phase={phase} accept={acceptVerify} size="panel" />
       {status === 'done' && prUrl !== null && safeHref(prUrl) !== null && (
-        <a href={safeHref(prUrl) ?? undefined} target="_blank" rel="noreferrer" className={headerActionClass()}>
-          <Trans>open {change} ↗</Trans>
+        <a href={safeHref(prUrl) ?? undefined} target="_blank" rel="noreferrer" className={BTN}>
+          <Trans>Open {change} ↗</Trans>
         </a>
-      )}
-      {editable && (
-        <button type="button" onClick={() => onTab('doc')} aria-pressed={tab === 'doc'} className={headerActionClass()}>
-          <Trans>edit</Trans>
-        </button>
       )}
     </>
   );
@@ -324,7 +307,6 @@ export function PhaseDetailPanel({
       onPrev={prev !== undefined ? () => onStep(prev.seq) : undefined}
       onNext={next !== undefined ? () => onStep(next.seq) : undefined}
       onBack={onBack}
-      stage={{ label: stageLabel(stage), tone: STAGE_TONE[stage] }}
       hrefFor={tabHref}
       banner={
         blocker !== null ? (
@@ -343,7 +325,6 @@ export function PhaseDetailPanel({
           state={pipelineState}
           onTab={onTab}
           tabHref={tabHref === undefined ? undefined : (t) => tabHref(t)}
-          note={pipelineNote}
         />
       }
       tabCounts={tabCounts}

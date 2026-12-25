@@ -4,6 +4,7 @@
 // so it updates without a refresh), the dispatcher state chip (paused/active
 // from GET /api/dispatch), a per-project pause toggle, and the daemon version.
 
+import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DispatchStatus } from '../api/types';
@@ -27,6 +28,7 @@ export function StatusBar({
   terminalOpen = false,
   terminalCount = 0,
   onToggleTerminal,
+  inMenu = false,
 }: {
   counts: BoardCounts;
   projectId: number | null;
@@ -37,6 +39,8 @@ export function StatusBar({
   /** Toggles the bottom terminal dock; omitted (button hidden) until the
    * project path resolves. */
   onToggleTerminal?: (() => void) | undefined;
+  /** Inside the phone nav's More: the same facts, wrapping, with room for a thumb. */
+  inMenu?: boolean;
 }): JSX.Element {
   const { t } = useLingui();
   const { health } = useHealth();
@@ -95,35 +99,36 @@ export function StatusBar({
   };
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-4 border-t border-line bg-bg px-4 font-mono text-[10.5px] text-ink-dim desk:border-t-0 desk:bg-transparent desk:px-1.5 desk:text-ink-3">
+    <div className={`font-mono text-[11px] text-ink-dim ${
+        inMenu
+          ? 'mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-3 pt-3 pb-1 desk:hidden'
+          : 'hidden h-7 shrink-0 items-center gap-4 overflow-hidden px-1.5 whitespace-nowrap desk:flex'
+      }`}>
       <span className="flex items-center gap-1.5">
         <Dot className="bg-ink-faint" />
-        <Trans>Waiting {waiting}</Trans>
+        {plural(waiting, { one: '# waits for its turn', few: '# wait for their turn', many: '# wait for their turn', other: '# wait for their turn' })}
       </span>
       <span className="flex items-center gap-1.5">
         <Dot className={running > 0 ? 'animate-pulse-dot bg-green' : 'bg-ink-faint'} />
-        <Trans>Running {running}</Trans>
+        {plural(running, { one: '# is running', few: '# are running', many: '# are running', other: '# are running' })}
       </span>
       <span className="flex items-center gap-1.5">
         <Dot className={blocked > 0 ? 'bg-amber' : 'bg-ink-faint'} />
-        <Trans>Blocked {blocked}</Trans>
+        {plural(blocked, { one: '# needs you', few: '# need you', many: '# need you', other: '# need you' })}
       </span>
       <VcsAuthBanner projectId={projectId} placement="status" />
 
-      <span className="ml-auto flex items-center gap-3">
+      <span className={`flex items-center gap-4 ${inMenu ? '' : 'ml-auto'}`}>
         {onToggleTerminal !== undefined && (
           <button
             type="button"
             onClick={onToggleTerminal}
             aria-label={terminalAriaLabel}
             aria-pressed={terminalOpen}
-            className={`flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] transition-colors ${
-              terminalOpen
-                ? 'border-line-strong bg-base-sel text-ink'
-                : 'border-line text-ink-dim hover:border-line-strong hover:text-ink desk:text-ink-3'
+            className={`flex cursor-pointer items-center gap-1 rounded-md px-1 py-0.5 transition-colors hover:text-ink ${
+              terminalOpen ? 'text-ink' : ''
             }`}
           >
-            <span aria-hidden="true">❯_</span>
             <Trans>Terminal</Trans>
             {terminalCount > 0 && <span className="tabular-nums">{terminalCount}</span>}
             <span aria-hidden="true"><Chevron open={terminalOpen} /></span>
@@ -152,14 +157,14 @@ export function StatusBar({
                 disabled={busy}
                 onClick={togglePause}
                 aria-label={projectPaused ? t`resume this project` : t`pause this project`}
-                className="rounded-md border border-line px-2 py-0.5 text-[10px] text-ink-dim transition-colors hover:border-line-strong hover:text-ink disabled:opacity-50 desk:text-ink-3"
+                className="-ml-2 cursor-pointer rounded-md px-1 py-0.5 underline decoration-line-strong underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
               >
                 {projectPaused ? t`resume` : t`pause`}
               </button>
             )}
           </>
         )}
-        {health !== null && <VersionLabel health={health} className="text-ink-dim desk:text-ink-3" />}
+        {health !== null && <VersionLabel health={health} className="hidden wide:inline" />}
       </span>
     </div>
   );

@@ -9,7 +9,7 @@ import { ListGroup } from '../../components/place/ListGroup';
 import { ListPane } from '../../components/place/ListPane';
 import { ListRow } from '../../components/place/ListRow';
 import { StateGlyph } from '../../components/place/StateGlyph';
-import { compactSpan } from '../../lib/sessionsView';
+import { ageSpan } from '../../lib/sessionsView';
 import { stepKey } from '../../lib/useGlobalKeys';
 import { filterFeed, groupFeed, type FeedEvent } from './feedModel';
 
@@ -31,7 +31,7 @@ function FeedRows({
           glyph={<StateGlyph state={e.state} className="animate-none!" />}
           title={e.title}
           summary={e.summary}
-          age={compactSpan(now - Date.parse(e.at))}
+          age={ageSpan(now - Date.parse(e.at))}
           selected={e.key === selected}
           to={e.to}
         />
@@ -73,6 +73,7 @@ export function EventFeed({
   return (
     <ListPane
       title={t`Today`}
+      titleAs="h2"
       sub={t`what happened · newest first`}
       query={query}
       onQueryChange={setQuery}
@@ -80,7 +81,7 @@ export function EventFeed({
       keys={{ onNext: () => step(1), onPrev: () => step(-1), onPrimary: open }}
       empty={
         rows.length === 0 ? (
-          <p className="m-0 px-[14px] py-3 text-[12.5px] leading-[normal] text-ink-dim">{emptyText}</p>
+          <p className="m-0 px-[14px] py-3 text-[13px] leading-[normal] text-ink-dim">{emptyText}</p>
         ) : undefined
       }
     >
