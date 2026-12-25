@@ -1,5 +1,5 @@
-// Chat tab (handoff §5): the transcript in two columns, who · text. `you` is in the
-// accent, `claude` grey, and the turn's time sits on a tooltip. Assistant turns stay
+// Chat tab (handoff §5): the transcript in two columns, who · text, one above the
+// other on a phone, and the turn's time sits on a tooltip. Assistant turns stay
 // markdown; tool activity from consecutive assistant turns merges into a single
 // subtle one-liner ("Ran 2 agents, ran 4 commands, used a tool") placed before the
 // prose that follows it. Clicking the line expands the group inline, rendered with
@@ -48,7 +48,7 @@ export interface PendingSend {
 
 function ChatRow({
   who = '',
-  whoTone = 'text-ink-3',
+  whoTone = 'text-ink-dim',
   tip,
   children,
 }: {
@@ -59,9 +59,9 @@ function ChatRow({
   children: ReactNode;
 }): JSX.Element {
   return (
-    <div data-tip={tip} className="grid grid-cols-[54px_minmax(0,1fr)] gap-3">
-      <span className={`pt-0.5 font-mono text-[10.5px] leading-[normal] ${whoTone}`}>{who}</span>
-      <div className="min-w-0 text-[13px] leading-[1.6] text-ink-2">{children}</div>
+    <div data-tip={tip} className="grid gap-x-3 gap-y-1 sm:grid-cols-[56px_minmax(0,1fr)]">
+      <span className={`font-mono text-[11px] leading-5 ${who === '' ? 'max-sm:hidden' : ''} ${whoTone}`}>{who}</span>
+      <div className="min-w-0 text-[13px] leading-5 text-ink">{children}</div>
     </div>
   );
 }
@@ -163,9 +163,8 @@ function ToolGroup({ counts, events }: { counts: ToolCounts; events: readonly Ev
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         data-tip={open ? t`Collapse activity` : t`Expand activity`}
-        className={`flex items-center gap-1.5 rounded-md py-0.5 font-mono text-[11px] transition-colors hover:text-brand ${open ? 'text-ink-2' : 'text-ink-faint'}`}
+        className={`flex items-center gap-1.5 rounded-md text-[12px] leading-[18px] transition-colors hover:text-ink ${open ? 'text-ink-2' : 'text-ink-dim'}`}
       >
-        <span aria-hidden="true">⚙</span>
         <span>{summary}</span>
         <span
           aria-hidden="true"
@@ -210,7 +209,7 @@ function ClampedProse({ text }: { text: string }): JSX.Element {
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="mt-1 font-mono text-[11px] font-medium text-brand hover:text-ink"
+          className="mt-1 text-[12px] font-medium text-ink-2 hover:text-ink hover:underline"
         >
           {expanded ? t`show less` : t`show more`}
         </button>
@@ -308,7 +307,7 @@ function ColdRestartMark({ turn }: { turn: Turn }): JSX.Element {
 function UserTurn({ turn, text }: { turn: Turn; text: string | null }): JSX.Element {
   const { t } = useLingui();
   return (
-    <ChatRow who={t`you`} whoTone="text-brand" tip={fmtTime(turn.startedAt)}>
+    <ChatRow who={t`you`} tip={fmtTime(turn.startedAt)}>
       <div className="whitespace-pre-wrap">{text ?? <Trans>(empty prompt)</Trans>}</div>
     </ChatRow>
   );
@@ -352,27 +351,28 @@ function PendingTurn({
   const { t } = useLingui();
   const failed = entry.state === 'failed';
   return (
-    <ChatRow who={t`you`} whoTone={failed ? 'text-red' : 'text-brand'}>
-      <div className={`whitespace-pre-wrap ${failed ? '' : 'opacity-60'}`}>{entry.text}</div>
+    <ChatRow who={t`you`} whoTone={failed ? 'text-red' : 'text-ink-dim'}>
+      <div className="whitespace-pre-wrap">{entry.text}</div>
       {failed ? (
         <div className="flex flex-col items-start">
           {entry.reason !== undefined && entry.reason !== '' ? (
-            <p className="m-0 mt-1 font-mono text-[10px] leading-relaxed text-red">{entry.reason}</p>
+            <p className="m-0 text-[12px] leading-[17px] text-red">{entry.reason}</p>
           ) : null}
+          <p className="m-0 text-[12px] leading-[18px] text-red">
+            <Trans>Not sent.</Trans>{' '}
           <button
             type="button"
             onClick={() => onRetry?.(entry.key)}
-            className="mt-1 flex items-center gap-1.5 rounded-md font-mono text-[10px] text-red transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red"
+            className="cursor-pointer font-medium underline underline-offset-2 hover:no-underline"
           >
-            <span aria-hidden="true">⚠</span>
-            <Trans>failed — retry</Trans>
+            <Trans>Retry</Trans>
           </button>
+          </p>
         </div>
       ) : (
-        <span className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-ink-faint">
-          <span className="h-[6px] w-[6px] animate-blink-dot rounded-full bg-brand" aria-hidden="true" />
+        <div className="text-[12px] leading-[18px] text-ink-dim">
           <Trans>sending…</Trans>
-        </span>
+        </div>
       )}
     </ChatRow>
   );
@@ -387,7 +387,7 @@ export function Chat({
   detail: SessionDetail;
   pending?: readonly PendingSend[];
   onRetry?: (key: string) => void;
-  /** The gate card above the tabs is up, so it answers what the pill would. */
+  /** The gate card above the composer is up, so it answers what the pill would. */
   gated?: boolean;
 }): JSX.Element {
   const { t } = useLingui();
@@ -444,7 +444,7 @@ export function Chat({
       : null;
   const lastEvent = detail.events.length > 0 ? detail.events[detail.events.length - 1] : undefined;
   return (
-    <div className="mt-[14px] flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {items.map((item) =>
         item.kind === 'tools' ? (
           <ToolGroup key={item.key} counts={item.counts} events={item.events} />
@@ -461,7 +461,7 @@ export function Chat({
       {pending.map((entry) => (
         <PendingTurn key={entry.key} entry={entry} onRetry={onRetry} />
       ))}
-      <div className="pl-[66px] empty:hidden">
+      <div className="empty:hidden sm:pl-[68px]">
         <LiveActivity detail={detail} />
       </div>
       {detail.status === 'waiting_approval' && !gated && (

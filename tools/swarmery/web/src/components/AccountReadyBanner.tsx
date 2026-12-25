@@ -36,7 +36,7 @@ import { UsageConnect } from './usage/UsageConnect';
 import { TerminalPathNote } from './TerminalPathNote';
 
 const btn =
-  'rounded-[6px] border border-amber/40 px-2 py-0.5 font-mono text-[10px] whitespace-nowrap text-amber transition-colors hover:bg-amber/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber disabled:opacity-50';
+  'rounded-md border border-amber/40 px-2 py-0.5 font-mono text-[11px] whitespace-nowrap text-amber transition-colors hover:bg-amber/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber disabled:opacity-50';
 
 export function AccountReadyBanner(): JSX.Element | null {
   const { t } = useLingui();
@@ -109,7 +109,7 @@ export function AccountReadyBanner(): JSX.Element | null {
               setResolvedKey(null);
               void refresh(true);
             }}
-            className="ml-auto rounded-[6px] border border-line px-2 py-0.5 font-mono text-[10px] text-ink-dim transition-colors hover:bg-surface2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
+            className="ml-auto rounded-md border border-line px-2 py-0.5 font-mono text-[11px] text-ink-dim transition-colors hover:bg-surface2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
           >
             <Trans>dismiss</Trans>
           </button>
@@ -166,7 +166,7 @@ export function AccountReadyBanner(): JSX.Element | null {
         </button>
       </div>
       {checkError !== null && (
-        <p className="mt-1 font-mono text-[10px] break-words text-red">{checkError}</p>
+        <p className="mt-1 font-mono text-[11px] break-words text-red">{checkError}</p>
       )}
       {/* The fix, inline: the Usage card's own connect flow (OAuth → credential
           handoff → probe, with the pty-login terminal as its third step). Its

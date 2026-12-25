@@ -12,7 +12,7 @@
 // each PermissionRequest (resolvedAt − requestedAt; live age for pendings);
 // auto-approved rows are the ones the daemon resolved via 'rule'. No backend
 // change. On days with no approval signal the wait sections degrade to a
-// neutral "nothing waited on you" line.
+// neutral "no approvals waited" line.
 
 import { defineMessage, plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
@@ -41,6 +41,7 @@ import {
 } from '../api';
 import { questionsOf, requestSummary, suggestRulePattern } from '../lib/approvals';
 import { projectColor } from '../lib/colors';
+import { useOperatorSessions } from '../lib/daemonSessions';
 import {
   addDays,
   fmtAgo,
@@ -120,15 +121,31 @@ interface ToolWait {
   covered: boolean;
 }
 
-function WaitHero({ waitedMs, tools }: { waitedMs: number; tools: ToolWait[] }): JSX.Element {
+function WaitHero({
+  waitedMs,
+  tools,
+  errors,
+}: {
+  waitedMs: number;
+  tools: ToolWait[];
+  /** Today's errors in the scope; null until the stats arrive, or when they never do. */
+  errors: number | null;
+}): JSX.Element {
   if (waitedMs < 1000 || tools.length === 0) {
     return (
-      <h1 className="mt-3.5 max-w-[22ch] text-balance font-display text-[28px] leading-[1.16] font-medium tracking-[-0.015em] desk:text-[38px]">
-        <Trans>Nothing waited on you today.</Trans>{' '}
-        <span className="text-ink-dim">
-          <Trans>Agents ran clean.</Trans>
-        </span>
-      </h1>
+      <h2 className="mt-2 max-w-[60ch] text-balance font-display text-[18px] leading-[1.35] font-medium tracking-[-0.01em]">
+        <Trans>No approvals waited today.</Trans>
+        {errors !== null && (
+          <span className="text-ink-dim">
+            {' '}
+            {errors === 0 ? (
+              <Trans>Agents ran clean.</Trans>
+            ) : (
+              <Plural value={errors} one="# error today." few="# errors today." many="# errors today." other="# errors today." />
+            )}
+          </span>
+        )}
+      </h2>
     );
   }
   // Smallest set of tools whose cumulative wait covers the majority (≥60%) — the
@@ -144,7 +161,7 @@ function WaitHero({ waitedMs, tools }: { waitedMs: number; tools: ToolWait[] }):
   const topShare = Math.round((acc / waitedMs) * 100);
   const waited = fmtWait(waitedMs);
   return (
-    <h1 className="mt-3.5 max-w-[22ch] text-balance font-display text-[28px] leading-[1.16] font-medium tracking-[-0.015em] desk:text-[38px]">
+    <h2 className="mt-2 max-w-[60ch] text-balance font-display text-[18px] leading-[1.35] font-medium tracking-[-0.01em]">
       <Trans>
         Agents waited <em className="not-italic text-red">{waited}</em> on you today.
       </Trans>{' '}
@@ -157,7 +174,7 @@ function WaitHero({ waitedMs, tools }: { waitedMs: number; tools: ToolWait[] }):
           other={`# tools caused ${topShare}% of it.`}
         />
       </span>
-    </h1>
+    </h2>
   );
 }
 
@@ -176,7 +193,7 @@ function Ledger({ cells }: { cells: LedgerCell[] }): JSX.Element {
     <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-x-10 gap-y-[22px] border-t border-line pt-5">
       {cells.map((c) => (
         <div key={c.label} className="min-w-0">
-          <div className="font-mono text-[10px] tracking-[0.14em] text-ink-faint uppercase">
+          <div className="font-mono text-[11px] tracking-[0.14em] text-ink-faint uppercase">
             {c.label}
           </div>
           <div
@@ -186,7 +203,7 @@ function Ledger({ cells }: { cells: LedgerCell[] }): JSX.Element {
           >
             {c.value}
           </div>
-          <div className="mt-[5px] font-mono text-[10.5px] text-ink-dim">{c.sub}</div>
+          <div className="mt-[5px] font-mono text-[11px] text-ink-dim">{c.sub}</div>
         </div>
       ))}
     </div>
@@ -308,14 +325,14 @@ function DayTimeline({
   return (
     <>
       <div className="mt-9 flex flex-wrap items-center gap-3">
-        <h2 className="font-mono text-[11px] tracking-[0.16em] text-ink-dim uppercase">
+        <h3 className="font-mono text-[11px] tracking-[0.16em] text-ink-dim uppercase">
           <Trans>The day</Trans>
-        </h2>
-        <span className="font-mono text-[10px] text-ink-faint">
+        </h3>
+        <span className="font-mono text-[11px] text-ink-faint">
           {fmtTime(new Date(startMs).toISOString())} → {fmtTime(new Date(endMs).toISOString())}
         </span>
         <span className="h-px flex-1 bg-line" aria-hidden="true" />
-        <span className="flex flex-wrap gap-[11px] font-mono text-[10px] text-ink-faint">
+        <span className="flex flex-wrap gap-[11px] font-mono text-[11px] text-ink-faint">
           {legend.map((g) => (
             <span key={g.tone} className="inline-flex items-center gap-[5px]">
               <span
@@ -345,9 +362,9 @@ function DayTimeline({
                     style={{ background: ln.color }}
                     aria-hidden="true"
                   />
-                  <span className="min-w-0 truncate font-mono text-[10.5px] text-ink-2">{ln.name}</span>
+                  <span className="min-w-0 truncate font-mono text-[11px] text-ink-2">{ln.name}</span>
                 </div>
-                <div className="mt-0.5 truncate font-mono text-[9.5px] text-ink-faint">{ln.task}</div>
+                <div className="mt-0.5 truncate font-mono text-[11px] text-ink-faint">{ln.task}</div>
               </div>
               <div className="min-w-0">
                 <button
@@ -369,7 +386,7 @@ function DayTimeline({
                   ))}
                 </button>
                 <div
-                  className={`mt-1 font-mono text-[9.5px] ${ln.waitedMs > 0 ? 'text-amber' : 'text-ink-faint'}`}
+                  className={`mt-1 font-mono text-[11px] ${ln.waitedMs > 0 ? 'text-amber' : 'text-ink-faint'}`}
                 >
                   {ln.waitedMs > 0
                     ? plural(laneApprovals, {
@@ -386,7 +403,7 @@ function DayTimeline({
         })}
         <div className="mt-[7px] grid grid-cols-[132px_minmax(0,1fr)] gap-3.5">
           <span />
-          <div className="flex justify-between font-mono text-[9.5px] text-ink-faint">
+          <div className="flex justify-between font-mono text-[11px] text-ink-faint">
             {ticks.map((tick, i) => (
               <span key={i} className="whitespace-nowrap">
                 {tick}
@@ -415,11 +432,11 @@ function Interrupts({
   return (
     <>
       <div className="mt-[38px] flex items-center gap-3">
-        <h2 className="font-mono text-[11px] tracking-[0.16em] text-ink-dim uppercase">
+        <h3 className="font-mono text-[11px] tracking-[0.16em] text-ink-dim uppercase">
           <Trans>Where your time went</Trans>
-        </h2>
+        </h3>
         <span className="h-px flex-1 bg-line" aria-hidden="true" />
-        <Link to="/approvals" className="font-mono text-[10.5px] text-ink-faint hover:text-brand">
+        <Link to="/approvals" className="font-mono text-[11px] text-ink-faint hover:text-brand">
           <Trans>all approvals →</Trans>
         </Link>
       </div>
@@ -453,7 +470,7 @@ function Interrupts({
               </span>
               <span className="w-[108px] shrink-0 text-right">
                 {covered ? (
-                  <span className="font-mono text-[10px] text-green">
+                  <span className="font-mono text-[11px] text-green">
                     <Trans>✓ auto-approved</Trans>
                   </span>
                 ) : (
@@ -464,7 +481,7 @@ function Interrupts({
                       setPending((p) => new Set(p).add(tool.key));
                       onStopAsking(tool.key);
                     }}
-                    className="rounded-[7px] border border-line-strong px-2.5 py-[3px] font-mono text-[10px] text-ink-dim transition-colors hover:border-green/50 hover:text-green focus-visible:outline-2 focus-visible:outline-brand"
+                    className="rounded-md border border-line-strong px-2.5 py-[3px] font-mono text-[11px] text-ink-dim transition-colors hover:border-green/50 hover:text-green focus-visible:outline-2 focus-visible:outline-brand"
                   >
                     <Trans>stop asking</Trans>
                   </button>
@@ -474,7 +491,7 @@ function Interrupts({
           );
         })}
       </div>
-      <p className="mt-3 max-w-[70ch] font-mono text-[10.5px] leading-[1.6] text-ink-faint">
+      <p className="mt-3 max-w-[70ch] font-mono text-[11px] leading-[1.6] text-ink-faint">
         <Trans>
           Every rule you add here removes a stop from tomorrow. Rules stay per-tool and per-project —
           narrow or revoke them in Approvals.
@@ -609,7 +626,7 @@ function SpineRow({
     <div className="relative grid grid-cols-[56px_1fr] desk:grid-cols-[70px_1fr]">
       <div className="pt-3 pr-3 text-right desk:pr-5">
         <div className="font-mono text-[11px] text-ink-dim">{time}</div>
-        <div className="font-mono text-[9.5px] text-ink-faint">{rel}</div>
+        <div className="font-mono text-[11px] text-ink-faint">{rel}</div>
       </div>
       <div className="relative border-b border-line-soft pt-3 pb-3.5 pl-5 desk:pl-[26px]">
         <NodeDot kind={kind} />
@@ -623,20 +640,20 @@ function SpineRow({
             <ProjectName
               name={session.projectName}
               slug={session.projectSlug}
-              className="font-mono text-[10.5px]"
+              className="font-mono text-[11px]"
             />
             <span
-              className={`rounded-full border px-[9px] py-px font-mono text-[10px] whitespace-nowrap ${chipTone}`}
+              className={`rounded-full border px-[9px] py-px font-mono text-[11px] whitespace-nowrap ${chipTone}`}
             >
               {i18n._(SPINE_STATUS[statusLabel(session, nowMs)])}
             </span>
             {startedLabel !== null && (
-              <span className="rounded-full border border-line-strong px-[9px] py-px font-mono text-[10px] whitespace-nowrap text-ink-faint">
+              <span className="rounded-full border border-line-strong px-[9px] py-px font-mono text-[11px] whitespace-nowrap text-ink-faint">
                 {startedLabel}
               </span>
             )}
             {costTokens !== '' && (
-              <span className="ml-auto font-mono text-[10.5px] whitespace-nowrap text-ink-faint">
+              <span className="ml-auto font-mono text-[11px] whitespace-nowrap text-ink-faint">
                 {costTokens}
               </span>
             )}
@@ -682,17 +699,17 @@ function SpineRow({
             )}
             {trace?.map((row, i) => (
               <div key={i} className="flex items-baseline gap-2.5">
-                <span className="min-w-[38px] font-mono text-[10px] text-ink-faint">{row.time}</span>
+                <span className="min-w-[38px] font-mono text-[11px] text-ink-faint">{row.time}</span>
                 <span className={`min-w-[64px] font-mono text-[11px] font-medium ${row.tone}`}>
                   {row.tool}
                 </span>
-                <span className="min-w-0 text-[12.5px] leading-[1.45] text-ink-3">{row.detail}</span>
+                <span className="min-w-0 text-[13px] leading-[1.45] text-ink-3">{row.detail}</span>
               </div>
             ))}
             <button
               type="button"
               onClick={() => void navigate(`/sessions/${String(session.id)}`)}
-              className="w-fit font-mono text-[10.5px] text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand"
+              className="w-fit font-mono text-[11px] text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand"
             >
               <Trans>open session →</Trans>
             </button>
@@ -735,11 +752,11 @@ function Spine({
   return (
     <>
       <div className="mt-[34px] mb-2.5 flex items-center gap-3">
-        <h2 className="font-mono text-[11px] tracking-[0.16em] text-ink-dim uppercase">
+        <h3 className="font-mono text-[11px] tracking-[0.16em] text-ink-dim uppercase">
           <Trans>The spine · today</Trans>
-        </h2>
+        </h3>
         <span className="h-px flex-1 bg-line" aria-hidden="true" />
-        <Link to="/sessions" className="font-mono text-[10.5px] text-ink-faint hover:text-brand">
+        <Link to="/sessions" className="font-mono text-[11px] text-ink-faint hover:text-brand">
           <Trans>all sessions →</Trans>
         </Link>
       </div>
@@ -809,11 +826,11 @@ function BlockedCard({ request, nowMs }: { request: PermissionRequest; nowMs: nu
     <div className="mt-3.5 rounded-xl border border-amber/28 bg-amber/5 px-3.5 py-3">
       <div className="flex items-center gap-2">
         <span className="font-mono text-[12px] font-bold text-ink">{request.toolName}</span>
-        <span className="ml-auto font-mono text-[10px] text-amber">
+        <span className="ml-auto font-mono text-[11px] text-amber">
           <Trans>idle {age}</Trans>
         </span>
       </div>
-      <div className="mt-1.5 line-clamp-2 text-[12.5px] leading-[1.45] break-words text-ink-3 [text-wrap:pretty]">
+      <div className="mt-1.5 line-clamp-2 text-[13px] leading-[1.45] break-words text-ink-3 [text-wrap:pretty]">
         {context}
       </div>
       <div className="mt-2 flex items-center gap-[7px]">
@@ -822,7 +839,7 @@ function BlockedCard({ request, nowMs }: { request: PermissionRequest; nowMs: nu
           style={{ background: projectColor(String(request.sessionId)) }}
           aria-hidden="true"
         />
-        <span className="truncate font-mono text-[10px] text-ink-faint">
+        <span className="truncate font-mono text-[11px] text-ink-faint">
           <Trans>session #{sessionId}</Trans>
         </span>
       </div>
@@ -864,11 +881,11 @@ function BlockedRail({ pending, nowMs }: { pending: PermissionRequest[]; nowMs: 
           className="h-[7px] w-[7px] shrink-0 animate-blink-dot rounded-full bg-amber"
           aria-hidden="true"
         />
-        <h2 className="font-mono text-[11px] tracking-[0.14em] text-amber uppercase">
+        <h3 className="font-mono text-[11px] tracking-[0.14em] text-amber uppercase">
           <Trans>Blocked on you · {count}</Trans>
-        </h2>
+        </h3>
       </div>
-      <div className="mt-[7px] font-mono text-[10.5px] text-ink-faint">
+      <div className="mt-[7px] font-mono text-[11px] text-ink-faint">
         <Plural
           value={count}
           one="one agent is idle until you answer"
@@ -939,17 +956,17 @@ function ErrorDrilldown({
       onClick={onClose}
     >
       <div
-        className="mt-[8vh] max-h-[76vh] w-full max-w-[560px] overflow-y-auto rounded-[14px] border border-line-strong bg-surface p-5"
+        className="mt-[8vh] max-h-[76vh] w-full max-w-[560px] overflow-y-auto rounded-xl border border-line-strong bg-surface p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">
-          <h2 className="min-w-0 flex-1 truncate font-mono text-[11px] tracking-[0.14em] text-red uppercase">
+          <h3 className="min-w-0 flex-1 truncate font-mono text-[11px] tracking-[0.14em] text-red uppercase">
             <Trans>Errors · {scopeName} · {day}</Trans>
-          </h2>
+          </h3>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-line px-2 py-1 font-mono text-[10.5px] text-ink-dim hover:text-ink"
+            className="rounded-md border border-line px-2 py-1 font-mono text-[11px] text-ink-dim hover:text-ink"
           >
             <Trans>close</Trans>
           </button>
@@ -971,7 +988,7 @@ function ErrorDrilldown({
           </div>
         )}
         {approx && (
-          <div className="mt-3 font-mono text-[10.5px] text-ink-faint">
+          <div className="mt-3 font-mono text-[11px] text-ink-faint">
             <Trans>approximate — sampled</Trans>
           </div>
         )}
@@ -985,7 +1002,7 @@ function ErrorDrilldown({
                 className="block w-full text-left"
                 aria-expanded={open === g.key}
               >
-                <div className="flex items-baseline gap-2 font-mono text-[11.5px]">
+                <div className="flex items-baseline gap-2 font-mono text-[12px]">
                   <span className="shrink-0 text-red">{g.count}×</span>
                   <span className="min-w-0 flex-1 truncate text-ink-3" data-tip={g.example}>
                     {g.example}
@@ -1028,9 +1045,9 @@ function TriageRail({
     <div className="mt-[30px]">
       <div className="flex items-center gap-2">
         <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-red" aria-hidden="true" />
-        <h2 className="font-mono text-[11px] tracking-[0.14em] text-red uppercase">
+        <h3 className="font-mono text-[11px] tracking-[0.14em] text-red uppercase">
           <Trans>Needs triage</Trans>
-        </h2>
+        </h3>
       </div>
       <div className="mt-3.5 rounded-xl border border-line bg-surface px-[15px] py-[13px]">
         <button
@@ -1097,7 +1114,8 @@ export function Overview(): JSX.Element {
   const { scope, scopeProject } = useScope();
   const query = usePageSearch();
   const nowMs = useNowMs();
-  const [sessions, setSessions] = useState<Session[] | null>(null);
+  const [allSessions, setSessions] = useState<Session[] | null>(null);
+  const sessions = useOperatorSessions(allSessions, scope !== null);
   const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<StatsOverview | null>(null);
   const [statsError, setStatsError] = useState(false);
@@ -1306,11 +1324,11 @@ export function Overview(): JSX.Element {
       <div className="min-w-0 px-4 pt-6 pb-10 desk:px-10 desk:pt-[34px] desk:pb-[60px]">
         <EyebrowClock />
         {approvals !== null ? (
-          <WaitHero waitedMs={waitedTotal} tools={toolWaits} />
+          <WaitHero waitedMs={waitedTotal} tools={toolWaits} errors={stats?.errors ?? null} />
         ) : (
-          <h1 className="mt-3.5 max-w-[22ch] font-display text-[28px] leading-[1.16] font-medium tracking-[-0.015em] text-ink-dim desk:text-[38px]">
+          <h2 className="mt-2 max-w-[60ch] text-balance font-display text-[18px] leading-[1.35] font-medium tracking-[-0.01em] text-ink-dim">
             <Trans>Reading today's activity…</Trans>
-          </h1>
+          </h2>
         )}
 
         <Ledger cells={ledger} />

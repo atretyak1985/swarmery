@@ -22,7 +22,7 @@ export function LanguageToggle(): JSX.Element {
       onClick={() => {
         void setLocale(next);
       }}
-      className="flex h-[26px] shrink-0 items-center justify-center rounded-lg border border-line bg-field px-1.5 font-mono text-[10.5px] leading-none text-ink-dim transition-colors hover:border-line-strong hover:text-ink"
+      className="flex h-[26px] shrink-0 items-center justify-center rounded-lg border border-line bg-field px-1.5 font-mono text-[11px] leading-none text-ink-dim transition-colors hover:border-line-strong hover:text-ink"
     >
       {CODES[next]}
     </button>

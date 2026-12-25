@@ -41,6 +41,7 @@ import type {
   ProviderTerms,
 } from '../../api/types';
 import { DecisionCard } from '../../components/place/DecisionCard';
+import { Chevron } from '../../components/Chevron';
 import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
 import { CreateFollowUpPanel } from './CreateFollowUpPanel';
@@ -60,9 +61,13 @@ const BTN =
   'cursor-pointer rounded border border-brand/60 px-2.5 py-1 font-mono text-[11px] text-brand hover:bg-brand/10 disabled:cursor-default disabled:opacity-50';
 const BTN_QUIET =
   'rounded border border-line px-2.5 py-1 font-mono text-[11px] text-ink-dim hover:border-brand/60 hover:text-ink disabled:cursor-default disabled:opacity-50';
-/** The ledger's pill (PhaseLedger's PILL, in the brand tone). */
-export const PILL =
-  'inline-flex items-center rounded-md border border-brand/60 px-2 py-[3px] font-mono text-[11px] leading-[normal] whitespace-nowrap text-brand transition-colors hover:bg-brand-bg disabled:cursor-not-allowed disabled:opacity-50';
+/** The ledger's action, words and not a box (PhaseLedger's ACTION). */
+const LINE =
+  'inline-flex min-h-6 cursor-pointer items-center gap-1 bg-transparent p-0 text-[13px] leading-[normal] font-medium whitespace-nowrap underline-offset-2 transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-50';
+/** What the operator may do next. */
+export const PILL = `${LINE} text-ink`;
+/** What waits on the operator: a decision, a check, an access. */
+const LINE_ANSWER = `${LINE} text-amber`;
 const WAIT_NOTE = 'font-mono text-[11px] text-ink-dim';
 
 function errMessage(e: unknown): string {
@@ -272,9 +277,9 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
         e.stopPropagation();
         props.onToggle?.();
       }}
-      className={PILL}
+      className={blocker.code === 'skipped' ? PILL : LINE_ANSWER}
     >
-      {text} {props.open === true ? '▴' : '▾'}
+      {text} <Chevron open={props.open === true} className="" />
     </button>
   );
 
@@ -309,7 +314,7 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
             data-tip={t`the agent is working — open its live run`}
             className={PILL}
           >
-            {t`working ↗`}
+            {t`Watch live`} →
           </Link>
         );
       }
@@ -325,12 +330,14 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
         const first = deps[0];
         const text = first === undefined ? t`waits on other phases` : t`waits on #${String(first.seq)}`;
         const to = first !== undefined && first.seq > 0 && phaseHref !== null ? phaseHref(first.seq) : null;
+        // The ledger's note already says which phase it waits for.
+        if (compact) return null;
         return to === null ? (
           <span data-primary="wait" className={WAIT_NOTE}>
             {text}
           </span>
         ) : (
-          <Link data-primary="wait" to={to} onClick={(e) => e.stopPropagation()} className={compact ? PILL : `${WAIT_NOTE} text-brand hover:underline`}>
+          <Link data-primary="wait" to={to} onClick={(e) => e.stopPropagation()} className={`${WAIT_NOTE} text-ink hover:underline`}>
             {text} →
           </Link>
         );

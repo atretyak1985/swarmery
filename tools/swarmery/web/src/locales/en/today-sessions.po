@@ -57,13 +57,18 @@ msgstr "(untitled session)"
 
 #. placeholder {0}: i.phaseDecisions
 #: src/pages/today/loopModel.ts
-msgid "{0, plural, one {{decisions} phase waits on a decision.} few {{decisions} phases wait on a decision.} many {{decisions} phases wait on a decision.} other {{decisions} phases wait on a decision.}}"
-msgstr "{0, plural, one {{decisions} phase waits on a decision.} few {{decisions} phases wait on a decision.} many {{decisions} phases wait on a decision.} other {{decisions} phases wait on a decision.}}"
+msgid "{0, plural, one {{decisions} phase waits on a decision} few {{decisions} phases wait on a decision} many {{decisions} phases wait on a decision} other {{decisions} phases wait on a decision}}"
+msgstr "{0, plural, one {{decisions} phase waits on a decision} few {{decisions} phases wait on a decision} many {{decisions} phases wait on a decision} other {{decisions} phases wait on a decision}}"
+
+#. placeholder {0}: facts.errors
+#: src/pages/detail/SessionPane.tsx
+msgid "{0, plural, one {# error} few {# errors} many {# errors} other {# errors}}"
+msgstr "{0, plural, one {# error} few {# errors} many {# errors} other {# errors}}"
 
 #. placeholder {0}: i.farOffPlan
 #: src/pages/today/loopModel.ts
-msgid "{0, plural, one {# landed far from the plan.} few {# landed far from the plan.} many {# landed far from the plan.} other {# landed far from the plan.}}"
-msgstr "{0, plural, one {# landed far from the plan.} few {# landed far from the plan.} many {# landed far from the plan.} other {# landed far from the plan.}}"
+msgid "{0, plural, one {# landed far from the plan} few {# landed far from the plan} many {# landed far from the plan} other {# landed far from the plan}}"
+msgstr "{0, plural, one {# landed far from the plan} few {# landed far from the plan} many {# landed far from the plan} other {# landed far from the plan}}"
 
 #. placeholder {0}: data.malformed
 #: src/pages/detail/ContextHogsCard.tsx
@@ -75,6 +80,11 @@ msgstr "{0, plural, one {# malformed line skipped} few {# malformed lines skippe
 msgid "{0, plural, one {# project · {onboardedCount} onboarded} few {# projects · {onboardedCount} onboarded} many {# projects · {onboardedCount} onboarded} other {# projects · {onboardedCount} onboarded}}"
 msgstr "{0, plural, one {# project · {onboardedCount} onboarded} few {# projects · {onboardedCount} onboarded} many {# projects · {onboardedCount} onboarded} other {# projects · {onboardedCount} onboarded}}"
 
+#. placeholder {0}: detail.recovered
+#: src/pages/detail/SessionPane.tsx
+msgid "{0, plural, one {# recovered} few {# recovered} many {# recovered} other {# recovered}}"
+msgstr "{0, plural, one {# recovered} few {# recovered} many {# recovered} other {# recovered}}"
+
 #. placeholder {0}: loaded.length
 #: src/pages/Sessions.tsx
 msgid "{0, plural, one {# session} few {# sessions} many {# sessions} other {# sessions}}"
@@ -82,8 +92,8 @@ msgstr "{0, plural, one {# session} few {# sessions} many {# sessions} other {# 
 
 #. placeholder {0}: needs.count
 #: src/pages/today/Today.tsx
-msgid "{0, plural, one {# thing waits on you · {liveCount} running} few {# things wait on you · {liveCount} running} many {# things wait on you · {liveCount} running} other {# things wait on you · {liveCount} running}}"
-msgstr "{0, plural, one {# thing waits on you · {liveCount} running} few {# things wait on you · {liveCount} running} many {# things wait on you · {liveCount} running} other {# things wait on you · {liveCount} running}}"
+msgid "{0, plural, one {# thing waits on you} few {# things wait on you} many {# things wait on you} other {# things wait on you}}"
+msgstr "{0, plural, one {# thing waits on you} few {# things wait on you} many {# things wait on you} other {# things wait on you}}"
 
 #. placeholder {0}: entries.length
 #: src/pages/needsYouListModel.ts
@@ -121,8 +131,8 @@ msgid "{agents, plural, one {ran {count} agent} few {ran {count} agents} many {r
 msgstr "{agents, plural, one {ran {count} agent} few {ran {count} agents} many {ran {count} agents} other {ran {count} agents}}"
 
 #: src/pages/today/loopModel.ts
-msgid "{askingSessions, plural, one {{count} session asks for you.} few {{count} sessions ask for you.} many {{count} sessions ask for you.} other {{count} sessions ask for you.}}"
-msgstr "{askingSessions, plural, one {{count} session asks for you.} few {{count} sessions ask for you.} many {{count} sessions ask for you.} other {{count} sessions ask for you.}}"
+msgid "{askingSessions, plural, one {{count} session calls you} few {{count} sessions call you} many {{count} sessions call you} other {{count} sessions call you}}"
+msgstr "{askingSessions, plural, one {{count} session calls you} few {{count} sessions call you} many {{count} sessions call you} other {{count} sessions call you}}"
 
 #: src/pages/NeedsYou.tsx
 msgid "{auto, plural, one {The # automatic criterion passed} other {All # automatic criteria passed}}"
@@ -152,6 +162,10 @@ msgstr "{blockedCount} blocking work"
 msgid "{blockedCount} blocking work · {laterCount} can wait"
 msgstr "{blockedCount} blocking work · {laterCount} can wait"
 
+#: src/pages/detail/SessionPane.tsx
+msgid "{coldRestarts, plural, one {# cold restart} few {# cold restarts} many {# cold restarts} other {# cold restarts}}"
+msgstr "{coldRestarts, plural, one {# cold restart} few {# cold restarts} many {# cold restarts} other {# cold restarts}}"
+
 #: src/pages/detail/Chat.tsx
 msgid "{commands, plural, one {ran {count} command} few {ran {count} commands} many {ran {count} commands} other {ran {count} commands}}"
 msgstr "{commands, plural, one {ran {count} command} few {ran {count} commands} many {ran {count} commands} other {ran {count} commands}}"
@@ -168,10 +182,6 @@ msgstr "{count, plural, one {# model} few {# models} many {# models} other {# mo
 msgid "{count, plural, one {one agent is idle until you answer} few {# agents are idle until you answer} many {# agents are idle until you answer} other {# agents are idle until you answer}}"
 msgstr "{count, plural, one {one agent is idle until you answer} few {# agents are idle until you answer} many {# agents are idle until you answer} other {# agents are idle until you answer}}"
 
-#: src/pages/Sessions.tsx
-msgid "{countLine} · {needCount} need you"
-msgstr "{countLine} · {needCount} need you"
-
 #: src/pages/NeedsYou.tsx
 msgid "{criteria}, {review}."
 msgstr "{criteria}, {review}."
@@ -179,6 +189,10 @@ msgstr "{criteria}, {review}."
 #: src/pages/detail/CallTree.tsx
 msgid "{errorCount} err"
 msgstr "{errorCount} err"
+
+#: src/pages/Overview.tsx
+msgid "{errors, plural, one {# error today.} few {# errors today.} many {# errors today.} other {# errors today.}}"
+msgstr "{errors, plural, one {# error today.} few {# errors today.} many {# errors today.} other {# errors today.}}"
 
 #: src/pages/detail/Timeline.tsx
 msgid "{events} events"
@@ -189,24 +203,24 @@ msgid "{files, plural, one {# file} few {# files} many {# files} other {# files}
 msgstr "{files, plural, one {# file} few {# files} many {# files} other {# files}}"
 
 #: src/pages/today/loopModel.ts
-msgid "{finished} finished today, {failed} failed."
-msgstr "{finished} finished today, {failed} failed."
+msgid "{finished} finished today"
+msgstr "{finished} finished today"
 
 #: src/pages/today/loopModel.ts
-msgid "{finished} finished today."
-msgstr "{finished} finished today."
+msgid "{finished} finished today, {failed} failed"
+msgstr "{finished} finished today, {failed} failed"
 
 #: src/pages/Overview.tsx
 msgid "{first} · +{extra} more"
 msgstr "{first} · +{extra} more"
 
 #: src/pages/today/loopModel.ts
-msgid "{forecasted, plural, one {{count} phase carries a forecast.} few {{count} phases carry a forecast.} many {{count} phases carry a forecast.} other {{count} phases carry a forecast.}}"
-msgstr "{forecasted, plural, one {{count} phase carries a forecast.} few {{count} phases carry a forecast.} many {{count} phases carry a forecast.} other {{count} phases carry a forecast.}}"
+msgid "{forecasted, plural, one {{count} phase has a forecast} few {{count} phases have a forecast} many {{count} phases have a forecast} other {{count} phases have a forecast}}"
+msgstr "{forecasted, plural, one {{count} phase has a forecast} few {{count} phases have a forecast} many {{count} phases have a forecast} other {{count} phases have a forecast}}"
 
 #: src/pages/today/loopModel.ts
-msgid "{gatheringProof, plural, one {{count} change still gathering proof.} few {{count} changes still gathering proof.} many {{count} changes still gathering proof.} other {{count} changes still gathering proof.}}"
-msgstr "{gatheringProof, plural, one {{count} change still gathering proof.} few {{count} changes still gathering proof.} many {{count} changes still gathering proof.} other {{count} changes still gathering proof.}}"
+msgid "{gatheringProof, plural, one {{count} still gathering proof} few {{count} still gathering proof} many {{count} still gathering proof} other {{count} still gathering proof}}"
+msgstr "{gatheringProof, plural, one {{count} still gathering proof} few {{count} still gathering proof} many {{count} still gathering proof} other {{count} still gathering proof}}"
 
 #: src/pages/Projects.tsx
 msgid "{hiddenByOnboarded, plural, one {# project hidden as not onboarded} few {# projects hidden as not onboarded} many {# projects hidden as not onboarded} other {# projects hidden as not onboarded}}"
@@ -228,53 +242,17 @@ msgstr "{label} — running"
 msgid "{laneApprovals, plural, one {waited {laneWaited} · # approval} few {waited {laneWaited} · # approvals} many {waited {laneWaited} · # approvals} other {waited {laneWaited} · # approvals}}"
 msgstr "{laneApprovals, plural, one {waited {laneWaited} · # approval} few {waited {laneWaited} · # approvals} many {waited {laneWaited} · # approvals} other {waited {laneWaited} · # approvals}}"
 
-#: src/pages/today/loopModel.ts
-msgid "{list}. Nothing changes until you say so."
-msgstr "{list}. Nothing changes until you say so."
+#: src/pages/today/Today.tsx
+msgid "{liveCount} running"
+msgstr "{liveCount} running"
 
 #: src/pages/today/loopModel.ts
 msgid "{n, plural, one {proposal} few {proposals} many {proposals} other {proposals}}"
 msgstr "{n, plural, one {proposal} few {proposals} many {proposals} other {proposals}}"
 
-#: src/pages/today/feedModel.ts
-msgid "{name} asked a question"
-msgstr "{name} asked a question"
-
-#: src/pages/today/feedModel.ts
-msgid "{name} asked for a destructive permission"
-msgstr "{name} asked for a destructive permission"
-
-#: src/pages/today/feedModel.ts
-msgid "{name} asked for a permission"
-msgstr "{name} asked for a permission"
-
-#: src/pages/today/feedModel.ts
-msgid "{name} failed"
-msgstr "{name} failed"
-
-#: src/pages/today/feedModel.ts
-msgid "{name} finished"
-msgstr "{name} finished"
-
-#: src/pages/today/feedModel.ts
-msgid "{name} is waiting for your reply"
-msgstr "{name} is waiting for your reply"
-
-#: src/pages/today/feedModel.ts
-msgid "{name} is waiting on you"
-msgstr "{name} is waiting on you"
-
-#: src/pages/today/feedModel.ts
-msgid "{name} session started"
-msgstr "{name} session started"
-
-#: src/pages/today/feedModel.ts
-msgid "{name} was stopped"
-msgstr "{name} was stopped"
-
-#: src/pages/today/feedModel.ts
-msgid "{name} went quiet"
-msgstr "{name} went quiet"
+#: src/pages/Sessions.tsx
+msgid "{needCount, plural, one {# needs you} few {# need you} many {# need you} other {# need you}}"
+msgstr "{needCount, plural, one {# needs you} few {# need you} many {# need you} other {# need you}}"
 
 #: src/pages/Approvals.tsx
 msgid "{pendingCount} pending · {resolvedTodayCount} resolved today"
@@ -297,8 +275,8 @@ msgid "{rate}% completion rate — some tasks may be stalled."
 msgstr "{rate}% completion rate — some tasks may be stalled."
 
 #: src/pages/today/loopModel.ts
-msgid "{retirements, plural, one {{count} lesson that may have stopped helping} few {{count} lessons that may have stopped helping} many {{count} lessons that may have stopped helping} other {{count} lessons that may have stopped helping}}"
-msgstr "{retirements, plural, one {{count} lesson that may have stopped helping} few {{count} lessons that may have stopped helping} many {{count} lessons that may have stopped helping} other {{count} lessons that may have stopped helping}}"
+msgid "{retirements, plural, one {{count} lesson in question} few {{count} lessons in question} many {{count} lessons in question} other {{count} lessons in question}}"
+msgstr "{retirements, plural, one {{count} lesson in question} few {{count} lessons in question} many {{count} lessons in question} other {{count} lessons in question}}"
 
 #: src/pages/detail/CallTree.tsx
 msgid "{runningCount} running"
@@ -325,8 +303,8 @@ msgid "{skills, plural, one {used {count} skill} few {used {count} skills} many 
 msgstr "{skills, plural, one {used {count} skill} few {used {count} skills} many {used {count} skills} other {used {count} skills}}"
 
 #: src/pages/today/loopModel.ts
-msgid "{stoppedPhases, plural, one {{count} phase stopped with nothing done.} few {{count} phases stopped with nothing done.} many {{count} phases stopped with nothing done.} other {{count} phases stopped with nothing done.}}"
-msgstr "{stoppedPhases, plural, one {{count} phase stopped with nothing done.} few {{count} phases stopped with nothing done.} many {{count} phases stopped with nothing done.} other {{count} phases stopped with nothing done.}}"
+msgid "{stoppedPhases, plural, one {{count} phase did nothing} few {{count} phases did nothing} many {{count} phases did nothing} other {{count} phases did nothing}}"
+msgstr "{stoppedPhases, plural, one {{count} phase did nothing} few {{count} phases did nothing} many {{count} phases did nothing} other {{count} phases did nothing}}"
 
 #: src/pages/Overview.tsx
 msgid "{stops, plural, one {# stop} few {# stops} many {# stops} other {# stops}}"
@@ -336,13 +314,9 @@ msgstr "{stops, plural, one {# stop} few {# stops} many {# stops} other {# stops
 msgid "{stopTotal, plural, one {across # stop} few {across # stops} many {across # stops} other {across # stops}}"
 msgstr "{stopTotal, plural, one {across # stop} few {across # stops} many {across # stops} other {across # stops}}"
 
-#: src/pages/detail/SessionGate.tsx
-msgid "{tool} · asks every time · no always-allow"
-msgstr "{tool} · asks every time · no always-allow"
-
-#: src/pages/detail/SessionGate.tsx
-msgid "{tool} · asks once per scope"
-msgstr "{tool} · asks once per scope"
+#: src/pages/detail/SessionPane.tsx
+msgid "{tokens} tokens"
+msgstr "{tokens} tokens"
 
 #: src/pages/detail/Timeline.tsx
 msgid "{tool} · awaiting approval"
@@ -377,8 +351,8 @@ msgid "{undeclared, plural, one {# decision the doc did not make was not declare
 msgstr "{undeclared, plural, one {# decision the doc did not make was not declared by the agent — see the Review tab before landing.} few {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} many {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.} other {# decisions the doc did not make were not declared by the agent — see the Review tab before landing.}}"
 
 #: src/pages/today/loopModel.ts
-msgid "{verifiedChanges, plural, one {{count} change proved it helped.} few {{count} changes proved they helped.} many {{count} changes proved they helped.} other {{count} changes proved they helped.}}"
-msgstr "{verifiedChanges, plural, one {{count} change proved it helped.} few {{count} changes proved they helped.} many {{count} changes proved they helped.} other {{count} changes proved they helped.}}"
+msgid "{verifiedChanges, plural, one {{count} change proved it helped} few {{count} changes proved they helped} many {{count} changes proved they helped} other {{count} changes proved they helped}}"
+msgstr "{verifiedChanges, plural, one {{count} change proved it helped} few {{count} changes proved they helped} many {{count} changes proved they helped} other {{count} changes proved they helped}}"
 
 #: src/pages/NeedsYou.tsx
 #: src/pages/Sessions.tsx
@@ -388,10 +362,6 @@ msgstr "← list"
 #: src/pages/ProjectDetail.tsx
 msgid "← projects"
 msgstr "← projects"
-
-#: src/pages/detail/SessionPane.tsx
-msgid "← sessions"
-msgstr "← sessions"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "→ changed to"
@@ -443,8 +413,8 @@ msgid "✓ delivered"
 msgstr "✓ delivered"
 
 #: src/pages/detail/SessionGate.tsx
-msgid "a denial stops the session · the transcript stays"
-msgstr "a denial stops the session · the transcript stays"
+msgid "a denial stops the session, the transcript stays"
+msgstr "a denial stops the session, the transcript stays"
 
 #: src/pages/Approvals.tsx
 msgid "a pause is a feature, not a failure"
@@ -457,10 +427,6 @@ msgstr "a reply is being generated — messages you send now are queued and go o
 #: src/pages/detail/SessionRail.tsx
 msgid "account"
 msgstr "account"
-
-#: src/pages/detail/SessionRail.tsx
-msgid "accounts →"
-msgstr "accounts →"
 
 #: src/pages/Approvals.tsx
 #: src/pages/NeedsYou.tsx
@@ -479,11 +445,20 @@ msgstr "advisor noticed"
 msgid "Advisor noticed: {title}"
 msgstr "Advisor noticed: {title}"
 
+#: src/pages/today/loopModel.ts
+msgid "After the first finished run"
+msgstr "After the first finished run"
+
+#: src/pages/today/loopModel.ts
+msgid "After the first plan is written"
+msgstr "After the first plan is written"
+
 #: src/pages/detail/CallTree.tsx
 msgid "agent"
 msgstr "agent"
 
 #: src/pages/detail/DetailRail.tsx
+#: src/pages/detail/SessionRail.tsx
 #: src/pages/detail/SummaryChips.tsx
 #: src/pages/ProjectDetail.tsx
 #: src/pages/ProjectOverview.tsx
@@ -515,12 +490,11 @@ msgid "all green — waits only on you"
 msgstr "all green — waits only on you"
 
 #: src/pages/today/loopModel.ts
-msgid "All landed close to the plan."
-msgstr "All landed close to the plan."
+msgid "All landed close to the plan"
+msgstr "All landed close to the plan"
 
 #: src/pages/Approvals.tsx
 #: src/pages/Overview.tsx
-#: src/pages/today/Today.tsx
 msgid "all projects"
 msgstr "all projects"
 
@@ -533,6 +507,9 @@ msgid "all sessions →"
 msgstr "all sessions →"
 
 #: src/pages/detail/SessionGate.tsx
+msgid "Allow"
+msgstr "Allow"
+
 #: src/pages/NeedsYou.tsx
 msgid "allow once"
 msgstr "allow once"
@@ -541,10 +518,13 @@ msgstr "allow once"
 msgid "already running"
 msgstr "already running"
 
-#: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 msgid "always allow in {project}"
 msgstr "always allow in {project}"
+
+#: src/pages/detail/SessionGate.tsx
+msgid "Always allow in {project}…"
+msgstr "Always allow in {project}…"
 
 #: src/pages/Approvals.tsx
 msgid "always allow…"
@@ -580,6 +560,7 @@ msgstr "Answer on the planning page"
 msgid "answer required"
 msgstr "answer required"
 
+#: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 msgid "Answer: {pickedLabel}"
 msgstr "Answer: {pickedLabel}"
@@ -587,18 +568,6 @@ msgstr "Answer: {pickedLabel}"
 #: src/pages/sessions/CacheColdBadge.tsx
 msgid "API-key"
 msgstr "API-key"
-
-#: src/pages/today/loopModel.ts
-msgid "Appears after the first finished phase run."
-msgstr "Appears after the first finished phase run."
-
-#: src/pages/today/loopModel.ts
-msgid "Appears after the first plan is written — phases and what each one expects."
-msgstr "Appears after the first plan is written — phases and what each one expects."
-
-#: src/pages/today/loopModel.ts
-msgid "Appears after you accept a change and it has run long enough to prove itself."
-msgstr "Appears after you accept a change and it has run long enough to prove itself."
 
 #: src/pages/detail/SessionRail.tsx
 msgid "applies here"
@@ -648,9 +617,17 @@ msgstr "archived"
 msgid "Ask the daemon to write a handoff brief for this session"
 msgstr "Ask the daemon to write a handoff brief for this session"
 
-#: src/pages/detail/SessionGate.tsx
-msgid "asked at step {steps}"
-msgstr "asked at step {steps}"
+#: src/pages/today/feedModel.ts
+msgid "asked a question"
+msgstr "asked a question"
+
+#: src/pages/today/feedModel.ts
+msgid "asked for a destructive permission"
+msgstr "asked for a destructive permission"
+
+#: src/pages/today/feedModel.ts
+msgid "asked for a permission"
+msgstr "asked for a permission"
 
 #: src/pages/ProjectSettings.tsx
 msgid "auto-approve preset · account"
@@ -708,6 +685,10 @@ msgstr "Blocked on you · {count}"
 #: src/pages/NeedsYou.tsx
 msgid "Blocking work"
 msgstr "Blocking work"
+
+#: src/pages/detail/SessionRail.tsx
+msgid "branch"
+msgstr "branch"
 
 #: src/pages/NeedsYou.tsx
 msgid "Branch"
@@ -770,6 +751,14 @@ msgstr "claude"
 msgid "Claude is asking you {count, plural, one {# question} few {# questions} many {# questions} other {# questions}}"
 msgstr "Claude is asking you {count, plural, one {# question} few {# questions} many {# questions} other {# questions}}"
 
+#: src/pages/detail/SessionGate.tsx
+msgid "Claude wants to run a command:"
+msgstr "Claude wants to run a command:"
+
+#: src/pages/detail/SessionGate.tsx
+msgid "Claude wants to use {tool}:"
+msgstr "Claude wants to use {tool}:"
+
 #: src/pages/projects/FirstRequestCard.tsx
 msgid "CLAUDE.md"
 msgstr "CLAUDE.md"
@@ -795,6 +784,10 @@ msgstr "close"
 msgid "Close {name}"
 msgstr "Close {name}"
 
+#: src/pages/detail/SessionRail.tsx
+msgid "close context"
+msgstr "close context"
+
 #: src/pages/detail/LiveActivity.tsx
 msgid "Cogitating"
 msgstr "Cogitating"
@@ -802,10 +795,6 @@ msgstr "Cogitating"
 #: src/pages/detail/Chat.tsx
 msgid "cold restart · {at} · re-wrote {k}k tokens of context · {cost}"
 msgstr "cold restart · {at} · re-wrote {k}k tokens of context · {cost}"
-
-#: src/pages/detail/SessionPane.tsx
-msgid "cold restarts"
-msgstr "cold restarts"
 
 #: src/pages/detail/Chat.tsx
 msgid "Collapse activity"
@@ -858,8 +847,16 @@ msgstr "content in main"
 
 #: src/pages/detail/SessionPane.tsx
 #: src/pages/detail/SessionRail.tsx
-msgid "context"
-msgstr "context"
+msgid "Context"
+msgstr "Context"
+
+#: src/pages/detail/SessionPane.tsx
+msgid "context {pct}%"
+msgstr "context {pct}%"
+
+#: src/pages/detail/SessionPane.tsx
+msgid "context {size}"
+msgstr "context {size}"
 
 #: src/pages/detail/ContextHogsCard.tsx
 msgid "context hogs"
@@ -901,7 +898,6 @@ msgstr "copy resume command"
 msgid "Copy the command that starts a fresh session from this handoff"
 msgstr "Copy the command that starts a fresh session from this handoff"
 
-#: src/pages/detail/SessionPane.tsx
 #: src/pages/ProjectDetail.tsx
 msgid "cost"
 msgstr "cost"
@@ -952,10 +948,17 @@ msgid "denied"
 msgstr "denied"
 
 #: src/pages/Approvals.tsx
-#: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 msgid "deny"
 msgstr "deny"
+
+#: src/pages/detail/SessionGate.tsx
+msgid "Deny"
+msgstr "Deny"
+
+#: src/pages/detail/SessionGate.tsx
+msgid "Deny and send"
+msgstr "Deny and send"
 
 #: src/pages/Approvals.tsx
 msgid "deny reason"
@@ -1054,7 +1057,6 @@ msgid "error rate 7d"
 msgstr "error rate 7d"
 
 #: src/pages/detail/CallTree.tsx
-#: src/pages/detail/SessionPane.tsx
 msgid "errors"
 msgstr "errors"
 
@@ -1108,10 +1110,6 @@ msgstr "expires {expires}"
 msgid "expires in {clock}"
 msgstr "expires in {clock}"
 
-#: src/pages/detail/headerSentence.ts
-msgid "Expires in {clock}."
-msgstr "Expires in {clock}."
-
 #: src/pages/Approvals.tsx
 msgid "expiring…"
 msgstr "expiring…"
@@ -1126,12 +1124,9 @@ msgstr "extracting…"
 
 #: src/pages/detail/CallTree.tsx
 #: src/pages/sessions/SwarmPanel.tsx
+#: src/pages/today/feedModel.ts
 msgid "failed"
 msgstr "failed"
-
-#: src/pages/detail/Chat.tsx
-msgid "failed — retry"
-msgstr "failed — retry"
 
 #: src/pages/detail/ContextHogsCard.tsx
 msgid "failed to analyze transcript"
@@ -1178,10 +1173,6 @@ msgstr "files changed"
 msgid "filter"
 msgstr "filter"
 
-#: src/pages/Sessions.tsx
-msgid "filter · n:name s:state o:result"
-msgstr "filter · n:name s:state o:result"
-
 #: src/pages/today/EventFeed.tsx
 msgid "filter events"
 msgstr "filter events"
@@ -1189,6 +1180,14 @@ msgstr "filter events"
 #: src/pages/ProjectSettings.tsx
 msgid "filter settings"
 msgstr "filter settings"
+
+#: src/pages/today/feedModel.ts
+msgid "finished"
+msgstr "finished"
+
+#: src/pages/today/feedModel.ts
+msgid "finished in part"
+msgstr "finished in part"
 
 #: src/pages/ProjectDetail.tsx
 msgid "first request"
@@ -1210,18 +1209,6 @@ msgstr "focus action"
 #: src/pages/NeedsYou.tsx
 msgid "Focus terminal"
 msgstr "Focus terminal"
-
-#: src/pages/detail/headerSentence.ts
-msgid "for {waited}"
-msgstr "for {waited}"
-
-#: src/pages/detail/headerSentence.ts
-msgid "for {waited} · {tool}"
-msgstr "for {waited} · {tool}"
-
-#: src/pages/detail/headerSentence.ts
-msgid "for {waited} · {tool}: {command}"
-msgstr "for {waited} · {tool}: {command}"
 
 #: src/pages/ProjectOverview.tsx
 msgid "generate insights"
@@ -1255,10 +1242,6 @@ msgstr "Health · last 7 days vs previous"
 msgid "Health →"
 msgstr "Health →"
 
-#: src/pages/detail/SessionRail.tsx
-msgid "heavy"
-msgstr "heavy"
-
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "held by"
 msgstr "held by"
@@ -1283,6 +1266,10 @@ msgstr "hooks"
 #: src/pages/ProjectSettings.tsx
 msgid "How strictly the daemon checks this project's phases, and why phases came to you."
 msgstr "How strictly the daemon checks this project's phases, and why phases came to you."
+
+#: src/pages/today/Today.tsx
+msgid "How to read this page"
+msgstr "How to read this page"
 
 #: src/pages/Overview.tsx
 msgid "idle"
@@ -1374,9 +1361,9 @@ msgstr "lessons"
 msgid "lessons unavailable"
 msgstr "lessons unavailable"
 
-#: src/pages/detail/SessionRail.tsx
-msgid "linked"
-msgstr "linked"
+#: src/pages/detail/SessionPane.tsx
+msgid "limit {pct}% used"
+msgstr "limit {pct}% used"
 
 #: src/pages/today/loopModel.ts
 msgid "live"
@@ -1494,6 +1481,14 @@ msgstr "modified"
 msgid "more for this session"
 msgstr "more for this session"
 
+#: src/pages/Sessions.tsx
+msgid "n: s: o: narrow it to the name, the state or the result"
+msgstr "n: s: o: narrow it to the name, the state or the result"
+
+#: src/pages/Sessions.tsx
+msgid "name, state, result"
+msgstr "name, state, result"
+
 #: src/pages/ProjectOverview.tsx
 msgid "Needs attention"
 msgstr "Needs attention"
@@ -1527,9 +1522,18 @@ msgstr "needs you…"
 msgid "nested agents"
 msgstr "nested agents"
 
+#: src/pages/Sessions.tsx
+msgctxt "session"
+msgid "New"
+msgstr "New"
+
 #: src/pages/detail/SessionRail.tsx
 msgid "new files"
 msgstr "new files"
+
+#: src/pages/Overview.tsx
+msgid "No approvals waited today."
+msgstr "No approvals waited today."
 
 #: src/pages/code/FilePane.tsx
 msgid "No changes against HEAD."
@@ -1587,10 +1591,6 @@ msgstr "no final message (stop_reason={noFinalMessage})"
 msgid "no health data yet"
 msgstr "no health data yet"
 
-#: src/pages/detail/SessionPane.tsx
-msgid "no link mod on this session"
-msgstr "no link mod on this session"
-
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "No messages between this project's sessions yet."
 msgstr "No messages between this project's sessions yet."
@@ -1612,12 +1612,8 @@ msgid "no pending approvals — agents are running unattended. <0>permission_req
 msgstr "no pending approvals — agents are running unattended. <0>permission_requested</0> pushes new ones here live"
 
 #: src/pages/today/loopModel.ts
-msgid "No phase carries a forecast yet — add one so a run has something to be measured against."
-msgstr "No phase carries a forecast yet — add one so a run has something to be measured against."
-
-#: src/pages/detail/SessionRail.tsx
-msgid "no plan · ad-hoc session"
-msgstr "no plan · ad-hoc session"
+msgid "No phase has a forecast yet"
+msgstr "No phase has a forecast yet"
 
 #: src/pages/detail/SessionPane.tsx
 msgid "no process to stop"
@@ -1692,10 +1688,6 @@ msgstr "no week-over-week comparison"
 msgid "none"
 msgstr "none"
 
-#: src/pages/detail/SessionRail.tsx
-msgid "none matched this session"
-msgstr "none matched this session"
-
 #: src/pages/detail/LiveActivity.tsx
 msgid "Noodling"
 msgstr "Noodling"
@@ -1715,6 +1707,10 @@ msgstr "not sent: {msg}"
 #: src/pages/detail/CommandInput.tsx
 msgid "not sent: this terminal session takes no messages from here. Press \"Enable control\" to turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
 msgstr "not sent: this terminal session takes no messages from here. Press \"Enable control\" to turn on swarmery-link's \"control\" option (new sessions pick it up), or stop the process from the ⋯ menu above to take over."
+
+#: src/pages/detail/Chat.tsx
+msgid "Not sent."
+msgstr "Not sent."
 
 #: src/pages/Approvals.tsx
 msgid "note (optional)"
@@ -1768,29 +1764,25 @@ msgstr "Nothing needs you."
 msgid "nothing notable yet today"
 msgstr "nothing notable yet today"
 
-#: src/pages/today/loopModel.ts
-msgid "Nothing running right now. Sessions show up here the moment one starts."
-msgstr "Nothing running right now. Sessions show up here the moment one starts."
-
 #: src/pages/today/LiveNow.tsx
 msgid "Nothing running."
 msgstr "Nothing running."
 
 #: src/pages/today/loopModel.ts
-msgid "Nothing to review. Lessons and Advisor findings land here after runs are measured."
-msgstr "Nothing to review. Lessons and Advisor findings land here after runs are measured."
+msgid "Nothing runs right now"
+msgstr "Nothing runs right now"
 
-#: src/pages/detail/SessionRail.tsx
-msgid "nothing touched yet"
-msgstr "nothing touched yet"
+#: src/pages/today/loopModel.ts
+msgid "Nothing stopped, nothing waits"
+msgstr "Nothing stopped, nothing waits"
 
-#: src/pages/Overview.tsx
-msgid "Nothing waited on you today."
-msgstr "Nothing waited on you today."
+#: src/pages/today/loopModel.ts
+msgid "Nothing to review yet"
+msgstr "Nothing to review yet"
 
 #: src/pages/today/Today.tsx
-msgid "Nothing waits on you · {liveCount} running"
-msgstr "Nothing waits on you · {liveCount} running"
+msgid "Nothing waits on you"
+msgstr "Nothing waits on you"
 
 #: src/pages/today/WaitingOnYou.tsx
 msgid "Nothing waits on you."
@@ -1854,8 +1846,8 @@ msgid "open in System"
 msgstr "open in System"
 
 #: src/pages/detail/SessionPane.tsx
-msgid "open in terminal ↗"
-msgstr "open in terminal ↗"
+msgid "Open in terminal ↗"
+msgstr "Open in terminal ↗"
 
 #: src/pages/NeedsYou.tsx
 msgid "open phase"
@@ -1883,6 +1875,10 @@ msgstr "Open the handoff brief and its resume command"
 #: src/pages/NeedsYou.tsx
 msgid "open the session and answer →"
 msgstr "open the session and answer →"
+
+#: src/pages/detail/SessionPane.tsx
+msgid "Or write what to do instead"
+msgstr "Or write what to do instead"
 
 #: src/pages/projects/FirstRequestCard.tsx
 msgid "other parts"
@@ -1956,32 +1952,8 @@ msgid "phase {seq}"
 msgstr "phase {seq}"
 
 #: src/pages/today/feedModel.ts
-msgid "Phase {seq} of {plan} failed"
-msgstr "Phase {seq} of {plan} failed"
-
-#: src/pages/today/feedModel.ts
-msgid "Phase {seq} of {plan} finished"
-msgstr "Phase {seq} of {plan} finished"
-
-#: src/pages/today/feedModel.ts
-msgid "Phase {seq} of {plan} finished in part"
-msgstr "Phase {seq} of {plan} finished in part"
-
-#: src/pages/today/feedModel.ts
-msgid "Phase {seq} of {plan} started"
-msgstr "Phase {seq} of {plan} started"
-
-#: src/pages/today/feedModel.ts
-msgid "Phase {seq} of {plan} stopped with nothing done"
-msgstr "Phase {seq} of {plan} stopped with nothing done"
-
-#: src/pages/today/feedModel.ts
-msgid "Phase {seq} stalled"
-msgstr "Phase {seq} stalled"
-
-#: src/pages/today/feedModel.ts
-msgid "Phase {seq} waits on you"
-msgstr "Phase {seq} waits on you"
+msgid "Phase {seq} · {plan}"
+msgstr "Phase {seq} · {plan}"
 
 #: src/pages/NeedsYou.tsx
 msgid "Phase / card"
@@ -2019,7 +1991,7 @@ msgstr "pin to top"
 msgid "pinned"
 msgstr "pinned"
 
-#: src/pages/detail/SessionPane.tsx
+#: src/pages/detail/SessionRail.tsx
 msgid "plan"
 msgstr "plan"
 
@@ -2027,18 +1999,17 @@ msgstr "plan"
 msgid "Plan"
 msgstr "Plan"
 
-#: src/pages/detail/SessionRail.tsx
-msgid "plan {percent} %"
-msgstr "plan {percent} %"
-
 #: src/pages/detail/PendingRunNotice.tsx
 msgid "plan revision"
 msgstr "plan revision"
 
 #: src/pages/detail/PendingRunNotice.tsx
-#: src/pages/detail/SessionPane.tsx
 msgid "plan run"
 msgstr "plan run"
+
+#: src/pages/detail/SessionPane.tsx
+msgid "Plan run"
+msgstr "Plan run"
 
 #: src/pages/Sessions.tsx
 msgid "Plan runs"
@@ -2140,10 +2111,6 @@ msgstr "question"
 msgid "Queue"
 msgstr "Queue"
 
-#: src/pages/detail/SessionPane.tsx
-msgid "queue a message · delivered after this step"
-msgstr "queue a message · delivered after this step"
-
 #: src/pages/detail/CommandInput.tsx
 msgid "queued"
 msgstr "queued"
@@ -2201,10 +2168,6 @@ msgstr "Recipient"
 msgid "recommended"
 msgstr "recommended"
 
-#: src/pages/detail/SessionPane.tsx
-msgid "recovered"
-msgstr "recovered"
-
 #: src/pages/code/RootSwitcher.tsx
 msgid "Refresh tree"
 msgstr "Refresh tree"
@@ -2241,19 +2204,10 @@ msgstr "renamed"
 msgid "Repeating tool errors"
 msgstr "Repeating tool errors"
 
-#: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 #: src/pages/needsYouListModel.ts
 msgid "reply"
 msgstr "reply"
-
-#: src/pages/detail/SessionPane.tsx
-msgid "reply · this resumes the session"
-msgstr "reply · this resumes the session"
-
-#: src/pages/detail/SessionPane.tsx
-msgid "reply to resume from the saved conversation"
-msgstr "reply to resume from the saved conversation"
 
 #: src/pages/detail/CommandInput.tsx
 msgid "Reply to this session…  (Enter to send · Shift+Enter for a new line)"
@@ -2267,17 +2221,18 @@ msgstr "reply: {ownHead}"
 msgid "reply: {typed}"
 msgstr "reply: {typed}"
 
-#: src/pages/detail/SessionRail.tsx
-msgid "resets {at}"
-msgstr "resets {at}"
-
 #: src/pages/code/CodePlace.tsx
 msgid "Resize the file tree"
 msgstr "Resize the file tree"
 
-#: src/pages/detail/SessionPane.tsx
-msgid "resume with a reply"
-msgstr "resume with a reply"
+#: src/pages/detail/Chat.tsx
+msgid "Retry"
+msgstr "Retry"
+
+#: src/pages/today/loopModel.ts
+msgctxt "a link: look at the proposals"
+msgid "Review"
+msgstr "Review"
 
 #: src/pages/Overview.tsx
 msgid "review →"
@@ -2286,10 +2241,6 @@ msgstr "review →"
 #: src/pages/today/loopModel.ts
 msgid "Review in Needs you →"
 msgstr "Review in Needs you →"
-
-#: src/pages/today/loopModel.ts
-msgid "Review in Needs you."
-msgstr "Review in Needs you."
 
 #. placeholder {0}: checks.reviewVerdict
 #: src/pages/NeedsYou.tsx
@@ -2328,17 +2279,9 @@ msgstr "run"
 msgid "Run"
 msgstr "Run"
 
-#: src/pages/detail/SessionPane.tsx
-msgid "run a model pass over this session and suggest board tasks from what it left behind"
-msgstr "run a model pass over this session and suggest board tasks from what it left behind"
-
 #: src/pages/detail/CallTree.tsx
 msgid "running"
 msgstr "running"
-
-#: src/pages/today/loopModel.ts
-msgid "Running clean — nothing stopped, nothing waiting on you."
-msgstr "Running clean — nothing stopped, nothing waiting on you."
 
 #: src/pages/detail/SessionGate.tsx
 msgid "running in a terminal without link control · answer there, turn on swarmery-link's \"control\" option, or stop it to reply here"
@@ -2382,10 +2325,6 @@ msgstr "Send"
 msgid "Send a message from this session"
 msgstr "Send a message from this session"
 
-#: src/pages/detail/SessionPane.tsx
-msgid "send prompt"
-msgstr "send prompt"
-
 #: src/pages/detail/Chat.tsx
 #: src/pages/sessions/SwarmPanel.tsx
 msgid "sending…"
@@ -2404,8 +2343,8 @@ msgid "sent"
 msgstr "sent"
 
 #: src/pages/detail/SessionPane.tsx
-msgid "session"
-msgstr "session"
+msgid "Session"
+msgstr "Session"
 
 #: src/pages/NeedsYou.tsx
 msgid "session «{name}»"
@@ -2443,6 +2382,10 @@ msgstr "session is running in a terminal without link control — press \"Enable
 msgid "session outcome"
 msgstr "session outcome"
 
+#: src/pages/Sessions.tsx
+msgid "session state"
+msgstr "session state"
+
 #: src/pages/detail/SessionPane.tsx
 msgid "session title"
 msgstr "session title"
@@ -2461,6 +2404,7 @@ msgstr "session…"
 msgid "sessions"
 msgstr "sessions"
 
+#: src/pages/detail/SessionPane.tsx
 #: src/pages/ProjectSettings.tsx
 #: src/pages/Sessions.tsx
 msgid "Sessions"
@@ -2570,6 +2514,7 @@ msgid "Spend · 7 days"
 msgstr "Spend · 7 days"
 
 #: src/pages/needsYouListModel.ts
+#: src/pages/today/feedModel.ts
 msgid "stalled"
 msgstr "stalled"
 
@@ -2578,6 +2523,7 @@ msgid "stalls {stallPlan} · Phase {stallSeq}: {stallName}"
 msgstr "stalls {stallPlan} · Phase {stallSeq}: {stallName}"
 
 #: src/pages/detail/CallTree.tsx
+#: src/pages/today/feedModel.ts
 msgid "started"
 msgstr "started"
 
@@ -2626,8 +2572,13 @@ msgid "stop process…"
 msgstr "stop process…"
 
 #: src/pages/Sessions.tsx
+#: src/pages/today/feedModel.ts
 msgid "stopped"
 msgstr "stopped"
+
+#: src/pages/today/feedModel.ts
+msgid "stopped with nothing done"
+msgstr "stopped with nothing done"
 
 #: src/pages/detail/CommandInput.tsx
 msgid "Stopping…"
@@ -2659,7 +2610,6 @@ msgid "success"
 msgstr "success"
 
 #: src/pages/detail/SessionPane.tsx
-#: src/pages/detail/SessionRail.tsx
 msgid "swarm"
 msgstr "swarm"
 
@@ -2689,9 +2639,9 @@ msgstr "Synthesizing"
 msgid "System"
 msgstr "System"
 
-#: src/pages/today/LiveNow.tsx
-msgid "Task {done}/{total}"
-msgstr "Task {done}/{total}"
+#: src/pages/detail/SessionRail.tsx
+msgid "task"
+msgstr "task"
 
 #: src/pages/ProjectSettings.tsx
 msgid "telemetry-only — no .claude/settings.json to manage plugins for"
@@ -2760,9 +2710,9 @@ msgstr "The daemon wrote a brief for a fresh session."
 msgid "The day"
 msgstr "The day"
 
-#: src/pages/detail/SessionPane.tsx
-msgid "the link mod is not polling for commands"
-msgstr "the link mod is not polling for commands"
+#: src/pages/detail/SessionRail.tsx
+msgid "the limit resets {at}"
+msgstr "the limit resets {at}"
 
 #: src/pages/today/LoopMap.tsx
 msgid "The loop, this week"
@@ -2804,7 +2754,6 @@ msgstr "The review says the phase doc itself is wrong — a rerun of the same do
 msgid "The sending session's permission mode let the engine's classifier refuse the send. Relay from a session in another mode (e.g. acceptEdits or bypassPermissions)."
 msgstr "The sending session's permission mode let the engine's classifier refuse the send. Relay from a session in another mode (e.g. acceptEdits or bypassPermissions)."
 
-#: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 msgid "The session asks to run {tool}"
 msgstr "The session asks to run {tool}"
@@ -2867,10 +2816,13 @@ msgstr "This file is larger than 1 MB — open it in a terminal."
 msgid "This folder is empty."
 msgstr "This folder is empty."
 
-#: src/pages/detail/SessionGate.tsx
 #: src/pages/NeedsYou.tsx
 msgid "This is a production deploy: confirm it in the session's own terminal"
 msgstr "This is a production deploy: confirm it in the session's own terminal"
+
+#: src/pages/detail/SessionGate.tsx
+msgid "This is a production deploy: confirm it in the session's own terminal."
+msgstr "This is a production deploy: confirm it in the session's own terminal."
 
 #: src/pages/NeedsYou.tsx
 msgid "This is done in the phase's details."
@@ -2879,10 +2831,6 @@ msgstr "This is done in the phase's details."
 #: src/pages/code/CodePlace.tsx
 msgid "This project has no source folder to show."
 msgstr "This project has no source folder to show."
-
-#: src/pages/detail/SessionRail.tsx
-msgid "this session {spent}"
-msgstr "this session {spent}"
 
 #: src/pages/detail/CommandInput.tsx
 msgid "this session's terminal was closed and its process stopped without it. Send a message — the dashboard will take the session over."
@@ -2913,7 +2861,6 @@ msgid "Today in detail"
 msgstr "Today in detail"
 
 #: src/pages/detail/CallTree.tsx
-#: src/pages/detail/SessionPane.tsx
 #: src/pages/ProjectDetail.tsx
 #: src/pages/Projects.tsx
 msgid "tokens"
@@ -3030,15 +2977,38 @@ msgstr "waiting"
 msgid "waiting {age}"
 msgstr "waiting {age}"
 
-#: src/pages/detail/SessionGate.tsx
 #: src/pages/detail/Timeline.tsx
 msgid "waiting {waited}"
 msgstr "waiting {waited}"
+
+#: src/pages/detail/SessionGate.tsx
+msgid "Waiting for you for {waited}."
+msgstr "Waiting for you for {waited}."
+
+#: src/pages/detail/SessionGate.tsx
+msgid "Waiting for your answer for {waited}."
+msgstr "Waiting for your answer for {waited}."
+
+#: src/pages/detail/SessionGate.tsx
+msgid "Waiting for your permission for {waited}."
+msgstr "Waiting for your permission for {waited}."
 
 #: src/pages/Approvals.tsx
 #: src/pages/today/WaitingOnYou.tsx
 msgid "Waiting on you"
 msgstr "Waiting on you"
+
+#: src/pages/today/feedModel.ts
+msgid "waits for your reply"
+msgstr "waits for your reply"
+
+#: src/pages/today/feedModel.ts
+msgid "waits on you"
+msgstr "waits on you"
+
+#: src/pages/today/feedModel.ts
+msgid "went quiet"
+msgstr "went quiet"
 
 #: src/pages/today/EventFeed.tsx
 msgid "what happened · newest first"
@@ -3052,9 +3022,9 @@ msgstr "What its runs may do without asking, and which account they use."
 msgid "What should the other session know?"
 msgstr "What should the other session know?"
 
-#: src/pages/detail/SessionRail.tsx
-msgid "what surrounds this session"
-msgstr "what surrounds this session"
+#: src/pages/today/loopModel.ts
+msgid "When an accepted change proves itself"
+msgstr "When an accepted change proves itself"
 
 #: src/pages/ProjectOverview.tsx
 msgid "Where work sits"
@@ -3110,12 +3080,25 @@ msgid "Worktrees ready to remove in {repoRoot}"
 msgstr "Worktrees ready to remove in {repoRoot}"
 
 #: src/pages/today/feedModel.ts
-msgid "Worktrees to clean up in {name}"
-msgstr "Worktrees to clean up in {name}"
+msgid "worktrees to clean up"
+msgstr "worktrees to clean up"
+
+#: src/pages/detail/SessionPane.tsx
+msgid "Write a message, it goes out after this step"
+msgstr "Write a message, it goes out after this step"
 
 #: src/pages/detail/SessionGate.tsx
-msgid "write my own"
-msgstr "write my own"
+#: src/pages/detail/SessionPane.tsx
+msgid "Write a reply"
+msgstr "Write a reply"
+
+#: src/pages/detail/SessionPane.tsx
+msgid "Write a reply to resume the session"
+msgstr "Write a reply to resume the session"
+
+#: src/pages/detail/SessionGate.tsx
+msgid "Write my own"
+msgstr "Write my own"
 
 #: src/pages/sessions/CacheColdBadge.tsx
 msgid "writing handoff…"
@@ -3132,10 +3115,6 @@ msgstr "you"
 #: src/pages/NeedsYou.tsx
 msgid "Your answer to the agent"
 msgstr "Your answer to the agent"
-
-#: src/pages/detail/SessionGate.tsx
-msgid "your pick is pasted as the reply"
-msgstr "your pick is pasted as the reply"
 
 #: src/pages/NeedsYou.tsx
 msgid "your reply to the session"

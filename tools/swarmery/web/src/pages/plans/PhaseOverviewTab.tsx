@@ -6,6 +6,7 @@
 
 import { useLingui } from '@lingui/react/macro';
 import { useMemo, useState } from 'react';
+import { guardFindings, phaseGuard } from '../../api/guard';
 import type { DecisionHoldRef, Epic, EpicPhase, ProviderTerms, Session } from '../../api/types';
 import { Markdown } from '../../lib/markdown';
 import { type CriterionKind, criterionParts } from './PhaseCriteriaTab';
@@ -13,7 +14,7 @@ import { TruncatedText } from '../../components/TruncatedText';
 import { ForecastFactCard } from './ForecastFactCard';
 import { DependenciesCard, RunsCard } from './PhaseSideCards';
 import { PhaseCard } from './PhaseCard';
-import { PhaseSection } from './PhaseSection';
+import { PhaseSection, SECTION_LINK } from './PhaseSection';
 import type { PhaseTab } from './PhasePanel';
 import type { Check } from './planDetailShell';
 import { extractSection, phaseGoal } from './planModel';
@@ -33,10 +34,6 @@ function readStoredLang(): OverviewLang {
     return 'simple';
   }
 }
-
-const SEGMENT_BTN = 'px-3.5 py-1.5 text-[13px] transition-colors';
-const SEGMENT_ON = 'bg-surface2 text-ink';
-const SEGMENT_OFF = 'bg-transparent text-ink-dim hover:text-ink';
 
 /** The goal card «Що робить ця фаза»: the doc's `## In plain words` (or the
  * generated summary) and its `## Goal`/`## Objective`, one shown at a time
@@ -64,30 +61,16 @@ function GoalCard({
   const plainSection = doc === null ? null : extractSection(doc, 'In plain words'); // i18n-ignore — the doc's own heading
   const covers = (epic.spec?.criteria ?? []).filter((c) => c.coveredBy.includes(phase.seq));
 
+  const other: OverviewLang = lang === 'simple' ? 'technical' : 'simple';
   const toggle = (
-    <div className="inline-flex overflow-hidden rounded-lg border border-line-strong">
-      <button
-        type="button"
-        aria-pressed={lang === 'simple'}
-        onClick={() => choose('simple')}
-        className={`${SEGMENT_BTN} ${lang === 'simple' ? SEGMENT_ON : SEGMENT_OFF}`}
-      >
-        {t`plain words`}
-      </button>
-      <button
-        type="button"
-        aria-pressed={lang === 'technical'}
-        onClick={() => choose('technical')}
-        className={`${SEGMENT_BTN} border-l border-line-strong ${lang === 'technical' ? SEGMENT_ON : SEGMENT_OFF}`}
-      >
-        {t`technical`}
-      </button>
-    </div>
+    <button type="button" onClick={() => choose(other)} className={SECTION_LINK}>
+      {lang === 'simple' ? t`technical →` : t`in plain words →`}
+    </button>
   );
 
   return (
     <PhaseSection title={t`What this phase does`} right={toggle}>
-      <div className="max-w-[72ch] text-[15px] leading-[1.75] text-pretty text-ink">
+      <div className="max-w-[72ch] text-[13px] leading-5 text-pretty text-ink-2">
         {lang === 'simple' ? (
           plainSection !== null ? (
             <Markdown text={plainSection} softWrap />
@@ -97,15 +80,15 @@ function GoalCard({
         ) : goal !== null ? (
           <Markdown text={goal} softWrap />
         ) : (
-          <span className="font-mono text-[11.5px] text-ink-faint">{t`this phase doc states no goal`}</span>
+          <span className="text-[13px] text-ink-dim">{t`this phase doc states no goal`}</span>
         )}
       </div>
       {covers.length > 0 && (
-        <ul aria-label={t`spec criteria this phase covers`} className="flex flex-wrap gap-2">
+        <ul aria-label={t`spec criteria this phase covers`} className="flex flex-wrap gap-1.5">
           {covers.map((c) => (
             <li
               key={c.cid}
-              className="inline-flex min-w-0 max-w-full rounded-full border border-line-strong px-3 py-1 font-mono text-[12.5px] text-ink-2 sm:max-w-[40ch]"
+              className="inline-flex min-w-0 max-w-full rounded-md bg-surface2 px-2 py-0.5 font-mono text-[11px] text-ink-dim sm:max-w-[40ch]"
             >
               <TruncatedText text={`${c.cid} ${c.text}`} mono />
             </li>
@@ -117,7 +100,7 @@ function GoalCard({
 }
 
 /** The compact criteria card «Критерії приймання»: one cell per criterion
- * (filled when met), then a tile per class — auto, manual, land — with its
+ * (filled when met), then a count per class — auto, manual, land — with its
  * count and who closes it, and the switch to the full Criteria tab. */
 function CriteriaSummaryCard({
   checks,
@@ -157,9 +140,9 @@ function CriteriaSummaryCard({
         <button
           type="button"
           onClick={() => onTab('criteria')}
-          className="font-mono text-[13px] text-brand hover:underline"
+          className={SECTION_LINK}
         >
-          {t`all ${total} criteria →`}
+          {t({ message: `all ${total} →`, context: 'the link to all criteria' })}
         </button>
       }
     >
@@ -170,31 +153,44 @@ function CriteriaSummaryCard({
           aria-valuemin={0}
           aria-valuemax={total}
           aria-valuenow={done}
-          className="flex w-full gap-1"
+          className="flex w-full gap-[3px]"
         >
           {cells.map((met, i) => (
             <span
               key={i}
               data-met={met ? '' : undefined}
-              className={`block h-[8px] min-w-0 flex-1 rounded-sm ${met ? 'bg-blue' : 'bg-surface2'}`}
+              className={`block h-[6px] min-w-0 flex-1 rounded-[2px] ${met ? 'bg-green' : 'bg-line-strong'}`}
             />
           ))}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-3">
         {tiles.map((tile) => (
-          <div key={tile.kind} data-criteria-kind={tile.kind} className="rounded-lg border border-line px-4 py-3.5">
-            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-2">{tile.label}</div>
-            <div className="mt-1.5 text-[22px] font-bold text-ink tabular-nums">
-              {counts[tile.kind].done}/{counts[tile.kind].total}
-            </div>
-            <div className="mt-1 text-[13px] leading-[1.45] text-ink-dim">{tile.hint}</div>
+          <div key={tile.kind} data-criteria-kind={tile.kind} className="flex min-w-0 flex-col gap-px">
+            <span className="text-[16px] leading-[22px] font-semibold text-ink tabular-nums">
+              {t`${{ met: counts[tile.kind].done }} of ${{ total: counts[tile.kind].total }}`}
+            </span>
+            <span className="text-[12px] leading-4 text-ink-2">{tile.label}</span>
+            <span className="text-[12px] leading-4 text-ink-dim">{tile.hint}</span>
           </div>
         ))}
       </div>
     </PhaseSection>
   );
 }
+/** Whether the phase carries anything PhaseCard shows and the header does not: a report,
+ * an open decision, a stop, a stall, what the guard refused, an off-plan verdict. */
+function hasMoreToSay(phase: EpicPhase): boolean {
+  return (
+    phase.completionReport != null ||
+    phase.guardDecision != null ||
+    (phase.decisionHold?.decisions.length ?? 0) > 0 ||
+    (phase.stalled ?? null) !== null ||
+    phase.surprise != null ||
+    guardFindings(phaseGuard(phase)) !== null
+  );
+}
+
 export interface PhaseOverviewTabProps {
   epic: Epic;
   phase: EpicPhase;
@@ -222,9 +218,17 @@ export function PhaseOverviewTab({
 }: PhaseOverviewTabProps): JSX.Element {
   const { t } = useLingui();
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="min-w-0 space-y-4">
-        <GoalCard epic={epic} phase={phase} doc={doc} />
+    <div className="@container">
+    <div className="grid grid-cols-1 items-start gap-3.5 @[600px]:grid-cols-[minmax(0,1fr)_232px] @[760px]:grid-cols-[minmax(0,1fr)_272px]">
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <WorkaroundHits
+          phaseId={phase.id}
+          // A daemon older than migration 0120 sends neither field.
+          hits={phase.workaroundHits ?? []}
+          total={phase.workaroundTotal ?? 0}
+        />
+        {/* The header says the state; this card is for what it has no room for. */}
+        {hasMoreToSay(phase) && (
         <PhaseSection title={t`Phase status`}>
           <PhaseCard
             embedded
@@ -236,19 +240,16 @@ export function PhaseOverviewTab({
             {...(onAnswer !== undefined ? { onAnswer } : {})}
           />
         </PhaseSection>
-        <WorkaroundHits
-          phaseId={phase.id}
-          // A daemon older than migration 0120 sends neither field.
-          hits={phase.workaroundHits ?? []}
-          total={phase.workaroundTotal ?? 0}
-        />
+        )}
+        <GoalCard epic={epic} phase={phase} doc={doc} />
         <CriteriaSummaryCard checks={checks} phase={phase} onTab={onTab} />
       </div>
-      <div className="min-w-0 space-y-4">
+      <div className="flex min-w-0 flex-col gap-3.5">
         <ForecastFactCard phase={phase} sessions={sessions} now={now} onTab={onTab} />
         <RunsCard sessions={sessions} phase={phase} now={now} onTab={onTab} />
         <DependenciesCard epic={epic} phase={phase} />
       </div>
+    </div>
     </div>
   );
 }

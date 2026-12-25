@@ -419,12 +419,21 @@ export function planRunLine(rows: readonly Session[]): string {
 /** Compact span: 40s, 12m, 3h 43m, 2d. */
 export function compactSpan(ms: number): string {
   const sec = Math.max(0, Math.round(ms / 1000));
-  if (sec < 60) return `${String(sec)}s`;
+  if (sec < 60) return t`${sec}s`;
   const min = Math.floor(sec / 60);
-  if (min < 60) return `${String(min)}m`;
+  if (min < 60) return t`${min}m`;
   const h = Math.floor(min / 60);
-  if (h < 24) return min % 60 === 0 ? `${String(h)}h` : `${String(h)}h ${String(min % 60)}m`;
-  return `${String(Math.floor(h / 24))}d`;
+  const rest = min % 60;
+  if (h < 24) return rest === 0 ? t`${h}h` : t`${h}h ${rest}m`;
+  const days = Math.floor(h / 24);
+  return t`${days}d`;
+}
+
+/** An age in a list's right column: one unit, so the column stays narrow and reads
+ * down (`22m`, `1h`, `3d`). Where the exact span matters, use compactSpan. */
+export function ageSpan(ms: number): string {
+  const hour = 3600_000;
+  return compactSpan(ms < hour || ms >= 24 * hour ? ms : Math.floor(ms / hour) * hour);
 }
 
 /** A step's duration: 6s, 41s, 2m 10s, 3m. Empty when it is not known. */
@@ -441,9 +450,9 @@ const spanSince = (iso: string, nowMs: number): number => nowMs - new Date(iso).
 
 /** The row's age: how long it has blocked, run or sat finished. */
 export function rowAge(s: Session, state: RowState, nowMs: number, gate?: NeedsYouItem): string {
-  if (state === 'needs') return compactSpan(spanSince(gate?.blockingSince ?? s.endedAt ?? s.startedAt, nowMs));
-  if (state === 'working' || state === 'pending') return compactSpan(spanSince(s.startedAt, nowMs));
-  return compactSpan(spanSince(s.endedAt ?? s.startedAt, nowMs));
+  if (state === 'needs') return ageSpan(spanSince(gate?.blockingSince ?? s.endedAt ?? s.startedAt, nowMs));
+  if (state === 'working' || state === 'pending') return ageSpan(spanSince(s.startedAt, nowMs));
+  return ageSpan(spanSince(s.endedAt ?? s.startedAt, nowMs));
 }
 
 /** A plan row's title: the run, then the phase. Never the boilerplate prompt. */
@@ -466,7 +475,8 @@ function gateSummary(gate: NeedsYouItem): string {
 export function rowSummary(s: Session, state: RowState, nowMs: number, now: string | null, gate?: NeedsYouItem): string {
   const plan = s.planGroup != null;
   const intent = plan ? null : (s.why ?? null);
-  const place = [s.model, s.gitBranch].filter((v) => v !== null).join(' · ');
+  const model = s.model === null ? null : s.model.replace(/^claude-/, '');
+  const place = [s.planGroup?.title ?? null, model, plan ? null : s.gitBranch].filter((v) => v !== null).join(' · ');
   switch (state) {
     case 'needs':
       if (gate !== undefined) return gateSummary(gate);

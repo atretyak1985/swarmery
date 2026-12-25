@@ -24,14 +24,19 @@ import type { BoardColumn, BoardTask } from '../api/types';
 import { COLUMN_LABELS } from './boardModel';
 import { layoutGraph, type LayoutNode } from './graphLayout';
 
+/** A node in a theme colour, so the graph follows the palette and the mode. */
+function nodeStyle(color: string): { border: string; bg: string } {
+  return { border: color, bg: `color-mix(in srgb, ${color} 12%, var(--color-surface))` };
+}
+
 /** Per-column node accent (border + faint fill), matching the board palette. */
 const COLUMN_NODE_STYLE: Record<BoardColumn, { border: string; bg: string }> = {
-  triage: { border: '#3f3f46', bg: 'rgba(63,63,70,0.15)' },
-  todo: { border: '#6366f1', bg: 'rgba(99,102,241,0.12)' },
-  in_progress: { border: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
-  in_review: { border: '#a855f7', bg: 'rgba(168,85,247,0.12)' },
-  done: { border: '#22c55e', bg: 'rgba(34,197,94,0.12)' },
-  archived: { border: '#3f3f46', bg: 'rgba(63,63,70,0.10)' },
+  triage: nodeStyle('var(--color-line-stronger)'),
+  todo: nodeStyle('var(--color-blue)'),
+  in_progress: nodeStyle('var(--color-amber)'),
+  in_review: nodeStyle('var(--color-purple)'),
+  done: nodeStyle('var(--color-green)'),
+  archived: nodeStyle('var(--color-line-stronger)'),
 };
 
 const VERDICT_MARK: Record<string, string> = {
@@ -98,7 +103,7 @@ export function TaskGraph({
           source: String(dep.id),
           target: String(t.id),
           animated: t.boardColumn === 'in_progress',
-          style: { stroke: '#52525b' },
+          style: { stroke: 'var(--color-line-stronger)' },
         });
       }
     }

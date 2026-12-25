@@ -11,6 +11,8 @@ const basePhase = (over: Partial<EpicPhase> = {}): EpicPhase =>
   ({
     id: 7,
     seq: 7,
+    dependsOn: [],
+    runStartedAt: null,
     tddMode: 'off',
     tddVerdict: null,
     tddDetail: null,

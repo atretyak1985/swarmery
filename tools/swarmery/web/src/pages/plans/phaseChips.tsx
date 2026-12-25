@@ -6,6 +6,7 @@ import { msg, t } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { EpicPhase, PhaseRunOutcome, RunEvent } from '../../api/types';
+import { BTN } from '../../components/place/buttons';
 import type { PhaseCardAction } from './PhaseCard';
 import type { PhaseStatus } from './planModel';
 import type { AcceptVerifyControl } from './useAcceptVerify';
@@ -302,8 +303,10 @@ export function ReverifyButton({
         e.stopPropagation();
         action.onClick();
       }}
-      className={`rounded-md border border-line-strong font-mono text-ink-3 transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 ${
-        size === 'row' ? 'px-1.5 py-px text-[9.5px]' : 'px-2 py-1 text-[10px]'
+      className={`${
+        size === 'panel'
+          ? BTN
+          : 'rounded-md border border-line-strong px-1.5 py-px font-mono text-[9.5px] text-ink-3 transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50'
       } ${className}`}
     >
       {action.label}
@@ -346,7 +349,7 @@ export function AcceptVerifyButton({
 
   if (phase.canAcceptVerify !== true || accept === undefined || accept === null) return null;
   const busy = accept.busy.has(phase.id);
-  const sizeCls = size === 'row' ? 'px-1.5 py-px text-[9.5px]' : 'px-2 py-1 text-[10px]';
+  const sizeCls = size === 'row' ? 'px-1.5 py-px text-[9.5px]' : 'h-8 px-3 text-[13px]';
   const close = (): void => {
     focusNext.current = 'button';
     setEditing(false);

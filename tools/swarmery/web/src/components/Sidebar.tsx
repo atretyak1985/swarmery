@@ -34,7 +34,7 @@ import { NavIcon } from './NavIcon';
 import { PanelIcon } from './PanelIcon';
 import { projectInitial, projectLabel } from '../lib/format';
 import { loadLastProject } from '../lib/lastProject';
-import { NAV_PLACES, PLACES, placesIn, resolvePlaceHref, type Place } from '../lib/nav';
+import { NAV_PLACES, PLACES, placesIn, resolvePlaceHref, type Place, type PlaceId } from '../lib/nav';
 import { PANEL_EASE, setListBadge, togglePanel, usePanels } from '../lib/panels';
 import { findProject } from '../lib/projectSlug';
 import { useScope } from '../lib/scope';
@@ -216,7 +216,7 @@ export function Sidebar({
               onClick={() => togglePanel('nav')}
               aria-label={navToggleLabel}
               data-tip={navToggleLabel}
-              className="grid h-10 w-10 place-items-center rounded-[10px] font-mono text-[24px] leading-none font-extrabold tracking-[-0.02em] text-ink transition-colors hover:text-brand"
+              className="grid h-10 w-10 place-items-center rounded-lg font-mono text-[24px] leading-none font-extrabold tracking-[-0.02em] text-ink transition-colors hover:text-brand"
             >
               {mark}
             </button>
@@ -232,7 +232,7 @@ export function Sidebar({
                   <ProjectTile
                     slug={currentProject?.slug ?? slug}
                     label={markSource}
-                    className="h-[22px] w-[22px] rounded-[5px] text-[13px]"
+                    className="h-[22px] w-[22px] rounded-md text-[13px]"
                   />
                 )}
                 {/* Larger than a row, and it starts with a capital whatever case
@@ -250,7 +250,7 @@ export function Sidebar({
                   onClick={() => togglePanel('nav')}
                   aria-label={navToggleLabel}
                   data-tip={navToggleLabel}
-                  className="grid h-[22px] w-[22px] place-items-center rounded-[5px] text-ink-3 transition-colors hover:bg-base-sel hover:text-ink"
+                  className="grid h-6 w-6 place-items-center rounded-md text-ink-3 transition-colors hover:bg-base-sel hover:text-ink"
                 >
                   <PanelIcon side="left" />
                 </button>
@@ -266,7 +266,7 @@ export function Sidebar({
             {collapsed ? (
               <div role="separator" className="mb-1 h-px bg-line" />
             ) : (
-              <div className="px-2 pb-1.5 font-mono text-[9.5px] leading-[normal] tracking-[0.12em] text-ink-3 uppercase">
+              <div className="px-2 pb-1.5 font-mono text-[11px] leading-[normal] tracking-[0.12em] text-ink-3 uppercase">
                 <Trans>Improve</Trans>
               </div>
             )}
@@ -282,7 +282,7 @@ export function Sidebar({
               aria-label={collapsed ? t`Search & actions` : undefined}
               data-tip={t`jump to anything, or type a task and dispatch it`}
               className={`flex items-center text-[13px] leading-[normal] font-medium text-ink-3 transition-colors hover:bg-base-sel/50 hover:text-ink ${
-                collapsed ? 'h-10 w-10 justify-center rounded-[10px]' : 'w-full gap-2 rounded-[7px] px-2 py-1.5'
+                collapsed ? 'h-10 w-10 justify-center rounded-lg' : 'w-full gap-2 rounded-md px-2 py-1.5'
               }`}
             >
               <span aria-hidden="true" className="shrink-0">
@@ -336,7 +336,7 @@ function SidebarRow({
   const label = place.label;
   // Amber is for what blocks; both badged rows do.
   const urgent = place.id === 'needs-you' || place.id === 'sessions';
-  const iconTone = active && place.section !== 'bottom' ? 'text-brand' : 'text-ink-3';
+  const iconTone = active && place.section !== 'bottom' ? 'text-ink' : 'text-ink-3';
   const waiting =
     badge === null
       ? null
@@ -354,7 +354,7 @@ function SidebarRow({
       data-tip={compact ? (hint ?? label) : undefined}
       title={compact ? undefined : hint}
       className={`relative flex shrink-0 items-center text-[13px] leading-[normal] font-medium transition-colors ${
-        compact ? 'h-10 w-10 justify-center rounded-[10px]' : 'gap-2 rounded-[7px] px-2 py-1.5'
+        compact ? 'h-10 w-10 justify-center rounded-lg' : 'gap-2 rounded-md px-2 py-1.5'
       } ${active ? 'bg-base-sel text-ink' : 'text-ink-3 hover:bg-base-sel/50 hover:text-ink'}`}
     >
       <span aria-hidden="true" className={`shrink-0 ${compact ? '' : 'w-4 text-center'} ${iconTone}`}>
@@ -366,8 +366,8 @@ function SidebarRow({
           aria-label={compact ? undefined : (waiting ?? undefined)}
           className={`rounded-full font-mono font-bold ${
             compact
-              ? 'absolute -top-1 -right-1 flex h-[15px] min-w-[15px] items-center justify-center border-[1.5px] border-base px-[3px] text-[9px] leading-none'
-              : 'px-1.5 text-[10px] leading-4'
+              ? 'absolute -top-1 -right-1 flex h-[15px] min-w-[15px] items-center justify-center border-[1.5px] border-base px-[3px] text-[11px] leading-none'
+              : 'px-1.5 text-[11px] leading-4'
           } ${urgent ? 'bg-brand-bg text-brand' : compact ? 'bg-line-strong text-ink' : 'bg-base-sel text-ink-dim'}`}
         >
           {badge}
@@ -386,73 +386,143 @@ function SidebarRow({
   );
 }
 
-/**
- * The flat mobile nav (below `desk`), fed by the same nav.ts model: `bottom`
- * is the fleet shell's fixed bottom bar, `strip` the project shell's scrolling
- * tab strip at the top of its main column.
- */
-export function MobileNav({
+/** The bottom bar's own places, in table order; every other one is under More. Four and
+ * More fit a 390px phone with their longest label, Ukrainian included. */
+const BOTTOM_BAR: ReadonlySet<PlaceId> = new Set<PlaceId>(['plans', 'sessions', 'needs-you', 'health']);
+
+const BOTTOM_ITEM =
+  'flex min-w-0 flex-1 flex-col items-center gap-[3px] rounded-lg px-0.5 py-1 text-center text-[11px] leading-tight transition-colors focus-visible:-outline-offset-2';
+const bottomTone = (active: boolean): string => (active ? 'font-medium text-ink' : 'text-ink-faint hover:text-ink');
+
+function MobileBottomNav({
   slug,
-  variant,
-  needsYouCount = 0,
+  needsYouCount,
+  children,
 }: {
   slug: string | null;
-  variant: 'bottom' | 'strip';
-  needsYouCount?: number;
+  needsYouCount: number;
+  children?: ReactNode;
 }): JSX.Element {
   const { t } = useLingui();
   const { pathname } = useLocation();
   const last = slug === null ? loadLastProject() : null;
-  if (variant === 'strip') {
-    return (
-      <div className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2 desk:hidden">
-        {NAV_PLACES.map((place) => {
+  const [open, setOpen] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const more = NAV_PLACES.filter((p) => !BOTTOM_BAR.has(p.id));
+
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e: PointerEvent): void => {
+      if (e.target instanceof Node && navRef.current?.contains(e.target) !== true) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      moreRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <nav
+      ref={navRef}
+      aria-label={t`primary (mobile)`}
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg desk:hidden"
+    >
+      {open && (
+        <div
+          id="mobile-nav-more"
+          className="absolute inset-x-2 bottom-full mb-2 rounded-xl border border-line-strong bg-surface p-2 shadow-[0_16px_34px_rgba(0,0,0,0.3)]"
+        >
+          <div className="grid grid-cols-2 gap-1">
+            {more.map((place) => {
+              const active = place.match(pathname);
+              return (
+                <Link
+                  key={place.id}
+                  to={resolvePlaceHref(place, slug, last)}
+                  // The place already open has no route change to close the panel.
+                  onClick={() => setOpen(false)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-[13px] font-medium transition-colors ${
+                    active ? 'bg-surface2 text-ink' : 'text-ink-2 hover:bg-surface2'
+                  }`}
+                >
+                  <span aria-hidden="true">
+                    <NavIcon name={place.id} size={16} />
+                  </span>
+                  {place.label}
+                </Link>
+              );
+            })}
+          </div>
+          {children}
+        </div>
+      )}
+      <div className="flex px-1 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))]">
+        {NAV_PLACES.filter((p) => BOTTOM_BAR.has(p.id)).map((place) => {
           const active = place.match(pathname);
           return (
             <Link
               key={place.id}
               to={resolvePlaceHref(place, slug, last)}
               aria-current={active ? 'page' : undefined}
-              className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] whitespace-nowrap transition-colors ${
-                active ? 'border-line-strong bg-surface2 text-brand' : 'border-transparent text-ink-dim'
-              }`}
+              className={`${BOTTOM_ITEM} ${bottomTone(active)}`}
             >
-              <span aria-hidden="true">
-                <NavIcon name={place.id} size={14} />
+              <span className="relative leading-none" aria-hidden="true">
+                <NavIcon name={place.id} size={20} />
+                {badgeFor(place, needsYouCount, 0) !== null && (
+                  <span className="absolute -top-0.5 -right-1.5 h-[6px] w-[6px] rounded-full bg-amber" />
+                )}
               </span>
               {place.label}
             </Link>
           );
         })}
+        <button
+          ref={moreRef}
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? 'mobile-nav-more' : undefined}
+          onClick={() => setOpen((v) => !v)}
+          className={`${BOTTOM_ITEM} ${bottomTone(open || more.some((p) => p.match(pathname)))}`}
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" width={20} height={20} fill="currentColor">
+            <circle cx="4" cy="10" r="1.6" />
+            <circle cx="10" cy="10" r="1.6" />
+            <circle cx="16" cy="10" r="1.6" />
+          </svg>
+          {t({ message: 'More', context: 'the bottom nav button that opens the other places' })}
+        </button>
       </div>
-    );
-  }
-  return (
-    <nav
-      aria-label={t`primary (mobile)`}
-      className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t border-line bg-bg/95 px-1 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))] backdrop-blur-md desk:hidden"
-    >
-      {NAV_PLACES.map((place) => {
-        const active = place.match(pathname);
-        return (
-          <Link
-            key={place.id}
-            to={resolvePlaceHref(place, slug, last)}
-            aria-current={active ? 'page' : undefined}
-            className={`flex flex-col items-center gap-[3px] rounded-lg px-1.5 py-1 text-[10.5px] transition-colors ${
-              active ? 'font-medium text-brand' : 'text-ink-faint hover:text-ink'
-            }`}
-          >
-            <span className="relative leading-none" aria-hidden="true">
-              <NavIcon name={place.id} size={20} />
-              {badgeFor(place, needsYouCount, 0) !== null && (
-                <span className="absolute -top-0.5 -right-1.5 h-[6px] w-[6px] rounded-full bg-amber" />
-              )}
-            </span>
-            {place.label}
-          </Link>
-        );
-      })}
     </nav>
+  );
+}
+
+/**
+ * The mobile nav (below `desk`), fed by the same nav.ts model: a fixed bottom bar,
+ * the same in both shells. `slug` points its places at one project.
+ */
+export function MobileNav({
+  slug,
+  needsYouCount = 0,
+  children,
+}: {
+  slug: string | null;
+  needsYouCount?: number;
+  /** What follows the places under More. */
+  children?: ReactNode;
+}): JSX.Element {
+  return (
+    <MobileBottomNav slug={slug} needsYouCount={needsYouCount}>
+      {children}
+    </MobileBottomNav>
   );
 }

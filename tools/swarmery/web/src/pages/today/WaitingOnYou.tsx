@@ -11,7 +11,7 @@ import { resolveApproval } from '../../api';
 import type { NeedsYouItem } from '../../api/types';
 import { StateGlyph } from '../../components/place/StateGlyph';
 import { itemGlyph, itemKey, itemPreview, phaseHeldByDecision } from '../../lib/needsYou';
-import { compactSpan } from '../../lib/sessionsView';
+import { ageSpan } from '../../lib/sessionsView';
 import { blockerHref, type FeedLinks } from './feedModel';
 import { PanelEmpty, PanelList, PanelRow, SectionHead, SectionLink } from './panel';
 
@@ -21,6 +21,11 @@ export const WAITING_ROWS = 4;
 function urgency(item: NeedsYouItem): number {
   if (item.sessionId > 0) return 0;
   return phaseHeldByDecision(item) ? 1 : 2;
+}
+
+/** The rows the panel shows, most urgent first. */
+export function waitingRows(items: readonly NeedsYouItem[]): NeedsYouItem[] {
+  return [...items].sort((a, b) => urgency(a) - urgency(b)).slice(0, WAITING_ROWS);
 }
 
 function ApproveButton({ requestId, onResolved }: { requestId: number; onResolved: () => void }): JSX.Element {
@@ -39,7 +44,7 @@ function ApproveButton({ requestId, onResolved }: { requestId: number; onResolve
       type="button"
       disabled={busy}
       onClick={approve}
-      className="rounded-[6px] border border-green bg-surface px-[9px] py-0.5 font-mono text-[10.5px] font-bold text-green disabled:opacity-50"
+      className="rounded-md border border-green bg-surface px-[9px] py-0.5 font-mono text-[11px] font-bold text-green disabled:opacity-50"
     >
       <Trans>approve</Trans>
     </button>
@@ -65,7 +70,7 @@ function Row({
       glyph={<StateGlyph state={itemGlyph(item)} size={11} className="animate-none!" />}
       title={item.phase?.name ?? item.sessionName}
       summary={itemPreview(item) !== '' ? itemPreview(item) : item.question}
-      age={compactSpan(now - Date.parse(item.blockingSince))}
+      age={ageSpan(now - Date.parse(item.blockingSince))}
       action={requestId === null ? undefined : <ApproveButton requestId={requestId} onResolved={onResolved} />}
     />
   );
@@ -87,7 +92,7 @@ export function WaitingOnYou({
   onResolved: () => void;
 }): JSX.Element {
   const { t } = useLingui();
-  const top = [...items].sort((a, b) => urgency(a) - urgency(b)).slice(0, WAITING_ROWS);
+  const top = waitingRows(items);
   return (
     <section data-testid="waiting-on-you" className="min-w-0">
       <SectionHead label={t`Waiting on you`} tone="brand">

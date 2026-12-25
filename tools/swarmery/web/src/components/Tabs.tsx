@@ -91,7 +91,7 @@ export function Tabs<T extends string>({
         // matches none, is the single Tab stop into the list.
         const tabIndex = selected || (current === -1 && i === 0) ? 0 : -1;
         const className = `-mb-px shrink-0 border-b-2 px-3 py-2 text-[12.5px] whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
-          selected ? 'border-brand text-ink' : 'border-transparent text-ink-dim hover:text-ink'
+          selected ? 'border-ink text-ink' : 'border-transparent text-ink-dim hover:text-ink'
         }`;
         const body = (
           <>

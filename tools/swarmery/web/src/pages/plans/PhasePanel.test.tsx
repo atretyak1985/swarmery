@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Epic, EpicPhase, PhaseSurprise } from '../../api/types';
 import { ForecastStory } from './ForecastStory';
 import { PhaseCard } from './PhaseCard';
-import { PhasePanel, type PhasePanelProps, phasePanelSubtitle } from './PhasePanel';
+import { PhasePanel, type PhasePanelProps } from './PhasePanel';
 
 beforeEach(() => {
   // The header opens folded; these claims are about the unfolded band.
@@ -110,13 +110,12 @@ describe('PhasePanel', () => {
     renderPanel();
     expect(screen.getByRole('region', { name: 'API: bidding mode, journal' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(phasePanelSubtitle(epic, scored)).toBe('Phase 2 of 3 · 0/8 criteria');
-    expect(screen.getByText('phase 2 of 3')).toBeTruthy();
+    expect(screen.getByText('phase 2 · 2 of 3')).toBeTruthy();
   });
 
-  it('the breadcrumb goes back to the plan', () => {
+  it('the breadcrumb names the plan and goes back to it', () => {
     const p = renderPanel({ onBack: vi.fn() });
-    fireEvent.click(screen.getByRole('button', { name: '← all phases' }));
+    fireEvent.click(screen.getByRole('button', { name: /Bids/ }));
     expect(p.onBack).toHaveBeenCalledTimes(1);
   });
 
@@ -149,7 +148,7 @@ describe('PhasePanel', () => {
   it('shows the five tabs with their counts and switches them (Runs holds the state block\'s detail, D-4)', () => {
     const p = renderPanel({ tab: 'overview', tabCounts: { criteria: '0/8', runs: '2' } });
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(tabs).toEqual(['Overview', 'Criteria0/8', 'Runs2', 'Forecast and actual', 'Document']);
+    expect(tabs).toEqual(['Overview', 'Criteria0/8', 'Runs2', 'ForecastForecast and actual', 'Document']);
     expect(screen.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.click(screen.getByRole('tab', { name: /Criteria/ }));
     expect(p.onTab).toHaveBeenCalledWith('criteria');
@@ -177,7 +176,7 @@ describe('PhasePanel', () => {
       stateLine: { state: 'working', lead: 'Executing', rest: 'running · 4m' },
     });
     const lead = screen.getByText('Executing');
-    expect(lead.parentElement?.textContent).toBe('Executing · running · 4m');
+    expect(screen.getByText('running · 4m')).toBeTruthy();
     const heading = screen.getByRole('heading', { level: 1 });
     expect(heading.nextElementSibling?.contains(lead)).toBe(true);
     const band = heading.closest('[class*="desk:sticky"]') as HTMLElement;
@@ -198,14 +197,11 @@ describe('PhasePanel', () => {
     expect(document.querySelector('[class*="gap-[26px]"]')).toBeNull();
   });
 
-  it('shows the pipeline card inside the header band, before the tabs, folding away with the header', () => {
-    localStorage.clear();
+  it('shows the pipeline inside the header band, before the tabs', () => {
     renderPanel({
       stateLine: { state: 'working', lead: 'Executing', rest: 'running · 4m' },
       pipeline: <div data-testid="pipeline-slot">pipeline</div>,
     });
-    expect(screen.queryByTestId('pipeline-slot')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'expand phase header' }));
     const slot = screen.getByTestId('pipeline-slot');
     const tablist = screen.getByRole('tablist');
     expect(slot.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -218,36 +214,14 @@ describe('PhasePanel', () => {
       stateLine: { state: 'working', lead: 'Executing', rest: 'running · 4m' },
       liveHref: '/s/abc',
     });
-    const link = screen.getByRole('link', { name: /open the run live/ });
+    const link = screen.getByRole('link', { name: 'Watch live →' });
     expect(link.getAttribute('href')).toBe('/s/abc');
-  });
-
-  it('opens folded to the breadcrumb and the name, and remembers an unfold', () => {
-    localStorage.clear();
-    const folded = {
-      stateLine: { state: 'working', lead: 'Executing', rest: 'running · 4m' },
-      onBack: vi.fn(),
-    };
-    renderPanel(folded);
-    expect(screen.queryByText('Executing')).toBeNull();
-    expect(screen.getByText('← all phases')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
-    expect(screen.getByRole('tablist')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'expand phase header' }));
-    expect(screen.getByText('Executing')).toBeTruthy();
-    cleanup();
-
-    // A later visit opens the way it was left, and folds back.
-    renderPanel(folded);
-    expect(screen.getByText('Executing')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'collapse phase header' }));
-    expect(screen.queryByText('Executing')).toBeNull();
   });
 
   it('stands the banner above the breadcrumb, inside the band', () => {
     renderPanel({ onBack: vi.fn(), banner: <p>blocked</p> });
     const banner = screen.getByText('blocked');
-    const crumb = screen.getByText('phase 2 of 3');
+    const crumb = screen.getByText('phase 2 · 2 of 3');
     expect(banner.compareDocumentPosition(crumb) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).closest('[class*="desk:sticky"]')?.contains(banner)).toBe(true);
   });

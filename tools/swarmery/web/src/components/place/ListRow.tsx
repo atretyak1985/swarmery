@@ -1,6 +1,6 @@
 // The one list row (handoff §1), shared by every place: a state glyph, a title
 // with an optional mono tag, a one-line summary, and on the right the age and an
-// optional #PR. Selected is a 2px brand edge on the --color-sel fill.
+// optional #PR. Selected is a 2px ink edge on the --color-sel fill.
 //
 // Needs you (artboard 3b on v4, plan D-9) names the kind as a word instead of a
 // glyph: a mono `kicker` line above the title, and no glyph column at all.
@@ -50,14 +50,14 @@ export interface ListRowProps {
   untitled?: boolean;
   /** Selection lives in the URL: the row is a link. */
   to?: string;
-  onSelect?: () => void;
+  onSelect?: (() => void) | undefined;
 }
 
 /** The row's grid and padding, shared with anything that must stand in the list
  * at a row's height and on its columns (the plan-run card's header). */
 export function listRowFrame(compact: boolean, glyph = true): string {
   const columns = glyph ? 'grid-cols-[18px_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]';
-  return `grid w-full cursor-pointer ${columns} items-start gap-[10px] border-l-2 pr-[14px] pl-3 text-left leading-[normal] transition-colors ${
+  return `grid w-full cursor-pointer ${columns} items-start gap-[10px] border-l-2 pr-[14px] pl-3 text-left leading-[normal] transition-colors focus-visible:-outline-offset-2 ${
     compact ? 'py-1.5' : 'py-[9px]'
   }`;
 }
@@ -83,7 +83,7 @@ export function ListRow({
   onSelect,
 }: ListRowProps): JSX.Element {
   const { compact: compactRows } = useTheme();
-  const className = `${listRowFrame(compact ?? compactRows, glyph !== undefined)} ${selected ? 'border-brand bg-sel' : 'border-transparent hover:bg-surface'}`;
+  const className = `${listRowFrame(compact ?? compactRows, glyph !== undefined)} ${selected ? 'border-ink bg-sel' : 'border-transparent hover:bg-surface'}`;
 
   const body = (
     <>
@@ -93,7 +93,7 @@ export function ListRow({
           (kickerPill ? (
             <span
               data-testid="row-kicker"
-              className={`mb-[5px] inline-block max-w-full truncate rounded-[3px] border px-[5px] py-px font-mono text-[10px] leading-[normal] ${
+              className={`mb-[5px] inline-block max-w-full truncate rounded-md border px-[5px] py-px font-mono text-[11px] leading-[normal] ${
                 kickerTone === 'alarm'
                   ? 'border-red text-red'
                   : kickerTone === 'merge'
@@ -106,7 +106,7 @@ export function ListRow({
           ) : (
             <span
               data-testid="row-kicker"
-              className={`mb-[3px] block truncate font-mono text-[10.5px] ${
+              className={`mb-[3px] block truncate font-mono text-[11px] ${
                 kickerTone === 'alarm' ? 'font-bold text-red' : kickerTone === 'merge' ? 'text-blue' : 'text-ink-faint'
               }`}
             >
@@ -115,13 +115,13 @@ export function ListRow({
           ))}
         <span className="flex min-w-0 items-baseline gap-1.5">
           <span
-            className={`min-w-0 truncate ${kickerPill ? 'text-[13.5px]' : 'text-[13px]'} font-medium ${untitled ? 'text-ink-faint italic' : 'text-ink'}`}
+            className={`min-w-0 truncate text-[13px] font-medium ${untitled ? 'text-ink-faint italic' : 'text-ink'}`}
           >
             {title}
           </span>
-          {tag !== undefined && <span className="shrink-0 font-mono text-[10px] text-ink-faint">{tag}</span>}
+          {tag !== undefined && <span className="shrink-0 font-mono text-[11px] text-ink-faint">{tag}</span>}
           {flag !== undefined && (
-            <span data-testid="row-flag" className="shrink-0 font-mono text-[10px] whitespace-nowrap text-amber">
+            <span data-testid="row-flag" className="shrink-0 font-mono text-[11px] whitespace-nowrap text-amber">
               {flag}
             </span>
           )}
@@ -131,7 +131,7 @@ export function ListRow({
         )}
         {footer}
       </span>
-      <span className="flex flex-col items-end gap-[3px] font-mono text-[10.5px] whitespace-nowrap text-ink-faint">
+      <span className="flex flex-col items-end gap-[3px] font-mono text-[11px] whitespace-nowrap text-ink-faint">
         {age !== undefined && <span>{age}</span>}
         {pr !== undefined && <span className={prTone}>{pr}</span>}
       </span>

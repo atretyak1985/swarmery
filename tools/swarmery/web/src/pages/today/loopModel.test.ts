@@ -56,10 +56,10 @@ describe('buildLoop', () => {
       expect(s.waiting).toBe(false);
       expect(s.alert).toBe('');
     }
-    expect(stages[0]?.sentence).toMatch(/^Appears after the first plan/);
-    expect(stages[2]?.sentence).toBe('Appears after the first finished phase run.');
+    expect(stages[0]?.sentence).toMatch(/^After the first plan/);
+    expect(stages[2]?.sentence).toBe('After the first finished run');
     expect(stages[3]?.sentence).toMatch(/^Nothing to review/);
-    expect(stages[4]?.sentence).toMatch(/^Appears after you accept a change/);
+    expect(stages[4]?.sentence).toMatch(/^When an accepted change/);
   });
 
   it('marks run waiting on pending approvals and learn waiting on what can wait (D-7)', () => {
@@ -67,10 +67,10 @@ describe('buildLoop', () => {
     const run = stages.find((s) => s.id === 'run');
     const learn = stages.find((s) => s.id === 'learn');
     expect(run?.waiting).toBe(true);
-    expect(run?.alert).toBe('2 sessions ask for you.');
+    expect(run?.alert).toBe('2 sessions call you');
     const plan = stages.find((s) => s.id === 'plan');
     expect(plan?.waiting).toBe(true);
-    expect(plan?.alert).toBe('1 phase waits on a decision.');
+    expect(plan?.alert).toBe('1 phase waits on a decision');
     expect(learn?.waiting).toBe(true);
     expect(learn?.n).toBe(2);
     expect(learn?.linkLabel).toBe('Review in Needs you →');
@@ -100,14 +100,12 @@ describe('buildLoop', () => {
     const [plan, run, measure, learn, change] = stages;
     expect(plan?.n).toBe(1);
     expect(plan?.unit).toBe('plan');
-    expect(plan?.sentence).toBe('2 phases carry a forecast.');
-    expect(run?.sentence).toBe('1 phase stopped with nothing done.');
-    expect(measure?.sentence).toBe('3 landed far from the plan.');
+    expect(plan?.sentence).toBe('2 phases have a forecast');
+    expect(run?.sentence).toBe('1 phase did nothing');
+    expect(measure?.sentence).toBe('3 landed far from the plan');
     expect(measure?.alert).toBe('');
-    expect(learn?.sentence).toBe(
-      '1 Advisor finding, 1 lesson that may have stopped helping. Nothing changes until you say so.',
-    );
-    expect(change?.sentence).toBe('1 change proved it helped. 2 changes still gathering proof.');
+    expect(learn?.sentence).toBe('1 Advisor finding, 1 lesson in question');
+    expect(change?.sentence).toBe('1 change proved it helped, 2 still gathering proof');
   });
 
   it('builds hrefs per scope', () => {

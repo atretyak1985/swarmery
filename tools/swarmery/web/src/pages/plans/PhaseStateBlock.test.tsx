@@ -111,23 +111,20 @@ describe('PhaseStateBlock', () => {
   });
 
   // plan phase 1 (D-2): a phase the daemon offers no action for is not "stuck" —
-  // off the Review tab it gets the same thin status line a running phase gets,
-  // never the boxed "why it is stuck" block every tab would otherwise open with.
-  it('off the Review tab a not-started phase with no next action gets the slim line, not the boxed block', () => {
+  // off the Review tab the header's own state line says it, and no block repeats it.
+  it('off the Review tab a not-started phase with no next action leaves it to the header', () => {
     renderBlock(
       { blocker: { code: 'not-started', params: {} }, next: null, others: [], story, checks } as unknown as PhaseState,
       { detail: false },
     );
-    expect(screen.getByTestId('state-slim')).toBeTruthy();
     expect(screen.queryByTestId('state-why')).toBeNull();
   });
 
-  it('off the Review tab a deps phase with no next action gets the slim line, not the boxed block', () => {
+  it('off the Review tab a deps phase with no next action leaves it to the header', () => {
     renderBlock(
       { blocker: { code: 'deps', params: {} }, next: null, others: [], story, checks } as unknown as PhaseState,
       { detail: false },
     );
-    expect(screen.getByTestId('state-slim')).toBeTruthy();
     expect(screen.queryByTestId('state-why')).toBeNull();
   });
 
@@ -143,18 +140,15 @@ describe('PhaseStateBlock', () => {
       { detail: false },
     );
     expect(screen.getByTestId('state-why')).toBeTruthy();
-    expect(screen.queryByTestId('state-slim')).toBeNull();
   });
 
-  it('off the Review tab a running phase gets one status line, not the boxed "why it is stuck" block', () => {
+  it('off the Review tab a running phase leaves it to the header', () => {
     renderBlock(
       { blocker: { code: 'running', params: {}, since: new Date().toISOString() }, next: null, others: [], story, checks } as unknown as PhaseState,
       { detail: false, phase: phase({ runState: 'running', runSessionUuid: 'u-1' }) },
     );
-    expect(screen.getByTestId('state-running')).toBeTruthy();
     expect(screen.queryByTestId('state-why')).toBeNull();
     expect(screen.queryByText('Why it is stuck')).toBeNull();
-    expect(screen.getByRole('link', { name: 'open the live run →' })).toBeTruthy();
   });
 
   it('on the Review tab a running phase keeps the full block, headed "Now" rather than "Why it is stuck"', () => {

@@ -274,7 +274,7 @@ describe('PhaseStateBlock — one action per state (SC-18)', () => {
     renderBlock(deps.state, deps.dep);
     expect(screen.getByRole('link', { name: '#5 Limiter core' }).getAttribute('href')).toBe('/p/demo/plans/9/phase/5/story');
     // The dependency's own one action, beside its name.
-    expect(screen.getByRole('button', { name: 'push + PR' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /push/i })).toBeTruthy();
   });
 
   it('a skip is offered beside the action in an open state, never while running, done or skipped', () => {

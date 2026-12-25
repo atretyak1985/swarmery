@@ -45,6 +45,7 @@ export function EpicDetail({
   busyLifecycle,
   onLifecycle,
   onDocChanged,
+  onShowList,
   onOpenPhase,
   onOpenPlan,
   onMode,
@@ -77,6 +78,8 @@ export function EpicDetail({
   onLifecycle: (epic: Epic, action: EpicLifecycleAction) => void;
   /** A doc write (save or checkbox toggle) landed — refetch so the rollup follows. */
   onDocChanged: () => void;
+  /** Back to the list of plans, where it does not fit beside the plan. */
+  onShowList?: (() => void) | undefined;
   onOpenPhase: (seq: number, tab: PhaseDetailTab) => void;
   /** A details tab, or a plan-doc door (its file in Files mode). */
   onOpenPlan: (tab: PlanOpenTarget) => void;
@@ -298,6 +301,7 @@ export function EpicDetail({
           onRunPlan={onRunPlan}
           onCancelPlanRun={onCancelPlanRun}
           onOpenPlan={onOpenPlan}
+          onShowList={onShowList}
           mode={mode}
           onMode={onMode}
           stagedCount={stagedCount}
@@ -396,7 +400,6 @@ export function EpicDetail({
               runBusy={runBusy}
               planRunning={planRunning}
               onRun={onRun}
-              onCancelRun={onCancelRun}
               reverify={reverify}
               onReverify={onReverify}
               acceptVerify={acceptVerify}
@@ -410,14 +413,7 @@ export function EpicDetail({
           )}
           {/* The plan's own session list: a phase's state block (plan phase 5)
               now carries its own runs, so this stays plan-level only. */}
-          <div hidden={onPhasePage}>
-            <PlanSessions
-              epic={epic}
-              activePhaseId={detail?.kind === 'phase' ? detail.phase.id : null}
-              sessions={sessions}
-              err={sessionsErr}
-            />
-          </div>
+          {!onPhasePage && <PlanSessions epic={epic} sessions={sessions} err={sessionsErr} />}
           {/* "Перевідкрити…" (D-31): always reachable on a phase page, below
               whichever tab is open — not gated to a tab the phase page no
               longer has. */}

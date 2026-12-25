@@ -173,6 +173,10 @@ msgstr "{base} · paused by you"
 msgid "{blind} without data"
 msgstr "{blind} without data"
 
+#: src/workspace/StatusBar.tsx
+msgid "{blocked, plural, one {# needs you} few {# need you} many {# need you} other {# need you}}"
+msgstr "{blocked, plural, one {# needs you} few {# need you} many {# need you} other {# need you}}"
+
 #: src/components/DiffView.tsx
 msgid "{branch} · base {base}"
 msgstr "{branch} · base {base}"
@@ -213,6 +217,7 @@ msgstr "{d} d ago"
 msgid "{danglingCount, plural, one {removed account still bound in # project} few {removed account still bound in # projects} many {removed account still bound in # projects} other {removed account still bound in # projects}}"
 msgstr "{danglingCount, plural, one {removed account still bound in # project} few {removed account still bound in # projects} many {removed account still bound in # projects} other {removed account still bound in # projects}}"
 
+#: src/lib/sessionsView.ts
 #: src/workspace/boardModel.ts
 msgid "{days}d"
 msgstr "{days}d"
@@ -253,6 +258,14 @@ msgstr "{gb} GB"
 msgid "{h} h ago"
 msgstr "{h} h ago"
 
+#: src/lib/sessionsView.ts
+msgid "{h}h"
+msgstr "{h}h"
+
+#: src/lib/sessionsView.ts
+msgid "{h}h {rest}m"
+msgstr "{h}h {rest}m"
+
 #: src/components/BulkPromptBar.tsx
 msgid "{hiddenCount} selected sessions are hidden by the filter and will not be sent"
 msgstr "{hiddenCount} selected sessions are hidden by the filter and will not be sent"
@@ -286,6 +299,10 @@ msgstr "{mb} MB"
 msgid "{min} min ago"
 msgstr "{min} min ago"
 
+#: src/lib/sessionsView.ts
+msgid "{min}m"
+msgstr "{min}m"
+
 #: src/components/SessionLinkChips.tsx
 msgid "{mod} reported by Claude Code for this process (a resumed session restarts it from 0) · pricing table: {pricing} for the whole session"
 msgstr "{mod} reported by Claude Code for this process (a resumed session restarts it from 0) · pricing table: {pricing} for the whole session"
@@ -305,6 +322,10 @@ msgstr "{name} {used} % used"
 #: src/components/SessionLinkChips.tsx
 msgid "{name} {used} % used, resets {at}"
 msgstr "{name} {used} % used, resets {at}"
+
+#: src/lib/phaseRunName.ts
+msgid "{name}, attempt {attempt}"
+msgstr "{name}, attempt {attempt}"
 
 #: src/components/ProjectPlugins.tsx
 msgid "{name}: disabled"
@@ -354,9 +375,17 @@ msgstr "{provider} sign-in"
 msgid "{rung} model won"
 msgstr "{rung} model won"
 
+#: src/workspace/StatusBar.tsx
+msgid "{running, plural, one {# is running} few {# are running} many {# are running} other {# are running}}"
+msgstr "{running, plural, one {# is running} few {# are running} many {# are running} other {# are running}}"
+
 #: src/lib/format.ts
 msgid "{sec} s ago"
 msgstr "{sec} s ago"
+
+#: src/lib/sessionsView.ts
+msgid "{sec}s"
+msgstr "{sec}s"
 
 #: src/components/CommandPalette.tsx
 msgid "{sessions, plural, one {# session ❯} few {# sessions ❯} many {# sessions ❯} other {# sessions ❯}}"
@@ -382,6 +411,10 @@ msgstr "{title} — column {column}, no dependencies"
 #: src/components/usage/UsageWindowRow.tsx
 msgid "{used}% used"
 msgstr "{used}% used"
+
+#: src/workspace/StatusBar.tsx
+msgid "{waiting, plural, one {# waits for its turn} few {# wait for their turn} many {# wait for their turn} other {# wait for their turn}}"
+msgstr "{waiting, plural, one {# waits for its turn} few {# wait for their turn} many {# wait for their turn} other {# wait for their turn}}"
 
 #: src/api/daemonSettings.ts
 #: src/api/resourcePool.ts
@@ -436,10 +469,6 @@ msgstr "⇧ Land"
 #: src/components/AccountsSection.tsx
 msgid "+ add account"
 msgstr "+ add account"
-
-#: src/components/place/ListPane.tsx
-msgid "+ new"
-msgstr "+ new"
 
 #: src/components/NewProjectButton.tsx
 msgid "+ new project"
@@ -1100,10 +1129,6 @@ msgstr "binding ignored: {ignoredReason}"
 msgid "blank → the daemon's default workspace root"
 msgstr "blank → the daemon's default workspace root"
 
-#: src/workspace/StatusBar.tsx
-msgid "Blocked {blocked}"
-msgstr "Blocked {blocked}"
-
 #: src/workspace/boardModel.ts
 msgid "blocked by {dep}"
 msgstr "blocked by {dep}"
@@ -1680,9 +1705,8 @@ msgstr "daemon · worktrees · connectors · settings"
 msgid "daemon {daemon}"
 msgstr "daemon {daemon}"
 
-#: src/App.tsx
+#: src/components/MobileHeader.tsx
 #: src/pages/Settings.tsx
-#: src/workspace/WorkspaceShell.tsx
 msgid "daemon healthy"
 msgstr "daemon healthy"
 
@@ -1694,10 +1718,9 @@ msgstr "daemon settings"
 msgid "daemon settings unavailable: {error}"
 msgstr "daemon settings unavailable: {error}"
 
-#: src/App.tsx
 #: src/components/HealthFooter.tsx
+#: src/components/MobileHeader.tsx
 #: src/pages/Settings.tsx
-#: src/workspace/WorkspaceShell.tsx
 msgid "daemon unreachable"
 msgstr "daemon unreachable"
 
@@ -2742,18 +2765,6 @@ msgstr "Limit reached · sessions wait for the reset"
 msgid "limits"
 msgstr "limits"
 
-#: src/components/TaskChip.tsx
-msgid "linked heuristically"
-msgstr "linked heuristically"
-
-#: src/components/TaskChip.tsx
-msgid "linked heuristically · {overlap}% overlap"
-msgstr "linked heuristically · {overlap}% overlap"
-
-#: src/components/TaskChip.tsx
-msgid "linked via the task card (logs/sessions.md)"
-msgstr "linked via the task card (logs/sessions.md)"
-
 #: src/components/settings/DaemonSettings.tsx
 msgid "Linux (systemd):"
 msgstr "Linux (systemd):"
@@ -2855,6 +2866,10 @@ msgstr "marketplace v{marketplaceVersion} · repairs and toggles take effect in 
 msgid "marking the step failed ({status})"
 msgstr "marking the step failed ({status})"
 
+#: src/lib/sessionRail.ts
+msgid "match {match}%"
+msgstr "match {match}%"
+
 #: src/lib/glossary.ts
 msgid "matches you"
 msgstr "matches you"
@@ -2903,9 +2918,8 @@ msgstr "missing: {missing}"
 msgid "mock"
 msgstr "mock"
 
-#: src/App.tsx
 #: src/components/HealthFooter.tsx
-#: src/workspace/WorkspaceShell.tsx
+#: src/components/MobileHeader.tsx
 msgid "mock data"
 msgstr "mock data"
 
@@ -2926,6 +2940,11 @@ msgstr "model chosen at dispatch"
 #: src/components/settings/DaemonSettings.tsx
 msgid "models & effort"
 msgstr "models & effort"
+
+#: src/components/Sidebar.tsx
+msgctxt "the bottom nav button that opens the other places"
+msgid "More"
+msgstr "More"
 
 #: src/workspace/task/TaskActions.tsx
 msgid "more actions"
@@ -3030,6 +3049,10 @@ msgstr "Network (web fetch/search)"
 #: src/theme/palettes.ts
 msgid "neutral cool gray"
 msgstr "neutral cool gray"
+
+#: src/components/place/ListPane.tsx
+msgid "New"
+msgstr "New"
 
 #: src/workspace/TaskCard.tsx
 msgid "new comment"
@@ -3542,6 +3565,10 @@ msgstr "phase {n}"
 msgid "phase {seq} — {name}"
 msgstr "phase {seq} — {name}"
 
+#: src/lib/phaseRunName.ts
+msgid "Phase {seq} · {step}"
+msgstr "Phase {seq} · {step}"
+
 #: src/api.ts
 msgid "phase run cancel failed ({status})"
 msgstr "phase run cancel failed ({status})"
@@ -3609,7 +3636,6 @@ msgid "plan controller"
 msgstr "plan controller"
 
 #: src/components/PlanRunCard.tsx
-#: src/components/SessionRow.tsx
 #: src/lib/sessionRail.ts
 msgid "plan run"
 msgstr "plan run"
@@ -4311,10 +4337,6 @@ msgstr "running"
 #: src/lib/docFigures.tsx
 msgid "Running"
 msgstr "Running"
-
-#: src/workspace/StatusBar.tsx
-msgid "Running {running}"
-msgstr "Running {running}"
 
 #: src/components/AccountSelector.tsx
 msgid "running as"
@@ -5593,10 +5615,6 @@ msgstr "via shim"
 #: src/lib/sessionsView.ts
 msgid "waiting"
 msgstr "waiting"
-
-#: src/workspace/StatusBar.tsx
-msgid "Waiting {waiting}"
-msgstr "Waiting {waiting}"
 
 #: src/workspace/boardModel.ts
 msgid "waiting for review"

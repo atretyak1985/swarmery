@@ -4,7 +4,7 @@
 
 import type { EpicPhase } from '../../api/types';
 import { segmentState } from './planModel';
-import { SEGMENT_TONE } from './segmentTone';
+import { SegmentBar } from './SegmentBar';
 
 export function PhaseMiniBar({
   phases,
@@ -15,16 +15,10 @@ export function PhaseMiniBar({
 }): JSX.Element | null {
   if (phases.length === 0) return null;
   return (
-    <span aria-hidden="true" data-phase-bar="" className="mt-[7px] flex h-[3px] gap-[3px]">
+    <span aria-hidden="true" data-phase-bar="" className="mt-[7px] flex gap-[3px]">
       {phases.map((phase) => {
         const state = segmentState(phase, resolvedSeqs);
-        return (
-          <span
-            key={phase.seq}
-            data-state={state}
-            className={`max-w-[56px] flex-1 rounded-full ${SEGMENT_TONE[state].fill}`}
-          />
-        );
+        return <SegmentBar key={phase.seq} phase={phase} state={state} className="h-1 max-w-[56px]" />;
       })}
     </span>
   );

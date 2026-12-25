@@ -1,27 +1,21 @@
-// The open session, the detail column of the Sessions place (handoff §5). One band
-// on the page colour, its line under the tabs: eyebrow, title, the state in one
-// sentence, the numbers strip, the gate card (only while it needs you), the tabs
-// Chat · Steps · Diff with the actions for this state on the same line. Under the
-// band, the tab beside the context rail (SessionRail).
+// The open session, the detail column of the Sessions place. One band on the page
+// colour: the crumbs, the title, the state in one sentence, a line of facts (model,
+// tokens, cost and whatever is past its threshold), this state's actions with `⋯`, and
+// the tabs Chat · Steps · Diff on its foot. Under it the tab scrolls; pinned under that,
+// always in view, what the session waits on (SessionGate) and, on Chat, the composer.
 //
-// The sentence is the only place the state is said (headerSentence.ts, artboards
-// 2b–2d), a cold prompt cache included. Everything else has a fixed place: model,
-// duration, branch, account, the task and the labels on the facts line; tokens,
-// cost, context, the plan's limit, errors, recovered and cold restarts in the
-// numbers strip, in that order, a zero column left out; this state's main action
-// and a secondary or two on the action bar (Stop turn and send prompt while it
-// works, the outcome and extract tasks once finished, allow / deny on the gate
-// card); extract tasks, continue from handoff, stop process and rename in `⋯`. The
-// handoff brief is the rail's; the Swarm tab and the usage blocks are folds under
-// the Steps ledger, which go deeper than the rail.
+// The sentence is the only place the state is said (headerSentence.ts). While the
+// session waits on the operator the gate card says it, so there is no sentence then.
 //
-// The header stays put and everything under it scrolls, panelRef being the one
-// scroller; the composer sticks to its foot on the Chat tab. From `desk` up the rail is
-// an island beside the session's own island with its own scroll, below that it is in the flow. A live session opens at the end of
-// the conversation, a finished one at the top. Chat is the tab with no parameter;
-// ?tab=steps|diff deep-link the others, and the old ?tab=timeline|diffs|swarm keep
-// working. Live: session_updated merges header state; event_appended is attributed
-// via its sessionId and appended (or, for refined durations, replaced in place).
+// Beside it stands the context (SessionRail), an island of its own from `split` up;
+// below that the «Context» button opens it over the session.
+//
+// The tab's panel is the one scroller (panelRef). A session at work, or one that waits
+// on the operator, opens at the end of the conversation, a finished one at the top.
+// Chat is the tab with no parameter; ?tab=steps|diff deep-link the others, and the old
+// ?tab=timeline|diffs|swarm keep working. Live: session_updated merges header state;
+// event_appended is attributed via its sessionId and appended (or, for refined
+// durations, replaced in place).
 
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -34,11 +28,10 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import type {
   NeedsYouItem,
   PendingSession,
-  PermissionRequest,
   SessionDetail,
   SessionOutcome,
   WSMessage,
@@ -53,8 +46,7 @@ import {
   sendSessionMessage,
 } from '../../api';
 import { fmtCost, fmtTime, fmtTokens, projectLabel } from '../../lib/format';
-import { usePanels } from '../../lib/panels';
-import { useProjectColor } from '../../lib/projectColors';
+import { phaseRunNames } from '../../lib/phaseRunName';
 import { safeHref } from '../../lib/safeHref';
 import { accountLabel } from '../../lib/sessionAccount';
 import { modelShortName, sessionModelFallback } from '../../lib/sessionModelChip';
@@ -66,18 +58,18 @@ import { useLiveUpdates } from '../../lib/ws';
 import { ExplainPair } from '../../components/Explain';
 import { KillButton, killSlotKind } from '../../components/KillButton';
 import { OUTCOME_GLYPH, OutcomePicker } from '../../components/OutcomePicker';
-import { DetailHeader } from '../../components/place/DetailHeader';
-import { NumbersStrip, type NumberItem } from '../../components/place/NumbersStrip';
+import { BTN, BTN_STOP } from '../../components/place/buttons';
+import { CrumbBack, DetailHeader } from '../../components/place/DetailHeader';
 import { OverflowMenu, type OverflowMenuItem } from '../../components/OverflowMenu';
 import { SessionControls } from '../../components/SessionControls';
 import { StopButton } from '../../components/StopButton';
-import { TaskChip } from '../../components/TaskChip';
 import { ErrorBox, Loading } from '../../components/ui';
 import { Timeline } from './Timeline';
 import { Diffs } from './Diffs';
 import { useContinueFromHandoff } from '../sessions/CacheColdBadge';
 import { ModelSwitchBadge } from '../sessions/ModelSwitchBadge';
 import { ProcTreeChip } from '../../components/ProcTreeChip';
+import { runRole } from '../plans/runsTimelineModel';
 import { SwarmPanel } from '../sessions/SwarmPanel';
 import { scrollToDiffGroup } from './diffJump';
 import { Chat, type PendingSend } from './Chat';
@@ -88,7 +80,7 @@ import { SummaryChips } from './SummaryChips';
 import { DetailRail } from './DetailRail';
 import { PendingRunNotice } from './PendingRunNotice';
 import { gateTier, SessionGate, usePendingRequest } from './SessionGate';
-import { headerSentence } from './headerSentence';
+import { coldClause, headerSentence } from './headerSentence';
 import { SessionRail } from './SessionRail';
 import { Chevron } from '../../components/Chevron';
 
@@ -126,33 +118,30 @@ const CONTEXT_WARN = 150_000;
 /** The link mod's context percentage at which the column turns red. */
 const CONTEXT_PCT_ALARM = 55;
 
-const TITLE_CLASS = 'text-[22px] leading-[1.25] font-semibold tracking-[-0.015em]';
+const TITLE_CLASS = 'text-[22px] leading-7 font-semibold tracking-[-0.015em]';
 
-const BUTTON =
-  'rounded-[7px] border border-line-strong bg-transparent px-3 py-1.5 font-mono text-[11.5px] leading-[normal] whitespace-nowrap text-ink-2 transition-colors hover:border-ink-dim';
-const BUTTON_RED =
-  'rounded-[7px] border border-red bg-transparent px-3 py-1.5 font-mono text-[11.5px] leading-[normal] font-medium whitespace-nowrap text-red transition-colors hover:bg-red-bg';
-const BUTTON_ACCENT =
-  'rounded-[7px] border border-brand bg-transparent px-3 py-1.5 font-mono text-[11.5px] leading-[normal] font-medium whitespace-nowrap text-brand transition-colors hover:bg-brand-bg';
-
-const STATE_TONE: Record<RowState, { text: string; dot: string }> = {
-  needs: { text: 'text-brand', dot: 'animate-blink-dot bg-amber' },
-  working: { text: 'text-green', dot: 'animate-blink-dot bg-green' },
-  done: { text: 'text-ink-3', dot: 'bg-ink-3' },
-  failed: { text: 'text-red', dot: 'bg-red' },
-  stopped: { text: 'text-ink-faint', dot: 'bg-ink-faint' },
-  pending: { text: 'text-brand', dot: 'bg-amber' },
+const STATE_TONE: Record<RowState, string> = {
+  needs: 'text-brand',
+  working: 'text-green',
+  done: 'text-ink',
+  failed: 'text-red',
+  stopped: 'text-ink-2',
+  pending: 'text-ink-2',
 };
 
 /** Inline-editable session title. Click it (or `⋯ → rename`) to rename; Enter/blur
  * saves, Escape cancels. A blank value reverts to the ingested title. */
 function TitleEditor({
   title,
+  shown = null,
   onRename,
   editing,
   setEditing,
 }: {
   title: string | null;
+  /** What stands in the title's place until it is edited: a phase run's own name, since
+   * its title is the head of a boilerplate prompt. */
+  shown?: string | null;
   onRename: (raw: string) => void;
   editing: boolean;
   setEditing: (on: boolean) => void;
@@ -194,12 +183,12 @@ function TitleEditor({
         placeholder={t`session title…`}
         aria-label={t`session title`}
         maxLength={120}
-        className={`mt-2 w-full rounded-[8px] border border-line-strong bg-field px-2 py-1 text-ink outline-none focus:border-ink-dim ${TITLE_CLASS}`}
+        className={`mt-1.5 w-full rounded-lg border border-line-strong bg-field px-2 py-1 text-ink outline-none focus:border-ink-dim ${TITLE_CLASS}`}
       />
     );
   }
   return (
-    <div className="group mt-2 flex items-start gap-2">
+    <div className="group mt-1.5 flex items-start gap-2">
       <h2
         role="button"
         tabIndex={0}
@@ -213,7 +202,7 @@ function TitleEditor({
         data-tip={t`click to rename`}
         className={`m-0 cursor-text ${TITLE_CLASS} ${title === null ? 'text-ink-faint italic' : 'text-ink'}`}
       >
-        {title ?? t`(untitled session)`}
+        {shown ?? title ?? t`(untitled session)`}
       </h2>
       <button
         type="button"
@@ -257,14 +246,14 @@ function Menu({
   }, [open]);
   return (
     <span ref={root} className="relative inline-flex">
-      <button type="button" aria-expanded={open} aria-label={ariaLabel} onClick={() => setOpen((v) => !v)} className={BUTTON}>
+      <button type="button" aria-expanded={open} aria-label={ariaLabel} onClick={() => setOpen((v) => !v)} className={BTN}>
         {label}
       </button>
       {open && (
         <div
           role="group"
           aria-label={ariaLabel}
-          className="absolute top-[calc(100%+6px)] right-0 z-30 flex w-[320px] flex-col gap-2.5 rounded-[9px] border border-line-strong bg-surface p-3 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
+          className="absolute top-[calc(100%+6px)] right-0 z-30 flex w-[320px] flex-col gap-2.5 rounded-lg border border-line-strong bg-surface p-3 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
         >
           {children}
         </div>
@@ -273,32 +262,16 @@ function Menu({
   );
 }
 
-/** The state in one sentence: a dot, the bold lead in the state's colour, the rest
- * grey. Ticks each second only while a request's countdown is in it. */
-function StateLine({
-  detail,
-  state,
-  gate,
-  request,
-  now,
-}: {
-  detail: SessionDetail;
-  state: RowState;
-  gate: NeedsYouItem | undefined;
-  request: PermissionRequest | null;
-  now: string | null;
-}): JSX.Element {
-  const nowMs = useNowMs(request !== null ? 1000 : 15_000);
+/** The state in one sentence: the glyph, the bold lead in the state's colour, the rest
+ * grey. */
+function StateLine({ detail, state, now }: { detail: SessionDetail; state: RowState; now: string | null }): JSX.Element {
+  const nowMs = useNowMs(15_000);
   const lastEvent = detail.events[detail.events.length - 1];
-  const sentence = headerSentence({ detail, state, nowMs, lastEventAt: lastEvent?.ts ?? null, now, gate, request });
-  const tone = STATE_TONE[state];
+  const sentence = headerSentence({ detail, state, nowMs, lastEventAt: lastEvent?.ts ?? null, now });
   return (
-    <div data-testid="state-sentence" className="mt-2 flex items-start gap-2 text-[13.5px] leading-[1.5] text-ink-2">
-      <span aria-hidden="true" className={`mt-[5px] inline-block h-[9px] w-[9px] shrink-0 rounded-full ${tone.dot}`} />
-      <span>
-        <b className={`font-semibold ${tone.text}`}>{sentence.lead}</b> {sentence.rest}
-      </span>
-    </div>
+    <p data-testid="state-sentence" className="m-0 mt-0.5 text-[13px] leading-5 text-ink-dim">
+      <b className={`font-semibold ${STATE_TONE[state]}`}>{sentence.lead}</b> {sentence.rest}
+    </p>
   );
 }
 
@@ -347,21 +320,13 @@ function TabButton({
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-[12.5px] leading-[normal] font-medium transition-colors focus-visible:rounded-t-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-        active ? 'border-brand text-ink' : 'border-transparent text-ink-3 hover:text-ink'
+      className={`inline-flex shrink-0 cursor-pointer items-baseline gap-1 border-b-2 pt-2 pb-[7px] text-[13px] leading-[18px] whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
+        active ? 'border-ink font-medium text-ink' : 'border-transparent text-ink-dim hover:text-ink'
       }`}
     >
       {children}
-      {count > 0 && <span className="font-mono text-[10px] text-ink-faint">{count}</span>}
+      {count > 0 && <span className="font-mono text-[11px] text-ink-faint">{count}</span>}
     </button>
-  );
-}
-
-function BackLink({ to }: { to: string }): JSX.Element {
-  return (
-    <Link to={to} className="mb-2 block pt-0.5 font-mono text-[11px] text-ink-faint hover:text-ink desk:hidden">
-      <Trans>← sessions</Trans>
-    </Link>
   );
 }
 
@@ -386,10 +351,9 @@ function mockPending(): PendingSend[] {
   ];
 }
 
-/** The `⋯` of the action bar: the rare actions. One that cannot run now says why. */
+/** The `⋯` of the header: the rare actions. One that cannot run now says why. */
 function SessionMenu({
   detail,
-  state,
   extracting,
   onExtract,
   onStopProcess,
@@ -397,7 +361,6 @@ function SessionMenu({
   onRename,
 }: {
   detail: SessionDetail;
-  state: RowState;
   extracting: boolean;
   onExtract: () => void;
   onStopProcess: () => void;
@@ -408,15 +371,12 @@ function SessionMenu({
   const { t } = useLingui();
   const handoff = useContinueFromHandoff(detail);
   const items: OverflowMenuItem[] = [];
-  // Finished, extract tasks stands on the bar itself.
-  if (state !== 'done') {
-    items.push({
-      id: 'extract',
-      label: extracting ? t`extracting…` : t`extract tasks`,
-      onSelect: onExtract,
-      disabledReason: extracting ? t`already running` : null,
-    });
-  }
+  items.push({
+    id: 'extract',
+    label: extracting ? t`extracting…` : t`extract tasks`,
+    onSelect: onExtract,
+    disabledReason: extracting ? t`already running` : null,
+  });
   if (detail.cacheCold != null) {
     items.push({
       id: 'handoff',
@@ -460,11 +420,10 @@ export function SessionPane({
   /** The live last action of this session, from the list's WS feed. */
   now: string | null;
 }): JSX.Element {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const nowMs = useNowMs(15_000);
   const { hash } = useLocation();
-  const { rail: railCollapsed } = usePanels();
-  const colorFor = useProjectColor();
+  const { slug } = useParams<{ slug?: string }>();
   const [detail, setDetail] = useState<SessionDetail | null>(null);
   // The 202 answer: a run the daemon spawned whose transcript is not ingested
   // yet. Rendered as "starting…" (and re-polled) instead of a 404 error.
@@ -601,18 +560,17 @@ export function SessionPane({
     return () => clearTimeout(timer);
   }, [pending]);
 
-  // A working session opens on "now", the newest chat at the conversation's foot.
-  // Every other one opens at the top, so its header says how it ended, or holds the
-  // gate that waits on the operator (D-11). Both on switching to Chat and on first
-  // data load there. A link to the brief is the rail's to land (#handoff), and a file
-  // link in the usage fold scrolls to that file's row on the Diff tab instead.
-  // From `desk` up the rail is an island of its own beside the session's island
-  // (Sessions hands PlaceLayout `bareDetail`), never a block inside its scroll.
-  const railColumn = useMediaQuery('(min-width: 900px)');
+  // A session at work opens on "now", the newest chat at the conversation's foot, and so
+  // does one that waits on the operator: what it asks about was said there last. A
+  // finished one opens at the top. Both on switching to Chat and on first data load
+  // there. A file link in the usage fold scrolls to that file's row on the Diff tab
+  // instead.
+  const railDocked = useMediaQuery('(min-width: 1100px)');
+  const [contextOpen, setContextOpen] = useState(hash === '#handoff');
   const panelRef = useRef<HTMLDivElement | null>(null);
   const conversationRef = useRef<HTMLDivElement | null>(null);
-  // Where the panel stops with the conversation's foot on its own. Not scrollHeight:
-  // the rail can run longer in the flow or wrap under it, and that end is not "now". Negative when it all fits, so a short chat leaves the header in view.
+  // Where the panel stops with the conversation's foot on its own. Negative when it all
+  // fits, so a short chat stays at the top.
   const chatEndTop = useCallback((panel: HTMLDivElement): number => {
     const foot = conversationRef.current?.getBoundingClientRect().bottom ?? 0;
     return panel.scrollTop + foot - panel.getBoundingClientRect().bottom;
@@ -625,10 +583,8 @@ export function SessionPane({
   const [openDiff, setOpenDiff] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const loaded = detail !== null;
-  const opensAtFoot = detail !== null && rowState(detail, nowMs, gate) === 'working';
-  const toBrief = hash === '#handoff' && detail?.handoff != null;
-  // Where the open jump left the panel, while nothing has moved it since.
-  const jumpedTo = useRef<number | null>(null);
+  const openState = detail === null ? null : rowState(detail, nowMs, gate);
+  const opensAtFoot = openState === 'working' || openState === 'needs';
   useEffect(() => {
     const panel = panelRef.current;
     if (panel === null || !loaded) return;
@@ -638,30 +594,26 @@ export function SessionPane({
       if (scrollToDiffGroup(panel, target)) return;
     }
     if (tab !== 'chat') return;
-    if (!toBrief) panel.scrollTop = opensAtFoot ? chatEndTop(panel) : 0;
-    jumpedTo.current = opensAtFoot && !toBrief ? panel.scrollTop : null;
+    panel.scrollTop = opensAtFoot ? chatEndTop(panel) : 0;
     setAtBottom(parked(panel));
     // `opensAtFoot` intentionally omitted: a session that ends while it is open
     // must not throw the reader to the top.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, loaded]);
 
-  // The queue can answer after the session: until then an active session reads as
-  // working and takes the jump. Its gate is in the header, so go back up to it,
-  // unless the reader has moved since.
+  // The gate card takes its room from the panel. Whoever was at the conversation's foot
+  // stays there when it comes or goes.
+  const gated = gate !== undefined;
   useEffect(() => {
     const panel = panelRef.current;
-    if (gate === undefined || panel === null || jumpedTo.current === null) return;
-    if (panel.scrollTop === jumpedTo.current) {
-      panel.scrollTop = 0;
-      setAtBottom(parked(panel));
-    }
-    jumpedTo.current = null;
-  }, [gate, parked]);
+    if (panel !== null && tab === 'chat' && atBottom && opensAtFoot) panel.scrollTop = chatEndTop(panel);
+    // Only the card's coming and going moves the panel here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gated]);
 
   // Jump-to-latest (Chat tab): auto-FOLLOW new content only while the reader is
   // already parked at the conversation's foot (parkedAtFoot), so scrolling up to read
-  // history, or down to the rail, is never yanked back. `atBottom` is the sole state;
+  // history is never yanked back. `atBottom` is the sole state;
   // the "↓ Latest" pill shows its inverse. This is additive to the jump above: it
   // reads scroll position and only scrolls on NEW content, so the two never fight.
   const scrollToLatest = useCallback((): void => {
@@ -683,7 +635,6 @@ export function SessionPane({
     const content = loaded ? `${String(turnCount)}:${String(eventCount)}:${String(pendingCount)}` : null;
     const grew = contentSeen.current !== null && content !== null && content !== contentSeen.current;
     contentSeen.current = content;
-    if (grew) jumpedTo.current = null;
     if (!grew || tab !== 'chat' || !atBottom) return;
     const panel = panelRef.current;
     if (panel !== null) panel.scrollTop = chatEndTop(panel);
@@ -707,8 +658,7 @@ export function SessionPane({
   };
 
   // `send prompt`, `resume with a reply` and `write my own` all land in the composer,
-  // whichever channel it sends through (CommandInput picks it). It sits under the
-  // conversation, so opening it also scrolls there. It is mounted only on the Chat
+  // whichever channel it sends through (CommandInput picks it). It is mounted only on the Chat
   // tab: the effect finishes what a tab switch starts.
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const wantComposer = useRef(false);
@@ -878,7 +828,7 @@ export function SessionPane({
     });
   };
 
-  // The permission request behind the gate: its expiry is the sentence's countdown.
+  // The permission request behind the gate: its expiry is the card's countdown.
   const request = usePendingRequest(
     detail === null || gate === undefined ? null : gate.requestId,
     detail?.projectSlug ?? '',
@@ -903,26 +853,27 @@ export function SessionPane({
     return { tokens, cost, errors };
   }, [detail]);
 
+  const back = <CrumbBack to={listHref}>{t`Sessions`}</CrumbBack>;
   if (error !== null) {
     return (
-      <div className="px-4 pt-[22px] desk:px-7">
-        <BackLink to={listHref} />
+      <div className="px-4 pt-[18px] desk:px-7">
+        <div className="mb-2 font-mono text-[11px] leading-6">{back}</div>
         <ErrorBox message={error} onRetry={load} />
       </div>
     );
   }
   if (detail === null && pendingRun !== null) {
     return (
-      <div className="px-4 pt-[22px] desk:px-7">
-        <BackLink to={listHref} />
+      <div className="px-4 pt-[18px] desk:px-7">
+        <div className="mb-2 font-mono text-[11px] leading-6">{back}</div>
         <PendingRunNotice run={pendingRun} onRetry={load} />
       </div>
     );
   }
   if (detail === null || facts === null) {
     return (
-      <div className="px-4 pt-[22px] desk:px-7">
-        <BackLink to={listHref} />
+      <div className="px-4 pt-[18px] desk:px-7">
+        <div className="mb-2 font-mono text-[11px] leading-6">{back}</div>
         <Loading label={t`session…`} />
       </div>
     );
@@ -930,6 +881,7 @@ export function SessionPane({
 
   const state = rowState(detail, nowMs, gate);
   const plan = detail.planGroup != null;
+  const runName = runRole(detail.title) === null ? null : (phaseRunNames([detail], i18n).get(detail.id) ?? null);
   const stepCount = detail.events.length;
   const chatCount = detail.turns.filter((turn) => turn.text !== null && turn.text !== '').length;
   const diffCount = new Set(detail.fileChanges.map((c) => c.filePath)).size;
@@ -945,45 +897,58 @@ export function SessionPane({
       ? `${fmtTime(detail.startedAt)} → ${fmtTime(detail.endedAt)}`
       : compactSpan(nowMs - new Date(detail.startedAt).getTime());
 
-  // The numbers strip, in a fixed order: tokens · cost · context · plan · errors ·
-  // recovered · cold restarts. A zero column is left out; one past its threshold
-  // is red, label included.
-  const numbers: NumberItem[] = [];
-  if (facts.tokens > 0) numbers.push({ label: t`tokens`, value: fmtTokens(facts.tokens) });
-  if (facts.cost !== null && facts.cost > 0) numbers.push({ label: t`cost`, value: fmtCost(facts.cost), tone: 'brand' });
+  // The facts line: tokens and cost always, the rest only when it says something. What
+  // is past its threshold is red.
+  const numbers: { key: string; text: string; tone?: string }[] = [];
+  const tokens = fmtTokens(facts.tokens);
+  if (facts.tokens > 0) numbers.push({ key: 'tokens', text: t`${tokens} tokens` });
+  if (facts.cost !== null && facts.cost > 0) numbers.push({ key: 'cost', text: fmtCost(facts.cost) });
   if (contextPct !== null) {
+    const pct = String(Math.round(contextPct));
     if (contextPct > 0) {
-      numbers.push({
-        label: t`context`,
-        value: `${String(Math.round(contextPct))} %`,
-        barPercent: contextPct,
-        alarm: contextPct >= CONTEXT_PCT_ALARM,
-      });
+      const alarm = contextPct >= CONTEXT_PCT_ALARM;
+      numbers.push({ key: 'context', text: t`context ${pct}%`, ...(alarm ? { tone: 'text-red' } : {}) });
     }
-  } else if ((detail.contextTokens ?? 0) > 0) {
-    // No link mod: the window size is unknown, so tokens, no percentage and no bar.
-    // The fat-session thresholds still warn: every turn re-reads this context.
+  } else if ((detail.contextTokens ?? 0) >= CONTEXT_WARN) {
+    // No link mod: the window size is unknown, so tokens and no percentage. The
+    // fat-session thresholds still warn: every turn re-reads this context.
     const ctx = detail.contextTokens ?? 0;
-    numbers.push({
-      label: t`context`,
-      value: fmtTokens(ctx),
-      tone: ctx >= CONTEXT_WARN ? 'amber' : 'default',
-      alarm: ctx >= FLAG_CONTEXT_TOKENS,
-    });
+    const size = fmtTokens(ctx);
+    numbers.push({ key: 'context', text: t`context ${size}`, ...(ctx >= FLAG_CONTEXT_TOKENS ? { tone: 'text-red' } : {}) });
   }
-  // The plan's limit is known only from the link mod.
+  // The plan's limit is known only from the link mod; the context panel shows it always.
   const limit = detail.link == null ? null : topRateLimit(detail.link.rateLimits);
-  if (limit !== null && limit.percentUsed > 0) {
+  if (limit !== null && limit.percentUsed >= FLAG_LIMIT_PCT) {
+    const pct = String(Math.round(limit.percentUsed));
+    numbers.push({ key: 'limit', text: t`limit ${pct}% used`, tone: 'text-red' });
+  }
+  if (facts.errors > 0) {
     numbers.push({
-      label: t`plan`,
-      value: `${String(Math.round(limit.percentUsed))} %`,
-      barPercent: limit.percentUsed,
-      alarm: limit.percentUsed >= FLAG_LIMIT_PCT,
+      key: 'errors',
+      text: plural(facts.errors, { one: '# error', few: '# errors', many: '# errors', other: '# errors' }),
+      tone: 'text-red',
     });
   }
-  if (facts.errors > 0) numbers.push({ label: t`errors`, value: String(facts.errors), alarm: true });
-  if (detail.recovered > 0) numbers.push({ label: t`recovered`, value: String(detail.recovered), tone: 'green' });
-  if ((detail.coldRestarts ?? 0) > 0) numbers.push({ label: t`cold restarts`, value: String(detail.coldRestarts) });
+  if (detail.recovered > 0) {
+    numbers.push({
+      key: 'recovered',
+      text: plural(detail.recovered, { one: '# recovered', few: '# recovered', many: '# recovered', other: '# recovered' }),
+    });
+  }
+  const coldRestarts = detail.coldRestarts ?? 0;
+  if (coldRestarts > 0) {
+    numbers.push({
+      key: 'cold',
+      text: plural(coldRestarts, {
+        one: '# cold restart',
+        few: '# cold restarts',
+        many: '# cold restarts',
+        other: '# cold restarts',
+      }),
+    });
+  }
+  // The gate card says the state; what the sentence adds beside it goes here.
+  const cold = gate === undefined ? null : coldClause(detail);
 
   const redirect = redirectChannel(detail);
   const killable = killSlotKind(detail);
@@ -992,28 +957,9 @@ export function SessionPane({
   const stopKind: 'kill' | 'stop' | null = killable === 'killable' ? 'kill' : live ? 'stop' : null;
   const stopReason =
     stopKind !== null ? null : killable === 'exited' ? t`the process already exited` : t`no process to stop`;
-  const controllable = detail.link?.controllable === true;
-  // Why Stop turn (and, with no composer either, send prompt) is off: grey, on the right.
-  const barReason =
-    !live || controllable
-      ? null
-      : detail.link == null
-        ? t`no link mod on this session`
-        : t`the link mod is not polling for commands`;
   const focusHref = safeHref(gate?.termFocusUrl ?? null, TERM_FOCUS_SCHEMES);
   const outcome = detail.outcome ?? null;
   const outcomeLabel = outcome === null ? t`outcome ▾` : t`outcome ${OUTCOME_GLYPH[outcome].glyph} ▾`;
-  const extractButton = (
-    <button
-      type="button"
-      onClick={runExtract}
-      disabled={extracting}
-      data-tip={t`run a model pass over this session and suggest board tasks from what it left behind`}
-      className={`${BUTTON} disabled:cursor-progress disabled:opacity-60`}
-    >
-      {extracting ? t`extracting…` : t`extract tasks`}
-    </button>
-  );
   const outcomePicker = (
     <ExplainPair id="session-outcome">
       <OutcomePicker value={outcome} onChange={setOutcome} />
@@ -1021,91 +967,135 @@ export function SessionPane({
   );
   const placeholder =
     state === 'needs'
-      ? t`reply · this resumes the session`
+      ? gate !== undefined && gate.kind !== 'question' && gate.kind !== 'awaiting_reply'
+        ? t`Or write what to do instead`
+        : t`Write a reply`
       : live
-        ? t`queue a message · delivered after this step`
-        : t`reply to resume from the saved conversation`;
+        ? t`Write a message, it goes out after this step`
+        : t`Write a reply to resume the session`;
 
-  const rail = (
+  const context = (
     <SessionRail
       detail={detail}
       state={state}
       nowMs={nowMs}
-      costUsd={facts.cost}
-      onShowSteps={() => setTab('steps')}
-      onShowDiff={() => showDiffs()}
-      column={railColumn}
+      onShowSteps={() => {
+        setContextOpen(false);
+        setTab('steps');
+      }}
+      onShowDiff={() => {
+        setContextOpen(false);
+        showDiffs();
+      }}
+      {...(railDocked ? {} : { onClose: () => setContextOpen(false) })}
     />
   );
 
   return (
-    <div className="flex h-full min-h-0 desk:gap-2">
+    <div className="relative flex h-full min-h-0 desk:gap-2">
       <div
         data-testid="session-detail"
-        className="flex h-full min-h-0 min-w-0 flex-1 flex-col desk:overflow-hidden desk:rounded-xl desk:border desk:border-line desk:bg-surface"
+        className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-surface desk:overflow-hidden desk:rounded-xl desk:border desk:border-line"
       >
         <DetailHeader flush>
-          <BackLink to={listHref} />
-
-          {/* The facts line: where it runs, on what, for how long, the task, the labels. */}
           <div
             data-testid="session-facts"
-            className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] leading-[normal] text-ink-faint"
+            className="flex min-w-0 items-center gap-2.5 font-mono text-[11px] leading-6 text-ink-faint"
           >
-            <span className="inline-flex items-center gap-[5px]">
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: colorFor(detail.projectSlug) }}
-              />
-              {projectLabel(detail.projectName, detail.projectSlug)}
+            {back}
+            <span className="hidden shrink-0 text-ink-2 split:inline">{plan ? t`Plan run` : t`Session`}</span>
+            {/* The project only where the list mixes them, the account only when it is
+                not the default one. */}
+            <span className="min-w-0 truncate">
+              {[
+                ...(slug === undefined ? [projectLabel(detail.projectName, detail.projectSlug)] : []),
+                ...(detail.gitBranch === null ? [] : [detail.gitBranch]),
+                span,
+                ...(account === null ? [] : [account]),
+              ].join(' · ')}
             </span>
-            <span aria-hidden="true">·</span>
-            <span>{plan ? t`plan run` : t`session`}</span>
-            {model !== null && (
-              <>
-                <span aria-hidden="true">·</span>
-                {/* Both ends of a move: amber and "fell back to" are kept for a move
-                    down, the thing that explains a weaker answer. */}
-                {moved === null ? (
-                  <span>{model}</span>
-                ) : (
-                  <span className={moved.fellBack ? 'text-amber' : undefined}>
-                    {modelShortName(moved.from)} {moved.fellBack ? t`→ fell back to` : t`→ changed to`}{' '}
-                    {modelShortName(moved.to)}
-                  </span>
-                )}
-              </>
-            )}
-            <span aria-hidden="true">·</span>
-            <span>{span}</span>
-            {detail.gitBranch !== null && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{detail.gitBranch}</span>
-              </>
-            )}
-            {/* Only a non-default subscription: on a one-account machine it would
-                read "default" on every session. */}
-            {account !== null && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{account}</span>
-              </>
-            )}
-            {detail.taskExternalId != null && (
-              <TaskChip
-                externalId={detail.taskExternalId}
-                linkSource={detail.taskLinkSource}
-                confidence={detail.taskConfidence}
-              />
-            )}
           </div>
 
-          <TitleEditor title={detail.title} onRename={rename} editing={renaming} setEditing={setRenaming} />
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+            <div className="min-w-0 flex-1 basis-[280px]">
+              <TitleEditor
+                title={detail.title}
+                shown={runName}
+                onRename={rename}
+                editing={renaming}
+                setEditing={setRenaming}
+              />
 
-          {/* The state is said here and nowhere else in the header. */}
-          <StateLine detail={detail} state={state} gate={gate} request={request} now={now} />
+              {/* The state is said here and nowhere else in the header. */}
+              {gate === undefined && <StateLine detail={detail} state={state} now={now} />}
+              {(model !== null || numbers.length > 0 || cold !== null) && (
+                <p data-testid="session-numbers" className="m-0 mt-0.5 flex flex-wrap gap-x-1.5 text-[13px] leading-5 text-ink-dim">
+                  {[
+                    ...(model === null
+                      ? []
+                      : [
+                          moved === null
+                            ? { key: 'model', text: model.replace(/^claude-/, '') }
+                            : {
+                                // Both ends of a move: "fell back to" is kept for a move
+                                // down, the thing that explains a weaker answer.
+                                key: 'model',
+                                text: `${modelShortName(moved.from)} ${moved.fellBack ? t`→ fell back to` : t`→ changed to`} ${modelShortName(moved.to)}`,
+                                ...(moved.fellBack ? { tone: 'font-medium text-ink' } : {}),
+                              },
+                        ]),
+                    ...numbers,
+                    ...(cold === null ? [] : [{ key: 'cache', text: cold }]),
+                  ].map((fact, i) => (
+                    <span key={fact.key} data-fact={fact.key} className={fact.tone}>
+                      {i > 0 && (
+                        <span aria-hidden="true" className="mr-1.5 font-normal text-ink-dim">
+                          ·
+                        </span>
+                      )}
+                      {fact.text}
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
+
+            {/* This state's actions, then `⋯`. What waits on the operator is answered on
+                the gate card, and a message is written in the composer. */}
+            <div data-testid="session-actions" className="flex flex-wrap items-center gap-2 pt-1.5">
+              {!railDocked && (
+                <button
+                  type="button"
+                  aria-expanded={contextOpen}
+                  onClick={() => setContextOpen((on) => !on)}
+                  className={BTN}
+                >
+                  {t`Context`}
+                </button>
+              )}
+              {live && (
+                <SessionControls session={detail} compact stopClassName={BTN_STOP} />
+              )}
+              {state === 'needs' && focusHref !== null && (
+                <a href={focusHref} className={BTN}>
+                  {t`Open in terminal ↗`}
+                </a>
+              )}
+              {finished && (
+                <Menu label={outcomeLabel} ariaLabel={t`session outcome`}>
+                  {outcomePicker}
+                </Menu>
+              )}
+              <SessionMenu
+                detail={detail}
+                extracting={extracting}
+                onExtract={runExtract}
+                onStopProcess={() => setStopAsk(true)}
+                stopReason={stopReason}
+                onRename={() => setRenaming(true)}
+              />
+            </div>
+          </div>
 
           {/* Alarms that act: renders nothing on most sessions. */}
           <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
@@ -1131,7 +1121,7 @@ export function SessionPane({
           {extractNote !== null && (
             <div
               role="status"
-              className={`mt-2 flex items-start gap-2 rounded-[6px] border px-2 py-1 font-mono text-[11px] ${
+              className={`mt-2 flex items-start gap-2 rounded-md border px-2 py-1 text-[12px] ${
                 extractNote.tone === 'ok' ? 'border-green text-green' : 'border-red text-red'
               }`}
             >
@@ -1147,26 +1137,7 @@ export function SessionPane({
             </div>
           )}
 
-          {numbers.length > 0 && (
-            <div data-testid="session-numbers" className="mt-4">
-              <NumbersStrip items={numbers} />
-            </div>
-          )}
-
-          {gate !== undefined && (
-            <SessionGate
-              key={`${gate.kind}:${String(gate.requestId)}`}
-              item={gate}
-              session={detail}
-              onChanged={onGateChanged}
-              onOpenComposer={openComposer}
-              canCompose={redirect !== null}
-              actions={actions}
-              request={request}
-            />
-          )}
-
-          <div role="tablist" className="mt-[18px] flex flex-wrap items-center gap-0.5">
+          <div role="tablist" className="mt-2 flex items-center gap-4 overflow-x-auto [scrollbar-width:none] sm:gap-[22px]">
             <TabButton active={tab === 'chat'} onClick={() => setTab('chat')} count={chatCount}>
               {t`Chat`}
             </TabButton>
@@ -1176,54 +1147,6 @@ export function SessionPane({
             <TabButton active={tab === 'diff'} onClick={() => setTab('diff')} count={diffCount}>
               {t`Diff`}
             </TabButton>
-            <span className="min-w-2 flex-1" />
-            {/* The action bar: this state's main action, a secondary or two, then `⋯`.
-                Waiting on a permission, allow and deny are the gate card's above. */}
-            <div data-testid="session-actions" className="inline-flex flex-wrap items-center gap-1.5 py-1">
-              {live && (
-                <>
-                  <SessionControls
-                    session={detail}
-                    compact
-                    stopClassName={`${BUTTON_RED} disabled:cursor-not-allowed disabled:opacity-50`}
-                  />
-                  <button
-                    type="button"
-                    disabled={redirect === null}
-                    onClick={openComposer}
-                    className={`${BUTTON} disabled:cursor-not-allowed disabled:opacity-50`}
-                  >
-                    {t`send prompt`}
-                  </button>
-                </>
-              )}
-              {state === 'needs' && focusHref !== null && (
-                <a href={focusHref} className={BUTTON}>
-                  {t`open in terminal ↗`}
-                </a>
-              )}
-              {(state === 'failed' || state === 'stopped') && (
-                <button type="button" onClick={openComposer} className={BUTTON_ACCENT}>
-                  {t`resume with a reply`}
-                </button>
-              )}
-              {finished && (
-                <Menu label={outcomeLabel} ariaLabel={t`session outcome`}>
-                  {outcomePicker}
-                </Menu>
-              )}
-              {state === 'done' && extractButton}
-              <SessionMenu
-                detail={detail}
-                state={state}
-                extracting={extracting}
-                onExtract={runExtract}
-                onStopProcess={() => setStopAsk(true)}
-                stopReason={stopReason}
-                onRename={() => setRenaming(true)}
-              />
-              {barReason !== null && <span className="font-mono text-[10.5px] text-ink-faint">{barReason}</span>}
-            </div>
           </div>
         </DetailHeader>
 
@@ -1232,67 +1155,81 @@ export function SessionPane({
           onScroll={tab === 'chat' ? onPanelScroll : undefined}
           className="min-h-0 flex-1 overflow-y-auto [-webkit-overflow-scrolling:touch]"
         >
-          <div className={`flex flex-wrap items-start gap-7 px-4 pt-1 pb-10 desk:px-7 ${railCollapsed ? 'desk:gap-3' : ''}`}>
-            <div ref={conversationRef} className="min-w-0 flex-[1_1_520px]">
-              <div role="tabpanel">
-                {tab === 'steps' && (
-                  <>
-                    <Timeline detail={detail} live={state === 'working'} gateTier={gate === undefined ? undefined : gateTier(gate, null)} />
-                    <div className="mt-3 wide:hidden">
-                      <SummaryChips events={detail.events} />
-                    </div>
-                    <div className="mt-3 border-t border-line">
-                      <Fold label={t`swarm`} open={swarmOpen} onToggle={() => setSwarmOpen((on) => !on)}>
-                        <SwarmPanel projectId={detail.projectId} projectSlug={detail.projectSlug} sender={detail} />
-                      </Fold>
-                      <Fold
-                        label={t`usage · agents · skills · files`}
-                        open={usageOpen}
-                        onToggle={() => setUsageOpen((on) => !on)}
-                      >
-                        <DetailRail
-                          sessionId={detail.id}
-                          turns={detail.turns}
-                          events={detail.events}
-                          fileChanges={detail.fileChanges}
-                          onShowDiffs={showDiffs}
-                        />
-                      </Fold>
-                    </div>
-                  </>
-                )}
-                {tab === 'chat' && <Chat detail={detail} pending={pending} onRetry={onRetry} gated={gate !== undefined} />}
-                {tab === 'diff' && <Diffs changes={detail.fileChanges} openPath={openDiff} />}
-              </div>
-              {tab === 'chat' && !atBottom && (
-                <button
-                  type="button"
-                  onClick={scrollToLatest}
-                  aria-label={t`Jump to latest`}
-                  className="sticky bottom-[72px] z-10 mx-auto flex w-max items-center gap-1.5 rounded-[8px] border border-line-strong bg-surface2 px-3 py-1.5 font-mono text-[11px] text-ink transition-colors hover:border-brand hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                >
-                  <span aria-hidden="true">↓</span>
-                  <Trans>Latest</Trans>
-                </button>
+          <div ref={conversationRef} className="px-4 py-4 desk:px-7">
+            <div role="tabpanel">
+              {tab === 'steps' && (
+                <>
+                  <Timeline detail={detail} live={state === 'working'} gateTier={gate === undefined ? undefined : gateTier(gate, null)} />
+                  <div className="mt-3 wide:hidden">
+                    <SummaryChips events={detail.events} />
+                  </div>
+                  <div className="mt-3 border-t border-line">
+                    <Fold label={t`swarm`} open={swarmOpen} onToggle={() => setSwarmOpen((on) => !on)}>
+                      <SwarmPanel projectId={detail.projectId} projectSlug={detail.projectSlug} sender={detail} />
+                    </Fold>
+                    <Fold
+                      label={t`usage · agents · skills · files`}
+                      open={usageOpen}
+                      onToggle={() => setUsageOpen((on) => !on)}
+                    >
+                      <DetailRail
+                        sessionId={detail.id}
+                        turns={detail.turns}
+                        events={detail.events}
+                        fileChanges={detail.fileChanges}
+                        onShowDiffs={showDiffs}
+                      />
+                    </Fold>
+                  </div>
+                </>
               )}
-              {tab === 'chat' && (
-                <CommandInput
-                  sessionId={detail.id}
-                  procState={detail.procState}
-                  resumeInFlight={detail.resumeInFlight ?? false}
-                  linkControllable={detail.link?.controllable === true}
-                  onSent={onSent}
-                  onSendFailed={onSendFailed}
-                  placeholder={placeholder}
-                  inputRef={composerRef}
-                />
-              )}
+              {tab === 'chat' && <Chat detail={detail} pending={pending} onRetry={onRetry} gated={gate !== undefined} />}
+              {tab === 'diff' && <Diffs changes={detail.fileChanges} openPath={openDiff} />}
             </div>
-            {!railColumn && rail}
           </div>
         </div>
+
+        {(gate !== undefined || tab === 'chat') && (
+          <div data-testid="session-foot" className="relative flex shrink-0 flex-col gap-2.5 px-4 pb-3.5 desk:px-7">
+            {tab === 'chat' && !atBottom && (
+              <button
+                type="button"
+                onClick={scrollToLatest}
+                aria-label={t`Jump to latest`}
+                className="absolute bottom-full left-1/2 z-10 mb-2 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-[12px] text-ink transition-colors hover:border-ink-faint"
+              >
+                <span aria-hidden="true">↓</span>
+                <Trans>Latest</Trans>
+              </button>
+            )}
+            {gate !== undefined && (
+              <SessionGate
+                key={`${gate.kind}:${String(gate.requestId)}`}
+                item={gate}
+                session={detail}
+                onChanged={onGateChanged}
+                onOpenComposer={openComposer}
+                canCompose={redirect !== null}
+                actions={actions}
+                request={request}
+              />
+            )}
+            {tab === 'chat' && (
+              <CommandInput
+                sessionId={detail.id}
+                procState={detail.procState}
+                resumeInFlight={detail.resumeInFlight ?? false}
+                linkControllable={detail.link?.controllable === true}
+                onSent={onSent}
+                onSendFailed={onSendFailed}
+                placeholder={placeholder}
+                inputRef={composerRef}
+              />
+            )}
+          </div>
+        )}
       </div>
-      {railColumn && rail}
+      {railDocked ? context : contextOpen && context}
     </div>
   );
 }

@@ -80,7 +80,7 @@ export function PlainSummary({ taskId, kind, path, version }: PlainSummaryProps)
       );
     case 'ready':
       return (
-        <div className="text-[14px] leading-relaxed">
+        <div className="text-[13px] leading-5">
           <Markdown text={state.text} />
         </div>
       );

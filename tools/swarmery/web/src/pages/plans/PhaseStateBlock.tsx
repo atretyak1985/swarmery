@@ -332,28 +332,11 @@ export function PhaseStateBlock({
   const rerunNote = rerun !== null && rerun.phaseId === phaseId ? rerun.text : null;
 
   // A phase that is not yet started, or waiting on another phase's own work,
-  // is not "stuck": off the Review tab it gets one thin status line (title,
-  // age) instead of the boxed "why it is stuck" block every tab would
-  // otherwise open with — but only while the daemon offers no action of its
+  // is not "stuck", and the header's state line says so already: off the Review
+  // tab it gets no block, but only while the daemon offers no action of its
   // own (`state.next === null`). Anything it DOES offer still belongs in the
   // boxed block, where the control lives.
-  if (!detail && state.next === null && others.length === 0 && rerunNote === null && SLIM_CODES.has(blocker.code)) {
-    return (
-      <section
-        aria-label={t`phase state`}
-        data-testid="state-slim"
-        className="mb-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line pb-3"
-      >
-        <span className={`font-bold ${DOT[tone]}`} aria-hidden="true">
-          ●
-        </span>
-        <span className="text-[13px] text-ink">{blockerTitle(blocker, t2)}</span>
-        {blocker.since !== undefined && blocker.since !== '' && (
-          <span className="font-mono text-[10.5px] text-ink-faint">{t`since ${fmtAgo(blocker.since)}`}</span>
-        )}
-      </section>
-    );
-  }
+  if (!detail && state.next === null && others.length === 0 && rerunNote === null && SLIM_CODES.has(blocker.code)) return null;
 
   // branch-conflict's "work you don't want" secondary path — never routed
   // through `next` (the daemon only ever offers push-pr/retry for it), so it
@@ -378,33 +361,9 @@ export function PhaseStateBlock({
       />
     ) : null;
 
-  // A phase whose agent is simply at work is not stuck: off the Review tab it
-  // gets one thin status line (title, age, live-run link) instead of the boxed
-  // "why it is stuck" block, which every tab would otherwise open with.
-  if (!detail && blocker.code === 'running' && others.length === 0 && rerunNote === null) {
-    return (
-      <section
-        aria-label={t`phase state`}
-        data-testid="state-running"
-        className="mb-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line pb-3"
-      >
-        <span className={`font-bold ${DOT[tone]} motion-safe:animate-pulse`} aria-hidden="true">
-          ●
-        </span>
-        <span className="text-[13px] text-ink">{blockerTitle(blocker, t2)}</span>
-        {blocker.since !== undefined && blocker.since !== '' && (
-          <span className="font-mono text-[10.5px] text-ink-faint">{t`since ${fmtAgo(blocker.since)}`}</span>
-        )}
-        {phase.runSessionUuid != null && (
-          <span id={PHASE_ANSWER_ID} className="ml-auto">
-            <Link to={sessionHref(phase.runSessionUuid)} className="font-mono text-[11px] text-brand hover:underline">
-              {t`open the live run →`}
-            </Link>
-          </span>
-        )}
-      </section>
-    );
-  }
+  // Neither is a phase whose agent is simply at work: the header names it, says for
+  // how long, and links to the live run.
+  if (!detail && blocker.code === 'running' && others.length === 0 && rerunNote === null) return null;
 
   return (
     <section aria-label={t`phase state`} className="mb-5 space-y-4 rounded-lg border border-line-strong bg-surface px-3 py-3">

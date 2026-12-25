@@ -137,11 +137,13 @@ describe('the state sentence', () => {
     expect(text).toMatch(/^Working · last action \d+[smh] ago — editing src\/orders\.ts\.$/);
   });
 
-  it('waiting on a permission: how long, the tool and its command, the countdown', async () => {
+  it('is left to the gate card while the session waits on a permission', async () => {
     vi.mocked(api.fetchApprovals).mockResolvedValue([request(252)]);
     renderPane(makeDetail(), { gate: GATE });
-    await waitFor(async () => expect(await sentence()).toContain('Expires in'));
-    expect(await sentence()).toMatch(/^Waiting for your permission for 3m · Bash: npm test\. Expires in 4:[01]\d\.$/);
+    const gate = await screen.findByTestId('session-gate');
+    expect(gate.textContent).toContain('Waiting for your permission for 3m.');
+    expect(gate.textContent).toContain('npm test');
+    expect(screen.queryByTestId('state-sentence')).toBeNull();
   });
 
   it('waiting on an answer', async () => {
@@ -196,18 +198,16 @@ describe('the state sentence', () => {
   });
 });
 
-describe('the numbers strip', () => {
-  // Each column: the value, then the label (then the bar, on the ones with a limit).
-  const columns = (): HTMLElement[] =>
-    Array.from(screen.getByTestId('session-numbers').children[0]?.children ?? []) as HTMLElement[];
-  const labels = (): string[] => columns().map((col) => col.children[1]?.textContent ?? '');
-  const column = (label: string): HTMLElement => {
-    const found = columns().find((col) => col.children[1]?.textContent === label);
-    if (found === undefined) throw new Error(`no ${label} column`);
+describe('the line of facts', () => {
+  const facts = (): HTMLElement[] => Array.from(screen.getByTestId('session-numbers').querySelectorAll<HTMLElement>('[data-fact]'));
+  const keys = (): string[] => facts().map((f) => f.dataset.fact ?? '');
+  const fact = (key: string): HTMLElement => {
+    const found = facts().find((f) => f.dataset.fact === key);
+    if (found === undefined) throw new Error(`no ${key} fact`);
     return found;
   };
 
-  it('keeps the fixed order, leaves zero columns out, and reds a column past its threshold with its label', async () => {
+  it('keeps the fixed order, leaves zeros out, and reds a fact past its threshold', async () => {
     renderPane(
       makeDetail({
         events: [
@@ -228,28 +228,26 @@ describe('the numbers strip', () => {
       }),
     );
     await screen.findByTestId('session-numbers');
-    expect(labels()).toEqual(['tokens', 'cost', 'context', 'plan', 'errors', 'cold restarts']);
-    const context = column('context');
-    expect(context.hasAttribute('data-alarm')).toBe(true);
-    expect(context.children[0]?.className).toContain('text-red');
-    expect(context.children[1]?.className).toContain('text-red');
-    expect(column('plan').hasAttribute('data-alarm')).toBe(false);
-    expect(column('plan').children[1]?.className).toContain('text-ink-faint');
-    expect(column('errors').hasAttribute('data-alarm')).toBe(true);
+    // A plan limit with room left is the context panel's to show, not an alarm here.
+    expect(keys()).toEqual(['model', 'tokens', 'cost', 'context', 'errors', 'cold']);
+    expect(fact('context').textContent).toContain('context 62%');
+    expect(fact('context').className).toContain('text-red');
+    expect(fact('errors').className).toContain('text-red');
+    expect(fact('cost').className).not.toContain('text-red');
   });
 
-  it('without the link mod: context in tokens (red past the fat line), and no plan column', async () => {
+  it('without the link mod: context in tokens (red past the fat line), and no limit', async () => {
     renderPane(makeDetail({ turns: [], contextTokens: 320_000, link: null }));
     await screen.findByTestId('session-numbers');
-    expect(labels()).toEqual(['context']);
-    expect(column('context').children[0]?.textContent).toBe('320K');
-    expect(column('context').hasAttribute('data-alarm')).toBe(true);
+    expect(keys()).toEqual(['model', 'context']);
+    expect(fact('context').textContent).toContain('context 320K');
+    expect(fact('context').className).toContain('text-red');
   });
 
-  it('draws no strip at all when every column is zero', async () => {
+  it('names only the model when there is nothing to count', async () => {
     renderPane(makeDetail({ turns: [] }));
-    await screen.findByTestId('state-sentence');
-    expect(screen.queryByTestId('session-numbers')).toBeNull();
+    await screen.findByTestId('session-numbers');
+    expect(keys()).toEqual(['model']);
   });
 });
 
@@ -285,24 +283,21 @@ describe('waiting on a permission', () => {
     vi.mocked(api.fetchApprovals).mockResolvedValue([request(252)]);
     renderPane(makeDetail(), { gate: GATE });
     await waitFor(() => expect(screen.getByText(/^expires in 4:[01]\d$/)).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: /allow once/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
     await waitFor(() => expect(api.resolveApproval).toHaveBeenCalledWith(11, 'approve', undefined, undefined));
-    fireEvent.click(screen.getByRole('button', { name: /^deny/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^deny/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Deny/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Deny/ }));
     await waitFor(() => expect(api.resolveApproval).toHaveBeenCalledWith(11, 'deny', undefined, undefined));
     expect(api.fetchApprovals).toHaveBeenCalledWith('pending', 'orders-api');
   });
 });
 
 describe('the action bar and ⋯', () => {
-  it('working: stop turn and send prompt, the reason in grey when no link mod reaches it', async () => {
+  it('working: stop turn, off with its reason when no link mod reaches the session', async () => {
     renderPane(makeDetail({ procPid: 9, procState: 'running' }));
     const bar = await screen.findByTestId('session-actions');
     const stopTurn = within(bar).getByRole('button', { name: 'Stop turn' }) as HTMLButtonElement;
-    const send = within(bar).getByRole('button', { name: 'send prompt' }) as HTMLButtonElement;
     expect(stopTurn.disabled).toBe(true);
-    expect(send.disabled).toBe(true);
-    expect(within(bar).getByText('no link mod on this session').className).toContain('text-ink-faint');
   });
 
   // One way to write to a session: the composer. No second prompt box opens.
@@ -314,9 +309,7 @@ describe('the action bar and ⋯', () => {
   const QUESTION: NeedsYouItem = { ...GATE, kind: 'awaiting_reply', requestId: null, toolName: '', question: 'Ship it?' };
 
   it.each([
-    ['send prompt', 'active', undefined],
-    ['write my own', 'awaiting_reply', QUESTION],
-    ['reply', 'awaiting_reply', QUESTION],
+    ['Write a reply', 'awaiting_reply', QUESTION],
   ] as const)('a linked terminal session: "%s" scrolls to the composer and focuses it', async (name, status, gate) => {
     const scrollTo = vi.fn();
     Element.prototype.scrollTo = scrollTo as unknown as typeof Element.prototype.scrollTo;

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 //
-// The session's gate for a question with no suggested replies. Both its buttons lead
-// to a written reply, so with a live terminal process and no link mod they have
-// nowhere to go. The claims:
+// The session's gate card. A question with no options to pick leads to a written
+// reply, so with a live terminal process and no link mod it has nowhere to go. A
+// permission is answered on the card itself. The claims:
 //
-//   1. With a way in, both buttons open it, and so do `e` and `x`.
-//   2. Without one, both are disabled, the keys do nothing, and the card says why.
-//   3. A suggested reply still goes out as it did.
+//   1. With a way in, the button opens the composer, and so do `e` and `x`.
+//   2. Without one it is disabled, the keys do nothing, and the card says why.
+//   3. A permission shows its command, allows on one press and denies on two.
+//   4. A production deploy can only be denied from here.
 //
 // Runs with the rest of the web suite: `npm test`.
 
@@ -14,7 +15,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../api';
 import type { NeedsYouItem, SessionDetail } from '../../api/types';
-import { cleanup, fireEvent, render, screen } from '../../test/render';
+import { cleanup, fireEvent, render, screen, waitFor } from '../../test/render';
 import { SessionGate } from './SessionGate';
 import type { PaneActions } from './SessionPane';
 
@@ -49,7 +50,6 @@ function renderGate(canCompose: boolean, item: NeedsYouItem = ITEM): { open: () 
         onChanged={() => {}}
         onOpenComposer={open}
         canCompose={canCompose}
-        onSent={() => {}}
         actions={actions}
       />
     </MemoryRouter>,
@@ -65,23 +65,49 @@ afterEach(() => {
 });
 
 describe('SessionGate, a question with no suggestions', () => {
-  it('opens the way in from both buttons and both keys', () => {
+  it('opens the way in from its button and both keys', () => {
     const { open, actions } = renderGate(true);
-    fireEvent.click(button(/^reply/));
-    fireEvent.click(button(/^write my own/));
+    fireEvent.click(button(/^Write a reply/));
     actions.current.primary?.();
     actions.current.secondary?.();
-    expect(open).toHaveBeenCalledTimes(4);
+    expect(open).toHaveBeenCalledTimes(3);
     expect(screen.queryByText(BLOCKED)).toBeNull();
   });
 
-  it('disables both and says why when nothing can reach the session', () => {
+  it('disables it and says why when nothing can reach the session', () => {
     const { open, actions } = renderGate(false);
-    expect(button(/^reply/).disabled).toBe(true);
-    expect(button(/^write my own/).disabled).toBe(true);
+    expect(button(/^Write a reply/).disabled).toBe(true);
     actions.current.primary?.();
     actions.current.secondary?.();
     expect(open).not.toHaveBeenCalled();
     expect(screen.getByText(BLOCKED)).toBeTruthy();
+  });
+});
+
+describe('SessionGate, a permission', () => {
+  const PERMISSION = { ...ITEM, kind: 'approval', requestId: 11, toolName: 'Bash', question: '', preview: 'go test ./...' } as NeedsYouItem;
+
+  it('shows the command and allows it on one press', async () => {
+    renderGate(true, PERMISSION);
+    expect(screen.getByText('Claude wants to run a command:', { exact: false })).toBeTruthy();
+    expect(screen.getByText('go test ./...')).toBeTruthy();
+    fireEvent.click(button(/^Allow$/));
+    await waitFor(() => expect(api.resolveApproval).toHaveBeenCalledWith(11, 'approve', undefined, undefined));
+  });
+
+  it('asks for the reason first, then denies with it', async () => {
+    renderGate(true, PERMISSION);
+    fireEvent.click(button(/^Deny$/));
+    expect(api.resolveApproval).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('textbox', { name: /why you deny/ }), { target: { value: ' use the fixture ' } });
+    fireEvent.click(button(/^Deny and send$/));
+    await waitFor(() => expect(api.resolveApproval).toHaveBeenCalledWith(11, 'deny', 'use the fixture', undefined));
+  });
+
+  it('offers a production deploy only a denial: the daemon refuses a remote approve', () => {
+    renderGate(true, { ...PERMISSION, kind: 'prod_deploy_local' } as NeedsYouItem);
+    expect(screen.queryByRole('button', { name: /allow/i })).toBeNull();
+    expect(button(/^Deny$/)).toBeTruthy();
+    expect(screen.getByText(/confirm it in the session's own terminal/)).toBeTruthy();
   });
 });

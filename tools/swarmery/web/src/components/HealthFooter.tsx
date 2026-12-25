@@ -72,7 +72,7 @@ export function HealthFooter({ compact = false }: { compact?: boolean }): JSX.El
   );
 
   return (
-    <div className="mt-2 border-t border-line pt-1 pb-0.5 font-mono text-[10.5px] leading-[normal] text-ink-3">
+    <div className="mt-2 border-t border-line pt-1 pb-0.5 font-mono text-[11px] leading-[normal] text-ink-3">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -102,7 +102,7 @@ export function HealthFooter({ compact = false }: { compact?: boolean }): JSX.El
               {limits.map((limit) => {
                 const percent = limit.session === null ? null : Math.round(limit.session.percentUsed);
                 return (
-                  <span key={limit.name} className="grid grid-cols-[44px_minmax(0,1fr)_34px] items-center gap-2 text-[10px]">
+                  <span key={limit.name} className="grid grid-cols-[44px_minmax(0,1fr)_34px] items-center gap-2 text-[11px]">
                     <span className={`truncate ${limit.state === 'limit' ? 'text-brand' : 'text-ink-3'}`}>{limit.name}</span>
                     {bar(percent)}
                     <span className={`text-right ${percent === null ? 'text-ink-3' : limitTextClass(percent)}`}>

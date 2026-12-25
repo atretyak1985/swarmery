@@ -173,6 +173,10 @@ msgstr "{base} · призупинено вами"
 msgid "{blind} without data"
 msgstr "без даних: {blind}"
 
+#: src/workspace/StatusBar.tsx
+msgid "{blocked, plural, one {# needs you} few {# need you} many {# need you} other {# need you}}"
+msgstr "{blocked, plural, one {# потребує вас} few {# потребують вас} many {# потребують вас} other {# потребують вас}}"
+
 #: src/components/DiffView.tsx
 msgid "{branch} · base {base}"
 msgstr "{branch} · база {base}"
@@ -213,6 +217,7 @@ msgstr "{d} д тому"
 msgid "{danglingCount, plural, one {removed account still bound in # project} few {removed account still bound in # projects} many {removed account still bound in # projects} other {removed account still bound in # projects}}"
 msgstr "{danglingCount, plural, one {видалений акаунт ще прив’язаний у # проєкті} few {видалений акаунт ще прив’язаний у # проєктах} many {видалений акаунт ще прив’язаний у # проєктах} other {видалений акаунт ще прив’язаний у # проєкту}}"
 
+#: src/lib/sessionsView.ts
 #: src/workspace/boardModel.ts
 msgid "{days}d"
 msgstr "{days} д"
@@ -253,6 +258,14 @@ msgstr "{gb} ГБ"
 msgid "{h} h ago"
 msgstr "{h} год тому"
 
+#: src/lib/sessionsView.ts
+msgid "{h}h"
+msgstr "{h} год"
+
+#: src/lib/sessionsView.ts
+msgid "{h}h {rest}m"
+msgstr "{h} год {rest} хв"
+
 #: src/components/BulkPromptBar.tsx
 msgid "{hiddenCount} selected sessions are hidden by the filter and will not be sent"
 msgstr "вибрані сесії, приховані фільтром ({hiddenCount}), не буде надіслано"
@@ -286,6 +299,10 @@ msgstr "{mb} МБ"
 msgid "{min} min ago"
 msgstr "{min} хв тому"
 
+#: src/lib/sessionsView.ts
+msgid "{min}m"
+msgstr "{min} хв"
+
 #: src/components/SessionLinkChips.tsx
 msgid "{mod} reported by Claude Code for this process (a resumed session restarts it from 0) · pricing table: {pricing} for the whole session"
 msgstr "{mod} — за даними Claude Code для цього процесу (відновлена сесія починає з 0) · таблиця цін: {pricing} за всю сесію"
@@ -305,6 +322,10 @@ msgstr "{name}: використано {used} %"
 #: src/components/SessionLinkChips.tsx
 msgid "{name} {used} % used, resets {at}"
 msgstr "{name}: використано {used} %, скидання {at}"
+
+#: src/lib/phaseRunName.ts
+msgid "{name}, attempt {attempt}"
+msgstr "{name}, спроба {attempt}"
 
 #: src/components/ProjectPlugins.tsx
 msgid "{name}: disabled"
@@ -354,9 +375,17 @@ msgstr "Вхід у {provider}"
 msgid "{rung} model won"
 msgstr "перемогла модель {rung}"
 
+#: src/workspace/StatusBar.tsx
+msgid "{running, plural, one {# is running} few {# are running} many {# are running} other {# are running}}"
+msgstr "{running, plural, one {# виконується} few {# виконуються} many {# виконуються} other {# виконуються}}"
+
 #: src/lib/format.ts
 msgid "{sec} s ago"
 msgstr "{sec} с тому"
+
+#: src/lib/sessionsView.ts
+msgid "{sec}s"
+msgstr "{sec} с"
 
 #: src/components/CommandPalette.tsx
 msgid "{sessions, plural, one {# session ❯} few {# sessions ❯} many {# sessions ❯} other {# sessions ❯}}"
@@ -382,6 +411,10 @@ msgstr "{title} — колонка {column}, без залежностей"
 #: src/components/usage/UsageWindowRow.tsx
 msgid "{used}% used"
 msgstr "використано {used}%"
+
+#: src/workspace/StatusBar.tsx
+msgid "{waiting, plural, one {# waits for its turn} few {# wait for their turn} many {# wait for their turn} other {# wait for their turn}}"
+msgstr "{waiting, plural, one {# чекає черги} few {# чекають черги} many {# чекають черги} other {# чекають черги}}"
 
 #: src/api/daemonSettings.ts
 #: src/api/resourcePool.ts
@@ -436,10 +469,6 @@ msgstr "⇧ Влити"
 #: src/components/AccountsSection.tsx
 msgid "+ add account"
 msgstr "+ додати акаунт"
-
-#: src/components/place/ListPane.tsx
-msgid "+ new"
-msgstr "+ нова"
 
 #: src/components/NewProjectButton.tsx
 msgid "+ new project"
@@ -1100,10 +1129,6 @@ msgstr "прив’язку проігноровано: {ignoredReason}"
 msgid "blank → the daemon's default workspace root"
 msgstr "порожньо → типовий корінь робочого простору демона"
 
-#: src/workspace/StatusBar.tsx
-msgid "Blocked {blocked}"
-msgstr "Блок {blocked}"
-
 #: src/workspace/boardModel.ts
 msgid "blocked by {dep}"
 msgstr "заблоковано: {dep}"
@@ -1680,9 +1705,8 @@ msgstr "демон · worktree · конектори · налаштування
 msgid "daemon {daemon}"
 msgstr "демон {daemon}"
 
-#: src/App.tsx
+#: src/components/MobileHeader.tsx
 #: src/pages/Settings.tsx
-#: src/workspace/WorkspaceShell.tsx
 msgid "daemon healthy"
 msgstr "демон здоровий"
 
@@ -1694,10 +1718,9 @@ msgstr "налаштування демона"
 msgid "daemon settings unavailable: {error}"
 msgstr "налаштування демона недоступні: {error}"
 
-#: src/App.tsx
 #: src/components/HealthFooter.tsx
+#: src/components/MobileHeader.tsx
 #: src/pages/Settings.tsx
-#: src/workspace/WorkspaceShell.tsx
 msgid "daemon unreachable"
 msgstr "демон недоступний"
 
@@ -2742,18 +2765,6 @@ msgstr "Ліміт вичерпано · сесії чекають скидан�
 msgid "limits"
 msgstr "ліміти"
 
-#: src/components/TaskChip.tsx
-msgid "linked heuristically"
-msgstr "пов’язано евристично"
-
-#: src/components/TaskChip.tsx
-msgid "linked heuristically · {overlap}% overlap"
-msgstr "пов’язано евристично · перетин {overlap}%"
-
-#: src/components/TaskChip.tsx
-msgid "linked via the task card (logs/sessions.md)"
-msgstr "пов’язано через картку задачі (logs/sessions.md)"
-
 #: src/components/settings/DaemonSettings.tsx
 msgid "Linux (systemd):"
 msgstr "Linux (systemd):"
@@ -2855,6 +2866,10 @@ msgstr "маркетплейс v{marketplaceVersion} · ремонти й пер
 msgid "marking the step failed ({status})"
 msgstr "не вдалося позначити крок ({status})"
 
+#: src/lib/sessionRail.ts
+msgid "match {match}%"
+msgstr "збіг {match}%"
+
 #: src/lib/glossary.ts
 msgid "matches you"
 msgstr "збігається з вами"
@@ -2903,9 +2918,8 @@ msgstr "відсутні: {missing}"
 msgid "mock"
 msgstr "мок"
 
-#: src/App.tsx
 #: src/components/HealthFooter.tsx
-#: src/workspace/WorkspaceShell.tsx
+#: src/components/MobileHeader.tsx
 msgid "mock data"
 msgstr "тестові дані"
 
@@ -2926,6 +2940,11 @@ msgstr "модель обирається при відправленні"
 #: src/components/settings/DaemonSettings.tsx
 msgid "models & effort"
 msgstr "моделі й зусилля"
+
+#: src/components/Sidebar.tsx
+msgctxt "the bottom nav button that opens the other places"
+msgid "More"
+msgstr "Ще"
 
 #: src/workspace/task/TaskActions.tsx
 msgid "more actions"
@@ -3030,6 +3049,10 @@ msgstr "Мережа (web fetch/search)"
 #: src/theme/palettes.ts
 msgid "neutral cool gray"
 msgstr "нейтральний холодний сірий"
+
+#: src/components/place/ListPane.tsx
+msgid "New"
+msgstr "Створити"
 
 #: src/workspace/TaskCard.tsx
 msgid "new comment"
@@ -3542,6 +3565,10 @@ msgstr "фаза {n}"
 msgid "phase {seq} — {name}"
 msgstr "фаза {seq} — {name}"
 
+#: src/lib/phaseRunName.ts
+msgid "Phase {seq} · {step}"
+msgstr "Фаза {seq} · {step}"
+
 #: src/api.ts
 msgid "phase run cancel failed ({status})"
 msgstr "скасування запуску фази не вдалося ({status})"
@@ -3609,7 +3636,6 @@ msgid "plan controller"
 msgstr "контролер плану"
 
 #: src/components/PlanRunCard.tsx
-#: src/components/SessionRow.tsx
 #: src/lib/sessionRail.ts
 msgid "plan run"
 msgstr "запуск плану"
@@ -4311,10 +4337,6 @@ msgstr "виконується"
 #: src/lib/docFigures.tsx
 msgid "Running"
 msgstr "Виконується"
-
-#: src/workspace/StatusBar.tsx
-msgid "Running {running}"
-msgstr "Виконуються {running}"
 
 #: src/components/AccountSelector.tsx
 msgid "running as"
@@ -5593,10 +5615,6 @@ msgstr "через shim"
 #: src/lib/sessionsView.ts
 msgid "waiting"
 msgstr "чекає"
-
-#: src/workspace/StatusBar.tsx
-msgid "Waiting {waiting}"
-msgstr "Очікують {waiting}"
 
 #: src/workspace/boardModel.ts
 msgid "waiting for review"

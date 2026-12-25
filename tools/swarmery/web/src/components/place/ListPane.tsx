@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { togglePanel, useListBadge, usePanels } from '../../lib/panels';
 import { useGlobalKeys, type GlobalKeyHandlers } from '../../lib/useGlobalKeys';
 import { PanelIcon } from '../PanelIcon';
+import { BTN } from './buttons';
 
 export type ListKeys = Pick<
   GlobalKeyHandlers,
@@ -20,12 +21,16 @@ export type ListKeys = Pick<
 
 export function ListPane({
   title,
+  titleAs: Title = 'h1',
   sub,
   query,
   onQueryChange,
   searchHint,
   onNew,
+  newLabel,
+  select,
   tabs,
+  searchTip,
   strip,
   empty,
   keys = {},
@@ -36,6 +41,8 @@ export function ListPane({
   children,
 }: {
   title: string;
+  /** `h2` where the detail beside the list carries the page's h1 (Today). */
+  titleAs?: 'h1' | 'h2';
   /** The mono line under the title: `4 sessions · 2 need you`. */
   sub?: string;
   query: string;
@@ -43,6 +50,10 @@ export function ListPane({
   searchHint: string;
   /** Sessions and Plans only. */
   onNew?: () => void;
+  /** The button's word: `Новий` for a plan, `Нова` for a session. */
+  newLabel?: string;
+  /** Which slice of the list shows (ListSelect), beside the filter field. */
+  select?: ReactNode;
   /** Optional filter row under the search field. */
   tabs?: ReactNode;
   /** The list's tab strip (ListTabs), on the header's foot. */
@@ -50,6 +61,8 @@ export function ListPane({
   /** Rendered instead of the groups when there is nothing to list. */
   empty?: ReactNode;
   keys?: ListKeys;
+  /** The search's own syntax, on its tooltip. */
+  searchTip?: string;
   /** What `e` does here; shown in the footer. Defaults to "open". */
   primaryHint?: string;
   /** What `x` does here; the hint is hidden when `x` does nothing. */
@@ -78,36 +91,41 @@ export function ListPane({
           onClick={() => togglePanel('list')}
           aria-label={t`expand list · ]`}
           data-tip={t`expand list · ]`}
-          className="hidden min-h-0 flex-1 flex-col items-center gap-2.5 py-3.5 transition-colors hover:bg-surface desk:flex"
+          className="hidden min-h-0 flex-1 flex-col items-center gap-2.5 py-3.5 transition-colors hover:bg-surface desk:flex in-data-[solo=list]:max-split:hidden"
         >
           <PanelIcon side="left" className="text-ink-dim" />
           <span className="rotate-180 text-[12px] leading-[normal] font-semibold tracking-[0.02em] text-ink-2 [writing-mode:vertical-rl]">
             {title}
           </span>
           {badge !== null && (
-            <span className="rounded-full bg-brand-bg px-1.5 font-mono text-[10px] leading-4 font-bold text-brand">
+            <span className="rounded-full bg-brand-bg px-1.5 font-mono text-[11px] leading-4 font-bold text-brand">
               {badge}
             </span>
           )}
         </button>
       )}
-      <div className={collapsed ? 'contents desk:hidden' : 'contents'}>
-        <div className="px-[14px] pt-[14px] pb-2">
-          <div className="flex items-baseline gap-2">
-            <h1 className="m-0 text-[15px] leading-[normal] font-semibold tracking-[-0.01em] text-ink">{title}</h1>
+      <div className={collapsed ? 'contents desk:hidden in-data-[solo=list]:max-split:contents!' : 'contents'}>
+        <div className={`px-[14px] pt-[14px] ${select === undefined ? 'pb-2' : 'border-b border-line pb-3'}`}>
+          <div className="flex min-h-6 items-center gap-1.5">
+            <Title className="m-0 text-[15px] leading-[normal] font-semibold tracking-[-0.01em] text-ink">{title}</Title>
             <button
               type="button"
               onClick={() => togglePanel('list')}
               aria-label={t`collapse list · ]`}
               data-tip={t`collapse list · ]`}
-              className="ml-auto hidden h-5 w-[22px] place-items-center self-center rounded-[5px] border border-transparent p-0 text-ink-dim transition-colors hover:border-line-strong hover:text-ink desk:grid"
+              className="ml-auto hidden h-6 w-6 place-items-center rounded-md border border-transparent p-0 text-ink-dim transition-colors hover:border-line-strong hover:text-ink desk:grid in-data-[solo=list]:max-split:hidden"
             >
               <PanelIcon side="left" />
             </button>
+            {onNew !== undefined && (
+              <button type="button" onClick={onNew} className={`${BTN} max-desk:ml-auto in-data-[solo=list]:max-split:ml-auto`}>
+                {newLabel ?? <Trans>New</Trans>}
+              </button>
+            )}
           </div>
           {sub !== undefined && (
-            <div className="-mt-0.5 flex items-baseline gap-2">
-              <span className="font-mono text-[10.5px] leading-[normal] text-ink-faint">{sub}</span>
+            <div className="flex items-baseline gap-2">
+              <span className="font-mono text-[11px] leading-[normal] text-ink-faint">{sub}</span>
             </div>
           )}
           <div className="mt-[10px] flex items-center gap-1.5">
@@ -117,23 +135,16 @@ export function ListPane({
               onChange={(e) => onQueryChange(e.target.value)}
               placeholder={searchHint}
               aria-label={searchHint}
-              className="min-w-0 flex-1 rounded-[6px] border border-line bg-surface px-[9px] py-[5px] font-mono text-[11px] leading-[normal] text-ink outline-none focus:border-line-strong"
+              data-tip={searchTip}
+              className="h-7 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-[9px] font-mono text-[11px] leading-[normal] text-ink outline-none focus:border-ink-faint"
             />
-            {onNew !== undefined && (
-              <button
-                type="button"
-                onClick={onNew}
-                className="rounded-[6px] border border-brand bg-brand-bg px-[10px] py-[5px] font-mono text-[11px] leading-[normal] font-bold whitespace-nowrap text-brand"
-              >
-                <Trans>+ new</Trans>
-              </button>
-            )}
+            {select}
           </div>
           {tabs !== undefined && <div className="mt-[10px] flex flex-wrap gap-1">{tabs}</div>}
           {strip}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">{empty ?? children}</div>
-        <div className="hidden flex-wrap gap-x-3 gap-y-1 border-t border-line px-[14px] py-2 font-mono text-[10px] leading-[normal] text-ink-faint desk:flex">
+        <div className="hidden h-[31px] shrink-0 flex-wrap gap-x-3 gap-y-3 overflow-hidden border-t border-line px-[14px] py-2 font-mono text-[11px] leading-[normal] text-ink-faint desk:flex">
           {hints !== undefined ? (
             hints.map((hint) => <span key={hint}>{hint}</span>)
           ) : (

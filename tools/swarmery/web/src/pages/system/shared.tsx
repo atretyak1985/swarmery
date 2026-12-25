@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { LintSeverity } from '../../api/types';
 import type { SystemListFilters } from '../../api/system';
-import { useProjectColor } from '../../lib/projectColors';
+import { useProjectTextColor } from '../../lib/projectColors';
 
 /* ----- badges ----- */
 
@@ -23,7 +23,7 @@ export function ScopeBadge({
   projectSlug: string | null;
   projectName?: string | null | undefined;
 }): JSX.Element {
-  const colorFor = useProjectColor();
+  const colorFor = useProjectTextColor();
   if (scope === 'project') {
     const label = projectName ?? projectSlug;
     const color = projectSlug !== null ? colorFor(projectSlug) : undefined;

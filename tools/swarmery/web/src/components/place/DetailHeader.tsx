@@ -59,13 +59,46 @@ export function DetailHeader({
   );
 }
 
+/** The way back to the list, or to the plan above a phase, at the head of the crumb
+ * line. `always` for a phase: its plan is never beside it. */
+export function CrumbBack({
+  to,
+  onClick,
+  always = false,
+  children,
+}: {
+  to?: string;
+  onClick?: () => void;
+  always?: boolean;
+  children: ReactNode;
+}): JSX.Element {
+  const className = `shrink-0 cursor-pointer bg-transparent p-0 text-left whitespace-nowrap text-ink transition-colors hover:underline ${
+    always ? '' : 'split:hidden'
+  }`;
+  const body = (
+    <>
+      <span aria-hidden="true">← </span>
+      {children}
+    </>
+  );
+  return to === undefined ? (
+    <button type="button" onClick={onClick} className={className}>
+      {body}
+    </button>
+  ) : (
+    <Link to={to} onClick={onClick} className={className}>
+      {body}
+    </Link>
+  );
+}
+
 /** Where the banner's call to action goes: another page (`to`), or a control on
  *  this one (`onClick` — e.g. the phase's own answer form, which a link to the
  *  current URL would never reach). */
 type BlockerTarget = { to: string; onClick?: undefined } | { onClick: () => void; to?: undefined };
 
 const BANNER_CLASS =
-  'flex w-full items-center gap-2.5 border-b border-brand bg-brand-bg px-4 py-[9px] text-left text-[12.5px] leading-[normal] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand desk:px-7';
+  'flex w-full items-center gap-2.5 border-b border-brand bg-brand-bg px-4 py-[9px] text-left text-[13px] leading-[normal] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand desk:px-7';
 
 /** What blocks on the operator, above everything else on a plan or a phase. */
 export function BlockerBanner({
@@ -87,7 +120,7 @@ export function BlockerBanner({
         <b className="font-semibold">{lead}</b>
         {detail !== undefined && detail !== '' && <span className="text-ink-dim"> · {detail}</span>}
       </span>
-      <span className="ml-auto font-mono text-[10.5px] whitespace-nowrap text-brand">
+      <span className="ml-auto font-mono text-[11px] whitespace-nowrap text-brand">
         {cta ?? <Trans>Needs you →</Trans>}
       </span>
     </>

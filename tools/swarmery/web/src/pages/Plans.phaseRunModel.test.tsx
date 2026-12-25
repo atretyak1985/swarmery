@@ -426,7 +426,7 @@ describe('a blocked phase nothing has changed for', () => {
     runReplies = [blocked];
     await mountPlans();
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-    fireEvent.click(await screen.findByRole('button', { name: '▶ run this phase now' }));
+    fireEvent.click(await screen.findByRole('button', { name: RUN_PHASE }));
     confirmPlainRun();
     await screen.findByRole('button', { name: 'Run anyway' });
     expect(screen.getByTestId('run-error').className).toContain('mb-[18px]');

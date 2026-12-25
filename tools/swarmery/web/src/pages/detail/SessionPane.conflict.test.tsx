@@ -73,12 +73,12 @@ function renderPane(id: number): void {
 }
 
 describe('conflict badge in the session detail', () => {
-  it('shows on a session that shares a claimed path, naming the path, above the numbers', async () => {
+  it('shows on a session that shares a claimed path, naming the path, above the tabs', async () => {
     renderPane(1);
     const badge = await screen.findByTestId('swarm-conflict');
     expect(badge.getAttribute('aria-label')).toContain('/r/a.go');
-    const numbers = screen.getByText('tokens');
-    expect(badge.compareDocumentPosition(numbers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tabs = screen.getByRole('tab', { name: /Chat/ });
+    expect(badge.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('stays away from a session the conflict does not involve', async () => {

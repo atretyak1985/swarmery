@@ -98,9 +98,9 @@ describe('buildFeed', () => {
     );
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
-      title: 'Session 1 asked for a permission',
+      title: 'Session 1',
       state: 'needs',
-      summary: 'orders-api · npm ci',
+      summary: 'asked for a permission · orders-api · npm ci',
       to: expect.stringMatching(/^\/needs-you\?item=/),
     });
   });
@@ -121,12 +121,13 @@ describe('buildFeed', () => {
       }),
     );
     expect(events.map((e) => e.title)).toEqual([
-      'Session 1 asked for a destructive permission',
-      'Phase 3 waits on you',
+      'Session 1',
+      'Phase 3 · Rate limiter',
     ]);
+    expect(events[0]?.summary).toMatch(/^asked for a destructive permission · /);
     expect(events[1]).toMatchObject({
       state: 'failed',
-      summary: 'orders-api · A decision waits for your answer',
+      summary: 'waits on you · orders-api · A decision waits for your answer',
       // A stop or review decision answers in the phase's state block, on Story.
       to: expect.stringMatching(/^\/p\/[^/]+\/plans\/plan-1\/phase\/3$/),
     });
@@ -147,9 +148,9 @@ describe('buildFeed', () => {
       }),
     );
     expect(events.map((e) => [e.title, e.state])).toEqual([
-      ['Phase 3 of Rate limiter started', 'working'],
-      ['Phase 4 of Rate limiter finished', 'done'],
-      ['Phase 6 of Rate limiter stopped with nothing done', 'stopped'],
+      ['Phase 3 · Rate limiter', 'working'],
+      ['Phase 4 · Rate limiter', 'done'],
+      ['Phase 6 · Rate limiter', 'stopped'],
     ]);
     expect(events[0]?.to).toBe('/p/orders-api/plans/plan-1/phase/3');
   });
@@ -166,12 +167,13 @@ describe('buildFeed', () => {
       }),
     );
     expect(events.map((e) => e.title)).toEqual([
-      'Untitled session session started',
-      'Session 2 failed',
-      'Session 3 was stopped',
-      'Session 1 finished',
+      'Untitled session',
+      'Session 2',
+      'Session 3',
+      'Session 1',
     ]);
-    expect(events[1]?.summary).toBe('orders-api · feat/x');
+    expect(events.map((e) => e.summary.split(' · ')[0])).toEqual(['started', 'failed', 'stopped', 'finished']);
+    expect(events[1]?.summary).toBe('failed · orders-api · feat/x');
   });
 
   it('turns what can wait into events on its own row in Needs you, and leaves approvals out (D-7)', () => {

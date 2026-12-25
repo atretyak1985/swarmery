@@ -152,6 +152,14 @@ function WorkspaceInner(): JSX.Element {
     [projectPath],
   );
 
+  const statusBar = {
+    counts,
+    projectId: project?.id ?? null,
+    terminalOpen: dock.open && hasTabs,
+    terminalCount: dock.tabs.length,
+    onToggleTerminal: projectPath === '' ? undefined : toggleTerminal,
+  };
+
   return (
     <WorkspaceBoardContext.Provider value={board}>
     <WorkspaceTerminalContext.Provider value={openWorktree}>
@@ -168,13 +176,11 @@ function WorkspaceInner(): JSX.Element {
           sessionsNeedCount={sessionsNeedCount}
           liveSessions={liveSessions}
         />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-[calc(62px+env(safe-area-inset-bottom))] desk:pb-0">
           <ProjectTabs currentSlug={slug} subPath={subPath} />
           {/* `hidden` (display:none) under a maximized dock: the Outlet stays
               mounted, so every page keeps its state. */}
           <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" hidden={pageCovered}>
-            {/* Mobile tab strip (the desktop rail is hidden < desk). */}
-            <MobileNav slug={slug} variant="strip" />
             {/* The code-host sign-in banner: renders nothing while the daemon
                 can act on the project's remote (or there is none). */}
             <VcsAuthBanner projectId={projectId} />
@@ -203,15 +209,14 @@ function WorkspaceInner(): JSX.Element {
             maximized={maximized}
             onMaximizedChange={setMaximized}
           />
-          <StatusBar
-            counts={counts}
-            projectId={project?.id ?? null}
-            terminalOpen={dock.open && hasTabs}
-            terminalCount={dock.tabs.length}
-            onToggleTerminal={projectPath === '' ? undefined : toggleTerminal}
-          />
+          <StatusBar {...statusBar} />
         </div>
       </div>
+      {/* The phone's nav (the sidebar is hidden < desk); the status bar has no
+          room there and moves under More. */}
+      <MobileNav slug={slug} needsYouCount={needsYouCount}>
+        <StatusBar {...statusBar} inMenu />
+      </MobileNav>
     </WorkspaceTerminalInputContext.Provider>
     </WorkspaceTerminalContext.Provider>
     </WorkspaceBoardContext.Provider>

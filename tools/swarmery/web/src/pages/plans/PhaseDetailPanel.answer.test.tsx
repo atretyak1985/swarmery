@@ -230,8 +230,8 @@ describe('phase page — where an open decision is answered', () => {
     epics = [epic([phase({ guardDecision: STOP })])];
     render(<PlansAt path={`${LIST}/phase/1/criteria`} />);
     const first = await firstAnswerControl();
-    const answer = await screen.findByRole('button', { name: 'answer it' });
-    expect(screen.queryByRole('link', { name: 'answer it' })).toBeNull();
+    const answer = await screen.findByRole('button', { name: 'Answer it' });
+    expect(screen.queryByRole('link', { name: 'Answer it' })).toBeNull();
     fireEvent.click(answer);
     expect(document.activeElement).toBe(first);
     // It stays on the tab it was on: the block heads every tab.
@@ -247,7 +247,7 @@ describe('phase page — where an open decision is answered', () => {
     fireEvent.click(banner);
     expect(document.activeElement).toBe(first);
     (document.activeElement as HTMLElement).blur();
-    fireEvent.click(screen.getByRole('button', { name: 'answer it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Answer it' }));
     expect(document.activeElement).toBe(first);
     noNeedsYouLinks();
   });

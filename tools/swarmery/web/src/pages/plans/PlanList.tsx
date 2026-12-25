@@ -1,7 +1,7 @@
 // The list column of Plans (handoff §6, design update): the project's plans in three
-// tabs — active, done, archived — so finished plans do not bury the running ones. The
-// tab is the URL's: a named plan decides it (planFilterOf), otherwise `?status=`, and
-// picking a tab lands on that tab's first plan (plansTarget.ts).
+// slices — active, done, archived — so finished plans do not bury the running ones. The
+// slice is the URL's: a named plan decides it (planFilterOf), otherwise `?status=`, and
+// picking one lands on its first plan (plansTarget.ts).
 
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
@@ -9,9 +9,10 @@ import { useMemo, useState } from 'react';
 import type { Epic } from '../../api/types';
 import { ListPane, type ListKeys } from '../../components/place/ListPane';
 import { ListRow } from '../../components/place/ListRow';
-import { ListEmpty, ListTabs } from '../../components/place/ListTabs';
+import { ListSelect } from '../../components/place/ListSelect';
+import { ListEmpty } from '../../components/place/ListTabs';
 import { StateGlyph } from '../../components/place/StateGlyph';
-import { compactSpan } from '../../lib/sessionsView';
+import { ageSpan } from '../../lib/sessionsView';
 import { useNowMs } from '../../lib/sessionState';
 import { PhaseMiniBar } from './PhaseMiniBar';
 import { computeResolvedSeqs, needYouCount, planGlyph, planRunFailed, planSummary, planUpdatedAt } from './planModel';
@@ -36,6 +37,7 @@ export function PlanList({
   onFilter,
   selectedTaskId,
   hrefOf,
+  onOpen,
   onStep,
   onPrimary,
   onNew,
@@ -47,6 +49,8 @@ export function PlanList({
   selectedTaskId: number | null;
   /** A row's link. The selected row links to where we are, which keeps open details. */
   hrefOf: (epic: Epic) => string;
+  /** A row was picked, the selected one included. */
+  onOpen?: () => void;
   /** `j/k`: open the plan a row away. */
   onStep: (epic: Epic) => void;
   /** `e`: the selected plan's details. */
@@ -80,17 +84,18 @@ export function PlanList({
       onQueryChange={setQuery}
       searchHint={t`filter plans`}
       onNew={onNew}
+      newLabel={t({ message: 'New', context: 'plan' })}
       keys={keys}
-      strip={
-        <ListTabs
-          tabs={[
+      select={
+        <ListSelect
+          slices={[
             { id: 'active', label: t`active`, count: countOf('active') },
             { id: 'done', label: t`done`, count: countOf('done') },
             { id: 'archived', label: t`archived`, count: countOf('archived') },
           ]}
           value={filter}
           onChange={onFilter}
-          ariaLabel={t`Plans`}
+          ariaLabel={t`plan status`}
         />
       }
       empty={
@@ -125,9 +130,10 @@ export function PlanList({
               summary={planSummary(e, resolved)}
               summaryTone={needYouCount(e) > 0 ? 'needs' : planRunFailed(e, resolved) ? 'failed' : 'default'}
               footer={<PhaseMiniBar phases={e.phases} resolvedSeqs={resolved} />}
-              age={updated === null ? undefined : compactSpan(nowMs - new Date(updated).getTime())}
+              age={updated === null ? undefined : ageSpan(nowMs - new Date(updated).getTime())}
               selected={e.taskId === selectedTaskId}
               to={hrefOf(e)}
+              onSelect={onOpen}
             />
           );
         })}

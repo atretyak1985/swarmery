@@ -43,7 +43,8 @@
   --color-ink-2: #c9cdd4; /* secondary body text */
   --color-ink-3: #9ba0aa; /* tertiary — row why-lines, descriptions */
   --color-ink-dim: #8b8f99; /* muted captions, project labels */
-  --color-ink-faint: #5c616b; /* faint mono micro-labels, timestamps, arrows */
+  --color-ink-faint: #80848c; /* mono micro-labels, timestamps, arrows: the quietest ink that is still 4.5:1 on every
+    surface it lands on (theme/contrast.test.ts holds every palette to it) */
 
   /* ---- brand · amber accent ---- */
   --color-brand: #e8a13a; /* links, active nav/tabs, cost numerals, wordmark mark */
@@ -60,10 +61,12 @@
   --color-purple: #c58be0; /* a 4th project hue */
 
   /* ---- status tints — the fill behind a badge, a picked option, a primary
-     action. Derived from the hue so every palette and mode re-tints itself. ---- */
-  --color-brand-bg: color-mix(in srgb, var(--color-brand) 12%, transparent);
-  --color-green-bg: color-mix(in srgb, var(--color-green) 12%, transparent);
-  --color-red-bg: color-mix(in srgb, var(--color-red) 12%, transparent);
+     action. Derived from the hue so every palette and mode re-tints itself, and
+     laid over the card colour rather than left translucent: on a darker ground
+     (the wash, a hairline grid) a see-through tint muddies and its text fails. ---- */
+  --color-brand-bg: color-mix(in srgb, var(--color-brand) 12%, var(--color-surface));
+  --color-green-bg: color-mix(in srgb, var(--color-green) 12%, var(--color-surface));
+  --color-red-bg: color-mix(in srgb, var(--color-red) 12%, var(--color-surface));
 
   /* ---- chart strokes (Analytics/Sparkline) — theme-aware, read via
      getComputedStyle at render since Recharts/SVG props can't take CSS vars
@@ -95,6 +98,9 @@
 
   /* sidebar breakpoint — below it one column, list then detail (D-6) */
   --breakpoint-desk: 900px;
+  /* from here the list stays beside an open plan, phase or session; under it the
+     open one takes the whole width and a link leads back to the list */
+  --breakpoint-split: 1100px;
   /* right-rail breakpoint (Canvas: deck rail collapses under 1280px) */
   --breakpoint-wide: 1280px;
 
@@ -166,22 +172,22 @@
   --color-ink: #201c16; /* primary text */
   --color-ink-2: #3b372f; /* secondary body text */
   --color-ink-3: #655f56; /* tertiary — row why-lines, descriptions (AA 4.5:1 on the raised surface, was #6f6a61 = 4.32) */
-  --color-ink-dim: #6e685c; /* muted captions, project labels */
-  --color-ink-faint: #787368; /* faint mono micro-labels, timestamps, arrows. Deliberately NOT
+  --color-ink-dim: #6d675b; /* muted captions, project labels */
+  --color-ink-faint: #6f6a60; /* faint mono micro-labels, timestamps, arrows. Deliberately NOT
     the design's #8d8779, which is only about 3.3:1 on the page (plan D-7). */
 
   /* ---- brand · amber accent ---- */
-  --color-brand: #93590c; /* plan D-10: the design's #b0730f is 3.63:1 as text on the page */
+  --color-brand: #92580c; /* plan D-10: the design's #b0730f is 3.63:1 as text on the page */
 
   /* ---- status / semantic ---- */
-  --color-green: #2e7d4f;
-  --color-amber: #b0730f;
+  --color-green: #2a7248; /* 4.5:1 on the shell wash too: the sidebar's usage line sits there */
+  --color-amber: #92580c; /* the same value as brand: amber is mostly used as text, and #b0730f failed as text */
   --color-red: #bc3f36; /* plan D-10: darkened to the 4.5:1 floor, the raised surface included */
   --color-blue: #1f5fa8;
   --color-purple: #7b4fa3;
-  --color-brand-bg: color-mix(in srgb, var(--color-brand) 10%, transparent);
-  --color-green-bg: color-mix(in srgb, var(--color-green) 10%, transparent);
-  --color-red-bg: color-mix(in srgb, var(--color-red) 10%, transparent);
+  --color-brand-bg: color-mix(in srgb, var(--color-brand) 10%, var(--color-surface));
+  --color-green-bg: color-mix(in srgb, var(--color-green) 10%, var(--color-surface));
+  --color-red-bg: color-mix(in srgb, var(--color-red) 10%, var(--color-surface));
 
   /* ---- chart strokes ---- */
   --color-chart-grid: #00000012;
@@ -227,13 +233,14 @@
   --color-line-strong: #2a3946;
   --color-line-soft: #16202a;
   --color-line-stronger: #405562;
+  --color-ink-dim: #8e929b;
   --color-brand: #4fb0e8;
   --color-brand-mark: #4fb0e8;
   --color-green: #48c9a0;
   --color-amber: #e0a94a;
   --color-blue: #4fb0e8;
   --color-purple: #8fb0f0;
-  --color-ink-faint: #6b7885; /* lifted for AA over the darker ocean surfaces */
+  --color-ink-faint: #7f8a95; /* lifted for AA over the darker ocean surfaces */
   --color-chart-tick: #6f8494;
   --color-series-1: #4fb0e8;
   --color-series-2: #48c9a0;
@@ -257,8 +264,8 @@
   --color-ink: #132029;
   --color-ink-2: #39505f;
   --color-ink-3: #516777;
-  --color-ink-dim: #5f7484;
-  --color-ink-faint: #697d8b;
+  --color-ink-dim: #546775;
+  --color-ink-faint: #596975;
   --color-brand: #0d6ea8;
   --color-brand-mark: #0d6ea8;
   --color-green: #0f7a5a;
@@ -288,6 +295,7 @@
   --color-line-strong: #293a30;
   --color-line-soft: #16221c;
   --color-line-stronger: #3f5648;
+  --color-ink-dim: #91959e;
   --color-brand: #5fc98a;
   --color-brand-mark: #5fc98a;
   --color-green: #5fc98a;
@@ -295,7 +303,7 @@
   --color-red: #e5675f;
   --color-blue: #6fb4f0;
   --color-purple: #b8a0e0;
-  --color-ink-faint: #6d7d72;
+  --color-ink-faint: #818f85;
   --color-chart-tick: #7c9384;
   --color-series-1: #5fc98a;
   --color-series-2: #d8b24a;
@@ -319,8 +327,8 @@
   --color-ink: #16241c;
   --color-ink-2: #3c5244;
   --color-ink-3: #53695b;
-  --color-ink-dim: #617666;
-  --color-ink-faint: #6b7d6f;
+  --color-ink-dim: #56685a;
+  --color-ink-faint: #5b6a5f;
   --color-brand: #1f7a45;
   --color-brand-mark: #1f7a45;
   --color-green: #1f7a45;
@@ -350,6 +358,7 @@
   --color-line-strong: #3a2c2e;
   --color-line-soft: #241a1c;
   --color-line-stronger: #524042;
+  --color-ink-dim: #8d919b;
   --color-brand: #f08a5a;
   --color-brand-mark: #f08a5a;
   --color-green: #58c08a;
@@ -357,7 +366,7 @@
   --color-red: #e5675f;
   --color-blue: #6fb4f0;
   --color-purple: #e08ab0;
-  --color-ink-faint: #85736e;
+  --color-ink-faint: #958581;
   --color-chart-tick: #9a847c;
   --color-series-1: #f08a5a;
   --color-series-2: #e08ab0;
@@ -381,9 +390,9 @@
   --color-ink: #291c16;
   --color-ink-2: #5f463c;
   --color-ink-3: #775b51;
-  --color-ink-dim: #846860;
-  --color-ink-faint: #8b736b;
-  --color-brand: #b8502a;
+  --color-ink-dim: #755c55;
+  --color-ink-faint: #746059;
+  --color-brand: #ac4a26;
   --color-brand-mark: #b8502a;
   --color-green: #237a4e;
   --color-amber: #93590c;
@@ -415,8 +424,8 @@
   --color-ink: #e6e8ea;
   --color-ink-2: #c2c6ca;
   --color-ink-3: #969ba1;
-  --color-ink-dim: #868b91;
-  --color-ink-faint: #6a7178;
+  --color-ink-dim: #90959a;
+  --color-ink-faint: #868c91;
   --color-brand: #8fa3b8;
   --color-brand-mark: #8fa3b8;
   --color-green: #58c08a;
@@ -447,8 +456,8 @@
   --color-ink: #1e2226;
   --color-ink-2: #464c52;
   --color-ink-3: #5d646b;
-  --color-ink-dim: #6b727a;
-  --color-ink-faint: #757c84;
+  --color-ink-dim: #5e646b;
+  --color-ink-faint: #61676e;
   --color-brand: #4a5a6b;
   --color-brand-mark: #4a5a6b;
   --color-green: #237a4e;
@@ -478,6 +487,7 @@
   --color-line-strong: #3a2e28;
   --color-line-soft: #221c18;
   --color-line-stronger: #564238;
+  --color-ink-dim: #8e929b;
   --color-brand: #e87a4a;
   --color-brand-mark: #e87a4a;
   --color-green: #58c08a;
@@ -485,7 +495,7 @@
   --color-red: #e5675f;
   --color-blue: #6fb4f0;
   --color-purple: #c58be0;
-  --color-ink-faint: #7d6f66;
+  --color-ink-faint: #92877f;
   --color-chart-tick: #927c72;
   --color-series-1: #e87a4a;
   --color-series-2: #e8a13a;
@@ -509,8 +519,8 @@
   --color-ink: #241c16;
   --color-ink-2: #544940;
   --color-ink-3: #69594e;
-  --color-ink-dim: #77685e;
-  --color-ink-faint: #7d6f66;
+  --color-ink-dim: #6d5f56;
+  --color-ink-faint: #6e625a;
   --color-brand: #a8481f;
   --color-brand-mark: #a8481f;
   --color-green: #237a4e;
@@ -547,6 +557,11 @@
   }
   button {
     @apply cursor-pointer;
+  }
+  /* One focus ring for the whole app. A utility on the element still wins. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
   }
   input::placeholder {
     color: var(--color-ink-faint);

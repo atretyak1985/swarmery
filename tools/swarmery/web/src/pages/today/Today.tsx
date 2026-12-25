@@ -20,30 +20,35 @@ import { fetchEpics, fetchProjectRecommendations, fetchRecommendations, fetchSes
 import type { Epic, Recommendation, Session, WSMessage } from '../../api/types';
 import { DetailHeader } from '../../components/place/DetailHeader';
 import { PlaceLayout } from '../../components/place/PlaceLayout';
+import { useOperatorSessions } from '../../lib/daemonSessions';
 import { fmtEyebrowClock } from '../../lib/format';
 import { loadLastProject } from '../../lib/lastProject';
 import { phaseHeldByDecision } from '../../lib/needsYou';
 import { useSessionHref } from '../../lib/sessionHref';
 import { gatesBySession, rowState } from '../../lib/sessionsView';
 import { useNowMs } from '../../lib/sessionState';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useNeedsYou } from '../../lib/useNeedsYou';
 import { applySessionMessage, useLiveUpdates } from '../../lib/ws';
 import { useProjectWorkspace } from '../../workspace/ProjectContext';
 import type { InboxItem, InboxKind } from '../canwait/laterModel';
 import { useLaterItems } from '../canwait/useLaterItems';
-import { buildFeed, feedLinks } from './feedModel';
+import { buildFeed, feedLinks, needsKey, phaseKey, sessionKey } from './feedModel';
 import { EventFeed } from './EventFeed';
-import { LiveNow } from './LiveNow';
+import { LIVE_ROWS, LiveNow, runningPhases } from './LiveNow';
 import { LoopMap } from './LoopMap';
 import { buildLoop, epicCounts, sessionOutcomes } from './loopModel';
 import { SpendWeek } from './SpendWeek';
-import { WaitingOnYou } from './WaitingOnYou';
+import { WaitingOnYou, waitingRows } from './WaitingOnYou';
 import { Chevron } from '../../components/Chevron';
 
 const SESSION_PAGE = 100;
 
-/** Clock line, as Overview's EyebrowClock, plus the scope. */
-function EyebrowClock({ scope }: { scope: string }): JSX.Element {
+/** --breakpoint-desk (index.css): from here up the feed is a column of its own. */
+const DESK = '(min-width: 900px)';
+
+/** Clock line, as Overview's EyebrowClock. The scope is the sidebar's to name. */
+function EyebrowClock(): JSX.Element {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30_000);
@@ -51,8 +56,8 @@ function EyebrowClock({ scope }: { scope: string }): JSX.Element {
   }, []);
   const text = fmtEyebrowClock(now);
   return (
-    <div className="font-mono text-[10.5px] leading-[normal] tracking-[0.14em] text-ink-faint uppercase">
-      {text} · {scope}
+    <div className="font-mono text-[11px] leading-[normal] tracking-[0.14em] text-ink-faint uppercase">
+      {text}
     </div>
   );
 }
@@ -76,7 +81,9 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
   const sessionHref = useSessionHref();
 
   const [epics, setEpics] = useState<Epic[]>([]);
-  const [sessions, setSessions] = useState<Session[]>([]);
+  const wide = useMediaQuery(DESK);
+  const [allSessions, setSessions] = useState<Session[]>([]);
+  const sessions = useOperatorSessions(allSessions, slug !== null);
   const [sessionsLoading, setSessionsLoading] = useState(true);
   const [recs, setRecs] = useState<Recommendation[]>([]);
   const [deckOpen, setDeckOpen] = useState(true);
@@ -161,51 +168,66 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
   }, [epics, now, running.length, sessions, gates, needs.items, later.items, recs, slug]);
 
   const links = useMemo(() => feedLinks(slug, sessionHref), [slug, sessionHref]);
+  // One screen names a thing once: what the two panels list stays out of the feed.
+  const shown = useMemo(() => {
+    const phases = runningPhases(epics);
+    return new Set([
+      ...waitingRows(needs.items).map(needsKey),
+      ...running.slice(0, LIVE_ROWS).map((s) => {
+        const phase = phases.get(s.sessionUuid);
+        return phase === undefined ? sessionKey(s.id) : phaseKey(phase.id);
+      }),
+    ]);
+  }, [needs.items, running, epics]);
   const feed = useMemo(
-    () => buildFeed({ sessions, needs: needs.items, epics, later: later.items, links, nowMs: now }),
-    [sessions, needs.items, epics, later.items, links, now],
+    () => buildFeed({ sessions, needs: needs.items, epics, later: later.items, links, shown, nowMs: now }),
+    [sessions, needs.items, epics, later.items, links, shown, now],
   );
 
-  const scopeLabel = slug === null ? t`all projects` : (project?.name ?? slug);
   const liveCount = String(running.length);
-  const headline =
+  const waits =
     needs.count === 0
-      ? t`Nothing waits on you · ${liveCount} running`
+      ? t`Nothing waits on you`
       : plural(needs.count, {
-          one: `# thing waits on you · ${liveCount} running`,
-          few: `# things wait on you · ${liveCount} running`,
-          many: `# things wait on you · ${liveCount} running`,
-          other: `# things wait on you · ${liveCount} running`,
+          one: '# thing waits on you',
+          few: '# things wait on you',
+          many: '# things wait on you',
+          other: '# things wait on you',
         });
+
+  const events = <EventFeed events={feed} now={now} loading={sessionsLoading} />;
 
   return (
     <PlaceLayout
-      // Below `desk` the feed and the day share one scroll (D-6): without this the
-      // list column shrinks to a three-row scroller of its own.
-      list={
-        <div className="flex shrink-0 flex-col desk:contents">
-          <EventFeed events={feed} now={now} loading={sessionsLoading} />
-        </div>
-      }
+      // Below `desk` there is one column and the day is the answer, so it comes first:
+      // the headline, what waits, the loop, and the feed after them.
+      narrow="detail"
+      list={wide ? events : null}
       detail={
         <div data-testid="today">
-          <div className="px-4 pb-6 desk:px-7">
+          <div className="@container px-4 pb-6 desk:px-7">
             <DetailHeader bleed>
-              <EyebrowClock scope={scopeLabel} />
-              <h2 className="m-0 mt-2 text-[22px] leading-[normal] font-semibold tracking-[-0.015em] text-ink">
-                {headline}
-              </h2>
-              <p className="m-0 mt-1.5 max-w-[72ch] text-[13px] leading-[1.55] text-ink-dim">
-                <Trans>
-                  Every stage feeds the next. Numbers are the last 7 days; amber means something there is waiting on you.
-                </Trans>
-              </p>
+              <EyebrowClock />
+              <div className="mt-1.5 flex items-start gap-2.5">
+                <h1 className="m-0 text-[22px] leading-[1.3] font-semibold tracking-[-0.015em] text-balance text-ink">
+                  {waits}
+                  <span className="hidden font-medium text-ink-dim @min-[480px]:inline"> · </span>
+                  <span className="block font-medium text-ink-dim @min-[480px]:inline">{t`${liveCount} running`}</span>
+                </h1>
+                <button
+                  type="button"
+                  aria-label={t`How to read this page`}
+                  data-tip={t`Every stage feeds the next. Numbers are the last 7 days; amber means something there is waiting on you.`}
+                  className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line-strong font-mono text-[12px] leading-none text-ink-dim transition-colors hover:text-ink"
+                >
+                  ?
+                </button>
+              </div>
             </DetailHeader>
-            {/* The loop's own 20px, cut to the design's 18 under the band. */}
-            <div className="-mt-0.5">
-              <LoopMap stages={stages} />
-            </div>
-            <div className="mt-[22px] grid grid-cols-1 gap-[22px] desk:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            {/* Room for the loop's five cells: it leads. In a narrow pane its rows are
+                tall, so what waits on the operator comes first. The order is the
+                pane's own (a container query), and the DOM keeps the urgent one first. */}
+            <div className="mt-[18px] grid grid-cols-1 gap-[22px] @min-[620px]:grid-cols-2">
               <WaitingOnYou
                 items={needs.items}
                 count={needs.count}
@@ -214,22 +236,26 @@ export function Today({ detail }: { detail: ReactNode }): JSX.Element {
                 now={now}
                 onResolved={needs.reload}
               />
-              <div className="min-w-0">
-                <LiveNow
-                  sessions={running}
-                  epics={epics}
-                  loading={sessionsLoading}
-                  now={now}
-                  sessionsHref={slug === null ? '/sessions' : `/p/${slug}/sessions`}
-                />
-                <SpendWeek slug={slug} />
+              <div className="min-w-0 @min-[620px]:-order-1 @min-[620px]:col-span-2 @min-[620px]:mb-2">
+                <LoopMap stages={stages} />
               </div>
+              <LiveNow
+                sessions={running}
+                epics={epics}
+                loading={sessionsLoading}
+                now={now}
+                sessionsHref={slug === null ? '/sessions' : `/p/${slug}/sessions`}
+              />
             </div>
+            <SpendWeek slug={slug} />
+            {!wide && (
+              <div className="mt-[22px] flex flex-col overflow-hidden rounded-xl border border-line">{events}</div>
+            )}
             <button
               type="button"
               aria-expanded={deckOpen}
               onClick={() => setDeckOpen((open) => !open)}
-              className="mt-6 flex w-full cursor-pointer items-center gap-2 border-none bg-transparent p-0 font-mono text-[10px] leading-[normal] tracking-[0.12em] text-ink-faint uppercase hover:text-ink-dim"
+              className="mt-6 flex min-h-6 w-full cursor-pointer items-center gap-2 border-none bg-transparent p-0 font-mono text-[11px] leading-[normal] tracking-[0.12em] text-ink-faint uppercase hover:text-ink-dim"
             >
               <Trans>Today in detail</Trans>
               <span aria-hidden="true" className="h-px flex-1 bg-line" />

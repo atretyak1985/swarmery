@@ -5,6 +5,7 @@
 // five, the note for hits past the per-session cap, and nothing at all when the
 // agent never said such a word.
 
+import { MemoryRouter } from 'react-router-dom';
 import { cleanup, fireEvent, render, screen, within } from '../../test/render';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { WorkaroundHit } from '../../api/types';
@@ -25,12 +26,14 @@ const hit = (over: Partial<WorkaroundHit>): WorkaroundHit => ({
 
 afterEach(cleanup);
 
+const renderHits = (ui: JSX.Element): ReturnType<typeof render> => render(<MemoryRouter>{ui}</MemoryRouter>);
+
 describe('WorkaroundHits', () => {
   it('lists each hit with its word marked and the sentence on each side', () => {
-    render(<WorkaroundHits phaseId={4} hits={[hit({})]} total={1} />);
+    renderHits(<WorkaroundHits phaseId={4} hits={[hit({})]} total={1} />);
     const section = screen.getByRole('region', { name: 'Places where the agent changed the plan' });
     expect(within(section).getByText('Worth checking · 1')).toBeTruthy();
-    expect(within(section).getByText(`${hit({}).word} · turn 9`)).toBeTruthy();
+    expect(within(section).getByText('turn 9')).toBeTruthy();
     // The sentences on each side read as one quoted context line.
     const context = within(section).getByText(/The run teardown removes the worktree but keeps the branch\./);
     expect(context.textContent).toContain('PHASE DONE');
@@ -40,7 +43,7 @@ describe('WorkaroundHits', () => {
   });
 
   it('names the subagent and marks a Ukrainian phrase across whitespace', () => {
-    render(
+    renderHits(
       <WorkaroundHits
         phaseId={4}
         hits={[hit({ word: 'поки що', sentence: 'Поки  що лишаю як є.', agentName: 'core:implementation-agent', before: '', after: '' })]}
@@ -55,7 +58,7 @@ describe('WorkaroundHits', () => {
     const hits = Array.from({ length: HITS_FOLDED + 2 }, (_, i) =>
       hit({ id: i + 1, word: 'skip', sentence: `Step ${i}: I skip it.`, before: '', after: '' }),
     );
-    render(<WorkaroundHits phaseId={4} hits={hits} total={hits.length + 3} />);
+    renderHits(<WorkaroundHits phaseId={4} hits={hits} total={hits.length + 3} />);
     expect(screen.getAllByRole('listitem')).toHaveLength(HITS_FOLDED);
     expect(screen.getByText('3 more past the per-session cap — counted, not stored.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show all 7' }));
@@ -65,7 +68,7 @@ describe('WorkaroundHits', () => {
   });
 
   it('renders nothing for a phase without hits', () => {
-    const { container } = render(<WorkaroundHits phaseId={4} hits={[]} total={0} />);
+    const { container } = renderHits(<WorkaroundHits phaseId={4} hits={[]} total={0} />);
     expect(container.innerHTML).toBe('');
   });
 });

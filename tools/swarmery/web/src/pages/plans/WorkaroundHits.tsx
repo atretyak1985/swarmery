@@ -6,7 +6,9 @@
 
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { WorkaroundHit } from '../../api/types';
+import { useSessionHref } from '../../lib/sessionHref';
 
 /** How many hits show before "Show all" — the card stays a card. */
 export const HITS_FOLDED = 5;
@@ -40,6 +42,7 @@ export interface WorkaroundHitsProps {
 
 export function WorkaroundHits({ phaseId, hits, total }: WorkaroundHitsProps): JSX.Element | null {
   const { t } = useLingui();
+  const sessionHref = useSessionHref();
   const [open, setOpen] = useState(false);
   // Stepping to another phase folds the list again.
   useEffect(() => {
@@ -53,39 +56,38 @@ export function WorkaroundHits({ phaseId, hits, total }: WorkaroundHitsProps): J
   return (
     <section
       aria-label={t`Places where the agent changed the plan`}
-      className="flex flex-col gap-3 rounded-xl border border-amber/40 bg-amber/[0.07] px-[22px] py-5"
+      className="flex flex-col gap-2.5 rounded-lg border border-line bg-brand-bg px-4 py-3.5"
     >
-      <h3 className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="font-mono text-[12px] font-semibold tracking-[0.14em] text-amber uppercase">
-          <Trans>Worth checking · {count}</Trans>
-        </span>
-        <span className="text-[13.5px] font-normal text-ink-2">{t`places where the agent went around something`}</span>
-      </h3>
-      <ul className="grid gap-3">
+      <h2 className="text-[15px] leading-6 font-semibold text-brand">
+        <Trans>Worth checking · {count}</Trans>
+      </h2>
+      <ul className="flex flex-col gap-3">
         {shown.map((h) => {
           const context = [h.before, h.after].filter((s) => s !== '').join(' ');
           return (
-            <li key={h.id} className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
-              <span className="shrink-0 self-start rounded border border-amber/50 px-2 py-0.5 font-mono text-[12px] text-amber">
-                {[h.word, ...(h.turnSeq > 0 ? [t`turn ${h.turnSeq}`] : [])].join(' · ')}
-              </span>
-              <div className="min-w-0">
-                <p className="text-[14px] leading-[1.5] text-ink">
-                  {markWord(h.sentence, h.word).map((part, i) =>
-                    part.hit ? (
-                      <mark key={i} className="rounded-sm bg-amber/25 px-0.5 text-ink">
-                        {part.text}
-                      </mark>
-                    ) : (
-                      <span key={i}>{part.text}</span>
-                    ),
-                  )}
-                </p>
-                {context !== '' && (
-                  <p className="mt-1 text-[12.5px] leading-[1.5] text-ink-dim italic">“{context}”</p>
+            <li key={h.id} className="flex flex-col gap-0.5">
+              <p className="text-[13px] leading-5 text-pretty text-ink-2">
+                {markWord(h.sentence, h.word).map((part, i) =>
+                  part.hit ? (
+                    <mark key={i} className="bg-transparent font-semibold text-ink">
+                      {part.text}
+                    </mark>
+                  ) : (
+                    <span key={i}>{part.text}</span>
+                  ),
                 )}
-                {h.agentName !== '' && <p className="mt-0.5 font-mono text-[11px] text-ink-faint">{h.agentName}</p>}
-              </div>
+              </p>
+              {context !== '' && <p className="text-[12px] leading-[17px] text-ink-dim">“{context}”</p>}
+              <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-[12px] leading-5 text-ink-dim">
+                <Link
+                  to={sessionHref(h.sessionUuid)}
+                  className="text-[13px] font-medium whitespace-nowrap text-brand hover:underline"
+                >
+                  {t`Open the session →`}
+                </Link>
+                {h.turnSeq > 0 && <span>{t`turn ${h.turnSeq}`}</span>}
+                {h.agentName !== '' && <span>{h.agentName}</span>}
+              </p>
             </li>
           );
         })}
@@ -94,13 +96,13 @@ export function WorkaroundHits({ phaseId, hits, total }: WorkaroundHitsProps): J
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="self-start font-mono text-[11px] text-brand hover:underline"
+          className="cursor-pointer self-start text-[13px] font-medium text-brand hover:underline"
         >
           {open ? t`Show fewer` : t`Show all ${allCount}`}
         </button>
       )}
       {total > hits.length && (
-        <p className="font-mono text-[11px] text-ink-faint">
+        <p className="text-[12px] text-ink-dim">
           <Trans>{capped} more past the per-session cap — counted, not stored.</Trans>
         </p>
       )}

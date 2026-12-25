@@ -373,9 +373,9 @@ describe('SC-9 — every selection is a real anchor with its canonical href', ()
     // The whole line opens the phase; the name is its real anchor.
     expect(name.closest('li')).toBeTruthy();
 
-    // The strip is the list's: `+ new` opens New plan, ⌘K reaches Board and Playbooks.
+    // The strip is the list's: `New` opens New plan, ⌘K reaches Board and Playbooks.
     expect(screen.queryByRole('tab', { name: /New plan/ })).toBeNull();
-    expect(screen.getByRole('button', { name: '+ new' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New' })).toBeTruthy();
   });
 
   it('a list row is one link with nothing interactive inside it, and the header carries no id chip', async () => {
@@ -402,7 +402,7 @@ describe('SC-9 — every selection is a real anchor with its canonical href', ()
     expect(href(/^Forecast/)).toBe(`${BASE}/${B.externalId}/phase/2/forecast?scope=swarmery`);
     expect(href(/^Document/)).toBe(`${BASE}/${B.externalId}/phase/2/doc?scope=swarmery`);
     // The header's "edit" button is a shortcut to the Document tab (D-3: doc is a real tab now).
-    fireEvent.click(within(d).getByRole('button', { name: 'edit' }));
+    fireEvent.click(within(d).getByRole('button', { name: 'Edit' }));
     const panel = await screen.findByRole('tabpanel', { name: 'Document' });
     // Phase 6: the Document tab opens on its outline + rendered doc, with its
     // own `edit` button to reach the editor — not the editor outright.
@@ -443,7 +443,7 @@ describe('SC-10 — the PlansPlace top tabs switch with push', () => {
     await waitFor(() => {
       expect(listItem('Beta').getAttribute('aria-current')).toBe('true');
     });
-    fireEvent.click(screen.getByRole('button', { name: '+ new' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New' }));
     await settled(r, `${BASE}?tab=new`);
     expect(r.state.historyAction).toBe('PUSH');
     await screen.findByText('new plan body');

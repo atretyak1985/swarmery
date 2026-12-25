@@ -32,7 +32,7 @@ export interface Stage {
   n: number;
   unit: string;
   sentence: string;
-  /** Amber tail of the sentence ('' when nothing needs the operator). */
+  /** What waits on the operator, in amber on the cell's foot ('' when nothing does). */
   alert: string;
   href: string;
   linkLabel: string;
@@ -117,16 +117,16 @@ function planStage(i: LoopInputs, href: string): Stage {
   const forecasted = active.reduce((n, e) => n + e.phases.filter((p) => p.forecasts.length > 0).length, 0);
   const plans = active.length;
   let sentence: string;
-  if (plans === 0) sentence = t`Appears after the first plan is written — phases and what each one expects.`;
+  if (plans === 0) sentence = t`After the first plan is written`;
   else if (forecasted === 0)
-    sentence = t`No phase carries a forecast yet — add one so a run has something to be measured against.`;
+    sentence = t`No phase has a forecast yet`;
   else {
     const count = fmtCount(forecasted);
     sentence = plural(forecasted, {
-      one: `${count} phase carries a forecast.`,
-      few: `${count} phases carry a forecast.`,
-      many: `${count} phases carry a forecast.`,
-      other: `${count} phases carry a forecast.`,
+      one: `${count} phase has a forecast`,
+      few: `${count} phases have a forecast`,
+      many: `${count} phases have a forecast`,
+      other: `${count} phases have a forecast`,
     });
   }
   const decisions = fmtCount(i.phaseDecisions);
@@ -140,10 +140,10 @@ function planStage(i: LoopInputs, href: string): Stage {
     alert:
       i.phaseDecisions > 0
         ? plural(i.phaseDecisions, {
-            one: `${decisions} phase waits on a decision.`,
-            few: `${decisions} phases wait on a decision.`,
-            many: `${decisions} phases wait on a decision.`,
-            other: `${decisions} phases wait on a decision.`,
+            one: `${decisions} phase waits on a decision`,
+            few: `${decisions} phases wait on a decision`,
+            many: `${decisions} phases wait on a decision`,
+            other: `${decisions} phases wait on a decision`,
           })
         : '',
     href,
@@ -158,16 +158,16 @@ function runStage(i: LoopInputs, href: string): Stage {
   if (i.finishedToday + i.failedToday > 0) {
     const finished = fmtCount(i.finishedToday);
     const failed = fmtCount(i.failedToday);
-    parts.push(i.failedToday > 0 ? t`${finished} finished today, ${failed} failed.` : t`${finished} finished today.`);
+    parts.push(i.failedToday > 0 ? t`${finished} finished today, ${failed} failed` : t`${finished} finished today`);
   }
   if (stoppedPhases > 0) {
     const count = fmtCount(stoppedPhases);
     parts.push(
       plural(stoppedPhases, {
-        one: `${count} phase stopped with nothing done.`,
-        few: `${count} phases stopped with nothing done.`,
-        many: `${count} phases stopped with nothing done.`,
-        other: `${count} phases stopped with nothing done.`,
+        one: `${count} phase did nothing`,
+        few: `${count} phases did nothing`,
+        many: `${count} phases did nothing`,
+        other: `${count} phases did nothing`,
       }),
     );
   }
@@ -175,18 +175,18 @@ function runStage(i: LoopInputs, href: string): Stage {
   const alert =
     askingSessions > 0
       ? plural(askingSessions, {
-          one: `${count} session asks for you.`,
-          few: `${count} sessions ask for you.`,
-          many: `${count} sessions ask for you.`,
-          other: `${count} sessions ask for you.`,
+          one: `${count} session calls you`,
+          few: `${count} sessions call you`,
+          many: `${count} sessions call you`,
+          other: `${count} sessions call you`,
         })
       : '';
-  let sentence = parts.join(' ');
+  let sentence = parts.join(', ');
   if (sentence === '' && alert === '') {
     sentence =
       i.liveSessions === 0
-        ? t`Nothing running right now. Sessions show up here the moment one starts.`
-        : t`Running clean — nothing stopped, nothing waiting on you.`;
+        ? t`Nothing runs right now`
+        : t`Nothing stopped, nothing waits`;
   }
   return {
     id: 'run',
@@ -211,7 +211,7 @@ function measureStage(i: LoopInputs, href: string): Stage {
       title: t`Measure`,
       n: 0,
       unit: t`runs scored`,
-      sentence: t`Appears after the first finished phase run.`,
+      sentence: t`After the first finished run`,
       alert: '',
       href,
       linkLabel: t`Health →`,
@@ -221,12 +221,12 @@ function measureStage(i: LoopInputs, href: string): Stage {
   const sentence =
     i.farOffPlan > 0
       ? plural(i.farOffPlan, {
-          one: '# landed far from the plan.',
-          few: '# landed far from the plan.',
-          many: '# landed far from the plan.',
-          other: '# landed far from the plan.',
+          one: '# landed far from the plan',
+          few: '# landed far from the plan',
+          many: '# landed far from the plan',
+          other: '# landed far from the plan',
         })
-      : t`All landed close to the plan.`;
+      : t`All landed close to the plan`;
   return {
     id: 'measure',
     step: 3,
@@ -243,7 +243,7 @@ function measureStage(i: LoopInputs, href: string): Stage {
 
 function learnStage(i: LoopInputs, href: string): Stage {
   // What can wait in Needs you's lower section and teaches the system something:
-  // Advisor findings and lessons that may have stopped helping. Lesson
+  // Advisor findings and lessons in question. Lesson
   // candidates are decided on Learning and do not count here.
   const { advisorFindings, retirements } = i;
   const n = advisorFindings + retirements;
@@ -263,18 +263,14 @@ function learnStage(i: LoopInputs, href: string): Stage {
     const count = fmtCount(retirements);
     parts.push(
       plural(retirements, {
-        one: `${count} lesson that may have stopped helping`,
-        few: `${count} lessons that may have stopped helping`,
-        many: `${count} lessons that may have stopped helping`,
-        other: `${count} lessons that may have stopped helping`,
+        one: `${count} lesson in question`,
+        few: `${count} lessons in question`,
+        many: `${count} lessons in question`,
+        other: `${count} lessons in question`,
       }),
     );
   }
-  const list = parts.join(', ');
-  const sentence =
-    n === 0
-      ? t`Nothing to review. Lessons and Advisor findings land here after runs are measured.`
-      : t`${list}. Nothing changes until you say so.`;
+  const sentence = n === 0 ? t`Nothing to review yet` : parts.join(', ');
   return {
     id: 'learn',
     step: 4,
@@ -282,7 +278,7 @@ function learnStage(i: LoopInputs, href: string): Stage {
     n,
     unit: plural(n, { one: 'proposal', few: 'proposals', many: 'proposals', other: 'proposals' }),
     sentence,
-    alert: n > 0 ? t`Review in Needs you.` : '',
+    alert: n > 0 ? t({ message: 'Review', context: 'a link: look at the proposals' }) : '',
     href,
     linkLabel: n > 0 ? t`Review in Needs you →` : t`Needs you →`,
     waiting: n > 0,
@@ -296,10 +292,10 @@ function changeStage(i: LoopInputs, href: string): Stage {
     const count = fmtCount(verifiedChanges);
     parts.push(
       plural(verifiedChanges, {
-        one: `${count} change proved it helped.`,
-        few: `${count} changes proved they helped.`,
-        many: `${count} changes proved they helped.`,
-        other: `${count} changes proved they helped.`,
+        one: `${count} change proved it helped`,
+        few: `${count} changes proved they helped`,
+        many: `${count} changes proved they helped`,
+        other: `${count} changes proved they helped`,
       }),
     );
   }
@@ -307,10 +303,10 @@ function changeStage(i: LoopInputs, href: string): Stage {
     const count = fmtCount(gatheringProof);
     parts.push(
       plural(gatheringProof, {
-        one: `${count} change still gathering proof.`,
-        few: `${count} changes still gathering proof.`,
-        many: `${count} changes still gathering proof.`,
-        other: `${count} changes still gathering proof.`,
+        one: `${count} still gathering proof`,
+        few: `${count} still gathering proof`,
+        many: `${count} still gathering proof`,
+        other: `${count} still gathering proof`,
       }),
     );
   }
@@ -322,8 +318,8 @@ function changeStage(i: LoopInputs, href: string): Stage {
     unit: t`proven`,
     sentence:
       parts.length === 0
-        ? t`Appears after you accept a change and it has run long enough to prove itself.`
-        : parts.join(' '),
+        ? t`When an accepted change proves itself`
+        : parts.join(', '),
     alert: '',
     href,
     linkLabel: t`Proof →`,

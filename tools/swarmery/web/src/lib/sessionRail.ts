@@ -14,8 +14,6 @@ import { compactSpan, type RowState } from './sessionsView';
 const MAX_SUBAGENTS = 5;
 /** How many areas the rail lists; the data keeps them all. */
 export const MAX_TOUCHED_AREAS = 4;
-/** The design's line for a session worth a second look at what it spends. */
-const HEAVY_COST_USD = 20;
 /** Past these a handoff is urgent: the numbers strip's red and advisor R9's line. */
 const HOT_CONTEXT_PCT = 55;
 const HOT_CONTEXT_TOKENS = 300_000;
@@ -68,7 +66,7 @@ export function swarmRows(detail: SessionDetail, state: RowState, nowMs: number)
           ? t`failed after ${span}`
           : t`finished in ${span}`;
   const model = detail.modelLast ?? detail.model ?? t`model`;
-  const main: SwarmRow = { key: 'main', name: t`main · ${model}`, state, note };
+  const main: SwarmRow = { key: 'main', name: t`main · ${{ model: model.replace(/^claude-/, '') }}`, state, note };
   const live = state === 'working' || state === 'needs';
   const started = detail.events.filter((e) => e.type === 'subagent_start');
   const shown = started.slice(-MAX_SUBAGENTS);
@@ -100,7 +98,8 @@ export function linkedRows(detail: SessionDetail, slug: string): LinkedRow[] {
     });
   }
   if (detail.taskExternalId != null) {
-    rows.push({ key: 'task', text: detail.taskExternalId, sub: t`tracker task` });
+    const match = detail.taskConfidence == null ? null : String(Math.round(detail.taskConfidence * 100));
+    rows.push({ key: 'task', text: detail.taskExternalId.replace(/^\d{4}-\d\d-\d\d-/, ''), sub: match === null ? t`tracker task` : t`match ${match}%` });
   }
   return rows;
 }
@@ -196,10 +195,6 @@ export function accountWindow(
 ): UsageWindow | null {
   const own = accounts.find((a) => a.account === key)?.providers;
   return planWindow(own ?? (key === DEFAULT_ACCOUNT ? defaultProviders : []));
-}
-
-export function isHeavy(costUsd: number | null): boolean {
-  return costUsd !== null && costUsd > HEAVY_COST_USD;
 }
 
 /** A handoff turns red once the context it escapes from is fat. */

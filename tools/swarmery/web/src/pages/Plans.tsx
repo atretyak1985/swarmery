@@ -87,6 +87,10 @@ export function Plans(): JSX.Element {
   // Nothing here is useState any more — every operator click is a push
   // navigation and every automatic correction a replace (see `go` / `correct`).
   const params = useParams<keyof PlansRouteParams>();
+  // Where only one pane fits (PlaceLayout `solo`): the list, until a plan is picked.
+  // Not in the URL: `/plans` corrects itself to the first plan, and a link to a plan
+  // must open that plan.
+  const [listFirst, setListFirst] = useState(params.plan === undefined);
   const location = useLocation();
   const navigate = useNavigate();
   const route = useMemo(
@@ -123,6 +127,10 @@ export function Plans(): JSX.Element {
   const urlRevId = route.detail?.kind === 'plan' ? (route.detail.revId ?? null) : null;
 
   const here = `${location.pathname}${location.search}`;
+  // The sidebar's Plans link lands on the bare address: back to the list.
+  useEffect(() => {
+    if (route.plan === null) setListFirst(true);
+  }, [route.plan, location.key]);
   /** An operator click: one history entry — none when it names where we are
    * (react-router 7 would otherwise push a duplicate of the same location). */
   const go = useCallback(
@@ -586,7 +594,8 @@ export function Plans(): JSX.Element {
   return (
     <>
       <PlaceLayout
-        narrow={detail !== null ? 'detail' : 'both'}
+        solo
+        narrow={activeEpic === null || (listFirst && detail === null) ? 'list' : 'detail'}
         // Two stacked islands, only once a plan is open (D-17): EpicDetail builds
         // its own fixed header band and scrolling content band, 8px apart, so the
         // one island PlaceLayout would otherwise draw around this whole pane has
@@ -607,6 +616,7 @@ export function Plans(): JSX.Element {
                 ? here
                 : plansHref(slug, { plan: e.externalId }, location.search)
             }
+            onOpen={() => setListFirst(false)}
             onStep={(e) => go({ plan: e.externalId })}
             onPrimary={openDetails}
             onNew={() => navigate(newPlanHref)}
@@ -656,6 +666,10 @@ export function Plans(): JSX.Element {
               busyLifecycle={busyLifecycle}
               onLifecycle={lifecycle}
               onDocChanged={reload}
+              onShowList={() => {
+                setListFirst(true);
+                go({ plan: activeEpic.externalId });
+              }}
               onOpenPhase={(seq, tab) => go({ plan: activeEpic.externalId, detail: { kind: 'phase', seq, tab } })}
               onOpenPlan={(tab) => go({ plan: activeEpic.externalId, detail: planOpenDetail(tab) })}
               onMode={(mode) =>

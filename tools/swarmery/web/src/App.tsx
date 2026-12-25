@@ -7,24 +7,19 @@
 //
 // The badges come from useSidebarSignals; the shell fetches none of its own.
 
-import { Trans, useLingui } from '@lingui/react/macro';
+import { useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
-import { Link, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { MOCK } from './api';
 import { AccountReadyBanner } from './components/AccountReadyBanner';
 import { DashboardLockedBanner } from './components/DashboardLockedBanner';
 import { ProjectTabs } from './components/ProjectTabs';
 import { NewProjectButton } from './components/NewProjectButton';
+import { MobileHeader } from './components/MobileHeader';
 import { MobileNav, Sidebar, useSidebarSignals } from './components/Sidebar';
-import { LanguageToggle } from './components/LanguageToggle';
-import { ThemeToggle } from './components/ThemeToggle';
-import { UsageChip } from './components/usage/UsageChip';
 import { useFillRoute } from './lib/fillRoute';
-import { useHealth, versionLabel, versionTitle } from './lib/health';
-import { PluginDriftBadge } from './components/PluginDriftBadge';
 import { loadPrefs, useBrowserNotifications, type NotifyPrefs } from './lib/notifications';
 import { NotifyPrefsContext } from './lib/notifyPrefsContext';
-import { Wordmark } from './components/Wordmark';
 
 /* The global project-scope dropdown no longer lives in this rail. It was a
  * shell-level control for a page-level filter: it sat above the nav on every
@@ -46,14 +41,11 @@ function AppShell(): JSX.Element {
   // hook rides the same shared WS connection as the sidebar signals below.
   const [notifyPrefs, setNotifyPrefs] = useState<NotifyPrefs>(loadPrefs);
   useBrowserNotifications(notifyPrefs);
-  const { health, unreachable } = useHealth();
   // Does the active route own its vertical scroll? Declared on the route itself
   // (main.tsx `handle: { fill: true }`), never matched on the pathname here.
   const fill = useFillRoute();
   const { needsYouCount, sessionsNeedCount, liveSessions } = useSidebarSignals();
   const { t } = useLingui();
-
-  const daemonOk = !unreachable;
 
   return (
     <NotifyPrefsContext.Provider value={{ prefs: notifyPrefs, setPrefs: setNotifyPrefs }}>
@@ -61,46 +53,9 @@ function AppShell(): JSX.Element {
         never scroll — the scroller is <main> below (or the page, on fill routes).
         Same guard as workspace/WorkspaceShell.tsx. */}
     <div className="app-shell flex h-dvh flex-col overflow-hidden desk:p-2 desk:pb-0">
-      {/* Below `desk` only: wordmark, switches, usage, status. On desktop they
-          live on the sidebar. */}
-      <header className="header-hairline relative z-20 flex h-14 shrink-0 items-center gap-4 bg-bg px-4 desk:hidden">
-        <Link
-          to="/"
-          aria-label={t`swarmery home`}
-          className="flex min-w-0 items-center font-sans text-[16px] leading-none font-extrabold tracking-[0.09em] text-ink uppercase transition-opacity hover:opacity-80"
-        >
-          <Wordmark />
-        </Link>
-        {/* The project tabs above the page are the scope control (they
-            replaced the Sessions/Projects mode toggle). The page-search box
-            lives in each searchable page's body (PageSearchInput); ⌘K is owned
-            by the Sidebar; theme + notifications live on /settings. */}
-        <span className="ml-auto flex items-center gap-3">
-        <LanguageToggle />
-        <ThemeToggle />
-        <UsageChip />
-        {!MOCK && <NewProjectButton />}
-        <span
-          className="flex items-center gap-1.5 font-mono text-[10.5px] text-ink-dim"
-        >
-          {MOCK ? (
-            <>
-              <span className="inline-block h-[7px] w-[7px] rounded-full bg-amber" />
-              <Trans>mock data</Trans>
-            </>
-          ) : (
-            <>
-              <span
-                className={`inline-block h-[7px] w-[7px] rounded-full ${daemonOk ? 'animate-pulse-dot bg-green' : 'bg-red'}`}
-              />
-              {daemonOk ? t`daemon healthy` : t`daemon unreachable`}
-              {health !== null && <span title={versionTitle(health)}>· {versionLabel(health)}</span>}
-              <PluginDriftBadge health={health} />
-            </>
-          )}
-        </span>
-        </span>
-      </header>
+      {/* Below `desk` only; on desktop all of it lives on the sidebar. The page-search box
+          lives in each searchable page's body, ⌘K is owned by the Sidebar. */}
+      <MobileHeader homeLabel={t`swarmery home`} newProject />
 
       {/* Readiness signal for the scoped project's effective account — renders
           nothing (no wrapper at all) when unscoped or the account is fine, so
@@ -127,7 +82,7 @@ function AppShell(): JSX.Element {
             hands it over — overflow-hidden plus the flex/min-h-0 chain the page
             needs to size itself against the leftover height. Every other route
             keeps the byte-identical scroller it has always had. The mobile
-            bottom-nav inset (pb-[72px]) applies in both modes.
+            bottom-nav inset applies in both modes.
             [-webkit-overflow-scrolling:touch] belongs to whatever scrolls, so it
             drops here and moves onto the page's own pane in the page phases.
             <main> itself is always overflow-hidden, exactly like the workspace
@@ -148,8 +103,8 @@ function AppShell(): JSX.Element {
             data-shell-scroller=""
             className={
               fill
-                ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pb-[72px] desk:pb-0'
-                : 'min-w-0 flex-1 overflow-y-auto pb-[72px] [-webkit-overflow-scrolling:touch] desk:pb-0'
+                ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pb-[calc(62px+env(safe-area-inset-bottom))] desk:pb-0'
+                : 'min-w-0 flex-1 overflow-y-auto pb-[calc(62px+env(safe-area-inset-bottom))] [-webkit-overflow-scrolling:touch] desk:pb-0'
             }
           >
             <Outlet />
@@ -159,7 +114,13 @@ function AppShell(): JSX.Element {
       </div>
 
       {/* Mobile bottom nav */}
-      <MobileNav slug={null} variant="bottom" needsYouCount={needsYouCount} />
+      <MobileNav slug={null} needsYouCount={needsYouCount}>
+        {!MOCK && (
+          <div className="mt-2 border-t border-line pt-2 sm:hidden">
+            <NewProjectButton />
+          </div>
+        )}
+      </MobileNav>
     </div>
     </NotifyPrefsContext.Provider>
   );

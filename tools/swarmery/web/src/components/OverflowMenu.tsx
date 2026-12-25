@@ -11,6 +11,7 @@
 // silently vanished would leave the reader guessing whether it exists.
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { BTN } from './place/buttons';
 
 export interface OverflowMenuItem {
   id: string;
@@ -21,8 +22,6 @@ export interface OverflowMenuItem {
   tone?: 'default' | 'red';
 }
 
-const TRIGGER =
-  'rounded-[7px] border border-line-strong bg-transparent px-3 py-1.5 font-mono text-[11.5px] leading-[normal] whitespace-nowrap text-ink-2 transition-colors hover:border-ink-dim focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
 export function OverflowMenu({
   label,
@@ -127,7 +126,7 @@ export function OverflowMenu({
         aria-controls={open ? menuId : undefined}
         onClick={() => (open ? close(false) : openAt('first'))}
         onKeyDown={onTriggerKey}
-        className={TRIGGER}
+        className={BTN}
       >
         {glyph}
       </button>
@@ -138,7 +137,7 @@ export function OverflowMenu({
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKey}
-          className="absolute top-[calc(100%+6px)] right-0 z-30 flex min-w-[240px] flex-col rounded-[9px] border border-line-strong bg-surface py-1 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
+          className="absolute top-[calc(100%+6px)] right-0 z-30 flex min-w-[240px] flex-col rounded-lg border border-line-strong bg-surface py-1 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
         >
           {items.map((item) => {
             const reason = item.disabledReason ?? null;
@@ -150,12 +149,12 @@ export function OverflowMenu({
                 tabIndex={-1}
                 aria-disabled={reason !== null ? true : undefined}
                 onClick={() => pick(item)}
-                className={`flex items-baseline justify-between gap-4 px-3 py-1.5 text-left font-mono text-[11.5px] whitespace-nowrap outline-none focus-visible:bg-surface2 hover:bg-surface2 ${
+                className={`flex items-baseline justify-between gap-4 px-3 py-1.5 text-left text-[13px] whitespace-nowrap outline-none focus-visible:bg-surface2 hover:bg-surface2 ${
                   reason !== null ? 'cursor-not-allowed text-ink-faint' : item.tone === 'red' ? 'text-red' : 'text-ink-2'
                 }`}
               >
                 <span>{item.label}</span>
-                {reason !== null && <span className="text-[10.5px] text-ink-faint">{reason}</span>}
+                {reason !== null && <span className="text-[12px] text-ink-faint">{reason}</span>}
               </button>
             );
           })}

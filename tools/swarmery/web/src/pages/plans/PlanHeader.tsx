@@ -1,8 +1,8 @@
 // The head of a plan (handoff §6), one band with the blocker banner over it when
 // phases wait on the operator, and a notice when the plan is paused or archived.
-// Eyebrow, title and goal beside the actions; a bar of the phases, each segment
-// coloured by its state and opening that phase, with a legend that counts only the
-// states present; and a line of metadata. One button runs, pauses or resumes,
+// A crumb line, the title and one sentence on where the plan stands, beside the
+// actions; then a bar of the phases, each segment coloured by its state and opening
+// that phase. The goal, a legend and the metadata unfold from ⋯. One button runs, pauses or resumes,
 // whichever the state calls for; what the design leaves out of that row goes behind ⋯.
 //
 // Forecast has no number here on purpose: phases carry only size and duration bands,
@@ -25,11 +25,11 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import type { Epic, EpicPhase, PlanRecord, PlanRunMode, TerminalSession } from '../../api/types';
 import { type EpicLifecycleAction, flushPlanRecord, openPlanPR } from '../../api';
-import { BlockerBanner, DetailHeader, NoticeBand } from '../../components/place/DetailHeader';
+import { BTN, BTN_MAIN } from '../../components/place/buttons';
+import { BlockerBanner, CrumbBack, DetailHeader, NoticeBand } from '../../components/place/DetailHeader';
+import { StateGlyph } from '../../components/place/StateGlyph';
 import { useAnchoredLayer } from '../../components/useAnchoredLayer';
-import { projectLabel } from '../../lib/format';
-import { useProjectColor } from '../../lib/projectColors';
-import { compactSpan } from '../../lib/sessionsView';
+import { ageSpan } from '../../lib/sessionsView';
 import { useProjectWorkspace } from '../../workspace/ProjectContext';
 import { PlanBar } from './PlanBar';
 import { phaseRunEffortLine, phaseRunModelLine, type PhaseRunEffort, type PhaseRunModel } from './PhaseRunPickers';
@@ -44,21 +44,27 @@ import {
   planLegend,
   planRunFailed,
   planSpent,
+  planStateLine,
   planUpdatedAt,
+  type PlanGlyph,
   segmentLabel,
   segmentState,
   segmentWord,
 } from './planModel';
 import { plansHref, type PlanOpenTarget, type PlanPageMode } from './plansUrl';
+import { SegmentBar } from './SegmentBar';
 import { SEGMENT_TONE } from './segmentTone';
 import { usePlanDoc } from './usePlanDoc';
 
-const BTN =
-  'rounded-[7px] border px-3 py-1.5 font-mono text-[11.5px] leading-[normal] whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50';
-const BTN_PLAIN = `${BTN} border-line-strong bg-transparent text-ink-2 hover:border-ink-faint hover:text-ink`;
-/** The main action: filled when it starts something, an outline when it would stop it. */
-const BTN_MAIN = `${BTN} border-brand bg-brand-bg font-bold text-brand`;
-const BTN_STOPS = `${BTN} border-brand bg-transparent font-medium text-brand hover:bg-brand-bg`;
+/** The lead words' colour: amber only where the plan waits on the operator. */
+const PLAN_LEAD_TONE: Record<PlanGlyph, string> = {
+  needs: 'text-amber',
+  working: 'text-green',
+  failed: 'text-red',
+  done: 'text-ink',
+  stopped: 'text-ink',
+  pending: 'text-ink',
+};
 
 const HEADER_COLLAPSED_KEY = 'swarmery.planHeaderCollapsed';
 
@@ -117,7 +123,7 @@ function PlanMenu({ items }: { items: readonly MenuItem[] }): JSX.Element {
           ref={layerRef}
           role="menu"
           aria-label={t`plan actions`}
-          className="fixed z-30 flex min-w-[220px] flex-col rounded-[9px] border border-line-strong bg-surface p-1 opacity-0 shadow-[0_12px_30px_rgba(0,0,0,0.35)] transition-opacity duration-100"
+          className="fixed z-30 flex min-w-[220px] flex-col rounded-lg border border-line-strong bg-surface p-1 opacity-0 shadow-[0_12px_30px_rgba(0,0,0,0.35)] transition-opacity duration-100"
         >
           {items.map((item) => (
             <button
@@ -130,7 +136,7 @@ function PlanMenu({ items }: { items: readonly MenuItem[] }): JSX.Element {
                 close();
                 item.onSelect();
               }}
-              className="cursor-pointer rounded-[6px] border-none bg-transparent px-[10px] py-[7px] text-left text-[12.5px] leading-[normal] text-ink hover:bg-surface2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="cursor-pointer rounded-[6px] border-none bg-transparent px-[10px] py-[7px] text-left text-[13px] leading-[normal] text-ink hover:bg-surface2 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {item.label}
               <div className="text-[11px] text-ink-dim">{item.hint}</div>
@@ -148,7 +154,7 @@ function PlanMenu({ items }: { items: readonly MenuItem[] }): JSX.Element {
         aria-expanded={open}
         aria-label={t`plan actions`}
         onClick={(e) => (open ? close() : openAt(e.currentTarget.getBoundingClientRect()))}
-        className={`${BTN} border-line-strong bg-transparent !px-[10px] text-ink-2 hover:border-ink-faint hover:text-ink`}
+        className={BTN}
       >
         ⋯
       </button>
@@ -189,6 +195,8 @@ export interface PlanHeaderProps {
   nested?: boolean;
   /** Nested only: the bar's title leads back to the phase list. */
   onBack?: () => void;
+  /** Back to the list of plans, where it is not on screen beside the plan. */
+  onShowList?: (() => void) | undefined;
 }
 
 /** The plan's phases counted by effective quality level, strictest first —
@@ -233,11 +241,11 @@ export function PlanHeader({
   phaseRunEffort,
   nested = false,
   onBack,
+  onShowList,
 }: PlanHeaderProps): JSX.Element {
   const { t } = useLingui();
-  const { project, slug } = useProjectWorkspace();
+  const { slug } = useProjectWorkspace();
   const { search } = useLocation();
-  const colorFor = useProjectColor();
   const [dialogOpen, setDialogOpen] = useState(false);
   // Folded, the band keeps its title, actions and phase bar and gives the rest
   // of its height back to the phases. One choice for every plan, kept across visits.
@@ -252,7 +260,7 @@ export function PlanHeader({
     }
   };
   const updated = planUpdatedAt(epic);
-  const ago = updated === null ? null : compactSpan(now - new Date(updated).getTime());
+  const ago = updated === null ? null : ageSpan(now - new Date(updated).getTime());
   const card = epic.cardExternalId;
   const [readme] = usePlanDoc(epic.taskId, 'README.md', updated);
   const goal = readme ? planGoal(readme) : null;
@@ -306,6 +314,13 @@ export function PlanHeader({
         },
   );
 
+  menu.push({
+    label: collapsed ? t`Show plan details` : t`Hide plan details`,
+    hint: t`the goal, the legend, spec coverage and what a run uses`,
+    onSelect: toggleCollapsed,
+  });
+
+  const line = planStateLine(epic, resolvedSeqs);
   const specCovered = epic.spec?.covered ?? 0;
   const specTotal = epic.spec?.total ?? 0;
 
@@ -337,7 +352,7 @@ export function PlanHeader({
 
   if (nested) {
     const action = epic.status === 'archived' ? (
-      <button type="button" disabled className={BTN_PLAIN}>
+      <button type="button" disabled className={BTN}>
         {t`archived`}
       </button>
     ) : epic.status === 'paused' ? (
@@ -350,7 +365,7 @@ export function PlanHeader({
         disabled={busyLifecycle}
         onClick={lifecycle('pause')}
         data-tip={t`stops new runs from starting; the run in flight keeps going`}
-        className={BTN_STOPS}
+        className={BTN}
       >
         {busyLifecycle ? '…' : t`❚❚ pause`}
       </button>
@@ -397,25 +412,10 @@ export function PlanHeader({
     // `contents`: the band sticks against the whole plan, not this element.
     <header className="contents">
       <DetailHeader flush banner={banner}>
-        <div className="flex flex-wrap items-start gap-5">
-          <div className="min-w-0 flex-[1_1_360px]">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10.5px] leading-[normal] text-ink-faint">
-              <span className="inline-flex items-center gap-[5px]">
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: colorFor(epic.projectSlug) }}
-                />
-                {projectLabel(project?.name, epic.projectSlug || slug)}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{t`plan`}</span>
-              {branch !== null && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{branch}</span>
-                </>
-              )}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] leading-[normal] text-ink-dim">
+              {onShowList !== undefined && <CrumbBack onClick={onShowList}>{t`Plans`}</CrumbBack>}
+              <span className={`text-ink ${onShowList === undefined ? '' : 'hidden split:inline'}`}>{t`Plan`}</span>
+              {branch !== null && <span className="min-w-0 truncate">{branch}</span>}
               {epic.planState !== undefined && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -455,31 +455,39 @@ export function PlanHeader({
               <span className="-my-[2px] ml-auto flex items-center gap-2">
                 <TerminalBadge sessions={terminal} scope="plan" />
               </span>
-            </div>
+        </div>
 
+        <div className="mt-1.5 flex flex-wrap items-start gap-x-4 gap-y-3">
+          <div className="min-w-0 flex-[1_1_280px]">
             {/* The title opens the plan's details, as a phase's name opens the phase. */}
-            <h2 className="mt-1.5 text-[22px] leading-[1.25] font-semibold tracking-[-0.015em] text-ink">
+            <h2 className="m-0 text-[22px] leading-[1.3] font-semibold tracking-[-0.015em] text-balance text-ink">
               <button
                 type="button"
                 onClick={() => onOpenPlan('plan')}
                 data-tip={t`open plan details`}
-                className="text-left transition-colors hover:text-brand"
+                className="text-left transition-colors hover:text-ink-2"
               >
                 {epic.title}
               </button>
             </h2>
+            {/* Where the plan stands, said once: the crumbs and the bar repeat none of it. */}
+            <p data-testid="plan-state-line" className="m-0 mt-1 flex flex-wrap items-center gap-x-2 text-[13px] leading-[1.5]">
+              <StateGlyph state={line.glyph} size={11} />
+              {line.lead !== '' && <b className={`font-semibold ${PLAN_LEAD_TONE[line.glyph]}`}>{line.lead}</b>}
+              <span className="text-ink-dim">{line.rest}</span>
+            </p>
             {!collapsed && goal !== null && <p className="mt-1.5 max-w-[72ch] text-[13px] leading-[1.55] text-ink-dim">{goal}</p>}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             {onMode !== undefined && <ModeSwitch mode={mode} onMode={onMode} />}
             {epic.status === 'archived' ? (
-              <button type="button" disabled className={BTN_PLAIN}>
+              <button type="button" disabled className={BTN}>
                 {t`archived`}
               </button>
             ) : epic.status === 'paused' ? (
               <button type="button" disabled={busyLifecycle} onClick={lifecycle('resume')} className={BTN_MAIN}>
-                {busyLifecycle ? '…' : t`▶ resume plan`}
+                {busyLifecycle ? '…' : t`Resume plan`}
               </button>
             ) : running ? (
               <button
@@ -487,9 +495,9 @@ export function PlanHeader({
                 disabled={busyLifecycle}
                 onClick={lifecycle('pause')}
                 data-tip={t`stops new runs from starting; the run in flight keeps going`}
-                className={BTN_STOPS}
+                className={BTN}
               >
-                {busyLifecycle ? '…' : t`❚❚ pause plan`}
+                {busyLifecycle ? '…' : t`Pause plan`}
               </button>
             ) : (
               !complete && (
@@ -505,7 +513,7 @@ export function PlanHeader({
                   onClick={() => setDialogOpen((v) => !v)}
                   className={BTN_MAIN}
                 >
-                  {planRunBusy ? '…' : runFailed ? t`▶ retry plan` : t`▶ run plan`}
+                  {planRunBusy ? '…' : runFailed ? t`Retry plan` : t`Run plan`}
                 </button>
               )
             )}
@@ -514,22 +522,12 @@ export function PlanHeader({
                 type="button"
                 onClick={() => onOpenPlan('summary')}
                 data-tip={t`what was shipped — per-phase executed work`}
-                className={`${BTN} border-green bg-transparent text-green hover:bg-green/10`}
+                className={BTN}
               >
-                <Trans>✓ summary</Trans>
+                <Trans>What was shipped</Trans>
               </button>
             )}
             <PlanMenu items={menu} />
-            <button
-              type="button"
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? t`expand plan header` : t`collapse plan header`}
-              data-tip={collapsed ? t`show the goal, legend and run details` : t`fold the header down to its title and phase bar`}
-              onClick={toggleCollapsed}
-              className={`${BTN_PLAIN} !px-[10px]`}
-            >
-              <span aria-hidden="true">{collapsed ? '▾' : '▴'}</span>
-            </button>
           </div>
         </div>
 
@@ -546,8 +544,8 @@ export function PlanHeader({
         )}
 
         {segments.length > 0 && (
-          <div className={collapsed ? 'mt-3 pb-3' : 'mt-4'}>
-            <div className="flex h-2.5 gap-[3px]">
+          <div className={collapsed ? 'mt-3 pb-3.5' : 'mt-3'}>
+            <div className="flex gap-[3px]">
               {segments.map(({ phase, state }) => {
                 const seq = String(phase.seq);
                 const name = phase.name;
@@ -559,13 +557,16 @@ export function PlanHeader({
                     aria-label={t`phase ${seq} · ${name} · ${word}`}
                     data-tip={t`${seq} · ${name} · ${word}`}
                     data-state={state}
-                    className={`flex-1 rounded-[2px] ${SEGMENT_TONE[state].fill}`}
-                  />
+                    // The bar is 6px; the link around it is a pointer's height.
+                    className="-my-2.5 flex min-w-0 flex-1 items-center py-2.5"
+                  >
+                    <SegmentBar phase={phase} state={state} className="h-1.5" />
+                  </Link>
                 );
               })}
             </div>
             {!collapsed && (
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10.5px] leading-[normal] text-ink-dim">
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] leading-[normal] text-ink-dim">
                 {legend.map((entry) => (
                   <span key={entry.state}>
                     <span aria-hidden="true" className={SEGMENT_TONE[entry.state].text}>
@@ -587,7 +588,7 @@ export function PlanHeader({
               {spent !== null && (
                 <span className="whitespace-nowrap">
                   <Trans>
-                    <span className="text-brand">{fmtSpent(spent)}</span> spent
+                    <span className="text-ink">{fmtSpent(spent)}</span> spent
                   </Trans>
                 </span>
               )}
@@ -609,9 +610,11 @@ export function PlanHeader({
               )}
             </div>
 
+          </>
+        )}
             {/* How the last whole-plan run ended short is history once every phase
                 is done (the plan landed by per-phase runs): only a live run shows then. */}
-            {run != null && (!complete || run.runState === 'running') && (
+            {run != null && (run.runState === 'running' || (!collapsed && !complete)) && (
               <div className="pb-3">
                 <PlanRunLive run={run} taskId={epic.taskId} phases={epic.phases} now={now} busy={planRunBusy} onCancel={onCancelPlanRun} />
               </div>
@@ -620,7 +623,7 @@ export function PlanHeader({
               <button
                 type="button"
                 onClick={() => onOpenPlan('revisions')}
-                className="mb-3 block font-mono text-[11px] leading-[normal] text-ink-dim transition-colors hover:text-brand"
+                className="mb-3 block font-mono text-[11px] leading-[normal] text-ink-dim transition-colors hover:text-ink"
               >
                 {plural(stagedCount, {
                   one: '# revision staged · review →',
@@ -630,8 +633,6 @@ export function PlanHeader({
                 })}
               </button>
             )}
-          </>
-        )}
       </DetailHeader>
     </header>
   );
@@ -779,7 +780,7 @@ function ModeSwitch({ mode, onMode }: { mode: PlanPageMode; onMode: (mode: PlanP
     { id: 'files', label: t`Files`, tip: t`every file of the plan, opened side by side` },
   ];
   return (
-    <div role="tablist" aria-label={t`plan view`} className="mr-1 inline-flex overflow-hidden rounded-md border border-line-strong">
+    <div role="tablist" aria-label={t`plan view`} className="inline-flex h-8 overflow-hidden rounded-lg border border-line-strong">
       {segments.map((s) => (
         <button
           key={s.id}
@@ -788,8 +789,8 @@ function ModeSwitch({ mode, onMode }: { mode: PlanPageMode; onMode: (mode: PlanP
           aria-selected={mode === s.id}
           data-tip={s.tip}
           onClick={() => onMode(s.id)}
-          className={`px-2.5 py-1 font-mono text-[10.5px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
-            mode === s.id ? 'bg-surface2 text-brand' : 'bg-transparent text-ink-dim hover:text-ink'
+          className={`px-3 text-[13px] leading-none font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
+            mode === s.id ? 'bg-surface2 text-ink' : 'bg-surface text-ink-dim hover:text-ink'
           }`}
         >
           {s.label}
