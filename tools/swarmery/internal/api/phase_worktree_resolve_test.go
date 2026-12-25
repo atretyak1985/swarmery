@@ -19,6 +19,8 @@ import (
 // with clash — 1 uncommitted file that the dependency's new commit also adds.
 type resolveEnv struct {
 	srv      *httptest.Server
+	key      string // the link token `swarmery api` signs with
+	session  string // the operator's dashboard session
 	svc      *phaserun.Service
 	taskID   int64
 	p2       int64
@@ -73,7 +75,8 @@ func newResolveEnv(t *testing.T, clash bool) *resolveEnv {
 		stackCommit(t, repo, git, "a fix on the dependency")
 	}
 	git("checkout", "-q", "main")
-	return &resolveEnv{srv: srv, svc: svc, taskID: taskID, p2: p2, leftover: leftover}
+	key, session := mintTestSession(t)
+	return &resolveEnv{srv: srv, key: key, session: session, svc: svc, taskID: taskID, p2: p2, leftover: leftover}
 }
 
 func (e *resolveEnv) url() string {
@@ -87,6 +90,7 @@ func (e *resolveEnv) post(t *testing.T, body string, origin string) (int, map[st
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(SessionHeader, e.session)
 	if origin != "" {
 		req.Header.Set("Origin", origin)
 	}
@@ -193,4 +197,34 @@ func TestResolvePhaseWorktree(t *testing.T) {
 			t.Errorf("a cross-origin request touched the worktree: %v", err)
 		}
 	})
+}
+
+// Plan 098 D-7: the operator alone resolves a leftover worktree. The link token
+// is what an orchestrating agent's `swarmery api` signs with, so a signed
+// request is refused, with or without the daemon's own Origin, and nothing in
+// the worktree is touched.
+func TestResolvePhaseWorktreeOperatorOnly(t *testing.T) {
+	enableOriginlessAuth(t)
+	e := newResolveEnv(t, false)
+	path := strings.TrimPrefix(e.url(), e.srv.URL)
+	for _, body := range []string{
+		`{"action":"continue"}`,
+		`{"action":"discard","confirm":"` + e.leftover.Branch + `"}`,
+	} {
+		for _, origin := range []string{"", e.srv.URL} {
+			auth := signedAuth(t, e.key, http.MethodPost, path, body)
+			if status, out := originDo(t, e.srv, http.MethodPost, path, body, origin, "", auth); status != http.StatusForbidden || errorCode(out) != codeOperatorOnly {
+				t.Errorf("link-signed %s (origin %q) = %d %s, want 403 operator_only", body, origin, status, out)
+			}
+			if status, out := originDo(t, e.srv, http.MethodPost, path, body, origin, "", ""); status != http.StatusUnauthorized {
+				t.Errorf("%s without a session (origin %q) = %d %s, want 401", body, origin, status, out)
+			}
+		}
+	}
+	if _, err := os.Stat(filepath.Join(e.leftover.Path, "wip-1.txt")); err != nil {
+		t.Errorf("a refused request touched the worktree: %v", err)
+	}
+	if tip, err := (worktree.ExecGit{}).Run(e.leftover.Path, "status", "--porcelain"); err != nil || !strings.Contains(tip, "wip-2.txt") {
+		t.Errorf("a refused request changed the uncommitted files: %q, %v", tip, err)
+	}
 }

@@ -519,8 +519,9 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/skip", requireLocalOrigin(h.skipPhase))
 	mux.HandleFunc("DELETE /api/epics/{taskId}/phases/{phaseId}/branch", requireLocalOrigin(h.deletePhaseRunBranch))
 	// Plan 098 D-3: resolve a leftover worktree that refuses the next run (cannot-stack).
-	// Local origin only, and no link route — an orchestrator never resolves it (D-7).
-	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/worktree/resolve", requireLocalOrigin(h.resolvePhaseWorktree))
+	// Operator only: link auth is what an orchestrator's `swarmery api` signs with, and
+	// it never resolves this (D-7).
+	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/worktree/resolve", requireDashboardSession(h.resolvePhaseWorktree))
 	// Phase landing (phase_landing.go): the Review screen's evidence for a finished
 	// run, and the push / push+PR exit. Land is the only one that mutates.
 	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/review", h.getPhaseReview)
