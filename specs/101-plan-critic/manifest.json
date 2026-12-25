@@ -1,0 +1,11 @@
+{
+  "task": "plan-critic",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {"id": 1, "file": "phase-1-critic-package.md", "title": "The critic: prompt, parser, store, run", "repos": ["swarmery"], "depends_on": [], "parallel_group": null, "kind": "implementation", "manual_legs": false},
+    {"id": 2, "file": "phase-2-wizard-wiring.md", "title": "Start it at the plan stage and send points back", "repos": ["swarmery"], "depends_on": [1], "parallel_group": null, "kind": "implementation", "manual_legs": false},
+    {"id": 3, "file": "phase-3-review-card.md", "title": "The critique on the review page", "repos": ["swarmery"], "depends_on": [2], "parallel_group": null, "kind": "implementation", "manual_legs": false},
+    {"id": 4, "file": "phase-4-quality-gate.md", "title": "Quality gate: whole suites, guide, a real plan", "repos": ["swarmery"], "depends_on": [3], "parallel_group": null, "kind": "quality-gate", "manual_legs": true}
+  ]
+}
