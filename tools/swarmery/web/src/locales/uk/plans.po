@@ -4214,12 +4214,12 @@ msgid "Run this command in a terminal: it pushes the branch, or says what stops 
 msgstr "Виконайте цю команду в терміналі: вона запушить гілку або скаже, що заважає."
 
 #: src/pages/plans/LandFailure.tsx
-msgid "Run this command there: it brings in the commits the host already has."
-msgstr "Виконайте там цю команду: вона підтягне коміти, які вже є на хості."
+msgid "Run this command in a terminal: it works from any directory."
+msgstr "Виконайте цю команду в терміналі: вона працює з будь-якої теки."
 
 #: src/pages/plans/LandFailure.tsx
-msgid "Run this command there."
-msgstr "Виконайте там цю команду."
+msgid "Run this command there: it brings in the commits the host already has."
+msgstr "Виконайте там цю команду: вона підтягне коміти, які вже є на хості."
 
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "Run this phase"

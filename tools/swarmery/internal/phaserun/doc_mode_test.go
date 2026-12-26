@@ -150,3 +150,26 @@ func TestDocMode_OtherRepoPhaseReturnsItsDocToTheOverlay(t *testing.T) {
 		t.Errorf("PhaseDoc = origin %q, content:\n%s\nwant origin %q with the returned report", origin, content, planstate.OriginOverlay)
 	}
 }
+
+// A phase that is not its plan's last one but lists the plan's SUMMARY.md among
+// its files may write it (an optional phase can follow the closing one).
+func TestDocMode_APhaseThatNamesTheSummaryMayWriteIt(t *testing.T) {
+	summary := "specs/" + bdPlanID + "/" + worktree.PlanSummaryName
+	for _, named := range []bool{true, false} {
+		doc := bdDoc(1, "Schema")
+		if named {
+			doc = strings.Replace(doc, "## Acceptance Criteria", "## Files to Create\n\n- Create `"+summary+"`.\n\n## Acceptance Criteria", 1)
+		}
+		w := bdNewWorld(t, map[string]string{"specs/" + bdPlanID + "/phase-1-schema.md": doc})
+		p := w.phases[0]
+		s := w.service(t, &stubRunner{})
+		info := s.inBranch(phaseInfo{WorkspaceTaskID: w.taskID, Seq: 1, DocPath: p.path}, p.rel, w.checkout)
+		got := strings.Join(info.ownSpecPaths(), " ")
+		if has := strings.Contains(got, summary); has != named {
+			t.Errorf("doc names the summary = %v: own paths %q", named, got)
+		}
+		if has := strings.Contains(branchDocPrompt("x", info), summary); has != named {
+			t.Errorf("doc names the summary = %v: the contract offers it = %v", named, has)
+		}
+	}
+}

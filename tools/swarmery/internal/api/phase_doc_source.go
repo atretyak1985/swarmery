@@ -12,11 +12,13 @@ package api
 import (
 	"context"
 	"database/sql"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
 // planDocSource reads the plan file at docPath (resolved inside the plan dir
@@ -73,7 +75,8 @@ func planRel(planDir, docPath string) string {
 
 // branchDocOwnPaths are the files under specs/ the run branch of a branch-mode
 // phase may carry (doc_mode.go in internal/phaserun): its own document, and the
-// plan's SUMMARY.md when it is the plan's final phase. nil — the lend mode's
+// plan's SUMMARY.md when it is the plan's final phase or its document lists the
+// file as its own work (wsingest.NamesPlanSummary). nil — the lend mode's
 // rule, nothing under specs/ is judged — with the setting off, for a plan that
 // is not a merged specs/ plan, and for a phase that runs in another repository.
 func (h *Handler) branchDocOwnPaths(ctx context.Context, t landingTarget, repoDir string) []string {
@@ -93,7 +96,10 @@ func (h *Handler) branchDocOwnPaths(ctx context.Context, t landingTarget, repoDi
 	}
 	own := []string{path.Join("specs", id, filepath.Base(t.DocPath))}
 	var max int
-	if err := h.DB.QueryRow(`SELECT COALESCE(MAX(seq), 0) FROM epic_phases WHERE workspace_task_id = ?`, t.TaskID).Scan(&max); err == nil && max > 0 && t.Seq == max {
+	err = h.DB.QueryRow(`SELECT COALESCE(MAX(seq), 0) FROM epic_phases WHERE workspace_task_id = ?`, t.TaskID).Scan(&max)
+	final := err == nil && max > 0 && t.Seq == max
+	doc, _ := os.ReadFile(t.DocPath) // unreadable: only the final phase owns the summary
+	if final || wsingest.NamesPlanSummary(string(doc), id) {
 		own = append(own, path.Join("specs", id, "SUMMARY.md"))
 	}
 	return own

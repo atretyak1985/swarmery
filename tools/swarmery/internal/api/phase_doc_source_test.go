@@ -273,3 +273,32 @@ func TestPhaseDocSource_StripKeepsWhatTheRunStartedWith(t *testing.T) {
 		t.Errorf("diff after the strip = %v, want the dependency's document kept: %v", got, want)
 	}
 }
+
+// An optional phase may follow the one that closes the plan (plan 102: phase 5
+// after the quality gate), so the highest seq alone does not say who writes
+// SUMMARY.md: the phase whose document lists the file as its own work does too.
+func TestPhaseDocSource_APhaseThatNamesTheSummaryOwnsIt(t *testing.T) {
+	w := newPlanStateWorld(t, "1", nil)
+	task := w.taskID(psMergedID)
+	phase := w.phaseID(task, 1)
+	if _, err := w.db.Exec(`INSERT INTO epic_phases (workspace_task_id, seq, name, doc_path, depends_on)
+		VALUES (?, 2, 'Phase 2 — Optional', 'phase-2-optional.md', '[1]')`, task); err != nil {
+		t.Fatal(err)
+	}
+	doc := filepath.Join(w.code, "specs", psMergedID, pdsDoc)
+	raw, err := os.ReadFile(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, summary := "specs/"+psMergedID+"/"+pdsDoc, "specs/"+psMergedID+"/SUMMARY.md"
+	target := landingTarget{TaskID: task, PhaseID: phase, Seq: 1, DocPath: doc}
+	h := &Handler{DB: w.db}
+
+	if got, want := h.branchDocOwnPaths(t.Context(), target, w.code), []string{own}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a phase that does not name the summary owns %v, want %v", got, want)
+	}
+	psWrite(t, doc, string(raw)+"\n## Files to Create\n\n- Create `"+summary+"`.\n")
+	if got, want := h.branchDocOwnPaths(t.Context(), target, w.code), []string{own, summary}; !reflect.DeepEqual(got, want) {
+		t.Errorf("a phase that names the summary owns %v, want %v", got, want)
+	}
+}

@@ -100,6 +100,16 @@ describe('LandFailure', () => {
     expect(screen.getByTestId('unblock-command').textContent).toBe('hostcli login');
   });
 
+  it('a failed strip: the command as it is, with no branch to switch to first', () => {
+    const err = new LandError(422, { error: 'could not strip', code: 'strip-failed', hint: "x:\ngit -C '/wt' status" }, 'f');
+    render(<LandFailure err={err} terms={TERMS} />);
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Run this command in a terminal: it works from any directory.',
+      'Open the pull request again.',
+    ]);
+    expect(screen.getByTestId('unblock-command').textContent).toBe("git -C '/wt' status");
+  });
+
   it('a code it does not know still says what the daemon said', () => {
     render(<LandFailure err={new LandError(500, { error: 'disk full' }, 'land failed')} terms={TERMS} />);
     expect(screen.getByRole('alert').textContent).toContain('disk full');
