@@ -65,7 +65,14 @@ type Service struct {
 	Timeout time.Duration
 
 	mu     sync.Mutex
-	active map[int64]context.CancelFunc // wizard id → running critic
+	active map[int64]activeRun // wizard id → its running critic
+}
+
+// activeRun is a running critic's cancel, tagged with its critique id so a run
+// that settles late removes only its own entry, never a newer run's.
+type activeRun struct {
+	id     int64
+	cancel context.CancelFunc
 }
 
 // Start begins a critique of the wizard's plan dir and returns its running row.
@@ -85,9 +92,9 @@ func (s *Service) Start(wizardID int64) (Row, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.mu.Lock()
 	if s.active == nil {
-		s.active = map[int64]context.CancelFunc{}
+		s.active = map[int64]activeRun{}
 	}
-	s.active[wizardID] = cancel
+	s.active[wizardID] = activeRun{id: id, cancel: cancel}
 	s.mu.Unlock()
 	s.notify(wizardID)
 
@@ -106,10 +113,10 @@ func (s *Service) Cancel(wizardID int64) bool {
 		log.Printf("warning: plancritic: cancel wizard=%d: %v", wizardID, err)
 	}
 	s.mu.Lock()
-	cancel, ok := s.active[wizardID]
+	a, ok := s.active[wizardID]
 	s.mu.Unlock()
 	if ok {
-		cancel()
+		a.cancel()
 	}
 	if stamped {
 		s.notify(wizardID)
@@ -193,7 +200,9 @@ func (s *Service) run(ctx context.Context, cancel context.CancelFunc, id, wizard
 		}
 		cancel()
 		s.mu.Lock()
-		delete(s.active, wizardID)
+		if a, ok := s.active[wizardID]; ok && a.id == id {
+			delete(s.active, wizardID)
+		}
 		s.mu.Unlock()
 		changed, err := finish(s.DB, id, o, s.ts())
 		if err != nil {
