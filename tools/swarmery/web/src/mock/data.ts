@@ -5,6 +5,8 @@
 import type {
   BoardColumn,
   CheckCheckout,
+  ProjectCheckout,
+  ProjectFastForwardResult,
   BoardTask,
   DispatchStatus,
   DocDetail,
@@ -3094,6 +3096,27 @@ const mockRecurringToolErrors: { name: string; count: number }[] = [
 /** Phases whose check checkout the mock has \"prepared\" (`taskId/phaseId`). */
 const mockCheckCheckouts = new Set<string>();
 
+/** Projects whose default branch the mock has fast-forwarded. */
+const mockFastForwarded = new Set<number>();
+
+/** The mock's project checkout: three commits behind origin/main and clean,
+ *  until a fast-forward brings it up to date. */
+function mockProjectCheckout(projectId: number): ProjectCheckout {
+  const done = mockFastForwarded.has(projectId);
+  return {
+    branch: 'main',
+    defaultBranch: 'main',
+    remoteRef: 'origin/main',
+    behind: done ? 0 : 3,
+    ahead: 0,
+    dirtyFiles: [],
+    blockingFiles: [],
+    liveSessions: 0,
+    canFastForward: !done,
+    reason: done ? 'up-to-date' : '',
+  };
+}
+
 export const mockApi = {
   async projects(): Promise<Project[]> {
     await delay(120);
@@ -3838,6 +3861,21 @@ export const mockApi = {
   /** The check checkout of a phase (plan 102): none until prepared, then a
    *  ready one on the run branch — the mock never fetches, so it answers like
    *  an offline daemon would after a POST. */
+  async projectCheckout(projectId: number): Promise<ProjectCheckout> {
+    await delay(60);
+    return mockProjectCheckout(projectId);
+  },
+
+  async fastForwardProjectCheckout(projectId: number, _confirmLiveSessions: boolean): Promise<ProjectFastForwardResult> {
+    await delay(300);
+    mockFastForwarded.add(projectId);
+    return {
+      oldCommit: '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b',
+      newCommit: '9f8e7d6c5b4a39281706f5e4d3c2b1a098765432',
+      status: mockProjectCheckout(projectId),
+    };
+  },
+
   async checkCheckout(taskId: number, phaseId: number, prepare: boolean): Promise<CheckCheckout> {
     await delay(prepare ? 400 : 60);
     const key = `${String(taskId)}/${String(phaseId)}`;

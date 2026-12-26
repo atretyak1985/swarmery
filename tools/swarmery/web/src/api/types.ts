@@ -4115,6 +4115,58 @@ export interface CheckCheckoutConflictBody {
   files?: string[];
 }
 
+/** Why the project's local default branch cannot be fast-forwarded (plan 102,
+ *  phase 5) — the first that holds, in this order; '' when it can.
+ *  `live-sessions` and `fetch-failed` come only from the POST's 409. */
+export type ProjectCheckoutReason =
+  | ''
+  | 'no-repository'
+  | 'no-remote'
+  | 'other-branch'
+  | 'ahead'
+  | 'up-to-date'
+  | 'dirty'
+  | 'blocked-by-untracked'
+  | 'operation-in-progress'
+  | 'live-sessions'
+  | 'fetch-failed';
+
+/** GET /api/projects/{id}/checkout — the project's own checkout measured
+ *  against the last known remote ref (never fetched by the GET). */
+export interface ProjectCheckout {
+  /** the checked-out branch; '' when HEAD is detached */
+  branch: string;
+  /** the remote's default branch, short ("main") */
+  defaultBranch: string;
+  /** the remote-tracking ref measured against ("origin/main") */
+  remoteRef: string;
+  behind: number;
+  ahead: number;
+  /** modified tracked files */
+  dirtyFiles: string[];
+  /** local files, untracked included, that the incoming commits also change */
+  blockingFiles: string[];
+  /** sessions working in the checkout — updating it needs a confirmation */
+  liveSessions: number;
+  canFastForward: boolean;
+  reason: ProjectCheckoutReason;
+}
+
+/** The 200 of POST /api/projects/{id}/checkout/fast-forward. */
+export interface ProjectFastForwardResult {
+  oldCommit: string;
+  newCommit: string;
+  status?: ProjectCheckout;
+}
+
+/** A 409 of POST …/checkout/fast-forward: `code` = `reason`, plus the status
+ *  fields as the daemon judged them after its own fetch. */
+export interface ProjectCheckoutConflictBody extends Partial<Omit<ProjectCheckout, 'reason'>> {
+  error?: string;
+  code?: string;
+  reason?: ProjectCheckoutReason;
+}
+
 /** A leftover worktree of a phase that lacks the commit its next run would start
  *  on — mirrors phaserun.StaleWorktreeError / phasediag.StaleWorktree. The same
  *  object rides on the `cannot-stack` 409 and on a `worktree-stale` blocker. SHAs

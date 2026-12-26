@@ -1,5 +1,5 @@
 # Phase 5 — Optional: update the local default branch safely
-Status: Pending
+Status: In progress
 **Covers:** SC-7
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 4 · **Estimate:** M
 **Verify:** normal
@@ -67,12 +67,12 @@ Phase 4: the main part is finished first. No code dependency.
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `go -C tools/swarmery test ./internal/checkoutsync` fails on it
-- [ ] `go test ./internal/checkoutsync -run TestFastForward/clean` passes: a checkout 3 commits behind ends on the remote's commit with no merge commit
-- [ ] `go test ./internal/checkoutsync -run TestFastForward/refuses` passes for the 6 reasons; HEAD and `git status --porcelain` are identical before and after each
-- [ ] `go test ./internal/api -run TestProjectCheckout` passes: 200 for both routes, 409 with `reason`, 409 `live-sessions` without the flag, and 403 for a link-signed call
-- [ ] `npm --prefix tools/swarmery/web test -- src/components/CheckoutBehind.test.tsx` passes: hidden at 0 behind, the button when it is safe, the file list when it is not
-- [ ] `go -C tools/swarmery vet ./...`, `npm --prefix tools/swarmery/web run build` and `npm --prefix tools/swarmery/web test` exit 0
+- [x] First commit holds only test files, and `go -C tools/swarmery test ./internal/checkoutsync` fails on it
+- [x] `go test ./internal/checkoutsync -run TestFastForward/clean` passes: a checkout 3 commits behind ends on the remote's commit with no merge commit
+- [x] `go test ./internal/checkoutsync -run TestFastForward/refuses` passes for the 6 reasons; HEAD and `git status --porcelain` are identical before and after each
+- [x] `go test ./internal/api -run TestProjectCheckout` passes: 200 for both routes, 409 with `reason`, 409 `live-sessions` without the flag, and 403 for a link-signed call
+- [x] `npm --prefix tools/swarmery/web test -- src/components/CheckoutBehind.test.tsx` passes: hidden at 0 behind, the button when it is safe, the file list when it is not
+- [x] `go -C tools/swarmery vet ./...`, `npm --prefix tools/swarmery/web run build` and `npm --prefix tools/swarmery/web test` exit 0
 - [ ] [MANUAL] on a clean project checkout that is behind, one click brings it to `origin/main`
 - [ ] [LAND] phase PR merged into main
 
@@ -115,4 +115,46 @@ risks: ["git post-merge hooks in a consumer repository may run on the fast-forwa
 confidence: 0.65
 ```
 
+```yaml
+kind: posterior
+written_at: 2026-12-27T00:00:00Z
+areas: [tools/swarmery/internal/checkoutsync, tools/swarmery/internal/api, tools/swarmery/web/src/components, tools/swarmery/web/src/pages, tools/swarmery/web/src/locales, tools/swarmery/docs/guides]
+files: [tools/swarmery/internal/checkoutsync/checkoutsync.go, tools/swarmery/internal/api/project_checkout.go, tools/swarmery/internal/api/routes.go, tools/swarmery/web/src/components/CheckoutBehind.tsx, tools/swarmery/web/src/pages/ProjectOverview.tsx, tools/swarmery/web/src/api.ts, tools/swarmery/web/src/api/types.ts, tools/swarmery/web/src/mock/data.ts]
+size_band: M
+duration_band: 90m-4h
+outcome: done
+risks: ["git post-merge hooks in a consumer repository run on the fast-forward, as they would on the operator's own pull", "a project path that is a subdirectory of a repository must not move the whole repository", "a project without an origin or a known default branch must answer 200 with behind 0, not an error on every overview load"]
+confidence: 0.7
+```
+
 ## Completion Report
+
+**Shipped (SC-7, AD-6, AD-8).** New package `tools/swarmery/internal/checkoutsync` (`Checkout.Status`, which never fetches, and `Checkout.FastForward`, which fetches, checks again, then runs `git merge --ff-only`, with a per-root lock so a second click waits). Routes `GET /api/projects/{id}/checkout` and `POST /api/projects/{id}/checkout/fast-forward`, both behind `requireDashboardSession` (`internal/api/project_checkout.go`, `routes.go`). A 409 carries `code` = `reason` plus the status fields. Live sessions are counted from `sessions` rows in the live states (wtjanitor's list) whose cwd is at or under the project root. Component `CheckoutBehind.tsx` sits under the path line in `ProjectOverview.tsx`. It renders nothing at 0 behind. The button shows only when the update is safe, live sessions get a confirmation first, and a refused state leads with what to do, then lists the files. The client lives in `api.ts`/`api/types.ts`, with a mock in `mock/data.ts`. The en and uk `shared.po` catalogs are fully translated, and each guide (en and uk) gained one paragraph.
+
+**Commits:** e791563d test (tests only, failing) · fc78a6bf checkoutsync · 99ff4d24 routes · 6b55f252 web · 765512d8 guides · f1ef742d relative-root guard.
+
+**Verification**
+- `go -C tools/swarmery vet ./...` → exit 0
+- `go test -count=1 ./internal/checkoutsync` → ok. TestStatus 5/5, TestFastForward: clean, refuses ×6 (other-branch, ahead, up-to-date, dirty, blocked-by-untracked, operation-in-progress) plus live-sessions and fetch-failure. Every refusal leaves HEAD and `git status --porcelain` identical.
+- `go test -run TestProjectCheckout ./internal/api` → ok, 7/7: 200 on both routes, 409 blocked-by-untracked, 409 dirty, 409 live-sessions (then 200 with the flag), 404, 400, 403 link-signed.
+- Full `go test -p 1 -timeout 30m ./internal/api` → FAIL on 15 tests (TestTerm*, TestListTermSessions*, TestDeleteTermSession*, TestToolsDashArchitecture*): `start pty: operation not permitted` and `mkdir /tmp/telemetry-only-nonexistent/…: operation not permitted`. That is the run sandbox. The same 15 fail the same way at the start point f5564a92 (run from a `git archive` copy). Everything else passes.
+- `npm --prefix tools/swarmery/web run build` → exit 0. `npm … test` → 291 files and 2871 tests passed. CheckoutBehind 7/7.
+
+**Deviations**
+- Two reasons beyond the spec's six: `no-repository` (the root is no repository's top level, so a subdirectory never moves the whole repository) and `no-remote` (no `origin`, or no default branch known on it). The GET answers both with 200 and behind 0, so the component stays silent. A failed fetch on the POST is 409 `fetch-failed`.
+- The status also returns `remoteRef` (`origin/main`). The default branch falls back to `origin/main`, then `origin/master`, when `origin/HEAD` is unset.
+- The guides gained two cheat-sheet rows for the new routes beside the one paragraph.
+- The phase doc is missing from the first commit: phase-guard refuses `git add` on it, so the daemon commits it.
+
+**Deferred / not mine:** [MANUAL] one click on a real checkout that is behind. [LAND] the PR.
+
+**Risks left:** a consumer's `post-merge` hook runs on the fast-forward, as it would on the operator's own pull. Sessions in nested worktrees under the root count as live, so the confirmation can over-warn.
+
+**Blocked calls:** the phase-guard hook refused a python edit and a `git add` of the phase doc. The Edit tool was used instead, and the doc was left out of the commits. The swarmery watchdog stopped one `internal/api` run that overlapped the web suite (budget of 1 worker). It was rerun alone with `-p 1`.
+
+**Delegation cost:** none; no subagents.
+
+**What would have made this cheaper:** a note in the doc that the full `internal/api` suite has 15 known sandbox failures, and that suites must run one at a time under the worker budget.
+
+### Where reality diverged
+The size and duration held. Extra work: the two additional reasons above, the absolute-path guard, and the plural forms (the uk catalog test requires one/few/many/other and named placeholders).
