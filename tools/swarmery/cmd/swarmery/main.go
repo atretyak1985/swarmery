@@ -3190,6 +3190,12 @@ func cmdServe(args []string) error {
 		})
 	}
 
+	// Criteria ticked while a finished run still held its phase document
+	// (internal/api/deferred_ticks.go), written once it lets go.
+	go proflabel.Run(ctx, "deferred-ticks", func(ctx context.Context) {
+		api.RunDeferredTicks(ctx, db)
+	})
+
 	// The mirrors of the default branch merged specs plans are read from
 	// (planstate): one fetch-and-move per project at start, off the boot path.
 	// A no-op while SWARMERY_PLAN_BRANCH_MODE is off.

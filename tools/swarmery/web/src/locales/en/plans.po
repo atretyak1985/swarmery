@@ -671,6 +671,10 @@ msgstr "acceptance criteria"
 msgid "Acceptance criteria"
 msgstr "Acceptance criteria"
 
+#: src/pages/plans/DeferredTickNote.tsx
+msgid "Accepted — it is saved once the review and verification end. If they send the work back, check again."
+msgstr "Accepted — it is saved once the review and verification end. If they send the work back, check again."
+
 #: src/pages/plans/phaseChips.tsx
 msgid "accepting…"
 msgstr "accepting…"

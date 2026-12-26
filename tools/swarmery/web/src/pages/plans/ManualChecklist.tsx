@@ -11,6 +11,7 @@ import { togglePlanCheckbox } from '../../api';
 import { Loading } from '../../components/ui';
 import { CheckCheckoutCard, CheckCommands } from './CheckCheckoutCard';
 import { criterionClassOf } from './CriterionLint';
+import { DeferredTickNote } from './DeferredTickNote';
 import { splitCriterion } from './criteriaModel';
 import { extractChecks } from './planDetailShell';
 import { useCheckCheckout } from './useCheckCheckout';
@@ -32,7 +33,7 @@ export interface ManualChecklistProps {
 
 export function ManualChecklist({ taskId, phaseId, path, version, onChanged }: ManualChecklistProps): JSX.Element {
   const { t } = useLingui();
-  const [doc, setDoc] = usePlanDoc(taskId, path, version);
+  const [doc, setDoc, deferred] = usePlanDoc(taskId, path, version);
   const [busyLine, setBusyLine] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const manual = useMemo(
@@ -56,7 +57,7 @@ export function ManualChecklist({ taskId, phaseId, path, version, onChanged }: M
     setError(null);
     togglePlanCheckbox(taskId, path, line, done)
       .then((d) => {
-        setDoc(d.content);
+        setDoc(d.content, d.deferredLines);
         onChanged();
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
@@ -82,6 +83,7 @@ export function ManualChecklist({ taskId, phaseId, path, version, onChanged }: M
               />
               <span className={c.done ? 'text-ink-faint line-through' : ''}>{c.text.replace(MANUAL_PREFIX_RE, '')}</span>
             </label>
+            {deferred.has(c.line) && <DeferredTickNote />}
             {!c.done && (
               <div className="pl-5">
                 <CheckCommands commands={splitCriterion(c.text).commands} checkout={check.checkout} />

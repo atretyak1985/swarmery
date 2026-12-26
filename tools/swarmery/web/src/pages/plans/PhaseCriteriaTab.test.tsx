@@ -94,7 +94,11 @@ const epic = (): Epic =>
 
 const TERMS: ProviderTerms = { provider: 'Host A', change: 'Pull Request', changeShort: 'PR' };
 
-function renderTab(checks: Check[] | null = CHECKS, phaseOver: Partial<EpicPhase> = {}) {
+function renderTab(
+  checks: Check[] | null = CHECKS,
+  phaseOver: Partial<EpicPhase> = {},
+  deferred: ReadonlySet<number> = new Set(),
+) {
   render(
     <MemoryRouter>
       <PhaseCriteriaTab
@@ -105,6 +109,7 @@ function renderTab(checks: Check[] | null = CHECKS, phaseOver: Partial<EpicPhase
         busyLine={null}
         toggleErr={null}
         onToggle={vi.fn()}
+        deferred={deferred}
         restored={new Map<string, CriterionEdit>()}
         terms={TERMS}
         onOpenRuns={vi.fn()}
@@ -189,4 +194,15 @@ describe('PhaseCriteriaTab', () => {
     renderTab();
     expect(screen.getByText('npm test', { selector: 'code' })).toBeTruthy();
   });
+});
+
+it('says a tick waits for the checks only under the line that waits', () => {
+  renderTab(
+    CHECKS.map((c) => (c.line === 4 ? { ...c, done: true } : c)),
+    {},
+    new Set([4]),
+  );
+  const notes = screen.getAllByText(/saved once the review and verification end/);
+  expect(notes).toHaveLength(1);
+  expect(notes[0]?.closest('li')?.textContent).toContain('Sanity check the UI by hand.');
 });

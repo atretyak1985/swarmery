@@ -460,9 +460,9 @@ func TestPlanRecord_SC21_EditOfARunningPhasesDocIsRefusedReadonly(t *testing.T) 
 // The executor has exited, the verifier still holds the run: the doc stays
 // read-only — an edit now would start the record from a text the daemon is
 // about to change on the run branch, and would hold a fix round — but the
-// refusal says what is being waited for instead of "running". Once the run has
-// let go, the same tick is accepted.
-func TestPlanRecord_TickWhileVerifyingIsRefusedWithWhatItWaitsFor(t *testing.T) {
+// refusal says what is being waited for instead of "running". A tick is not
+// refused: it waits (deferred_ticks_test.go).
+func TestPlanRecord_EditWhileVerifyingIsRefusedWithWhatItWaitsFor(t *testing.T) {
 	w := prMergedWorld(t)
 	task := w.taskID(psMergedID)
 	p1 := w.phaseID(task, 1)
@@ -513,7 +513,6 @@ func TestPlanRecord_TickWhileVerifyingIsRefusedWithWhatItWaitsFor(t *testing.T) 
 		method string
 		body   map[string]any
 	}{
-		"tick": {http.MethodPatch, map[string]any{"line": line, "done": true}},
 		"mark": {http.MethodPatch, map[string]any{"line": line, "class": "MANUAL"}},
 		"edit": {http.MethodPut, map[string]any{"content": prDoc1Body + "\nedited mid-verify\n"}},
 	} {
