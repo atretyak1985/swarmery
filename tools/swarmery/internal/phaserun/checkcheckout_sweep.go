@@ -27,9 +27,8 @@ import (
 	"time"
 )
 
-// CheckCheckoutSweepInterval is how often the daemon runs CheckCheckoutSweep:
-// it rides the TDD/verify sweep ticker.
-const CheckCheckoutSweepInterval = TDDSweepInterval
+// The daemon runs CheckCheckoutSweep on the TDD/verify sweep ticker
+// (TDDSweepInterval, cmd/swarmery/main.go).
 
 // checkPrefix is the directory-name prefix of a check checkout (checkTaskName).
 const checkPrefix = "check-"
