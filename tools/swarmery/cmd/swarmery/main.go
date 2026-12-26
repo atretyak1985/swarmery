@@ -82,6 +82,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasereport"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plainsum"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plancritic"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrun"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/playbooks"
@@ -2756,6 +2757,25 @@ func cmdServe(args []string) error {
 		log.Printf("revision scratch sweep: removed %d orphaned dir(s)", len(removed))
 	}
 	api.AttachPlanning(planningSvc)
+	// plan 101: the plan critic — a fresh, read-only session that names what is
+	// weakest in a plan at the review stop of the wizard's plan stage. The first
+	// close of that stage starts one on its own (SWARMERY_PLANNING_CRITIC), wired
+	// through planningSvc.StageClosed by AttachPlanCritic. No critic process can
+	// outlive the daemon's own goroutine, so a row still running at startup was
+	// interrupted: fail it once, here, so "run again" is offered.
+	planCritic := &plancritic.Service{
+		DB:         db,
+		Run:        verify.ClaudeRunner{AccountVerdict: runTruth.Record, Timeout: plancritic.DefaultTimeout},
+		Requests:   poolRequests,
+		Slots:      runSlots,
+		DaemonPort: verifierCfg.DaemonPort,
+	}
+	if n, err := planCritic.FailInterrupted(); err != nil {
+		log.Printf("warning: plancritic: fail interrupted critiques: %v", err)
+	} else if n > 0 {
+		log.Printf("plancritic: %d critique(s) interrupted by the restart marked failed", n)
+	}
+	api.AttachPlanCritic(planningSvc, planCritic)
 
 	// Composed --settings files (internal/runsettings) older than 14 days, once
 	// on start. Inline, unlike the deferred retention prune: pure filesystem, no

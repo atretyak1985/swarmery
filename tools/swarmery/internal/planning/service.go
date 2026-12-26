@@ -135,6 +135,21 @@ type Service struct {
 	// Fetch refreshes the remote refs of a plans repository before a number is
 	// issued (best-effort; nil ⇒ fetchOrigin). Test seam.
 	Fetch func(repoRoot string)
+	// StageClosed is told about every stage of a staged wizard the planner
+	// closed for review. It is called outside any transaction and only by the
+	// writer whose compare-and-set moved the row to awaiting_review, so a
+	// re-read transcript or a close that lost to a cancel reports nothing.
+	// cmd/swarmery wires it (through api.AttachPlanCritic) to start the plan
+	// critic; nil does nothing.
+	StageClosed func(StageClose)
+}
+
+// StageClose is one stage a staged wizard's planner closed for review.
+type StageClose struct {
+	WizardID  int64  // planning_sessions.id
+	ProjectID int64  // planning_sessions.project_id
+	Stage     Stage  // the stage that closed
+	PlanDir   string // the plan dir the closing reply named
 }
 
 // reservation is the specs/ dir and number a plan-mode wizard writes into.

@@ -14,6 +14,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/dispatch"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/lessons"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasegate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plancritic"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/procbudget"
@@ -50,6 +51,7 @@ var switchSites = map[string]func() bool{
 	},
 	"SWARMERY_RESCRUB":          func() bool { c, _ := redact.RescrubConfigFromEnv(settings.Getenv); return !c.Disabled },
 	"SWARMERY_PLANNING_STAGES":  planning.StagesEnabled,
+	"SWARMERY_PLANNING_CRITIC":  plancritic.AutoStartEnabled,
 	"SWARMERY_PLAN_BRANCH_MODE": planstate.BranchMode,
 }
 

@@ -390,6 +390,12 @@ var stageFiles = map[Stage][]string{
 	StagePhases: {"phase-N-*.md", "manifest.json"},
 }
 
+// StageFiles is what stage writes into the plan dir, relative to it ("contracts/"
+// names a dir, "phase-N-*.md" a pattern). A copy: callers may keep it.
+func StageFiles(stage Stage) []string {
+	return append([]string(nil), stageFiles[stage]...)
+}
+
 // phasesReadmeRule is the one README.md edit the phases stage may make: the
 // plan stage owns the rest of the README, and a phases run (or a returned one)
 // that rewrote it would undo what the operator approved.

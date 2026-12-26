@@ -266,6 +266,10 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// with a remark (the same stage runs again).
 	mux.HandleFunc("POST /api/projects/{id}/planning/stage/approve", requireLocalOrigin(h.approvePlanningStage))
 	mux.HandleFunc("POST /api/projects/{id}/planning/stage/return", requireLocalOrigin(h.returnPlanningStage))
+	// plan 101: the plan critic at the plan stage's review stop — its newest
+	// critique, and "run again".
+	mux.HandleFunc("GET /api/projects/{id}/planning/critique", h.getPlanningCritique)
+	mux.HandleFunc("POST /api/projects/{id}/planning/critique", requireLocalOrigin(h.runPlanningCritique))
 	// decision ids (verify-not-trust phase 2): flip a question's cost-to-change.
 	mux.HandleFunc("PATCH /api/planning/sessions/{id}/turns/{seq}/cost", requireLocalOrigin(h.patchPlanningTurnCost))
 
