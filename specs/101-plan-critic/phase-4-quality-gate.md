@@ -1,5 +1,5 @@
 # Phase 4 — Quality gate: whole suites, guide, a real plan
-Status: Pending
+Status: In progress
 **Covers:** SC-1, SC-2, SC-3, SC-4, SC-5, SC-6, SC-7, SC-8
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 3 · **Estimate:** S
 **Verify:** normal
@@ -62,9 +62,9 @@ Phase 3.
 
 - [ ] `make -C tools/swarmery build` and `make -C tools/swarmery test` exit 0
 - [ ] `npm --prefix tools/swarmery/web test` exits 0
-- [ ] `go -C tools/swarmery vet -tags prompteval ./internal/plancritic` exits 0
+- [x] `go -C tools/swarmery vet -tags prompteval ./internal/plancritic` exits 0
 - [ ] `bash scripts/scan-flavor.sh` prints `✓ clean`
-- [ ] `grep -c SWARMERY_PLANNING_CRITIC` prints at least 1 for `docs/guides/guide-plans.md` and for `docs/guides/uk/guide-plans.md`
+- [x] `grep -c SWARMERY_PLANNING_CRITIC` prints at least 1 for `docs/guides/guide-plans.md` and for `docs/guides/uk/guide-plans.md`
 - [ ] [MANUAL] `go -C tools/swarmery test -tags prompteval -count=1 -v -run PromptEval ./internal/plancritic` passes on the operator's machine
 - [ ] [MANUAL] the same eval with `CRITIC_EVAL_PLAN` set to a copy of `specs/098-leftover-worktree-modal/` without its phase docs prints at least one point the operator would send back
 - [ ] [MANUAL] on one real new plan a chosen point is visible in the rewritten `README.md`
@@ -101,6 +101,18 @@ size_band: S
 duration_band: 30m-90m
 outcome: done
 risks: ["an unrelated flaky test may fail in the whole suite"]
+confidence: 0.8
+```
+
+```yaml
+kind: posterior
+written_at: 2026-12-26T17:00:00Z
+areas: [tools/swarmery/docs/guides, tools/swarmery/internal/plancritic, specs/101-plan-critic]
+files: [tools/swarmery/docs/guides/guide-plans.md, tools/swarmery/docs/guides/uk/guide-plans.md, tools/swarmery/internal/plancritic/prompt_eval_test.go, specs/101-plan-critic/SUMMARY.md]
+size_band: S
+duration_band: 30m-90m
+outcome: done
+risks: ["an unrelated load-flaky test may fail in make test", "docs snapshot or guide-structure tests may check headings"]
 confidence: 0.8
 ```
 

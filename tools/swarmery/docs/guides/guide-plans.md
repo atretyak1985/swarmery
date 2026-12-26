@@ -62,6 +62,45 @@ around your remark. A stage only ever rewrites its own files. With
 The planner is instructed to write no code and create no branches — that is an
 instruction it follows, though, not a sandbox that constrains it.
 
+### The critic at the `plan` stop
+
+The first time the `plan` stage stops for review, a second session starts on its
+own: a critic that did not write the plan and was told nothing about the
+interview. It reads every file in the plan dir and the code the plan cites, in the
+project's checkout, with read tools only — no Bash, no writes — and answers what is
+weakest. Its card, **What is weakest**, sits on the review page beside the files:
+at most five points, each with what is wrong, evidence as `file:line`, the cost of
+leaving it, the change it proposes and a confidence.
+
+- **It misses things.** A short list is not a clean bill of health. The card ends
+  with **Not checked** — what the critic did not look at — and that line is part of
+  the answer: silence about an area means nobody read it.
+- **It blocks nothing.** Approve, return and editing a file work the same while it
+  runs, after it failed, and with it switched off. Approving or returning the
+  stage cancels a running critic, since its answer would be about text you have
+  already decided on. A failed or timed-out critic is one line on the card, never
+  a wizard error and never a "Needs you" item.
+- **Sending points back.** Tick the points you agree with and return the stage
+  (**Return with N points**), with or without a remark of your own; the server appends exactly the ticked
+  points to your remark, and records which ones were taken. A rewritten `plan`
+  stage starts no new critic — **Run again** does, whenever you want one.
+- **A point about `spec.md`** (or `research.md`, `checklists/requirements.md`) has
+  no checkbox: the `plan` stage may not rewrite an earlier stage's file. The point
+  links to that file; fix it yourself in the Edit view.
+- **Stale.** When the plan's files change after the critic started — a rewrite, or
+  your own edit — the card says the critique is about an older text.
+
+`SWARMERY_PLANNING_CRITIC` (on by default, applied without a restart) turns the
+automatic start off; **Run again** works either way. The critic runs on the
+reviewers' model. Whether it earns its tokens is measured by how many points
+operators actually send back:
+
+```bash
+sqlite3 -readonly ~/.swarmery/swarmery.db "SELECT count(*), sum(json_array_length(points)), sum(json_array_length(taken)) FROM planning_critiques WHERE status='done'"
+```
+
+— finished critiques, the points they named, and the points that were taken.
+
 You do not have to start from a blank page. A board card's **Plan** action opens
 Planning Mode with the card's title and prompt already in the box — and the
 prefill parameter is consumed as it is used, so a later refresh does not silently
@@ -776,7 +815,8 @@ one of exactly three ways:
 | `POST /api/epics/{taskId}/run/cancel` | Stop the run |
 | `GET /api/epics/{taskId}/phases/{phaseId}/diagnosis` | Derived run outcome and blockers |
 | `POST /api/projects/{id}/planning` | Start Planning Mode |
-| `POST /api/projects/{id}/planning/stage/approve` · `…/stage/return` | Approve the stage under review, or return it with a remark |
+| `POST /api/projects/{id}/planning/stage/approve` · `…/stage/return` | Approve the stage under review, or return it with a remark and/or chosen critique points (`critiquePoints: [n]`) |
+| `GET`/`POST` `/api/projects/{id}/planning/critique` | Read the wizard's newest critique (with `stale`); start the critic again ("Run again") |
 | `GET /api/epics/{taskId}/files` | The plan dir's files, for the Files view |
 | `POST /api/epics/{taskId}/plan-pr` | Send a local plan for review on `plan/NNN-<slug>` |
 | `GET /api/epics/{taskId}/plan-record`, `POST …/plan-record/flush` | A merged plan's pending edits; send them to the record branch now |
