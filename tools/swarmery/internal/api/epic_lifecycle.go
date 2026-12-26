@@ -31,7 +31,8 @@
 // Responses: 200 {"status": <new derived planStatus>}; 400 unknown action /
 // bad id; 404 unknown or non-workspace task / no plan dir; 409 invalid
 // transition (pause/resume/archive on an archived task, restore on a
-// non-archived one).
+// non-archived one), and 409 plan-dir-gone for any action but archive on a
+// plan whose dir was deleted from disk (lifecyclePlanDirGone).
 
 package api
 
@@ -119,6 +120,10 @@ func (h *Handler) epicLifecycle(w http.ResponseWriter, r *http.Request) {
 	planDir, taskDir, err := h.resolveEpicDirs(taskID)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeClientErr(w, http.StatusNotFound, "no plan directory for this task")
+		return
+	}
+	if errors.Is(err, errPlanDirGone) {
+		h.lifecyclePlanDirGone(w, taskID, planDir, req.Action)
 		return
 	}
 	if err != nil {
@@ -344,10 +349,53 @@ func (h *Handler) resolveEpicDirs(taskID int64) (planDir, taskDir string, err er
 	if err := planhome.CheckPlanDir(raw); err != nil {
 		return "", "", err
 	}
+	if _, err := os.Lstat(raw); errors.Is(err, os.ErrNotExist) {
+		return raw, filepath.Dir(raw), errPlanDirGone
+	}
 	if _, err := filepath.EvalSymlinks(raw); err != nil {
 		return "", "", fmt.Errorf("plan dir unresolvable: %w", err)
 	}
 	return raw, filepath.Dir(raw), nil
+}
+
+// errPlanDirGone: the plan dir task_artifacts names is not on disk any more.
+// resolveEpicDirs still returns the stored paths with it.
+var errPlanDirGone = errors.New("plan dir is gone")
+
+// codePlanDirGone is the 409 code of a lifecycle action refused for it.
+const codePlanDirGone = "plan-dir-gone"
+
+// lifecyclePlanDirGone answers a lifecycle action on a plan whose dir was
+// deleted from the checkout. The scanner never deletes a tasks row, so such a
+// plan stays on the Plans list for good unless it can be archived: archive
+// then stamps the row alone — there is no README to rewrite and nothing to
+// move. Every other action needs the file it edits and is refused with a 409
+// that names the dir. A plan read through the daemon's own mirror is refused
+// too: a missing mirror dir is the mirror's state, not the operator's delete.
+//
+// Markdown stays the source of truth: when the dir comes back, the next scan
+// reads its README and the row follows it again.
+func (h *Handler) lifecyclePlanDirGone(w http.ResponseWriter, taskID int64, planDir, action string) {
+	if action != "archive" || planstate.UnderMirrors(planDir) {
+		writeConflictFields(w, codePlanDirGone,
+			"the plan directory "+planDir+" no longer exists — bring it back to "+action+" the plan, or archive the plan",
+			map[string]any{"planDir": planDir})
+		return
+	}
+	now := time.Now().UTC().Format(boardTSFormat)
+	if _, err := h.DB.Exec(
+		`UPDATE tasks SET status = 'done', archived_at = ?, finished_at = ? WHERE id = ?`,
+		now, now, taskID); err != nil {
+		writeErr(w, err)
+		return
+	}
+	status, err := h.derivedPlanStatus(taskID)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	publishPlanUpdated(taskID)
+	writeJSON(w, map[string]string{"status": status}, nil)
 }
 
 // lifecycleSetStatus rewrites the card README status (backup first) and
