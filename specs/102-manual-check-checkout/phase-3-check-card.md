@@ -80,7 +80,7 @@ Phase 1 (the routes and types).
 - [x] `npm --prefix tools/swarmery/web test -- src/pages/plans/ManualChecklist.test.tsx` passes: the copied text equals `checkCommand` of that command
 - [x] `npm --prefix tools/swarmery/web test` exits 0, the i18n tests included
 - [x] `npm --prefix tools/swarmery/web run build` and `npm --prefix tools/swarmery/web run lint` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -105,6 +105,31 @@ stop_if:
   - protected path
   - access or login error
   - criterion impossible
+```
+
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: RunConflictCode check-checkout-dirty/moved
+    evidence: tools/swarmery/web/src/api/types.ts:4044
+  - id: CheckCheckout
+    evidence: tools/swarmery/web/src/api/types.ts:4089
+  - id: ErrCheckCheckoutMoved
+    evidence: tools/swarmery/internal/phaserun/checkcheckout.go:44
+drift: []
+checked_callers:
+  - tools/swarmery/web/src/pages/plans/PhaseCriteriaTab.tsx:193
+  - tools/swarmery/web/src/pages/plans/PhaseNextAction.tsx:593
+source: daemon
+written_at: "2026-12-26T19:16:15Z"
 ```
 
 ## Forecast
