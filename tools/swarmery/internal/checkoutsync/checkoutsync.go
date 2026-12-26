@@ -224,6 +224,11 @@ func (c Checkout) FastForward(confirmLiveSessions bool) (Result, error) {
 
 // isTopLevel: Root is the top level of a repository's working tree.
 func (c Checkout) isTopLevel() bool {
+	// A relative root (an empty project path cleans to ".") would resolve
+	// against the daemon's own working directory: never that.
+	if !filepath.IsAbs(c.Root) {
+		return false
+	}
 	out, err := c.Git.Run(c.Root, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return false
