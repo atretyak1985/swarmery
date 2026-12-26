@@ -147,5 +147,7 @@ confidence: 0.8
 
 **What would have made this cheaper.** A sandbox profile that allows the gitignored build copy of `.mcp.json` (or a `copy-probe` that skips it) would let `make build` and `make test` pass whole inside phase runs.
 
+**Re-run after D-2 (2026-12-26).** Per D-2 the make build/test criterion is now [MANUAL] and left to the operator outside the sandbox. Re-checked: `go vet -tags prompteval ./internal/plancritic` exit 0, `scan-flavor.sh` → `✓ clean`; the tree was clean, so there was nothing new to commit beyond this note.
+
 ### Where reality diverged
 The work matched the forecast. The difference is that `make build`/`make test` cannot exit 0 inside this sandbox, for reasons the start point shares, so that gate is left to a run outside the sandbox.
