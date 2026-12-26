@@ -2901,6 +2901,9 @@ func cmdServe(args []string) error {
 	// the test-first one says so on the phase (verdict `error`) instead of going
 	// quiet.
 	phaserunSvc.Git = wtMgr.Git
+	// Plan 102 phase 2: the check checkout sweep keeps a checkout while a process
+	// or a live session is inside — the janitor's own liveness probe.
+	phaserunSvc.Busy = wtjanitor.ProcLiveness{Proc: procwatch.OsProvider{}, DB: db}.Busy
 	if err := phaserunSvc.HealStale(); err != nil {
 		log.Printf("warning: phaserun heal on startup: %v", err)
 	}
@@ -3301,6 +3304,13 @@ func cmdServe(args []string) error {
 			// at once; this tick is the net under it.
 			if _, err := phaserunSvc.AutopilotAnswerPass(time.Now()); err != nil {
 				log.Printf("error: autopilot answer pass: %v", err)
+			}
+			// Plan 102 phase 2: remove each check checkout no open [MANUAL]
+			// criterion needs and that holds no work. Last on the tick, and
+			// CheckCheckoutSweep recovers a panic per checkout itself, so it
+			// never stops the passes above.
+			if _, err := phaserunSvc.CheckCheckoutSweep(time.Now()); err != nil {
+				log.Printf("error: check checkout sweep: %v", err)
 			}
 		}
 		sweep()

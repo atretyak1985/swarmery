@@ -9,15 +9,20 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo, useState } from 'react';
 import { togglePlanCheckbox } from '../../api';
 import { Loading } from '../../components/ui';
+import { CheckCheckoutCard, CheckCommands } from './CheckCheckoutCard';
 import { criterionClassOf } from './CriterionLint';
 import { DeferredTickNote } from './DeferredTickNote';
+import { splitCriterion } from './criteriaModel';
 import { extractChecks } from './planDetailShell';
+import { useCheckCheckout } from './useCheckCheckout';
 import { usePlanDoc } from './usePlanDoc';
 
 const MANUAL_PREFIX_RE = /^\s*\[MANUAL\]\s+/;
 
 export interface ManualChecklistProps {
   taskId: number;
+  /** The phase — its check checkout (plan 102) sits above the list. */
+  phaseId: number;
   /** The phase doc, relative to the plan dir (EpicPhase.docRelPath). */
   path: string;
   /** EpicPhase.docUpdatedAt — re-reads the doc when it changed server-side. */
@@ -26,7 +31,7 @@ export interface ManualChecklistProps {
   onChanged: () => void;
 }
 
-export function ManualChecklist({ taskId, path, version, onChanged }: ManualChecklistProps): JSX.Element {
+export function ManualChecklist({ taskId, phaseId, path, version, onChanged }: ManualChecklistProps): JSX.Element {
   const { t } = useLingui();
   const [doc, setDoc, deferred] = usePlanDoc(taskId, path, version);
   const [busyLine, setBusyLine] = useState<number | null>(null);
@@ -35,6 +40,8 @@ export function ManualChecklist({ taskId, path, version, onChanged }: ManualChec
     () => (doc === null ? null : extractChecks(doc).filter((c) => criterionClassOf(c.text) === 'MANUAL')),
     [doc],
   );
+  const openManual = manual?.filter((c) => !c.done).length ?? 0;
+  const check = useCheckCheckout(taskId, phaseId, openManual > 0);
 
   if (manual === null) return <Loading label={t`manual checks…`} />;
   if (manual.length === 0) {
@@ -62,6 +69,7 @@ export function ManualChecklist({ taskId, path, version, onChanged }: ManualChec
       <p className="font-mono text-[11px] text-ink-dim">
         <Trans>Make each check yourself, then tick it here.</Trans>
       </p>
+      <CheckCheckoutCard view={check.view} openManual={openManual} onPrepare={check.prepare} />
       <ul aria-label={t`manual checks`} className="m-0 list-none space-y-1 p-0">
         {manual.map((c) => (
           <li key={c.line}>
@@ -76,6 +84,11 @@ export function ManualChecklist({ taskId, path, version, onChanged }: ManualChec
               <span className={c.done ? 'text-ink-faint line-through' : ''}>{c.text.replace(MANUAL_PREFIX_RE, '')}</span>
             </label>
             {deferred.has(c.line) && <DeferredTickNote />}
+            {!c.done && (
+              <div className="pl-5">
+                <CheckCommands commands={splitCriterion(c.text).commands} checkout={check.checkout} />
+              </div>
+            )}
           </li>
         ))}
       </ul>

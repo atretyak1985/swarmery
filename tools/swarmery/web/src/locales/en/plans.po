@@ -1099,6 +1099,10 @@ msgstr "board view"
 msgid "board…"
 msgstr "board…"
 
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "branch"
+msgstr "branch"
+
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Branch"
 msgstr "Branch"
@@ -1188,6 +1192,10 @@ msgstr "changes requested"
 #: src/pages/planning/CostBadge.tsx
 msgid "cheap to change"
 msgstr "cheap to change"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "check checkout"
+msgstr "check checkout"
 
 #: src/pages/plans/graderInputs.ts
 msgid "Check first"
@@ -1315,6 +1323,7 @@ msgstr "Closing…"
 msgid "collapse plan files · \\"
 msgstr "collapse plan files · \\"
 
+#: src/pages/plans/CheckCheckoutCard.tsx
 #: src/pages/plans/TddVerdict.tsx
 msgid "commit"
 msgstr "commit"
@@ -1370,6 +1379,10 @@ msgstr "Continues on the existing run branch."
 msgid "contract broken: {flagList}"
 msgstr "contract broken: {flagList}"
 
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "copied"
+msgstr "copied"
+
 #: src/pages/plans/LandFailure.tsx
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Copied"
@@ -1384,9 +1397,18 @@ msgstr "copies the markdown into the project so its prompts become editable"
 msgid "Copy"
 msgstr "Copy"
 
+#: src/pages/plans/CheckCheckoutCard.tsx
 #: src/pages/plans/LandFailure.tsx
 msgid "copy failed"
 msgstr "copy failed"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "copy it, ready to paste in any directory"
+msgstr "copy it, ready to paste in any directory"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "copy: {command}"
+msgstr "copy: {command}"
 
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Copy: {command}"
@@ -1576,6 +1598,10 @@ msgstr "dependencies"
 #: src/pages/plans/PhaseSideCards.tsx
 msgid "Dependencies"
 msgstr "Dependencies"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "Dependencies are not installed in it: install them there if a check needs them."
+msgstr "Dependencies are not installed in it: install them there if a check needs them."
 
 #: src/pages/planning/RefineModal.tsx
 msgid "Describe what should change. The plan will update, and the next questions will follow your direction."
@@ -1961,6 +1987,14 @@ msgstr "finishing the work"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "finishing with some concerns"
 msgstr "finishing with some concerns"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "First commit or remove the changes in that directory, then press Update again. A commit was made in the checkout, so it was left as it is."
+msgstr "First commit or remove the changes in that directory, then press Update again. A commit was made in the checkout, so it was left as it is."
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "First commit or remove the changes in that directory, then press Update again. The checkout holds work made in it, so it was left as it is."
+msgstr "First commit or remove the changes in that directory, then press Update again. The checkout holds work made in it, so it was left as it is."
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "fix →"
@@ -3192,6 +3226,10 @@ msgstr "Overview"
 msgid "partial"
 msgstr "partial"
 
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "path"
+msgstr "path"
+
 #: src/pages/plans/AllowPathsField.tsx
 msgid "paths to open"
 msgstr "paths to open"
@@ -3556,6 +3594,14 @@ msgstr "PR"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "PR open"
 msgstr "PR open"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "Prepare the check"
+msgstr "Prepare the check"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "Preparing the check…"
+msgstr "Preparing the check…"
 
 #: src/pages/plans/LandFailure.tsx
 msgid "Press the button that removes the extra files."
@@ -4801,6 +4847,15 @@ msgstr "The branch is pushed. Run this command to open the {change} by hand."
 msgid "The branch stays as it is; only its change request opens."
 msgstr "The branch stays as it is; only its change request opens."
 
+#. placeholder {0}: checkout.dirtyFiles.join(', ')
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "The checkout holds changes, so Update will be refused until they are committed or removed: {0}"
+msgstr "The checkout holds changes, so Update will be refused until they are committed or removed: {0}"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "The code for the manual checks, in a directory of its own"
+msgstr "The code for the manual checks, in a directory of its own"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "the Completion Report carries no “Where reality diverged” paragraph"
 msgstr "the Completion Report carries no “Where reality diverged” paragraph"
@@ -5042,6 +5097,10 @@ msgstr "the record PR #{0} carries them into the default branch"
 #: src/pages/plans/PlanHeader.tsx
 msgid "the record PR carries them into the default branch"
 msgstr "the record PR carries them into the default branch"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "The remote could not be reached: the code may be out of date. Press Update to try again."
+msgstr "The remote could not be reached: the code may be out of date. Press Update to try again."
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "the review says the phase doc itself is wrong — revise the plan, a rerun cannot fix it"
@@ -5354,6 +5413,11 @@ msgstr "unreported"
 #: src/pages/plans/phaseChips.tsx
 msgid "unverified"
 msgstr "unverified"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgctxt "check checkout: prepare it again on the newest code"
+msgid "Update"
+msgstr "Update"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "updated {ago} ago"

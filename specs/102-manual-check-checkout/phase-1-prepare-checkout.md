@@ -78,7 +78,7 @@ None.
 - [x] `go test ./internal/phaserun -run TestCheckCheckout/janitor` passes: `wtjanitor.Classify` answers `skip` for the prepared checkout
 - [x] `go test ./internal/api -run TestPhaseCheckCheckout` passes: 200 for POST and GET, 404, 409 for both codes, and 403 for a link-signed call
 - [x] `go -C tools/swarmery vet ./...` and `npm --prefix tools/swarmery/web run build` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -103,6 +103,45 @@ stop_if:
   - protected path
   - access or login error
   - criterion impossible
+```
+
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: phaseLanded
+    evidence: tools/swarmery/internal/phaserun/verifybase.go:332
+  - id: depStateOf
+    evidence: tools/swarmery/internal/phaserun/base.go:663
+  - id: remoteDefaultRef
+    evidence: tools/swarmery/internal/phaserun/base.go:569
+  - id: branchTip
+    evidence: tools/swarmery/internal/phaserun/base.go:633
+  - id: currentTip
+    evidence: tools/swarmery/internal/phaserun/base.go:475
+  - id: parsePhaseRunParams
+    evidence: tools/swarmery/internal/api/phaserun.go:109
+  - id: sameWorktreeDir
+    evidence: tools/swarmery/internal/phaserun/staleworktree.go:27
+  - id: headOf
+    evidence: tools/swarmery/internal/phaserun/staleworktree.go:335
+  - id: ExecGit.Run (combined stdout+stderr)
+    evidence: tools/swarmery/internal/worktree/git.go:80
+drift: []
+checked_callers:
+  - tools/swarmery/internal/api/routes.go:529
+  - tools/swarmery/internal/api/routes.go:530
+  - tools/swarmery/cmd/swarmery/main.go:2878
+  - tools/swarmery/cmd/swarmery/main.go:2903
+source: daemon
+written_at: "2026-12-26T18:53:37Z"
 ```
 
 ## Forecast

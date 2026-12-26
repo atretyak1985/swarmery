@@ -227,6 +227,38 @@ type FoundChange struct {
 	MergedAt time.Time
 }
 
+// MergedChange is a merged change request with the head commit it merged at.
+type MergedChange struct {
+	Ref      ChangeRef
+	HeadSHA  string
+	MergedAt time.Time
+}
+
+// MergedChangeFinder is the optional part of a Provider landing asks before it
+// opens a change request: the most recently merged one whose source branch is
+// head, with its head commit. found=false with a nil error when the host has
+// none. Read-only. Optional so a Provider without it lands as before.
+type MergedChangeFinder interface {
+	FindMergedChange(ctx context.Context, t Target, head string) (m MergedChange, found bool, err error)
+}
+
+// LatestMerged is the most recently merged of cands (by MergedAt, then number).
+// Pure, so both providers choose identically.
+func LatestMerged(cands []MergedChange) (MergedChange, bool) {
+	var best *MergedChange
+	for i := range cands {
+		c := &cands[i]
+		if best == nil || c.MergedAt.After(best.MergedAt) ||
+			(c.MergedAt.Equal(best.MergedAt) && c.Ref.Number > best.Ref.Number) {
+			best = c
+		}
+	}
+	if best == nil {
+		return MergedChange{}, false
+	}
+	return *best, true
+}
+
 // PickChangeRequest is FindChangeRequest's choice among the change requests
 // listed for one branch: an open one first (the highest number when several
 // are open), else the most recently merged (by MergedAt, then number); closed

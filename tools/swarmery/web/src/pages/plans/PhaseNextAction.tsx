@@ -590,7 +590,7 @@ function AnswerPanel({ kind, ...props }: PhaseNextActionProps & { kind: AnswerPa
     case 'manual':
       return (
         <div data-primary="action" className="w-full">
-          <ManualChecklist taskId={taskId} path={phase.docRelPath} version={phase.docUpdatedAt} onChanged={onChanged} />
+          <ManualChecklist taskId={taskId} phaseId={phase.id} path={phase.docRelPath} version={phase.docUpdatedAt} onChanged={onChanged} />
         </div>
       );
     case 'followup':

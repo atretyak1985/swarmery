@@ -19,7 +19,8 @@ package api
 //
 //	200 landingDTO                     the phase's landing after the read
 //	404                                unknown phase, or a phase of another epic
-//	409 {code:"no-change-request"}     landing_state is not pr_open|merged and
+//	409 {code:"no-change-request"}     landing_state is not pr_open|merged (nor
+//	                                   returned with a change request) and
 //	                                   the phase cannot be discovered, or the
 //	                                   host has no open or merged change request
 //	                                   for the run branch (+ `branch`)
