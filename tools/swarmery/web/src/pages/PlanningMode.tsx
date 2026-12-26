@@ -1,5 +1,5 @@
 // Planning Mode (interactive planning v2 — phase 3): "describe what you want
-// to build" → a structured wizard interview → a plan in the private workspace.
+// to build" → a structured wizard interview → a plan in the project's specs/.
 //
 // The backend (internal/planning state machine) drives everything through the
 // extended GET /api/projects/{id}/planning DTO; this page renders by status:
@@ -148,14 +148,30 @@ function fmtElapsed(startedAt: string, nowMs: number): string {
   return s < 60 ? `${String(s)}s` : `${String(Math.floor(s / 60))}m ${String(s % 60)}s`;
 }
 
+/** Unsent ideas by project slug: switching project tabs unmounts the wizard, and
+ * the text typed for one project must wait there, not travel to the next one. */
+const ideaDrafts = new Map<string, string>();
+
+/** One wizard per project. The route element survives a project switch, so without
+ * the key project A's error, busy flag, status and in-flight responses would land
+ * on project B. Keyed by slug, not id: the id is null until the project list loads,
+ * and a remount then would drop the consumed `?idea=` seed. */
 export function PlanningMode(): JSX.Element {
+  const { slug } = useProjectWorkspace();
+  return <ProjectPlanner key={slug} />;
+}
+
+function ProjectPlanner(): JSX.Element {
   const { i18n, t } = useLingui();
   const { projectId, project, slug, loading } = useProjectWorkspace();
   const sessionHref = useSessionHref();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [status, setStatus] = useState<PlanningStatus | null>(null);
-  const [idea, setIdea] = useState('');
+  const [idea, setIdea] = useState(() => ideaDrafts.get(slug) ?? '');
+  useEffect(() => {
+    ideaDrafts.set(slug, idea);
+  }, [slug, idea]);
   const [plannerModel, setPlannerModel] = useState<PlanningModel>(readStoredModel);
   const [plannerEffort, setPlannerEffort] = useState<PlanningEffort>(readStoredEffort);
   const [busy, setBusy] = useState(false);
@@ -444,6 +460,7 @@ export function PlanningMode(): JSX.Element {
       plannerEffort === 'default' ? undefined : plannerEffort,
     )
       .then(() => {
+        ideaDrafts.delete(slug);
         if (!aliveRef.current) return;
         // Optimistic flip BEFORE loadStatus so the stale-GET guard in
         // loadStatus treats a response that arrives after the flip as stale.

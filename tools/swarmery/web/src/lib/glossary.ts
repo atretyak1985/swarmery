@@ -210,7 +210,7 @@ const RAW = {
   'planning-mode': {
     term: 'Planning Mode',
     short:
-      'A headless planner interviews you one question at a time and writes a phased plan into the private workspace.',
+      'A headless planner interviews you one question at a time and writes a phased plan into the project’s specs/ folder.',
     tone: 'explain',
     steps: [
       {
@@ -226,16 +226,16 @@ const RAW = {
         body: '"Refine" steers the plan and the next questions; "Continue with the plan" ends the interview and the planner writes the full plan.',
       },
       {
-        title: 'The plan lands in the workspace',
-        body: 'Phase-N docs with acceptance checkboxes are written to the private workspace — never the repo — and appear on the Plans page within seconds.',
+        title: 'The plan lands in specs/',
+        body: 'The spec, the README and the phase-N docs with acceptance checkboxes are written to specs/NNN-<slug>/ in the project’s repository, and appear on the Plans page within seconds.',
       },
     ],
     // As with playbook-stages: `steps` stays out of the popover, so these facts
-    // answer the one thing the page subtitle does not — where "the private
-    // workspace" actually is.
+    // answer the one thing the page subtitle does not — where the plan
+    // actually is.
     facts: [
-      { label: 'plans land in', value: '<root>/<project>/workspace/working/' },
-      { label: 'root', value: 'AGENT_WORKSPACE_ROOT · default ~/swarmery-workspace' },
+      { label: 'plans land in', value: '<repo>/specs/NNN-<slug>/' },
+      { label: 'root is not a git repo', value: 'set plansRepo in .claude/project.json' },
       { label: 'plan docs', value: 'yours to edit; swarmery ticks acceptance boxes as phases finish' },
     ],
     doc: { slug: 'concepts', anchor: 'planning-mode' },
