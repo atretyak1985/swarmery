@@ -413,6 +413,85 @@ func TestPlanRecord_SC21_EditOfARunningPhasesDocIsRefusedReadonly(t *testing.T) 
 	}
 }
 
+// The executor has exited, the verifier still holds the run: the doc stays
+// read-only — an edit now would start the record from a text the daemon is
+// about to change on the run branch, and would hold a fix round — but the
+// refusal says what is being waited for instead of "running". Once the run has
+// let go, the same tick is accepted.
+func TestPlanRecord_TickWhileVerifyingIsRefusedWithWhatItWaitsFor(t *testing.T) {
+	w := prMergedWorld(t)
+	task := w.taskID(psMergedID)
+	p1 := w.phaseID(task, 1)
+	svc := w.prAttachRuns(&phaseStubRunner{}, false)
+	if _, err := w.db.Exec(`UPDATE epic_phases SET verify_mode='strict' WHERE id=?`, p1); err != nil {
+		t.Fatal(err)
+	}
+	v := &blockingVerifier{entered: make(chan struct{}), release: make(chan struct{})}
+	svc.Verify = v
+	released := false
+	release := func() {
+		if released {
+			return
+		}
+		released = true
+		close(v.release)
+		deadline := time.Now().Add(15 * time.Second)
+		for svc.InFlight(p1) {
+			if time.Now().After(deadline) {
+				t.Error("the run never released its slot")
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	t.Cleanup(release)
+
+	if status, body := w.prRunPhase(task, 1); status != http.StatusAccepted {
+		t.Fatalf("fixture: run phase 1 = %d %v, want 202", status, body)
+	}
+	select {
+	case <-v.entered:
+	case <-time.After(15 * time.Second):
+		t.Fatal("fixture: the verify stage never started")
+	}
+
+	line := -1
+	for i, l := range strings.Split(prDoc1Body, "\n") {
+		if strings.HasPrefix(l, "- [ ] ") {
+			line = i
+			break
+		}
+	}
+	if line < 0 {
+		t.Fatal("fixture: the doc has no open criterion")
+	}
+	for name, req := range map[string]struct {
+		method string
+		body   map[string]any
+	}{
+		"tick": {http.MethodPatch, map[string]any{"line": line, "done": true}},
+		"mark": {http.MethodPatch, map[string]any{"line": line, "class": "MANUAL"}},
+		"edit": {http.MethodPut, map[string]any{"content": prDoc1Body + "\nedited mid-verify\n"}},
+	} {
+		status, body := w.prDo(req.method, prDocsPath(task, prDoc1), req.body)
+		if status != http.StatusConflict || body["code"] != "plan-tracked-readonly" {
+			t.Errorf("%s while verifying = %d %v, want 409 plan-tracked-readonly", name, status, body)
+		}
+		msg, _ := body["error"].(string)
+		if !strings.Contains(msg, "review and verification") || strings.Contains(msg, "is running on its branch") {
+			t.Errorf("%s while verifying says %q, want it to name the review and verification", name, msg)
+		}
+	}
+	if _, err := os.Stat(w.prOverlayFile(psMergedID, prDoc1)); err == nil {
+		t.Error("a refused edit reached the overlay")
+	}
+
+	release()
+	if status, body := w.prDo(http.MethodPatch, prDocsPath(task, prDoc1), map[string]any{"line": line, "done": true}); status != http.StatusOK {
+		t.Errorf("tick after the run let go = %d %v, want 200", status, body)
+	}
+}
+
 // ─── local plan: compatibility ─────────────────────────────────────────────
 
 // SC-21 (compatibility): with plan branch mode at its default — on — a local

@@ -124,6 +124,9 @@ type planDocWrite struct {
 	rel    string
 	planID string
 	dir    string // the plan dir the task's artifact names
+	// settling, set with planstate.ErrTrackedReadonly: the phase's executor is
+	// done and the run's own checks still hold the doc.
+	settling bool
 }
 
 // routePlanDocWrite asks planstate.WriteTarget where by's write of the plan
@@ -165,7 +168,13 @@ func (h *Handler) routePlanDocWrite(ctx context.Context, taskID int64, path stri
 			repo = p.home.RepoRoot
 		}
 		w.Run = planstate.RunRef{Repo: repo, Branch: branch}
-		w.Running = state == "running" || (phaserunSvc != nil && phaserunSvc.InFlight(phaseID))
+		// InFlight, not ExecutorInFlight: until the slot is free the daemon still
+		// writes the doc on the run branch (the review block). An overlay copy made
+		// now would start from a text about to change — the record would no longer
+		// see that it awaits the phase's PR — and would hold a fix round's start.
+		inFlight := phaserunSvc != nil && phaserunSvc.InFlight(phaseID)
+		w.Running = state == "running" || inFlight
+		out.settling = inFlight && !phaserunSvc.ExecutorInFlight(phaseID)
 	}
 	t, err := planstate.WriteTarget(ctx, p.home, info, w)
 	if err != nil {
@@ -228,10 +237,18 @@ func originOf(r planDocWrite) string {
 	return ""
 }
 
-// writeTrackedReadonly answers the plan-tracked-readonly refusal.
-func writeTrackedReadonly(w http.ResponseWriter) {
-	writeConflict(w, codePlanTrackedReadonly,
-		"this phase is running on its branch and owns its document until the run ends — edit it afterwards")
+// trackedReadonlyMsg is the text of the plan-tracked-readonly refusal of route;
+// verb is what the operator tried ("edit", "tick").
+func trackedReadonlyMsg(route planDocWrite, verb string) string {
+	if route.settling {
+		return "the phase's work is finished, but its review and verification still hold the document — " + verb + " it once they end"
+	}
+	return "this phase is running on its branch and owns its document until the run ends — " + verb + " it afterwards"
+}
+
+// writeTrackedReadonly answers the plan-tracked-readonly refusal of route.
+func writeTrackedReadonly(w http.ResponseWriter, route planDocWrite) {
+	writeConflict(w, codePlanTrackedReadonly, trackedReadonlyMsg(route, "edit"))
 }
 
 // ─── the record routes ─────────────────────────────────────────────────────

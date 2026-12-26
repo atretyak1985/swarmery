@@ -179,6 +179,9 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
+- **Ticking a criterion while a phase is being checked.** The refusal said the phase
+  was still running although its work was done; it now says that the review and
+  verification hold the document and to tick it once they end.
 - **A run of one phase ends with that phase.** The orchestrator of a single phase was
   resumed twice over the open criteria of the plan's other phases, and Run stayed
   disabled on them meanwhile. It is now measured on its own phase, and no plan run

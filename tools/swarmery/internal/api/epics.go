@@ -1906,7 +1906,7 @@ func (h *Handler) putPlanDoc(w http.ResponseWriter, r *http.Request) {
 	route, err := h.routePlanDocWrite(r.Context(), taskID, path, planstate.WriterEdit)
 	switch {
 	case errors.Is(err, planstate.ErrTrackedReadonly):
-		writeTrackedReadonly(w)
+		writeTrackedReadonly(w, route)
 		return
 	case err != nil:
 		writeErr(w, err)
@@ -2038,7 +2038,7 @@ func (h *Handler) flipPlanDocCheckbox(taskID int64, rel string, done bool, locat
 	route, err := h.routePlanDocWrite(context.Background(), taskID, path, planstate.WriterEdit)
 	if errors.Is(err, planstate.ErrTrackedReadonly) {
 		return planDocResponse{}, &planDocRefusal{status: http.StatusConflict, code: codePlanTrackedReadonly,
-			msg: "this phase is running on its branch and owns its document until the run ends — tick it afterwards"}
+			msg: trackedReadonlyMsg(route, "tick")}
 	}
 	if err != nil {
 		return planDocResponse{}, err
@@ -2156,7 +2156,7 @@ func (h *Handler) markPlanDocCriterion(w http.ResponseWriter, taskID int64, rel 
 	route, err := h.routePlanDocWrite(context.Background(), taskID, path, planstate.WriterEdit)
 	switch {
 	case errors.Is(err, planstate.ErrTrackedReadonly):
-		writeTrackedReadonly(w)
+		writeTrackedReadonly(w, route)
 		return
 	case err != nil:
 		writeErr(w, err)
