@@ -139,6 +139,31 @@ source: daemon
 written_at: "2026-12-26T13:20:46Z"
 ```
 
+```yaml
+kind: review
+round: 2
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves:
+  - R1-1
+ids:
+  - id: activeRun
+    evidence: tools/swarmery/internal/plancritic/service.go:73
+  - id: newFixture
+    evidence: tools/swarmery/internal/plancritic/service_test.go:78
+  - id: goodReply
+    evidence: tools/swarmery/internal/plancritic/service_test.go:27
+drift: []
+checked_callers:
+  - tools/swarmery/internal/plancritic/service.go:97
+  - tools/swarmery/internal/plancritic/service.go:116
+  - tools/swarmery/internal/plancritic/service.go:203
+source: daemon
+written_at: "2026-12-26T13:24:46Z"
+```
+
 ## Forecast
 
 ```yaml
