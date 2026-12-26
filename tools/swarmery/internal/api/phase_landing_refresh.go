@@ -32,6 +32,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log"
 	"net/http"
 	"net/url"
 
@@ -58,7 +59,9 @@ func PublishPlanUpdated(taskID int64) { publishPlanUpdated(taskID) }
 // handler uses: the attached phase-run service's RunRoot (a DB-only Service
 // without one, as landingRepoDir does), providers.Factory over the daemon's
 // credential env, the plan_updated publisher, the auth-expired hook, the
-// Handler's plan review hook (a merge seen by a refresh may close the plan), and
+// Handler's plan review hook (a merge seen by a refresh may close the plan), the
+// phase-run service as the plan doc writer (a merged plan's [LAND] tick goes to
+// its record — the mirror loses it at the next sync), the daemon's log, and
 // — with a live service only — the autopilot merge pass's hooks: a refresh of a
 // green phase of an autopilot plan may merge it, under the gates a tick applies.
 func (h *Handler) newLandPoller() *landpoll.Poller {
@@ -86,6 +89,8 @@ func (h *Handler) newLandPoller() *landpoll.Poller {
 		Publish:       publishPlanUpdated,
 		OnAuthExpired: MarkVcsAuthExpired,
 		PlanReview:    h.PlanReview,
+		PlanDocs:      svc,
+		Logf:          log.Printf,
 	}
 }
 

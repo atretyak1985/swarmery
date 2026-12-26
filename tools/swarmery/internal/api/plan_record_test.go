@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -39,6 +40,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planrev"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repoprovider"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/store"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
 )
@@ -302,6 +304,48 @@ func TestPlanRecord_SC21_LandTickGoesToTheOverlayAndIsServedBack(t *testing.T) {
 	}
 	if content, origin := w.prGetDoc(task, prDoc1); origin != planstate.OriginOverlay || !strings.Contains(content, ticked) {
 		t.Errorf("GET docs after the tick = origin %q:\n%s\nwant origin %q with the [LAND] line ticked", origin, content, planstate.OriginOverlay)
+	}
+}
+
+// A merge first seen by POST …/landing/refresh, not by the background poller,
+// ticks [LAND] in the plan's overlay too: a tick written into the mirror is
+// gone at its next sync, and the phases that depend on this one never start.
+func TestPlanRecord_MergeSeenByARefreshTicksLandInTheOverlay(t *testing.T) {
+	w := prMergedWorld(t)
+	task := w.taskID(psMergedID)
+	p1 := w.phaseID(task, 1)
+	if _, err := w.db.Exec(`UPDATE epic_phases SET run_state = 'done', landing_state = 'pr_open', pr_url = ?,
+		pr_number = 77, pr_provider = 'github' WHERE id = ?`, landTestPRURL, p1); err != nil {
+		t.Fatal(err)
+	}
+	useFakeLandStatus(t, &repoprovider.FakeExec{Out: map[string]string{
+		"git remote": "git@github.com:acme/widgets.git\n",
+		"gh pr":      ghPRView("MERGED", "2026-12-20T11:00:00Z", "APPROVED", ghCheckOK),
+	}})
+	var logged bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	status, body := w.prDo(http.MethodPost, fmt.Sprintf("/api/epics/%d/phases/%d/landing/refresh", task, p1), nil)
+	if status != http.StatusOK || body["state"] != landingMerged {
+		t.Fatalf("refresh = %d %v, want 200 merged", status, body)
+	}
+
+	ticked := strings.Replace(prLandLine, "[ ]", "[x]", 1)
+	raw, err := os.ReadFile(w.prOverlayFile(psMergedID, prDoc1))
+	if err != nil {
+		t.Fatalf("the [LAND] tick did not reach the plan's overlay: %v", err)
+	}
+	if !strings.Contains(string(raw), ticked) {
+		t.Errorf("the overlay's doc has no ticked [LAND] line:\n%s", raw)
+	}
+	if content, origin := w.prGetDoc(task, prDoc1); origin != planstate.OriginOverlay || !strings.Contains(content, ticked) {
+		t.Errorf("GET docs after the merge = origin %q:\n%s\nwant the overlay's ticked doc", origin, content)
+	}
+	w.prCheckoutUntouched()
+	if !strings.Contains(logged.String(), "ticked 1 [LAND] criteria in the plan's record") {
+		t.Errorf("the refresh's tick was not logged:\n%s", logged.String())
 	}
 }
 
