@@ -100,6 +100,45 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: FAIL
+complete: true
+scope_left: []
+findings:
+  - id: R1-1
+    type: correctness
+    file: tools/swarmery/internal/plancritic/service.go
+    line: 196
+    criterion: cancel before a late reply
+    test_caught: false
+    evidence: run()'s defer does delete(s.active, wizardID) unconditionally; after Cancel frees the unique index, a new Start stores its cancel under the same key and the old run's defer removes it
+    note: 'Start (gated) → Cancel → Start (gated) → release first gate → Cancel: second run''s ctx.Err() stays nil though Cancel returns true'
+resolves: []
+ids:
+  - id: verify.ReadOnlyTools
+    evidence: tools/swarmery/internal/verify/verifycmds.go:170
+  - id: verify.DaemonDenyPatterns
+    evidence: tools/swarmery/internal/verify/runner.go:218
+  - id: verify.DaemonAPINotice
+    evidence: tools/swarmery/internal/verify/prompt.go:62
+  - id: poolcfg.KindPlanning
+    evidence: tools/swarmery/internal/poolcfg/keys.go:49
+  - id: runcore.UnpooledGrant
+    evidence: tools/swarmery/internal/runcore/pool.go:247
+  - id: runsettings.Compose
+    evidence: tools/swarmery/internal/runsettings/runsettings.go:81
+drift: []
+checked_callers:
+  - tools/swarmery/internal/phaserun/plan_review.go:496
+  - tools/swarmery/internal/planning/service.go:750
+source: daemon
+written_at: "2026-12-26T13:20:46Z"
+```
+
 ## Forecast
 
 ```yaml
