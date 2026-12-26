@@ -176,8 +176,10 @@ confidence: 0.85
 
 **Commits.** `42cbf1c1` contains the tests only (it failed to build: `undefined: Parse`, `maxFieldRunes`, …). `b7c0bcac` contains the implementation and the golden file.
 
+**Review round 1 (R1-1) fixed.** A cancelled run that settled after a new `Start` used to delete the new run's cancel from `active`, so the next `Cancel` stamped the row but left the new process running. Each entry in `active` now carries its critique id, and a run's cleanup deletes the entry only if it is still its own. `fdf9df86` adds the regression test `TestCancelAfterRestartStopsTheNewRun` in a new file, `service_cancel_test.go`. It failed at that commit ("the second run's context was not cancelled"). `8f37e288` holds the fix in `service.go`. The first commit's tests are unchanged. TestOutcomes "cancel before a late reply" still passes, so its box stays ticked.
+
 **Verification.**
-- `go -C tools/swarmery vet ./...` passes.
+- `go -C tools/swarmery vet ./...` passes (re-run after the R1-1 fix).
 - `go -C tools/swarmery test -count=1 ./internal/plancritic ./internal/store` passes for both packages (store: 19.2s).
 - `-race` on plancritic passes; coverage is 85.3%.
 - Each named `-run` (TestPromptGolden, TestRunSpecReadOnly, TestParse, TestOutcomes, TestStale, TestSecondStartRefused) passes alone.
