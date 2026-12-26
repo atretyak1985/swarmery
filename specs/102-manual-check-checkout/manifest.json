@@ -1,0 +1,76 @@
+{
+  "task": "manual-check-checkout",
+  "source": "planner",
+  "planner": "planner",
+  "phases": [
+    {
+      "id": 1,
+      "file": "phase-1-prepare-checkout.md",
+      "title": "The daemon prepares a check checkout",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 2,
+      "file": "phase-2-cleanup-sweep.md",
+      "title": "The daemon removes it when the checks are done",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": false
+    },
+    {
+      "id": 3,
+      "file": "phase-3-check-card.md",
+      "title": "The button and the ready command",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        1
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": true
+    },
+    {
+      "id": 4,
+      "file": "phase-4-quality-gate.md",
+      "title": "Quality gate: whole suites, guide, one real check",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        2,
+        3
+      ],
+      "parallel_group": null,
+      "kind": "quality-gate",
+      "manual_legs": true
+    },
+    {
+      "id": 5,
+      "file": "phase-5-fast-forward.md",
+      "title": "Optional: update the local default branch safely",
+      "repos": [
+        "swarmery"
+      ],
+      "depends_on": [
+        4
+      ],
+      "parallel_group": null,
+      "kind": "implementation",
+      "manual_legs": true
+    }
+  ]
+}
