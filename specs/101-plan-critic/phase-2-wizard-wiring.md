@@ -103,6 +103,37 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: planning.Service.StageClosed
+    evidence: tools/swarmery/internal/planning/service.go:144
+  - id: plancritic.Service.HasCritique
+    evidence: tools/swarmery/internal/plancritic/store.go:171
+  - id: plancritic.MarkTaken
+    evidence: tools/swarmery/internal/plancritic/store.go:144
+  - id: plancritic.Service.Cancel
+    evidence: tools/swarmery/internal/plancritic/service.go:110
+  - id: planning.StageFiles
+    evidence: tools/swarmery/internal/planning/prompt.go:395
+drift: []
+checked_callers:
+  - tools/swarmery/internal/planning/state.go:379
+  - tools/swarmery/internal/api/planning.go:133
+  - tools/swarmery/internal/routes.go:268
+  - tools/swarmery/internal/api/planning.go:574
+source: daemon
+written_at: "2026-12-26T15:21:21Z"
+```
+
 ## Forecast
 
 ```yaml
