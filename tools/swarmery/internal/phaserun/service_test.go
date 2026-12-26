@@ -612,6 +612,9 @@ func phaseDocPath(t *testing.T, db *sql.DB, id int64) string {
 
 func mustWriteDoc(t *testing.T, path, body string) {
 	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("write doc %s: %v", path, err)
+	}
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatalf("write doc %s: %v", path, err)
 	}

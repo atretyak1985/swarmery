@@ -490,6 +490,15 @@ const (
 	codeConfirmMismatch = "confirm-mismatch"
 )
 
+// The refusals of POST …/phases/{phaseId}/check-checkout (plan 102): the check
+// checkout's HEAD is not the commit the daemon prepared (a commit made there),
+// or it holds a modified or untracked file (`files`, at most 20). Nothing was
+// changed either way.
+const (
+	codeCheckCheckoutMoved = "check-checkout-moved"
+	codeCheckCheckoutDirty = "check-checkout-dirty"
+)
+
 // writeStackRefusal renders either of them: 409 {"error": code, "code": code,
 // "message": …} — the shape codeDepsUnmerged uses, so the three refusals base
 // resolution can end in read alike on the wire and the client shows `message`.

@@ -526,6 +526,11 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// Operator only: link auth is what an orchestrator's `swarmery api` signs with, and
 	// it never resolves this (D-7).
 	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/worktree/resolve", requireDashboardSession(h.resolvePhaseWorktree))
+	// Plan 102: the check checkout a phase's [MANUAL] checks run in — prepared on
+	// the operator's click, described without changing anything. Operator only,
+	// like worktree/resolve (AD-6).
+	mux.HandleFunc("POST /api/epics/{taskId}/phases/{phaseId}/check-checkout", requireDashboardSession(h.prepareCheckCheckout))
+	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/check-checkout", requireDashboardSession(h.getCheckCheckout))
 	// Phase landing (phase_landing.go): the Review screen's evidence for a finished
 	// run, and the push / push+PR exit. Land is the only one that mutates.
 	mux.HandleFunc("GET /api/epics/{taskId}/phases/{phaseId}/review", h.getPhaseReview)
