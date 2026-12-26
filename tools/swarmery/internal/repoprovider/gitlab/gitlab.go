@@ -436,6 +436,52 @@ func (p *Provider) FindChangeRequest(ctx context.Context, t repoprovider.Target,
 	return ref, found, nil
 }
 
+// FindMergedChange implements repoprovider.MergedChangeFinder: `glab mr list
+// --source-branch <head> --merged --output json`; the MR's `sha` is its head.
+func (p *Provider) FindMergedChange(ctx context.Context, t repoprovider.Target, head string) (repoprovider.MergedChange, bool, error) {
+	if err := p.exec.Look(glabBinary); err != nil {
+		return repoprovider.MergedChange{}, false, repoprovider.Classify("", err)
+	}
+	if !repoprovider.ValidRef(head) {
+		return repoprovider.MergedChange{}, false, fmt.Errorf("%w: head %q", repoprovider.ErrInvalidRef, head)
+	}
+	args := []string{"mr", "list", "--source-branch", head, "--merged", "--output", "json"}
+	if r := repoArg(t.Remote); r != "" {
+		args = append(args, "-R", r)
+	}
+	ctx, cancel := repoprovider.NetCtx(ctx)
+	defer cancel()
+	stdout, stderr, err := p.exec.Run(ctx, t.RepoDir, p.glabEnv(t.Remote.Host), glabBinary, args...)
+	if err != nil {
+		return repoprovider.MergedChange{}, false, repoprovider.Classify(stderr, err)
+	}
+	var items []struct {
+		mrListItem
+		SHA string `json:"sha"`
+	}
+	if s := strings.TrimSpace(stdout); s != "" && s != "null" {
+		if err := json.Unmarshal([]byte(s), &items); err != nil {
+			return repoprovider.MergedChange{}, false, fmt.Errorf("gitlab: unreadable glab mr list output: %s",
+				repoprovider.RedactedTail(stdout, err))
+		}
+	}
+	cands := make([]repoprovider.MergedChange, 0, len(items))
+	for _, it := range items {
+		n := it.IID
+		if n <= 0 {
+			n = mrIID(it.WebURL)
+		}
+		merged, _ := time.Parse(time.RFC3339, it.MergedAt)
+		cands = append(cands, repoprovider.MergedChange{
+			Ref:      repoprovider.ChangeRef{URL: it.WebURL, Number: n, Provider: repoprovider.KindGitLab},
+			HeadSHA:  it.SHA,
+			MergedAt: merged,
+		})
+	}
+	m, found := repoprovider.LatestMerged(cands)
+	return m, found, nil
+}
+
 // mrState maps GitLab's opened|merged|closed (and the transient locked) onto
 // the neutral states.
 func mrState(s string) string {
