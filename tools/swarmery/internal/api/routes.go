@@ -613,6 +613,11 @@ func Routes(root *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /api/projects/{id}/source/tree", requireDashboardSession(h.sourceTree))
 	mux.HandleFunc("GET /api/projects/{id}/source/file", requireDashboardSession(h.sourceFile))
 	mux.HandleFunc("GET /api/projects/{id}/source/diff", requireDashboardSession(h.sourceDiff))
+	// Plan 102 phase 5 (project_checkout.go): how far the project's local
+	// default branch lags its remote, and the operator's click that
+	// fast-forwards it when nothing is in the way. Operator-only (AD-6, AD-8).
+	mux.HandleFunc("GET /api/projects/{id}/checkout", requireDashboardSession(h.getProjectCheckout))
+	mux.HandleFunc("POST /api/projects/{id}/checkout/fast-forward", requireDashboardSession(h.fastForwardProjectCheckout))
 	// agent-memory phase 3: consolidate the always-loaded auto-memory index.
 	// Not project-scoped — the handle is the auto-memory DIRECTORY, and the
 	// fence checks it against every registered project's root. dry_run is the
