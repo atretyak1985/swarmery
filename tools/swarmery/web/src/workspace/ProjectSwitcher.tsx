@@ -1,11 +1,12 @@
 // The "+" after the project tabs (components/ProjectTabs.tsx), in both shells: opens
 // a menu with a search input, the filtered project list and an "All projects →" link
 // to the project list page. Selecting a project navigates to /p/{slug} (preserving
-// the current sub-route tab where possible), which opens its tab. Distinct from
+// the current sub-route tab where possible), which opens its tab. Opening the menu,
+// or its refresh button, fetches the project list again. Distinct from
 // ProjectDropdown (that filters fleet scope; this NAVIGATES).
 
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Project } from '../api/types';
 import { projectLabel } from '../lib/format';
@@ -21,17 +22,22 @@ export function ProjectSwitcher({
   currentSlug,
   /** Current workspace sub-tab (e.g. "board") to preserve across a switch. */
   subPath,
+  onRefresh,
 }: {
   projects: Project[];
   /** The project in scope, or null for All projects (no project). */
   currentSlug: string | null;
   subPath: string;
+  /** Fetches the project list again; rejects when that fails. */
+  onRefresh: () => Promise<void>;
 }): JSX.Element {
   const navigate = useNavigate();
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const [alignRight, setAlignRight] = useState(false);
   const [query, setQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [onboardedOnly, setOnboardedOnly] = useState(loadOnboardedOnly);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -77,6 +83,19 @@ export function ProjectSwitcher({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
+
+  const refresh = useCallback((): void => {
+    setRefreshing(true);
+    setRefreshFailed(false);
+    onRefresh()
+      .catch(() => setRefreshFailed(true))
+      .finally(() => setRefreshing(false));
+  }, [onRefresh]);
+
+  // A project attached since the list was fetched shows up without pressing refresh.
+  useEffect(() => {
+    if (open) refresh();
+  }, [open, refresh]);
 
   const focusOption = (delta: 1 | -1): void => {
     const options = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]');
@@ -127,7 +146,7 @@ export function ProjectSwitcher({
             alignRight ? 'right-0' : 'left-0'
           }`}
         >
-          <div className="border-b border-line p-2">
+          <div className="flex items-center gap-1.5 border-b border-line p-2">
             <input
               ref={inputRef}
               type="text"
@@ -141,9 +160,36 @@ export function ProjectSwitcher({
               }}
               placeholder={t`search projects…`}
               aria-label={t`search projects`}
-              className="w-full rounded-[8px] border border-line bg-surface px-2.5 py-1.5 font-mono text-[11px] text-ink outline-none placeholder:text-ink-faint focus:border-ink-dim"
+              className="min-w-0 flex-1 rounded-[8px] border border-line bg-surface px-2.5 py-1.5 font-mono text-[11px] text-ink outline-none placeholder:text-ink-faint focus:border-ink-dim"
             />
+            {/* Not `disabled` while busy: that would drop the keyboard focus. */}
+            <button
+              type="button"
+              onClick={() => {
+                if (!refreshing) refresh();
+              }}
+              aria-busy={refreshing}
+              aria-label={t`refresh the project list`}
+              title={t`refresh the project list`}
+              className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[7px] text-ink-3 transition-colors hover:bg-base-sel hover:text-ink"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 12 12"
+                className={`h-3 w-3 fill-none stroke-current ${refreshing ? 'animate-spin' : ''}`}
+                strokeWidth={1.4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M10.5 6a4.5 4.5 0 1 1-1.3-3.2L10.5 4M10.5 1.5V4H8" />
+              </svg>
+            </button>
           </div>
+          {refreshFailed && (
+            <div role="alert" className="border-b border-line px-3 py-1.5 font-mono text-[10px] text-red">
+              <Trans>could not refresh the project list</Trans>
+            </div>
+          )}
           <div
             role="listbox"
             aria-label={t`projects`}
