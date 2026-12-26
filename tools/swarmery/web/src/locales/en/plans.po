@@ -2522,6 +2522,7 @@ msgstr "Merge the {0}"
 msgid "Merge the phases this one builds on: the remaining files are theirs."
 msgstr "Merge the phases this one builds on: the remaining files are theirs."
 
+#: src/pages/plans/LandCriterionAction.tsx
 #: src/pages/plans/landingModel.ts
 #: src/pages/plans/LandingStatus.tsx
 msgid "merged"
@@ -2539,6 +2540,7 @@ msgstr "Merged (checked automatically)"
 msgid "merged {mergedAgo}"
 msgstr "merged {mergedAgo}"
 
+#: src/pages/plans/LandCriterionAction.tsx
 #: src/pages/plans/PhaseCard.tsx
 msgid "merged {mergedAt}"
 msgstr "merged {mergedAt}"
@@ -2554,6 +2556,10 @@ msgstr "Merged before verification could confirm the work"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Merged, but verification came back FAIL"
 msgstr "Merged, but verification came back FAIL"
+
+#: src/pages/plans/criteriaModel.ts
+msgid "merged, not ticked in the doc yet"
+msgstr "merged, not ticked in the doc yet"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseForecastTab.tsx

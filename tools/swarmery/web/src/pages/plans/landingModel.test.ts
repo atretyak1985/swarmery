@@ -152,6 +152,20 @@ describe('landCriterionAction', () => {
     expect(landCriterionAction(lp({ landing: prOpen }), MR)).toMatchObject({ text: 'MR #12' });
   });
 
+  it('merged: a merged change request stays linked, with its merge time', () => {
+    const landing = { ...prOpen, state: 'merged' as const, landedAt: '2026-12-26T17:44:35Z' };
+    expect(landCriterionAction(lp({ landing }), PR)).toEqual({
+      kind: 'merged',
+      href: prOpen.prUrl,
+      text: 'PR #12',
+      landedAt: '2026-12-26T17:44:35Z',
+    });
+    expect(landCriterionAction(lp({ landing: { ...prOpen, state: 'merged' } }), MR)).toMatchObject({
+      text: 'MR #12',
+      landedAt: null,
+    });
+  });
+
   it('no-run-branch: a phase the daemon never ran has nothing to push', () => {
     expect(landCriterionAction(lp({ runBranch: '' }), PR)).toEqual({ kind: 'no-run-branch' });
     expect(landCriterionAction(lp({ runBranch: '', runState: 'idle', landing: null }), PR)).toEqual({
@@ -170,7 +184,7 @@ describe('landCriterionAction', () => {
 
   it('review-only: a run branch that is live or past the push only points at Review', () => {
     expect(landCriterionAction(lp({ runState: 'running' }), PR)).toEqual({ kind: 'review-only' });
-    expect(landCriterionAction(lp({ landing: { state: 'merged', prUrl: prOpen.prUrl, prNumber: 12 } }), PR)).toEqual({
+    expect(landCriterionAction(lp({ landing: { state: 'merged', prUrl: null, prNumber: null } }), PR)).toEqual({
       kind: 'review-only',
     });
     // pr_open without a URL has nothing to link — and nothing to push either.

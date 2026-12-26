@@ -8,6 +8,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '../../test/render';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EpicPhase, PhaseLanding, PhaseState, ProviderTerms } from '../../api/types';
+import { fmtDateTime } from '../../lib/format';
 import { LandCriterionAction, type LandCriterionActionProps } from './LandCriterionAction';
 
 const api = vi.hoisted(() => ({ landPhase: vi.fn() }));
@@ -145,6 +146,21 @@ describe('LandCriterionAction', () => {
     expect(link.getAttribute('target')).toBe('_blank');
     expect(screen.queryByRole('button', { name: 'Push + open PR' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Open in Review →' })).toBeTruthy();
+  });
+
+  it.each([true, false])('merged: links the merged change request and says when (ticked: %s)', (done) => {
+    const prUrl = 'https://host.example/acme/widgets/pull/77';
+    const landedAt = '2026-12-26T17:44:35Z';
+    renderAction({ done, phase: phase({ landing: landing({ state: 'merged', prUrl, prNumber: 77, landedAt }) }) });
+    const link = screen.getByRole('link', { name: 'PR #77' });
+    expect(link.getAttribute('href')).toBe(prUrl);
+    expect(screen.getByTestId('land-criterion-action').textContent).toContain(`merged ${fmtDateTime(landedAt)}`);
+    expect(screen.queryByRole('button', { name: 'Push + open PR' })).toBeNull();
+  });
+
+  it('a ticked criterion with a merge but no change request renders nothing', () => {
+    renderAction({ done: true, phase: phase({ landing: landing({ state: 'merged' }) }) });
+    expect(screen.queryByTestId('land-criterion-action')).toBeNull();
   });
 
   it('review-only: a merged phase keeps the Review link and offers no Push', () => {

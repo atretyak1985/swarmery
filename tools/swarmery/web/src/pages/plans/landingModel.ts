@@ -95,9 +95,11 @@ export function prLinkText(landing: Pick<PhaseLanding, 'prUrl' | 'prNumber'>, te
 export type LandCriterionAction =
   /** A change request is open: link to it ("PR #12"). */
   | { kind: 'pr-link'; href: string; text: string }
+  /** The change request is merged: link to it, with the merge time when known. */
+  | { kind: 'merged'; href: string; text: string; landedAt: string | null }
   /** The run branch can be pushed and a change request opened. */
   | { kind: 'land' }
-  /** The phase has a run branch, but not in a landable state (running, merged…). */
+  /** The phase has a run branch, but not in a landable state (running, merged with no link…). */
   | { kind: 'review-only' }
   /** The daemon never ran the phase — there is no branch to land. */
   | { kind: 'no-run-branch' };
@@ -105,20 +107,24 @@ export type LandCriterionAction =
 /** The phase fields `landCriterionAction` reads. */
 export type LandCriterionPhase = LandingPhase & {
   runBranch: string;
-  landing?: Pick<PhaseLanding, 'state' | 'prUrl' | 'prNumber'> | null;
+  landing?: (Pick<PhaseLanding, 'state' | 'prUrl' | 'prNumber'> & Partial<Pick<PhaseLanding, 'landedAt'>>) | null;
 };
 
 /**
- * The action under an open `[LAND]` criterion — the same rules the Review tab
- * applies (plan D1), in this order: an open change request with a URL is a
- * link; no run branch means nothing to push; `canLand` offers Push + open
+ * The action under a `[LAND]` criterion — the same rules the Review tab
+ * applies (plan D1), in this order: an open or merged change request with a URL
+ * is a link; no run branch means nothing to push; `canLand` offers Push + open
  * <change>; anything else only points at the Review tab.
  */
 export function landCriterionAction(phase: LandCriterionPhase, terms: ProviderTerms): LandCriterionAction {
   const landing = phase.landing ?? null;
-  if (landing !== null && landing.state === 'pr_open') {
+  if (landing !== null && (landing.state === 'pr_open' || landing.state === 'merged')) {
     const text = prLinkText(landing, terms);
-    if (text !== null && landing.prUrl !== null) return { kind: 'pr-link', href: landing.prUrl, text };
+    if (text !== null && landing.prUrl !== null) {
+      return landing.state === 'merged'
+        ? { kind: 'merged', href: landing.prUrl, text, landedAt: landing.landedAt ?? null }
+        : { kind: 'pr-link', href: landing.prUrl, text };
+    }
   }
   if (phase.runBranch === '') return { kind: 'no-run-branch' };
   if (canLand(phase)) return { kind: 'land' };

@@ -3,7 +3,7 @@
 // render the one-line evidence a row shows for its tick state.
 
 import { t } from '@lingui/core/macro';
-import type { EpicPhase } from '../../api/types';
+import type { EpicPhase, PhaseLanding } from '../../api/types';
 import type { Check } from './planDetailShell';
 import type { CriterionKind } from './PhaseCriteriaTab';
 
@@ -72,12 +72,14 @@ export interface CriterionEvidenceState {
  *  open — what would. */
 export function criterionEvidence(
   c: Check,
-  phase: Pick<EpicPhase, 'verifyVerdict' | 'verifyDetail'>,
+  phase: Pick<EpicPhase, 'verifyVerdict' | 'verifyDetail'> & { landing?: Pick<PhaseLanding, 'state'> | null },
   state: CriterionEvidenceState,
 ): string {
   if (c.done) return state.tickedInRun !== undefined ? t`marked in run #${state.tickedInRun}` : t`marked`;
   if (state.kind === 'manual') return t`you mark it`;
-  if (state.kind === 'land') return t`closes when it lands`;
+  if (state.kind === 'land') {
+    return phase.landing?.state === 'merged' ? t`merged, not ticked in the doc yet` : t`closes when it lands`;
+  }
   if (phase.verifyVerdict !== null && (phase.verifyDetail ?? '') !== '') {
     return (phase.verifyDetail ?? '').split('\n')[0] ?? '';
   }

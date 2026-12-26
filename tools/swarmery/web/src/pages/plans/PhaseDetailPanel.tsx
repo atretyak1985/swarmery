@@ -41,7 +41,7 @@ import { type Check, extractChecks } from './planDetailShell';
 import { computeResolvedSeqs, fmtSpent, phaseAnswerTab, phaseNeedsYou, phaseStatus } from './planModel';
 import type { PhaseDetailTab } from './plansTarget';
 import { focusPhaseAnswer } from './usePhaseDecisionAnswer';
-import { usePlanDoc } from './usePlanDoc';
+import { planDocVersion, usePlanDoc } from './usePlanDoc';
 import { reverifyAction, type Reverify } from './useReverify';
 
 export function PhaseDetailPanel({
@@ -118,7 +118,7 @@ export function PhaseDetailPanel({
   // `phaseStatus` reads the doc, `running` reads the process; only the second
   // may put the word `running` on screen.
   const running = phase.runState === 'running';
-  const [doc, setDoc] = usePlanDoc(epic.taskId, phase.docRelPath, phase.docUpdatedAt);
+  const [doc, setDoc] = usePlanDoc(epic.taskId, phase.docRelPath, planDocVersion(phase));
   const checks = useMemo(() => (doc !== null ? extractChecks(doc) : null), [doc]);
   // The pipeline strip's own read of /state — PhaseStateBlock keeps its own,
   // because the two mount and unmount on different conditions (the strip is

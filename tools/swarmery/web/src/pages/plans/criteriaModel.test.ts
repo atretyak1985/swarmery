@@ -80,6 +80,11 @@ describe('criterionEvidence', () => {
     expect(criterionEvidence(check(false), NO_VERIFY, { kind: 'land' })).toBe('closes when it lands');
   });
 
+  it('an open land criterion of a merged phase does not wait for a landing', () => {
+    const phase = { ...NO_VERIFY, landing: { state: 'merged' as const } };
+    expect(criterionEvidence(check(false), phase, { kind: 'land' })).toBe('merged, not ticked in the doc yet');
+  });
+
   it('an open auto criterion with a verify verdict shows its detail\'s first line', () => {
     const phase = { verifyVerdict: 'fail' as const, verifyDetail: 'missing the fixture file\nstack trace…' };
     expect(criterionEvidence(check(false), phase, { kind: 'auto' })).toBe('missing the fixture file');
