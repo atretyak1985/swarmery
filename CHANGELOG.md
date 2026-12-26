@@ -179,6 +179,10 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
+- **The `[LAND]` tick of a merge seen by a refresh is kept.** When a refresh of the
+  phase's PR, not the background check, was first to see the merge, the tick of a
+  merged plan's phase was written into the mirror and lost at its next sync, so the
+  phases after it did not start. It now goes to the plan's record and is logged.
 - **Ticking a criterion while a phase is being checked.** The refusal said the phase
   was still running although its work was done; it now says that the review and
   verification hold the document and to tick it once they end.
