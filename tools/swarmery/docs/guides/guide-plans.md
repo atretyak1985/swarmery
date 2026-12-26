@@ -468,6 +468,46 @@ and say `PLAN BLOCKED at phase <n>` rather than improvise a different design. Th
 sentinel is a message to *you*; the daemon records the run's outcome from the process
 itself.
 
+### A ready checkout for manual checks
+
+A `[MANUAL]` criterion often carries a command — `go test …`, `npm test`. Run in your
+own checkout it can fail for reasons that have nothing to do with the phase: the
+phase's code is still only on its run branch, or your local default branch lags
+behind the remote. While a phase has an open `[MANUAL]` box, its manual criteria
+(on the **Criteria** tab and in the manual-check list) show a card with
+**Prepare the check**.
+
+- **Which code.** The daemon fetches, then picks the commit itself: the default
+  branch when the phase is merged (a squash merge counts) or has no run branch,
+  otherwise the run branch `swarm/phase-<id>`. The card shows the branch, the short
+  commit and its subject. When the remote cannot be reached, it prepares the last
+  known commit and warns that the code may be out of date — press **Update** to try
+  again.
+- **Where.** A separate, detached directory `check-<phaseId>` under the worktree
+  root (`POST /api/epics/{taskId}/phases/{phaseId}/check-checkout`). Your own
+  checkout — its branch, HEAD and uncommitted changes — is never touched, and the
+  run branch stays free for runs and for cleanup after a merge.
+- **The dashboard runs nothing.** Each command gets a copy button once the directory
+  exists; the copied text is `(cd '<path>' && <command>)`, a subshell that works from
+  any directory and leaves your terminal where it was. You run it, and you tick the
+  box.
+- **Dependencies are not installed** in it (`node_modules` and the like are not
+  lent). A check that needs them installs them there first.
+- **When it disappears.** Every 10 minutes the daemon removes the directory once the
+  phase has no open `[MANUAL]` box, or its plan is archived or gone.
+- **When it stays.** It is never removed while it holds work: a modified tracked
+  file, an untracked file that is not ignored, or a commit made there. It also stays
+  while a process or a session is inside it. Removal never uses `--force`; the
+  janitor skips it because it is locked.
+
+**Update** moves a clean directory to the newest commit. It is refused, and nothing
+changes, in two cases:
+
+| Refusal | What to do |
+|---|---|
+| `check-checkout-dirty` | Commit or remove the files the card lists, then press **Update** again |
+| `check-checkout-moved` | Somebody committed in the directory. Keep that commit somewhere else (put it on a branch), return the directory to the prepared commit with `git -C <path> checkout --detach refs/swarmery/check/phase-<id>`, then press **Update** |
+
 ## Plan states and landing
 
 A plan in `specs/` is in one of three states, read from your code host's refs as the
@@ -814,6 +854,8 @@ one of exactly three ways:
 | `POST /api/epics/{taskId}/phases/{phaseId}/run` | Run one phase |
 | `POST /api/epics/{taskId}/run/cancel` | Stop the run |
 | `GET /api/epics/{taskId}/phases/{phaseId}/diagnosis` | Derived run outcome and blockers |
+| `POST /api/epics/{taskId}/phases/{phaseId}/check-checkout` | Create or update the phase's check checkout (operator only); `409` `check-checkout-dirty` (with `files`) or `check-checkout-moved` changes nothing |
+| `GET /api/epics/{taskId}/phases/{phaseId}/check-checkout` | The check checkout as it is, without fetching; `{"exists":false}` when there is none |
 | `POST /api/projects/{id}/planning` | Start Planning Mode |
 | `POST /api/projects/{id}/planning/stage/approve` · `…/stage/return` | Approve the stage under review, or return it with a remark and/or chosen critique points (`critiquePoints: [n]`) |
 | `GET`/`POST` `/api/projects/{id}/planning/critique` | Read the wizard's newest critique (with `stale`); start the critic again ("Run again") |
