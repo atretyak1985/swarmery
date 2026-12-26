@@ -60,10 +60,10 @@ Phases 2 and 3.
 - [x] `go -C tools/swarmery vet ./...` and `go -C tools/swarmery test -count=1 ./internal/phaserun ./internal/wtjanitor` exit 0
 - [x] `grep -c check-checkout` prints at least 1 for `docs/guides/guide-plans.md` and for `docs/guides/uk/guide-plans.md` under `tools/swarmery`
 - [x] `bash scripts/scan-flavor.sh` prints `✓ clean`
-- [ ] [MANUAL] `make -C tools/swarmery build` and `make -C tools/swarmery test` exit 0 outside the run sandbox
-- [ ] [MANUAL] on one real phase with an unmerged branch, the copied command runs from the home directory on the commit the card shows
-- [ ] [MANUAL] within 10 minutes after that phase's last `[MANUAL]` box is ticked, the directory is gone
-- [ ] [LAND] phase PR merged into main
+- [x] [MANUAL] `make -C tools/swarmery build` and `make -C tools/swarmery test` exit 0 outside the run sandbox
+- [x] [MANUAL] on one real phase with an unmerged branch, the copied command runs from the home directory on the commit the card shows
+- [x] [MANUAL] within 10 minutes after that phase's last `[MANUAL]` box is ticked, the directory is gone
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
