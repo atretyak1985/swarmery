@@ -19,6 +19,7 @@ import { InlineMarkdown } from '../../lib/markdown';
 import { criterionEvidence, splitCriterion } from './criteriaModel';
 import { CriterionLint } from './CriterionLint';
 import { CriterionRestoredMark } from './CriterionRestoredMark';
+import { DeferredTickNote } from './DeferredTickNote';
 import { LandCriterionAction } from './LandCriterionAction';
 import { MonoNote, PhaseSection } from './PhaseSection';
 import type { Check } from './planDetailShell';
@@ -243,6 +244,7 @@ export function PhaseCriteriaTab({
   busyLine,
   toggleErr,
   onToggle,
+  deferred,
   restored,
   terms,
   onOpenRuns,
@@ -257,6 +259,8 @@ export function PhaseCriteriaTab({
   busyLine: number | null;
   toggleErr: string | null;
   onToggle: (c: Check) => void;
+  /** Lines whose tick waits for the run's checks to end. */
+  deferred: ReadonlySet<number>;
   /** The run's restored criteria (a `criteria_tampered` event). */
   restored: Map<string, CriterionEdit>;
   terms: ProviderTerms | null;
@@ -362,6 +366,7 @@ export function PhaseCriteriaTab({
                     evidence={(c, k) => criterionEvidence(c, phase, { kind: k })}
                     lint={(c) => (
                       <>
+                        {deferred.has(c.line) && <DeferredTickNote />}
                         <CriterionRestoredMark text={c.text} restored={restored} />
                         <CriterionLint
                           taskId={epic.taskId}

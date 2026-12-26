@@ -20,6 +20,7 @@ var notPlanPaths = map[string]string{
 	"mods.dir":                           "a plugin root",
 	"agent_change_proposals.agent_path":  "repo-relative agent file",
 	"agent_change_proposals.target_path": "repo-relative skill file",
+	"deferred_plan_ticks.doc_path":       "plan-dir-relative",
 	"file_changes.file_path":             "a session's edit history — telemetry, never rewritten",
 	"file_offsets.file_path":             "a transcript's ingest offset",
 	"handoffs.path":                      "~/.swarmery/handoffs brief",

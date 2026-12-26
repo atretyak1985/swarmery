@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { togglePlanCheckbox } from '../../api';
 import { Loading } from '../../components/ui';
 import { criterionClassOf } from './CriterionLint';
+import { DeferredTickNote } from './DeferredTickNote';
 import { extractChecks } from './planDetailShell';
 import { usePlanDoc } from './usePlanDoc';
 
@@ -27,7 +28,7 @@ export interface ManualChecklistProps {
 
 export function ManualChecklist({ taskId, path, version, onChanged }: ManualChecklistProps): JSX.Element {
   const { t } = useLingui();
-  const [doc, setDoc] = usePlanDoc(taskId, path, version);
+  const [doc, setDoc, deferred] = usePlanDoc(taskId, path, version);
   const [busyLine, setBusyLine] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const manual = useMemo(
@@ -49,7 +50,7 @@ export function ManualChecklist({ taskId, path, version, onChanged }: ManualChec
     setError(null);
     togglePlanCheckbox(taskId, path, line, done)
       .then((d) => {
-        setDoc(d.content);
+        setDoc(d.content, d.deferredLines);
         onChanged();
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
@@ -74,6 +75,7 @@ export function ManualChecklist({ taskId, path, version, onChanged }: ManualChec
               />
               <span className={c.done ? 'text-ink-faint line-through' : ''}>{c.text.replace(MANUAL_PREFIX_RE, '')}</span>
             </label>
+            {deferred.has(c.line) && <DeferredTickNote />}
           </li>
         ))}
       </ul>

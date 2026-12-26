@@ -54,6 +54,22 @@ describe('ManualChecklist', () => {
     expect((screen.getByRole('checkbox', { name: 'check the dashboard by hand' }) as HTMLInputElement).checked).toBe(true);
   });
 
+  it('says that a tick taken during the checks is saved after them', async () => {
+    mocks.togglePlanCheckbox.mockResolvedValue({
+      path: 'phase-3.md',
+      content: DOC.replace('- [ ] [MANUAL] check', '- [x] [MANUAL] check'),
+      deferredLines: [5],
+    });
+    render(<ManualChecklist taskId={9} path="phase-3.md" version={null} onChanged={vi.fn()} />);
+    const box = await screen.findByRole('checkbox', { name: 'check the dashboard by hand' });
+    expect(screen.queryByRole('status')).toBeNull();
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    expect((screen.getByRole('checkbox', { name: 'check the dashboard by hand' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole('status').textContent).toContain('saved once the review and verification end');
+  });
+
   it('shows a refused tick and keeps the box as it was', async () => {
     mocks.togglePlanCheckbox.mockRejectedValue(new Error('the doc changed under you'));
     const onChanged = vi.fn();

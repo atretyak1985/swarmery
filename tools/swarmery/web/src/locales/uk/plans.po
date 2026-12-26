@@ -671,6 +671,10 @@ msgstr "критерії приймання"
 msgid "Acceptance criteria"
 msgstr "Критерії приймання"
 
+#: src/pages/plans/DeferredTickNote.tsx
+msgid "Accepted — it is saved once the review and verification end. If they send the work back, check again."
+msgstr "Прийнято — збережеться, щойно завершаться рев’ю й перевірка. Якщо вони повернуть роботу на доопрацювання, перевірте ще раз."
+
 #: src/pages/plans/phaseChips.tsx
 msgid "accepting…"
 msgstr "приймаємо…"
