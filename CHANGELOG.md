@@ -179,6 +179,11 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
+- **A landed phase keeps its ticks and report.** The `[LAND]` tick and dashboard
+  edits of a merged plan could start from the phase document as it was before the
+  phase landed, so the plan's record PR un-ticked the criteria and removed the
+  Completion Report. They now start from what the run left; an edit made after the
+  phase landed shows at once, and one made before waits for the phase's PR.
 - **A planner per project.** Switching project tabs on the New plan page no longer
   carries one project's error, idea or running state onto another, so planners can be
   started in several projects at once. An unsent idea waits in its own project.
