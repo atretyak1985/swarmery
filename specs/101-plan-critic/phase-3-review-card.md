@@ -1,5 +1,5 @@
 # Phase 3 — The critique on the review page
-Status: Pending
+Status: In progress
 **Covers:** SC-3, SC-4, SC-5, SC-6, SC-7
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 2 · **Estimate:** M
 **Verify:** normal
@@ -67,7 +67,7 @@ Phase 2 (the routes).
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `npm test -- StageCritique` in `tools/swarmery/web` fails on it
+- [x] First commit holds only test files, and `npm test -- StageCritique` in `tools/swarmery/web` fails on it
 - [ ] `npm test -- StageCritique` passes for the 6 states: running, done, failed, cancelled, none, stale
 - [ ] `npm test -- StageCritique` passes: a point with `returnable: false` renders no checkbox and names its file
 - [ ] `npm test -- StageReview` passes: points alone enable the return, the request body holds the chosen numbers, and Approve is enabled in all 6 states
@@ -108,6 +108,18 @@ duration_band: 1h-3h
 outcome: done
 risks: ["request-count assertions in the existing StageReview tests may need the new call mocked"]
 confidence: 0.75
+```
+
+```yaml
+kind: posterior
+written_at: 2026-12-26T16:20:00Z
+areas: [tools/swarmery/web/src/pages/planning, tools/swarmery/web/src/mock, tools/swarmery/web/src/locales, tools/swarmery/web/src/api.ts]
+files: [tools/swarmery/web/src/pages/planning/StageCritique.tsx, tools/swarmery/web/src/pages/planning/StageReview.tsx, tools/swarmery/web/src/api.ts, tools/swarmery/web/src/api/types.ts, tools/swarmery/web/src/mock/data.ts]
+size_band: M
+duration_band: 1h-3h
+outcome: done
+risks: ["the mock has no staged review stop today: a seeded plan-stage wizard plus mock files/doc/critique calls are needed for the screenshots", "screenshots need a browser in the sandbox (playwright via scripts/screenshot.mjs) — may be unavailable"]
+confidence: 0.7
 ```
 
 ## Completion Report
