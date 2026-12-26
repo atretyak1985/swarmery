@@ -72,7 +72,11 @@ func (s *Service) settleAdopted(taskID int64, uuid string) (state, note string) 
 	if err != nil {
 		log.Printf("warning: planrun: adopted plan=%d phases unreadable at exit: %v", taskID, err)
 	}
-	done, total, _, ok := planCriteria(phases)
+	var mode string
+	if err := s.DB.QueryRow(`SELECT mode FROM plan_runs WHERE workspace_task_id = ?`, taskID).Scan(&mode); err != nil {
+		log.Printf("warning: planrun: adopted plan=%d mode unreadable at exit: %v", taskID, err)
+	}
+	done, total, _, ok := planCriteria(phases, Mode(mode) == ModeOrchestrate)
 	if !ok {
 		if reason, blocked := runcore.BlockedOrRefused(text, stop, refusalCat); blocked {
 			s.event(taskID, uuid, runcore.EventBlocked, 0, reason)
