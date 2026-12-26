@@ -4038,7 +4038,13 @@ export type RunConflictCode =
   | 'merge-conflict'
   /** worktree resolve only: discard's `confirm` was not the branch name; nothing
    *  was touched. */
-  | 'confirm-mismatch';
+  | 'confirm-mismatch'
+  /** check checkout only: its HEAD is not the commit swarmery prepared there (a
+   *  commit made in it); nothing was changed. */
+  | 'check-checkout-moved'
+  /** check checkout only: it holds a modified or untracked file — `files`, at most
+   *  20; nothing was changed. */
+  | 'check-checkout-dirty';
 
 /** POST /api/epics/{taskId}/phases/{phaseId}/worktree/resolve — resolve a stale
  *  leftover worktree (plan 098). `continue` keeps the work and merges the missing
@@ -4070,6 +4076,43 @@ export interface ResolvePhaseWorktreeConflictBody {
   wipCommit?: string;
   /** commit-failed only */
   output?: string;
+}
+
+/** What a phase's check checkout holds (plan 102): the run branch while the phase
+ *  is unmerged, the default branch once it is merged or never ran. */
+export type CheckCheckoutRefKind = 'run-branch' | 'default-branch';
+
+/** POST and GET /api/epics/{taskId}/phases/{phaseId}/check-checkout — the
+ *  detached, locked checkout a phase's `[MANUAL]` checks run in. POST creates or
+ *  updates it (after fetching); GET describes it without changing anything and
+ *  answers `{exists: false}` when there is none. */
+export type CheckCheckout =
+  | { exists: false }
+  | {
+      exists: true;
+      path: string;
+      /** the repository the checkout belongs to */
+      repoRoot: string;
+      /** where the commit came from: `origin/swarm/phase-12`, `swarm/phase-12`,
+       *  `origin/main`, or the repository's current branch */
+      ref: string;
+      refKind: CheckCheckoutRefKind;
+      /** full SHA; the client shortens it */
+      commit: string;
+      subject: string;
+      /** whether THIS answer reached the remote; always false on GET */
+      fetched: boolean;
+      /** `git status --porcelain --untracked-files=all` paths, at most 20; empty
+       *  after a POST */
+      dirtyFiles: string[];
+    };
+
+/** A 409 of POST …/check-checkout. */
+export interface CheckCheckoutConflictBody {
+  error?: string;
+  code?: RunConflictCode;
+  /** check-checkout-dirty only */
+  files?: string[];
 }
 
 /** A leftover worktree of a phase that lacks the commit its next run would start
