@@ -216,6 +216,10 @@ type ChangeStatus struct {
 	// (zero when unknown or not merged). Not part of the stored pr_status: the
 	// poller writes it to landed_at on the merged flip.
 	MergedAt time.Time `json:"-"`
+	// URL and Base are the change request's page and its target branch as the
+	// host reports them ("" when it did not). Not stored with pr_status either.
+	URL  string `json:"-"`
+	Base string `json:"-"`
 }
 
 // FoundChange is one change request a provider listed for a source branch:

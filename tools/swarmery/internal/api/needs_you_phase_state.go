@@ -170,6 +170,7 @@ func queryNeedsYouPhaseStates(db *sql.DB, scope string, projArgs []any) ([]needs
 		}
 		if f.CloseShaped() {
 			f.AlreadyLanded = needsYouLanded(db, c.ph.PhaseID, f.RunBranch)
+			f.BranchGone = f.LandingState == landingPROpen && runBranchGone(c.ph.PhaseID, f.RunBranch)
 		}
 		st := phasestate.Derive(f)
 		if !needsYouPhaseCodes[st.Blocker.Code] {

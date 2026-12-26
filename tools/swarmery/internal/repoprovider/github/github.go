@@ -30,7 +30,7 @@ const (
 	// any other host (GitHub Enterprise) needs HOST/OWNER/REPO.
 	publicHost = "github.com"
 	// statusFields is what Status asks `gh pr view --json` for.
-	statusFields = "state,isDraft,mergedAt,reviewDecision,statusCheckRollup,url"
+	statusFields = "state,isDraft,mergedAt,reviewDecision,statusCheckRollup,url,baseRefName"
 )
 
 // ErrNoURL is returned when `gh pr create` exits 0 but prints no PR URL.
@@ -222,6 +222,7 @@ type prView struct {
 	ReviewDecision    string    `json:"reviewDecision"`
 	StatusCheckRollup []ghCheck `json:"statusCheckRollup"`
 	URL               string    `json:"url"`
+	BaseRefName       string    `json:"baseRefName"`
 }
 
 // ghCheck is one rollup entry: a CheckRun (status + conclusion) or a commit
@@ -267,6 +268,8 @@ func (p *Provider) Status(ctx context.Context, t repoprovider.Target, ref repopr
 		CI:        ciSummary(v.StatusCheckRollup),
 		Review:    reviewSummary(v.ReviewDecision),
 		CheckedAt: p.now().UTC(),
+		URL:       v.URL,
+		Base:      v.BaseRefName,
 	}
 	if st.State == repoprovider.StateMerged {
 		if at, err := time.Parse(time.RFC3339, v.MergedAt); err == nil {

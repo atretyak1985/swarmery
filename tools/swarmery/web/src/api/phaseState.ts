@@ -68,10 +68,24 @@ export async function fetchPhaseState(taskId: number, phaseId: number): Promise<
  * deletes the run branch and settles the phase as merged. Throws
  * PhaseCloseError: 409 (`already-running`, `not-landed`, `not-closable`,
  * `remote-branch-exists`, `close-not-settled`), 503 (phase runs not attached).
+ *
+ * With `as`, closes it as landed through the merged change request it names
+ * instead: 400 (not a number or a link into this repository), 409
+ * (`change-not-read`, `change-not-merged`, `change-other-base`,
+ * `branch-not-landed` — confirm with `dropBranch`).
  */
-export async function closePhase(taskId: number, phaseId: number): Promise<PhaseState> {
+export async function closePhase(
+  taskId: number,
+  phaseId: number,
+  as?: { changeRequest: string; dropBranch?: boolean },
+): Promise<PhaseState> {
   const path = `/api/epics/${String(taskId)}/phases/${String(phaseId)}/close`;
-  const res = await apiFetch(path, { method: 'POST' });
+  const res = await apiFetch(
+    path,
+    as === undefined
+      ? { method: 'POST' }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(as) },
+  );
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     throw new PhaseCloseError(res.status, body, t`close failed (${{ status: res.status }})`);

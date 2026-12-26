@@ -234,6 +234,12 @@ const CASES: { name: string; state: PhaseState; dep?: PhaseState; kind: 'action'
     kind: 'action',
     text: /Push and open a PR/,
   },
+  {
+    name: 'pr-open (closed, branch gone)',
+    state: st({ code: 'pr-open', params: { prUrl: PR, state: 'closed' } }, { id: 'landed-as', enabled: true }),
+    kind: 'action',
+    text: /Close as landed/,
+  },
   { name: 'manual-open', state: st({ code: 'manual-open', params: { manualOpen: 1 } }, { id: 'manual-tick', enabled: true }), kind: 'action', text: /check the dashboard by hand/ },
   { name: 'not-started', state: st({ code: 'not-started' }, { id: 'run', enabled: true }), kind: 'action', text: /^Run$/ },
   { name: 'skipped', state: st({ code: 'skipped' }, null), kind: 'action', text: /Reopen the phase/ },
@@ -275,6 +281,16 @@ describe('PhaseStateBlock — one action per state (SC-18)', () => {
     expect(screen.getByRole('link', { name: '#5 Limiter core' }).getAttribute('href')).toBe('/p/demo/plans/9/phase/5/story');
     // The dependency's own one action, beside its name.
     expect(screen.getByRole('button', { name: /push/i })).toBeTruthy();
+  });
+
+  it('a closed change request offers naming the merged one beside opening a new one; an open one does not', () => {
+    renderBlock(CASES.find((c) => c.name === 'pr-open (closed)')!.state);
+    expect(screen.queryByTestId('landed-as-panel')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Merged as another/ }));
+    expect(screen.getByTestId('landed-as-panel')).toBeTruthy();
+    cleanup();
+    renderBlock(CASES.find((c) => c.name === 'pr-open (CI green)')!.state);
+    expect(screen.queryByRole('button', { name: /Merged as another/ })).toBeNull();
   });
 
   it('a skip is offered beside the action in an open state, never while running, done or skipped', () => {

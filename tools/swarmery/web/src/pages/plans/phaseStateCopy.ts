@@ -182,6 +182,8 @@ export function actionLabel(id: PhaseStateActionId | string, terms: ProviderTerm
       return t`Merge the ${terms.change}`;
     case 'close-phase':
       return t`Close phase`;
+    case 'landed-as':
+      return t`Merged as another ${terms.changeShort}`;
     case 'manual-tick':
       return t`Go to criteria`;
     case 'create-follow-up':
@@ -215,6 +217,8 @@ export function compactActionLabel(id: PhaseStateActionId | string, terms: Provi
       return t`Merge ${terms.changeShort}`;
     case 'close-phase':
       return t`Close phase`;
+    case 'landed-as':
+      return t`Merged as another ${terms.changeShort}`;
     case 'manual-tick':
       return t`Tick criteria`;
     case 'create-follow-up':

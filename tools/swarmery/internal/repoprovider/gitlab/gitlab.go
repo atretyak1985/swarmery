@@ -269,6 +269,7 @@ type mrView struct {
 	Approved            *bool        `json:"approved"`
 	WebURL              string       `json:"web_url"`
 	MergedAt            string       `json:"merged_at"`
+	TargetBranch        string       `json:"target_branch"`
 }
 
 // Status implements repoprovider.Provider: `glab mr view <iid> -R
@@ -308,6 +309,8 @@ func (p *Provider) Status(ctx context.Context, t repoprovider.Target, ref repopr
 		CI:        ciSummary(v),
 		Review:    reviewSummary(v),
 		CheckedAt: p.now().UTC(),
+		URL:       v.WebURL,
+		Base:      v.TargetBranch,
 	}
 	if st.State == repoprovider.StateMerged {
 		if at, err := time.Parse(time.RFC3339, v.MergedAt); err == nil {

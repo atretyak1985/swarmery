@@ -1222,6 +1222,10 @@ msgstr "checked by the verifier"
 msgid "checking test-first…"
 msgstr "checking test-first…"
 
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "checking…"
+msgstr "checking…"
+
 #: src/pages/plans/MergeCheck.tsx
 msgid "Checking…"
 msgstr "Checking…"
@@ -1278,6 +1282,10 @@ msgstr "close"
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Close · allow nothing"
 msgstr "Close · allow nothing"
+
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "Close as landed"
+msgstr "Close as landed"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Close phase"
@@ -2545,6 +2553,11 @@ msgstr "merged {mergedAgo}"
 msgid "merged {mergedAt}"
 msgstr "merged {mergedAt}"
 
+#. placeholder {0}: terms.changeShort
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Merged as another {0}"
+msgstr "Merged as another {0}"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "merged before verdict"
 msgstr "merged before verdict"
@@ -2956,6 +2969,10 @@ msgstr "now"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Now"
 msgstr "Now"
+
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "Number or link of the merged {changeShort}"
+msgstr "Number or link of the merged {changeShort}"
 
 #: src/pages/Routines.tsx
 msgid "off"
@@ -4738,6 +4755,14 @@ msgstr "tests written · rechecked after the run"
 msgid "text"
 msgstr "text"
 
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "That {changeShort} is not merged — name the one that carried the work."
+msgstr "That {changeShort} is not merged — name the one that carried the work."
+
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "That {changeShort} was merged into {base}, not into the branch this phase lands on."
+msgstr "That {changeShort} was merged into {base}, not into the branch this phase lands on."
+
 #. placeholder {0}: terms.change
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The {0} was closed without merging"
@@ -4796,6 +4821,10 @@ msgstr "The branch is pushed. Run this command to open the {change} by hand."
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The branch stays as it is; only its change request opens."
 msgstr "The branch stays as it is; only its change request opens."
+
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "The code host did not answer for that {changeShort} — check the number and try again."
+msgstr "The code host did not answer for that {changeShort} — check the number and try again."
 
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "the Completion Report carries no “Where reality diverged” paragraph"
@@ -5063,6 +5092,10 @@ msgstr "The run branch {branch} no longer exists, so there is nothing to push. T
 msgid "The run branch has unlanded changes"
 msgstr "The run branch has unlanded changes"
 
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "The run branch still holds changes {base} does not have. Closing deletes the local branch:"
+msgstr "The run branch still holds changes {base} does not have. Closing deletes the local branch:"
+
 #: src/pages/plans/GuardBadge.tsx
 msgid "the run changed protected paths: {changedList}"
 msgstr "the run changed protected paths: {changedList}"
@@ -5171,6 +5204,10 @@ msgstr "the wizard is waiting for review, but its snapshot names no stage — re
 #: src/pages/plans/PhaseLedger.tsx
 msgid "the work is confirmed; the phase doc's Completion Report is empty"
 msgstr "the work is confirmed; the phase doc's Completion Report is empty"
+
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "The work is merged — close and delete the branch"
+msgstr "The work is merged — close and delete the branch"
 
 #: src/pages/plans/OrphanBranches.tsx
 msgid "These branches hold commits under a phase id no plan row has any more. Land the work you want; delete the rest."

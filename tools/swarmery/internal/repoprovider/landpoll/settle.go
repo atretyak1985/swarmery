@@ -60,18 +60,27 @@ type RunBranches interface {
 	DeleteRunBranch(phaseID int64) (branch string, existed bool, err error)
 }
 
-// settleWhere selects the phases settle may store as merged: a run branch, no
-// change request recorded, nothing landed yet (none or pushed), a run that
-// finished (done, or blocked by its verification), every executable criterion
-// ticked (only [LAND] / [MANUAL] may be open), and a live plan.
-const settleWhere = `
+// settleFinished is what every settle needs: a run branch, a run that finished
+// (done, or blocked by its verification), every executable criterion ticked
+// (only [LAND] / [MANUAL] may be open), and a live plan.
+const settleFinished = `
 	 WHERE COALESCE(e.run_branch, '') <> ''
-	   AND COALESCE(e.pr_url, '') = '' AND COALESCE(e.pr_number, 0) = 0
-	   AND COALESCE(e.landing_state, 'none') IN ('none', 'pushed')
 	   AND e.run_state IN ('done', 'blocked')
 	   AND e.checkboxes_total > 0
 	   AND e.checkboxes_done + COALESCE(e.criteria_land_open, 0) + COALESCE(e.criteria_manual_open, 0) >= e.checkboxes_total
 	   AND t.archived_at IS NULL`
+
+// settleWhere selects the phases settle may store as merged: finished, no change
+// request recorded and nothing landed yet (none or pushed).
+const settleWhere = settleFinished + `
+	   AND COALESCE(e.pr_url, '') = '' AND COALESCE(e.pr_number, 0) = 0
+	   AND COALESCE(e.landing_state, 'none') IN ('none', 'pushed')`
+
+// closedUnmerged is a phase whose recorded change request was closed without
+// merging.
+const closedUnmerged = `
+	   AND e.landing_state = 'pr_open'
+	   AND CASE WHEN json_valid(e.pr_status) THEN json_extract(e.pr_status, '$.state') END = 'closed'`
 
 // settlePass probes up to SettleMax candidates, newest first, and settles every
 // one whose run branch is gone. changed counts the settled phases.
@@ -116,6 +125,42 @@ func (p *Poller) SettleOne(ctx context.Context, phaseID int64) (settled bool, er
 		return false, err
 	}
 	return p.settle(rows[0])
+}
+
+// SettleClosed settles one phase whose change request was closed without merging
+// — for the operator's close only, after it proved the branch's content is on the
+// default branch and deleted it. No background pass calls it: an abandoned change
+// request with a deleted branch looks exactly the same from here, and must not
+// count as landed on its own. The closed change request is cleared from the
+// phase, which it did not land.
+func (p *Poller) SettleClosed(ctx context.Context, phaseID int64) (settled bool, err error) {
+	if p.Branches == nil {
+		return false, nil
+	}
+	rows, err := p.selectRows(ctx, "closed change request", selectColumns+settleFinished+closedUnmerged+` AND e.id = ?`, phaseID)
+	if err != nil || len(rows) == 0 {
+		return false, err
+	}
+	r := rows[0]
+	if gone, err := p.Branches.RunBranchGone(r.phaseID); err != nil || !gone {
+		return false, err
+	}
+	out, err := p.DB.Exec(`UPDATE epic_phases
+		    SET landing_state = ?, landing_error = NULL, pr_checked_at = ?,
+		        pr_url = NULL, pr_number = NULL, pr_provider = NULL, pr_status = NULL
+		  WHERE id = ? AND landing_state = ? AND COALESCE(pr_url, '') = ? AND COALESCE(pr_number, 0) = ?`,
+		StateMerged, p.now().UTC().Format(time.RFC3339), r.phaseID, StatePROpen, r.url, r.number)
+	if err != nil {
+		return false, fmt.Errorf("landpoll: settle phase %d: %w", r.phaseID, err)
+	}
+	if n, _ := out.RowsAffected(); n == 0 {
+		return false, nil
+	}
+	p.logf("landpoll: phase %d (task %d): %s was closed unmerged, its work is on the default branch — counted as landed", r.phaseID, r.taskID, r.url)
+	r.url, r.number = "", 0
+	p.tickLandOnly(r)
+	p.publish(r.taskID)
+	return true, nil
 }
 
 // settle stores r as merged when its run branch is gone. A probe git could not

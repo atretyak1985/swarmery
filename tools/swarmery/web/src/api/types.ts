@@ -4385,6 +4385,9 @@ export type PhaseStateActionId =
   | 'open-pr'
   | 'merge-pr'
   | 'close-phase'
+  /** The change request was closed unmerged and the run branch is gone: the
+   *  operator names the merged one that carried the work. */
+  | 'landed-as'
   | 'manual-tick'
   /** merged-before-verdict's own fix: POST …/follow-up for the named open
    *  criteria. */

@@ -67,6 +67,10 @@ const (
 	ActionOpenPR     = "open-pr"
 	ActionMergePR    = "merge-pr"
 	ActionClosePhase = "close-phase"
+	// ActionLandedAs: the change request was closed unmerged and the run branch
+	// is gone, so nothing can be pushed — the operator names the merged change
+	// request that carried the work (POST …/close {changeRequest}).
+	ActionLandedAs   = "landed-as"
 	ActionManualTick = "manual-tick"
 	// ActionCreateFollowUp: merged-before-verdict's one fix — POST …/follow-up
 	// moves the criteria the merge left unconfirmed into a new phase that
@@ -357,7 +361,7 @@ func Derive(f Facts) PhaseState {
 // NEXT run), and a merge happens on the host.
 func waitsForSettle(id string) bool {
 	switch id {
-	case ActionRun, ActionRetry, ActionPushPR, ActionOpenPR, ActionClosePhase, ActionManualTick, ActionReturnCI:
+	case ActionRun, ActionRetry, ActionPushPR, ActionOpenPR, ActionClosePhase, ActionLandedAs, ActionManualTick, ActionReturnCI:
 		return true
 	}
 	return false
@@ -534,7 +538,8 @@ func candidates(f Facts) []candidate {
 // CI would otherwise wait forever. Neither dead end leaves the operator without a
 // move: failed checks offer return-ci (the agent fixes the branch, the push
 // updates the same change request), and a change request closed without merging
-// offers push-pr (push again and open a new one; params.state says closed).
+// offers push-pr (push again and open a new one; params.state says closed), or
+// landed-as once the run branch is gone and there is nothing left to push.
 func prOpen(f Facts) (Blocker, *Action) {
 	params := map[string]any{}
 	if f.PRURL != "" {
@@ -561,6 +566,9 @@ func prOpen(f Facts) (Blocker, *Action) {
 			// Closed without merging: the host will not reopen it on a push, so
 			// the way on is a fresh push and a new change request.
 			next = &Action{ID: ActionPushPR, Enabled: f.RunBranch != ""}
+			if f.BranchGone && f.LandedAsRefusal() == "" {
+				next = &Action{ID: ActionLandedAs, Enabled: true}
+			}
 		case st.CI == repoprovider.CISuccess || st.CI == repoprovider.CINone:
 			next.Enabled = true
 		case st.CI == repoprovider.CIFailure:

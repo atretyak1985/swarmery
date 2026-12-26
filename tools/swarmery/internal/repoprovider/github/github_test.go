@@ -263,6 +263,7 @@ func TestStatusParsing(t *testing.T) {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		c.want.CheckedAt = now
+		got.URL, got.Base = "", ""
 		if got != c.want {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
