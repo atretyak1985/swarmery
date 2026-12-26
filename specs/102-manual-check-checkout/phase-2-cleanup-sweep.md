@@ -75,7 +75,7 @@ Phase 1 (the path, the ref and the mutex).
 - [x] `go test ./internal/phaserun -run TestCheckCheckoutSweep/others` passes: `phase-<id>` and `plan-<id>` worktrees beside it are not touched
 - [x] `rg -n 'CheckCheckoutSweep' tools/swarmery/cmd/swarmery/main.go` prints at least 1 line
 - [x] `go -C tools/swarmery vet ./...` exits 0
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
