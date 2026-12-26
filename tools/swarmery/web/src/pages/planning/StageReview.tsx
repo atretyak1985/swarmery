@@ -12,13 +12,20 @@
 // With the daemon's plan branch mode on, the last stop of a plan kept in the
 // project's specs/ also offers to open the plan's PR into the default branch
 // (on by default); the approve call carries the choice as {openPr}.
+//
+// At the plan stage the critic's answer sits between the files and the remark
+// (StageCritique, plan 101): chosen points go back with "Return" as
+// {critiquePoints}, enough on their own to return the stage. The critic never
+// gates Approve.
 
+import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { approvePlanningStage, returnPlanningStage } from '../../api';
 import { Loading } from '../../components/ui';
 import { PlanFilesView } from '../plans/files/PlanFilesView';
 import type { PlanFilesSource } from '../plans/files/planFilesSource';
+import { StageCritique } from './StageCritique';
 import { appendQuote, type StageQuote } from './stageQuote';
 import { StageRemark } from './StageRemark';
 import {
@@ -54,6 +61,9 @@ export function StageReview({
   const [caretAt, setCaretAt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [openPr, setOpenPr] = useState(true);
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [critiqueShown, setCritiqueShown] = useState(false);
+  const onChosenChange = useCallback((next: number[]) => setChosen(next), []);
 
   // The listing is read once here, before the view mounts (so the previous
   // stage's open tab never flashes up), and handed to the view's first list()
@@ -120,7 +130,13 @@ export function StageReview({
   const n = stageNumber(stage);
   const last = n === WIZARD_STAGES.length;
   const prOffered = last && offerPr;
-  const canReturn = !busy && remark.trim() !== '';
+  const withCritique = stage === 'plan';
+  const points = withCritique ? chosen : [];
+  const canReturn = !busy && (remark.trim() !== '' || points.length > 0);
+  const planFiles = useMemo(
+    () => (preload?.files ?? []).filter((f) => f.type === 'file').map((f) => f.path),
+    [preload],
+  );
 
   return (
     <section aria-label={t`stage review`} className="mt-3 flex flex-1 flex-col gap-3">
@@ -160,6 +176,17 @@ export function StageReview({
         <Loading label={t`the stage's files…`} />
       )}
 
+      {withCritique && (
+        <StageCritique
+          projectId={projectId}
+          planFiles={planFiles}
+          chosen={chosen}
+          onChosenChange={onChosenChange}
+          onOpenFile={setActivePath}
+          onAvailable={setCritiqueShown}
+        />
+      )}
+
       <div className="rounded-xl border border-line bg-surface px-4 py-3">
         <StageRemark value={remark} onChange={setRemark} disabled={busy} caretAt={caretAt} />
         {prOffered && (
@@ -189,14 +216,27 @@ export function StageReview({
           <button
             type="button"
             disabled={!canReturn}
-            onClick={() => decide(() => returnPlanningStage(projectId, remark.trim()))}
+            onClick={() => decide(() => returnPlanningStage(projectId, remark.trim(), points))}
             className="rounded-lg border border-line bg-surface px-3.5 py-1.5 text-[12.5px] font-semibold text-ink-2 transition-colors hover:bg-surface2 disabled:opacity-50"
           >
-            <Trans>Return with remark</Trans>
+            {points.length > 0 ? (
+              plural(points.length, {
+                one: 'Return with # point',
+                few: 'Return with # points',
+                many: 'Return with # points',
+                other: 'Return with # points',
+              })
+            ) : (
+              <Trans>Return with remark</Trans>
+            )}
           </button>
-          {remark.trim() === '' && (
+          {remark.trim() === '' && points.length === 0 && (
             <span className="font-mono text-[10.5px] text-ink-faint">
-              <Trans>returning needs a remark</Trans>
+              {withCritique && critiqueShown ? (
+                <Trans>returning needs a remark or a point</Trans>
+              ) : (
+                <Trans>returning needs a remark</Trans>
+              )}
             </span>
           )}
         </div>

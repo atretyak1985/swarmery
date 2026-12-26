@@ -11,7 +11,8 @@
 //   GET  /api/projects/{id}/planning/files
 //   GET  /api/projects/{id}/planning/doc?path=
 //   POST /api/projects/{id}/planning/stage/approve
-//   POST /api/projects/{id}/planning/stage/return {remark}
+//   POST /api/projects/{id}/planning/stage/return {remark, critiquePoints?}
+//   GET  /api/projects/{id}/planning/critique (plan stage only, plan 101)
 // — and say nothing about how the screen is put together.
 
 import { cleanup, fireEvent, render, screen, waitFor } from '../../test/render';
@@ -60,6 +61,13 @@ const reviewStatus = {
   lastError: null,
 };
 
+const specStageFiles = [
+  { path: 'research.md', type: 'file', size: 40, modTime: '2026-12-17T10:01:00Z', editable: true },
+  { path: 'spec.md', type: 'file', size: 60, modTime: '2026-12-17T10:01:00Z', editable: true },
+  { path: 'checklists', type: 'dir', size: 0, modTime: '2026-12-17T10:01:00Z', editable: false },
+  { path: 'checklists/requirements.md', type: 'file', size: 30, modTime: '2026-12-17T10:01:00Z', editable: true },
+];
+
 const stageFiles = {
   files: [
     { path: 'research.md', type: 'file', size: 40, modTime: '2026-12-17T10:01:00Z', editable: true },
@@ -83,6 +91,10 @@ const docs: Record<string, string> = {
 };
 
 let calls: { url: string; init: RequestInit | undefined }[] = [];
+/** What GET …/planning returns; a test swaps it for another stage. */
+let statusBody: Record<string, unknown> = reviewStatus;
+/** What GET …/planning/critique answers: an HTTP status and a body. */
+let critiqueReply: { status: number; body: unknown } = { status: 200, body: { critique: null } };
 
 function stubFetch(): void {
   calls = [];
@@ -94,7 +106,7 @@ function stubFetch(): void {
       const method = init?.method ?? 'GET';
       const json = (body: unknown, status = 200): Promise<Response> =>
         Promise.resolve({
-          ok: true,
+          ok: status < 400,
           status,
           json: () => Promise.resolve(body),
           text: () => Promise.resolve(JSON.stringify(body)),
@@ -102,13 +114,17 @@ function stubFetch(): void {
       if (method === 'POST' && /\/planning\/stage\/(approve|return)$/.test(url)) {
         return json({ status: 'proceeding' }, 202);
       }
+      if (/\/api\/projects\/3\/planning\/critique$/.test(url)) {
+        if (method === 'POST') return json({ critique: { ...critiqueOf('running') } }, 202);
+        return json(critiqueReply.body, critiqueReply.status);
+      }
       if (/\/api\/projects\/3\/planning\/files(\?|$)/.test(url)) return json(stageFiles);
       const doc = /\/api\/projects\/3\/planning\/doc\?path=([^&]+)/.exec(url);
       if (doc !== null && method === 'GET') {
         const path = decodeURIComponent(doc[1] ?? '');
         return json({ path, content: docs[path] ?? '' });
       }
-      if (/\/api\/projects\/3\/planning$/.test(url) && method === 'GET') return json(reviewStatus);
+      if (/\/api\/projects\/3\/planning$/.test(url) && method === 'GET') return json(statusBody);
       return json([]);
     }),
   );
@@ -116,6 +132,84 @@ function stubFetch(): void {
 
 function postsTo(suffix: string): { url: string; init: RequestInit | undefined }[] {
   return calls.filter((c) => c.init?.method === 'POST' && c.url.endsWith(suffix));
+}
+
+const CRITIQUE_POINTS = [
+  {
+    number: 1,
+    what: 'The rollout has no way back once the column is dropped',
+    evidence: ['README.md:42'],
+    cost: 'A failed deploy loses the export history',
+    change: 'Keep the old column for one release',
+    confidence: 'high',
+    file: 'README.md',
+    returnable: true,
+  },
+  {
+    number: 2,
+    what: 'The data model names no index for the export query',
+    evidence: ['data-model.md:7'],
+    cost: 'A 100k-row export scans the table',
+    change: 'Add an index on (project_id, created_at)',
+    confidence: 'medium',
+    file: 'data-model.md',
+    returnable: true,
+  },
+  {
+    number: 3,
+    what: 'SC-2 cannot be measured as written',
+    evidence: ['spec.md:12'],
+    cost: 'The phase can never be ticked honestly',
+    change: 'Name the row count and the time limit',
+    confidence: 'low',
+    file: 'spec.md',
+    returnable: false,
+  },
+];
+
+/** A critique wire body in one of the six states (none = null). */
+function critiqueOf(state: string): Record<string, unknown> | null {
+  if (state === 'none') return null;
+  const base = {
+    status: state === 'stale' ? 'done' : state,
+    points: state === 'done' || state === 'stale' ? CRITIQUE_POINTS : [],
+    notChecked: state === 'done' ? 'The CI workflow files were not read' : '',
+    rawReply: state === 'failed' ? 'not json at all' : '',
+    detail: state === 'failed' ? 'the reply has no fenced json block' : '',
+    stale: state === 'stale',
+    taken: [],
+    sessionUuid: 'crit-uuid-1',
+    startedAt: '2026-12-26T10:00:00Z',
+    finishedAt: state === 'running' ? null : '2026-12-26T10:03:00Z',
+  };
+  return base;
+}
+
+const planStageFiles = {
+  files: [
+    { path: 'README.md', type: 'file', size: 80, modTime: '2026-12-17T10:05:00Z', editable: true },
+    { path: 'data-model.md', type: 'file', size: 40, modTime: '2026-12-17T10:05:00Z', editable: true },
+    ...stageFiles.files,
+  ],
+  truncated: false,
+};
+
+/** The wizard stopped after the plan stage, with the critique in `state`. */
+async function mountPlanStop(state: string): Promise<void> {
+  statusBody = { ...reviewStatus, stage: 'plan' };
+  critiqueReply = { status: 200, body: { critique: critiqueOf(state) } };
+  stageFiles.files = planStageFiles.files;
+  render(
+    <MemoryRouter>
+      <PlanningMode />
+    </MemoryRouter>,
+  );
+  await screen.findAllByText(/README\.md/);
+  await screen.findByRole('region', { name: /what is weakest/i });
+}
+
+function critiqueGets(): number {
+  return calls.filter((c) => (c.init?.method ?? 'GET') === 'GET' && c.url.endsWith('/planning/critique')).length;
 }
 
 async function mountReview(): Promise<void> {
@@ -175,6 +269,9 @@ async function openSpec(): Promise<void> {
 }
 
 beforeEach(() => {
+  stageFiles.files = specStageFiles;
+  statusBody = reviewStatus;
+  critiqueReply = { status: 200, body: { critique: null } };
   stubFetch();
 });
 
@@ -269,5 +366,92 @@ describe('staged wizard review stop', () => {
     });
     expect(remarkBox().value).toContain('too vague:');
     expect(returnButton().disabled).toBe(false);
+  });
+});
+
+describe('the critique at the plan stop (plan 101)', () => {
+  // SC-5: chosen points alone are enough to send the stage back.
+  it('SC-5: points alone enable the return and the body holds the chosen numbers', async () => {
+    await mountPlanStop('done');
+    expect(returnButton().disabled).toBe(true);
+    expect(screen.getByText(/returning needs a remark or a point/i)).toBeTruthy();
+    const boxes = await screen.findAllByRole('checkbox', { name: /point/i });
+    expect(boxes).toHaveLength(2);
+    fireEvent.click(boxes[0] as HTMLElement);
+    fireEvent.click(boxes[1] as HTMLElement);
+    expect(returnButton().disabled).toBe(false);
+    expect(returnButton().textContent).toMatch(/return with 2 points/i);
+    fireEvent.click(returnButton());
+    await waitFor(() => {
+      expect(postsTo('/api/projects/3/planning/stage/return')).toHaveLength(1);
+    });
+    const body = JSON.parse(String(postsTo('/api/projects/3/planning/stage/return')[0]?.init?.body)) as {
+      remark?: string;
+      critiquePoints?: number[];
+    };
+    expect(body.critiquePoints).toEqual([1, 2]);
+    expect(body.remark ?? '').toBe('');
+    // The points are never pasted into the remark box.
+    expect(remarkBox().value).toBe('');
+  });
+
+  // SC-5: a remark without points sends no critiquePoints.
+  it('SC-5: a remark alone sends no critiquePoints', async () => {
+    await mountPlanStop('done');
+    fireEvent.change(remarkBox(), { target: { value: 'tighten the rollout' } });
+    fireEvent.click(returnButton());
+    await waitFor(() => {
+      expect(postsTo('/api/projects/3/planning/stage/return')).toHaveLength(1);
+    });
+    const body = JSON.parse(String(postsTo('/api/projects/3/planning/stage/return')[0]?.init?.body)) as {
+      remark?: string;
+      critiquePoints?: number[];
+    };
+    expect(body.remark).toBe('tighten the rollout');
+    expect(body.critiquePoints ?? []).toEqual([]);
+  });
+
+  // SC-6: the critic never blocks the decision.
+  it.each(['running', 'done', 'failed', 'cancelled', 'none', 'stale'])(
+    'SC-6: Approve is enabled while the critique is %s',
+    async (state) => {
+      await mountPlanStop(state);
+      expect(approveButton().disabled).toBe(false);
+    },
+  );
+
+  // SC-3: the critique belongs to the plan stage only.
+  it.each(['spec', 'phases'])('SC-3: stage %s makes 0 critique requests', async (stage) => {
+    statusBody = { ...reviewStatus, stage };
+    critiqueReply = { status: 200, body: { critique: critiqueOf('done') } };
+    render(
+      <MemoryRouter>
+        <PlanningMode />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('button', { name: /^approve/i });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(critiqueGets()).toBe(0);
+    expect(screen.queryByRole('region', { name: /what is weakest/i })).toBeNull();
+  });
+
+  // SC-3: an older daemon without the route shows no card and keeps the page.
+  it('SC-3: a 404 from an older daemon shows no card', async () => {
+    statusBody = { ...reviewStatus, stage: 'plan' };
+    critiqueReply = { status: 404, body: { error: 'not found' } };
+    stageFiles.files = planStageFiles.files;
+    render(
+      <MemoryRouter>
+        <PlanningMode />
+      </MemoryRouter>,
+    );
+    await screen.findAllByText(/README\.md/);
+    await waitFor(() => {
+      expect(critiqueGets()).toBeGreaterThan(0);
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('region', { name: /what is weakest/i })).toBeNull();
+    expect(approveButton().disabled).toBe(false);
+    expect(screen.getByText(/returning needs a remark$/i)).toBeTruthy();
   });
 });

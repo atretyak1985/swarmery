@@ -1684,6 +1684,14 @@ msgstr "створити задачу не вдалося: {status}"
 msgid "creating the follow-up phase failed"
 msgstr "не вдалося створити фазу-продовження"
 
+#: src/api.ts
+msgid "critique read failed: {status}"
+msgstr "не вдалося прочитати критику: {status}"
+
+#: src/api.ts
+msgid "critique run failed: {status}"
+msgstr "не вдалося запустити критика: {status}"
+
 #: src/components/SessionLinkChips.tsx
 msgid "ctx {ctx} %"
 msgstr "ctx {ctx} %"

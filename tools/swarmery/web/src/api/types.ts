@@ -2480,6 +2480,51 @@ export interface PlanningStatus {
   planPrOffer?: boolean;
 }
 
+/** One point of the plan critic's answer (plan 101). */
+export interface PlanCritiquePoint {
+  /** 1-based number; what POST …/stage/return {critiquePoints} names. */
+  number: number;
+  what: string;
+  /** file:line references the critic read — plan files or code. */
+  evidence: string[];
+  cost: string;
+  change: string;
+  /** high | medium | low (free text from an odd reply). */
+  confidence: string;
+  /** The plan file the change belongs to, relative to the plan dir. */
+  file: string;
+  /** False for a point about a spec-stage file: fixed by hand, never sent back. */
+  returnable: boolean;
+}
+
+export type PlanCritiqueStatus = 'running' | 'done' | 'failed' | 'cancelled';
+
+/** GET /api/projects/{id}/planning/critique → {critique}: the newest critique
+ * of the project's newest wizard. */
+export interface PlanCritique {
+  status: PlanCritiqueStatus;
+  points: PlanCritiquePoint[];
+  notChecked: string;
+  /** The critic's reply as it came, when it did not parse. */
+  rawReply: string;
+  /** Why a failed critic failed. */
+  detail: string;
+  /** The plan changed after the critic read it. */
+  stale: boolean;
+  /** Numbers of points already sent back with a return. */
+  taken: number[];
+  sessionUuid: string;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+/** POST /api/projects/{id}/planning/stage/return body. */
+export interface PlanningStageReturnBody {
+  remark: string;
+  /** 1-based numbers of the newest critique's points (plan stage only). */
+  critiquePoints?: number[];
+}
+
 /** POST /api/projects/{id}/planning → 202 body. */
 export interface PlanningStart {
   sessionUuid: string;

@@ -1684,6 +1684,14 @@ msgstr "create task failed: {status}"
 msgid "creating the follow-up phase failed"
 msgstr "creating the follow-up phase failed"
 
+#: src/api.ts
+msgid "critique read failed: {status}"
+msgstr "critique read failed: {status}"
+
+#: src/api.ts
+msgid "critique run failed: {status}"
+msgstr "critique run failed: {status}"
+
 #: src/components/SessionLinkChips.tsx
 msgid "ctx {ctx} %"
 msgstr "ctx {ctx} %"

@@ -31,7 +31,9 @@ import type {
   PhaseState,
   PhaseStateBlocker,
   PhaseSurprise,
+  PlanCritique,
   PlanDoc,
+  PlanFilesList,
   Playbook,
   PlanRevision,
   PlanningQuestion,
@@ -2587,6 +2589,107 @@ const mockPlanningIdle: PlanningStatus = {
   lastError: null,
 };
 
+// Plan 101 — a staged wizard stopped after its `plan` stage on docs-site
+// (project 4), with the plan critic's answer beside the files, so the mock
+// shows the review stop and the "What is weakest" card.
+const MOCK_PLAN_STOP_PROJECT = 4;
+const MOCK_STOP_DIR = '/Users/user/work/docs-site/specs/012-search-index';
+const mockStopTime = '2026-12-26T10:05:00Z';
+
+const mockStageFiles: PlanFilesList = {
+  files: [
+    { path: 'checklists', type: 'dir', size: 0, modTime: mockStopTime, editable: false },
+    { path: 'checklists/requirements.md', type: 'file', size: 180, modTime: mockStopTime, editable: true },
+    { path: 'README.md', type: 'file', size: 1400, modTime: mockStopTime, editable: true },
+    { path: 'data-model.md', type: 'file', size: 520, modTime: mockStopTime, editable: true },
+    { path: 'research.md', type: 'file', size: 640, modTime: mockStopTime, editable: true },
+    { path: 'spec.md', type: 'file', size: 900, modTime: mockStopTime, editable: true },
+  ],
+  truncated: false,
+};
+
+const mockStageDocs: Record<string, string> = {
+  'README.md': `# Search index for the docs site
+
+**Started:** 2026-12-26 · **Status:** active
+
+## Architecture decisions
+
+- **AD-1** — Build the index at deploy time from the rendered pages (\`scripts/build-site.mjs\`).
+- **AD-2** — Ship the index as one static JSON file next to the pages.
+- **AD-3** — Rank by title match first, then by body match.
+
+## Risks
+
+- The index grows with every page; 2 000 pages make a 4 MB file.
+`,
+  'data-model.md': '# Data model\n\nOne record per page: `{ url, title, headings, body }`.\n',
+  'research.md': '# Research\n\nThree static search libraries compared; the smallest wins.\n',
+  'spec.md': '# Spec\n\n- [ ] **SC-1** — a query answers in under 100 ms\n- [ ] **SC-2** — the index stays small\n',
+  'checklists/requirements.md': '# Requirements\n\n- [x] every SC is measurable\n',
+};
+
+const mockCritiques: Record<number, PlanCritique | null> = {
+  [MOCK_PLAN_STOP_PROJECT]: {
+    status: 'done',
+    points: [
+      {
+        number: 1,
+        what: 'One static JSON file is downloaded whole before the first query answers',
+        evidence: ['README.md:9', 'scripts/build-site.mjs:41'],
+        cost: 'At 2 000 pages the first search waits for a 4 MB download, which breaks SC-1 on a slow connection',
+        change: 'Split the index into a small title shard loaded at once and body shards loaded on demand',
+        confidence: 'high',
+        file: 'README.md',
+        returnable: true,
+      },
+      {
+        number: 2,
+        what: 'The data model keeps the whole body of every page in the index',
+        evidence: ['data-model.md:3'],
+        cost: 'The index carries the site twice over; most of it is never matched',
+        change: 'Store the headings and the first 300 characters of the body, not the whole body',
+        confidence: 'medium',
+        file: 'data-model.md',
+        returnable: true,
+      },
+      {
+        number: 3,
+        what: 'SC-2 says the index "stays small" without a number',
+        evidence: ['spec.md:4'],
+        cost: 'No phase can tick it honestly',
+        change: 'Name the limit: the index of 2 000 pages stays under 500 KB gzipped',
+        confidence: 'low',
+        file: 'spec.md',
+        returnable: false,
+      },
+    ],
+    notChecked: 'The site build script beyond the index step, and how the CDN caches the JSON file.',
+    rawReply: '',
+    detail: '',
+    stale: false,
+    taken: [],
+    sessionUuid: 'mock-critic-docs-site',
+    startedAt: '2026-12-26T10:05:30Z',
+    finishedAt: '2026-12-26T10:08:10Z',
+  },
+};
+
+mockPlanning[MOCK_PLAN_STOP_PROJECT] = {
+  ...mockPlanningIdle,
+  planningSessionId: MOCK_PLAN_STOP_PROJECT,
+  sessionUuid: 'mock-plan-docs-site',
+  sessionId: 9002,
+  startedAt: '2026-12-26T09:40:00Z',
+  status: 'awaiting_review',
+  stage: 'plan',
+  runningPlan: { title: 'Search index for the docs site', description: 'A static search index built at deploy time.' },
+  planDir: MOCK_STOP_DIR,
+  mode: 'plan',
+  model: 'claude-opus-5-5',
+  effort: 'high',
+};
+
 /** Running plan v1 — shown beside the first interview question. */
 const mockPlanSummary: PlanningSummary = {
   title: 'Bulk CSV export for the reports page',
@@ -4029,6 +4132,40 @@ export const mockApi = {
   },
 
   // --- fusion phase 8 — planning mode ---
+
+  async planningFiles(projectId: number): Promise<PlanFilesList> {
+    await delay(60);
+    return mockPlanning[projectId]?.status === 'awaiting_review' ? mockStageFiles : { files: [], truncated: false };
+  },
+
+  async planningDoc(projectId: number, path: string): Promise<PlanDoc> {
+    await delay(40);
+    const content = mockPlanning[projectId]?.status === 'awaiting_review' ? (mockStageDocs[path] ?? '') : '';
+    return { path, content };
+  },
+
+  async planningCritique(projectId: number): Promise<PlanCritique | null> {
+    await delay(60);
+    return mockCritiques[projectId] ?? null;
+  },
+
+  async runPlanningCritique(projectId: number): Promise<PlanCritique> {
+    await delay(80);
+    const run: PlanCritique = {
+      status: 'running',
+      points: [],
+      notChecked: '',
+      rawReply: '',
+      detail: '',
+      stale: false,
+      taken: [],
+      sessionUuid: `mock-critic-${String(projectId)}-${String(Date.now())}`,
+      startedAt: new Date().toISOString(),
+      finishedAt: null,
+    };
+    mockCritiques[projectId] = run;
+    return run;
+  },
 
   async planning(projectId: number): Promise<PlanningStatus> {
     await delay(60);
