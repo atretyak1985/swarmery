@@ -28,10 +28,26 @@ type Phase struct {
 	// "`sk-next` (`/abs/sk-next`)", "sk-next (+ helm)", or "" when the plan declares
 	// nothing. Resolved to a run root by internal/repopath at Start.
 	Repo string
+	// LandOpen / ManualOpen are the open [LAND] / [MANUAL] criteria and Landing
+	// the landing state, as the index has them (settle reads all three).
+	LandOpen, ManualOpen int
+	Landing              string
 }
 
 // complete reports whether the phase needs no further work.
 func (p Phase) complete() bool { return p.Total > 0 && p.Done >= p.Total }
+
+// executorDone reports whether the index shows every criterion ticked that is
+// not the operator's or the landing's to close.
+func (p Phase) executorDone() bool {
+	return p.Total > 0 && p.Done+p.LandOpen+p.ManualOpen >= p.Total
+}
+
+// owesLanding reports whether nobody has sent the phase's change out yet, which
+// is an orchestrator's own step.
+func (p Phase) owesLanding() bool {
+	return p.Landing == "" || p.Landing == "none" || p.Landing == "returned"
+}
 
 // Mode is how the controller executes the phases — the one execution call the
 // run-plan skill cannot derive from the phase DAG, and the same fork an

@@ -179,6 +179,10 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
+- **A run of one phase ends with that phase.** The orchestrator of a single phase was
+  resumed twice over the open criteria of the plan's other phases, and Run stayed
+  disabled on them meanwhile. It is now measured on its own phase, and no plan run
+  is resumed for a `[MANUAL]` criterion or a PR that waits to be merged.
 - **A landed phase keeps its ticks and report.** The `[LAND]` tick and dashboard
   edits of a merged plan could start from the phase document as it was before the
   phase landed, so the plan's record PR un-ticked the criteria and removed the
