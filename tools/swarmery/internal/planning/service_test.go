@@ -164,6 +164,43 @@ func TestStart_SingleFlight_409(t *testing.T) {
 	waitFor(t, func() bool { return !s.Snapshot(1).Active })
 }
 
+// The single flight is per project: planners of different projects run side by
+// side, and cancelling one leaves the other running.
+func TestStart_DifferentProjectsRunInParallel(t *testing.T) {
+	db := testDB(t)
+	if _, err := db.Exec(
+		`INSERT INTO projects(id, path, slug, first_seen) VALUES(2,'/repo/q','q','2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	r := &stubRunner{block: make(chan struct{})}
+	s := NewService(db, r)
+
+	first, err := s.Start(1, "first idea", "", "")
+	if err != nil {
+		t.Fatalf("Start project 1: %v", err)
+	}
+	second, err := s.Start(2, "second idea", "", "")
+	if err != nil {
+		t.Fatalf("Start project 2 while project 1 is planning: %v", err)
+	}
+	waitFor(t, func() bool { return r.count() == 2 })
+	if got := s.Snapshot(1); !got.Active || got.SessionUUID != first {
+		t.Errorf("project 1 snapshot = active %v uuid %q, want its own run %q", got.Active, got.SessionUUID, first)
+	}
+	if got := s.Snapshot(2); !got.Active || got.SessionUUID != second {
+		t.Errorf("project 2 snapshot = active %v uuid %q, want its own run %q", got.Active, got.SessionUUID, second)
+	}
+
+	s.Cancel(1)
+	waitFor(t, func() bool { return !s.Snapshot(1).Active })
+	if !s.Snapshot(2).Active {
+		t.Error("cancelling project 1's planner stopped project 2's")
+	}
+
+	close(r.block)
+	waitFor(t, func() bool { return !s.Snapshot(2).Active })
+}
+
 func TestStart_UnknownProject(t *testing.T) {
 	db := testDB(t)
 	s := newInlineService(t, db, &stubRunner{})

@@ -176,6 +176,9 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
+- **A planner per project.** Switching project tabs on the New plan page no longer
+  carries one project's error, idea or running state onto another, so planners can be
+  started in several projects at once. An unsent idea waits in its own project.
 - **A phase's local branch stays until its PR lands.** The worktree cleanup deleted
   it as soon as its commits were on `origin` or in the next phase's branch, and the
   autopilot could then not merge the PR ("no judged head commit").

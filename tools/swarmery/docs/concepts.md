@@ -138,12 +138,12 @@ That default is scoped by the surrounding design rather than by the flag: the th
 
 ## Planning Mode
 
-A headless planner interviews you one question at a time and writes a phased plan into the private workspace. It lives on the **New plan** tab of a project's Plans place (`/p/<slug>/plans?tab=new`).
+A headless planner interviews you one question at a time and writes a phased plan into the project’s specs/ folder. It lives on the **New plan** tab of a project's Plans place (`/p/<slug>/plans?tab=new`).
 
 1. **Describe the idea.** A headless planner session starts in this project's repo — it sees the code, `CLAUDE.md`, and the core-pack planning agents.
 2. **Answer structured questions.** One question at a time; pick an option or write your own, while the running plan rebuilds beside it after every answer. If a reply fails the structured-protocol parse, the page falls back to showing the raw prose with a free-text box that answers through the same endpoint, so the interview never dead-ends.
 3. **Refine or proceed.** "Refine" steers the plan and the questions that follow; "Continue with the plan" ends the interview and the planner writes the full plan.
-4. **The plan lands in the workspace.** A `plan/README.md` (objective, real file paths, phase sequencing table, risks, Definition of Done) plus `phase-N` docs with acceptance checkboxes are written to the private workspace — never into the repo — and appear on the **Plans** tab within seconds.
+4. **The plan lands in `specs/`.** The spec, a `README.md` (objective, real file paths, phase sequencing table, risks, Definition of Done) and `phase-N` docs with acceptance checkboxes are written to `specs/NNN-<slug>/` in the project's repository, and appear on the **Plans** tab within seconds. When the project root is not a git repository, set `plansRepo` in `.claude/project.json` to the repository inside it that keeps `specs/`; without it the planner refuses to start.
 
 ## Claude account
 
