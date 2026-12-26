@@ -217,3 +217,59 @@ func TestPhaseDocSource_LandingDiffAllowsOnlyTheOwnDocUnderSpecs(t *testing.T) {
 		t.Errorf("lend mode = %v, want nothing refused (the rule is unchanged)", got)
 	}
 }
+
+// Strip clears everything the landing check refuses, files under specs/
+// included: an edited one goes back to the base's text, an added one is
+// removed, and the phase's own document keeps the run's edit.
+func TestPhaseDocSource_StripRestoresForeignSpecFiles(t *testing.T) {
+	t.Setenv("GIT_AUTHOR_NAME", "t")
+	t.Setenv("GIT_AUTHOR_EMAIL", "t@example.invalid")
+	t.Setenv("GIT_COMMITTER_NAME", "t")
+	t.Setenv("GIT_COMMITTER_EMAIL", "t@example.invalid")
+	own := "specs/090-demo/phase-1-schema.md"
+	repo, branch := pdsLandingRepo(t, own, "specs/090-demo/README.md", "specs/091-other/README.md", "pkg/a.go")
+	lent, err := lentFilesInDiff(repo, "main", branch, []string{own})
+	if err != nil || len(lent) != 2 {
+		t.Fatalf("lent before the strip = %v, %v; want the two foreign files", lent, err)
+	}
+
+	stripped, err := stripLentFiles(repo, "main", "", branch, lent)
+	if err != nil || !stripped {
+		t.Fatalf("stripLentFiles = %v, %v; want true", stripped, err)
+	}
+	out, _, err := gitReview(repo, "diff", "--name-only", "main..."+branch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Fields(out), []string{"pkg/a.go", own}; !reflect.DeepEqual(got, want) {
+		t.Errorf("diff after the strip = %v, want only the phase's own work %v", got, want)
+	}
+}
+
+// A stacked run starts on its dependency's branch, so the dependency's own
+// document is in the diff against the base. Reverting it here would undo the
+// dependency's ticks once both land: strip leaves what the run started with.
+func TestPhaseDocSource_StripKeepsWhatTheRunStartedWith(t *testing.T) {
+	t.Setenv("GIT_AUTHOR_NAME", "t")
+	t.Setenv("GIT_AUTHOR_EMAIL", "t@example.invalid")
+	t.Setenv("GIT_COMMITTER_NAME", "t")
+	t.Setenv("GIT_COMMITTER_EMAIL", "t@example.invalid")
+	depDoc := "specs/090-demo/phase-1-schema.md"
+	repo, dep := pdsLandingRepo(t, depDoc)
+	gitRun(t, repo, "checkout", "-q", "-b", "swarm/phase-2", dep)
+	writeFileIn(t, repo, "specs/090-demo/README.md", "# edited by the run\n")
+	gitRun(t, repo, "commit", "-q", "-am", "work")
+	gitRun(t, repo, "checkout", "-q", "main")
+
+	stripped, err := stripLentFiles(repo, "main", dep, "swarm/phase-2", []string{depDoc, "specs/090-demo/README.md"})
+	if err != nil || !stripped {
+		t.Fatalf("stripLentFiles = %v, %v; want true", stripped, err)
+	}
+	out, _, err := gitReview(repo, "diff", "--name-only", "main...swarm/phase-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Fields(out), []string{depDoc}; !reflect.DeepEqual(got, want) {
+		t.Errorf("diff after the strip = %v, want the dependency's document kept: %v", got, want)
+	}
+}

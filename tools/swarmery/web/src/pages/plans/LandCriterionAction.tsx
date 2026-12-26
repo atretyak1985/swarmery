@@ -160,7 +160,7 @@ export function LandCriterionAction({
           </span>
         )}
       </div>
-      {err !== null && <LandFailure err={err} terms={terms} />}
+      {err !== null && <LandFailure err={err} terms={terms} fix={{ taskId: epic.taskId, phaseId: phase.id, retry: land }} />}
     </div>
   );
 }

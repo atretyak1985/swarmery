@@ -636,11 +636,12 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 			map[string]any{"branch": branch, "base": base.Name})
 		return
 	}
-	if lent, err := lentFilesInDiff(repoDir, base.Name, branch, h.branchDocOwnPaths(ctx, t, repoDir)); err != nil {
+	lentBase := lentDiffBase(repoDir, base.Name)
+	if lent, err := lentFilesInDiff(repoDir, lentBase, branch, h.branchDocOwnPaths(ctx, t, repoDir)); err != nil {
 		writeErr(w, err)
 		return
 	} else if len(lent) > 0 {
-		h.refuseLentFilesInDiff(w, t, base.Name, lent)
+		h.refuseLentFilesInDiff(w, t, lentBase, lent)
 		return
 	}
 
@@ -769,6 +770,18 @@ func (h *Handler) refuseGoneRunBranch(w http.ResponseWriter, r *http.Request, t 
 	return true
 }
 
+// lentDiffBase is what the lent-files check measures a run branch against:
+// origin's copy of base when this clone has one, else base itself. The change
+// request is opened against origin, and the primary checkout's local base may
+// lag it — a branch cut from the fresh origin/<base> would then be refused for
+// files that are already merged there.
+func lentDiffBase(repoDir, base string) string {
+	if remote := repoprovider.DefaultRemote + "/" + base; base != "" && gitRevExists(repoDir, "refs/remotes/"+remote) {
+		return remote
+	}
+	return base
+}
+
 // lentFilesInDiff lists the files branch carries on top of base whose path is
 // one of worktree.LentExcludeLines (phase 1, lent-docs-never-land) — a plan
 // document, report or guard log that was only ever LENT into a run worktree,
@@ -824,28 +837,39 @@ func (h *Handler) refuseLentFilesInDiff(w http.ResponseWriter, t landingTarget, 
 		map[string]any{"paths": lent})
 }
 
-// stripPhaseLentFiles — action "strip": removes whatever worktree.IsLentPath
-// matches on the run branch's tip (stripLentFiles), committing the removal
-// LOCALLY, then re-runs the SAME check push/pr uses so the response is honest
-// about whether the branch is clean now. Never pushes, opens a change request
-// or touches the remote — only [LAND] steps do that.
+// stripPhaseLentFiles — action "strip": puts every file the landing check
+// refuses back to the base's version on the run branch's tip (stripLentFiles),
+// committing LOCALLY, then re-runs the SAME check push/pr uses so the response
+// is honest about whether the branch is clean now. Never pushes, opens a change
+// request or touches the remote — only [LAND] steps do that.
 func (h *Handler) stripPhaseLentFiles(w http.ResponseWriter, t landingTarget, repoDir string) {
-	stripped, err := stripLentFiles(repoDir, t.RunBranch)
-	if err != nil {
-		writeLandingUnprocessable(w, codeStripFailed, "could not strip the lent files",
-			"the lent files were not removed from "+t.RunBranch+". Remove them by hand in a checkout of that branch:\n"+
-				"git rm --cached -r --ignore-unmatch .swarmery && git commit -m \"chore: drop lent swarmery files\"",
-			landDetail(err))
-		return
-	}
-	base := resolveLandingBase(context.Background(), landExec, repoDir, repoprovider.LoadConfig(t.ProjectPath), t.RunStartPoint)
-	lent, err := lentFilesInDiff(repoDir, base.Name, t.RunBranch, h.branchDocOwnPaths(context.Background(), t, repoDir))
+	ctx := context.Background()
+	base := lentDiffBase(repoDir, resolveLandingBase(ctx, landExec, repoDir, repoprovider.LoadConfig(t.ProjectPath), t.RunStartPoint).Name)
+	own := h.branchDocOwnPaths(ctx, t, repoDir)
+	lent, err := lentFilesInDiff(repoDir, base, t.RunBranch, own)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
+	stripped, err := stripLentFiles(repoDir, base, t.RunStartPoint, t.RunBranch, lent)
+	if err != nil {
+		quoted := make([]string, len(lent))
+		for i, p := range lent {
+			quoted[i] = shellQuote(p)
+		}
+		writeLandingUnprocessable(w, codeStripFailed, "could not strip the lent files",
+			"the lent files were not removed from "+t.RunBranch+". Remove them by hand in a checkout of that branch:\n"+
+				"git restore --source=\"$(git merge-base "+shellQuote(base)+" HEAD)\" --staged --worktree -- "+strings.Join(quoted, " ")+
+				" && git commit -m \"chore: drop lent swarmery files\"",
+			landDetail(err))
+		return
+	}
+	if lent, err = lentFilesInDiff(repoDir, base, t.RunBranch, own); err != nil {
+		writeErr(w, err)
+		return
+	}
 	if len(lent) > 0 {
-		h.refuseLentFilesInDiff(w, t, base.Name, lent)
+		h.refuseLentFilesInDiff(w, t, base, lent)
 		return
 	}
 	if _, err := h.DB.Exec(`UPDATE epic_phases SET landing_error = NULL WHERE id = ? AND landing_error LIKE ?`,
@@ -864,15 +888,21 @@ func (h *Handler) stripPhaseLentFiles(w http.ResponseWriter, t landingTarget, re
 	}, nil)
 }
 
-// stripLentFiles removes everything git tracks under .swarmery/ from branch's
-// tip, committing the removal with "chore: drop lent swarmery files" — through
-// a throwaway linked worktree (git worktree add/remove) so it works whether or
-// not branch happens to be checked out anywhere; landing's own review reads a
-// run branch that is NOT checked out (reviewRepo's own shape), and a phase's
-// run worktree may already be reclaimed by the time landing runs. Reports
-// whether anything was actually removed — a branch that never carried a lent
-// path commits nothing.
-func stripLentFiles(repoDir, branch string) (bool, error) {
+// stripLentFiles puts paths back to their version at the merge base of base and
+// branch — a file the base does not have is removed — and commits that with
+// "chore: drop lent swarmery files", through a throwaway linked worktree (git
+// worktree add/remove) so it works whether or not branch happens to be checked
+// out anywhere: a phase's run worktree may already be reclaimed by the time
+// landing runs. Reports whether anything was committed.
+//
+// startPoint ("" when unknown) guards a stacked run: a path that already
+// differed from the merge base when the run started came from the dependency
+// it is built on, and reverting it would undo the dependency's work once both
+// land. Such a path is left alone, and the caller's re-check refuses it still.
+func stripLentFiles(repoDir, base, startPoint, branch string, paths []string) (bool, error) {
+	if len(paths) == 0 {
+		return false, nil
+	}
 	tmp, err := os.MkdirTemp("", "swarmery-strip-*")
 	if err != nil {
 		return false, fmt.Errorf("create scratch dir: %w", err)
@@ -884,16 +914,41 @@ func stripLentFiles(repoDir, branch string) (bool, error) {
 	}
 	defer gitReview(repoDir, "worktree", "remove", "--force", wt)
 
-	if _, stderr, err := gitReview(wt, "rm", "--cached", "-r", "--ignore-unmatch", ".swarmery"); err != nil {
-		return false, fmt.Errorf("git rm --cached: %w: %s", err, gitReason(stderr, err))
+	out, stderr, err := gitReview(wt, "merge-base", base, "HEAD")
+	if err != nil {
+		return false, fmt.Errorf("git merge-base %s %s: %w: %s", base, branch, err, gitReason(stderr, err))
+	}
+	mergeBase := strings.TrimSpace(out)
+	restore := []string{"--literal-pathspecs", "restore", "--source=" + mergeBase, "--staged", "--worktree", "--"}
+	fixed := len(restore)
+	for _, p := range paths {
+		if startPoint != "" && blobAt(wt, startPoint, p) != blobAt(wt, mergeBase, p) {
+			continue
+		}
+		restore = append(restore, p)
+	}
+	if len(restore) == fixed {
+		return false, nil
+	}
+	if _, stderr, err := gitReview(wt, restore...); err != nil {
+		return false, fmt.Errorf("git restore: %w: %s", err, gitReason(stderr, err))
 	}
 	if _, _, err := gitReview(wt, "diff", "--cached", "--quiet"); err == nil {
-		return false, nil // nothing staged: this branch carried no lent path
+		return false, nil // nothing staged: the branch already matches the base
 	}
 	if _, stderr, err := gitReview(wt, "commit", "-m", "chore: drop lent swarmery files"); err != nil {
 		return false, fmt.Errorf("git commit: %w: %s", err, gitReason(stderr, err))
 	}
 	return true, nil
+}
+
+// blobAt is the object id of path at rev, "" when rev does not have it.
+func blobAt(dir, rev, path string) string {
+	out, _, err := gitReview(dir, "rev-parse", "--verify", "--quiet", rev+":"+path)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
 }
 
 // landFailureHints are the stage-specific sentences of a land 422.

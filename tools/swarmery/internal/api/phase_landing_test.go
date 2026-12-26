@@ -1495,3 +1495,37 @@ func TestLandPhaseStripRefusesRunningPhase(t *testing.T) {
 		t.Errorf("a running phase ran tools: %v", fake.Calls)
 	}
 }
+
+// The primary checkout's local base may lag origin's: a run branch cut from the
+// fresh origin/main then carries files that are already merged there, and a
+// diff against the stale local main reports them as the branch's own. The check
+// measures what the change request will show, so origin's ref wins.
+func TestLandPhaseStaleLocalBaseIsMeasuredAgainstOrigin(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	addLentFileToBranch(t, f.repo, landTestBranch, landTestLentFile)
+	gitFixture(t, f.repo, "update-ref", "refs/remotes/origin/main", "refs/heads/"+landTestBranch)
+	fake := phaseLandOK()
+	fake.Out["git symbolic-ref"] = "origin/main\n"
+	useFakePhaseLand(t, fake)
+
+	resp, body := f.land(t, `{"action":"push"}`)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200: the lent file is already in origin/main (body %v)", resp.StatusCode, body)
+	}
+}
+
+// Origin's ref being present does not switch the check off: a lent file only
+// the run branch carries is still refused.
+func TestLandPhaseLentFileMissingFromOriginIsRefused(t *testing.T) {
+	f := newPhaseLandingFixture(t, "done")
+	addLentFileToBranch(t, f.repo, landTestBranch, landTestLentFile)
+	gitFixture(t, f.repo, "update-ref", "refs/remotes/origin/main", "refs/heads/main")
+	fake := phaseLandOK()
+	fake.Out["git symbolic-ref"] = "origin/main\n"
+	useFakePhaseLand(t, fake)
+
+	resp, body := f.land(t, `{"action":"push"}`)
+	if resp.StatusCode != http.StatusConflict || body["code"] != codeLentFilesInDiff {
+		t.Fatalf("status/code = %d/%v, want 409 %s", resp.StatusCode, body["code"], codeLentFilesInDiff)
+	}
+}

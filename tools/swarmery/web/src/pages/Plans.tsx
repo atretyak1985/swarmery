@@ -57,6 +57,7 @@ import { PHASE_RUN_EFFORT_KEY, PHASE_RUN_MODEL_KEY, type PhaseRunEffort, type Ph
 import { PlanList } from './plans/PlanList';
 import { canonicalPlansTarget, FILTER_LABEL, planFilterOf, plansTitle, revisionNotFound, staleNotice, type DetailSel, type DetailTarget, type EpicFilter } from './plans/plansTarget';
 import { parsePlansRoute, planOpenDetail, plansHref, sameHref, type PlansRouteParams, type PlansTarget } from './plans/plansUrl';
+import { LandSignInContext } from './plans/LandFailure';
 import { useReverify } from './plans/useReverify';
 import { useAcceptVerify } from './plans/useAcceptVerify';
 
@@ -68,6 +69,8 @@ export function Plans(): JSX.Element {
   // The project's code host, fetched once per plan page (cached 60s by the
   // daemon): its `terms` label every landing control in the Review tab.
   const { vcs } = useProjectVcs(projectId);
+  // A refused land offers this host's sign-in in place (LandFailure).
+  const landSignIn = useMemo(() => (projectId === null || vcs === null ? null : { projectId, vcs }), [projectId, vcs]);
   // The loaded epics, stamped with the project they belong to. Plans is not
   // remounted when /p/:slug changes and projectId follows the slug at once, so
   // until the new project's fetch lands the rows are the PREVIOUS project's — and
@@ -592,7 +595,7 @@ export function Plans(): JSX.Element {
   const newPlanHref = `/p/${encodeURIComponent(slug)}/plans${tabParamHref(location.search, 'tab', 'new', 'plans')}`;
 
   return (
-    <>
+    <LandSignInContext.Provider value={landSignIn}>
       <PlaceLayout
         solo
         narrow={activeEpic === null || (listFirst && detail === null) ? 'list' : 'detail'}
@@ -793,6 +796,6 @@ export function Plans(): JSX.Element {
           onRetry={() => startPlanRun(planDirty.taskId, planDirty.agent, planDirty.mode)}
         />
       )}
-    </>
+    </LandSignInContext.Provider>
   );
 }

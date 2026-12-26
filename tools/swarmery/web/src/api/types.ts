@@ -5650,6 +5650,9 @@ export type VcsTerms = ProviderTerms;
  *  standard red-CI note naming the change request. */
 export type PhaseLandRequest =
   | { action: 'push' }
+  /** Put the files a `lent-files-in-diff` refusal names back to the base's
+   *  version, in a local commit on the run branch; nothing is pushed. */
+  | { action: 'strip' }
   | { action: 'pr'; draft?: boolean }
   | { action: 'return'; feedback: string }
   | { action: 'return'; reason: 'ci-failure'; feedback?: string };
@@ -5681,6 +5684,10 @@ export type PhaseLandErrorCode =
   | 'provider-unknown'
   | 'push-failed'
   | 'change-request-failed'
+  /** 409: the branch carries plan files that are not this phase's (`paths`). */
+  | 'lent-files-in-diff'
+  | 'strip-failed'
+  | 'phase-merged'
   /** POST …/orphan-branch/land only: the orphan gate's refusals
    *  (api.resolveOrphanBranch) — not a swarm/phase-<id> name, a live phase's
    *  branch, or a project with no known path. */
