@@ -42,7 +42,9 @@ and the Review endpoint). Its `state` follows this path:
   `deps-unmerged` now finds the work in the base branch and starts.
 - **returned**: you sent the phase back with feedback. The run restarts on its
   own branch. When that run ends, the state goes back to `pr_open` if a change
-  request is already open, and to `none` otherwise.
+  request is already open, and to `none` otherwise. Unless its run is on, a
+  returned phase's change request is still read: merged on the host after all,
+  it moves the phase to `merged`.
 
 A change request that is **closed without merging** leaves the phase at
 `pr_open` with a `closed` status chip. What happens next is up to you. The
