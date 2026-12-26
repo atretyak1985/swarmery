@@ -197,3 +197,5 @@ confidence: 0.75
 **Delegation cost.** None: no subagents.
 
 **What would have made this cheaper.** Naming `cmd/swarmery/stored_switch_test.go` and the pending-session coverage test in the phase's file list.
+
+**Return run (2026-12-26).** The phase came back marked "returned by the operator", but the doc has no `## Operator feedback` section, now or in its history, so there was no point to act on. No code changed. The full verification was re-run at tip `db5f956b`: `vet ./...` exit 0; `plancritic`, `planning` and `settings` ok; the 16 critique, return, pending and stage tests in `./internal/api` PASS; `./cmd/swarmery -skip TestMemoryConsolidateAppliesWithYes` ok. If the return carried a remark, it never reached this doc: write it under `## Operator feedback` and return the phase again.
