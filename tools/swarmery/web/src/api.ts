@@ -62,6 +62,7 @@ import type {
   Playbook,
   PermissionEscalation,
   PhaseDiagnosis,
+  CheckCheckout,
   ResolvePhaseWorktreeRequest,
   ResolvePhaseWorktreeResult,
   StaleWorktree,
@@ -2859,6 +2860,52 @@ export async function resolveStaleWorktree(
     throw err;
   }
   return (await res.json()) as ResolvePhaseWorktreeResult;
+}
+
+/** A refused check-checkout call: the 409's `code` and, for
+ *  `check-checkout-dirty`, the files that hold someone's work. */
+export class CheckCheckoutError extends Error {
+  readonly status: number;
+  readonly code: RunConflictCode | undefined;
+  readonly files: readonly string[];
+
+  constructor(status: number, body: { error?: string; code?: RunConflictCode; files?: string[] }, fallback: string) {
+    super(body.error ?? fallback);
+    this.name = 'CheckCheckoutError';
+    this.status = status;
+    this.code = body.code;
+    this.files = Array.isArray(body.files) ? body.files : [];
+  }
+}
+
+async function checkCheckoutCall(taskId: number, phaseId: number, method: 'GET' | 'POST'): Promise<CheckCheckout> {
+  if (MOCK) return mockApi.checkCheckout(taskId, phaseId, method === 'POST');
+  const res = await apiFetch(`/api/epics/${String(taskId)}/phases/${String(phaseId)}/check-checkout`, { method });
+  if (!res.ok) {
+    const b = (await res.json().catch(() => ({}))) as { error?: string; code?: RunConflictCode; files?: string[] };
+    throw new CheckCheckoutError(res.status, b, t`the check checkout call failed (${{ status: res.status }})`);
+  }
+  return (await res.json()) as CheckCheckout;
+}
+
+/**
+ * GET /api/epics/{taskId}/phases/{phaseId}/check-checkout — the phase's check
+ * checkout as it is (plan 102), without changing anything; `{exists: false}`
+ * when none was prepared. `fetched` is always false here.
+ */
+export function fetchCheckCheckout(taskId: number, phaseId: number): Promise<CheckCheckout> {
+  return checkCheckoutCall(taskId, phaseId, 'GET');
+}
+
+/**
+ * POST /api/epics/{taskId}/phases/{phaseId}/check-checkout — create or update
+ * the detached checkout a phase's `[MANUAL]` checks run in, after a fetch. It
+ * never runs a command and never ticks a criterion. Throws CheckCheckoutError:
+ * 409 `check-checkout-dirty` (`files`) / `check-checkout-moved` when the
+ * checkout holds work made in it.
+ */
+export function prepareCheckCheckout(taskId: number, phaseId: number): Promise<CheckCheckout> {
+  return checkCheckoutCall(taskId, phaseId, 'POST');
 }
 
 /**

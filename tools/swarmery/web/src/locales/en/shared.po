@@ -5007,6 +5007,10 @@ msgstr "The board's three lanes"
 msgid "the built-in default"
 msgstr "the built-in default"
 
+#: src/api.ts
+msgid "the check checkout call failed ({status})"
+msgstr "the check checkout call failed ({status})"
+
 #: src/components/VcsSignInDialog.tsx
 msgid "The code expired before it was entered. Get a new one."
 msgstr "The code expired before it was entered. Get a new one."
