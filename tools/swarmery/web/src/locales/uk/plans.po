@@ -2522,6 +2522,7 @@ msgstr "Злити {0}"
 msgid "Merge the phases this one builds on: the remaining files are theirs."
 msgstr "Злийте фази, на яких побудовано цю: решта файлів належить їм."
 
+#: src/pages/plans/LandCriterionAction.tsx
 #: src/pages/plans/landingModel.ts
 #: src/pages/plans/LandingStatus.tsx
 msgid "merged"
@@ -2539,6 +2540,7 @@ msgstr "Змерджено (перевірено автоматично)"
 msgid "merged {mergedAgo}"
 msgstr "злито {mergedAgo}"
 
+#: src/pages/plans/LandCriterionAction.tsx
 #: src/pages/plans/PhaseCard.tsx
 msgid "merged {mergedAt}"
 msgstr "злито {mergedAt}"
@@ -2554,6 +2556,10 @@ msgstr "Злито до того, як перевірка змогла підт�
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Merged, but verification came back FAIL"
 msgstr "Злито, але перевірка повернула FAIL"
+
+#: src/pages/plans/criteriaModel.ts
+msgid "merged, not ticked in the doc yet"
+msgstr "злито, у документі ще не позначено"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseForecastTab.tsx

@@ -1,6 +1,7 @@
 // The action under an open `[LAND]` criterion on a phase's Criteria tab: a way
 // to the Review tab, Push + open <change> when the run branch is landable, the
-// change request's link once one is open, or — for a phase the daemon never
+// change request's link once one is open or merged (a ticked row keeps the
+// merged one, so the criterion names what closed it), or — for a phase the daemon never
 // ran — why there is nothing to push. The rules are landingModel's
 // (`landCriterionAction`, the same `canLand` the Review tab uses — plan D1),
 // and the land call is the Review tab's own (`landPhase` with action "pr").
@@ -13,6 +14,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { landPhase } from '../../api';
 import { usePhaseState } from '../../api/phaseState';
 import type { Epic, EpicPhase, ProviderTerms } from '../../api/types';
+import { fmtDateTime } from '../../lib/format';
 import { safeHref } from '../../lib/safeHref';
 import { criterionClassOf } from './CriterionLint';
 import { hasReviewTab, landCriterionAction, NEUTRAL_TERMS } from './landingModel';
@@ -95,15 +97,18 @@ export function LandCriterionAction({
     setErr(null);
   }, [phase.id]);
 
-  if (done || criterionClassOf(text) !== 'LAND') return null;
+  if (criterionClassOf(text) !== 'LAND') return null;
 
   const vocab = terms ?? NEUTRAL_TERMS;
   const action = landCriterionAction(phase, vocab);
-  const reviewable = hasReviewTab(phase);
+  // A ticked row has nothing left to do; it only names what was merged.
+  if (done && action.kind !== 'merged') return null;
+  const reviewable = !done && hasReviewTab(phase);
   // review-only with no Review tab (a branch stamped, but no run trace) has nothing to offer.
   if (action.kind === 'review-only' && !reviewable) return null;
   const changeShort = vocab.changeShort;
   const runBranch = phase.runBranch;
+  const mergedAt = action.kind === 'merged' && action.landedAt !== null ? fmtDateTime(action.landedAt) : null;
 
   const land = (): void => {
     const forPhase = phase.id;
@@ -146,11 +151,12 @@ export function LandCriterionAction({
             </button>
           </LandOrClose>
         )}
-        {action.kind === 'pr-link' && (
+        {(action.kind === 'pr-link' || action.kind === 'merged') && (
           <a href={safeHref(action.href) ?? undefined} target="_blank" rel="noreferrer" className="text-brand hover:underline">
             {action.text}
           </a>
         )}
+        {action.kind === 'merged' && <span>{mergedAt !== null ? t`merged ${mergedAt}` : t`merged`}</span>}
         {action.kind === 'no-run-branch' && (
           <span>
             <Trans>
