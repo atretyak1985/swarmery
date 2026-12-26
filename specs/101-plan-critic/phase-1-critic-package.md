@@ -78,7 +78,7 @@ None.
 - [x] `go test ./internal/plancritic -run TestStale` passes: editing, adding or deleting a plan file after the start sets `Stale`
 - [x] `go test ./internal/plancritic -run TestSecondStartRefused` passes: a start while one is running inserts no row
 - [x] `go -C tools/swarmery vet ./...` exits 0
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
