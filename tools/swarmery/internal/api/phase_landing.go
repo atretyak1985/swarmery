@@ -754,6 +754,14 @@ func (h *Handler) refuseGoneRunBranch(w http.ResponseWriter, r *http.Request, t 
 		writeErr(w, err)
 		return true
 	}
+	if !settled && t.Landing.State == landingPROpen {
+		writeConflictFields(w, codeRunBranchGone,
+			"the run branch "+t.RunBranch+" no longer exists, so there is nothing to push. "+
+				"If the work was merged through another change request, close the phase as landed through that one; "+
+				"otherwise run the phase again for a new branch",
+			map[string]any{"branch": t.RunBranch})
+		return true
+	}
 	if !settled {
 		writeConflictFields(w, codeRunBranchGone,
 			"the run branch "+t.RunBranch+" no longer exists, so there is nothing to push. "+

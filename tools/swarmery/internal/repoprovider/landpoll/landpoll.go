@@ -769,6 +769,8 @@ func statusChanged(stored sql.NullString, st repoprovider.ChangeStatus) bool {
 	}
 	prev.CheckedAt, st.CheckedAt = time.Time{}, time.Time{}
 	prev.MergedAt, st.MergedAt = time.Time{}, time.Time{}
+	// Never stored (json:"-"), so never a change.
+	st.URL, st.Base = "", ""
 	return prev != st
 }
 

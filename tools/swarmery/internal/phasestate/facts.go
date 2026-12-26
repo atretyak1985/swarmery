@@ -109,6 +109,9 @@ type Facts struct {
 	BranchNoChanges bool
 	// RemoteBranch: origin/<run branch> still exists; close deletes it too.
 	RemoteBranch bool
+	// BranchGone: the run branch exists neither locally nor on origin, so there
+	// is nothing left to push.
+	BranchGone bool
 }
 
 // Decision is an open decision holding the phase.
@@ -260,6 +263,28 @@ func (f Facts) landingIs(states ...string) bool {
 	return false
 }
 
+// closedUnmerged: the phase's change request was closed without merging.
+func (f Facts) closedUnmerged() bool {
+	return f.landingIs(landingPROpen) && f.PRStatus != nil && f.PRStatus.State == repoprovider.StateClosed
+}
+
+// LandedAsRefusal says why the phase cannot be recorded as landed through a
+// change request the operator names, "" when it can: a finished run with no
+// executable criterion open, whose own change request is not still in play.
+func (f Facts) LandedAsRefusal() string {
+	switch {
+	case f.landingIs(landingMerged):
+		return "the phase is already merged"
+	case f.RunState != "done" && f.RunState != "blocked":
+		return "its run has not finished"
+	case f.CriteriaTotal == 0 || f.autoOpen() > 0:
+		return "a criterion the run closes is still open"
+	case f.landingIs(landingPROpen) && !f.closedUnmerged():
+		return "its own change request is still open — merge or close that one first"
+	}
+	return ""
+}
+
 // closable: the run branch's work is already on the default branch and close
 // can finish.
 func (f Facts) closable() bool {
@@ -268,12 +293,13 @@ func (f Facts) closable() bool {
 
 // CloseShaped reports whether close could finish once git says the work landed —
 // landpoll's settle qualification (settleWhere): a run branch, a finished run
-// (done, or blocked by its own checks), no change request recorded, nothing
-// landed past a push, and no executable criterion open. A caller that cannot
+// (done, or blocked by its own checks), no executable criterion open, and either
+// no change request recorded with nothing landed past a push, or one that was
+// closed without merging (landpoll.SettleClosed). A caller that cannot
 // afford git for every phase (the needs-you queue) asks git only when this holds.
 func (f Facts) CloseShaped() bool {
 	return f.RunBranch != "" && f.CriteriaTotal > 0 && f.autoOpen() == 0 &&
-		f.landingIs(landingNone, landingPushed) && f.PRURL == "" && f.PRNumber == 0 &&
+		(f.closedUnmerged() || (f.landingIs(landingNone, landingPushed) && f.PRURL == "" && f.PRNumber == 0)) &&
 		(f.RunState == "done" || f.RunState == "blocked")
 }
 

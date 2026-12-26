@@ -15,7 +15,9 @@
 //   already-landed  Close phase (confirmed: it deletes the branch)
 //   not-pushed      Push and open a PR — one land {action:"pr"} (SC-11)
 //   pr-open         Merge ↗; CI pending a wait on the PR; CI failure "Return to
-//                   the agent" (confirmed); closed Push and open a PR again
+//                   the agent" (confirmed); closed Push and open a PR again,
+//                   with "Merged as another PR" beside it — or that form
+//                   alone once the run branch is gone (landed-as)
 //   manual-open     ManualChecklist — the [MANUAL] criteria, ticked here
 //   skipped         Reopen the phase
 //   done            nothing
@@ -46,6 +48,7 @@ import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
 import { CreateFollowUpPanel } from './CreateFollowUpPanel';
 import { DepsList } from './DepsList';
+import { LandedAsPanel } from './LandedAsPanel';
 import { LandFailure, findMissSentence, unblockText } from './LandFailure';
 import { ManualChecklist } from './ManualChecklist';
 import { MergeCheck } from './MergeCheck';
@@ -76,7 +79,7 @@ function errMessage(e: unknown, terms: ProviderTerms | null): string {
 }
 
 /** What a compact row unfolds under itself; null when its action fits the pill. */
-export type AnswerPanelKind = 'decision' | 'access' | 'manual' | 'reopen' | 'followup';
+export type AnswerPanelKind = 'decision' | 'access' | 'manual' | 'reopen' | 'followup' | 'landedAs';
 
 export function answerPanelKind(state: PhaseState): AnswerPanelKind | null {
   const { blocker, next } = state;
@@ -86,6 +89,7 @@ export function answerPanelKind(state: PhaseState): AnswerPanelKind | null {
   if (next.id === 'answer-decision' && (next.options?.length ?? 0) > 0) return 'decision';
   if (next.id === 'manual-tick') return 'manual';
   if (next.id === 'create-follow-up') return 'followup';
+  if (next.id === 'landed-as') return 'landedAs';
   return null;
 }
 
@@ -246,6 +250,7 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [confirm, setConfirm] = useState<ConfirmableActionId | null>(null);
+  const [namingOther, setNamingOther] = useState(false);
   const t2 = terms ?? NEUTRAL_TERMS;
   const { blocker, next } = state;
   const label = (id: string): string => (compact ? compactActionLabel(id, t2) : actionLabel(id, t2));
@@ -393,6 +398,10 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
       if (compact) return toggle(label('create-follow-up'));
       return <AnswerPanel kind="followup" {...props} />;
     }
+    if (next.id === 'landed-as' && next.enabled) {
+      if (compact) return toggle(label('landed-as'));
+      return <AnswerPanel kind="landedAs" {...props} />;
+    }
     if (next.id === 'merge-pr') {
       const href = safeHref(next.href);
       // Beside the merge control (never in the ledger's pill): read the change
@@ -539,9 +548,18 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
   })();
 
   if (primary === null) return null;
+  // A change request closed because its work went in through another one: beside
+  // opening a new one, the operator may name the one that was merged.
+  const closedPr = !compact && blocker.code === 'pr-open' && next?.id === 'push-pr' && paramStr(blocker.params, 'state') === 'closed';
   return (
     <>
       {primary}
+      {closedPr && (
+        <button type="button" aria-expanded={namingOther} onClick={() => setNamingOther((v) => !v)} className={BTN_QUIET}>
+          {actionLabel('landed-as', t2)}
+        </button>
+      )}
+      {closedPr && namingOther && <LandedAsPanel taskId={taskId} phaseId={phase.id} terms={terms} onChanged={onChanged} />}
       {err !== null &&
         (compact ? (
           <span role="alert" className="block max-w-[140px] truncate font-mono text-[10px] text-red" title={errMessage(err, terms)}>
@@ -597,6 +615,12 @@ function AnswerPanel({ kind, ...props }: PhaseNextActionProps & { kind: AnswerPa
       return (
         <div data-primary="action" className="w-full">
           <CreateFollowUpPanel taskId={taskId} phaseId={phase.id} path={phase.docRelPath} version={phase.docUpdatedAt} onChanged={onChanged} />
+        </div>
+      );
+    case 'landedAs':
+      return (
+        <div data-primary="action" className="w-full">
+          <LandedAsPanel taskId={taskId} phaseId={phase.id} terms={terms} onChanged={onChanged} />
         </div>
       );
     case 'decision': {

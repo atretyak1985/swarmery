@@ -1234,6 +1234,10 @@ msgstr "перевіряє верифікатор"
 msgid "checking test-first…"
 msgstr "перевіряється «спершу тести»…"
 
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "checking…"
+msgstr "перевіряємо…"
+
 #: src/pages/plans/MergeCheck.tsx
 msgid "Checking…"
 msgstr "Перевіряю…"
@@ -1290,6 +1294,10 @@ msgstr "закрити"
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Close · allow nothing"
 msgstr "Закрити · дозволяти нічого"
+
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "Close as landed"
+msgstr "Закрити як злиту"
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Close phase"
@@ -2583,6 +2591,11 @@ msgstr "злито {mergedAgo}"
 msgid "merged {mergedAt}"
 msgstr "злито {mergedAt}"
 
+#. placeholder {0}: terms.changeShort
+#: src/pages/plans/phaseStateCopy.ts
+msgid "Merged as another {0}"
+msgstr "Злито через інший {0}"
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "merged before verdict"
 msgstr "злито до вердикту"
@@ -2994,6 +3007,10 @@ msgstr "зараз"
 #: src/pages/plans/PhaseStateBlock.tsx
 msgid "Now"
 msgstr "Зараз"
+
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "Number or link of the merged {changeShort}"
+msgstr "Номер або посилання на злитий {changeShort}"
 
 #: src/pages/Routines.tsx
 msgid "off"
@@ -4788,6 +4805,14 @@ msgstr "тести написано · перевірка після запус�
 msgid "text"
 msgstr "текст"
 
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "That {changeShort} is not merged — name the one that carried the work."
+msgstr "Цей {changeShort} не злито — вкажіть той, через який потрапила робота."
+
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "That {changeShort} was merged into {base}, not into the branch this phase lands on."
+msgstr "Цей {changeShort} злито в {base}, а не в гілку, куди має потрапити ця фаза."
+
 #. placeholder {0}: terms.change
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The {0} was closed without merging"
@@ -4855,6 +4880,10 @@ msgstr "У теці є зміни, тож «Оновити» буде відхи
 #: src/pages/plans/CheckCheckoutCard.tsx
 msgid "The code for the manual checks, in a directory of its own"
 msgstr "Код для ручних перевірок в окремій теці"
+
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "The code host did not answer for that {changeShort} — check the number and try again."
+msgstr "Сервер репозиторію не відповів щодо цього {changeShort} — перевірте номер і спробуйте ще раз."
 
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "the Completion Report carries no “Where reality diverged” paragraph"
@@ -5126,6 +5155,10 @@ msgstr "Гілки запуску {branch} більше немає, тож пу�
 msgid "The run branch has unlanded changes"
 msgstr "Гілка запуску має невзяті зміни"
 
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "The run branch still holds changes {base} does not have. Closing deletes the local branch:"
+msgstr "Гілка запуску ще має зміни, яких немає в {base}. Закриття видалить локальну гілку:"
+
 #: src/pages/plans/GuardBadge.tsx
 msgid "the run changed protected paths: {changedList}"
 msgstr "запуск змінив захищені шляхи: {changedList}"
@@ -5234,6 +5267,10 @@ msgstr "майстер чекає на перегляд, але його зні�
 #: src/pages/plans/PhaseLedger.tsx
 msgid "the work is confirmed; the phase doc's Completion Report is empty"
 msgstr "робота підтверджена; розділ Completion Report у документі фази порожній"
+
+#: src/pages/plans/LandedAsPanel.tsx
+msgid "The work is merged — close and delete the branch"
+msgstr "Роботу злито — закрити й видалити гілку"
 
 #: src/pages/plans/OrphanBranches.tsx
 msgid "These branches hold commits under a phase id no plan row has any more. Land the work you want; delete the rest."

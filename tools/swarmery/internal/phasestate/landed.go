@@ -47,8 +47,15 @@ type LandedResult struct {
 
 // Landed is AlreadyLanded with its reason; see there for the rule.
 func Landed(git worktree.Git, repo, branch, defaultRef string) (LandedResult, error) {
-	isLanded, noChanges, err := landedDetail(git, repo, branch, defaultRef)
-	return LandedResult{Landed: isLanded, NoChanges: noChanges}, err
+	differs, noChanges, err := landedDetail(git, repo, branch, defaultRef)
+	return LandedResult{Landed: err == nil && len(differs) == 0, NoChanges: noChanges}, err
+}
+
+// UnlandedFiles lists the files branch changed whose content on defaultRef is
+// not the branch's — what keeps Landed false; none when it landed.
+func UnlandedFiles(git worktree.Git, repo, branch, defaultRef string) ([]string, error) {
+	differs, _, err := landedDetail(git, repo, branch, defaultRef)
+	return differs, err
 }
 
 // RunBranchRef names the ref a run branch can be read through: the local
@@ -68,42 +75,42 @@ func RunBranchRef(git worktree.Git, repo, branch string) string {
 	return branch
 }
 
-func landedDetail(git worktree.Git, repo, branch, defaultRef string) (isLanded, noChanges bool, err error) {
+func landedDetail(git worktree.Git, repo, branch, defaultRef string) (differs []string, noChanges bool, err error) {
 	if git == nil {
-		return false, false, errors.New("phasestate: no git seam")
+		return nil, false, errors.New("phasestate: no git seam")
 	}
 	if repo == "" || branch == "" || defaultRef == "" {
-		return false, false, errors.New("phasestate: repo, branch and default ref are required")
+		return nil, false, errors.New("phasestate: repo, branch and default ref are required")
 	}
 	// A ref is never an option: refuse a leading dash rather than let it reach argv.
 	if strings.HasPrefix(branch, "-") || strings.HasPrefix(defaultRef, "-") {
-		return false, false, fmt.Errorf("phasestate: refusing ref %q / %q", branch, defaultRef)
+		return nil, false, fmt.Errorf("phasestate: refusing ref %q / %q", branch, defaultRef)
 	}
 	out, err := git.Run(repo, "merge-base", branch, defaultRef)
 	if err != nil {
-		return false, false, fmt.Errorf("phasestate: merge-base %s %s: %w", branch, defaultRef, err)
+		return nil, false, fmt.Errorf("phasestate: merge-base %s %s: %w", branch, defaultRef, err)
 	}
 	base := strings.TrimSpace(out)
 	if base == "" {
-		return false, false, fmt.Errorf("phasestate: %s and %s share no merge base", branch, defaultRef)
+		return nil, false, fmt.Errorf("phasestate: %s and %s share no merge base", branch, defaultRef)
 	}
 	// -z: names verbatim, NUL-separated — the default output C-quotes unusual
 	// names, and a quoted name would match nothing in step 2 and read as landed.
 	out, err = git.Run(repo, "diff", "--name-only", "-z", "--no-renames", base, branch, "--")
 	if err != nil {
-		return false, false, fmt.Errorf("phasestate: files changed on %s: %w", branch, err)
+		return nil, false, fmt.Errorf("phasestate: files changed on %s: %w", branch, err)
 	}
 	files := nulFields(out)
 	if len(files) == 0 {
-		return true, true, nil
+		return nil, true, nil
 	}
 	// --literal-pathspecs: a name like `a[1].txt` is that file, not a glob.
 	args := append([]string{"--literal-pathspecs", "diff", "--name-only", "-z", "--no-renames", branch, defaultRef, "--"}, files...)
 	out, err = git.Run(repo, args...)
 	if err != nil {
-		return false, false, fmt.Errorf("phasestate: compare %s with %s: %w", branch, defaultRef, err)
+		return nil, false, fmt.Errorf("phasestate: compare %s with %s: %w", branch, defaultRef, err)
 	}
-	return strings.TrimSpace(out) == "", false, nil
+	return nulFields(out), false, nil
 }
 
 // nulFields splits `-z` output into its names. Not trimmed: a name may begin or

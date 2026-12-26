@@ -34,13 +34,23 @@ package api
 //	                            settle (it changed under the request)
 //	503                         no phase-run service or git seam attached
 //
+// With a body naming a change request it closes the phase as landed through that
+// one instead — phase_landed_as.go.
+//
+// A change request of the phase that was closed without merging does not stand
+// in the way: the same content check decides, and settle drops the closed one
+// (landpoll.SettleClosed).
+//
 // DeleteRunBranch force-deletes; AlreadyLanded is its only guard, which is why
 // every refusal above that can be decided before the delete is.
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
+	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phasediag"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/phaserun"
@@ -124,6 +134,7 @@ func (h *Handler) phaseFacts(phaseID int64) (phasestate.Facts, landedCheck, erro
 	// expand those too — the ones LoadFacts expanded are not read again.
 	f = phasestate.WithGit(f, d, lc.landed)
 	f.BranchNoChanges, f.RemoteBranch = lc.landed && lc.noChanges, lc.landed && lc.remote
+	f.BranchGone = runBranchGone(phaseID, f.RunBranch)
 	// An open churn decision's OwnCommitsTouch needs the repository too — the
 	// same seam and ref checkLanded already resolved for the landed check.
 	f = phasestate.ApplyChurnGit(f, phasediagGit, lc.repo, lc.ref)
@@ -132,6 +143,16 @@ func (h *Handler) phaseFacts(phaseID int64) (phasestate.Facts, landedCheck, erro
 		return phasestate.Facts{}, landedCheck{}, err
 	}
 	return f, lc, nil
+}
+
+// runBranchGone reports whether the phase's run branch exists nowhere; false
+// whenever that cannot be told.
+func runBranchGone(phaseID int64, branch string) bool {
+	if phaserunSvc == nil || branch == "" {
+		return false
+	}
+	gone, err := phaserunSvc.RunBranchGone(phaseID)
+	return err == nil && gone
 }
 
 // checkLanded compares the phase's run branch with the default branch in the
@@ -232,6 +253,11 @@ func (h *Handler) closePhase(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	var req closeRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		writeClientErr(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
 	if phaserunSvc.InFlight(phaseID) {
 		writeConflict(w, codeAlreadyRunning, "a run is active for this phase — wait for it to finish")
 		return
@@ -243,6 +269,10 @@ func (h *Handler) closePhase(w http.ResponseWriter, r *http.Request) {
 		return
 	case err != nil:
 		writeErr(w, err)
+		return
+	}
+	if strings.TrimSpace(req.ChangeRequest) != "" {
+		h.closeAsChange(w, r, f, lc, req)
 		return
 	}
 	if !lc.landed {
@@ -282,7 +312,11 @@ func (h *Handler) closePhase(w http.ResponseWriter, r *http.Request) {
 	}
 	// The settle outlives the request, as a landing refresh's does: the branch is
 	// already gone, so its merged stamp must not be lost to a closed tab.
-	settled, err := h.newLandPoller().SettleOne(context.WithoutCancel(r.Context()), phaseID)
+	settle := h.newLandPoller().SettleOne
+	if f.LandingState == landingPROpen {
+		settle = h.newLandPoller().SettleClosed // closed unmerged: the only pr_open a close reaches
+	}
+	settled, err := settle(context.WithoutCancel(r.Context()), phaseID)
 	publishPlanUpdated(f.TaskID)
 	if err != nil {
 		writeErr(w, err)

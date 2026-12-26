@@ -345,6 +345,10 @@ func TestStatusNormalization(t *testing.T) {
 			t.Fatalf("%s: %v", c.fixture, err)
 		}
 		c.want.CheckedAt = now
+		if got.URL == "" || got.Base != "main" {
+			t.Errorf("%s: URL = %q Base = %q, want the page and the target branch", c.fixture, got.URL, got.Base)
+		}
+		got.URL, got.Base = "", ""
 		if got != c.want {
 			t.Errorf("%s: Status = %+v, want %+v", c.fixture, got, c.want)
 		}

@@ -47,7 +47,19 @@ and the Review endpoint). Its `state` follows this path:
   it moves the phase to `merged`.
 
 A change request that is **closed without merging** leaves the phase at
-`pr_open` with a `closed` status chip. What happens next is up to you. The
+`pr_open` with a `closed` status chip. What happens next is up to you:
+
+- **The work is still wanted**: push and open a new change request.
+- **The default branch already has the branch's content**: **Close phase**
+  deletes the run branch and settles the phase; the closed change request is
+  dropped from it.
+- **The work went in through another change request**: **Merged as another PR**
+  takes its number or link (`POST …/close {"changeRequest":"817"}`). The daemon
+  checks on the host that it is merged into this phase's base, then records it
+  as the phase's own. Once the run branch is gone this is the phase's next step.
+
+The daemon never does any of this by itself: a closed change request with a
+deleted branch may just as well be work you gave up. The
 daemon never deletes a branch, never ticks an acceptance criterion on merge,
 and never changes `phasegate` (a phase's done/blocked verdict is independent
 of landing).
@@ -279,6 +291,18 @@ A refused restart on **return** answers with the same codes as **Run**
 `doc-resources-invalid`,
 429 `low_quota`, 409 `account-breaker`). The body also carries `landing`, and
 the remedies are the Run button's. The note stays in the doc either way.
+
+### `POST …/close {"changeRequest": "817"}`
+
+| Status | `code` | When | Remedy |
+|---|---|---|---|
+| 400 | — | not a number, or a link into another repository | Name a change request of the phase's repository. |
+| 409 | `already-running` | a run is active for the phase | Wait for it to finish. |
+| 409 | `not-closable` | a criterion the run closes is open, the run did not finish, the phase is merged, or its own change request is still open | Settle that first; `error` says which. |
+| 409 | `change-not-read` | the host did not answer for that number | Check the number and the project's sign-in. |
+| 409 | `change-not-merged` | it is open, or was closed unmerged | Merge it, or name the one that was merged. |
+| 409 | `change-other-base` | it was merged into another branch | Name the one that reached this phase's base. |
+| 409 | `branch-not-landed` | the run branch still holds content the default branch lacks (`paths`) | Check the files; `"dropBranch": true` confirms and lets the cleanup delete the local branch. |
 
 ### `POST …/landing/refresh`
 
