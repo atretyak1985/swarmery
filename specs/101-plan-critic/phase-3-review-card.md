@@ -68,12 +68,12 @@ Phase 2 (the routes).
 ## Acceptance Criteria
 
 - [x] First commit holds only test files, and `npm test -- StageCritique` in `tools/swarmery/web` fails on it
-- [ ] `npm test -- StageCritique` passes for the 6 states: running, done, failed, cancelled, none, stale
-- [ ] `npm test -- StageCritique` passes: a point with `returnable: false` renders no checkbox and names its file
-- [ ] `npm test -- StageReview` passes: points alone enable the return, the request body holds the chosen numbers, and Approve is enabled in all 6 states
-- [ ] `npm test -- StageReview` passes: stages `spec` and `phases` make 0 critique requests, and a 404 from an older daemon shows no card
-- [ ] `npm --prefix tools/swarmery/web run build` exits 0 and `npm test -- literals` passes with both languages filled
-- [ ] Screenshots of the mock page at 1440 and 390 px in both languages are committed under `specs/101-plan-critic/shots/`, with no horizontal scroll at 390 px
+- [x] `npm test -- StageCritique` passes for the 6 states: running, done, failed, cancelled, none, stale
+- [x] `npm test -- StageCritique` passes: a point with `returnable: false` renders no checkbox and names its file
+- [x] `npm test -- StageReview` passes: points alone enable the return, the request body holds the chosen numbers, and Approve is enabled in all 6 states
+- [x] `npm test -- StageReview` passes: stages `spec` and `phases` make 0 critique requests, and a 404 from an older daemon shows no card
+- [x] `npm --prefix tools/swarmery/web run build` exits 0 and `npm test -- literals` passes with both languages filled
+- [x] Screenshots of the mock page at 1440 and 390 px in both languages are committed under `specs/101-plan-critic/shots/`, with no horizontal scroll at 390 px
 - [ ] [LAND] phase PR merged into main
 
 ## Risks
@@ -123,3 +123,35 @@ confidence: 0.7
 ```
 
 ## Completion Report
+
+**Shipped.** The `plan` review stop shows "What is weakest" / "Що тут найслабше" between `PlanFilesView` and the remark card, with all six states. Chosen points go back with Return as `{remark, critiquePoints}`. Approve is never gated.
+
+- `web/src/pages/planning/StageCritique.tsx` (new). Shows the six states. Each point has a checkbox (labelled "Send point N back"), the what, and the confidence as a word. Evidence, cost and change open on a click; the first point starts open. Plan-file evidence opens the file view; code evidence is monospace text. A `returnable:false` point has no checkbox and reads "Fix this in <file> by hand", with the file as a link. The points are a `fieldset` with a `legend`, and the state line is `aria-live="polite"`. It reloads on `session_updated`/`task_updated` and every 10 s while the critic runs. A failed load shows one muted line. A 404/503 shows no card. A new run clears the chosen points.
+- `StageReview.tsx`. Mounts the card on stage `plan` only. Return is enabled by a remark or a point, and its label counts: "Return with 2 points". The empty hint becomes "returning needs a remark or a point" while the card is shown.
+- `api.ts` / `api/types.ts`. `PlanCritique`, `PlanCritiquePoint`, `PlanningStageReturnBody`, `fetchPlanningCritique` (`undefined` on 404/503), `runPlanningCritique`, and `returnPlanningStage(…, critiquePoints)`.
+- `mock/data.ts`. docs-site (project 4) is seeded at a `plan` stop with files, docs and a 3-point critique (one point not returnable). The mock `fetchPlanningFiles`/`fetchPlanningDoc` now read the mock.
+- `locales/{en,uk}/plans.po` and `shared.po` are filled in both languages.
+
+**Commits.** `858c9058` (tests only + doc; the new tests failed there: missing module, and 9 StageReview failures), `8df378b2` (code), `be655409` (screenshots).
+
+**Verification.**
+- `npm --prefix tools/swarmery/web run build` → `✓ built`, exit 0.
+- `npm --prefix tools/swarmery/web test -- --maxWorkers=2` → `Test Files 286 passed (286)`, `Tests 2834 passed (2834)`.
+- `npm test -- literals i18n` → 17 passed.
+- biome lint on the changed files: clean.
+- Screenshots: `specs/101-plan-critic/shots/critique-{en,uk}-{1440,390}.png`. At 390 px both languages measured `scrollWidth 390 = clientWidth 390`, the same for `<main>`.
+
+**IDs.** SC-3 (card on plan only, 0 requests on spec/phases, 404 shows no card), SC-4 (points open, evidence opens files), SC-5 (points alone return, numbers in the body, returnable:false by hand), SC-6 (running/failed/cancelled/none; Approve enabled in all six states), SC-7 (stale line, Run again, points stay selectable).
+
+**Deviations.**
+- `locales/{en,uk}/shared.po` also changed: the two api.ts error strings extract into the `shared` catalog, not `plans`.
+- `api.ts` mock branches for `fetchPlanningFiles`/`fetchPlanningDoc` now go through `mockApi`, so the mock stop has files to show.
+- A taken point shows "sent back before".
+- Screenshots: at 1440 px they are viewport shots; at 390 px they are element shots of the card, because the card sits below the first screen.
+
+### Where reality diverged
+The mock had no staged review stop at all, so `mock/data.ts` needed a seeded plan-stage wizard plus mock files/doc calls. System Chrome cannot start inside the sandbox (its ProcessSingleton socket `bind()` is denied), so the screenshots were taken through the Playwright MCP browser against a `VITE_MOCK=1` dev server.
+
+**Blocked calls.** The `phase-guard` hook refused `git add` of this doc and a python edit of it, so the ticks after the first commit went through Edit. The daemon commits this doc when the run ends. Sandboxed Chrome launch failed (see above).
+**Delegation cost.** None: no subagents.
+**What would have made this cheaper.** A mock wizard already parked at each review stop would have saved the mock seeding and the screenshot detour.
