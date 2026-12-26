@@ -169,7 +169,7 @@ import { FLEET_WIDE_KINDS, useLaterItems } from './canwait/useLaterItems';
 import { NEUTRAL_TERMS } from './plans/landingModel';
 import { isSameOriginPath } from './plans/PhaseCard';
 import type { PhaseTab } from './plans/PhasePanel';
-import { conflictSentence } from './plans/LandFailure';
+import { unblockText } from './plans/LandFailure';
 import {
   actionBranchNote,
   actionExplanation,
@@ -1168,7 +1168,7 @@ const LAND_STEPS: ReadonlySet<string> = new Set(['push-pr', 'open-pr', 'close-ph
  *  so the two can never disagree about what the answer says. */
 function landPrWork(taskId: number, phaseId: number, terms: ProviderTerms): Promise<unknown> {
   return landPhase(taskId, phaseId, { action: 'pr' }).catch((e: unknown) => {
-    throw e instanceof LandError ? new Error(conflictSentence(e, terms) ?? e.message) : e;
+    throw e instanceof LandError ? new Error(unblockText(e, terms)) : e;
   });
 }
 

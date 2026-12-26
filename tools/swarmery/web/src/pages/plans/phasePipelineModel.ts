@@ -141,6 +141,23 @@ function reviewStep(state: PhaseState): RawStep {
   return { status: 'blocked', meta };
 }
 
+/** `landing.error` is "<code>: <the tool's words>"; the strip has room for what
+ *  is wrong, and the action below the strip says what to do about it. */
+function landingErrorNote(error: string): string {
+  switch (error.split(':', 1)[0]) {
+    case 'lent-files-in-diff':
+      return t`extra plan files in the branch`;
+    case 'not-authenticated':
+      return t`sign in to the code host`;
+    case 'merge-conflict':
+      return t`conflicts with the base branch`;
+    case 'merge-blocked':
+      return t`the host's rules hold the merge`;
+    default:
+      return error;
+  }
+}
+
 function landStep(phase: EpicPhase, state: PhaseState): RawStep {
   // `?? null` / `?.`: a fixture predating the landing lifecycle (migration
   // 0103), like a phase doc fixture elsewhere in this file, carries none.
@@ -150,7 +167,7 @@ function landStep(phase: EpicPhase, state: PhaseState): RawStep {
   if (landing?.state === 'merged') return { status: 'done', meta: prMeta };
   const error = landing?.error ?? null;
   if (state.blocker.code === 'branch-conflict' || error !== null) {
-    return { status: 'blocked', meta: error ?? '' };
+    return { status: 'blocked', meta: error === null ? '' : landingErrorNote(error) };
   }
   if (landing?.state === 'pr_open') return { status: 'active', meta: prMeta };
   return { status: 'waiting', meta: t`nothing sent yet` };

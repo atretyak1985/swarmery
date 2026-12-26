@@ -29,7 +29,7 @@ import { AllowPathsField } from './AllowPathsField';
 import { useLingui } from '@lingui/react/macro';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { landPhase, refreshPhaseLanding } from '../../api';
+import { LandError, landPhase, refreshPhaseLanding } from '../../api';
 import { answerPhaseDecision } from '../../api/guard';
 import { depsOf, usePhaseState } from '../../api/phaseState';
 import type {
@@ -46,7 +46,7 @@ import { safeHref } from '../../lib/safeHref';
 import { useSessionHref } from '../../lib/sessionHref';
 import { CreateFollowUpPanel } from './CreateFollowUpPanel';
 import { DepsList } from './DepsList';
-import { LandFailure, findMissSentence } from './LandFailure';
+import { LandFailure, findMissSentence, unblockText } from './LandFailure';
 import { ManualChecklist } from './ManualChecklist';
 import { MergeCheck } from './MergeCheck';
 import { type ConfirmableActionId, landRequestOf, PhaseActionModal } from './PhaseActionModal';
@@ -70,7 +70,8 @@ export const PILL = `${LINE} text-ink`;
 const LINE_ANSWER = `${LINE} text-amber`;
 const WAIT_NOTE = 'font-mono text-[11px] text-ink-dim';
 
-function errMessage(e: unknown): string {
+function errMessage(e: unknown, terms: ProviderTerms | null): string {
+  if (e instanceof LandError) return unblockText(e, terms);
   return e instanceof Error ? e.message : String(e);
 }
 
@@ -204,7 +205,7 @@ export function FindPrButton({
           </p>
         ) : (
           <div className="w-full">
-            <LandFailure err={err} terms={terms} />
+            <LandFailure err={err} terms={terms} fix={{ taskId, phaseId, retry: find }} />
           </div>
         ))}
     </>
@@ -543,12 +544,12 @@ export function PhaseNextAction(props: PhaseNextActionProps): JSX.Element | null
       {primary}
       {err !== null &&
         (compact ? (
-          <span role="alert" className="block max-w-[140px] truncate font-mono text-[10px] text-red" title={errMessage(err)}>
-            {errMessage(err)}
+          <span role="alert" className="block max-w-[140px] truncate font-mono text-[10px] text-red" title={errMessage(err, terms)}>
+            {errMessage(err, terms)}
           </span>
         ) : (
           <div className="w-full">
-            <LandFailure err={err} terms={terms} />
+            <LandFailure err={err} terms={terms} fix={{ taskId, phaseId: phase.id, retry: () => land('push-pr') }} />
           </div>
         ))}
       {confirm !== null && (

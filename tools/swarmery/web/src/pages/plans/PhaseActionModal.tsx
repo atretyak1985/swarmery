@@ -18,13 +18,13 @@
 // click) — the fresh state is the point, not just the error text.
 
 import { useState } from 'react';
-import { landPhase, LandError } from '../../api';
-import { closePhase, PhaseCloseError } from '../../api/phaseState';
+import { landPhase } from '../../api';
+import { closePhase } from '../../api/phaseState';
 import type { PhaseLandRequest, PhaseStateActionId, ProviderTerms } from '../../api/types';
 import { ConfirmDialog } from '../../components/ui';
 import { NEUTRAL_TERMS } from './landingModel';
 import { actionBranchNote, actionExplanation, actionLabel } from './phaseStateCopy';
-import { conflictSentence } from './LandFailure';
+import { LandFailure } from './LandFailure';
 
 export type ConfirmableActionId = 'run' | 'retry' | 'push-pr' | 'return-ci' | 'open-pr' | 'close-phase';
 
@@ -64,7 +64,7 @@ export interface PhaseActionModalProps {
 
 export function PhaseActionModal({ actionId, taskId, phaseId, terms, onRun, onClose, onChanged }: PhaseActionModalProps): JSX.Element {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const t2 = terms ?? NEUTRAL_TERMS;
 
   const confirm = (): void => {
@@ -83,16 +83,9 @@ export function PhaseActionModal({ actionId, taskId, phaseId, terms, onRun, onCl
         onClose();
       })
       .catch((e: unknown) => {
-        // A land refusal gets the same friendly sentence `LandFailure` gives it
-        // elsewhere (LandFailure.tsx); a close refusal has no such mapper yet —
-        // the server's own `error` text is the only wording there is.
-        const msg =
-          e instanceof LandError
-            ? conflictSentence(e, t2) ?? e.message
-            : e instanceof PhaseCloseError || e instanceof Error
-              ? e.message
-              : String(e);
-        setError(msg);
+        // A land refusal is shown as its way out (LandFailure); a close refusal
+        // has no such mapper yet, so the server's own text is the wording.
+        setError(e);
         onChanged();
       })
       .finally(() => setBusy(false));
@@ -114,9 +107,7 @@ export function PhaseActionModal({ actionId, taskId, phaseId, terms, onRun, onCl
         <p>{actionExplanation(actionId, t2)}</p>
         {branchNote !== null && <p className="text-ink-dim">{branchNote}</p>}
         {error !== null && (
-          <p role="alert" className="rounded-md border border-red/40 bg-red/10 px-2.5 py-1.5 font-mono text-[11px] text-red">
-            {error}
-          </p>
+          <LandFailure err={error} terms={t2} fix={{ taskId, phaseId, retry: confirm }} />
         )}
       </div>
     </ConfirmDialog>

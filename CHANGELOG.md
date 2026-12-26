@@ -20,6 +20,9 @@ Two things ship from this repository on separate clocks:
 
 ### Added
 
+- **How to unblock a phase that did not land.** A refused push or PR now shows the
+  steps that clear it, with one button when the dashboard can do it itself (remove
+  the extra files, sign in and try again); the raw error is folded under Details.
 - **A switch for the notch widget.** Settings → This machine turns the macOS notch
   companion off and on; off holds after a restart and after `make install`.
 - **A count of opened pages.** The daemon counts how often each dashboard page is

@@ -1244,6 +1244,8 @@ export class LandError extends Error {
   /** 409 `run-branch-gone`: the phase was settled as merged (the body carried
    *  its new `landing`). */
   readonly settled: boolean;
+  /** 409 `lent-files-in-diff`: the files the branch should not carry. */
+  readonly paths: readonly string[];
 
   constructor(
     status: number,
@@ -1255,6 +1257,7 @@ export class LandError extends Error {
       branch?: string;
       base?: string;
       landing?: unknown;
+      paths?: string[];
     },
     fallback: string,
   ) {
@@ -1267,6 +1270,7 @@ export class LandError extends Error {
     this.branch = body.branch;
     this.base = body.base;
     this.settled = body.landing !== undefined && body.landing !== null;
+    this.paths = body.paths ?? [];
   }
 }
 

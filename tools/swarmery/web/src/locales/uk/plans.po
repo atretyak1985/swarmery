@@ -698,6 +698,10 @@ msgstr "Додайте хоча б один крок."
 msgid "add step"
 msgstr "додати крок"
 
+#: src/pages/plans/LandFailure.tsx
+msgid "Add the repository's address as origin, then push — put the address in place of <url>."
+msgstr "Додайте адресу репозиторію як origin і запуште: підставте адресу замість <url>."
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "advisory, never a gate"
 msgstr "лише порада, не гейт"
@@ -1175,6 +1179,10 @@ msgstr "Перевірити спершу"
 msgid "Check now"
 msgstr "Перевірити зараз"
 
+#: src/pages/plans/LandFailure.tsx
+msgid "Check out the run branch."
+msgstr "Перейдіть на гілку запуску."
+
 #: src/pages/plans/CheckTestFirstButton.tsx
 msgid "Check test-first"
 msgstr "Перевірити «спершу тести»"
@@ -1306,6 +1314,10 @@ msgstr "упевненість"
 msgid "Confidence"
 msgstr "Впевненість"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "conflicts with the base branch"
+msgstr "конфлікт із базовою гілкою"
+
 #: src/pages/planning/RevisionReview.tsx
 msgid "content changed on disk since staging — apply refused, nothing was written"
 msgstr "вміст на диску змінився після підготовки — застосування відхилено, нічого не записано"
@@ -1335,6 +1347,7 @@ msgstr "Продовжує на існуючій гілці запуску."
 msgid "contract broken: {flagList}"
 msgstr "контракт порушено: {flagList}"
 
+#: src/pages/plans/LandFailure.tsx
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Copied"
 msgstr "Скопійовано"
@@ -1343,9 +1356,14 @@ msgstr "Скопійовано"
 msgid "copies the markdown into the project so its prompts become editable"
 msgstr "копіює markdown у проєкт, щоб його промпти можна було редагувати"
 
+#: src/pages/plans/LandFailure.tsx
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Copy"
 msgstr "Копіювати"
+
+#: src/pages/plans/LandFailure.tsx
+msgid "copy failed"
+msgstr "копіювання не вдалося"
 
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Copy: {command}"
@@ -1551,6 +1569,10 @@ msgstr "опишіть власний варіант…"
 #: src/pages/plans/DecisionTable.tsx
 msgid "details"
 msgstr "подробиці"
+
+#: src/pages/plans/LandFailure.tsx
+msgid "Details"
+msgstr "Деталі"
 
 #: src/pages/plans/PhaseForecastTab.tsx
 msgid "Deviation"
@@ -1805,6 +1827,10 @@ msgstr "очікувалось"
 msgid "expensive to change"
 msgstr "дорого змінити"
 
+#: src/pages/plans/phasePipelineModel.ts
+msgid "extra plan files in the branch"
+msgstr "зайві файли плану в гілці"
+
 #: src/pages/PlanningMode.tsx
 #: src/pages/plans/PhaseRunPickers.tsx
 msgid "fable 5.2 — most capable, ~2.5× cost"
@@ -1959,6 +1985,10 @@ msgstr "З діагностики фази"
 msgid "full →"
 msgstr "докладно →"
 
+#: src/pages/plans/LandFailure.tsx
+msgid "Get write access to the repository, or sign in with an account that has it."
+msgstr "Отримайте право на запис у репозиторій або увійдіть з акаунта, який його має."
+
 #: src/pages/plans/PlanHeader.tsx
 msgid "git ignores this plan's dir: it stays on this computer"
 msgstr "git ігнорує теку цього плану: він лишається на цьому комп'ютері"
@@ -2086,6 +2116,10 @@ msgstr "наскільки глибоко думає інтерв’ю план�
 msgid "How should this phase run?"
 msgstr "Як запустити цю фазу?"
 
+#: src/pages/plans/LandFailure.tsx
+msgid "How to unblock"
+msgstr "Як розблокувати"
+
 #: src/pages/plans/DecisionTable.tsx
 msgid "id"
 msgstr "id"
@@ -2141,6 +2175,10 @@ msgstr "самостійно"
 #: src/pages/plans/graderInputs.ts
 msgid "inputs not recorded"
 msgstr "входи не записано"
+
+#: src/pages/plans/LandFailure.tsx
+msgid "Install the tool named in the details, then restart the daemon if it was git."
+msgstr "Встановіть інструмент, названий у деталях; якщо це git — перезапустіть демон."
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "interactive review"
@@ -2431,6 +2469,10 @@ msgstr "Злити {0}"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Merge the {0}"
 msgstr "Злити {0}"
+
+#: src/pages/plans/LandFailure.tsx
+msgid "Merge the phases this one builds on: the remaining files are theirs."
+msgstr "Злийте фази, на яких побудовано цю: решта файлів належить їм."
 
 #: src/pages/plans/landingModel.ts
 #: src/pages/plans/LandingStatus.tsx
@@ -2973,6 +3015,10 @@ msgstr "відкрити сесію →"
 msgid "open the {0} ↗"
 msgstr "відкрити {0} ↗"
 
+#: src/pages/plans/LandFailure.tsx
+msgid "Open the {change} again."
+msgstr "Відкрийте {change} ще раз."
+
 #: src/pages/plans/PhaseNextAction.tsx
 msgid "open the last run →"
 msgstr "відкрити останній запуск →"
@@ -2980,6 +3026,10 @@ msgstr "відкрити останній запуск →"
 #: src/pages/plans/PhaseNextAction.tsx
 msgid "open the live run →"
 msgstr "відкрити запуск наживо →"
+
+#: src/pages/plans/LandFailure.tsx
+msgid "Open the phase in Plans and open the {change} from there."
+msgstr "Відкрийте фазу в Планах і звідти відкрийте {change}."
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "open the plan's PR"
@@ -3433,6 +3483,10 @@ msgstr "PR"
 msgid "PR open"
 msgstr "PR відкрито"
 
+#: src/pages/plans/LandFailure.tsx
+msgid "Press the button that removes the extra files."
+msgstr "Натисніть кнопку, що прибирає зайві файли."
+
 #: src/pages/plans/files/PlanFilePane.tsx
 msgid "Preview"
 msgstr "Перегляд"
@@ -3674,6 +3728,14 @@ msgstr "зауваження для планувальника"
 #: src/pages/Routines.tsx
 msgid "remove step"
 msgstr "прибрати крок"
+
+#: src/pages/plans/LandFailure.tsx
+msgid "Remove the extra files and open a {changeShort}"
+msgstr "Прибрати зайві файли й відкрити {changeShort}"
+
+#: src/pages/plans/LandFailure.tsx
+msgid "removing…"
+msgstr "прибираю…"
 
 #: src/pages/plans/PhaseNextAction.tsx
 msgid "reopen"
@@ -3994,6 +4056,22 @@ msgstr "Запуск зупинено: блок"
 msgid "run the test-first check on this phase's run branch now — no executor runs"
 msgstr "запустити перевірку «спершу тести» на гілці запуску цієї фази зараз — виконавець не запускається"
 
+#: src/pages/plans/LandFailure.tsx
+msgid "Run this command in a terminal and sign in."
+msgstr "Виконайте цю команду в терміналі й увійдіть."
+
+#: src/pages/plans/LandFailure.tsx
+msgid "Run this command in a terminal: it pushes the branch, or says what stops it."
+msgstr "Виконайте цю команду в терміналі: вона запушить гілку або скаже, що заважає."
+
+#: src/pages/plans/LandFailure.tsx
+msgid "Run this command there: it brings in the commits the host already has."
+msgstr "Виконайте там цю команду: вона підтягне коміти, які вже є на хості."
+
+#: src/pages/plans/LandFailure.tsx
+msgid "Run this command there."
+msgstr "Виконайте там цю команду."
+
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "Run this phase"
 msgstr "Запустити фазу"
@@ -4149,6 +4227,10 @@ msgstr "сесія"
 msgid "Sessions of this plan"
 msgstr "Сесії цього плану"
 
+#: src/pages/plans/LandFailure.tsx
+msgid "Set vcs.provider in .claude/project.json to the service that hosts this repository."
+msgstr "Вкажіть у vcs.provider у .claude/project.json сервіс, на якому розміщено цей репозиторій."
+
 #: src/pages/plans/SkipPhaseButton.tsx
 msgid "settle this phase without doing it — the plan goes on; reopen undoes it"
 msgstr "закрити цю фазу, не виконуючи її — план іде далі; відновлення це скасовує"
@@ -4197,6 +4279,18 @@ msgstr "показати промпт · {0}"
 #: src/pages/plans/ForecastStory.tsx
 msgid "show the score breakdown"
 msgstr "показати розбивку оцінки"
+
+#: src/pages/plans/LandFailure.tsx
+msgid "Sign in and try again"
+msgstr "Увійти й повторити"
+
+#: src/pages/plans/phasePipelineModel.ts
+msgid "sign in to the code host"
+msgstr "увійдіть на хостинг коду"
+
+#: src/pages/plans/LandFailure.tsx
+msgid "Sign in to the code host."
+msgstr "Увійдіть на хостинг коду."
 
 #: src/pages/plans/StalledBadge.tsx
 msgid "silent"
@@ -4597,9 +4691,17 @@ msgstr "Агент працює."
 msgid "The agent lacks access"
 msgstr "Агенту бракує доступу"
 
+#: src/pages/plans/LandFailure.tsx
+msgid "The branch carries plan files that are not this phase's. Remove them from the branch — the project keeps its own copies."
+msgstr "У гілці є файли плану, які не належать цій фазі. Приберіть їх із гілки — у проєкті власні копії залишаться."
+
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The branch goes to the remote unchanged, and its change request opens with it."
 msgstr "Гілка потрапляє на віддалений репозиторій без змін, і разом із нею відкривається її пул-реквест."
+
+#: src/pages/plans/LandFailure.tsx
+msgid "The branch is pushed. Run this command to open the {change} by hand."
+msgstr "Гілку запушено. Виконайте цю команду, щоб відкрити {change} вручну."
 
 #: src/pages/plans/phaseStateCopy.ts
 msgid "The branch stays as it is; only its change request opens."
@@ -4664,6 +4766,10 @@ msgstr "мета, легенда, покриття специфікації і �
 #: src/pages/plans/PhaseDetailPanel.tsx
 msgid "the guard stop waits on your answer"
 msgstr "зупинка guard чекає на вашу відповідь"
+
+#: src/pages/plans/phasePipelineModel.ts
+msgid "the host's rules hold the merge"
+msgstr "злиття стримують правила хосту"
 
 #: src/pages/plans/PhaseCard.tsx
 msgid "The last run failed."
@@ -4998,6 +5104,10 @@ msgstr "У цієї фази ще немає гілки запуску — сп�
 #: src/pages/plans/PhaseRunsTab.tsx
 msgid "this phase has not run yet"
 msgstr "ця фаза ще не запускалася"
+
+#: src/pages/plans/LandFailure.tsx
+msgid "This phase is already merged — put the follow-up work in a new phase."
+msgstr "Цю фазу вже злито — подальшу роботу винесіть у нову фазу."
 
 #: src/pages/plans/LandCriterionAction.tsx
 msgid "This phase was not run by the daemon — there is no branch to land. Tick the criterion by hand after the merge."

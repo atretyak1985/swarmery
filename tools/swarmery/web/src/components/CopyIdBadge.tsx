@@ -32,7 +32,7 @@ import { useEffect, useRef, useState } from 'react';
 // visual change, just a dead button. execCommand('copy') is deprecated but
 // still works everywhere the Clipboard API doesn't, so it's the fallback,
 // not the primary path.
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(text);

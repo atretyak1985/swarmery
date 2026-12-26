@@ -157,6 +157,15 @@ describe('phasePipeline', () => {
     expect(step?.meta).toBe('#42');
   });
 
+  it('a refused land reads as a short note, never the daemon\'s code and paths', () => {
+    const phase = basePhase({
+      landing: { state: 'none', prUrl: null, prNumber: null, prProvider: null, prStatus: null, landedAt: null, error: 'lent-files-in-diff: specs/101-demo/README.md' },
+    });
+    const step = phasePipeline(phase, baseState()).find((s) => s.key === 'land');
+    expect(step?.status).toBe('blocked');
+    expect(step?.meta).toBe('extra plan files in the branch');
+  });
+
   it('manual-open: a plain baseline — the hold is on a [MANUAL] criterion, not a stage', () => {
     const state = baseState({ blocker: { code: 'manual-open', params: { manualOpen: 2 } } });
     const statuses = statusesOf(basePhase(), state);

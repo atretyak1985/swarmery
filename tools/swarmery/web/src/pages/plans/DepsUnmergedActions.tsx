@@ -103,7 +103,13 @@ export function DepsUnmergedActions({
                 </button>
               )}
             </div>
-            {result?.kind === 'failed' && <LandFailure err={result.err} terms={terms} />}
+            {result?.kind === 'failed' && (
+              <LandFailure
+                err={result.err}
+                terms={terms}
+                fix={{ taskId, phaseId: phase.id, retry: () => open(branch, phase.id) }}
+              />
+            )}
           </li>
         );
       })}
