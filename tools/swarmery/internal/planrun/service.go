@@ -282,6 +282,9 @@ type planInfo struct {
 	// before the worktree is acquired; every Wt call must use it.
 	RepoRoot string
 	Phases   []Phase
+	// OnlyPhaseID is the one phase this run was started for (StartOptions); 0 is
+	// the whole plan. settle measures the run on it.
+	OnlyPhaseID int64
 }
 
 // runRoot resolves the repository a plan run executes in.
@@ -376,6 +379,7 @@ func (s *Service) StartWith(taskID int64, agent, mode string, opts StartOptions)
 			return "", ErrComplete
 		}
 		mode = string(ModeOrchestrate)
+		info.OnlyPhaseID = only.ID
 	}
 	if info.Archived || info.Status == "paused" {
 		return "", ErrNotActive
@@ -721,20 +725,47 @@ const cancelledDetail = "cancelled"
 // qualifier the contract adds is free-form to runcore.ClassifyEnd's matcher.
 const blockedSentinel = "PLAN BLOCKED at phase <n>"
 
-// planCriteria aggregates the plan's acceptance criteria across every phase doc
-// AS THEY STAND ON DISK RIGHT NOW.
+// settlePhases returns the phases a run is measured on, as the index has them
+// now: every phase of the plan, or the one phase the run was started for.
+func (s *Service) settlePhases(info planInfo) []Phase {
+	phases, err := s.loadPhases(info.TaskID)
+	if err != nil || len(phases) == 0 {
+		log.Printf("warning: planrun: plan=%d phases unreadable while settling, using the admission read: %v", info.TaskID, err)
+		phases = info.Phases
+	}
+	if info.OnlyPhaseID == 0 {
+		return phases
+	}
+	for _, set := range [][]Phase{phases, info.Phases} {
+		for _, p := range set {
+			if p.ID == info.OnlyPhaseID {
+				return []Phase{p}
+			}
+		}
+	}
+	return nil
+}
+
+// planCriteria aggregates the acceptance criteria of the given phases from their
+// docs AS THEY STAND ON DISK RIGHT NOW. ok=false when NO phase doc could be read
+// at all: that is the "no evidence" case, and the loop refuses to conclude from
+// it. A plan where only some docs are readable still decides, on the ones that
+// are, because a plan run's job is spread across the set and a single unreadable
+// doc must not strand the other nine.
 //
-// It re-reads the docs rather than trusting info.Phases, whose Done/Total were
-// read at admission — which is to say, before the run did anything. ok=false when
-// NO phase doc could be read at all: that is the "no evidence" case, and the loop
-// refuses to conclude from it. A plan where only some docs are readable still
-// decides, on the ones that are, because a plan run's job is spread across the
-// set and a single unreadable doc must not strand the other nine.
+// Open [MANUAL] criteria are the operator's and are never counted. Open [LAND]
+// ones count only for an orchestrating run (orchestrated) whose phase has no
+// change request yet: opening it is that run's step, merging it is not.
+//
+// The doc on disk of a merged plan is the default branch's copy, which learns a
+// phase's ticks only when its PR merges; the index reads them from the run
+// branch (wsingest.branchDocs). So a phase the index shows finished is finished,
+// whatever the copy on disk still says.
 //
 // Unticked labels are prefixed with their phase so the continuation message says
 // WHERE the work is — a bare criterion text is ambiguous across ten phase docs
 // that often word their gates identically ("typecheck passes").
-func planCriteria(phases []Phase) (done, total int, unticked []string, ok bool) {
+func planCriteria(phases []Phase, orchestrated bool) (done, total int, unticked []string, ok bool) {
 	for _, p := range phases {
 		body, err := os.ReadFile(p.DocPath)
 		if err != nil {
@@ -742,9 +773,18 @@ func planCriteria(phases []Phase) (done, total int, unticked []string, ok bool) 
 			continue
 		}
 		ok = true
-		d, t := wsingest.CountCheckboxes(string(body))
-		done, total = done+d, total+t
-		for _, label := range wsingest.UntickedCheckboxes(string(body)) {
+		c := wsingest.CountCriteria(string(body))
+		labels := wsingest.UntickedExecutable(string(body))
+		if len(labels) > 0 && p.executorDone() {
+			c = wsingest.CriteriaCounts{Done: p.Done, Total: p.Total, LandOpen: p.LandOpen, ManualOpen: p.ManualOpen}
+			labels = nil
+		}
+		done, total = done+c.Done, total+c.Executable()
+		if orchestrated && c.LandOpen > 0 && p.owesLanding() {
+			total += c.LandOpen
+			labels = append(labels, "[LAND] open the phase's change request")
+		}
+		for _, label := range labels {
 			unticked = append(unticked, fmt.Sprintf("phase %d — %s", p.Seq, label))
 		}
 	}
@@ -770,7 +810,7 @@ func (s *Service) settle(ctx context.Context, info planInfo, spec RunSpec, budge
 		stop := runcore.LastStopReason(s.DB, spec.SessionUUID)
 		refusalCat := runcore.RefusalCategory(s.DB, spec.SessionUUID)
 
-		done, total, unticked, ok := planCriteria(info.Phases)
+		done, total, unticked, ok := planCriteria(s.settlePhases(info), spec.Orchestrate)
 		if !ok {
 			if reason, blocked := runcore.BlockedOrRefused(text, stop, refusalCat); blocked {
 				s.event(info.TaskID, spec.SessionUUID, runcore.EventBlocked, 0, reason)
@@ -1063,7 +1103,8 @@ func (s *Service) loadPlan(taskID int64) (planInfo, error) {
 // loadPhases reads the plan's phases in execution order.
 func (s *Service) loadPhases(taskID int64) ([]Phase, error) {
 	rows, err := s.DB.Query(`
-		SELECT id, seq, name, doc_path, depends_on, checkboxes_done, checkboxes_total, repo
+		SELECT id, seq, name, doc_path, depends_on, checkboxes_done, checkboxes_total, repo,
+		       criteria_land_open, criteria_manual_open, landing_state
 		  FROM epic_phases
 		 WHERE workspace_task_id = ?
 		 ORDER BY seq, id`, taskID)
@@ -1078,7 +1119,8 @@ func (s *Service) loadPhases(taskID int64) ([]Phase, error) {
 			depsJSON string
 			repo     sql.NullString
 		)
-		if err := rows.Scan(&p.ID, &p.Seq, &p.Name, &p.DocPath, &depsJSON, &p.Done, &p.Total, &repo); err != nil {
+		if err := rows.Scan(&p.ID, &p.Seq, &p.Name, &p.DocPath, &depsJSON, &p.Done, &p.Total, &repo,
+			&p.LandOpen, &p.ManualOpen, &p.Landing); err != nil {
 			return nil, err
 		}
 		p.Repo = repo.String

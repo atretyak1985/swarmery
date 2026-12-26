@@ -74,7 +74,7 @@ Phase 2 (the routes).
 - [x] `npm test -- StageReview` passes: stages `spec` and `phases` make 0 critique requests, and a 404 from an older daemon shows no card
 - [x] `npm --prefix tools/swarmery/web run build` exits 0 and `npm test -- literals` passes with both languages filled
 - [x] Screenshots of the mock page at 1440 and 390 px in both languages are committed under `specs/101-plan-critic/shots/`, with no horizontal scroll at 390 px
-- [ ] [LAND] phase PR merged into main
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
