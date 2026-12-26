@@ -508,6 +508,18 @@ changes, in two cases:
 | `check-checkout-dirty` | Commit or remove the files the card lists, then press **Update** again |
 | `check-checkout-moved` | Somebody committed in the directory. Keep that commit somewhere else (put it on a branch), return the directory to the prepared commit with `git -C <path> checkout --detach refs/swarmery/check/phase-<id>`, then press **Update** |
 
+**Your own default branch, when it lags.** The project page says when the project's
+local default branch is behind its remote — `Local main is 3 commits behind
+origin/main` — counted against the last fetch (`GET /api/projects/{id}/checkout` never
+fetches). **Update main** appears only when a fast-forward is safe: `main` is checked
+out, has no local commits, no tracked file is modified, no local file is one the
+incoming commits change, and no merge or rebase is in progress. The click fetches,
+checks again, and runs `git merge --ff-only` in the project's own root — never a merge
+commit, rebase, stash, reset or branch switch, and never in the other repositories of
+a multi-repo project. When sessions are working in that checkout, it asks first. In
+any other state the note says what to do and lists the files in the way, and nothing
+changes. Nothing on the dashboard updates the branch without your click.
+
 ## Plan states and landing
 
 A plan in `specs/` is in one of three states, read from your code host's refs as the
@@ -856,6 +868,8 @@ one of exactly three ways:
 | `GET /api/epics/{taskId}/phases/{phaseId}/diagnosis` | Derived run outcome and blockers |
 | `POST /api/epics/{taskId}/phases/{phaseId}/check-checkout` | Create or update the phase's check checkout (operator only); `409` `check-checkout-dirty` (with `files`) or `check-checkout-moved` changes nothing |
 | `GET /api/epics/{taskId}/phases/{phaseId}/check-checkout` | The check checkout as it is, without fetching; `{"exists":false}` when there is none |
+| `GET /api/projects/{id}/checkout` | How far the project's local default branch lags the last known remote ref, the files in the way and `canFastForward`/`reason`; never fetches |
+| `POST /api/projects/{id}/checkout/fast-forward` | Fetch, check again, then `git merge --ff-only` (operator only); `409` with `reason` (`dirty`, `blocked-by-untracked`, `live-sessions` without `confirmLiveSessions`, …) changes nothing |
 | `POST /api/projects/{id}/planning` | Start Planning Mode |
 | `POST /api/projects/{id}/planning/stage/approve` · `…/stage/return` | Approve the stage under review, or return it with a remark and/or chosen critique points (`critiquePoints: [n]`) |
 | `GET`/`POST` `/api/projects/{id}/planning/critique` | Read the wizard's newest critique (with `stale`); start the critic again ("Run again") |
