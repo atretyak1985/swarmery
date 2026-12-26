@@ -73,8 +73,8 @@ Phase 4: the main part is finished first. No code dependency.
 - [x] `go test ./internal/api -run TestProjectCheckout` passes: 200 for both routes, 409 with `reason`, 409 `live-sessions` without the flag, and 403 for a link-signed call
 - [x] `npm --prefix tools/swarmery/web test -- src/components/CheckoutBehind.test.tsx` passes: hidden at 0 behind, the button when it is safe, the file list when it is not
 - [x] `go -C tools/swarmery vet ./...`, `npm --prefix tools/swarmery/web run build` and `npm --prefix tools/swarmery/web test` exit 0
-- [ ] [MANUAL] on a clean project checkout that is behind, one click brings it to `origin/main`
-- [ ] [LAND] phase PR merged into main
+- [x] [MANUAL] on a clean project checkout that is behind, one click brings it to `origin/main`
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
