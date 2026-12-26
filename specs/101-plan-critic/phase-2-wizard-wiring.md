@@ -134,6 +134,38 @@ source: daemon
 written_at: "2026-12-26T15:21:21Z"
 ```
 
+```yaml
+kind: review
+round: 2
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: planning.Service.StageClosed
+    evidence: tools/swarmery/internal/planning/gates.go:293
+  - id: planning.StageApproval.SessionUUID
+    evidence: tools/swarmery/internal/planning/gates.go:140
+  - id: plancritic.Service.Cancel
+    evidence: tools/swarmery/internal/plancritic/service.go:110
+  - id: plancritic.Service.Start
+    evidence: tools/swarmery/internal/plancritic/service.go:80
+  - id: plancritic.Service.spawn
+    evidence: tools/swarmery/internal/plancritic/service.go:273
+  - id: planning.stageFiles
+    evidence: tools/swarmery/internal/planning/prompt.go:388
+drift: []
+checked_callers:
+  - tools/swarmery/internal/planning/gates.go:251
+  - tools/swarmery/internal/planning/gates.go:181
+  - tools/swarmery/internal/api/planning.go:270
+  - tools/swarmery/internal/api/planning.go:539
+  - tools/swarmery/internal/api/planning.go:596
+source: daemon
+written_at: "2026-12-26T15:41:54Z"
+```
+
 ## Forecast
 
 ```yaml
