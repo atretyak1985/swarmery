@@ -1,5 +1,5 @@
 # Phase 1 — The daemon prepares a check checkout
-Status: Pending
+Status: In progress
 **Covers:** SC-1, SC-2, SC-3
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** — · **Estimate:** M
 **Verify:** normal
@@ -70,14 +70,14 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `go -C tools/swarmery test ./internal/phaserun -run TestCheckCheckout` fails on it
-- [ ] `go test ./internal/phaserun -run TestCheckCheckout/ref` passes for 6 cases: unmerged run branch, merged by `landing_state`, squash-merged but not recorded, no run branch, local branch ahead of the remote, diverged branches
-- [ ] `go test ./internal/phaserun -run TestCheckCheckout/operator_untouched` passes: HEAD, branch name and `git status --porcelain` of a dirty project checkout are identical before and after
-- [ ] `go test ./internal/phaserun -run TestCheckCheckout/offline` passes: an unreachable remote yields `fetched: false` and the last known commit
-- [ ] `go test ./internal/phaserun -run TestCheckCheckout/update` passes: a clean checkout moves to the new tip; an edited file, an untracked file and a commit made there each refuse and leave HEAD and the files unchanged
-- [ ] `go test ./internal/phaserun -run TestCheckCheckout/janitor` passes: `wtjanitor.Classify` answers `skip` for the prepared checkout
-- [ ] `go test ./internal/api -run TestPhaseCheckCheckout` passes: 200 for POST and GET, 404, 409 for both codes, and 403 for a link-signed call
-- [ ] `go -C tools/swarmery vet ./...` and `npm --prefix tools/swarmery/web run build` exit 0
+- [x] First commit holds only test files, and `go -C tools/swarmery test ./internal/phaserun -run TestCheckCheckout` fails on it
+- [x] `go test ./internal/phaserun -run TestCheckCheckout/ref` passes for 6 cases: unmerged run branch, merged by `landing_state`, squash-merged but not recorded, no run branch, local branch ahead of the remote, diverged branches
+- [x] `go test ./internal/phaserun -run TestCheckCheckout/operator_untouched` passes: HEAD, branch name and `git status --porcelain` of a dirty project checkout are identical before and after
+- [x] `go test ./internal/phaserun -run TestCheckCheckout/offline` passes: an unreachable remote yields `fetched: false` and the last known commit
+- [x] `go test ./internal/phaserun -run TestCheckCheckout/update` passes: a clean checkout moves to the new tip; an edited file, an untracked file and a commit made there each refuse and leave HEAD and the files unchanged
+- [x] `go test ./internal/phaserun -run TestCheckCheckout/janitor` passes: `wtjanitor.Classify` answers `skip` for the prepared checkout
+- [x] `go test ./internal/api -run TestPhaseCheckCheckout` passes: 200 for POST and GET, 404, 409 for both codes, and 403 for a link-signed call
+- [x] `go -C tools/swarmery vet ./...` and `npm --prefix tools/swarmery/web run build` exit 0
 - [ ] [LAND] phase PR merged into main
 
 ## Risks
@@ -119,4 +119,44 @@ risks: ["the git seam may merge stderr into output and need care when parsing", 
 confidence: 0.7
 ```
 
+```yaml
+kind: posterior
+written_at: 2026-12-26T18:40:00Z
+areas: [tools/swarmery/internal/phaserun, tools/swarmery/internal/api, tools/swarmery/web/src/api]
+files: [tools/swarmery/internal/phaserun/checkcheckout.go, tools/swarmery/internal/phaserun/checkcheckout_test.go, tools/swarmery/internal/api/phase_check_checkout.go, tools/swarmery/internal/api/phase_check_checkout_test.go, tools/swarmery/internal/api/routes.go, tools/swarmery/internal/api/runconflict.go, tools/swarmery/web/src/api/types.ts]
+size_band: M
+duration_band: 90m-4h
+outcome: done
+risks: ["no migration means GET cannot read back which ref was chosen; it re-derives ref/refKind from local refs without fetching", "a run branch deleted on the remote leaves a stale tracking ref that must not win the choice", "the per-phase mutex cannot live on Service without touching service.go; a package-level lock keyed by checkout path is used instead", "wtjanitor does not import phaserun (checked with go list -deps), so the janitor test has no import cycle"]
+confidence: 0.75
+```
+
 ## Completion Report
+
+**Shipped.** `POST /api/epics/{taskId}/phases/{phaseId}/check-checkout` creates or updates the phase's check checkout; `GET` describes it without fetching or changing anything (`{"exists":false}` when there is none). Both routes sit behind `requireDashboardSession`, next to `worktree/resolve`. SC-1, SC-2 and SC-3 are covered, along with AD-1 (detached, through the `s.Git` seam, at `Path(slug, "check-<id>")`), AD-2 (commit choice incl. squash via `depStateOf`), AD-3 (`refs/swarmery/check/phase-<id>`, no migration), AD-4 (`git worktree lock --reason "swarmery manual check"`; `wtjanitor.Classify` → skip) and AD-6 (operator only, 403 for link-signed).
+
+**Files.** New: `tools/swarmery/internal/phaserun/checkcheckout.go` (`PrepareCheckCheckout`, `CheckCheckout`, `CheckCheckoutRef`, `ErrCheckCheckoutMoved`, `*CheckCheckoutDirtyError`, `ErrCheckPathForeign`), `tools/swarmery/internal/api/phase_check_checkout.go`, and both `_test.go` files. Modified: `routes.go` (+2 routes), `runconflict.go` (`check-checkout-moved`, `check-checkout-dirty`), `web/src/api/types.ts` (`CheckCheckout`, `CheckCheckoutRefKind`, `CheckCheckoutConflictBody`, the two codes), `phaserun/service_test.go` (`mustWriteDoc` creates the parent dir).
+
+**Commits.** `56e3cdd3` test (tests only, red: build failed) · `008165e4` feat service · `a5a9ddd0` feat routes/types.
+
+**Verification.**
+- `go -C tools/swarmery vet ./...` → exit 0
+- `go test -p 1 -count=1 ./internal/worktree` → ok (110.6s); `./internal/phaserun` → ok (248.7s). All 18 `TestCheckCheckout` subtests pass, including the 6 `ref` cases.
+- `go test -p 1 -count=1 -timeout 30m ./internal/api` → FAIL, but only 15 tests fail, and they fail identically on the untouched start point `e37f92aa`, rerun from a `git archive` copy: `TestTerm*` (11, plus `TestListTermSessions*` and `TestDeleteTermSession*`: "start pty: operation not permitted") and `TestToolsDashArchitecture{,Provision,Union}` ("mkdir /tmp/telemetry-only-nonexistent/…: operation not permitted"). Both are the sandbox. `TestPhaseCheckCheckout` and `TestPhaseCheckCheckoutOperatorOnly` pass.
+- `npm --prefix tools/swarmery/web run build` → exit 0 ("✓ built")
+
+**Deviations.**
+- The per-phase mutex is a package-level `sync.Map` keyed by the checkout path (one per phase per project), so `service.go` stays untouched.
+- `fetched` is true only when every fetch reached the remote. A run branch the remote lacks counts as an answer, and a stale tracking ref left behind for it is then ignored.
+- GET re-derives `ref`/`refKind` from the local refs. With no migration, nothing records which ref was chosen; `commit` is what the checkout holds.
+- A directory at the path that is not a worktree answers 409 `path-occupied` (an existing code). A registered checkout whose directory was deleted by hand is unlocked and pruned, then created again.
+- `mustWriteDoc` (a pre-existing helper, not a first-commit file) now runs `MkdirAll`. The frozen `foreign directory` test needed it to plant its directory. No test was weakened.
+- The phase-guard hook refuses `git add` of this doc, so the first commit holds only the two test files. The daemon commits the doc.
+
+**Where reality diverged.** The run went as forecast. The one surprise was the watchdog's single-worker budget: the suites had to run one package at a time with `-p 1`.
+
+**Blocked calls.** `git add` / Bash writes on this phase doc (phase-guard; edits went through the Edit tool). One `go test` with two packages was stopped by the workers watchdog and rerun per package.
+
+**Delegation cost.** None: no subagents.
+
+**What would have made this cheaper.** A note in the phase prompt that the worker budget is 1 and that the api suite's `TestTerm*`/`TestToolsDash*` fail in the sandbox would have saved the start-point rerun.
