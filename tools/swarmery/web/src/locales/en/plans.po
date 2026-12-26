@@ -108,6 +108,11 @@ msgstr "{0, plural, one {# line} other {# lines}}"
 msgid "{0, plural, one {# open finding} few {# open findings} many {# open findings} other {# open findings}}"
 msgstr "{0, plural, one {# open finding} few {# open findings} many {# open findings} other {# open findings}}"
 
+#. placeholder {0}: current.points.length
+#: src/pages/planning/StageCritique.tsx
+msgid "{0, plural, one {# point, weakest first} few {# points, weakest first} many {# points, weakest first} other {# points, weakest first}}"
+msgstr "{0, plural, one {# point, weakest first} few {# points, weakest first} many {# points, weakest first} other {# points, weakest first}}"
+
 #. placeholder {0}: f.changed.length
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "{0, plural, one {# protected file changed} few {# protected files changed} many {# protected files changed} other {# protected files changed}}"
@@ -127,6 +132,11 @@ msgstr "{0, plural, one {Phase {seq} running} few {# phases running at once} man
 #: src/pages/plans/planModel.ts
 msgid "{0, plural, one {phase {seq} running} few {# phases running} many {# phases running} other {# phases running}}"
 msgstr "{0, plural, one {phase {seq} running} few {# phases running} many {# phases running} other {# phases running}}"
+
+#. placeholder {0}: points.length
+#: src/pages/planning/StageReview.tsx
+msgid "{0, plural, one {Return with # point} few {Return with # points} many {Return with # points} other {Return with # points}}"
+msgstr "{0, plural, one {Return with # point} few {Return with # points} many {Return with # points} other {Return with # points}}"
 
 #. placeholder {0}: d.actualAreas.length
 #: src/pages/plans/forecastStoryModel.ts
@@ -1141,6 +1151,10 @@ msgstr "caught by {gate}"
 msgid "caught by nobody"
 msgstr "caught by nobody"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "Change"
+msgstr "Change"
+
 #: src/pages/plans/LandFailure.tsx
 msgid "change request"
 msgstr "change request"
@@ -1314,6 +1328,11 @@ msgstr "confidence"
 msgid "Confidence"
 msgstr "Confidence"
 
+#. placeholder {0}: c.trim()
+#: src/pages/planning/StageCritique.tsx
+msgid "confidence: {0}"
+msgstr "confidence: {0}"
+
 #: src/pages/plans/phasePipelineModel.ts
 msgid "conflicts with the base branch"
 msgstr "conflicts with the base branch"
@@ -1372,6 +1391,14 @@ msgstr "Copy: {command}"
 #: src/pages/plans/PhaseRunsTab.tsx
 msgid "cost"
 msgstr "cost"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "Cost of leaving it"
+msgstr "Cost of leaving it"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "could not read the critique — it is read again on the next update"
+msgstr "could not read the critique — it is read again on the next update"
 
 #: src/pages/Board.tsx
 msgid "counting…"
@@ -1802,6 +1829,10 @@ msgstr "every minute"
 msgid "evidence"
 msgstr "evidence"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "Evidence"
+msgstr "Evidence"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "execution mode"
 msgstr "execution mode"
@@ -1930,6 +1961,11 @@ msgstr "finishing with some concerns"
 #: src/pages/plans/PhaseReopens.tsx
 msgid "fix →"
 msgstr "fix →"
+
+#. placeholder {0}: fileButton(point.file, point.file)
+#: src/pages/planning/StageCritique.tsx
+msgid "Fix this in {0} by hand"
+msgstr "Fix this in {0} by hand"
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "fix URL (optional)"
@@ -2080,6 +2116,10 @@ msgstr "high — hard or cross-cutting work"
 #: src/pages/PlanningMode.tsx
 msgid "high — planning"
 msgstr "high — planning"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "high confidence"
+msgstr "high confidence"
 
 #: src/pages/plans/graderInputs.ts
 msgid "hints: {names}"
@@ -2349,6 +2389,10 @@ msgstr "looks like a landing/manual criterion — a run cannot close it"
 msgid "low — mechanical work"
 msgstr "low — mechanical work"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "low confidence"
+msgstr "low confidence"
+
 #: src/pages/plans/ForecastFactCard.tsx
 msgid "Main risk: {risk}"
 msgstr "Main risk: {risk}"
@@ -2459,6 +2503,10 @@ msgstr "medium — implementation"
 #: src/pages/PlanningMode.tsx
 msgid "medium — scoped work"
 msgstr "medium — scoped work"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "medium confidence"
+msgstr "medium confidence"
 
 #. placeholder {0}: terms.changeShort
 #: src/pages/plans/phaseStateCopy.ts
@@ -2641,6 +2689,10 @@ msgstr "no completion report"
 msgid "no content change"
 msgstr "no content change"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "No critique of this plan yet."
+msgstr "No critique of this plan yet."
+
 #: src/pages/plans/ReviewFindings.tsx
 msgid "No findings."
 msgstr "No findings."
@@ -2768,6 +2820,10 @@ msgstr "nobody (it shipped)"
 #: src/pages/plans/phasePipelineModel.ts
 msgid "not applicable"
 msgstr "not applicable"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "Not checked"
+msgstr "Not checked"
 
 #: src/pages/plans/TddVerdict.tsx
 msgid "not checked yet — this phase asked for the test-first check and carries no verdict"
@@ -2988,6 +3044,10 @@ msgstr "open in terminal"
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Open in terminal"
 msgstr "Open in terminal"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "open its session"
+msgstr "open its session"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "open phase"
@@ -3471,6 +3531,10 @@ msgstr "Playbooks"
 msgid "playbooks…"
 msgstr "playbooks…"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "Points to send back with the return"
+msgstr "Points to send back with the return"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "post hoc"
 msgstr "post hoc"
@@ -3859,6 +3923,10 @@ msgstr "returned to agent"
 msgid "returning needs a remark"
 msgstr "returning needs a remark"
 
+#: src/pages/planning/StageReview.tsx
+msgid "returning needs a remark or a point"
+msgstr "returning needs a remark or a point"
+
 #: src/pages/plans/planDetailShell.tsx
 msgid "revert"
 msgstr "revert"
@@ -4008,6 +4076,10 @@ msgstr "Run"
 msgid "Run #{n} now"
 msgstr "Run #{n} now"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "Run again"
+msgstr "Run again"
+
 #: src/pages/plans/EpicDetail.tsx
 msgid "Run anyway"
 msgstr "Run anyway"
@@ -4051,6 +4123,10 @@ msgstr "run started"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "Run stopped: blocked"
 msgstr "Run stopped: blocked"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "Run the critic"
+msgstr "Run the critic"
 
 #: src/pages/plans/CheckTestFirstButton.tsx
 msgid "run the test-first check on this phase's run branch now — no executor runs"
@@ -4205,6 +4281,10 @@ msgstr "Selectable execution recipes. A task picks one on the board; the dispatc
 msgid "Send edits"
 msgstr "Send edits"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "Send point {n} back"
+msgstr "Send point {n} back"
+
 #: src/pages/planning/QuestionCard.tsx
 msgid "sending…"
 msgstr "sending…"
@@ -4217,6 +4297,10 @@ msgstr "Sends the phase back to its agent with the failed checks; its push updat
 #: src/pages/plans/PhaseReopens.tsx
 msgid "Sends this phase back for another attempt — untick what slipped through and say why."
 msgstr "Sends this phase back for another attempt — untick what slipped through and say why."
+
+#: src/pages/planning/StageCritique.tsx
+msgid "sent back before"
+msgstr "sent back before"
 
 #: src/pages/plans/PlanRunControls.tsx
 #: src/pages/plans/PlanSessions.tsx
@@ -4719,6 +4803,27 @@ msgstr "the controller implements the phases itself, no dispatch"
 msgid "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
 msgstr "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
 
+#. placeholder {0}: current.detail
+#: src/pages/planning/StageCritique.tsx
+msgid "The critic failed: {0}"
+msgstr "The critic failed: {0}"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "The critic failed."
+msgstr "The critic failed."
+
+#: src/pages/planning/StageCritique.tsx
+msgid "The critic is reading the plan…"
+msgstr "The critic is reading the plan…"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "The critic was cancelled."
+msgstr "The critic was cancelled."
+
+#: src/pages/planning/StageCritique.tsx
+msgid "the critic's reply as it came"
+msgstr "the critic's reply as it came"
+
 #: src/pages/plans/PlanHeader.tsx
 msgid "the daemon changed these files of the plan after it reached the default branch; they go out on the record branch"
 msgstr "the daemon changed these files of the plan after it reached the default branch; they go out on the record branch"
@@ -4874,6 +4979,10 @@ msgstr "the phases' quality levels, as their last runs resolved them"
 #: src/pages/PlanningMode.tsx
 msgid "the plan"
 msgstr "the plan"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "The plan changed after this was written."
+msgstr "The plan changed after this was written."
 
 #: src/pages/PlanningMode.tsx
 msgid "the plan directory is being picked up by the workspace scan…"
@@ -5416,6 +5525,10 @@ msgstr "What"
 #: src/pages/plans/PlanHeader.tsx
 msgid "what a phase run started now uses"
 msgstr "what a phase run started now uses"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "What is weakest"
+msgstr "What is weakest"
 
 #: src/pages/plans/ForecastStory.tsx
 msgid "what next"

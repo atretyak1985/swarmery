@@ -77,9 +77,11 @@ import type {
   PlanRevision,
   TerminalSession,
   PlanRunMode,
+  PlanCritique,
   PlanningCost,
   PlanningQuestion,
   PlanningStart,
+  PlanningStageReturnBody,
   PlanningStatus,
   RevisionConflict,
   RevisionFile,
@@ -1597,23 +1599,57 @@ export function approvePlanningStage(projectId: number, opts?: { openPr?: boolea
   return postPlanningStage(projectId, 'approve', opts?.openPr === undefined ? undefined : { openPr: opts.openPr });
 }
 
-/** POST /api/projects/{id}/planning/stage/return {remark} — run the same stage
- * again around the operator's remark. 202 {status:"proceeding"}. */
-export function returnPlanningStage(projectId: number, remark: string): Promise<{ status: string }> {
+/** POST /api/projects/{id}/planning/stage/return {remark, critiquePoints?} —
+ * run the same stage again around the operator's remark and the chosen points
+ * of the plan critique (the daemon appends them to the remark). 202
+ * {status:"proceeding"}. */
+export function returnPlanningStage(
+  projectId: number,
+  remark: string,
+  critiquePoints: readonly number[] = [],
+): Promise<{ status: string }> {
   if (MOCK) return Promise.resolve({ status: 'proceeding' });
-  return postPlanningStage(projectId, 'return', { remark });
+  const body: PlanningStageReturnBody = { remark };
+  if (critiquePoints.length > 0) body.critiquePoints = [...critiquePoints];
+  return postPlanningStage(projectId, 'return', body);
+}
+
+/**
+ * GET /api/projects/{id}/planning/critique — the newest plan critique of the
+ * project's wizard (null when none). Resolves `undefined` when the daemon has
+ * no critic: a 404 from an older daemon, or a 503 when it is not attached.
+ */
+export async function fetchPlanningCritique(projectId: number): Promise<PlanCritique | null | undefined> {
+  if (MOCK) return mockApi.planningCritique(projectId);
+  const res = await apiFetch(`/api/projects/${String(projectId)}/planning/critique`);
+  if (res.status === 404 || res.status === 503) return undefined;
+  if (!res.ok) throw new Error(t`critique read failed: ${{ status: res.status }}`);
+  const data = (await res.json()) as { critique?: PlanCritique | null };
+  return data.critique ?? null;
+}
+
+/** POST /api/projects/{id}/planning/critique — start a new critic ("run
+ * again"); 202 {critique}. 409 while one runs or outside the plan stop. */
+export async function runPlanningCritique(projectId: number): Promise<PlanCritique> {
+  if (MOCK) return mockApi.runPlanningCritique(projectId);
+  const res = await apiFetch(`/api/projects/${String(projectId)}/planning/critique`, { method: 'POST' });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error ?? t`critique run failed: ${{ status: res.status }}`);
+  }
+  return ((await res.json()) as { critique: PlanCritique }).critique;
 }
 
 /** GET /api/projects/{id}/planning/files — the files of the plan dir the
  * project's wizard session is writing. */
 export function fetchPlanningFiles(projectId: number): Promise<PlanFilesList> {
-  if (MOCK) return Promise.resolve({ files: [], truncated: false });
+  if (MOCK) return mockApi.planningFiles(projectId);
   return get(`/api/projects/${String(projectId)}/planning/files`);
 }
 
 /** GET /api/projects/{id}/planning/doc?path= — one file of that plan dir. */
 export function fetchPlanningDoc(projectId: number, path: string): Promise<PlanDoc> {
-  if (MOCK) return Promise.resolve({ path, content: '' });
+  if (MOCK) return mockApi.planningDoc(projectId, path);
   return get(`/api/projects/${String(projectId)}/planning/doc?path=${encodeURIComponent(path)}`);
 }
 

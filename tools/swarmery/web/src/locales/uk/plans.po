@@ -108,6 +108,11 @@ msgstr "{0, plural, one {# рядок} few {# рядки} many {# рядків} 
 msgid "{0, plural, one {# open finding} few {# open findings} many {# open findings} other {# open findings}}"
 msgstr "{0, plural, one {# відкрита знахідка} few {# відкриті знахідки} many {# відкритих знахідок} other {# відкритої знахідки}}"
 
+#. placeholder {0}: current.points.length
+#: src/pages/planning/StageCritique.tsx
+msgid "{0, plural, one {# point, weakest first} few {# points, weakest first} many {# points, weakest first} other {# points, weakest first}}"
+msgstr "{0, plural, one {# пункт, найслабше спершу} few {# пункти, найслабше спершу} many {# пунктів, найслабше спершу} other {# пункту, найслабше спершу}}"
+
 #. placeholder {0}: f.changed.length
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "{0, plural, one {# protected file changed} few {# protected files changed} many {# protected files changed} other {# protected files changed}}"
@@ -127,6 +132,11 @@ msgstr "{0, plural, one {Фаза {seq} виконується} few {# фази 
 #: src/pages/plans/planModel.ts
 msgid "{0, plural, one {phase {seq} running} few {# phases running} many {# phases running} other {# phases running}}"
 msgstr "{0, plural, one {фаза {seq} виконується} few {# фази виконуються} many {# фаз виконуються} other {# фази виконуються}}"
+
+#. placeholder {0}: points.length
+#: src/pages/planning/StageReview.tsx
+msgid "{0, plural, one {Return with # point} few {Return with # points} many {Return with # points} other {Return with # points}}"
+msgstr "{0, plural, one {Повернути з # пунктом} few {Повернути з # пунктами} many {Повернути з # пунктами} other {Повернути з # пункту}}"
 
 #. placeholder {0}: d.actualAreas.length
 #: src/pages/plans/forecastStoryModel.ts
@@ -1141,6 +1151,10 @@ msgstr "впіймав: {gate}"
 msgid "caught by nobody"
 msgstr "ніхто не впіймав"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "Change"
+msgstr "Зміна"
+
 #: src/pages/plans/LandFailure.tsx
 msgid "change request"
 msgstr "пул-реквест"
@@ -1314,6 +1328,11 @@ msgstr "упевненість"
 msgid "Confidence"
 msgstr "Впевненість"
 
+#. placeholder {0}: c.trim()
+#: src/pages/planning/StageCritique.tsx
+msgid "confidence: {0}"
+msgstr "впевненість: {0}"
+
 #: src/pages/plans/phasePipelineModel.ts
 msgid "conflicts with the base branch"
 msgstr "конфлікт із базовою гілкою"
@@ -1372,6 +1391,14 @@ msgstr "Копіювати: {command}"
 #: src/pages/plans/PhaseRunsTab.tsx
 msgid "cost"
 msgstr "вартість"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "Cost of leaving it"
+msgstr "Ціна, якщо лишити як є"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "could not read the critique — it is read again on the next update"
+msgstr "не вдалося прочитати критику — її буде прочитано знову з наступним оновленням"
 
 #: src/pages/Board.tsx
 msgid "counting…"
@@ -1802,6 +1829,10 @@ msgstr "щохвилини"
 msgid "evidence"
 msgstr "докази"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "Evidence"
+msgstr "Докази"
+
 #: src/pages/plans/PlanRunControls.tsx
 msgid "execution mode"
 msgstr "режим виконання"
@@ -1930,6 +1961,11 @@ msgstr "завершення із застереженнями"
 #: src/pages/plans/PhaseReopens.tsx
 msgid "fix →"
 msgstr "виправлення →"
+
+#. placeholder {0}: fileButton(point.file, point.file)
+#: src/pages/planning/StageCritique.tsx
+msgid "Fix this in {0} by hand"
+msgstr "Виправте це в {0} вручну"
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "fix URL (optional)"
@@ -2080,6 +2116,10 @@ msgstr "high — складна або наскрізна робота"
 #: src/pages/PlanningMode.tsx
 msgid "high — planning"
 msgstr "high — планування"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "high confidence"
+msgstr "висока впевненість"
 
 #: src/pages/plans/graderInputs.ts
 msgid "hints: {names}"
@@ -2349,6 +2389,10 @@ msgstr "схоже на критерій здачі або ручний — за
 msgid "low — mechanical work"
 msgstr "low — механічна робота"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "low confidence"
+msgstr "низька впевненість"
+
 #: src/pages/plans/ForecastFactCard.tsx
 msgid "Main risk: {risk}"
 msgstr "Головний ризик: {risk}"
@@ -2459,6 +2503,10 @@ msgstr "medium — реалізація"
 #: src/pages/PlanningMode.tsx
 msgid "medium — scoped work"
 msgstr "medium — окреслена робота"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "medium confidence"
+msgstr "середня впевненість"
 
 #. placeholder {0}: terms.changeShort
 #: src/pages/plans/phaseStateCopy.ts
@@ -2641,6 +2689,10 @@ msgstr "немає звіту про виконання"
 msgid "no content change"
 msgstr "вміст без змін"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "No critique of this plan yet."
+msgstr "Критики цього плану ще немає."
+
 #: src/pages/plans/ReviewFindings.tsx
 msgid "No findings."
 msgstr "Знахідок немає."
@@ -2768,6 +2820,10 @@ msgstr "ніхто (воно вийшло)"
 #: src/pages/plans/phasePipelineModel.ts
 msgid "not applicable"
 msgstr "не застосовується"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "Not checked"
+msgstr "Не перевірено"
 
 #: src/pages/plans/TddVerdict.tsx
 msgid "not checked yet — this phase asked for the test-first check and carries no verdict"
@@ -2988,6 +3044,10 @@ msgstr "відкрито в терміналі"
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Open in terminal"
 msgstr "Відкрити в терміналі"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "open its session"
+msgstr "відкрити його сесію"
 
 #: src/pages/plans/PhaseLedger.tsx
 msgid "open phase"
@@ -3471,6 +3531,10 @@ msgstr "Плейбуки"
 msgid "playbooks…"
 msgstr "плейбуки…"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "Points to send back with the return"
+msgstr "Пункти, які повернуться разом зі стадією"
+
 #: src/pages/plans/ForecastVsActual.tsx
 msgid "post hoc"
 msgstr "post hoc"
@@ -3859,6 +3923,10 @@ msgstr "повернуто агенту"
 msgid "returning needs a remark"
 msgstr "щоб повернути, потрібне зауваження"
 
+#: src/pages/planning/StageReview.tsx
+msgid "returning needs a remark or a point"
+msgstr "для повернення потрібне зауваження або пункт"
+
 #: src/pages/plans/planDetailShell.tsx
 msgid "revert"
 msgstr "відкотити"
@@ -4008,6 +4076,10 @@ msgstr "Запуск"
 msgid "Run #{n} now"
 msgstr "Запуск #{n} зараз"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "Run again"
+msgstr "Запустити знову"
+
 #: src/pages/plans/EpicDetail.tsx
 msgid "Run anyway"
 msgstr "Все ж запустити"
@@ -4051,6 +4123,10 @@ msgstr "запуск почато"
 #: src/pages/plans/PlanRunControls.tsx
 msgid "Run stopped: blocked"
 msgstr "Запуск зупинено: блок"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "Run the critic"
+msgstr "Запустити критика"
 
 #: src/pages/plans/CheckTestFirstButton.tsx
 msgid "run the test-first check on this phase's run branch now — no executor runs"
@@ -4205,6 +4281,10 @@ msgstr "Рецепти виконання на вибір. Задача обир
 msgid "Send edits"
 msgstr "Надіслати правки"
 
+#: src/pages/planning/StageCritique.tsx
+msgid "Send point {n} back"
+msgstr "Повернути пункт {n}"
+
 #: src/pages/planning/QuestionCard.tsx
 msgid "sending…"
 msgstr "надсилаємо…"
@@ -4217,6 +4297,10 @@ msgstr "Повертає фазу її агентові разом із пере
 #: src/pages/plans/PhaseReopens.tsx
 msgid "Sends this phase back for another attempt — untick what slipped through and say why."
 msgstr "Повертає цю фазу на ще одну спробу — знімте позначки з того, що не вдалося, і поясніть чому."
+
+#: src/pages/planning/StageCritique.tsx
+msgid "sent back before"
+msgstr "уже повертали"
 
 #: src/pages/plans/PlanRunControls.tsx
 #: src/pages/plans/PlanSessions.tsx
@@ -4719,6 +4803,27 @@ msgstr "контролер реалізує фази сам, без диспет
 msgid "the criteria the agent cannot close become [MANUAL] — you close them by hand; the rest of the work lands as usual"
 msgstr "критерії, які агент не може закрити, стають [MANUAL] — ви закриваєте їх вручну; решта роботи зливається як завжди"
 
+#. placeholder {0}: current.detail
+#: src/pages/planning/StageCritique.tsx
+msgid "The critic failed: {0}"
+msgstr "Критик не впорався: {0}"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "The critic failed."
+msgstr "Критик не впорався."
+
+#: src/pages/planning/StageCritique.tsx
+msgid "The critic is reading the plan…"
+msgstr "Критик читає план…"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "The critic was cancelled."
+msgstr "Критика скасовано."
+
+#: src/pages/planning/StageCritique.tsx
+msgid "the critic's reply as it came"
+msgstr "відповідь критика як є"
+
 #: src/pages/plans/PlanHeader.tsx
 msgid "the daemon changed these files of the plan after it reached the default branch; they go out on the record branch"
 msgstr "демон змінив ці файли плану вже після того, як він потрапив у гілку за замовчуванням; вони підуть гілкою запису"
@@ -4874,6 +4979,10 @@ msgstr "рівні якості фаз — такі, як їх визначил�
 #: src/pages/PlanningMode.tsx
 msgid "the plan"
 msgstr "план"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "The plan changed after this was written."
+msgstr "План змінився після того, як це було написано."
 
 #: src/pages/PlanningMode.tsx
 msgid "the plan directory is being picked up by the workspace scan…"
@@ -5416,6 +5525,10 @@ msgstr "Що"
 #: src/pages/plans/PlanHeader.tsx
 msgid "what a phase run started now uses"
 msgstr "що використає запуск фази, стартований зараз"
+
+#: src/pages/planning/StageCritique.tsx
+msgid "What is weakest"
+msgstr "Що тут найслабше"
 
 #: src/pages/plans/ForecastStory.tsx
 msgid "what next"
