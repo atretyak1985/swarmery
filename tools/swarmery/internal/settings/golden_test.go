@@ -133,6 +133,7 @@ var oldFallback = map[string]string{
 	"SWARMERY_PLAIN_MODEL":               plainsum.DefaultModel,                                    // plainsum/runner.go:21
 	"SWARMERY_PLANNING_EFFORT":           planning.DefaultEffort,                                   // planning/runner.go:90
 	"SWARMERY_PLANNING_PERMISSION_MODE":  "dontAsk",                                                // claudeflags/permission.go:132 planner site
+	"SWARMERY_PLANNING_CRITIC":           "true",                                                   // plan 101 AD-10: the plan critic starts on its own by default
 	"SWARMERY_PLANNING_STAGES":           "true",                                                   // SC-3, SC-4: the staged wizard (and its stage prompts) is on by default
 	"SWARMERY_PLAN_BRANCH_MODE":          "on",                                                     // SC-21: plan branch mode is on by default since phase 14
 	"SWARMERY_PLAN_RECORD_FLUSH_SECONDS": "300",                                                    // SC-21: planstate/record.go RecordFlushDelay

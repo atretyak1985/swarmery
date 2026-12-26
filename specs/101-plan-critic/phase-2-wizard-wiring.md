@@ -1,5 +1,5 @@
 # Phase 2 — Start it at the plan stage and send points back
-Status: Pending
+Status: In progress
 **Covers:** SC-1, SC-4, SC-5, SC-6, SC-8
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 1 · **Estimate:** M
 **Verify:** normal
@@ -115,6 +115,18 @@ duration_band: 1h-3h
 outcome: done
 risks: ["the settings docs or a route list may be pinned by a test outside the packages named here"]
 confidence: 0.7
+```
+
+```yaml
+kind: posterior
+written_at: 2026-12-26T15:20:00Z
+areas: [tools/swarmery/internal/planning, tools/swarmery/internal/api, tools/swarmery/internal/plancritic, tools/swarmery/internal/settings, tools/swarmery/cmd/swarmery, tools/swarmery/docs]
+files: [tools/swarmery/internal/planning/gates.go, tools/swarmery/internal/planning/service.go, tools/swarmery/internal/planning/prompt.go, tools/swarmery/internal/api/planning.go, tools/swarmery/internal/api/planning_critique.go, tools/swarmery/internal/api/routes.go, tools/swarmery/internal/api/session_pending.go, tools/swarmery/internal/settings/machine.go, tools/swarmery/cmd/swarmery/main.go, tools/swarmery/cmd/swarmery/stored_switch_test.go]
+size_band: M
+duration_band: 1h-3h
+outcome: done
+risks: ["cmd/swarmery stored_switch_test pins every editable bool switch to a site check, so the new switch needs an exported site", "the pending-session coverage test already fails at the start point on planning_critiques.session_uuid", "capturing the planner's message needs a fake claude binary that dumps its argv"]
+confidence: 0.75
 ```
 
 ## Completion Report
