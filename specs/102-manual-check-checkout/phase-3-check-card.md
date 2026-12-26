@@ -1,5 +1,5 @@
 # Phase 3 — The button and the ready command
-Status: Pending
+Status: In progress
 **Covers:** SC-5, SC-6
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 1 · **Estimate:** M
 **Verify:** normal
@@ -119,6 +119,18 @@ duration_band: 90m-4h
 outcome: done
 risks: ["widening the command prefixes may move text out of prose on existing criteria"]
 confidence: 0.7
+```
+
+```yaml
+kind: posterior
+written_at: 2026-12-26T19:20:00Z
+areas: [tools/swarmery/web/src/pages/plans, tools/swarmery/web/src/api, tools/swarmery/web/src/mock, tools/swarmery/web/src/locales]
+files: [tools/swarmery/web/src/pages/plans/CheckCheckoutCard.tsx, tools/swarmery/web/src/pages/plans/useCheckCheckout.ts, tools/swarmery/web/src/pages/plans/checkCommand.ts, tools/swarmery/web/src/pages/plans/criteriaModel.ts, tools/swarmery/web/src/pages/plans/PhaseCriteriaTab.tsx, tools/swarmery/web/src/pages/plans/ManualChecklist.tsx, tools/swarmery/web/src/pages/plans/PhaseNextAction.tsx, tools/swarmery/web/src/api.ts]
+size_band: M
+duration_band: 90m-4h
+outcome: done
+risks: ["GET always answers fetched=false, so the offline warning must follow only a POST", "ManualChecklist needs the phase id as a new prop", "existing PhaseCriteriaTab tests now trigger a GET they do not mock"]
+confidence: 0.75
 ```
 
 ## Completion Report

@@ -56,7 +56,32 @@ describe('splitCriterion', () => {
 
   it('a criterion with neither a command nor a tag keeps its prose whole', () => {
     const text = 'Toggling a criterion still writes the doc';
-    expect(splitCriterion(text)).toEqual({ prose: text, command: null, tags: [] });
+    expect(splitCriterion(text)).toMatchObject({ prose: text, command: null, tags: [] });
+  });
+});
+
+describe('splitCriterion commands (SC-6)', () => {
+  it('collects every command span of a criterion, in order, while command and prose stay as they were', () => {
+    const { command, commands, prose } = splitCriterion('`npm test` then `make build`');
+    expect(commands).toEqual(['npm test', 'make build']);
+    expect(command).toBe('npm test');
+    expect(prose).toBe('then `make build`');
+  });
+
+  it('reads a command that starts with NAME=value words before a known prefix', () => {
+    const { command, commands } = splitCriterion('run `FOO=1 BAR=x go test ./...` and look');
+    expect(command).toBe('FOO=1 BAR=x go test ./...');
+    expect(commands).toEqual(['FOO=1 BAR=x go test ./...']);
+  });
+
+  it('accepts the wider prefix list', () => {
+    for (const c of ['pnpm test', 'yarn build', 'cargo test', 'python3 x.py', 'swarmery version', 'sqlite3 db.sqlite']) {
+      expect(splitCriterion(`do \`${c}\``).commands).toEqual([c]);
+    }
+  });
+
+  it('a criterion without a command has no commands', () => {
+    expect(splitCriterion('check the dashboard by hand').commands).toEqual([]);
   });
 });
 
