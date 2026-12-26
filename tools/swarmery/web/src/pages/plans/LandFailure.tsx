@@ -94,7 +94,7 @@ export function landUnblock(err: LandError, terms: ProviderTerms | null, means: 
       }
       return steps(t`Open the phase in Plans and open the ${change} from there.`, t`Press the button that removes the extra files.`);
     case 'strip-failed':
-      return steps(t`Check out the run branch.`, t`Run this command there.`, again);
+      return steps(t`Run this command in a terminal: it works from any directory.`, again);
     case 'not-authenticated':
       return means.signIn ? steps(t`Sign in to the code host.`) : steps(t`Run this command in a terminal and sign in.`, again);
     case 'no-push-access':

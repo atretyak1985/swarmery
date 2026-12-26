@@ -803,8 +803,8 @@ func lentDiffBase(repoDir, base string) string {
 // section).
 //
 // ownSpecs is the branch mode's boundary (phase 13): a branch-mode phase may
-// carry its own phase document — and, as the plan's final phase, its
-// SUMMARY.md — under specs/, and every other file under specs/ is refused the
+// carry its own phase document — and the plan's SUMMARY.md, as the final phase
+// or one whose document names it — under specs/, and every other file under specs/ is refused the
 // same way (branchDocOwnPaths). nil is the lend mode, whose rule is unchanged.
 func lentFilesInDiff(repoDir, base, branch string, ownSpecs []string) ([]string, error) {
 	// A run branch that survives only as origin/<branch> (its worktree was
@@ -865,15 +865,14 @@ func (h *Handler) stripPhaseLentFiles(w http.ResponseWriter, t landingTarget, re
 	}
 	stripped, err := stripLentFiles(repoDir, base, t.RunStartPoint, t.RunBranch, lent)
 	if err != nil {
-		quoted := make([]string, len(lent))
-		for i, p := range lent {
-			quoted[i] = shellQuote(p)
+		hint := "the lent files were not removed from " + t.RunBranch + ". Remove them by hand:\n" +
+			stripByHandCmd(repoDir, base, t.RunBranch,
+				filepath.Join(os.TempDir(), "swarmery-strip-phase-"+strconv.FormatInt(t.PhaseID, 10)), lent)
+		if errors.Is(err, errStripWouldLoseEdits) {
+			hint = "the lent files have uncommitted changes, so they were left alone. Put the changes into the stash:\n" +
+				"git -C " + shellQuote(branchWorktree(repoDir, t.RunBranch)) + " stash push -- " + shellQuoteAll(lent)
 		}
-		writeLandingUnprocessable(w, codeStripFailed, "could not strip the lent files",
-			"the lent files were not removed from "+t.RunBranch+". Remove them by hand in a checkout of that branch:\n"+
-				"git restore --source=\"$(git merge-base "+shellQuote(base)+" HEAD)\" --staged --worktree -- "+strings.Join(quoted, " ")+
-				" && git commit -m \"chore: drop lent swarmery files\"",
-			landDetail(err))
+		writeLandingUnprocessable(w, codeStripFailed, "could not strip the lent files", hint, landDetail(err))
 		return
 	}
 	if lent, err = lentFilesInDiff(repoDir, base, t.RunBranch, own); err != nil {
@@ -902,10 +901,11 @@ func (h *Handler) stripPhaseLentFiles(w http.ResponseWriter, t landingTarget, re
 
 // stripLentFiles puts paths back to their version at the merge base of base and
 // branch — a file the base does not have is removed — and commits that with
-// "chore: drop lent swarmery files", through a throwaway linked worktree (git
-// worktree add/remove) so it works whether or not branch happens to be checked
-// out anywhere: a phase's run worktree may already be reclaimed by the time
-// landing runs. Reports whether anything was committed.
+// "chore: drop lent swarmery files". git checks a branch out in one worktree
+// only, so it works in the one that has branch (a finished phase usually still
+// has its run worktree), touching nothing there but paths and refusing with
+// errStripWouldLoseEdits when one of them has uncommitted edits; without such a
+// worktree it adds a throwaway one. Reports whether anything was committed.
 //
 // startPoint ("" when unknown) guards a stacked run: a path that already
 // differed from the merge base when the run started came from the dependency
@@ -915,16 +915,19 @@ func stripLentFiles(repoDir, base, startPoint, branch string, paths []string) (b
 	if len(paths) == 0 {
 		return false, nil
 	}
-	tmp, err := os.MkdirTemp("", "swarmery-strip-*")
-	if err != nil {
-		return false, fmt.Errorf("create scratch dir: %w", err)
+	wt := branchWorktree(repoDir, branch)
+	if wt == "" {
+		tmp, err := os.MkdirTemp("", "swarmery-strip-*")
+		if err != nil {
+			return false, fmt.Errorf("create scratch dir: %w", err)
+		}
+		defer os.RemoveAll(tmp)
+		wt = filepath.Join(tmp, "wt")
+		if _, stderr, err := gitReview(repoDir, "worktree", "add", "--quiet", wt, branch); err != nil {
+			return false, fmt.Errorf("git worktree add %s: %w: %s", branch, err, gitReason(stderr, err))
+		}
+		defer gitReview(repoDir, "worktree", "remove", "--force", wt)
 	}
-	defer os.RemoveAll(tmp)
-	wt := filepath.Join(tmp, "wt")
-	if _, stderr, err := gitReview(repoDir, "worktree", "add", "--quiet", wt, branch); err != nil {
-		return false, fmt.Errorf("git worktree add %s: %w: %s", branch, err, gitReason(stderr, err))
-	}
-	defer gitReview(repoDir, "worktree", "remove", "--force", wt)
 
 	out, stderr, err := gitReview(wt, "merge-base", base, "HEAD")
 	if err != nil {
@@ -942,16 +945,79 @@ func stripLentFiles(repoDir, base, startPoint, branch string, paths []string) (b
 	if len(restore) == fixed {
 		return false, nil
 	}
+	own := append([]string{"--"}, restore[fixed:]...)
+	inPaths := func(args ...string) []string {
+		return append(append([]string{"--literal-pathspecs"}, args...), own...)
+	}
+	dirty, stderr, err := gitReview(wt, inPaths("status", "--porcelain")...)
+	if err != nil {
+		return false, fmt.Errorf("git status: %w: %s", err, gitReason(stderr, err))
+	}
+	if strings.TrimSpace(dirty) != "" {
+		return false, fmt.Errorf("%w (%s):\n%s", errStripWouldLoseEdits, wt, dirty)
+	}
 	if _, stderr, err := gitReview(wt, restore...); err != nil {
 		return false, fmt.Errorf("git restore: %w: %s", err, gitReason(stderr, err))
 	}
-	if _, _, err := gitReview(wt, "diff", "--cached", "--quiet"); err == nil {
+	if _, _, err := gitReview(wt, inPaths("diff", "--cached", "--quiet")...); err == nil {
 		return false, nil // nothing staged: the branch already matches the base
 	}
-	if _, stderr, err := gitReview(wt, "commit", "-m", "chore: drop lent swarmery files"); err != nil {
+	if _, stderr, err := gitReview(wt, inPaths("commit", "-m", "chore: drop lent swarmery files")...); err != nil {
 		return false, fmt.Errorf("git commit: %w: %s", err, gitReason(stderr, err))
 	}
 	return true, nil
+}
+
+// errStripWouldLoseEdits: the run branch is checked out in a worktree where the
+// files to revert carry uncommitted edits.
+var errStripWouldLoseEdits = errors.New("the files have uncommitted changes in the run branch's worktree")
+
+// branchWorktree is the directory of the worktree that has branch checked out,
+// "" when none does or its directory is gone.
+func branchWorktree(repoDir, branch string) string {
+	out, _, err := gitReview(repoDir, "worktree", "list", "--porcelain")
+	if err != nil {
+		return ""
+	}
+	dir := ""
+	for _, line := range strings.Split(out, "\n") {
+		if d, ok := strings.CutPrefix(line, "worktree "); ok {
+			dir = d
+		} else if line == "branch refs/heads/"+branch {
+			if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+				return ""
+			}
+			return dir
+		}
+	}
+	return ""
+}
+
+// stripByHandCmd is the strip as one command that runs from any directory: in
+// the worktree that has branch checked out, else in one it adds at scratch and
+// removes again.
+func stripByHandCmd(repoDir, base, branch, scratch string, paths []string) string {
+	dir := branchWorktree(repoDir, branch)
+	before, after := "", ""
+	if dir == "" {
+		dir = scratch
+		before = "git -C " + shellQuote(repoDir) + " worktree add " + shellQuote(dir) + " " + shellQuote(branch) + " && "
+		after = " && git -C " + shellQuote(repoDir) + " worktree remove " + shellQuote(dir)
+	}
+	git, files := "git -C "+shellQuote(dir), shellQuoteAll(paths)
+	return before +
+		git + " restore --source=\"$(" + git + " merge-base " + shellQuote(base) + " HEAD)\" --staged --worktree -- " + files +
+		" && " + git + " commit -m \"chore: drop lent swarmery files\" -- " + files +
+		after
+}
+
+// shellQuoteAll quotes every path and joins them with spaces.
+func shellQuoteAll(paths []string) string {
+	quoted := make([]string, len(paths))
+	for i, p := range paths {
+		quoted[i] = shellQuote(p)
+	}
+	return strings.Join(quoted, " ")
 }
 
 // blobAt is the object id of path at rev, "" when rev does not have it.

@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -1527,5 +1528,111 @@ func TestLandPhaseLentFileMissingFromOriginIsRefused(t *testing.T) {
 	resp, body := f.land(t, `{"action":"push"}`)
 	if resp.StatusCode != http.StatusConflict || body["code"] != codeLentFilesInDiff {
 		t.Fatalf("status/code = %d/%v, want 409 %s", resp.StatusCode, body["code"], codeLentFilesInDiff)
+	}
+}
+
+// stripIdentity gives the daemon-side strip commit a git identity (a CI runner
+// has none).
+func stripIdentity(t *testing.T) {
+	t.Helper()
+	t.Setenv("GIT_AUTHOR_NAME", "t")
+	t.Setenv("GIT_AUTHOR_EMAIL", "t@example.invalid")
+	t.Setenv("GIT_COMMITTER_NAME", "t")
+	t.Setenv("GIT_COMMITTER_EMAIL", "t@example.invalid")
+}
+
+// The usual state of a finished phase: its run worktree is still there and holds
+// the run branch, which git refuses to check out a second time. The strip
+// commits in that worktree and leaves other work in it alone.
+func TestLandPhaseStripWorksWhileTheRunWorktreeHoldsTheBranch(t *testing.T) {
+	stripIdentity(t)
+	f := newPhaseLandingFixture(t, "done")
+	addLentFileToBranch(t, f.repo, landTestBranch, landTestLentFile)
+	wt := filepath.Join(t.TempDir(), "run wt")
+	gitFixture(t, f.repo, "worktree", "add", "-q", wt, landTestBranch)
+	writeRepoFile(t, wt, "staged.txt", "somebody's staged work\n")
+	gitFixture(t, wt, "add", "staged.txt")
+	useFakePhaseLand(t, phaseLandOK())
+
+	resp, body := f.land(t, `{"action":"strip"}`)
+	if resp.StatusCode != http.StatusOK || body["stripped"] != true {
+		t.Fatalf("strip = %d %v, want 200 stripped", resp.StatusCode, body)
+	}
+	if got := strings.TrimSpace(gitFixture(t, wt, "status", "--porcelain")); got != "A  staged.txt" {
+		t.Errorf("run worktree after the strip = %q, want only the staged file it already had", got)
+	}
+	if got := gitFixture(t, f.repo, "show", "--name-only", "--format=", landTestBranch); strings.TrimSpace(got) != landTestLentFile {
+		t.Errorf("the strip commit changed %q, want only %s", got, landTestLentFile)
+	}
+}
+
+// Uncommitted edits of a file the strip would revert are never thrown away: the
+// strip refuses, and its command saves them from any directory.
+func TestLandPhaseStripKeepsUncommittedEdits(t *testing.T) {
+	stripIdentity(t)
+	f := newPhaseLandingFixture(t, "done")
+	addLentFileToBranch(t, f.repo, landTestBranch, landTestLentFile)
+	wt := filepath.Join(t.TempDir(), "wt")
+	gitFixture(t, f.repo, "worktree", "add", "-q", wt, landTestBranch)
+	writeRepoFile(t, wt, landTestLentFile, "not committed yet\n")
+	useFakePhaseLand(t, phaseLandOK())
+
+	resp, body := f.land(t, `{"action":"strip"}`)
+	if resp.StatusCode != http.StatusUnprocessableEntity || body["code"] != codeStripFailed {
+		t.Fatalf("strip = %d %v, want 422 %s", resp.StatusCode, body, codeStripFailed)
+	}
+	if raw, err := os.ReadFile(filepath.Join(wt, landTestLentFile)); err != nil || string(raw) != "not committed yet\n" {
+		t.Errorf("the uncommitted edit = %q, %v; want it untouched", raw, err)
+	}
+	runHintCommand(t, body)
+	if resp, body := f.land(t, `{"action":"strip"}`); resp.StatusCode != http.StatusOK || body["stripped"] != true {
+		t.Errorf("strip after the hint's command = %d %v, want 200 stripped", resp.StatusCode, body)
+	}
+	if got := gitFixture(t, wt, "stash", "list"); strings.TrimSpace(got) == "" {
+		t.Error("the hint's command did not keep the edit in the stash")
+	}
+}
+
+// runHintCommand runs the command a 422 hint ends with, from an unrelated
+// directory: the operator pastes it wherever their terminal happens to be.
+func runHintCommand(t *testing.T, body map[string]any) {
+	t.Helper()
+	hint, _ := body["hint"].(string)
+	at := strings.LastIndex(hint, ":\n")
+	if at < 0 {
+		t.Fatalf("hint carries no command: %q", hint)
+	}
+	runShell(t, hint[at+2:])
+}
+
+func runShell(t *testing.T, command string) {
+	t.Helper()
+	cmd := exec.Command("sh", "-c", command)
+	cmd.Dir = t.TempDir()
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s: %v\n%s", command, err, out)
+	}
+}
+
+// The by-hand strip works from any directory, whether a worktree holds the run
+// branch or none does.
+func TestStripByHandCommandRunsFromAnyDirectory(t *testing.T) {
+	stripIdentity(t)
+	for _, held := range []bool{true, false} {
+		t.Run(fmt.Sprintf("worktree=%v", held), func(t *testing.T) {
+			f := newPhaseLandingFixture(t, "done")
+			addLentFileToBranch(t, f.repo, landTestBranch, landTestLentFile)
+			if held {
+				gitFixture(t, f.repo, "worktree", "add", "-q", filepath.Join(t.TempDir(), "it's wt"), landTestBranch)
+			}
+			scratch := filepath.Join(t.TempDir(), "scratch")
+			runShell(t, stripByHandCmd(f.repo, "main", landTestBranch, scratch, []string{landTestLentFile}))
+			if lent, err := lentFilesInDiff(f.repo, "main", landTestBranch, nil); err != nil || len(lent) != 0 {
+				t.Errorf("lent files after the command = %v, %v; want none", lent, err)
+			}
+			if _, err := os.Stat(scratch); !os.IsNotExist(err) {
+				t.Errorf("the command left %s behind", scratch)
+			}
+		})
 	}
 }

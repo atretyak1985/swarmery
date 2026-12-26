@@ -35,6 +35,7 @@ import (
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/repopath"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/runcore"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/worktree"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/wsingest"
 )
 
 // DocMode is how a phase run holds its document.
@@ -148,21 +149,29 @@ func (info phaseInfo) planDocPath() string {
 }
 
 // ownSpecPaths are the files under specs/ a branch-mode run may change: its own
-// document, and the plan's SUMMARY.md when it is the plan's final phase. nil in
-// the lend mode.
+// document, and the plan's SUMMARY.md when it is this phase's to write
+// (writesSummary). nil in the lend mode.
 func (info phaseInfo) ownSpecPaths() []string {
 	if info.DocMode != DocBranch || info.DocRel == "" {
 		return nil
 	}
 	out := []string{info.DocRel}
-	if info.FinalPhase {
+	if info.WritesSummary {
 		out = append(out, info.summaryRel())
 	}
 	return out
 }
 
-// isFinalPhase reports whether the phase has the highest seq of its plan.
-func (s *Service) isFinalPhase(info phaseInfo) bool {
+// writesSummary reports whether the plan's SUMMARY.md is this phase's to write:
+// it has the highest seq of its plan, or the plan's copy of its document
+// (planDocPath, not the one the run edits) lists the file as its own work — an
+// optional phase may follow the one that closes the plan.
+func (s *Service) writesSummary(info phaseInfo) bool {
+	doc := info.planDocPath()
+	if raw, err := os.ReadFile(doc); err == nil &&
+		wsingest.NamesPlanSummary(string(raw), filepath.Base(filepath.Dir(doc))) {
+		return true
+	}
 	var max int
 	if err := s.DB.QueryRow(`SELECT COALESCE(MAX(seq), 0) FROM epic_phases WHERE workspace_task_id = ?`,
 		info.WorkspaceTaskID).Scan(&max); err != nil {
@@ -177,8 +186,8 @@ func (s *Service) isFinalPhase(info phaseInfo) bool {
 // above the acceptance criteria are compared with the ones the run started with,
 // ticks aside, and a reworded, added or deleted one is put back by a commit of
 // the daemon (`docs(specs): restore phase N criteria`) and recorded as
-// EventCriteriaTampered. The final phase's specs/<id>/SUMMARY.md is committed
-// the same way. History is never rewritten: every fix is a new commit.
+// EventCriteriaTampered. The specs/<id>/SUMMARY.md of a phase that writes
+// it is committed the same way. History is never rewritten: every fix is a new commit.
 func (s *Service) syncBranchDoc(phaseID int64, info phaseInfo, sessionUUID, wtPath string, freeze *criteriaFreeze) {
 	if wtPath == "" || info.DocRel == "" {
 		return
@@ -209,7 +218,7 @@ func (s *Service) syncBranchDoc(phaseID int64, info phaseInfo, sessionUUID, wtPa
 		}
 		freeze.record(s, phaseID, sessionUUID)
 	}
-	if info.FinalPhase {
+	if info.WritesSummary {
 		commit(info.summaryRel(), fmt.Sprintf("docs(specs): record phase %d progress", info.Seq))
 	}
 }
@@ -249,8 +258,8 @@ func branchDocPrompt(prompt string, info phaseInfo) string {
 		" (relative to the worktree root) — edit it there and commit it with your work: it travels on this run's branch, in the same PR as the code, " +
 		"and whatever you leave uncommitted the daemon commits when the run ends. " +
 		"Edit no other file of the plan (its README.md, spec.md, manifest.json or another phase's document)"
-	if info.FinalPhase {
-		branch += "; as the plan's final phase you may also write the plan's summary at " + info.summaryRel()
+	if info.WritesSummary {
+		branch += "; this phase closes the plan, so you may also write the plan's summary at " + info.summaryRel()
 	}
 	branch += "."
 	lend := fmt.Sprintf(lendDocSentence, info.DocRel)
@@ -322,7 +331,7 @@ func excludeServiceDir(h planhome.Home) { planstate.ExcludeServiceDir(h) }
 func (s *Service) inBranch(info phaseInfo, rel, wt string) phaseInfo {
 	info.DocMode, info.DocRel, info.PlanDocPath = DocBranch, rel, info.DocPath
 	info.DocPath = filepath.Join(wt, filepath.FromSlash(rel))
-	info.FinalPhase = s.isFinalPhase(info)
+	info.WritesSummary = s.writesSummary(info)
 	return info
 }
 

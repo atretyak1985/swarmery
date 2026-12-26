@@ -551,10 +551,9 @@ type phaseInfo struct {
 	// own copy of the document — the worktree file in the branch mode, the
 	// overlay copy for a merged plan's lend-mode phase; "" otherwise.
 	PlanDocPath string
-	// FinalPhase: the phase has its plan's highest seq, so a branch-mode run may
-	// write the plan's SUMMARY.md beside its document. Set by Start in the branch
-	// mode only.
-	FinalPhase bool
+	// WritesSummary: a branch-mode run may write the plan's SUMMARY.md beside its
+	// document (writesSummary). Set by Start in the branch mode only.
+	WritesSummary bool
 	// QualityLevel is the run's effective quality level, resolved and stamped by
 	// Start (quality.go). The copy-back freezes the criteria at standard and above
 	// (criteria_freeze.go). "" (off) for a run Start did not open.
