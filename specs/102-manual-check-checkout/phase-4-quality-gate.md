@@ -1,5 +1,5 @@
 # Phase 4 — Quality gate: whole suites, guide, one real check
-Status: Pending
+Status: In progress
 **Covers:** SC-1, SC-2, SC-3, SC-4, SC-5, SC-6
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 2, 3 · **Estimate:** S
 **Verify:** normal
@@ -56,10 +56,10 @@ Phases 2 and 3.
 
 ## Acceptance Criteria
 
-- [ ] `npm --prefix tools/swarmery/web test` exits 0
-- [ ] `go -C tools/swarmery vet ./...` and `go -C tools/swarmery test -count=1 ./internal/phaserun ./internal/wtjanitor` exit 0
-- [ ] `grep -c check-checkout` prints at least 1 for `docs/guides/guide-plans.md` and for `docs/guides/uk/guide-plans.md` under `tools/swarmery`
-- [ ] `bash scripts/scan-flavor.sh` prints `✓ clean`
+- [x] `npm --prefix tools/swarmery/web test` exits 0
+- [x] `go -C tools/swarmery vet ./...` and `go -C tools/swarmery test -count=1 ./internal/phaserun ./internal/wtjanitor` exit 0
+- [x] `grep -c check-checkout` prints at least 1 for `docs/guides/guide-plans.md` and for `docs/guides/uk/guide-plans.md` under `tools/swarmery`
+- [x] `bash scripts/scan-flavor.sh` prints `✓ clean`
 - [ ] [MANUAL] `make -C tools/swarmery build` and `make -C tools/swarmery test` exit 0 outside the run sandbox
 - [ ] [MANUAL] on one real phase with an unmerged branch, the copied command runs from the home directory on the commit the card shows
 - [ ] [MANUAL] within 10 minutes after that phase's last `[MANUAL]` box is ticked, the directory is gone
@@ -103,4 +103,48 @@ risks: ["an unrelated load-sensitive test may fail in the whole suite"]
 confidence: 0.8
 ```
 
+```yaml
+kind: posterior
+written_at: 2026-12-26T21:45:00Z
+areas: [tools/swarmery/docs/guides, specs/102-manual-check-checkout]
+files: [tools/swarmery/docs/guides/guide-plans.md, tools/swarmery/docs/guides/uk/guide-plans.md, specs/102-manual-check-checkout/SUMMARY.md]
+size_band: S
+duration_band: 30-90m
+outcome: done
+risks: ["the go suites need -p 1 under the run's worker budget", "a guide drift/coverage test may expect an exact routes-table shape"]
+confidence: 0.85
+```
+
 ## Completion Report
+
+**Shipped (SC-1…SC-6 described; AD-1, AD-2, AD-4, AD-5, AD-6, AD-7 documented).** I added a new subsection, "A ready checkout for manual checks" / «Готова тека для ручних перевірок», to `tools/swarmery/docs/guides/guide-plans.md` and `tools/swarmery/docs/guides/uk/guide-plans.md`, just before "Plan states and landing". It covers:
+- which commit the daemon picks, and the offline fallback;
+- that the directory is separate and detached, and the operator's checkout is untouched;
+- that the dashboard runs nothing (the copied text is `(cd '<path>' && <command>)`);
+- that dependencies are not installed;
+- that the directory disappears within the 10-minute sweep, and when it stays;
+- a table of what to do on `check-checkout-dirty` and `check-checkout-moved`.
+
+The routes table in both languages gains the POST and GET `check-checkout` rows. I also wrote `specs/102-manual-check-checkout/SUMMARY.md`. It covers phases 1–4, lists the open `[MANUAL]` checks, and says phase 5 is optional and still open.
+
+**Commits:** `6c297375` docs(swarmery): describe the manual-check checkout in the plans guide. The daemon commits this doc's ticks and report.
+
+**Verification:**
+- `npm --prefix tools/swarmery/web test -- --maxWorkers=2` → exit 0. Test Files 290 passed (290), Tests 2864 passed (2864).
+- `go -C tools/swarmery vet ./...` → exit 0.
+- `go -C tools/swarmery test -p 1 -count=1 ./internal/phaserun ./internal/wtjanitor` (route env unset) → `ok phaserun 190.7s`, `ok wtjanitor 12.2s`.
+- `go test -run 'Doc|Guide' ./internal/api` → ok. This is an extra check, because the docs tab embeds the guides.
+- `grep -c check-checkout` → 5 for the en guide and 5 for the uk guide.
+- `bash scripts/scan-flavor.sh` → `✓ clean — no project/domain tokens remain`.
+
+**Deviations:**
+- I ran the go suites with `-p 1` because of the run's worker budget (see the phase 1 report).
+- For `check-checkout-moved`, the guide gives the recovery command `git -C <path> checkout --detach refs/swarmery/check/phase-<id>`. The GET's `commit` field is what the checkout currently holds, so "go back to the commit the card shows" would be wrong advice.
+
+**Deferrals:** the three `[MANUAL]` checks (make build/test outside the sandbox, the real-phase command, removal within 10 minutes) and `[LAND]` belong to the operator. Phase 5 was not touched.
+
+**Where reality diverged:** nowhere. The guide test risk in the posterior did not happen.
+
+**Blocked calls:** one. The phase-guard hook refused `git add` of this phase doc, as it did in phases 1–3. The daemon commits it at run end.
+**Delegation cost:** none; no subagents were used.
+**What would have made this cheaper:** stating the card's exact button labels and the sweep interval in the phase doc would have saved reading phases 1–3's reports and catalogs.
