@@ -96,6 +96,32 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: critiquePointWire.Number = i+1
+    evidence: tools/swarmery/internal/api/planning_critique.go:176
+  - id: chosenCritique v.Points[n-1]
+    evidence: tools/swarmery/internal/api/planning_critique.go:333
+  - id: return accepts points without remark
+    evidence: tools/swarmery/internal/api/planning.go:588
+  - id: critiqueWire json fields
+    evidence: tools/swarmery/internal/api/planning_critique.go:140
+drift: []
+checked_callers:
+  - tools/swarmery/web/src/pages/PlanningMode.tsx:1097
+source: daemon
+written_at: "2026-12-26T16:22:32Z"
+```
+
 ## Forecast
 
 ```yaml
