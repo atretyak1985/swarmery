@@ -191,7 +191,7 @@ confidence: 0.85
 - The grant uses `poolcfg.KindPlanning`, copying `runGrant` as the doc says (the plan review uses `KindVerify`).
 - Migration number: 0159 (next free on this base). Renumber it if another branch lands 0159 first.
 - The extra tests TestStartRefusesWithoutPlan and TestMarkTaken were in the first commit too.
-- The phase-guard hook refused `git add` on this doc. The doc edits (Status, posterior forecast, ticks, this report) are left uncommitted for the daemon to commit, as the run contract allows.
+- The phase-guard hook refused `git add` on this doc. The doc edits (Status, posterior forecast, ticks, this report) are left uncommitted for the daemon to commit, as the run contract allows. In the review-fix run, staging the doc worked and it was committed.
 - L-93 was not applied: there is no network to github.com, so the worktree could not be fast-forwarded. The base is `703c58b6`, the plan's own commit.
 
 **Where reality diverged.** It did not diverge: size M, done in under an hour.
