@@ -25,15 +25,16 @@ import (
 // dir — every one of them must follow a move, or the moved plan's phases,
 // reviews and evidence lose their rows.
 var PathColumns = []struct{ Table, Column string }{
-	{"tasks", "workspace_dir"},        // a card's micro-plan dir
-	{"task_artifacts", "path"},        // the plan dir; retro / ORCHESTRATION / agents.md files
-	{"epic_phases", "doc_path"},       // each phase doc; with the task, the phase row's key
-	{"plan_revisions", "plan_dir"},    // the plan dir a staged revision applies to
-	{"planning_sessions", "plan_dir"}, // the dir the wizard saved
-	{"phase_reopens", "doc_path"},     // the reopened phase's doc
-	{"review_blocks", "doc_path"},     // review rounds, keyed by doc
-	{"review_findings", "doc_path"},   // review findings, keyed by doc
-	{"decision_evidence", "doc_path"}, // decision evidence, keyed by doc
+	{"tasks", "workspace_dir"},         // a card's micro-plan dir
+	{"task_artifacts", "path"},         // the plan dir; retro / ORCHESTRATION / agents.md files
+	{"epic_phases", "doc_path"},        // each phase doc; with the task, the phase row's key
+	{"plan_revisions", "plan_dir"},     // the plan dir a staged revision applies to
+	{"planning_sessions", "plan_dir"},  // the dir the wizard saved
+	{"planning_critiques", "plan_dir"}, // the plan dir the critic read
+	{"phase_reopens", "doc_path"},      // the reopened phase's doc
+	{"review_blocks", "doc_path"},      // review rounds, keyed by doc
+	{"review_findings", "doc_path"},    // review findings, keyed by doc
+	{"decision_evidence", "doc_path"},  // decision evidence, keyed by doc
 }
 
 // RewritePaths moves every stored path under old to the same place under new
