@@ -1,5 +1,5 @@
 # Phase 3 — The button and the ready command
-Status: Pending
+Status: In progress
 **Covers:** SC-5, SC-6
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 1 · **Estimate:** M
 **Verify:** normal
@@ -73,14 +73,14 @@ Phase 1 (the routes and types).
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `npm --prefix tools/swarmery/web test -- src/pages/plans/checkCommand.test.ts` fails on it
-- [ ] `npm --prefix tools/swarmery/web test -- src/pages/plans/checkCommand.test.ts` passes for 4 cases: a plain command, a path with a space, a path with a quote, a command naming `repoRoot`
-- [ ] `npm --prefix tools/swarmery/web test -- src/pages/plans/criteriaModel.test.ts` passes with its existing cases unchanged, plus two commands in one criterion and a command starting with `NAME=value`
-- [ ] `npm --prefix tools/swarmery/web test -- src/pages/plans/CheckCheckoutCard.test.tsx` passes for the 5 states, and shows no card when no `[MANUAL]` box is open
-- [ ] `npm --prefix tools/swarmery/web test -- src/pages/plans/ManualChecklist.test.tsx` passes: the copied text equals `checkCommand` of that command
-- [ ] `npm --prefix tools/swarmery/web test` exits 0, the i18n tests included
-- [ ] `npm --prefix tools/swarmery/web run build` and `npm --prefix tools/swarmery/web run lint` exit 0
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only test files, and `npm --prefix tools/swarmery/web test -- src/pages/plans/checkCommand.test.ts` fails on it
+- [x] `npm --prefix tools/swarmery/web test -- src/pages/plans/checkCommand.test.ts` passes for 4 cases: a plain command, a path with a space, a path with a quote, a command naming `repoRoot`
+- [x] `npm --prefix tools/swarmery/web test -- src/pages/plans/criteriaModel.test.ts` passes with its existing cases unchanged, plus two commands in one criterion and a command starting with `NAME=value`
+- [x] `npm --prefix tools/swarmery/web test -- src/pages/plans/CheckCheckoutCard.test.tsx` passes for the 5 states, and shows no card when no `[MANUAL]` box is open
+- [x] `npm --prefix tools/swarmery/web test -- src/pages/plans/ManualChecklist.test.tsx` passes: the copied text equals `checkCommand` of that command
+- [x] `npm --prefix tools/swarmery/web test` exits 0, the i18n tests included
+- [x] `npm --prefix tools/swarmery/web run build` and `npm --prefix tools/swarmery/web run lint` exit 0
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -107,6 +107,31 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: RunConflictCode check-checkout-dirty/moved
+    evidence: tools/swarmery/web/src/api/types.ts:4044
+  - id: CheckCheckout
+    evidence: tools/swarmery/web/src/api/types.ts:4089
+  - id: ErrCheckCheckoutMoved
+    evidence: tools/swarmery/internal/phaserun/checkcheckout.go:44
+drift: []
+checked_callers:
+  - tools/swarmery/web/src/pages/plans/PhaseCriteriaTab.tsx:193
+  - tools/swarmery/web/src/pages/plans/PhaseNextAction.tsx:593
+source: daemon
+written_at: "2026-12-26T19:16:15Z"
+```
+
 ## Forecast
 
 ```yaml
@@ -121,4 +146,52 @@ risks: ["widening the command prefixes may move text out of prose on existing cr
 confidence: 0.7
 ```
 
+```yaml
+kind: posterior
+written_at: 2026-12-26T19:20:00Z
+areas: [tools/swarmery/web/src/pages/plans, tools/swarmery/web/src/api, tools/swarmery/web/src/mock, tools/swarmery/web/src/locales]
+files: [tools/swarmery/web/src/pages/plans/CheckCheckoutCard.tsx, tools/swarmery/web/src/pages/plans/useCheckCheckout.ts, tools/swarmery/web/src/pages/plans/checkCommand.ts, tools/swarmery/web/src/pages/plans/criteriaModel.ts, tools/swarmery/web/src/pages/plans/PhaseCriteriaTab.tsx, tools/swarmery/web/src/pages/plans/ManualChecklist.tsx, tools/swarmery/web/src/pages/plans/PhaseNextAction.tsx, tools/swarmery/web/src/api.ts]
+size_band: M
+duration_band: 90m-4h
+outcome: done
+risks: ["GET always answers fetched=false, so the offline warning must follow only a POST", "ManualChecklist needs the phase id as a new prop", "existing PhaseCriteriaTab tests now trigger a GET they do not mock"]
+confidence: 0.75
+```
+
 ## Completion Report
+
+**Shipped (SC-5, SC-6, AD-7).** Both places that list `[MANUAL]` criteria now show the same card and use the same hook. The card appears once per phase, above the manual criteria, and only while a `[MANUAL]` box is open. The places are the Criteria tab's manual group (`PhaseCriteriaTab.tsx`) and the manual-open checklist (`ManualChecklist.tsx`, reached through `PhaseNextAction.tsx`).
+- The card has five states:
+  - none: the button «Підготувати перевірку» / "Prepare the check";
+  - preparing: the button is disabled and reads "Preparing the check…";
+  - ready: path, branch (`ref`), a 7-character commit and its subject, the "Update" button, and a note that dependencies are not installed;
+  - offline: the same, plus an `alert` that the code may be out of date;
+  - refused (`check-checkout-dirty` or `check-checkout-moved`): what to do comes first (commit or remove the changes, then press Update), then the files.
+- Every command in a manual row is shown on its own code line. It gets a copy button only once a checkout exists. The copied text is `checkCommand(cmd, checkout)` = `(cd '<path>' && <cmd>)`. A quote in the path is written as `'\''`, and `repoRoot` as a whole path prefix is replaced with the checkout path.
+- `splitCriterion` gains `commands: string[]`. The prefix list adds pnpm, yarn, cargo, python3, swarmery and sqlite3, and allows leading `NAME=value` words. `command` and `prose` are unchanged.
+- New client calls in `api.ts`: `fetchCheckCheckout` (GET) and `prepareCheckCheckout` (POST), which throw `CheckCheckoutError` with `code` and `files`. Mock data: `mockApi.checkCheckout`. All new strings are translated into Ukrainian (`plans.po`, `shared.po`).
+- The dashboard runs no command and ticks nothing. The way a criterion is ticked is unchanged.
+
+**Files:** new `CheckCheckoutCard.tsx`, `useCheckCheckout.ts`, `checkCommand.ts`, `checkCommand.test.ts`, `CheckCheckoutCard.test.tsx`. Modified `criteriaModel.ts` and its test, `PhaseCriteriaTab.tsx`, `ManualChecklist.tsx` and its test, `PhaseNextAction.tsx`, `api.ts`, `mock/data.ts`, `locales/{en,uk}/{plans,shared}.po`.
+**Commits:** `d9742028` (tests only; 4 files failed: three on missing modules, criteriaModel on 4 new cases) → `ba659b42` (implementation and catalogs).
+
+**Verification:**
+- `npm --prefix tools/swarmery/web test -- --maxWorkers=2`: Test Files 289 passed (289), Tests 2857 passed (2857), i18n coverage/catalog tests included.
+- `npm run build`: exit 0 (`✓ built in 2.58s`).
+- `npm run lint`: exit 0. One warning left, which predates this phase: `laterModel.test.ts` noUnusedImports.
+- `i18n:extract`: uk is missing 0 strings in every catalog.
+
+**Deviations:**
+- `criteriaModel.test.ts`: one existing assertion changed from `toEqual({prose, command:null, tags:[]})` to `toMatchObject`. The extra `commands` key would otherwise fail `toEqual`. What it asserts about those three fields is the same.
+- The offline warning appears only after a POST. GET always answers `fetched:false`, so a plain read would otherwise always look offline.
+- A GET whose `dirtyFiles` is not empty shows a plain amber note in the ready state ("Update will be refused…").
+- `ManualChecklist` gained a required `phaseId` prop.
+- The API error string went to `shared.po`, because Lingui puts `src/api.ts` strings there.
+- Manual rows in the Criteria tab list all their commands through `CheckCommands`. Automatic and `[LAND]` rows keep the single command line they had.
+- The commit with the code does not include this doc's ticks and report: the phase-guard hook refuses to stage it from Bash, so the daemon commits it when the run ends.
+
+**Where reality diverged:** small. The GET-is-never-fetched issue and the `shared.po` catalog were not foreseen in the prior forecast.
+
+**Blocked calls:** one. `git add` of this phase doc was refused by the phase-guard hook. The code was committed without it.
+**Delegation cost:** none; no subagents were used.
+**What would have made this cheaper:** a note in the plan that GET always answers `fetched:false`, so the offline state needs the POST's answer.

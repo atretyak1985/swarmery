@@ -671,6 +671,10 @@ msgstr "критерії приймання"
 msgid "Acceptance criteria"
 msgstr "Критерії приймання"
 
+#: src/pages/plans/DeferredTickNote.tsx
+msgid "Accepted — it is saved once the review and verification end. If they send the work back, check again."
+msgstr "Прийнято — збережеться, щойно завершаться рев’ю й перевірка. Якщо вони повернуть роботу на доопрацювання, перевірте ще раз."
+
 #: src/pages/plans/phaseChips.tsx
 msgid "accepting…"
 msgstr "приймаємо…"
@@ -1095,6 +1099,10 @@ msgstr "вигляд дошки"
 msgid "board…"
 msgstr "дошка…"
 
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "branch"
+msgstr "гілка"
+
 #: src/pages/plans/ReviewStateLedger.tsx
 msgid "Branch"
 msgstr "Гілка"
@@ -1184,6 +1192,10 @@ msgstr "запитано зміни"
 #: src/pages/planning/CostBadge.tsx
 msgid "cheap to change"
 msgstr "дешево змінити"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "check checkout"
+msgstr "тека для перевірки"
 
 #: src/pages/plans/graderInputs.ts
 msgid "Check first"
@@ -1319,6 +1331,7 @@ msgstr "Закриваємо…"
 msgid "collapse plan files · \\"
 msgstr "згорнути файли плану · \\"
 
+#: src/pages/plans/CheckCheckoutCard.tsx
 #: src/pages/plans/TddVerdict.tsx
 msgid "commit"
 msgstr "коміт"
@@ -1374,6 +1387,10 @@ msgstr "Продовжує на існуючій гілці запуску."
 msgid "contract broken: {flagList}"
 msgstr "контракт порушено: {flagList}"
 
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "copied"
+msgstr "скопійовано"
+
 #: src/pages/plans/LandFailure.tsx
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Copied"
@@ -1388,9 +1405,18 @@ msgstr "копіює markdown у проєкт, щоб його промпти м
 msgid "Copy"
 msgstr "Копіювати"
 
+#: src/pages/plans/CheckCheckoutCard.tsx
 #: src/pages/plans/LandFailure.tsx
 msgid "copy failed"
 msgstr "копіювання не вдалося"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "copy it, ready to paste in any directory"
+msgstr "скопіювати готовою — вставте в будь-якій теці"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "copy: {command}"
+msgstr "скопіювати: {command}"
 
 #: src/pages/plans/RestoreAccessPanel.tsx
 msgid "Copy: {command}"
@@ -1580,6 +1606,10 @@ msgstr "залежності"
 #: src/pages/plans/PhaseSideCards.tsx
 msgid "Dependencies"
 msgstr "Залежності"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "Dependencies are not installed in it: install them there if a check needs them."
+msgstr "Залежності в ній не встановлено: встановіть їх там, якщо перевірка їх потребує."
 
 #: src/pages/planning/RefineModal.tsx
 msgid "Describe what should change. The plan will update, and the next questions will follow your direction."
@@ -1965,6 +1995,14 @@ msgstr "завершення роботи"
 #: src/pages/plans/forecastStoryModel.ts
 msgid "finishing with some concerns"
 msgstr "завершення із застереженнями"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "First commit or remove the changes in that directory, then press Update again. A commit was made in the checkout, so it was left as it is."
+msgstr "Спершу закомітьте або приберіть зміни в цій теці, а тоді натисніть «Оновити» ще раз. У теці зроблено коміт, тому її залишено як є."
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "First commit or remove the changes in that directory, then press Update again. The checkout holds work made in it, so it was left as it is."
+msgstr "Спершу закомітьте або приберіть зміни в цій теці, а тоді натисніть «Оновити» ще раз. У теці є зроблена в ній робота, тому її залишено як є."
 
 #: src/pages/plans/PhaseReopens.tsx
 msgid "fix →"
@@ -3205,6 +3243,10 @@ msgstr "Огляд"
 msgid "partial"
 msgstr "частково"
 
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "path"
+msgstr "шлях"
+
 #: src/pages/plans/AllowPathsField.tsx
 msgid "paths to open"
 msgstr "шляхи, які відкрити"
@@ -3569,6 +3611,14 @@ msgstr "PR"
 #: src/pages/plans/phaseStateCopy.ts
 msgid "PR open"
 msgstr "PR відкрито"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "Prepare the check"
+msgstr "Підготувати перевірку"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "Preparing the check…"
+msgstr "Готую перевірку…"
 
 #: src/pages/plans/LandFailure.tsx
 msgid "Press the button that removes the extra files."
@@ -4822,6 +4872,15 @@ msgstr "Гілку запушено. Виконайте цю команду, щ�
 msgid "The branch stays as it is; only its change request opens."
 msgstr "Гілка залишається без змін; відкривається лише її запит на зміни."
 
+#. placeholder {0}: checkout.dirtyFiles.join(', ')
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "The checkout holds changes, so Update will be refused until they are committed or removed: {0}"
+msgstr "У теці є зміни, тож «Оновити» буде відхилено, доки їх не закомітять або не приберуть: {0}"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "The code for the manual checks, in a directory of its own"
+msgstr "Код для ручних перевірок в окремій теці"
+
 #: src/pages/plans/LandedAsPanel.tsx
 msgid "The code host did not answer for that {changeShort} — check the number and try again."
 msgstr "Сервер репозиторію не відповів щодо цього {changeShort} — перевірте номер і спробуйте ще раз."
@@ -5067,6 +5126,10 @@ msgstr "PR запису #{0} несе їх у гілку за замовчува
 #: src/pages/plans/PlanHeader.tsx
 msgid "the record PR carries them into the default branch"
 msgstr "PR запису несе їх у гілку за замовчуванням"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgid "The remote could not be reached: the code may be out of date. Press Update to try again."
+msgstr "Не вдалося зв’язатися з віддаленим репозиторієм: код може бути застарілим. Натисніть «Оновити», щоб спробувати ще раз."
 
 #: src/pages/plans/ReviewFindings.tsx
 msgid "the review says the phase doc itself is wrong — revise the plan, a rerun cannot fix it"
@@ -5387,6 +5450,11 @@ msgstr "без звіту"
 #: src/pages/plans/phaseChips.tsx
 msgid "unverified"
 msgstr "неперевірено"
+
+#: src/pages/plans/CheckCheckoutCard.tsx
+msgctxt "check checkout: prepare it again on the newest code"
+msgid "Update"
+msgstr "Оновити"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "updated {ago} ago"

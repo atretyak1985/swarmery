@@ -300,6 +300,15 @@ type Service struct {
 	// ("<kind>/<phaseID>/<refusal code>", tdd_sweep.go), held in memory: a restart logs
 	// each refusal once more. The zero value works.
 	sweepRefused sync.Map
+	// Busy is an OPTIONAL seam for the check checkout sweep
+	// (checkcheckout_sweep.go): whether a process or a live session is inside
+	// path. The daemon wires it to wtjanitor.ProcLiveness. nil ⇒ the question has
+	// no answer, and the sweep removes nothing.
+	Busy func(path string) (bool, error)
+	// checkKept is the check checkout sweep's last logged keep reason per path,
+	// so a checkout kept for the same reason every tick logs it once. The zero
+	// value works.
+	checkKept sync.Map
 	// tddReran holds "<phaseID>@<branch tip>" for every tip the test-first check
 	// was already re-run at automatically (tddFollowUp, tdd_rounds.go): one
 	// re-run per tip, in memory — a restart allows at most one more. The zero

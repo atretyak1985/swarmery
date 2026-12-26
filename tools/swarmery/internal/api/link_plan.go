@@ -510,7 +510,7 @@ func phaseViewTitle(name string) string {
 // buildPlanView renders the view of ep at phase wantPhase (0 = the active phase:
 // the first In progress, else the first not Done, else the last). nil when the
 // plan has no phases.
-func buildPlanView(r *http.Request, ep *planEpicPhases, wantPhase int64, chosenBy string) *planView {
+func (h *Handler) buildPlanView(r *http.Request, ep *planEpicPhases, wantPhase int64, chosenBy string) *planView {
 	if len(ep.phases) == 0 {
 		return nil
 	}
@@ -539,7 +539,9 @@ func buildPlanView(r *http.Request, ep *planEpicPhases, wantPhase int64, chosenB
 	// The doc itself, not the scanned counts: a tick lands on disk now and in
 	// epic_phases only on the next rescan, and the terminal must show it at once.
 	if body, err := os.ReadFile(p.DocPath); err == nil {
-		crit := wsingest.ListCriteria(string(body))
+		// A tick waiting for the run's checks reads as made (deferred_ticks.go).
+		text, _ := h.withDeferredTicks(ep.epic.id, p.DocPath, relToPlan(ep.epic.planDir, p.DocPath), string(body))
+		crit := wsingest.ListCriteria(text)
 		ph.Done, ph.Total = 0, len(crit)
 		for i, c := range crit {
 			if c.Done {
@@ -653,7 +655,7 @@ func (h *Handler) linkPlanGet(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			want, _ := strconv.ParseInt(row.phaseID, 10, 64)
-			if v := buildPlanView(r, ep, want, planChosenTerminal); v != nil {
+			if v := h.buildPlanView(r, ep, want, planChosenTerminal); v != nil {
 				writeJSON(w, v, nil)
 				return
 			}
@@ -674,7 +676,7 @@ func (h *Handler) linkPlanGet(w http.ResponseWriter, r *http.Request) {
 	}
 	var v *planView
 	if ep != nil {
-		v = buildPlanView(r, ep, 0, planChosenAuto)
+		v = h.buildPlanView(r, ep, 0, planChosenAuto)
 	}
 	if v == nil {
 		w.WriteHeader(http.StatusNoContent)
@@ -800,7 +802,7 @@ func (h *Handler) linkPlanSelect(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	writeJSON(w, buildPlanView(r, ep, p.ID, planChosenTerminal), nil)
+	writeJSON(w, h.buildPlanView(r, ep, p.ID, planChosenTerminal), nil)
 }
 
 // ── POST /api/link/plan/tick ──────────────────────────────────────────────────
@@ -854,7 +856,7 @@ func (h *Handler) linkPlanTick(w http.ResponseWriter, r *http.Request) {
 	// The scanner folds the new counts in on its next pass and publishes again;
 	// this frame makes an open Plans page refetch now, like a run edge does.
 	publishPlanUpdated(ep.epic.id)
-	writeJSON(w, buildPlanView(r, ep, p.ID, h.chosenByFor(b.Session)), nil)
+	writeJSON(w, h.buildPlanView(r, ep, p.ID, h.chosenByFor(b.Session)), nil)
 }
 
 // ── POST /api/link/plan/run ───────────────────────────────────────────────────

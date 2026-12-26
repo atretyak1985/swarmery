@@ -2901,6 +2901,9 @@ func cmdServe(args []string) error {
 	// the test-first one says so on the phase (verdict `error`) instead of going
 	// quiet.
 	phaserunSvc.Git = wtMgr.Git
+	// Plan 102 phase 2: the check checkout sweep keeps a checkout while a process
+	// or a live session is inside — the janitor's own liveness probe.
+	phaserunSvc.Busy = wtjanitor.ProcLiveness{Proc: procwatch.OsProvider{}, DB: db}.Busy
 	if err := phaserunSvc.HealStale(); err != nil {
 		log.Printf("warning: phaserun heal on startup: %v", err)
 	}
@@ -3187,6 +3190,12 @@ func cmdServe(args []string) error {
 		})
 	}
 
+	// Criteria ticked while a finished run still held its phase document
+	// (internal/api/deferred_ticks.go), written once it lets go.
+	go proflabel.Run(ctx, "deferred-ticks", func(ctx context.Context) {
+		api.RunDeferredTicks(ctx, db)
+	})
+
 	// The mirrors of the default branch merged specs plans are read from
 	// (planstate): one fetch-and-move per project at start, off the boot path.
 	// A no-op while SWARMERY_PLAN_BRANCH_MODE is off.
@@ -3295,6 +3304,13 @@ func cmdServe(args []string) error {
 			// at once; this tick is the net under it.
 			if _, err := phaserunSvc.AutopilotAnswerPass(time.Now()); err != nil {
 				log.Printf("error: autopilot answer pass: %v", err)
+			}
+			// Plan 102 phase 2: remove each check checkout no open [MANUAL]
+			// criterion needs and that holds no work. Last on the tick, and
+			// CheckCheckoutSweep recovers a panic per checkout itself, so it
+			// never stops the passes above.
+			if _, err := phaserunSvc.CheckCheckoutSweep(time.Now()); err != nil {
+				log.Printf("error: check checkout sweep: %v", err)
 			}
 		}
 		sweep()

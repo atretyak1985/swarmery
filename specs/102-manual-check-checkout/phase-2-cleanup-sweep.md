@@ -1,5 +1,5 @@
 # Phase 2 — The daemon removes it when the checks are done
-Status: Pending
+Status: In progress
 **Covers:** SC-4
 **Repo:** `swarmery` · **Branch:** `swarm/phase-<id>` · **Depends on:** 1 · **Estimate:** S
 **Verify:** normal
@@ -68,14 +68,14 @@ Phase 1 (the path, the ref and the mutex).
 
 ## Acceptance Criteria
 
-- [ ] First commit holds only test files, and `go -C tools/swarmery test ./internal/phaserun -run TestCheckCheckoutSweep` fails on it
-- [ ] `go test ./internal/phaserun -run TestCheckCheckoutSweep/removes` passes for 3 cases: last manual criterion closed, plan archived, phase row gone; the directory, the worktree entry and the ref are all gone
-- [ ] `go test ./internal/phaserun -run TestCheckCheckoutSweep/keeps` passes for 6 cases: open manual criterion, edited file, untracked file, own commit, busy path, failing `Busy`; the directory listing and HEAD are unchanged and the worktree is still locked
-- [ ] `go test ./internal/phaserun -run TestCheckCheckoutSweep/ignored_files` passes: a checkout holding only git-ignored files is removed
-- [ ] `go test ./internal/phaserun -run TestCheckCheckoutSweep/others` passes: `phase-<id>` and `plan-<id>` worktrees beside it are not touched
-- [ ] `rg -n 'CheckCheckoutSweep' tools/swarmery/cmd/swarmery/main.go` prints at least 1 line
-- [ ] `go -C tools/swarmery vet ./...` exits 0
-- [ ] [LAND] phase PR merged into main
+- [x] First commit holds only test files, and `go -C tools/swarmery test ./internal/phaserun -run TestCheckCheckoutSweep` fails on it
+- [x] `go test ./internal/phaserun -run TestCheckCheckoutSweep/removes` passes for 3 cases: last manual criterion closed, plan archived, phase row gone; the directory, the worktree entry and the ref are all gone
+- [x] `go test ./internal/phaserun -run TestCheckCheckoutSweep/keeps` passes for 6 cases: open manual criterion, edited file, untracked file, own commit, busy path, failing `Busy`; the directory listing and HEAD are unchanged and the worktree is still locked
+- [x] `go test ./internal/phaserun -run TestCheckCheckoutSweep/ignored_files` passes: a checkout holding only git-ignored files is removed
+- [x] `go test ./internal/phaserun -run TestCheckCheckoutSweep/others` passes: `phase-<id>` and `plan-<id>` worktrees beside it are not touched
+- [x] `rg -n 'CheckCheckoutSweep' tools/swarmery/cmd/swarmery/main.go` prints at least 1 line
+- [x] `go -C tools/swarmery vet ./...` exits 0
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
@@ -102,6 +102,40 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: checkLock
+    evidence: tools/swarmery/internal/phaserun/checkcheckout.go:101
+  - id: checkListed
+    evidence: tools/swarmery/internal/phaserun/checkcheckout.go:260
+  - id: checkLockReason
+    evidence: tools/swarmery/internal/phaserun/checkcheckout.go:35
+  - id: CheckCheckoutRef
+    evidence: tools/swarmery/internal/phaserun/checkcheckout.go:87
+  - id: Manager.RootDir
+    evidence: tools/swarmery/internal/worktree/worktree.go:144
+  - id: ProcLiveness.Busy
+    evidence: tools/swarmery/internal/wtjanitor/liveness.go:36
+  - id: epic_phases.workspace_task_id NOT NULL
+    evidence: tools/swarmery/internal/store/migrations/0028_epic_phases.sql:18
+drift: []
+checked_callers:
+  - tools/swarmery/cmd/swarmery/main.go:2878
+  - tools/swarmery/cmd/swarmery/main.go:2906
+  - tools/swarmery/cmd/swarmery/main.go:3306
+source: daemon
+written_at: "2026-12-26T19:22:59Z"
+```
+
 ## Forecast
 
 ```yaml
@@ -116,4 +150,58 @@ risks: ["git worktree remove may refuse a checkout with submodules"]
 confidence: 0.75
 ```
 
+```yaml
+kind: posterior
+written_at: 2026-12-26T19:20:00Z
+areas: [tools/swarmery/internal/phaserun, tools/swarmery/cmd/swarmery]
+files: [tools/swarmery/internal/phaserun/checkcheckout_sweep.go, tools/swarmery/internal/phaserun/checkcheckout_sweep_test.go, tools/swarmery/internal/phaserun/service.go, tools/swarmery/cmd/swarmery/main.go]
+size_band: S
+duration_band: 30-90m
+outcome: done
+risks: ["git commands run from the common git dir of a non-bare repo may behave differently than from the work tree — resolve the work tree from <common>/.. instead", "a sweep waiting on the prepare mutex would stall the shared ticker — use TryLock and keep the checkout"]
+confidence: 0.8
+```
+
 ## Completion Report
+
+**Shipped (SC-4, AD-4, AD-5):** `(*Service).CheckCheckoutSweep` in `tools/swarmery/internal/phaserun/checkcheckout_sweep.go`. It finds `<worktree root>/*/check-<digits>` on disk. The name must be exactly `checkTaskName(id)` and the entry must be a real directory, not a symlink. Each checkout's repository comes from its own `git rev-parse --git-common-dir`. A checkout is kept when any of these holds:
+1. its phase row exists, the plan's task row exists and is not archived, and `criteria_manual_open > 0`;
+2. it is not a registered worktree of that repository;
+3. `git status --porcelain --untracked-files=all` is not empty;
+4. HEAD differs from `refs/swarmery/check/phase-<id>`, or the ref is missing;
+5. `Busy` is nil, errors, or answers true;
+6. any of these questions errors.
+
+Otherwise it runs `worktree unlock`, a plain `worktree remove` (no `--force` anywhere), and `update-ref -d`. If the removal is refused, it locks the checkout again. All of this happens under phase 1's per-checkout mutex (`checkLock`), taken with `TryLock`, so a running prepare keeps the checkout until the next tick and never stalls the shared ticker. A panic while judging one checkout is recovered and keeps that checkout. Every removal is logged. A kept checkout is logged only when its reason changes (`checkKept`).
+- `service.go`: an optional `Busy func(path string) (bool, error)` seam, plus the `checkKept` log set.
+- `cmd/swarmery/main.go`: `Busy` is wired to `wtjanitor.ProcLiveness{Proc: procwatch.OsProvider{}, DB: db}.Busy`. The sweep runs last on the 10-minute `TDDSweep`/`VerifySweep` tick. It is called directly, with no `s.Go(`.
+
+**Commits:** `282b03ff` (tests only, they fail to build: `e.svc.Busy undefined`, `CheckCheckoutSweep undefined`) · `11678bab` (the sweep and the seam) · `4a610989` (wiring in main.go).
+
+**Verification:**
+- `go -C tools/swarmery vet ./...` → exit 0, at the tip.
+- `go test ./internal/phaserun -run TestCheckCheckoutSweep -v` → all 11 subtests PASS:
+  - `removes`: 3 cases;
+  - `keeps`: 6 cases, each checking the directory listing, HEAD, locked status and the ref;
+  - `ignored_files`;
+  - `others`: `phase-<id>` and `plan-<id>` beside the checkout are untouched.
+- `go test -count=1 ./internal/phaserun ./internal/wtjanitor ./cmd/swarmery` (with the route env unset):
+  - `phaserun`: ok (188s);
+  - `wtjanitor`: ok;
+  - `cmd/swarmery`: FAIL in a single test, `TestMemoryConsolidateAppliesWithYes`. It fails with `mkdir ~/.swarmery/config-backups/…: operation not permitted`: the test writes outside this worktree and the run sandbox refuses that. This code does not touch that path. The operator should re-run it outside the sandbox.
+
+**Deviations:**
+- `Busy == nil` means keep, since that question has no answer.
+- A checkout that is not a registered worktree, or that is its repository's main work tree, is also kept. This is extra safety beyond the doc's list.
+- The plan's task row being missing counts as "plan gone", the same as archived.
+- The phase doc could not be staged by me (the `phase-guard` hook refuses `git add` on it). The ticks, forecast and this report stay uncommitted for the daemon to commit at run end.
+
+**Deferrals:** none. `[LAND]` is not mine.
+
+**Blocked calls:** `git add specs/102-manual-check-checkout/phase-2-cleanup-sweep.md` was refused by `phase-guard`.
+
+**Delegation cost:** none; no subagents.
+
+**What would have made this cheaper:** a note in the prompt that the phase doc cannot be staged by the executor would have saved one refused call.
+
+Where reality diverged: nothing material. The forecast's submodule risk did not arise, and running git from `<common>/..` (not from inside `.git`) worked as predicted.

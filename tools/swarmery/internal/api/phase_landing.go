@@ -649,6 +649,10 @@ func (h *Handler) landPhase(w http.ResponseWriter, r *http.Request) {
 	cli, terms := landCLIFor(det.Kind), provider.Terms()
 
 	target := repoprovider.Target{RepoDir: repoDir, RemoteName: repoprovider.DefaultRemote, Remote: det.Remote}
+	if m, ok := h.mergedChangeOf(ctx, provider, target, t); ok {
+		h.landAlreadyMerged(ctx, w, t, action, base, terms, m)
+		return
+	}
 	if err := provider.Push(ctx, target, branch); err != nil {
 		h.writeLandFailure(w, t, det, err, landFailureHints{
 			binary: "`git` is not on the daemon's PATH. Install git, restart the daemon, then land again.",

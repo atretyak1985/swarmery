@@ -5453,6 +5453,9 @@ export interface PlanDoc {
   content: string;
   /** On-disk backup path a write created (absent on GET). */
   backup?: string;
+  /** 0-based lines of `content` whose tick waits for the run's review and
+   * verification to end before it is written. Absent when nothing waits. */
+  deferredLines?: number[];
 }
 
 /** One entry of a plan dir listing (GET /api/epics/{taskId}/files): a

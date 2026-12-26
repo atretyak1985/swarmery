@@ -118,7 +118,7 @@ export function PhaseDetailPanel({
   // `phaseStatus` reads the doc, `running` reads the process; only the second
   // may put the word `running` on screen.
   const running = phase.runState === 'running';
-  const [doc, setDoc] = usePlanDoc(epic.taskId, phase.docRelPath, planDocVersion(phase));
+  const [doc, setDoc, deferred] = usePlanDoc(epic.taskId, phase.docRelPath, planDocVersion(phase));
   const checks = useMemo(() => (doc !== null ? extractChecks(doc) : null), [doc]);
   // The pipeline strip's own read of /state — PhaseStateBlock keeps its own,
   // because the two mount and unmount on different conditions (the strip is
@@ -154,7 +154,7 @@ export function PhaseDetailPanel({
     setToggleErr(null);
     togglePlanCheckbox(epic.taskId, phase.docRelPath, c.line, !c.done)
       .then((d) => {
-        setDoc(d.content);
+        setDoc(d.content, d.deferredLines);
         onDocChanged();
       })
       .catch((e: unknown) => setToggleErr(e instanceof Error ? e.message : String(e)))
@@ -380,6 +380,7 @@ export function PhaseDetailPanel({
           busyLine={busyLine}
           toggleErr={toggleErr}
           onToggle={toggle}
+          deferred={deferred}
           restored={restored}
           terms={terms}
           onOpenRuns={() => onTab('runs')}

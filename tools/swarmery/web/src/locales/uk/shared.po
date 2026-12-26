@@ -5007,6 +5007,10 @@ msgstr "Три доріжки дошки"
 msgid "the built-in default"
 msgstr "вбудоване типове значення"
 
+#: src/api.ts
+msgid "the check checkout call failed ({status})"
+msgstr "запит до теки для перевірки не вдався ({status})"
+
 #: src/components/VcsSignInDialog.tsx
 msgid "The code expired before it was entered. Get a new one."
 msgstr "Код сплив, перш ніж його ввели. Отримайте новий."

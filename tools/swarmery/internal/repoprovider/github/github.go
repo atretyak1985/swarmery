@@ -394,6 +394,54 @@ func (p *Provider) FindChangeRequest(ctx context.Context, t repoprovider.Target,
 	return ref, found, nil
 }
 
+// FindMergedChange implements repoprovider.MergedChangeFinder: `gh pr list
+// --head <head> --state merged --json number,url,mergedAt,headRefOid`.
+func (p *Provider) FindMergedChange(ctx context.Context, t repoprovider.Target, head string) (repoprovider.MergedChange, bool, error) {
+	if err := p.exec.Look(ghBinary); err != nil {
+		return repoprovider.MergedChange{}, false, repoprovider.Classify("", err)
+	}
+	if !repoprovider.ValidRef(head) {
+		return repoprovider.MergedChange{}, false, fmt.Errorf("%w: head %q", ErrInvalidRef, head)
+	}
+	args := []string{"pr", "list", "--head", head, "--state", "merged", "--json", "number,url,mergedAt,headRefOid", "--limit", findLimit}
+	if r := repoArg(t.Remote); r != "" {
+		args = append(args, "--repo", r)
+	}
+	ctx, cancel := netCtx(ctx)
+	defer cancel()
+	stdout, stderr, err := p.exec.Run(ctx, t.RepoDir, p.callEnv(t.Remote.Host), ghBinary, args...)
+	if err != nil {
+		return repoprovider.MergedChange{}, false, repoprovider.Classify(stderr, err)
+	}
+	var items []struct {
+		Number     int    `json:"number"`
+		URL        string `json:"url"`
+		MergedAt   string `json:"mergedAt"`
+		HeadRefOid string `json:"headRefOid"`
+	}
+	if strings.TrimSpace(stdout) != "" {
+		if err := json.Unmarshal([]byte(stdout), &items); err != nil {
+			return repoprovider.MergedChange{}, false, fmt.Errorf("github: unreadable gh pr list output: %s",
+				repoprovider.RedactedTail(stdout, err))
+		}
+	}
+	cands := make([]repoprovider.MergedChange, 0, len(items))
+	for _, it := range items {
+		n := it.Number
+		if n <= 0 {
+			n = prNumber(it.URL)
+		}
+		merged, _ := time.Parse(time.RFC3339, it.MergedAt)
+		cands = append(cands, repoprovider.MergedChange{
+			Ref:      repoprovider.ChangeRef{URL: it.URL, Number: n, Provider: repoprovider.KindGitHub},
+			HeadSHA:  it.HeadRefOid,
+			MergedAt: merged,
+		})
+	}
+	m, found := repoprovider.LatestMerged(cands)
+	return m, found, nil
+}
+
 func prState(v prView) string {
 	if v.MergedAt != "" {
 		return repoprovider.StateMerged

@@ -4,6 +4,7 @@
 
 import type {
   BoardColumn,
+  CheckCheckout,
   BoardTask,
   DispatchStatus,
   DocDetail,
@@ -3090,6 +3091,9 @@ const mockRecurringToolErrors: { name: string; count: number }[] = [
   { name: 'Bash: timeout 120s', count: 12 },
 ];
 
+/** Phases whose check checkout the mock has \"prepared\" (`taskId/phaseId`). */
+const mockCheckCheckouts = new Set<string>();
+
 export const mockApi = {
   async projects(): Promise<Project[]> {
     await delay(120);
@@ -3829,6 +3833,27 @@ export const mockApi = {
     };
     phase.landing = { ...landing, prStatus: { ...prev, checkedAt: new Date().toISOString() } };
     return phase.landing;
+  },
+
+  /** The check checkout of a phase (plan 102): none until prepared, then a
+   *  ready one on the run branch — the mock never fetches, so it answers like
+   *  an offline daemon would after a POST. */
+  async checkCheckout(taskId: number, phaseId: number, prepare: boolean): Promise<CheckCheckout> {
+    await delay(prepare ? 400 : 60);
+    const key = `${String(taskId)}/${String(phaseId)}`;
+    if (prepare) mockCheckCheckouts.add(key);
+    if (!mockCheckCheckouts.has(key)) return { exists: false };
+    return {
+      exists: true,
+      path: `/Users/dev/.swarmery/worktrees/demo/check-${String(phaseId)}`,
+      repoRoot: '/Users/dev/code/demo',
+      ref: `origin/swarm/phase-${String(phaseId)}`,
+      refKind: 'run-branch',
+      commit: '3f2a9c1d7b6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a',
+      subject: 'feat: the change this phase made',
+      fetched: false,
+      dirtyFiles: [],
+    };
   },
 
   /** Phase-run diagnosis. Derived from the seeded phase so the modal renders the

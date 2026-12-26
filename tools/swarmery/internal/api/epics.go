@@ -1841,6 +1841,10 @@ type planDocResponse struct {
 	Origin string `json:"origin,omitempty"`
 	// Backup is the on-disk backup path a PUT/PATCH wrote (absent on GET).
 	Backup string `json:"backup,omitempty"`
+	// DeferredLines are the 0-based lines of Content whose tick is not in the
+	// document yet: it waits for the run's review and verification to end
+	// (deferred_ticks.go). Absent when nothing waits.
+	DeferredLines []int `json:"deferredLines,omitempty"`
 }
 
 // getPlanDoc — GET /api/epics/{taskId}/docs?path=. Read a plan doc.
@@ -1866,7 +1870,8 @@ func (h *Handler) getPlanDoc(w http.ResponseWriter, r *http.Request) {
 		case err != nil:
 			writeErr(w, err)
 		default:
-			writeJSON(w, planDocResponse{Path: rel, Content: string(content), Origin: origin}, nil)
+			text, waiting := h.withDeferredTicks(taskID, path, rel, string(content))
+			writeJSON(w, planDocResponse{Path: rel, Content: text, Origin: origin, DeferredLines: waiting}, nil)
 		}
 		return
 	}
@@ -2029,7 +2034,8 @@ func writePlanDocEditErr(w http.ResponseWriter, err error) {
 // planDocRefusal for an address that does not exist. The line must still be a
 // `- [ ]`/`- [x]` checkbox (400 otherwise). Takes a backup first; a tick that
 // closes the doc's last open criterion hands the phase to the plan branch
-// review (planReviewOnTick).
+// review (planReviewOnTick). A flip made while a finished run's review and
+// verification hold the doc waits for them (deferred_ticks.go).
 func (h *Handler) flipPlanDocCheckbox(taskID int64, rel string, done bool, locate func(lines []string) (int, error)) (planDocResponse, error) {
 	path, err := h.resolvePlanDocForWrite(taskID, rel)
 	if err != nil {
@@ -2037,6 +2043,9 @@ func (h *Handler) flipPlanDocCheckbox(taskID int64, rel string, done bool, locat
 	}
 	route, err := h.routePlanDocWrite(context.Background(), taskID, path, planstate.WriterEdit)
 	if errors.Is(err, planstate.ErrTrackedReadonly) {
+		if route.settling {
+			return h.deferTick(taskID, path, rel, done, locate)
+		}
 		return planDocResponse{}, &planDocRefusal{status: http.StatusConflict, code: codePlanTrackedReadonly,
 			msg: trackedReadonlyMsg(route, "tick")}
 	}
@@ -2066,16 +2075,18 @@ func (h *Handler) flipPlanDocCheckbox(taskID int64, rel string, done bool, locat
 	if m == nil {
 		return planDocResponse{}, &planDocRefusal{status: http.StatusBadRequest, msg: "line is not a checkbox"}
 	}
-	mark := " "
-	if done {
-		mark = "x"
-	}
-	lines[i] = m[1] + mark + m[3]
+	text, nth, _ := criterionKey(lines, i)
+	lines[i] = setCheckbox(lines[i], done)
 	content := strings.Join(lines, "\n")
 
 	if route.routed {
 		if err := h.writeRouted(context.Background(), route, []byte(content),
 			fmt.Sprintf("docs(specs): tick %s of plan %s", route.rel, route.planID)); err != nil {
+			return planDocResponse{}, err
+		}
+		// This write is the criterion's last word: a tick still waiting for it
+		// must not land over it.
+		if err := h.forgetDeferredTick(taskID, rel, text, nth); err != nil {
 			return planDocResponse{}, err
 		}
 		publishPlanUpdated(taskID)

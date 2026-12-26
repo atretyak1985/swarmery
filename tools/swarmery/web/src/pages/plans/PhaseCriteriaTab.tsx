@@ -16,12 +16,15 @@ import type { CriterionEdit, Epic, EpicPhase, ProviderTerms } from '../../api/ty
 import { Loading } from '../../components/ui';
 import { fmtTime } from '../../lib/format';
 import { InlineMarkdown } from '../../lib/markdown';
+import { CheckCheckoutCard, CheckCommands } from './CheckCheckoutCard';
 import { criterionEvidence, splitCriterion } from './criteriaModel';
 import { CriterionLint } from './CriterionLint';
 import { CriterionRestoredMark } from './CriterionRestoredMark';
+import { DeferredTickNote } from './DeferredTickNote';
 import { LandCriterionAction } from './LandCriterionAction';
 import { MonoNote, PhaseSection } from './PhaseSection';
 import type { Check } from './planDetailShell';
+import { type ReadyCheckout, useCheckCheckout } from './useCheckCheckout';
 
 export type CriterionKind = 'auto' | 'manual' | 'land';
 
@@ -165,6 +168,7 @@ function ChecksList({
   lint,
   action,
   evidence,
+  checkout,
 }: {
   checks: Check[];
   phase: Pick<EpicPhase, 'tddMode' | 'testWriter'>;
@@ -173,6 +177,9 @@ function ChecksList({
   lint: (c: Check) => ReactNode;
   action: (c: Check) => ReactNode;
   evidence: (c: Check, kind: CriterionKind) => string;
+  /** The phase's check checkout (plan 102): a `[MANUAL]` row lists every
+   *  command, each with a copy button once the checkout is ready. */
+  checkout: ReadyCheckout | null;
 }): JSX.Element {
   const { t } = useLingui();
   const TAG_LABEL: Record<CriterionKind, string> = {
@@ -184,7 +191,7 @@ function ChecksList({
     <ul className="m-0 list-none p-0">
       {checks.map((c) => {
         const { kind, text } = criterionParts(c.text);
-        const { prose, command, tags } = splitCriterion(text);
+        const { prose, command, commands, tags } = splitCriterion(text);
         const tone = segmentTone(c, phase);
         return (
           <li
@@ -216,7 +223,8 @@ function ChecksList({
                   </span>
                 ))}
               </div>
-              {command !== null && (
+              {kind === 'manual' && <CheckCommands commands={commands} checkout={checkout} />}
+              {kind !== 'manual' && command !== null && (
                 <code className="mt-1 block w-fit rounded bg-surface2 px-1.5 py-0.5 font-mono text-[12px] text-ink-2">
                   {command}
                 </code>
@@ -243,6 +251,7 @@ export function PhaseCriteriaTab({
   busyLine,
   toggleErr,
   onToggle,
+  deferred,
   restored,
   terms,
   onOpenRuns,
@@ -257,6 +266,8 @@ export function PhaseCriteriaTab({
   busyLine: number | null;
   toggleErr: string | null;
   onToggle: (c: Check) => void;
+  /** Lines whose tick waits for the run's checks to end. */
+  deferred: ReadonlySet<number>;
   /** The run's restored criteria (a `criteria_tampered` event). */
   restored: Map<string, CriterionEdit>;
   terms: ProviderTerms | null;
@@ -302,6 +313,8 @@ export function PhaseCriteriaTab({
     land: byKind.land.length,
   };
   const doneCount = (checks ?? []).filter((c) => c.done).length;
+  const openManual = byKind.manual.filter((c) => !c.done).length;
+  const check = useCheckCheckout(epic.taskId, phase.id, openManual > 0);
   const statusText =
     phase.verifyVerdict === null
       ? t`the verifier has not run yet`
@@ -354,14 +367,19 @@ export function PhaseCriteriaTab({
                     </span>
                     <span className="text-[12.5px] text-ink-dim">{GROUP_HINT[kind]}</span>
                   </div>
+                  {kind === 'manual' && (
+                    <CheckCheckoutCard view={check.view} openManual={openManual} onPrepare={check.prepare} />
+                  )}
                   <ChecksList
                     checks={group}
                     phase={phase}
                     onToggle={onToggle}
                     busyLine={busyLine}
+                    checkout={check.checkout}
                     evidence={(c, k) => criterionEvidence(c, phase, { kind: k })}
                     lint={(c) => (
                       <>
+                        {deferred.has(c.line) && <DeferredTickNote />}
                         <CriterionRestoredMark text={c.text} restored={restored} />
                         <CriterionLint
                           taskId={epic.taskId}

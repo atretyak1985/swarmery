@@ -9,7 +9,9 @@
 //
 //   - pr_status / pr_checked_at   the last read, always (a failed read stamps
 //     pr_checked_at too, so one broken PR cannot hold the head of the queue);
-//   - landing_state / landed_at   pr_open → merged, once, when State is merged;
+//   - landing_state / landed_at   pr_open → merged, once, when State is merged
+//     (returned → merged too: a phase sent back whose change request was merged
+//     instead, unless its run is on);
 //   - landing_error               cleared by a successful read, stamped
 //     "<code>: <redacted detail>" by a failed one (the same shape the land
 //     handler writes, so the project's auth banner reads both).
@@ -95,6 +97,9 @@ const (
 	StatePushed = "pushed"
 	StatePROpen = "pr_open"
 	StateMerged = "merged"
+	// StateReturned: the operator sent the phase back; its change request, when
+	// it had one, is still the phase's.
+	StateReturned = "returned"
 )
 
 // landing_error codes. CodeNotAuthenticated matches the land handler's
@@ -112,8 +117,8 @@ var (
 	// ErrPhaseNotFound: no epic_phases row has the id.
 	ErrPhaseNotFound = errors.New("phase not found")
 	// ErrNoChangeRequest: the phase has no change request to read — its
-	// landing_state is neither pr_open nor merged, or it carries neither a URL
-	// nor a number.
+	// landing_state is neither pr_open nor merged (nor returned with no run on),
+	// or it carries neither a URL nor a number.
 	ErrNoChangeRequest = errors.New("phase has no change request")
 	// ErrNoChangeRequestFound: the phase could have a change request (ready or
 	// pushed, with a run branch), the host was asked, and it has no open or
@@ -268,10 +273,14 @@ func (p *Poller) RunOnce(ctx context.Context) (checked, changed int, err error) 
 	}
 	// Read every row of both passes before writing any: the store runs on one
 	// connection, so an UPDATE issued while a cursor is open would wait on itself.
+	// A returned phase keeps its change request, and the operator may merge it
+	// instead of sending the work back: it is read too, unless its run is on.
 	batch, err := p.selectRows(ctx, "open change requests", selectColumns+`
 		 WHERE e.landing_state = ?
+		    OR (e.landing_state = ? AND COALESCE(e.run_state, '') <> 'running'
+		        AND (COALESCE(e.pr_url, '') <> '' OR COALESCE(e.pr_number, 0) > 0))
 		 ORDER BY e.pr_checked_at IS NOT NULL, e.pr_checked_at, e.id
-		 LIMIT ?`, StatePROpen, limit)
+		 LIMIT ?`, StatePROpen, StateReturned, limit)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -380,6 +389,12 @@ func (p *Poller) selectRows(ctx context.Context, what, q string, args ...any) ([
 		return nil, fmt.Errorf("landpoll: select %s: %w", what, err)
 	}
 	return out, nil
+}
+
+// returnedReadable reports whether r is a returned phase whose change request
+// may be read: it has one, and no run is working on the branch.
+func returnedReadable(r phaseRow) bool {
+	return r.landingState == StateReturned && r.runState != "running" && (r.url != "" || r.number > 0)
 }
 
 // discoverable reports whether RefreshOne may ask the host to find r's change
@@ -514,7 +529,7 @@ func (p *Poller) RefreshOne(ctx context.Context, phaseID int64) (repoprovider.Ch
 		}
 		return res.status, res.state, nil
 	}
-	if r.landingState != StatePROpen && r.landingState != StateMerged {
+	if r.landingState != StatePROpen && r.landingState != StateMerged && !returnedReadable(r) {
 		return repoprovider.ChangeStatus{}, r.landingState, ErrNoChangeRequest
 	}
 	if r.url == "" && r.number <= 0 {
@@ -635,21 +650,24 @@ func (p *Poller) store(r phaseRow, st repoprovider.ChangeStatus, now time.Time) 
 	}
 	ts := now.UTC().Format(time.RFC3339)
 	res := pollResult{status: st, state: r.landingState}
-	merging := r.landingState == StatePROpen && st.State == repoprovider.StateMerged
+	merging := (r.landingState == StatePROpen || r.landingState == StateReturned) &&
+		st.State == repoprovider.StateMerged
 
 	var q string
 	args := []any{string(raw), ts}
 	if merging {
-		// Guarded on pr_open: a return or a refresh racing this tick decides.
+		// Guarded on the state it was read in: a return, a finished run or a
+		// refresh racing this tick decides.
 		q = `UPDATE epic_phases
 		        SET pr_status = ?, pr_checked_at = ?, landing_error = NULL,
 		            landing_state = ?, landed_at = ?
-		      WHERE id = ? AND landing_state = ?`
+		      WHERE id = ? AND landing_state = ?
+		        AND NOT (landing_state = 'returned' AND COALESCE(run_state, '') = 'running')`
 		landedAt := ts
 		if !st.MergedAt.IsZero() {
 			landedAt = st.MergedAt.UTC().Format(time.RFC3339)
 		}
-		args = append(args, StateMerged, landedAt, r.phaseID, StatePROpen)
+		args = append(args, StateMerged, landedAt, r.phaseID, r.landingState)
 	} else {
 		q = `UPDATE epic_phases SET pr_status = ?, pr_checked_at = ?, landing_error = NULL WHERE id = ?`
 		args = append(args, r.phaseID)

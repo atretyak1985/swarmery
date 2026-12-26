@@ -21,6 +21,7 @@ const PHASE = {
   checkboxesTotal: 10,
   landOpen: 1,
   manualOpen: 0,
+  runSessionUuid: 'run-1',
 };
 
 function Doc({ phase }: { phase: typeof PHASE }): JSX.Element {

@@ -8,8 +8,10 @@ import type { Check } from './planDetailShell';
 import type { CriterionKind } from './PhaseCriteriaTab';
 
 /** A backtick span starting with one of these reads as a command, not prose —
- *  the doc's own verify/copy-paste-prompt vocabulary. */
-const COMMAND_PREFIX_RE = /^(go|npm|npx|bash|make|grep|rg|git|cd)\s/;
+ *  the doc's own verify/copy-paste-prompt vocabulary — optionally after one or
+ *  more `NAME=value` environment words (`FOO=1 go test ./...`). */
+const COMMAND_PREFIX_RE =
+  /^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(go|npm|npx|pnpm|yarn|cargo|python3|swarmery|sqlite3|bash|make|grep|rg|git|cd)\s/;
 
 /** A backtick span that is nothing but an `SC-n` reference. */
 const TAG_RE = /^SC-\d+$/i;
@@ -20,6 +22,9 @@ export interface SplitCriterion {
   prose: string;
   /** The first command-looking backtick span, unquoted; null when none. */
   command: string | null;
+  /** Every command-looking backtick span, in order — `command` is the first;
+   *  the later ones stay in `prose` too. */
+  commands: string[];
   /** Every `SC-n` backtick span, in order, uppercased. */
   tags: string[];
 }
@@ -30,13 +35,16 @@ export interface SplitCriterion {
  *  without doubling either into the running text. */
 export function splitCriterion(text: string): SplitCriterion {
   const tags: string[] = [];
+  const commands: string[] = [];
   let command: string | null = null;
   const removeSpans: Array<[number, number]> = [];
   const re = /`([^`]*)`/g;
   let m: RegExpExecArray | null = re.exec(text);
   while (m !== null) {
     const content = m[1] ?? '';
-    if (command === null && COMMAND_PREFIX_RE.test(content)) {
+    const isCommand = COMMAND_PREFIX_RE.test(content);
+    if (isCommand) commands.push(content);
+    if (command === null && isCommand) {
       command = content;
       removeSpans.push([m.index, m.index + m[0].length]);
     } else if (TAG_RE.test(content)) {
@@ -54,7 +62,7 @@ export function splitCriterion(text: string): SplitCriterion {
   // test`. `` → "passes ."): drop it rather than leave a dangling mark with a
   // gap in front of it.
   prose = prose.replace(/\s+([.,;:!?])$/, '');
-  return { prose, command, tags };
+  return { prose, command, commands, tags };
 }
 
 /** What `criterionEvidence` needs beyond the check and the phase: the class
