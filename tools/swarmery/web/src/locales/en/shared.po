@@ -1668,6 +1668,10 @@ msgstr "could not read accounts"
 msgid "could not read mcp config"
 msgstr "could not read mcp config"
 
+#: src/workspace/ProjectSwitcher.tsx
+msgid "could not refresh the project list"
+msgstr "could not refresh the project list"
+
 #: src/components/VcsProviderAsk.tsx
 msgid "Could not save the answer: {error}"
 msgstr "Could not save the answer: {error}"
@@ -4072,6 +4076,10 @@ msgstr "refresh"
 #: src/components/usage/UsageChip.tsx
 msgid "refresh failed"
 msgstr "refresh failed"
+
+#: src/workspace/ProjectSwitcher.tsx
+msgid "refresh the project list"
+msgstr "refresh the project list"
 
 #: src/api.ts
 msgid "reject revision failed: {status}"
