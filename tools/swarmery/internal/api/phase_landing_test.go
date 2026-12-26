@@ -354,7 +354,7 @@ func TestLandPhasePushMarksPushed(t *testing.T) {
 	if !fake.Ran("git push -u origin " + landTestBranch) {
 		t.Errorf("branch was not pushed; calls = %v", fake.Calls)
 	}
-	if fake.Ran("gh pr") {
+	if fake.Ran("gh pr create") {
 		t.Errorf("action push must not open a change request; calls = %v", fake.Calls)
 	}
 	// Every tool call runs in the phase's resolved repo root.
@@ -689,7 +689,7 @@ func TestLandPhaseRemoteDivergedIs422WithoutRetry(t *testing.T) {
 	if pushes != 1 {
 		t.Errorf("push attempts = %d, want exactly 1 (no retry); calls = %v", pushes, fake.Calls)
 	}
-	if fake.Ran("gh pr") {
+	if fake.Ran("gh pr create") {
 		t.Error("opened a PR for a branch that was never pushed")
 	}
 }
@@ -1333,8 +1333,8 @@ func TestLandPhasePRAfterClosedOpensNew(t *testing.T) {
 	if !fake.Ran("git push -u origin "+landTestBranch) || !fake.Ran("gh pr create --head "+landTestBranch) {
 		t.Errorf("not re-pushed and re-opened; calls = %v", fake.Calls)
 	}
-	if fake.Ran("gh pr list") {
-		t.Errorf("a fresh open looked up an existing PR; calls = %v", fake.Calls)
+	if fake.Ran("gh pr list --head " + landTestBranch + " --state all") {
+		t.Errorf("a fresh open looked up an existing PR to adopt; calls = %v", fake.Calls)
 	}
 	l := landingOf(t, body)
 	if l["state"] != landingPROpen || l["prUrl"] != landTestPRURL || l["prNumber"] != float64(77) {

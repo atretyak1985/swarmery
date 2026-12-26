@@ -74,6 +74,13 @@ GitLab.
 
 `…` stands for `/api/epics/{taskId}/phases/{phaseId}`.
 
+**A branch that is already merged.** Before a push, the daemon asks the host for
+the latest merged change request of the run branch. When the branch has nothing
+newer than that merge except the phase's own document, nothing is pushed or
+opened: the phase is recorded with that change request, reads as `merged`, and
+the answer carries `alreadyMerged: true`. New work on the branch, or a host that
+does not answer, lands as usual.
+
 **The change request.** The title is `<plan title>: Phase <seq> — <name>`.
 The body is rendered from the phase doc: its `## Goal`, its
 `## Completion Report` (or *"Completion report not written yet."*), a
