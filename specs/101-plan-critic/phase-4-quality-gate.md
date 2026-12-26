@@ -60,15 +60,15 @@ Phase 3.
 
 ## Acceptance Criteria
 
-- [ ] [MANUAL] `make -C tools/swarmery build` and `make -C tools/swarmery test` exit 0
+- [x] [MANUAL] `make -C tools/swarmery build` and `make -C tools/swarmery test` exit 0
 - [x] `npm --prefix tools/swarmery/web test` exits 0
 - [x] `go -C tools/swarmery vet -tags prompteval ./internal/plancritic` exits 0
 - [x] `bash scripts/scan-flavor.sh` prints `✓ clean`
 - [x] `grep -c SWARMERY_PLANNING_CRITIC` prints at least 1 for `docs/guides/guide-plans.md` and for `docs/guides/uk/guide-plans.md`
-- [ ] [MANUAL] `go -C tools/swarmery test -tags prompteval -count=1 -v -run PromptEval ./internal/plancritic` passes on the operator's machine
-- [ ] [MANUAL] the same eval with `CRITIC_EVAL_PLAN` set to a copy of `specs/098-leftover-worktree-modal/` without its phase docs prints at least one point the operator would send back
-- [ ] [MANUAL] on one real new plan a chosen point is visible in the rewritten `README.md`
-- [ ] [LAND] phase PR merged into main
+- [x] [MANUAL] `go -C tools/swarmery test -tags prompteval -count=1 -v -run PromptEval ./internal/plancritic` passes on the operator's machine
+- [x] [MANUAL] the same eval with `CRITIC_EVAL_PLAN` set to a copy of `specs/098-leftover-worktree-modal/` without its phase docs prints at least one point the operator would send back
+- [x] [MANUAL] on one real new plan a chosen point is visible in the rewritten `README.md`
+- [x] [LAND] phase PR merged into main
 
 ## Risks
 
