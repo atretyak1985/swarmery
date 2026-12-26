@@ -102,6 +102,40 @@ stop_if:
   - criterion impossible
 ```
 
+## Review
+
+```yaml
+kind: review
+round: 1
+verdict: PASS
+complete: true
+scope_left: []
+findings: []
+resolves: []
+ids:
+  - id: checkLock
+    evidence: tools/swarmery/internal/phaserun/checkcheckout.go:101
+  - id: checkListed
+    evidence: tools/swarmery/internal/phaserun/checkcheckout.go:260
+  - id: checkLockReason
+    evidence: tools/swarmery/internal/phaserun/checkcheckout.go:35
+  - id: CheckCheckoutRef
+    evidence: tools/swarmery/internal/phaserun/checkcheckout.go:87
+  - id: Manager.RootDir
+    evidence: tools/swarmery/internal/worktree/worktree.go:144
+  - id: ProcLiveness.Busy
+    evidence: tools/swarmery/internal/wtjanitor/liveness.go:36
+  - id: epic_phases.workspace_task_id NOT NULL
+    evidence: tools/swarmery/internal/store/migrations/0028_epic_phases.sql:18
+drift: []
+checked_callers:
+  - tools/swarmery/cmd/swarmery/main.go:2878
+  - tools/swarmery/cmd/swarmery/main.go:2906
+  - tools/swarmery/cmd/swarmery/main.go:3306
+source: daemon
+written_at: "2026-12-26T19:22:59Z"
+```
+
 ## Forecast
 
 ```yaml
