@@ -60,7 +60,7 @@ Phase 3.
 
 ## Acceptance Criteria
 
-- [ ] `make -C tools/swarmery build` and `make -C tools/swarmery test` exit 0
+- [ ] [MANUAL] `make -C tools/swarmery build` and `make -C tools/swarmery test` exit 0
 - [x] `npm --prefix tools/swarmery/web test` exits 0
 - [x] `go -C tools/swarmery vet -tags prompteval ./internal/plancritic` exits 0
 - [x] `bash scripts/scan-flavor.sh` prints `✓ clean`
@@ -115,6 +115,10 @@ outcome: done
 risks: ["an unrelated load-flaky test may fail in make test", "docs snapshot or guide-structure tests may check headings"]
 confidence: 0.8
 ```
+
+## Decisions
+
+- **D-2** (stop: criterion-impossible) — make build stops in copy-probe because the sandbox refuses to write the gitignored .mcp.json copy, and make test has 20 sandbox-only failures that fail identically at start point a9701f39 (run `go -C tools/swarmery test -count=1 ./internal/procfind ./internal/procbudget ./internal/loadsim ./cmd/swarmery` and `-run 'Term|ToolsDashArchitecture' ./internal/api` on a git-archive copy of a9701f39 to see the same failures). → hand-over: `make -C tools/swarmery build` and `make -C tools/swarmery test` exit 0 — autopilot: The make build / make test criterion is blocked by the phase-run sandbox, not by this phase: copy-probe cannot write the gitignored .mcp.json build copy, and the 20 failing tests (TestTerm*, TestToolsDashArchitecture*, procfind, procbudget, loadsim, cmd/swarmery memory) fail the same way at start point a9701f39 because there is no pty, no process inspection and no write to ~/.swarmery. The Completion Report names no open defect in this phase code (docs + a prompteval-tagged test). build-web/build-go exit 0, and vet, web tests and scan-flavor pass. The operator runs make -C tools/swarmery build && make -C tools/swarmery test outside the sandbox.
 
 ## Completion Report
 
