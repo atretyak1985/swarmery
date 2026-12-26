@@ -181,7 +181,7 @@ func (h *Handler) routePlanDocWrite(ctx context.Context, taskID int64, path stri
 // the plan's own for the record, the working copy's file for a plan branch.
 func (h *Handler) readRouted(r planDocWrite) ([]byte, error) {
 	if r.target.Dest == planstate.DestRecordBranch {
-		return planstate.RecordBase(r.home, r.info, r.rel)
+		return planstate.RecordBase(context.Background(), r.home, r.info, r.rel, r.target.Run)
 	}
 	return os.ReadFile(filepath.Join(r.target.Dir, filepath.FromSlash(r.rel)))
 }
@@ -192,7 +192,11 @@ func (h *Handler) readRouted(r planDocWrite) ([]byte, error) {
 func (h *Handler) writeRouted(ctx context.Context, r planDocWrite, content []byte, message string) error {
 	switch r.target.Dest {
 	case planstate.DestRecordBranch:
-		if err := planstate.WriteRecord(ctx, r.home, r.planID, r.rel, content); err != nil {
+		base, err := h.readRouted(r)
+		if err != nil {
+			base = nil // a new file starts from nothing
+		}
+		if err := planstate.WriteRecord(ctx, r.home, r.planID, r.rel, base, content, r.target.Run); err != nil {
 			return err
 		}
 	case planstate.DestPlanBranch:

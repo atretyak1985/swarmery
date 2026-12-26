@@ -19,6 +19,8 @@ package planstate
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -72,7 +74,25 @@ type recordState struct {
 	Error     string `json:"error,omitempty"`
 	LastWrite string `json:"lastWrite,omitempty"`
 	FlushedAt string `json:"flushedAt,omitempty"`
+	// Bases is, per overlay file, the copy its first edit started from.
+	Bases map[string]docBase `json:"bases,omitempty"`
 }
+
+// docBase names the copy an overlay file was made from: its content's sum, and
+// the run whose document it was when a phase had run.
+type docBase struct {
+	Sum    string `json:"sum"`
+	Repo   string `json:"repo,omitempty"`
+	Branch string `json:"branch,omitempty"`
+}
+
+func docSum(b []byte) string {
+	s := sha256.Sum256(b)
+	return hex.EncodeToString(s[:])
+}
+
+// recordFetchTimeout bounds the fetch a daemon write to the record starts with.
+const recordFetchTimeout = 20 * time.Second
 
 // RecordStatus is what the dashboard knows about a merged plan's record.
 type RecordStatus struct {
@@ -165,8 +185,10 @@ func writeAtomic(p string, data []byte) error {
 // ─── the overlay ───────────────────────────────────────────────────────────
 
 // WriteRecord puts content as relPath of plan planID's overlay — the whole
-// file — and stamps the record's last write, which starts the flush delay.
-func WriteRecord(ctx context.Context, h planhome.Home, planID, relPath string, content []byte) error {
+// file — and stamps the record's last write, which starts the flush delay. base
+// is the copy the edit started from (RecordBase) and run the phase's run; both
+// are remembered when this write makes the overlay file.
+func WriteRecord(ctx context.Context, h planhome.Home, planID, relPath string, base, content []byte, run RunRef) error {
 	if h.ProjectPath == "" {
 		return errors.New("planstate: the plan's project has no path for its overlay")
 	}
@@ -177,10 +199,18 @@ func WriteRecord(ctx context.Context, h planhome.Home, planID, relPath string, c
 	unlock := lockRecord(h, planID)
 	defer unlock()
 	ExcludeServiceDir(h)
-	if err := writeAtomic(filepath.Join(OverlayDir(h, planID), filepath.FromSlash(rel)), content); err != nil {
+	p := filepath.Join(OverlayDir(h, planID), filepath.FromSlash(rel))
+	_, statErr := os.Lstat(p)
+	if err := writeAtomic(p, content); err != nil {
 		return fmt.Errorf("planstate: write the overlay copy of %s: %w", rel, err)
 	}
 	st := readRecordState(h, planID)
+	if errors.Is(statErr, fs.ErrNotExist) {
+		if st.Bases == nil {
+			st.Bases = map[string]docBase{}
+		}
+		st.Bases[rel] = docBase{Sum: docSum(base), Repo: run.Repo, Branch: run.Branch}
+	}
 	st.LastWrite = time.Now().UTC().Format(time.RFC3339Nano)
 	return writeRecordState(h, planID, st)
 }
@@ -214,8 +244,10 @@ func HasRecord(h planhome.Home, planID string) bool {
 }
 
 // RecordBase is what a write of relPath to the record starts from: the
-// overlay's copy when it has one, else the plan's own (info.Dir).
-func RecordBase(h planhome.Home, info Info, relPath string) ([]byte, error) {
+// overlay's copy when it has one; else the run's, while the default branch does
+// not have it yet; else the default branch's (as last fetched — the mirror the
+// plan is read from may lag behind it); else the plan's own (info.Dir).
+func RecordBase(ctx context.Context, h planhome.Home, info Info, relPath string, run RunRef) ([]byte, error) {
 	rel, err := planRel(relPath)
 	if err != nil {
 		return nil, err
@@ -226,7 +258,31 @@ func RecordBase(h planhome.Home, info Info, relPath string) ([]byte, error) {
 			return b, nil
 		}
 	}
+	if b, _, ok := runDoc(ctx, h, planID, rel, run); ok && !landedDoc(ctx, h, planID, rel, run, b) {
+		return b, nil
+	}
+	if h.RepoRoot != "" {
+		if ref, _, ok := defaultBranch(ctx, h.RepoRoot); ok {
+			if b, ok := catBlob(ctx, h.RepoRoot, ref, path.Join("specs", planID, rel)); ok {
+				return b, nil
+			}
+		}
+	}
 	return readCapped(filepath.Join(info.Dir, filepath.FromSlash(rel)))
+}
+
+// awaitsLanding reports whether overlay file rel was made on top of a run's
+// document that is still only on the run's branch: sent now, it would carry the
+// phase's own progress into the default branch ahead of the phase's PR and
+// conflict with it.
+func awaitsLanding(ctx context.Context, h planhome.Home, planID, rel string, st recordState) bool {
+	base, ok := st.Bases[rel]
+	if !ok || base.Branch == "" {
+		return false
+	}
+	run := RunRef{Repo: base.Repo, Branch: base.Branch}
+	b, _, ok := runDoc(ctx, h, planID, rel, run)
+	return ok && docSum(b) == base.Sum && !landedDoc(ctx, h, planID, rel, run, b)
 }
 
 // overlayFiles lists the overlay's regular files, slash-separated and relative
@@ -499,7 +555,12 @@ func FlushRecord(ctx context.Context, h planhome.Home, planID string, deps Deps)
 	}
 	prefix := "specs/" + planID + "/"
 	changes := map[string][]byte{}
+	waiting := false
 	for _, rel := range files {
+		if awaitsLanding(ctx, h, planID, rel, st) {
+			waiting = true // sent by a later flush, once the phase landed
+			continue
+		}
 		content, err := readCapped(filepath.Join(OverlayDir(h, planID), filepath.FromSlash(rel)))
 		if err != nil {
 			continue
@@ -519,6 +580,9 @@ func FlushRecord(ctx context.Context, h planhome.Home, planID string, deps Deps)
 			deps.logf("planstate: %v", perr)
 		}
 		return statusOf(ctx, h, planID, st, p), err
+	}
+	if waiting {
+		now = st.FlushedAt // not all sent: the poller comes back for the rest
 	}
 	if len(changes) == 0 {
 		st.FlushedAt = now
@@ -882,7 +946,16 @@ func Rewrite(ctx context.Context, h planhome.Home, info Info, t Target, relPath 
 		}
 		return CommitRunBranch(ctx, repo, t.Branch, path.Join("specs", planID, rel), edit, message)
 	case DestRecordBranch:
-		cur, err := RecordBase(h, info, rel)
+		// The [LAND] tick follows a merge on the host the daemon may not have
+		// fetched yet. Best effort: without it the run's copy is the base.
+		if h.RepoRoot != "" && hasOrigin(ctx, h.RepoRoot) {
+			fctx, cancel := context.WithTimeout(ctx, recordFetchTimeout)
+			if err := fetch(fctx, h.RepoRoot); err != nil {
+				deps.logf("planstate: fetch before writing the record of %s: %v", planID, err)
+			}
+			cancel()
+		}
+		cur, err := RecordBase(ctx, h, info, rel, t.Run)
 		if err != nil {
 			return nil, false, err
 		}
@@ -893,7 +966,7 @@ func Rewrite(ctx context.Context, h planhome.Home, info Info, t Target, relPath 
 		if bytes.Equal(cur, next) {
 			return cur, false, nil
 		}
-		if err := WriteRecord(ctx, h, planID, rel, next); err != nil {
+		if err := WriteRecord(ctx, h, planID, rel, cur, next, t.Run); err != nil {
 			return nil, false, err
 		}
 		return next, true, nil

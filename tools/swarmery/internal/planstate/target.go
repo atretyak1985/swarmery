@@ -90,7 +90,8 @@ type Target struct {
 	// working tree and the plan branch, the overlay for the record branch; ""
 	// for a run branch (the file is committed onto it).
 	Dir string
-	// Run is the run whose branch takes the write (DestRunBranch).
+	// Run is the run whose branch takes the write (DestRunBranch), or whose copy
+	// of the document an edit kept in the record starts from (DestRecordBranch).
 	Run RunRef
 	// Deferred (DestRunBranch): the write waits for the phase's next run and is
 	// committed as its first step (TakeDeferred).
@@ -159,7 +160,7 @@ func WriteTarget(ctx context.Context, h planhome.Home, info Info, w Write) (Targ
 	}
 	inHome := h.RepoRoot != "" && sameRepo(run.Repo, h.RepoRoot)
 	record := func() (Target, error) {
-		return Target{Dest: DestRecordBranch, Branch: RecordBranch(ctx, h, planID), Dir: OverlayDir(h, planID)}, nil
+		return Target{Dest: DestRecordBranch, Branch: RecordBranch(ctx, h, planID), Dir: OverlayDir(h, planID), Run: run}, nil
 	}
 
 	switch w.By {

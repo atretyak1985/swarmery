@@ -89,7 +89,9 @@ the daemon commits the overlay onto the plan's record branch
 `plan/NNN-<slug>-record`, cut from the default branch, and opens one PR for it;
 later flushes add commits to the same branch and PR. A record branch whose PR
 was closed unmerged is not reused — the next flush takes
-`plan/NNN-<slug>-record-2`. Until that PR merges, a phase whose document has a
+`plan/NNN-<slug>-record-2`. A dashboard edit or a `[LAND]` tick starts from the
+document the phase's run left, not from the mirror; one made before the phase's PR
+merged is held back and sent after it. Until that PR merges, a phase whose document has a
 pending edit does not start (`409 plan-record-unmerged`), so no run works from
 a document the default branch has not caught up with.
 

@@ -73,6 +73,10 @@ type RunRef struct {
 //  3. the plan's overlay dir (OverlayDir) — OriginOverlay;
 //  4. the plan's own dir (info.Dir) — OriginMain.
 //
+// A run's copy (1, 2) gives way to the overlay once the default branch has held
+// it (the phase landed, so the branch has nothing newer), or when the overlay's
+// edit was made on top of that very copy.
+//
 // The run's copies (1, 2) and the overlay (3) are read for a merged plan only:
 // a local plan's phases are lent and copied back into info.Dir, so a branch of
 // theirs never carries the document's progress. A relPath that leaves the plan's
@@ -88,31 +92,21 @@ func PhaseDoc(ctx context.Context, info Info, h planhome.Home, relPath string, r
 	}
 	planID := filepath.Base(info.Dir)
 	if info.State == Merged {
-		if run.Branch != "" && !strings.HasPrefix(run.Branch, "-") {
-			repo := run.Repo
-			if repo == "" {
-				repo = h.RepoRoot
-			}
-			treeRel := path.Join("specs", planID, filepath.ToSlash(rel))
-			wt := run.Worktree
-			if wt == "" && repo != "" {
-				wt = worktreeOf(ctx, repo, run.Branch)
-			}
-			if wt != "" {
-				if b, err := readInTree(wt, treeRel); err == nil {
-					return b, OriginWorktree, nil
-				}
-			}
-			if repo != "" {
-				if b, ok := blobAt(ctx, repo, run.Branch, treeRel); ok {
-					return b, OriginBranch, nil
-				}
-			}
-		}
+		var overlay []byte
+		hasOverlay := false
 		if h.ProjectPath != "" {
 			if b, err := readCapped(filepath.Join(OverlayDir(h, planID), rel)); err == nil {
-				return b, OriginOverlay, nil
+				overlay, hasOverlay = b, true
 			}
+		}
+		if b, from, ok := runDoc(ctx, h, planID, rel, run); ok {
+			outranked := hasOverlay && readRecordState(h, planID).Bases[filepath.ToSlash(rel)].Sum == docSum(b)
+			if !outranked && !landedDoc(ctx, h, planID, rel, run, b) {
+				return b, from, nil
+			}
+		}
+		if hasOverlay {
+			return overlay, OriginOverlay, nil
 		}
 	}
 	b, err := readCapped(filepath.Join(info.Dir, rel))
@@ -120,6 +114,71 @@ func PhaseDoc(ctx context.Context, info Info, h planhome.Home, relPath string, r
 		return nil, "", err
 	}
 	return b, OriginMain, nil
+}
+
+// runDoc is the run's own copy of rel: its live worktree's, else its branch's.
+func runDoc(ctx context.Context, h planhome.Home, planID, rel string, run RunRef) (content []byte, origin string, ok bool) {
+	if run.Branch == "" || strings.HasPrefix(run.Branch, "-") {
+		return nil, "", false
+	}
+	repo := run.Repo
+	if repo == "" {
+		repo = h.RepoRoot
+	}
+	treeRel := path.Join("specs", planID, filepath.ToSlash(rel))
+	wt := run.Worktree
+	if wt == "" && repo != "" {
+		wt = worktreeOf(ctx, repo, run.Branch)
+	}
+	if wt != "" {
+		if b, err := readInTree(wt, treeRel); err == nil {
+			return b, OriginWorktree, true
+		}
+	}
+	if repo != "" {
+		if b, ok := blobAt(ctx, repo, run.Branch, treeRel); ok {
+			return b, OriginBranch, true
+		}
+	}
+	return nil, "", false
+}
+
+// landedDoc reports whether content, the run's copy of rel, has reached the
+// default branch (as last fetched): the default branch held exactly it at some
+// commit since the run's branch was cut. A squash merge leaves no ancestry, so
+// the content is what tells.
+func landedDoc(ctx context.Context, h planhome.Home, planID, rel string, run RunRef, content []byte) bool {
+	repo := run.Repo
+	if repo == "" {
+		repo = h.RepoRoot
+	}
+	ref, _, ok := defaultBranch(ctx, repo)
+	if !ok {
+		return false
+	}
+	base := ""
+	for _, tip := range []string{"refs/heads/" + run.Branch, "refs/remotes/origin/" + run.Branch} {
+		if out, err := git(ctx, repo, "merge-base", ref, tip); err == nil {
+			base = strings.TrimSpace(out)
+			break
+		}
+	}
+	if base == "" {
+		return false
+	}
+	treeRel := path.Join("specs", planID, filepath.ToSlash(rel))
+	// The fork point itself counts: a copy equal to it has no edit of its own
+	// (and after a merge commit the fork point is the branch's tip).
+	revs := []string{base}
+	if out, err := git(ctx, repo, "rev-list", base+".."+ref, "--", treeRel); err == nil {
+		revs = append(revs, strings.Fields(out)...)
+	}
+	for _, rev := range revs {
+		if b, ok := catBlob(ctx, repo, rev, treeRel); ok && bytes.Equal(b, content) {
+			return true
+		}
+	}
+	return false
 }
 
 // worktreeOf is the path of the worktree of repo that has branch checked out,
