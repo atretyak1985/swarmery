@@ -94,6 +94,11 @@ msgstr "(сесія без назви)"
 msgid "[ ] \\ panels"
 msgstr "[ ] \\ панелі"
 
+#. placeholder {0}: st.ahead
+#: src/components/CheckoutBehind.tsx
+msgid "{0, plural, one {{def} also has # local commit. Push it or move it to a branch first: only a fast-forward is done here.} few {{def} also has # local commits. Push them or move them to a branch first: only a fast-forward is done here.} many {{def} also has # local commits. Push them or move them to a branch first: only a fast-forward is done here.} other {{def} also has # local commits. Push them or move them to a branch first: only a fast-forward is done here.}}"
+msgstr "{0, plural, one {{def} має ще # локальний коміт. Спершу запуште його або перенесіть в окрему гілку: тут гілку лише перемотують уперед (fast-forward).} few {{def} має ще # локальні коміти. Спершу запуште їх або перенесіть в окрему гілку: тут гілку лише перемотують уперед (fast-forward).} many {{def} має ще # локальних комітів. Спершу запуште їх або перенесіть в окрему гілку: тут гілку лише перемотують уперед (fast-forward).} other {{def} має ще # локального коміту. Спершу запуште їх або перенесіть в окрему гілку: тут гілку лише перемотують уперед (fast-forward).}}"
+
 #. placeholder {0}: s.changes
 #: src/components/FileContentionBanner.tsx
 msgid "{0, plural, one {# change} few {# changes} many {# changes} other {# changes}}"
@@ -114,10 +119,20 @@ msgstr "{0, plural, one {# файл} few {# файли} many {# файлів} ot
 msgid "{0, plural, one {# proc} few {# procs} many {# procs} other {# procs}}"
 msgstr "{0, plural, one {# процес} few {# процеси} many {# процесів} other {# процесу}}"
 
+#. placeholder {0}: status.liveSessions
+#: src/components/CheckoutBehind.tsx
+msgid "{0, plural, one {# session is working in this checkout. Updating it changes files under it.} few {# sessions are working in this checkout. Updating it changes files under them.} many {# sessions are working in this checkout. Updating it changes files under them.} other {# sessions are working in this checkout. Updating it changes files under them.}}"
+msgstr "{0, plural, one {У цій копії працює # сесія. Оновлення змінить файли під нею.} few {У цій копії працюють # сесії. Оновлення змінить файли під ними.} many {У цій копії працюють # сесій. Оновлення змінить файли під ними.} other {У цій копії працює # сесії. Оновлення змінить файли під ними.}}"
+
 #. placeholder {0}: tree.workers
 #: src/components/ProcTreeChip.tsx
 msgid "{0, plural, one {# worker} few {# workers} many {# workers} other {# workers}}"
 msgstr "{0, plural, one {# воркер} few {# воркери} many {# воркерів} other {# воркера}}"
+
+#. placeholder {0}: status.behind
+#: src/components/CheckoutBehind.tsx
+msgid "{0, plural, one {Local {def} is # commit behind {remoteRef}} few {Local {def} is # commits behind {remoteRef}} many {Local {def} is # commits behind {remoteRef}} other {Local {def} is # commits behind {remoteRef}}}"
+msgstr "{0, plural, one {Локальна {def} відстає від {remoteRef} на # коміт} few {Локальна {def} відстає від {remoteRef} на # коміти} many {Локальна {def} відстає від {remoteRef} на # комітів} other {Локальна {def} відстає від {remoteRef} на # коміту}}"
 
 #. placeholder {0}: stopped.name
 #: src/lib/limits.ts
@@ -1201,6 +1216,7 @@ msgstr "масова архівація не вдалася: {status}"
 msgid "cancel"
 msgstr "скасувати"
 
+#: src/components/CheckoutBehind.tsx
 #: src/components/KillButton.tsx
 #: src/components/PlanBranchDirtyModal.tsx
 #: src/components/SessionControls.tsx
@@ -1440,6 +1456,10 @@ msgstr "режим кольору"
 #: src/workspace/NewTaskModal.tsx
 msgid "column"
 msgstr "колонка"
+
+#: src/components/CheckoutBehind.tsx
+msgid "Commit or discard the changes in these files first, then update:"
+msgstr "Спершу закомітьте або скасуйте зміни в цих файлах, а тоді оновіть:"
 
 #: src/components/PlanUncommittedModal.tsx
 msgid "commit the plan"
@@ -2237,6 +2257,10 @@ msgstr "Перетин області файлів з іншими живими 
 msgid "Files"
 msgstr "Файли"
 
+#: src/components/CheckoutBehind.tsx
+msgid "Files in the way"
+msgstr "Файли, що заважають"
+
 #: src/components/PluginConfigModal.tsx
 msgid "fill in {needs} first"
 msgstr "спершу заповніть {needs}"
@@ -2292,6 +2316,10 @@ msgstr "фільтр налаштувань"
 #: src/components/usage/UsageConnect.tsx
 msgid "Finish it here: open a terminal already scoped to this account and log the CLI in."
 msgstr "Завершіть тут: відкрийте термінал, уже прив’язаний до цього акаунта, і ввійдіть у CLI."
+
+#: src/components/CheckoutBehind.tsx
+msgid "Finish or abort the merge or rebase in progress in the project folder first."
+msgstr "Спершу завершіть або скасуйте незавершений merge чи rebase у теці проєкту."
 
 #: src/lib/sessionsView.ts
 #: src/pages/Settings.tsx
@@ -2826,6 +2854,10 @@ msgstr "завантаження worktree…"
 msgid "loading…"
 msgstr "завантаження…"
 
+#: src/components/CheckoutBehind.tsx
+msgid "Local branch behind its remote"
+msgstr "Локальна гілка відстає від віддаленої"
+
 #: src/components/PermissionPresets.tsx
 msgid "Locked down"
 msgstr "Заблоковано"
@@ -2969,6 +3001,10 @@ msgstr "перенести ▾"
 #: src/terminal/TerminalDock.tsx
 msgid "Move left"
 msgstr "Перемістити ліворуч"
+
+#: src/components/CheckoutBehind.tsx
+msgid "Move or delete these files first — the incoming commits change them:"
+msgstr "Спершу перенесіть або видаліть ці файли — нові коміти їх змінюють:"
 
 #: src/terminal/TerminalDock.tsx
 msgid "Move right"
@@ -5139,6 +5175,14 @@ msgstr "Попередній запуск цієї фази обірвався �
 msgid "the probe needs more fields filled in first"
 msgstr "спершу заповніть більше полів для перевірки"
 
+#: src/components/CheckoutBehind.tsx
+msgid "The project folder has a detached HEAD. Switch it to {def} to update it here."
+msgstr "У теці проєкту відʼєднаний HEAD. Перемкніть її на {def}, щоб оновити звідси."
+
+#: src/components/CheckoutBehind.tsx
+msgid "The project folder is on {branch}. Switch it to {def} to update it here."
+msgstr "Тека проєкту на гілці {branch}. Перемкніть її на {def}, щоб оновити звідси."
+
 #: src/components/quality/QualitySourceChip.tsx
 msgid "the project's quality level is a floor no phase goes below"
 msgstr "рівень якості проєкту — мінімум, нижче якого жодна фаза не опускається"
@@ -5478,9 +5522,17 @@ msgstr "Без обмежень"
 msgid "unset"
 msgstr "не задано"
 
+#: src/components/CheckoutBehind.tsx
+msgid "Update {def}"
+msgstr "Оновити {def}"
+
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Update and restart"
 msgstr "Оновити й перезапустити"
+
+#: src/components/CheckoutBehind.tsx
+msgid "Update anyway"
+msgstr "Усе одно оновити"
 
 #. placeholder {0}: status.app.latest
 #: src/pages/settings/UpdatesDetail.tsx
@@ -5532,6 +5584,10 @@ msgstr "Оновлюю застосунок…"
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Updating the app… {progress}%"
 msgstr "Оновлюю застосунок… {progress}%"
+
+#: src/api.ts
+msgid "updating the branch failed ({status})"
+msgstr "не вдалося оновити гілку ({status})"
 
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Updating the daemon: it builds the new version, then restarts. This takes a few minutes, and the page reloads by itself."

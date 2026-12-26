@@ -63,6 +63,10 @@ import type {
   PermissionEscalation,
   PhaseDiagnosis,
   CheckCheckout,
+  ProjectCheckout,
+  ProjectCheckoutConflictBody,
+  ProjectCheckoutReason,
+  ProjectFastForwardResult,
   ResolvePhaseWorktreeRequest,
   ResolvePhaseWorktreeResult,
   StaleWorktree,
@@ -2906,6 +2910,70 @@ export function fetchCheckCheckout(taskId: number, phaseId: number): Promise<Che
  */
 export function prepareCheckCheckout(taskId: number, phaseId: number): Promise<CheckCheckout> {
   return checkCheckoutCall(taskId, phaseId, 'POST');
+}
+
+/** A refused fast-forward of the project's default branch: the 409's `reason`
+ *  and the checkout as the daemon judged it after its own fetch (`status`,
+ *  null when the body carried no status fields). */
+export class ProjectCheckoutError extends Error {
+  readonly httpStatus: number;
+  readonly reason: ProjectCheckoutReason | undefined;
+  readonly status: ProjectCheckout | null;
+
+  constructor(httpStatus: number, body: ProjectCheckoutConflictBody, fallback?: string) {
+    super(body.error ?? fallback ?? `fast-forward failed (${String(httpStatus)})`);
+    this.name = 'ProjectCheckoutError';
+    this.httpStatus = httpStatus;
+    this.reason = body.reason;
+    this.status =
+      typeof body.behind === 'number' && body.reason !== undefined
+        ? {
+            branch: body.branch ?? '',
+            defaultBranch: body.defaultBranch ?? '',
+            remoteRef: body.remoteRef ?? '',
+            behind: body.behind,
+            ahead: body.ahead ?? 0,
+            dirtyFiles: body.dirtyFiles ?? [],
+            blockingFiles: body.blockingFiles ?? [],
+            liveSessions: body.liveSessions ?? 0,
+            canFastForward: body.canFastForward ?? false,
+            reason: body.reason,
+          }
+        : null;
+  }
+}
+
+/**
+ * GET /api/projects/{id}/checkout — how far the project's local default branch
+ * lags the last known remote ref (plan 102, phase 5), the files in the way and
+ * whether a fast-forward is safe. Never fetches.
+ */
+export function fetchProjectCheckout(projectId: number): Promise<ProjectCheckout> {
+  if (MOCK) return mockApi.projectCheckout(projectId);
+  return get<ProjectCheckout>(`/api/projects/${String(projectId)}/checkout`);
+}
+
+/**
+ * POST /api/projects/{id}/checkout/fast-forward — fetch, judge again, then
+ * `git merge --ff-only` onto the remote's default branch. Throws
+ * ProjectCheckoutError on a 409: `reason` says what is in the way
+ * (`live-sessions` asks for `confirmLiveSessions`); nothing was changed.
+ */
+export async function fastForwardProjectCheckout(
+  projectId: number,
+  confirmLiveSessions: boolean,
+): Promise<ProjectFastForwardResult> {
+  if (MOCK) return mockApi.fastForwardProjectCheckout(projectId, confirmLiveSessions);
+  const res = await apiFetch(`/api/projects/${String(projectId)}/checkout/fast-forward`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmLiveSessions }),
+  });
+  if (!res.ok) {
+    const b = (await res.json().catch(() => ({}))) as ProjectCheckoutConflictBody;
+    throw new ProjectCheckoutError(res.status, b, t`updating the branch failed (${{ status: res.status }})`);
+  }
+  return (await res.json()) as ProjectFastForwardResult;
 }
 
 /**

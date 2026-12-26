@@ -31,6 +31,7 @@ import { Empty, ErrorBox, Loading } from '../components/ui';
 import { ProjectName } from '../components/ProjectName';
 import { boardParked } from '../lib/parked';
 import { PluginBadge, ProjectActions } from '../components/ProjectActions';
+import { CheckoutBehind } from '../components/CheckoutBehind';
 import { SwarmPanel } from './sessions/SwarmPanel';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -600,6 +601,9 @@ export function ProjectOverview(): JSX.Element {
       <div className="mt-1.5 font-mono text-[11px] text-ink-faint" data-tip-mono data-tip={project.path}>
         {project.path}
       </div>
+
+      {/* ── §1b The local default branch lags its remote (plan 102 SC-7) ── */}
+      <CheckoutBehind projectId={project.id} />
 
       {/* ── §2 Hero sentence ── */}
       {overview !== null && <HeroSentence thisWeek={overview.thisWeek} />}

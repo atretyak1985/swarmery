@@ -94,6 +94,11 @@ msgstr "(untitled session)"
 msgid "[ ] \\ panels"
 msgstr "[ ] \\ panels"
 
+#. placeholder {0}: st.ahead
+#: src/components/CheckoutBehind.tsx
+msgid "{0, plural, one {{def} also has # local commit. Push it or move it to a branch first: only a fast-forward is done here.} few {{def} also has # local commits. Push them or move them to a branch first: only a fast-forward is done here.} many {{def} also has # local commits. Push them or move them to a branch first: only a fast-forward is done here.} other {{def} also has # local commits. Push them or move them to a branch first: only a fast-forward is done here.}}"
+msgstr "{0, plural, one {{def} also has # local commit. Push it or move it to a branch first: only a fast-forward is done here.} few {{def} also has # local commits. Push them or move them to a branch first: only a fast-forward is done here.} many {{def} also has # local commits. Push them or move them to a branch first: only a fast-forward is done here.} other {{def} also has # local commits. Push them or move them to a branch first: only a fast-forward is done here.}}"
+
 #. placeholder {0}: s.changes
 #: src/components/FileContentionBanner.tsx
 msgid "{0, plural, one {# change} few {# changes} many {# changes} other {# changes}}"
@@ -114,10 +119,20 @@ msgstr "{0, plural, one {# file} few {# files} many {# files} other {# files}}"
 msgid "{0, plural, one {# proc} few {# procs} many {# procs} other {# procs}}"
 msgstr "{0, plural, one {# proc} few {# procs} many {# procs} other {# procs}}"
 
+#. placeholder {0}: status.liveSessions
+#: src/components/CheckoutBehind.tsx
+msgid "{0, plural, one {# session is working in this checkout. Updating it changes files under it.} few {# sessions are working in this checkout. Updating it changes files under them.} many {# sessions are working in this checkout. Updating it changes files under them.} other {# sessions are working in this checkout. Updating it changes files under them.}}"
+msgstr "{0, plural, one {# session is working in this checkout. Updating it changes files under it.} few {# sessions are working in this checkout. Updating it changes files under them.} many {# sessions are working in this checkout. Updating it changes files under them.} other {# sessions are working in this checkout. Updating it changes files under them.}}"
+
 #. placeholder {0}: tree.workers
 #: src/components/ProcTreeChip.tsx
 msgid "{0, plural, one {# worker} few {# workers} many {# workers} other {# workers}}"
 msgstr "{0, plural, one {# worker} few {# workers} many {# workers} other {# workers}}"
+
+#. placeholder {0}: status.behind
+#: src/components/CheckoutBehind.tsx
+msgid "{0, plural, one {Local {def} is # commit behind {remoteRef}} few {Local {def} is # commits behind {remoteRef}} many {Local {def} is # commits behind {remoteRef}} other {Local {def} is # commits behind {remoteRef}}}"
+msgstr "{0, plural, one {Local {def} is # commit behind {remoteRef}} few {Local {def} is # commits behind {remoteRef}} many {Local {def} is # commits behind {remoteRef}} other {Local {def} is # commits behind {remoteRef}}}"
 
 #. placeholder {0}: stopped.name
 #: src/lib/limits.ts
@@ -1201,6 +1216,7 @@ msgstr "bulk archive failed: {status}"
 msgid "cancel"
 msgstr "cancel"
 
+#: src/components/CheckoutBehind.tsx
 #: src/components/KillButton.tsx
 #: src/components/PlanBranchDirtyModal.tsx
 #: src/components/SessionControls.tsx
@@ -1440,6 +1456,10 @@ msgstr "color mode"
 #: src/workspace/NewTaskModal.tsx
 msgid "column"
 msgstr "column"
+
+#: src/components/CheckoutBehind.tsx
+msgid "Commit or discard the changes in these files first, then update:"
+msgstr "Commit or discard the changes in these files first, then update:"
 
 #: src/components/PlanUncommittedModal.tsx
 msgid "commit the plan"
@@ -2237,6 +2257,10 @@ msgstr "File-scope overlap with the project’s other live cards (an empty scope
 msgid "Files"
 msgstr "Files"
 
+#: src/components/CheckoutBehind.tsx
+msgid "Files in the way"
+msgstr "Files in the way"
+
 #: src/components/PluginConfigModal.tsx
 msgid "fill in {needs} first"
 msgstr "fill in {needs} first"
@@ -2292,6 +2316,10 @@ msgstr "filter settings"
 #: src/components/usage/UsageConnect.tsx
 msgid "Finish it here: open a terminal already scoped to this account and log the CLI in."
 msgstr "Finish it here: open a terminal already scoped to this account and log the CLI in."
+
+#: src/components/CheckoutBehind.tsx
+msgid "Finish or abort the merge or rebase in progress in the project folder first."
+msgstr "Finish or abort the merge or rebase in progress in the project folder first."
 
 #: src/lib/sessionsView.ts
 #: src/pages/Settings.tsx
@@ -2826,6 +2854,10 @@ msgstr "loading worktrees…"
 msgid "loading…"
 msgstr "loading…"
 
+#: src/components/CheckoutBehind.tsx
+msgid "Local branch behind its remote"
+msgstr "Local branch behind its remote"
+
 #: src/components/PermissionPresets.tsx
 msgid "Locked down"
 msgstr "Locked down"
@@ -2969,6 +3001,10 @@ msgstr "move ▾"
 #: src/terminal/TerminalDock.tsx
 msgid "Move left"
 msgstr "Move left"
+
+#: src/components/CheckoutBehind.tsx
+msgid "Move or delete these files first — the incoming commits change them:"
+msgstr "Move or delete these files first — the incoming commits change them:"
 
 #: src/terminal/TerminalDock.tsx
 msgid "Move right"
@@ -5139,6 +5175,14 @@ msgstr "The previous run of this phase was interrupted and left its worktree beh
 msgid "the probe needs more fields filled in first"
 msgstr "the probe needs more fields filled in first"
 
+#: src/components/CheckoutBehind.tsx
+msgid "The project folder has a detached HEAD. Switch it to {def} to update it here."
+msgstr "The project folder has a detached HEAD. Switch it to {def} to update it here."
+
+#: src/components/CheckoutBehind.tsx
+msgid "The project folder is on {branch}. Switch it to {def} to update it here."
+msgstr "The project folder is on {branch}. Switch it to {def} to update it here."
+
 #: src/components/quality/QualitySourceChip.tsx
 msgid "the project's quality level is a floor no phase goes below"
 msgstr "the project's quality level is a floor no phase goes below"
@@ -5478,9 +5522,17 @@ msgstr "Unrestricted"
 msgid "unset"
 msgstr "unset"
 
+#: src/components/CheckoutBehind.tsx
+msgid "Update {def}"
+msgstr "Update {def}"
+
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Update and restart"
 msgstr "Update and restart"
+
+#: src/components/CheckoutBehind.tsx
+msgid "Update anyway"
+msgstr "Update anyway"
 
 #. placeholder {0}: status.app.latest
 #: src/pages/settings/UpdatesDetail.tsx
@@ -5532,6 +5584,10 @@ msgstr "Updating the app…"
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Updating the app… {progress}%"
 msgstr "Updating the app… {progress}%"
+
+#: src/api.ts
+msgid "updating the branch failed ({status})"
+msgstr "updating the branch failed ({status})"
 
 #: src/pages/settings/UpdatesDetail.tsx
 msgid "Updating the daemon: it builds the new version, then restarts. This takes a few minutes, and the page reloads by itself."
