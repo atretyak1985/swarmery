@@ -164,3 +164,18 @@ func MarkTaken(db *sql.DB, id int64, nums []int) error {
 	}
 	return nil
 }
+
+// HasCritique reports whether the wizard has any critique row, in any status.
+// The automatic start at the first close of the plan stage reads it, so a
+// returned and rewritten plan — or a daemon restart — never starts another.
+func (s *Service) HasCritique(wizardID int64) (bool, error) {
+	var one int
+	err := s.DB.QueryRow(`SELECT 1 FROM planning_critiques WHERE wizard_id = ? LIMIT 1`, wizardID).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read critiques of wizard %d: %w", wizardID, err)
+	}
+	return true, nil
+}

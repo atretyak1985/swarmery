@@ -290,6 +290,9 @@ func (s *Service) onStageTurn(row *wizardRow) bool {
 	}
 	log.Printf("planning: wizard uuid=%s stage %s written at %q — awaiting review", row.uuid, row.stage, dir)
 	s.notify(row.projectID)
+	if s.StageClosed != nil {
+		s.StageClosed(StageClose{WizardID: row.id, ProjectID: row.projectID, Stage: Stage(row.stage), PlanDir: dir})
+	}
 	return true
 }
 

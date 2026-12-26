@@ -17,13 +17,13 @@ this page is the catalogue.
 | project | `.claude/project.json` of the project | Project settings |
 | phase | the header rows of a phase doc | the phase doc |
 
-## Machine — `SWARMERY_*` (154)
+## Machine — `SWARMERY_*` (155)
 
 Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `child` the daemon sets it for the sessions it spawns; `family` a prefix whose members are built at runtime; `dev` debugging only. **Reload**: `live` read per launch, request or tick; `restart` read once at startup. **Editable**: `yes` may be edited from the dashboard; `no` stays env-only (binaries, paths, trust, credentials, keys read before the store opens); `Resources` owned by the resource pool (Settings → Resources); secrets show only set/unset.
 
 | Kind | Count |
 |---|---|
-| daemon | 144 |
+| daemon | 145 |
 | child | 7 |
 | family | 2 |
 | dev | 1 |
@@ -42,6 +42,7 @@ Read from the daemon's environment. **Kind**: `daemon` the daemon reads it; `chi
 | `SWARMERY_PHASERUN_MAX_USD` | daemon | float | `30` | live | yes | Cost cap in USD for one phase run with its continuations; a run that reaches it stops and asks in the Inbox. 0 disables the cap. |
 | `SWARMERY_PHASERUN_TIMEOUT` | daemon | duration | `4h` | live | yes | Wall-clock bound on one phase run, as a Go duration; an invalid value falls back to the default. |
 | `SWARMERY_PHASE_DOC` | child | string | — | live | no | Workspace-relative path of the phase doc a phase run was lent, set on the spawned claude process so the core plugin's phase-guard hook scopes its checks to that one doc; empty when the run has no lent doc. |
+| `SWARMERY_PLANNING_CRITIC` | daemon | bool | `true` | live | yes | Starts the plan critic on its own when the planning wizard first closes the plan stage: a fresh read-only session names what is weakest in the plan; off leaves only its run-again button. |
 | `SWARMERY_PLANNING_STAGES` | daemon | bool | `true` | live | yes | Makes the planning wizard write the plan in three reviewed stages (spec, plan, phases), stopping after each for the operator to approve or return it; off keeps the one-shot plan. |
 | `SWARMERY_PLANRUN_AGENT` | daemon | string | `tech-lead` | live | yes | Agent passed as --agent to plan runs whose caller names none. |
 | `SWARMERY_PLANRUN_TIMEOUT` | daemon | duration | `8h` | live | yes | Wall-clock bound on one plan run, as a Go duration; an invalid value falls back to the default. |

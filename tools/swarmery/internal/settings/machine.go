@@ -141,6 +141,8 @@ var machine = []Spec{
 	{Env: "SWARMERY_PLAIN_FILL", Kind: KindDaemon, Group: GroupLearning, Type: TypeBool, Default: "on", Reload: ReloadRestart, Editable: true, Description: "Whether the daemon writes an `## In plain words` section into new plan docs once they are quiet; off disables the filler."},
 	// read per retelling spawn: internal/plainsum/runner.go:63 (ResolveModel, since the runners at cmd/swarmery/main.go:2134 and internal/api/server.go:139 carry no Model)
 	{Env: "SWARMERY_PLAIN_MODEL", Kind: KindDaemon, Group: GroupModels, Type: TypeString, Default: "claude-haiku-5-5", Reload: ReloadLive, Editable: true, Description: "Model passed as --model to the runs that retell plan docs in plain words."},
+	// read per closed plan stage: internal/plancritic/settings.go (AutoStartEnabled, called from internal/api/planning_critique.go autoStartCritique)
+	{Env: "SWARMERY_PLANNING_CRITIC", Kind: KindDaemon, Group: GroupRuns, Type: TypeBool, Default: "true", Reload: ReloadLive, Editable: true, Description: "Starts the plan critic on its own when the planning wizard first closes the plan stage: a fresh read-only session names what is weakest in the plan; off leaves only its run-again button."},
 	// read per planner run: internal/planning/runner.go:207 and per request at runner.go:109 (claudeflags.Effort)
 	{Env: "SWARMERY_PLANNING_EFFORT", Kind: KindDaemon, Group: GroupModels, Type: TypeEnum, Enum: []string{"low", "medium", "high", "xhigh", "max"}, Default: "high", Reload: ReloadLive, Editable: true, Description: "Fallback reasoning effort passed as --effort to planner runs whose request names none; off omits the flag."},
 	// read per planner run: internal/planning/runner.go:222 (claudeflags.ModeFor(SitePlanner, permEnv))

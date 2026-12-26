@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/ingest"
+	"github.com/atretyak1985/swarmery/tools/swarmery/internal/plancritic"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planhome"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planning"
 	"github.com/atretyak1985/swarmery/tools/swarmery/internal/planstate"
@@ -280,6 +281,7 @@ func (h *Handler) cancelPlanning(w http.ResponseWriter, r *http.Request) {
 		writeClientErr(w, http.StatusConflict, "no planning run is active for this project")
 		return
 	}
+	cancelCritiqueOfProject(h.DB, id)
 	writeJSONStatus(w, http.StatusAccepted, map[string]any{"status": "cancelling", "projectId": id})
 }
 
@@ -533,6 +535,8 @@ func (h *Handler) approvePlanningStage(w http.ResponseWriter, r *http.Request) {
 	if writeWizardErr(w, err) {
 		return
 	}
+	// The critique was about the text the operator just decided on (AD-6).
+	cancelCritiqueOf(h.DB, a.SessionUUID)
 	if a.Done {
 		out := map[string]any{"status": planning.StatusDone}
 		if body.OpenPR && planstate.BranchMode() {
@@ -559,24 +563,29 @@ func (h *Handler) taskOfPlanDir(dir string) int64 {
 	return id
 }
 
-// POST /api/projects/{id}/planning/stage/return {remark} → 202
+// POST /api/projects/{id}/planning/stage/return {remark, critiquePoints?} → 202
 // {status:"proceeding"}: the same stage runs again around the remark.
-// requireLocalOrigin. 400 bad body / blank or too long remark; 404 no wizard;
-// 409 not awaiting_review (same matrix as proceed).
+// critiquePoints are 1-based numbers of the newest critique's points; the
+// server appends their text after the remark (AD-7) and, once the return
+// succeeded, records them as taken (AD-9). requireLocalOrigin. 400 bad body,
+// neither a remark nor a point, a too long remark, an unknown or repeated
+// point, a point about a spec-stage file, or points outside the plan stage;
+// 404 no wizard; 409 not awaiting_review (same matrix as proceed).
 func (h *Handler) returnPlanningStage(w http.ResponseWriter, r *http.Request) {
 	id, svc, ok := wizardProject(w, r)
 	if !ok {
 		return
 	}
 	var body struct {
-		Remark string `json:"remark"`
+		Remark         string `json:"remark"`
+		CritiquePoints []int  `json:"critiquePoints"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		writeClientErr(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
 	body.Remark = strings.TrimSpace(body.Remark)
-	if body.Remark == "" {
+	if body.Remark == "" && len(body.CritiquePoints) == 0 {
 		writeClientErr(w, http.StatusBadRequest, "remark is required")
 		return
 	}
@@ -584,9 +593,24 @@ func (h *Handler) returnPlanningStage(w http.ResponseWriter, r *http.Request) {
 		writeClientErr(w, http.StatusBadRequest, "remark too long (max 4000 chars)")
 		return
 	}
-	text, uuid, err := svc.ReturnStage(id, body.Remark)
+	remark, critiqueID := body.Remark, int64(0)
+	if len(body.CritiquePoints) > 0 {
+		points, cid, status, msg := chosenCritique(h.DB, id, body.CritiquePoints)
+		if status != 0 {
+			writeClientErr(w, status, msg)
+			return
+		}
+		remark, critiqueID = composeReturnRemark(body.Remark, body.CritiquePoints, points), cid
+	}
+	text, uuid, err := svc.ReturnStage(id, remark)
 	if writeWizardErr(w, err) {
 		return
+	}
+	cancelCritiqueOf(h.DB, uuid)
+	if critiqueID != 0 {
+		if err := plancritic.MarkTaken(h.DB, critiqueID, body.CritiquePoints); err != nil {
+			log.Printf("warning: planning: wizard uuid=%s: record taken critique points: %v", uuid, err)
+		}
 	}
 	h.spawnWizardResume(w, svc, uuid, text, planning.StatusProceeding)
 }

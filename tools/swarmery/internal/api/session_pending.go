@@ -87,6 +87,15 @@ var pendingSessionSources = []pendingSessionSource{
 		  FROM planning_sessions s
 		  LEFT JOIN projects p ON p.id = s.project_id
 		 WHERE s.session_uuid = ?`},
+	// The plan critic (plan 101, migration 0159): parked at start, running until
+	// the critique settles done, failed or cancelled.
+	{Table: "planning_critiques", Column: "session_uuid", Kind: "plan-critic", query: `
+		SELECT c.status = 'running', COALESCE(c.created_at, ''), 'critique of ' || c.plan_dir,
+		       NULL, c.id, COALESCE(p.slug, '')
+		  FROM planning_critiques c
+		  LEFT JOIN planning_sessions w ON w.id = c.wizard_id
+		  LEFT JOIN projects p ON p.id = w.project_id
+		 WHERE c.session_uuid = ?`},
 	// A revision row is written once its generating session has finished, so it is
 	// never "running" — but its uuid is still one the daemon minted, and a missing
 	// transcript is worth naming rather than reporting as "not found".
