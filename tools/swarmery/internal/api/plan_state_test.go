@@ -493,6 +493,57 @@ func TestSC17_SettingOffPlanPRRouteIsNotFound(t *testing.T) {
 	}
 }
 
+// ─── the merge route ────────────────────────────────────────────────────────
+
+func TestPlanPRMergeRoute(t *testing.T) {
+	for _, tc := range []struct {
+		name, mode string
+		err        error
+		status     int
+		calls      int
+	}{
+		{"merged", "1", nil, http.StatusOK, 1},
+		{"refused", "1", planstate.ErrPlanCI, http.StatusUnprocessableEntity, 1},
+		{"setting off", "0", nil, http.StatusNotFound, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newPlanStateWorld(t, tc.mode, nil)
+			var calls []string
+			prev := planPRMerger
+			planPRMerger = func(_ context.Context, _ *sql.DB, _ planhome.Home, id string) (planstate.Info, error) {
+				calls = append(calls, id)
+				if tc.err != nil {
+					return planstate.Info{State: planstate.PROpen, PRNumber: 7}, tc.err
+				}
+				return planstate.Info{State: planstate.Merged, PRNumber: 7}, nil
+			}
+			t.Cleanup(func() { planPRMerger = prev })
+
+			resp := postPlanningJSON(t, fmt.Sprintf("%s/api/epics/%d/plan-pr/merge", w.srv.URL, w.taskID(psDraftID)), nil)
+			defer resp.Body.Close()
+			if resp.StatusCode != tc.status {
+				t.Fatalf("POST plan-pr/merge = %d, want %d", resp.StatusCode, tc.status)
+			}
+			if len(calls) != tc.calls || (tc.calls == 1 && calls[0] != psDraftID) {
+				t.Errorf("merge calls = %v, want %d of %s", calls, tc.calls, psDraftID)
+			}
+			var body map[string]any
+			_ = json.NewDecoder(resp.Body).Decode(&body)
+			pr, _ := body["planPr"].(map[string]any)
+			switch tc.name {
+			case "merged":
+				if pr["state"] != "merged" {
+					t.Errorf("planPr = %v, want state merged", pr)
+				}
+			case "refused":
+				if body["code"] != "plan-pr-merge-failed" || pr["state"] != "pr-open" {
+					t.Errorf("body = %v, want plan-pr-merge-failed with the plan pr-open", body)
+				}
+			}
+		})
+	}
+}
+
 // ─── fixtures ───────────────────────────────────────────────────────────────
 
 func psWritePlan(t *testing.T, root, id, title string) {

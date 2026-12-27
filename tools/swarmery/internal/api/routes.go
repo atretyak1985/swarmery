@@ -469,6 +469,7 @@ func Routes(root *http.ServeMux, h *Handler) {
 	// (the retry of the wizard's third-stage approve), refresh the mirror of the
 	// default branch. Both 404 with the setting off.
 	mux.HandleFunc("POST /api/epics/{taskId}/plan-pr", requireLocalOrigin(h.postPlanPR))
+	mux.HandleFunc("POST /api/epics/{taskId}/plan-pr/merge", requireLocalOrigin(h.mergePlanPR))
 	mux.HandleFunc("POST /api/epics/{taskId}/plan-mirror/refresh", requireLocalOrigin(h.refreshPlanMirror))
 	// The record of a merged plan (plan_record.go, SC-21): the files waiting for
 	// the default branch and the record PR; "Send edits" flushes them.

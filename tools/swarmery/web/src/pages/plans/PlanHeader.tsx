@@ -12,7 +12,8 @@
 // A plan kept in the project's specs/ also says where it stands (SC-17) when the
 // daemon's plan branch mode is on: only on this computer, sent for review (linking
 // its PR), or in the default branch. A local plan git does not ignore offers to
-// open its PR; a failed attempt shows why, and the same button retries.
+// open its PR; a failed attempt shows why, and the same button retries. A plan
+// under review cannot run, so "Merge plan PR" stands where "Run plan" will be.
 //
 // A plan in the default branch whose files the daemon changed since (SC-21) says
 // how many of them wait for the record PR, links that PR once it is open, and
@@ -31,6 +32,7 @@ import { StateGlyph } from '../../components/place/StateGlyph';
 import { useAnchoredLayer } from '../../components/useAnchoredLayer';
 import { ageSpan } from '../../lib/sessionsView';
 import { useProjectWorkspace } from '../../workspace/ProjectContext';
+import { MergePlanPR } from './MergePlanPR';
 import { PlanBar } from './PlanBar';
 import { phaseRunEffortLine, phaseRunModelLine, type PhaseRunEffort, type PhaseRunModel } from './PhaseRunPickers';
 import { PlanRunDialog, PlanRunLive } from './PlanRunControls';
@@ -175,6 +177,8 @@ export interface PlanHeaderProps {
   planRunBusy: boolean;
   phaseRunActive: boolean;
   onRunPlan: (agent: string, mode: PlanRunMode) => void;
+  /** The plan's PR was merged from here — refetch the plan. */
+  onPlanMerged?: (() => void) | undefined;
   onCancelPlanRun: () => void;
   /** A details tab, or a plan-doc door (`plan`/`spec`/`edit` → that file in
    * Files mode). */
@@ -230,6 +234,7 @@ export function PlanHeader({
   planRunBusy,
   phaseRunActive,
   onRunPlan,
+  onPlanMerged,
   onCancelPlanRun,
   onOpenPlan,
   mode = 'phases',
@@ -268,6 +273,8 @@ export function PlanHeader({
   const run = epic.planRun;
   const planRunning = run?.runState === 'running';
   const running = planRunning || phaseRunActive;
+  // Its phases are refused until the default branch has it (plan-unmerged).
+  const underReview = epic.planState === 'pr-open' && epic.status === 'active';
   const runFailed = planRunFailed(epic, resolvedSeqs);
   const needs = needYouCount(epic);
   const spent = planSpent(epic);
@@ -369,6 +376,8 @@ export function PlanHeader({
       >
         {busyLifecycle ? '…' : t`❚❚ pause`}
       </button>
+    ) : underReview ? (
+      <MergePlanPR key={epic.taskId} taskId={epic.taskId} onMerged={onPlanMerged} />
     ) : (
       !complete && (
         <button
@@ -499,6 +508,8 @@ export function PlanHeader({
               >
                 {busyLifecycle ? '…' : t`Pause plan`}
               </button>
+            ) : underReview ? (
+              <MergePlanPR key={epic.taskId} taskId={epic.taskId} onMerged={onPlanMerged} />
             ) : (
               !complete && (
                 <button

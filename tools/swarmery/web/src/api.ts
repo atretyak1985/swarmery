@@ -3175,6 +3175,20 @@ export async function openPlanPR(taskId: number): Promise<PlanPR> {
   return ((await res.json()) as { planPr: PlanPR }).planPr;
 }
 
+/** POST /api/epics/{taskId}/plan-pr/merge — merge the PR of a plan under review
+ * into the default branch. Resolves to the plan's PR (state `merged`); a refusal
+ * (CI not green, edits not pushed, the host's rules) throws with the daemon's
+ * message, the plan staying under review. */
+export async function mergePlanPR(taskId: number): Promise<PlanPR> {
+  if (MOCK) return { state: 'merged', branch: 'plan/mock', number: null, url: null, error: null };
+  const res = await apiFetch(`/api/epics/${String(taskId)}/plan-pr/merge`, { method: 'POST' });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(body.error ?? t`merging the plan PR failed (${{ status: res.status }})`);
+  }
+  return ((await res.json()) as { planPr: PlanPR }).planPr;
+}
+
 /** POST /api/epics/{taskId}/plan-record/flush — send a merged plan's pending
  * edits now: they are committed to its record branch, the branch pushed and
  * its PR opened if none is. Resolves to the record; a failure throws with the

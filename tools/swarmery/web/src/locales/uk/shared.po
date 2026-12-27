@@ -2934,6 +2934,10 @@ msgstr "пам’ять"
 msgid "Merges the swarmery entries back into <0>.claude/settings.json</0> (your other settings are never overwritten), restores <1>project.json</1> from its backup, and reinstalls the hooks. Plugins install on the next fresh Claude Code session in the project."
 msgstr "Повертає записи swarmery в <0>.claude/settings.json</0> (інші ваші налаштування ніколи не перезаписуються), відновлює <1>project.json</1> з резервної копії та перевстановлює хуки. Плагіни встановляться в наступній свіжій сесії Claude Code у проєкті."
 
+#: src/api.ts
+msgid "merging the plan PR failed ({status})"
+msgstr "не вдалося злити PR плану ({status})"
+
 #: src/components/CommandPalette.tsx
 msgid "Messages"
 msgstr "Повідомлення"

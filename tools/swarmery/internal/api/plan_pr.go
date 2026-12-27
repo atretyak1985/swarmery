@@ -14,10 +14,13 @@ package api
 //   - approving the wizard's third stage with {"openPr": true} sends the plan
 //     for review (approvePlanningStage → planPROpener), and
 //     POST /api/epics/{taskId}/plan-pr is the retry of that;
+//   - POST /api/epics/{taskId}/plan-pr/merge merges the PR of a plan under
+//     review — the operator's click on the button that stands where "Run plan"
+//     will be;
 //   - POST /api/epics/{taskId}/plan-mirror/refresh fetches origin and moves the
 //     mirror of the default branch.
 //
-// With the setting off none of it exists: no field, the two routes 404, and
+// With the setting off none of it exists: no field, the routes 404, and
 // phases start exactly as before.
 
 import (
@@ -25,6 +28,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"path/filepath"
 	"sync"
@@ -39,6 +43,10 @@ import (
 // origin, a refused push, a refused PR. The plan stays local; the body's
 // planPr carries the error the plan header shows beside its retry.
 const codePlanPRFailed = "plan-pr-failed"
+
+// codePlanPRMergeFailed: the plan's PR was not merged — not under review, CI not
+// green, edits not pushed, or the host refused. The plan stays under review.
+const codePlanPRMergeFailed = "plan-pr-merge-failed"
 
 // planPRTimeout bounds one plan PR attempt (a fetch, a push, a PR create).
 const planPRTimeout = 3 * time.Minute
@@ -91,6 +99,19 @@ var planPROpener = func(ctx context.Context, db *sql.DB, h planhome.Home, planID
 			det.Remote.Host)
 	}
 	return planstate.OpenPlanPRWith(ctx, h, planID, planstate.Deps{DB: db, Provider: provider})
+}
+
+// planPRMerger merges the PR of plan planID of h. A package var for the reason
+// planPROpener is one.
+var planPRMerger = func(ctx context.Context, db *sql.DB, h planhome.Home, planID string) (planstate.Info, error) {
+	provider, err := PlanPRProvider(ctx, h.ProjectPath)
+	if err != nil {
+		return planstate.Info{State: planstate.PROpen}, err
+	}
+	if provider == nil {
+		return planstate.Info{State: planstate.PROpen}, planstate.ErrNoProvider
+	}
+	return planstate.MergePlanPR(ctx, h, planID, planstate.Deps{DB: db, Provider: provider, Logf: log.Printf})
 }
 
 // PlanPRProvider is the code host provider of a repository for the daemon's
@@ -236,6 +257,42 @@ func (h *Handler) postPlanPR(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, map[string]any{"planPr": planPRFromInfo(info, nil)}, nil)
 	}
+}
+
+// POST /api/epics/{taskId}/plan-pr/merge → 200 {planPr} once the plan's PR is
+// merged (planPr.state merged); 422 {error, code: plan-pr-merge-failed, planPr}
+// when it was not, the plan staying as it was; 404 with the setting off, an
+// unknown task, or a plan not kept in specs/. requireLocalOrigin.
+func (h *Handler) mergePlanPR(w http.ResponseWriter, r *http.Request) {
+	if !planstate.BranchMode() {
+		writeClientErr(w, http.StatusNotFound, "plan branch mode is off")
+		return
+	}
+	taskID, ok := parseTaskIDParam(w, r)
+	if !ok {
+		return
+	}
+	p, ok, err := h.loadSpecsPlan(taskID)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	if !ok {
+		writeClientErr(w, http.StatusNotFound, "not a plan kept in the project's specs/")
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), planPRTimeout)
+	defer cancel()
+	info, err := planPRMerger(ctx, h.DB, p.home, p.externalID)
+	forgetPlanStates(p.home.RepoRoot)
+	publishPlanUpdated(p.taskID)
+	if err != nil {
+		writeJSONStatus(w, http.StatusUnprocessableEntity, map[string]any{
+			"error": err.Error(), "code": codePlanPRMergeFailed, "planPr": planPRFromInfo(info, err),
+		})
+		return
+	}
+	writeJSON(w, map[string]any{"planPr": planPRFromInfo(info, nil)}, nil)
 }
 
 // POST /api/epics/{taskId}/plan-mirror/refresh → 200 {mirror}: fetch origin

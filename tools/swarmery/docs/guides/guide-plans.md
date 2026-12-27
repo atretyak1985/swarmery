@@ -529,7 +529,7 @@ checked out. The plan's header shows the state:
 | State | What it means | Phases |
 |---|---|---|
 | `local` | Only on this machine: the wizard's draft in your checkout, or a dir git ignores (an ignored plan is always local and never sent anywhere). A repository without an origin keeps every plan local. | run |
-| `pr-open` | Sent for review: branch `plan/NNN-<slug>` holds one commit with the plan on top of the default branch, and its PR is open | refused with `plan-unmerged` — merge the plan first |
+| `pr-open` | Sent for review: branch `plan/NNN-<slug>` holds one commit with the plan on top of the default branch, and its PR is open | refused with `plan-unmerged` — merge the plan first: **Merge plan PR** in the plan header, where **Run plan** will be |
 | `merged` | The plan's README is in the default branch; the daemon reads it from its own mirror of that branch, which your checkout's state never touches | run |
 
 Approving the wizard's last stage can send the plan for review: the daemon commits the
@@ -875,6 +875,7 @@ one of exactly three ways:
 | `GET`/`POST` `/api/projects/{id}/planning/critique` | Read the wizard's newest critique (with `stale`); start the critic again ("Run again") |
 | `GET /api/epics/{taskId}/files` | The plan dir's files, for the Files view |
 | `POST /api/epics/{taskId}/plan-pr` | Send a local plan for review on `plan/NNN-<slug>` |
+| `POST /api/epics/{taskId}/plan-pr/merge` | Merge the PR of a plan under review (squash, pinned to the branch head); `422` `plan-pr-merge-failed` when CI is not green, edits are not pushed or the host refuses |
 | `GET /api/epics/{taskId}/plan-record`, `POST …/plan-record/flush` | A merged plan's pending edits; send them to the record branch now |
 | `GET /api/board/tasks` | List cards; filter with `?projectId=` and `?boardColumn=` |
 | `POST /api/board/tasks` | Create a card (manual origin only) |
