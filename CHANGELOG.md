@@ -31,6 +31,9 @@ Two things ship from this repository on separate clocks:
 - **Open projects as tabs.** Tabs above the page switch between the projects you
   opened and return to the page you left in each. × or a middle click closes a tab,
   **+** opens another project; the project name in the sidebar is now a plain title.
+- **Refresh in the + menu.** Opening **+** fetches the project list again, and a button
+  beside the search does it on request, so a project attached while the app is open
+  appears without restarting it.
 - **Update buttons in the desktop app.** Settings → Updates and the tray menu
   show a newer app or daemon release and install it after a confirmation: the
   app checks the update's signature and restarts, the daemon goes through the

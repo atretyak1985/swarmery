@@ -4,9 +4,9 @@
 // the picked one on the page that was open.
 
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Project } from '../api/types';
-import { cleanup, fireEvent, render, screen } from '../test/render';
+import { cleanup, fireEvent, render, screen, waitFor } from '../test/render';
 import { ProjectSwitcher } from './ProjectSwitcher';
 
 const projects = [
@@ -18,10 +18,10 @@ function Where(): JSX.Element {
   return <output>{useLocation().pathname}</output>;
 }
 
-function renderSwitcher(currentSlug: string | null): HTMLElement {
+function renderSwitcher(currentSlug: string | null, onRefresh = () => Promise.resolve()): HTMLElement {
   render(
     <MemoryRouter>
-      <ProjectSwitcher projects={projects} currentSlug={currentSlug} subPath="/plans" />
+      <ProjectSwitcher projects={projects} currentSlug={currentSlug} subPath="/plans" onRefresh={onRefresh} />
       <Where />
     </MemoryRouter>,
   );
@@ -47,5 +47,21 @@ describe('ProjectSwitcher', () => {
     fireEvent.click(screen.getByRole('option', { name: /kinwise/ }));
     expect(screen.getByRole('status').textContent).toBe('/p/kinwise/plans');
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('fetches the list when opened and again on refresh, and says when that fails', async () => {
+    const onRefresh = vi.fn(() => Promise.resolve());
+    const plus = renderSwitcher(null, onRefresh);
+    expect(onRefresh).not.toHaveBeenCalled();
+    fireEvent.click(plus);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    const button = screen.getByRole('button', { name: 'refresh the project list' });
+    await waitFor(() => expect(button.getAttribute('aria-busy')).toBe('false'));
+    onRefresh.mockRejectedValueOnce(new Error('daemon down'));
+    fireEvent.click(button);
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+    expect((await screen.findByRole('alert')).textContent).toBe('could not refresh the project list');
+    expect(screen.getAllByRole('option')).toHaveLength(2);
   });
 });

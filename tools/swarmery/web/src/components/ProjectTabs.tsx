@@ -26,7 +26,7 @@ export function ProjectTabs({
 }): JSX.Element {
   const { t } = useLingui();
   const navigate = useNavigate();
-  const { projects } = useScope();
+  const { projects, refreshProjects } = useScope();
   const { nav: navCollapsed } = usePanels();
   const current = findProject(projects, currentSlug);
   // A project gone from the list (archived, removed) has no tab.
@@ -90,7 +90,12 @@ export function ProjectTabs({
       })}
     </nav>
     {/* Outside the scroller, which would clip its menu. */}
-    <ProjectSwitcher projects={projects} currentSlug={currentSlug} subPath={subPath} />
+    <ProjectSwitcher
+      projects={projects}
+      currentSlug={currentSlug}
+      subPath={subPath}
+      onRefresh={refreshProjects}
+    />
     </div>
   );
 }

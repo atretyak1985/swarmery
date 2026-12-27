@@ -12,6 +12,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -31,6 +32,9 @@ interface ScopeValue {
   /** Non-archived projects, fetched once here and shared by every consumer
    * (header switcher, command palette, …) — display names live on these. */
   projects: Project[];
+  /** Fetch the project list again: a project attached after the app opened is not
+   * in it yet. Rejects when the fetch fails; the current list then stays. */
+  refreshProjects: () => Promise<void>;
   /** Clean display name for the current scope (never the raw path slug). */
   scopeName: string | null;
   /** Resolved project row for the scope, or null when unscoped / unknown.
@@ -43,6 +47,7 @@ const ScopeContext = createContext<ScopeValue>({
   scope: null,
   setScope: () => undefined,
   projects: [],
+  refreshProjects: () => Promise.resolve(),
   scopeName: null,
   scopeProject: null,
 });
@@ -92,17 +97,22 @@ export function ScopeProvider({ children }: { children: ReactNode }): JSX.Elemen
   }, [urlScope, scope]);
 
   const [projects, setProjects] = useState<Project[]>([]);
-  useEffect(() => {
-    fetchProjects()
-      .then(setProjects)
-      .catch(() => setProjects([])); // consumers degrade to slug labels
+  // Only the newest request may write the list: a slow older answer would undo it.
+  const requestRef = useRef(0);
+  const refreshProjects = useCallback(async (): Promise<void> => {
+    const request = ++requestRef.current;
+    const list = await fetchProjects();
+    if (request === requestRef.current) setProjects(list);
   }, []);
+  useEffect(() => {
+    refreshProjects().catch(() => undefined); // consumers degrade to slug labels
+  }, [refreshProjects]);
 
   const value = useMemo(() => {
     const selected = findProject(projects, scope);
     const scopeName = scope === null ? null : (selected?.name ?? scope);
-    return { scope, setScope, projects, scopeName, scopeProject: selected };
-  }, [scope, setScope, projects]);
+    return { scope, setScope, projects, refreshProjects, scopeName, scopeProject: selected };
+  }, [scope, setScope, projects, refreshProjects]);
   return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;
 }
 
@@ -149,7 +159,7 @@ export function useProjectScope(key: string | null | undefined): {
 } {
   const { projects } = useScope();
   if (key == null || key === '') return { id: null, pending: false };
-  // The list is fetched once in ScopeProvider; empty means "not yet" (a machine
+  // The list is fetched in ScopeProvider; empty means "not yet" (a machine
   // with zero projects cannot be showing a project-scoped page).
   if (projects.length === 0) return { id: null, pending: true };
   const found = findProject(projects, key);
