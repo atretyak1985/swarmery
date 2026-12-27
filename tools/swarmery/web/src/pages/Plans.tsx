@@ -352,16 +352,25 @@ export function Plans(): JSX.Element {
   // (`blocked-unchanged`): the phase the strip's "Run anyway" re-runs.
   // branches is set only for `deps-unmerged`: the diverged dependency branches
   // the strip offers to open a change request for.
+  // unmerged is set for `plan-unmerged`, whichever run was refused: the strip
+  // then offers to merge the plan's PR instead of printing the refusal.
   const [runMsg, setRunMsg] = useState<{
     taskId: number;
     text: string;
     forcePhaseId: number | null;
     branches: string[];
+    unmerged?: boolean;
   } | null>(null);
   const failRunMsg = useCallback(
     (taskId: number) =>
       (e: unknown): void =>
-        setRunMsg({ taskId, text: e instanceof Error ? e.message : String(e), forcePhaseId: null, branches: [] }),
+        setRunMsg({
+          taskId,
+          text: e instanceof Error ? e.message : String(e),
+          forcePhaseId: null,
+          branches: [],
+          unmerged: e instanceof Error && (e as PhaseRunBranchError).code === 'plan-unmerged',
+        }),
     [],
   );
   // Which model the next phase run starts with. Lives HERE, with startRun, so the
@@ -710,6 +719,11 @@ export function Plans(): JSX.Element {
               runBusy={runBusy}
               runMsg={runMsg !== null && runMsg.taskId === activeEpic.taskId ? runMsg.text : null}
               runBranches={runMsg !== null && runMsg.taskId === activeEpic.taskId ? runMsg.branches : []}
+              runUnmerged={runMsg !== null && runMsg.taskId === activeEpic.taskId && runMsg.unmerged === true}
+              onPlanMerged={() => {
+                setRunMsg(null);
+                reload();
+              }}
               onForceRun={forceRunFor(activeEpic.taskId)}
               onRun={(phaseId) => {
                 // A plan run in flight already drives the phases: its orchestrator

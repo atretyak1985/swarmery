@@ -2559,6 +2559,10 @@ msgstr "medium confidence"
 msgid "Merge {0}"
 msgstr "Merge {0}"
 
+#: src/pages/plans/MergePlanPR.tsx
+msgid "Merge plan PR"
+msgstr "Merge plan PR"
+
 #. placeholder {0}: terms.change
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Merge the {0}"
@@ -2567,6 +2571,10 @@ msgstr "Merge the {0}"
 #: src/pages/plans/LandFailure.tsx
 msgid "Merge the phases this one builds on: the remaining files are theirs."
 msgstr "Merge the phases this one builds on: the remaining files are theirs."
+
+#: src/pages/plans/MergePlanPR.tsx
+msgid "merge the plan's PR into the default branch — its phases can run after that"
+msgstr "merge the plan's PR into the default branch — its phases can run after that"
 
 #: src/pages/plans/LandCriterionAction.tsx
 #: src/pages/plans/landingModel.ts
@@ -2611,6 +2619,10 @@ msgstr "Merged, but verification came back FAIL"
 #: src/pages/plans/criteriaModel.ts
 msgid "merged, not ticked in the doc yet"
 msgstr "merged, not ticked in the doc yet"
+
+#: src/pages/plans/MergePlanPR.tsx
+msgid "Merging…"
+msgstr "Merging…"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
@@ -3460,6 +3472,10 @@ msgstr "plan is not active"
 #: src/pages/plans/PlanHeader.tsx
 msgid "plan PR failed: {error}"
 msgstr "plan PR failed: {error}"
+
+#: src/pages/plans/MergePlanPR.tsx
+msgid "plan PR not merged: {failed}"
+msgstr "plan PR not merged: {failed}"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "plan PR open"
@@ -5340,6 +5356,10 @@ msgstr "This plan declares no decisions and no spec criteria in the machine shap
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "this plan has no files yet"
 msgstr "this plan has no files yet"
+
+#: src/pages/plans/EpicDetail.tsx
+msgid "This plan is still under review — merge its PR to run its phases."
+msgstr "This plan is still under review — merge its PR to run its phases."
 
 #: src/pages/plans/LandFailure.tsx
 msgid "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."

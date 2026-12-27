@@ -3977,6 +3977,10 @@ export type RunConflictCode =
   /** the project path is not a checkout and nothing the doc declares resolved to one */
   /** the plan directory is in the repository and holds files git does not track */
   | 'plan-uncommitted'
+  /** the plan is under review and not in the default branch yet — merging its PR
+   *  (POST …/plan-pr/merge) is the way out; the body adds `branch`, `prUrl`,
+   *  `prNumber` when known. */
+  | 'plan-unmerged'
   /** phase run only: the plan is in the default branch, but the phase's doc has
    *  an edit still waiting in the plan's record PR — `message` names the PR;
    *  the body adds `doc`, `branch`, `prUrl`, `prNumber` when known. */

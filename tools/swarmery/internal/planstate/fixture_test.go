@@ -359,7 +359,8 @@ func (*fakeHost) FindChangeRequest(context.Context, repoprovider.Target, string)
 	return repoprovider.ChangeRef{}, false, nil
 }
 
-// Merge is never reached by planstate; it exists to satisfy the interface.
+// Merge is scripted by mergingHost (mergepr_test.go); here it only satisfies
+// the interface.
 func (*fakeHost) Merge(context.Context, repoprovider.Target, repoprovider.ChangeRef, repoprovider.MergeRequest) error {
 	return errors.New("fakeHost: Merge is not scripted")
 }

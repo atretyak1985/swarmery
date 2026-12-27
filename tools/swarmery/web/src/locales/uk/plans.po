@@ -2559,6 +2559,10 @@ msgstr "середня впевненість"
 msgid "Merge {0}"
 msgstr "Злити {0}"
 
+#: src/pages/plans/MergePlanPR.tsx
+msgid "Merge plan PR"
+msgstr "Злити PR плану"
+
 #. placeholder {0}: terms.change
 #: src/pages/plans/phaseStateCopy.ts
 msgid "Merge the {0}"
@@ -2567,6 +2571,10 @@ msgstr "Злити {0}"
 #: src/pages/plans/LandFailure.tsx
 msgid "Merge the phases this one builds on: the remaining files are theirs."
 msgstr "Злийте фази, на яких побудовано цю: решта файлів належить їм."
+
+#: src/pages/plans/MergePlanPR.tsx
+msgid "merge the plan's PR into the default branch — its phases can run after that"
+msgstr "злити PR плану в гілку за замовчуванням — після цього його фази можна запускати"
 
 #: src/pages/plans/LandCriterionAction.tsx
 #: src/pages/plans/landingModel.ts
@@ -2611,6 +2619,10 @@ msgstr "Злито, але перевірка повернула FAIL"
 #: src/pages/plans/criteriaModel.ts
 msgid "merged, not ticked in the doc yet"
 msgstr "злито, у документі ще не позначено"
+
+#: src/pages/plans/MergePlanPR.tsx
+msgid "Merging…"
+msgstr "Зливаю…"
 
 #: src/pages/plans/ForecastVsActual.tsx
 #: src/pages/plans/PhaseForecastTab.tsx
@@ -3460,6 +3472,10 @@ msgstr "план не активний"
 #: src/pages/plans/PlanHeader.tsx
 msgid "plan PR failed: {error}"
 msgstr "PR плану не вдався: {error}"
+
+#: src/pages/plans/MergePlanPR.tsx
+msgid "plan PR not merged: {failed}"
+msgstr "PR плану не злито: {failed}"
 
 #: src/pages/plans/PlanHeader.tsx
 msgid "plan PR open"
@@ -5340,6 +5356,10 @@ msgstr "Цей план не оголошує ні рішень, ні крите
 #: src/pages/plans/files/PlanFileTree.tsx
 msgid "this plan has no files yet"
 msgstr "у цьому плані ще немає файлів"
+
+#: src/pages/plans/EpicDetail.tsx
+msgid "This plan is still under review — merge its PR to run its phases."
+msgstr "Цей план ще на рев’ю — злийте його PR, щоб запускати фази."
 
 #: src/pages/plans/LandFailure.tsx
 msgid "This project sets vcs.forkRemote, and landing through a fork is not supported yet — remove it to land to origin, or push and open the {change} by hand."

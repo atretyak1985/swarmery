@@ -37,6 +37,7 @@ import type { DetailSel, PhaseDetailTab } from './plansTarget';
 import { PLAN_DOC_FILE, type PlanOpenTarget, type PlanPageMode, planPageMode } from './plansUrl';
 import { useTerminalSessions } from './TerminalBadge';
 import type { Reverify } from './useReverify';
+import { MergePlanPR } from './MergePlanPR';
 import type { AcceptVerifyControl } from './useAcceptVerify';
 
 export function EpicDetail({
@@ -59,6 +60,8 @@ export function EpicDetail({
   runBusy,
   runMsg,
   runBranches,
+  runUnmerged = false,
+  onPlanMerged,
   onForceRun,
   onRun,
   onCancelRun,
@@ -101,6 +104,10 @@ export function EpicDetail({
   runMsg: string | null;
   /** A `deps-unmerged` refusal's diverged dependency branches; [] otherwise. */
   runBranches: string[];
+  /** The refusal was `plan-unmerged`: the strip offers to merge the plan's PR. */
+  runUnmerged?: boolean;
+  /** The plan's PR was merged from this page. */
+  onPlanMerged?: (() => void) | undefined;
   /** Re-run the refused phase with `force` — set only for a `blocked-unchanged`
    *  refusal, the one `force` overrides; null hides the action. */
   onForceRun: (() => void) | null;
@@ -250,7 +257,17 @@ export function EpicDetail({
       <SpecCoverage epic={epic} />
     ) : null;
 
-  const runStrip = runMsg !== null && (
+  const runStrip = runMsg !== null && runUnmerged ? (
+    <div
+      data-testid="run-plan-unmerged"
+      className="mb-[18px] flex flex-wrap items-center gap-3 rounded-md border border-amber/50 px-2.5 py-2 text-[13px] text-ink"
+    >
+      <span>
+        <Trans>This plan is still under review — merge its PR to run its phases.</Trans>
+      </span>
+      <MergePlanPR key={epic.taskId} taskId={epic.taskId} onMerged={onPlanMerged} />
+    </div>
+  ) : runMsg !== null && (
     <div
       data-testid="run-error"
       className="mb-[18px] flex items-start gap-2 rounded-md border border-red/40 bg-red/10 px-2.5 py-1.5 font-mono text-[10.5px] text-red"
@@ -299,6 +316,7 @@ export function EpicDetail({
           planRunBusy={planRunBusy}
           phaseRunActive={phaseRunActive}
           onRunPlan={onRunPlan}
+          onPlanMerged={onPlanMerged}
           onCancelPlanRun={onCancelPlanRun}
           onOpenPlan={onOpenPlan}
           onShowList={onShowList}

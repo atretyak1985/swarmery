@@ -16,10 +16,13 @@ import { PlanHeader } from './PlanHeader';
 
 const fetchPlanDoc = vi.hoisted(() => vi.fn());
 const openPlanPR = vi.hoisted(() => vi.fn());
+const mergePlanPR = vi.hoisted(() => vi.fn());
+const onPlanMerged = vi.fn();
 vi.mock('../../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api')>()),
   fetchPlanDoc,
   openPlanPR,
+  mergePlanPR,
 }));
 vi.mock('../../workspace/ProjectContext', () => ({
   useProjectWorkspace: () => ({ project: { name: 'acme' }, slug: 'acme' }),
@@ -57,6 +60,7 @@ function mount(e: Epic): void {
         planRunBusy={false}
         phaseRunActive={false}
         onRunPlan={vi.fn()}
+        onPlanMerged={onPlanMerged}
         onCancelPlanRun={() => undefined}
         onOpenPlan={vi.fn()}
         stagedCount={0}
@@ -74,12 +78,16 @@ function chip(): HTMLElement | null {
 }
 
 function openButton(): HTMLElement | null {
-  return screen.queryByRole('button', { name: /plan pr/i });
+  return screen.queryByRole('button', { name: /(open|retry) plan pr/i });
 }
 
 beforeEach(() => {
   fetchPlanDoc.mockReset().mockResolvedValue({ path: 'README.md', content: '# Bulk export\n' });
   openPlanPR.mockReset().mockResolvedValue({ state: 'pr-open', branch: 'plan/003-bulk-export', number: 7 });
+});
+beforeEach(() => {
+  onPlanMerged.mockReset();
+  mergePlanPR.mockReset().mockResolvedValue({ state: 'merged', branch: 'plan/003-bulk-export', number: 7 });
 });
 afterEach(cleanup);
 
@@ -120,6 +128,31 @@ describe('PlanHeader — plan state', () => {
     const link = screen.getByRole('link', { name: /plan PR open|#7/i });
     expect(link.getAttribute('href')).toBe('https://code.example.test/acme/pull/7');
     expect(openButton()).toBeNull();
+  });
+
+  it('a plan under review offers to merge its PR in place of "Run plan"', async () => {
+    mount(epic({ planState: 'pr-open', planIgnored: false, planPr: null }));
+    expect(screen.queryByRole('button', { name: /run plan/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /merge plan pr/i }));
+    await waitFor(() => {
+      expect(onPlanMerged).toHaveBeenCalledTimes(1);
+    });
+    expect(mergePlanPR).toHaveBeenCalledWith(41);
+  });
+
+  it('a refused merge shows why and leaves the button to retry', async () => {
+    mergePlanPR.mockRejectedValue(new Error('CI is not green'));
+    mount(epic({ planState: 'pr-open', planIgnored: false, planPr: null }));
+    fireEvent.click(screen.getByRole('button', { name: /merge plan pr/i }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/CI is not green/);
+    expect(screen.getByRole('button', { name: /merge plan pr/i })).toBeTruthy();
+    expect(onPlanMerged).not.toHaveBeenCalled();
+  });
+
+  it('a merged plan offers "Run plan", not the merge', () => {
+    mount(epic({ planState: 'merged', planIgnored: false, planPr: null }));
+    expect(screen.getByRole('button', { name: /run plan/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /merge plan pr/i })).toBeNull();
   });
 
   it('SC-17: a merged plan reads "in main" with no PR button', () => {
