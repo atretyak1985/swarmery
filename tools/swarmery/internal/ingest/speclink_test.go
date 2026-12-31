@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// specStore writes a LeviSpec store with one project "orders" and the given
+// specStore writes a spec store with one project "orders" and the given
 // repoLinks block, and returns the project's folder in it.
 func specStore(t *testing.T, links string) string {
 	t.Helper()

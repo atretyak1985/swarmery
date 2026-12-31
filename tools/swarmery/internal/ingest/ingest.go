@@ -1551,7 +1551,7 @@ func SetOnboardRoots(roots []string) {
 // CanonicalProjectPath maps a raw session cwd to the path of the registered
 // project it belongs to — the "which project owns this cwd" lookup the
 // handoff and drift endpoints share with attribution:
-//   - a project folder of a LeviSpec store resolves to the code checkout it
+//   - a project folder of a spec store resolves to the code checkout it
 //     specifies (specLinkedPath), even when the folder has a row of its own;
 //   - a cwd that is itself a registered project resolves to that row,
 //     archived or not, so a registered ancestor never captures it;

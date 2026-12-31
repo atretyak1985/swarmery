@@ -1,9 +1,9 @@
 package ingest
 
-// Attribution of a LeviSpec store to the code it specifies.
+// Attribution of a specification store to the code it specifies.
 //
-// LeviSpec keeps the specifications of every project in one store, apart from
-// the code, and runs its specification agent inside the project's folder there:
+// A spec store keeps the specifications of several projects in one place, apart
+// from the code, and an agent works on them inside the project's folder there:
 //
 //	<store>/registry.yaml          projects: [{id: orders, path: projects/orders}]
 //	<store>/settings.local.yaml    repoLinks: {orders/orders: /home/dev/orders}
@@ -25,7 +25,7 @@ import (
 // keeps projects two levels down, and an agent may stand a little deeper.
 const specStoreMaxDepth = 6
 
-// specLinkedPath maps a cwd inside a LeviSpec store's project folder to the
+// specLinkedPath maps a cwd inside a spec store's project folder to the
 // linked code checkout, and returns every other path unchanged. A pinned row at
 // path keeps its own sessions, as pinning does in HealProjectAttribution.
 //

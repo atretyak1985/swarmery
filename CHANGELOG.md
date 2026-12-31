@@ -182,11 +182,11 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
-- **A LeviSpec project is no longer listed twice.** Sessions the specification agent
-  runs in a LeviSpec store count towards the linked code checkout instead of making a
-  second project with the same name. Rows made earlier stay until you archive them;
-  pin one to keep it separate. Projects that do share a name now show their paths in
-  the project menus.
+- **A project with a separate specification store is no longer listed twice.** Sessions
+  an agent runs in the project's folder of such a store count towards the linked code
+  checkout instead of making a second project with the same name. Rows made earlier
+  stay until you archive them; pin one to keep it separate. Projects that do share a
+  name now show their paths in the project menus.
 - **The `[LAND]` tick of a merge seen by a refresh is kept.** When a refresh of the
   phase's PR, not the background check, was first to see the merge, the tick of a
   merged plan's phase was written into the mirror and lost at its next sync, so the
