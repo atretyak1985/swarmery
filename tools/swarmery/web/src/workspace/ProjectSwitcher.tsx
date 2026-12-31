@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Project } from '../api/types';
 import { projectLabel } from '../lib/format';
-import { displaySlug, findProject } from '../lib/projectSlug';
+import { displaySlug, findProject, sameNamePaths } from '../lib/projectSlug';
 import { ProjectTile } from '../components/ProjectTile';
 import { isOnboarded, loadOnboardedOnly, saveOnboardedOnly } from '../lib/onboardedFilter';
 
@@ -45,6 +45,7 @@ export function ProjectSwitcher({
   const menuRef = useRef<HTMLDivElement>(null);
 
   const current = findProject(projects, currentSlug);
+  const paths = useMemo(() => sameNamePaths(projects), [projects]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -218,7 +219,14 @@ export function ProjectSwitcher({
                   }`}
                 >
                   <ProjectTile slug={p.slug} label={projectLabel(p.name, p.slug)} />
-                  <span className="min-w-0 flex-1 truncate">{projectLabel(p.name, p.slug)}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {projectLabel(p.name, p.slug)}
+                    {paths.has(p.id) && (
+                      <span className="block truncate text-[9.5px] text-ink-faint" title={paths.get(p.id)}>
+                        {paths.get(p.id)}
+                      </span>
+                    )}
+                  </span>
                   {p.id === current?.id && <span aria-hidden="true">✓</span>}
                 </button>
               ))

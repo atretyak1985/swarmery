@@ -1551,6 +1551,8 @@ func SetOnboardRoots(roots []string) {
 // CanonicalProjectPath maps a raw session cwd to the path of the registered
 // project it belongs to — the "which project owns this cwd" lookup the
 // handoff and drift endpoints share with attribution:
+//   - a project folder of a LeviSpec store resolves to the code checkout it
+//     specifies (specLinkedPath), even when the folder has a row of its own;
 //   - a cwd that is itself a registered project resolves to that row,
 //     archived or not, so a registered ancestor never captures it;
 //   - anything else goes through the satellite rules of parentProjectPath
@@ -1560,6 +1562,7 @@ func SetOnboardRoots(roots []string) {
 // (except cwd "/", which maps to the System dir; UpsertProject mints that
 // row on first sight).
 func CanonicalProjectPath(q dbtx, path string) string {
+	path = specLinkedPath(q, path)
 	if path != "/" { // "/" always maps to the System dir, even over a legacy "/" row
 		var id int64
 		if err := q.QueryRow(`SELECT id FROM projects WHERE path = ?`, path).Scan(&id); err == nil {
@@ -1714,6 +1717,7 @@ func isSlugConflict(err error) bool {
 // project rows are minted — the JSONL ingester, the approvals hook path, and
 // the stub heal all share it so every channel attributes identically.
 func UpsertProject(q dbtx, path, firstSeen, lastActivity string) (id int64, created bool, err error) {
+	path = specLinkedPath(q, path)
 	err = q.QueryRow(`SELECT id FROM projects WHERE path = ?`, path).Scan(&id)
 	switch {
 	case err == sql.ErrNoRows:

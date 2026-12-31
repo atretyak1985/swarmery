@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Project } from '../api/types';
 import { useProjectColor, useProjectTextColor } from '../lib/projectColors';
 import { projectLabel } from '../lib/format';
-import { displaySlug, findProject } from '../lib/projectSlug';
+import { displaySlug, findProject, sameNamePaths } from '../lib/projectSlug';
 
 interface ProjectGroup {
   /** Group eyebrow; null = no header (flat list). */
@@ -115,6 +115,7 @@ export function ProjectDropdown({
       : selected !== null
         ? projectLabel(selected.name, selected.slug)
         : value;
+  const paths = sameNamePaths(projects);
   const groups = groupByTag
     ? groupProjects(projects, t`pinned`, t`other`)
     : [{ label: null, projects }];
@@ -192,6 +193,7 @@ export function ProjectDropdown({
                   selected={selected?.id === p.id}
                   label={projectLabel(p.name, p.slug)}
                   labelColor={textColorFor(p.slug)}
+                  path={paths.get(p.id)}
                   onSelect={() => select(displaySlug(p, projects))}
                 />
               ))}
@@ -207,12 +209,15 @@ function DropdownOption({
   selected,
   label,
   labelColor,
+  path,
   onSelect,
 }: {
   selected: boolean;
   label: string;
   /** Color the option label (project rows); omit for "all projects". */
   labelColor?: string;
+  /** Set when another project shows the same name. */
+  path?: string | undefined;
   onSelect: () => void;
 }): JSX.Element {
   return (
@@ -230,6 +235,11 @@ function DropdownOption({
         style={labelColor !== undefined ? { color: labelColor } : undefined}
       >
         {label}
+        {path !== undefined && (
+          <span className="block truncate text-[9.5px] text-ink-faint" title={path}>
+            {path}
+          </span>
+        )}
       </span>
       {selected && <span aria-hidden="true">✓</span>}
     </button>
