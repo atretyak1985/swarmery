@@ -11,6 +11,8 @@
 // `lower(replace(name, ' ', '-'))`). Legacy path-slug deep links keep working:
 // every resolver here accepts both forms.
 
+import { projectLabel } from './format';
+
 /** The minimal project shape the slug helpers need (full Project qualifies,
  * as do stats/DTO rows that carry id+slug+name). */
 export interface ProjectLike {
@@ -57,4 +59,24 @@ export function findProject<T extends ProjectLike>(
   const lower = key.toLowerCase();
   const byName = projects.filter((p) => slugifyName(p.name ?? '') === lower);
   return byName.length === 1 && byName[0] !== undefined ? byName[0] : null;
+}
+
+/** The path with the home directory written as "~". */
+function shortPath(path: string): string {
+  return path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~');
+}
+
+/**
+ * The paths that tell apart projects showing the same name in one list, by
+ * project id. A project whose name is its own is absent: its name is enough.
+ */
+export function sameNamePaths(
+  projects: readonly (ProjectLike & { path: string })[],
+): ReadonlyMap<number, string> {
+  const key = (p: ProjectLike): string => projectLabel(p.name, p.slug).toLowerCase();
+  const seen = new Map<string, number>();
+  for (const p of projects) seen.set(key(p), (seen.get(key(p)) ?? 0) + 1);
+  return new Map(
+    projects.filter((p) => (seen.get(key(p)) ?? 0) > 1).map((p) => [p.id, shortPath(p.path)]),
+  );
 }

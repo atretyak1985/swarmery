@@ -10,8 +10,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '../test/render';
 import { ProjectSwitcher } from './ProjectSwitcher';
 
 const projects = [
-  { id: 1, slug: 'swarmery', name: 'swarmery', tags: [], pinned: false, onboarded: true },
-  { id: 2, slug: 'k-1', name: 'kinwise', tags: [], pinned: false, onboarded: true },
+  { id: 1, slug: 'swarmery', name: 'swarmery', path: '/home/dev/swarmery', tags: [], pinned: false, onboarded: true },
+  { id: 2, slug: 'k-1', name: 'kinwise', path: '/home/dev/kinwise', tags: [], pinned: false, onboarded: true },
 ] as unknown as Project[];
 
 function Where(): JSX.Element {
