@@ -3,6 +3,7 @@ package ingest
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -97,5 +98,26 @@ func TestSpecStoreCheckoutPicksOneOrNothing(t *testing.T) {
 	}
 	if got := specStoreCheckout(t.TempDir()); got != "" {
 		t.Errorf("a folder outside any store: got %q", got)
+	}
+}
+
+func TestReadYAMLRefusesOddFiles(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	var out map[string]string
+	if !readYAML(write("ok.yaml", "a: b\n"), &out) || out["a"] != "b" {
+		t.Errorf("a small regular file was not read: %v", out)
+	}
+	if readYAML(write("big.yaml", "a: "+strings.Repeat("x", maxSpecFileSize)), &out) {
+		t.Error("a file over the limit was read")
+	}
+	if readYAML(dir, &out) {
+		t.Error("a directory was read")
 	}
 }

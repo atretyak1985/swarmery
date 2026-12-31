@@ -111,7 +111,17 @@ func linkedCheckout(store, id string) string {
 	return target
 }
 
+// maxSpecFileSize bounds a store file; the real ones are under a few kilobytes.
+const maxSpecFileSize = 1 << 20
+
+// readYAML decodes a small regular file. The directory comes from a session's
+// cwd, so anything else under that name (a FIFO would block the ingester, a huge
+// file would fill its memory) is treated as absent.
 func readYAML(path string, into any) bool {
+	fi, err := os.Stat(path)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxSpecFileSize {
+		return false
+	}
 	raw, err := os.ReadFile(path)
 	return err == nil && yaml.Unmarshal(raw, into) == nil
 }
