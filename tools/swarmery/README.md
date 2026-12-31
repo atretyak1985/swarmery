@@ -36,8 +36,9 @@ make build          # snapshot docs → vite bundle → go:embed → single ./sw
 Under launchd the daemon starts with `PATH=/usr/bin:/bin:/usr/sbin:/sbin`. `serve`
 widens its own PATH once at boot with the tool dirs that exist on the machine
 (`~/.local/bin`, `~/.npm-global/bin`, `~/bin`, bun/cargo/volta/fnm, the newest nvm
-node, `~/.claude/local`, Homebrew, `/usr/local/bin`) so the `claude` it spawns can
-start `npx`/`uvx`-based MCP servers. `SWARMERY_SPAWN_PATH=/dir1:/dir2` (bake it
+node, `~/.claude/local`, Homebrew, `/usr/local/bin`, `/usr/local/go/bin`) so the
+`claude` it spawns can start `npx`/`uvx`-based MCP servers, and an update from
+Settings → Updates can find `go`. `SWARMERY_SPAWN_PATH=/dir1:/dir2` (bake it
 into the plist like any other knob) prepends extra dirs verbatim.
 
 ## Install as a service, and upgrading it

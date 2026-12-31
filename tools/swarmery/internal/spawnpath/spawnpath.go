@@ -42,11 +42,14 @@ import (
 // means it.
 const EnvExtra = "SWARMERY_SPAWN_PATH"
 
-// systemDirs are the package-manager bin dirs launchd's PATH omits.
+// systemDirs are the package-manager bin dirs launchd's PATH omits, and the
+// go.dev installer's, which internal/selfupdate needs to rebuild the daemon. Go
+// comes last, so a package manager's go wins when both are installed.
 var systemDirs = []string{
 	"/opt/homebrew/bin",
 	"/opt/homebrew/sbin",
 	"/usr/local/bin",
+	"/usr/local/go/bin",
 }
 
 // userDirs are the per-user tool dirs, relative to home, in the order a typical
