@@ -92,6 +92,16 @@ func TestAugment_EmptyHomeSkipsUserDirs(t *testing.T) {
 	}
 }
 
+// The go.dev installer puts the toolchain in /usr/local/go/bin, which launchd's
+// PATH omits; without it the Settings → Updates rebuild stops at
+// "go: command not found".
+func TestAugment_FindsTheGoInstallerToolchain(t *testing.T) {
+	got := Augment(launchdPATH, "", "", dirsOf("/opt/homebrew/bin", "/usr/local/go/bin"), noGlob)
+	if want := "/opt/homebrew/bin:/usr/local/go/bin:" + launchdPATH; got != want {
+		t.Errorf("Augment = %q, want %q", got, want)
+	}
+}
+
 // Apply really changes this process's PATH when a probed dir exists.
 func TestApply_WidensTheProcessPath(t *testing.T) {
 	home := t.TempDir()
