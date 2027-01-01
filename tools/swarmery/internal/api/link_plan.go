@@ -394,8 +394,15 @@ func (h *Handler) activePlanEpic(projectID int64) (*planEpicPhases, error) {
 			}
 			continue
 		}
-		if fallback == nil && planStatus(e.archived, e.status, ep.rollup.Done, ep.rollup.Total,
-			ep.rollup.IncompletePhases == 0) == "active" {
+		if fallback != nil {
+			continue
+		}
+		working, err := h.planWorkingRow(e.id)
+		if err != nil {
+			return nil, err
+		}
+		if planStatus(e.archived, e.status, ep.rollup.Done, ep.rollup.Total,
+			ep.rollup.IncompletePhases == 0, working) == "active" {
 			fallback = ep
 		}
 	}

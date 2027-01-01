@@ -515,7 +515,11 @@ func (h *Handler) derivedPlanStatus(taskID int64) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return planStatus(archivedAt.Valid, status, done, total, allComplete), nil
+	working, err := h.planWorkingRow(taskID)
+	if err != nil {
+		return "", err
+	}
+	return planStatus(archivedAt.Valid, status, done, total, allComplete, working), nil
 }
 
 // phasesAllComplete reports whether every phase of a plan passes the completion

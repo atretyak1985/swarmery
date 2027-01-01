@@ -441,27 +441,34 @@ func TestPlanStatusDerivation(t *testing.T) {
 		taskStatus  string
 		done, tot   int
 		allPhasesOK bool
+		working     bool
 		want        string
 	}{
-		{"archived wins over everything", true, "paused", 3, 3, true, "archived"},
-		{"archived with running readme", true, "running", 0, 3, true, "archived"},
-		{"paused beats a complete rollup", false, "paused", 3, 3, true, "paused"},
-		{"paused with open boxes", false, "paused", 1, 3, true, "paused"},
-		{"full rollup reads done", false, "running", 3, 3, true, "done"},
-		{"readme done but boxes open stays active", false, "done", 1, 3, true, "active"},
-		{"running with open boxes", false, "running", 1, 3, true, "active"},
-		{"zero checkboxes never done", false, "running", 0, 0, true, "active"},
+		{"archived wins over everything", true, "paused", 3, 3, true, false, "archived"},
+		{"archived with running readme", true, "running", 0, 3, true, false, "archived"},
+		{"paused beats a complete rollup", false, "paused", 3, 3, true, false, "paused"},
+		{"paused with open boxes", false, "paused", 1, 3, true, false, "paused"},
+		{"full rollup reads done", false, "running", 3, 3, true, false, "done"},
+		{"readme done but boxes open stays active", false, "done", 1, 3, true, false, "active"},
+		{"running with open boxes", false, "running", 1, 3, true, false, "active"},
+		{"zero checkboxes never done", false, "running", 0, 0, true, false, "active"},
 		// A fully-ticked plan whose phases the completion gate refuses is NOT done.
 		// Every box ticked and no grade where the doc asked for one is exactly the
 		// state that used to read as finished work.
-		{"full rollup but a phase is unverified stays active", false, "running", 3, 3, false, "active"},
-		{"archived still wins over an unverified phase", true, "running", 3, 3, false, "archived"},
+		{"full rollup but a phase is unverified stays active", false, "running", 3, 3, false, false, "active"},
+		{"archived still wins over an unverified phase", true, "running", 3, 3, false, false, "archived"},
+		// Every box ticked and graded while a process is still attached: the work
+		// is not over, so the plan is not done.
+		{"complete but still working stays active", false, "running", 3, 3, true, true, "active"},
+		{"readme done but still working stays active", false, "done", 3, 3, true, true, "active"},
+		{"paused wins over working", false, "paused", 3, 3, true, true, "paused"},
+		{"archived wins over working", true, "running", 3, 3, true, true, "archived"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := planStatus(c.archived, c.taskStatus, c.done, c.tot, c.allPhasesOK); got != c.want {
-				t.Errorf("planStatus(%v,%q,%d,%d,%v) = %q, want %q",
-					c.archived, c.taskStatus, c.done, c.tot, c.allPhasesOK, got, c.want)
+			if got := planStatus(c.archived, c.taskStatus, c.done, c.tot, c.allPhasesOK, c.working); got != c.want {
+				t.Errorf("planStatus(%v,%q,%d,%d,%v,%v) = %q, want %q",
+					c.archived, c.taskStatus, c.done, c.tot, c.allPhasesOK, c.working, got, c.want)
 			}
 		})
 	}

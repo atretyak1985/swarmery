@@ -182,6 +182,10 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
+- **A plan that is still working stays in Active.** A plan moved to Done as soon as
+  every criterion was ticked and verified, even while a phase sent back for a fix
+  was running again or the plan's run was still reviewing and merging. It now moves
+  once its run, its phases and their verifications have all stopped.
 - **A LeviSpec project is no longer listed twice.** Sessions the specification agent
   runs in a LeviSpec store count towards the linked code checkout instead of making a
   second project with the same name. Rows made earlier stay until you archive them;

@@ -6,7 +6,7 @@ import { i18n, type MessageDescriptor } from '@lingui/core';
 import { msg, t } from '@lingui/core/macro';
 import type { Epic, EpicPhase } from '../../api/types';
 import { PHASE_TABS, type PhaseTab } from './PhasePanel';
-import { computeResolvedSeqs, planComplete } from './planModel';
+import { computeResolvedSeqs, planComplete, planWorking } from './planModel';
 import type { ParsedPlansRoute, PlanDetailTab, PlansDetail, PlansStatus, PlansTarget } from './plansUrl';
 
 /** The `?status=` of the URL, and the list group a plan belongs to. */
@@ -27,10 +27,12 @@ export function epicFilterOf(status: Epic['status']): EpicFilter {
 }
 
 /** Which tab of the list a plan sits in. A plan whose every phase landed is done
- * whatever its status still says, as the design's list has it. */
+ * whatever its status still says, as the design's list has it — unless something
+ * of it is still working: a phase sent back keeps its ticks and its verdict. */
 export function planFilterOf(epic: Epic): EpicFilter {
   const filter = epicFilterOf(epic.status);
-  return filter === 'active' && planComplete(epic, computeResolvedSeqs(epic.phases)) ? 'done' : filter;
+  if (filter !== 'active' || planWorking(epic)) return filter;
+  return planComplete(epic, computeResolvedSeqs(epic.phases)) ? 'done' : filter;
 }
 
 /** The stale-link notice for a revision id the plan does not have (SC-8). */

@@ -72,6 +72,15 @@ export function planComplete(epic: Epic, resolvedSeqs: Set<number>): boolean {
   return epic.phases.length > 0 && epic.phases.every((p) => phaseStatus(p, resolvedSeqs) === 'done');
 }
 
+/** Whether anything of the plan is live: the whole-plan run, a phase's run or a
+ * phase's verification (the daemon's planWorking). */
+export function planWorking(epic: Epic): boolean {
+  return (
+    epic.planRun?.runState === 'running' ||
+    epic.phases.some((p) => p.runState === 'running' || p.verifyRunning === true)
+  );
+}
+
 /** A whole-plan run that ended `failed` still says something only while the
  * plan is unfinished. Once every phase is done — typically landed by per-phase
  * runs after the plan run was cancelled — the failure is history, and showing
