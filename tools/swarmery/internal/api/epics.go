@@ -756,9 +756,9 @@ func executorState(p epicPhaseDTO, planRunning bool) *string {
 }
 
 // planStatus derives the plan lifecycle state. Precedence: zone > README >
-// rollup — an archived task is "archived" whatever its README says, a paused
-// README beats a complete rollup, and a full rollup reads "done" even before
-// the plan is archived. epicDTO.Status is always one of these four values.
+// live work > rollup — an archived task is "archived" whatever its README says,
+// a paused README beats a complete rollup, and a full rollup reads "done" even
+// before the plan is archived, once nothing of the plan is still working. epicDTO.Status is always one of these four values.
 //
 // allPhasesComplete is the completion gate's verdict across the plan's phases
 // (phasegate.Check per phase). A plan whose checkboxes are all ticked but whose
@@ -767,17 +767,50 @@ func executorState(p epicPhaseDTO, planRunning bool) *string {
 // `completionState` carries WHY for display; widening this enum instead would
 // have forced every consumer of a plan's status to learn a fifth value to say
 // something the phase rows already say.
-func planStatus(archived bool, taskStatus string, done, total int, allPhasesComplete bool) string {
+//
+// working is planWorking's answer. A phase sent back for a fix keeps its ticks
+// and its last verdict, and the plan run outlives its last phase (review, merge),
+// so a complete rollup alone moved a plan to `done` while its executor worked.
+func planStatus(archived bool, taskStatus string, done, total int, allPhasesComplete, working bool) string {
 	switch {
 	case archived:
 		return "archived"
 	case taskStatus == "paused":
 		return "paused"
-	case phasediag.CriteriaMet(done, total) && allPhasesComplete:
+	case phasediag.CriteriaMet(done, total) && allPhasesComplete && !working:
 		return "done"
 	default:
 		return "active"
 	}
+}
+
+// planWorking reports whether anything of the plan is live: the whole-plan run,
+// a phase's run, or a phase's verification. planWorkingRow is the same rule for
+// a caller that has not loaded the phases.
+func planWorking(run *planRunDTO, phases []epicPhaseDTO) bool {
+	if run != nil && run.RunState == "running" {
+		return true
+	}
+	for _, p := range phases {
+		if p.RunState == "running" || p.VerifyRunning {
+			return true
+		}
+	}
+	return false
+}
+
+// planWorkingRow answers planWorking for one plan from the database.
+func (h *Handler) planWorkingRow(taskID int64) (bool, error) {
+	var working bool
+	err := h.rq().QueryRow(`
+		SELECT EXISTS (SELECT 1 FROM plan_runs WHERE workspace_task_id = ? AND run_state = 'running')
+		    OR EXISTS (SELECT 1 FROM epic_phases e
+		                WHERE e.workspace_task_id = ?
+		                  AND (e.run_state = 'running'
+		                    OR EXISTS (SELECT 1 FROM verification_runs v
+		                                WHERE v.target_key = 'phase:' || e.id AND v.status = 'running')))`,
+		taskID, taskID).Scan(&working)
+	return working, err
 }
 
 // ── GET /api/epics ──────────────────────────────────────────────────────────
@@ -929,7 +962,7 @@ func (h *epicsReq) listEpics(w http.ResponseWriter, r *http.Request) {
 		// Normalize the raw tasks.status (running|paused|done) into the plan
 		// lifecycle contract: active | paused | done | archived.
 		out[i].Status = planStatus(archived[i], out[i].Status, rollup.Done, rollup.Total,
-			rollup.IncompletePhases == 0)
+			rollup.IncompletePhases == 0, planWorking(out[i].PlanRun, phases))
 	}
 	h.attachPlanStates(r.Context(), out)
 	writeJSON(w, out, nil)

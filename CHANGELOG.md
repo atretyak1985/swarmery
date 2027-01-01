@@ -182,6 +182,10 @@ Two things ship from this repository on separate clocks:
 
 ### Fixed
 
+- **A plan that is still working stays in Active.** A plan moved to Done as soon as
+  every criterion was ticked and verified, even while a phase sent back for a fix
+  was running again or the plan's run was still reviewing and merging. It now moves
+  once its run, its phases and their verifications have all stopped.
 - **A project with a separate specification store is no longer listed twice.** Sessions
   an agent runs in the project's folder of such a store count towards the linked code
   checkout instead of making a second project with the same name. Rows made earlier
